@@ -10,7 +10,6 @@ use Drupal\Core\Entity\Display\EntityFormDisplayInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Plugin\Field\FieldWidget\PickerWidgetInterface;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
@@ -46,7 +45,6 @@ final class PickerWidgetsAreSubjectNeutralTest extends KernelTestBase {
     }
     $this->installConfig(['system', 'user', 'filter', 'bb_core']);
     $account = $this->createUser(['administer bakers'], 'surface-reuse');
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
   }
 

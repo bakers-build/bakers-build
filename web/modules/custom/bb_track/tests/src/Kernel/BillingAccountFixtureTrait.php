@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\bb_core\Entity\BbProjectInterface;
-use Drupal\user\UserInterface;
 
 /**
  * Gives a fixture project a resolvable project-wide billing account.
@@ -27,7 +26,6 @@ trait BillingAccountFixtureTrait {
     $current_user = $this->container->get('current_user');
     $previous = $current_user->getAccount();
     $admin = $this->createUser(['administer bakers'], 'billing-admin-' . $project->id());
-    assert($admin instanceof UserInterface);
     $current_user->setAccount($admin);
     $assignments = $this->container->get('bb_track.assignments');
     $default = $assignments->defaultAccount((int) $project->id());
@@ -44,7 +42,6 @@ trait BillingAccountFixtureTrait {
     $current_user = $this->container->get('current_user');
     $previous = $current_user->getAccount();
     $admin = $this->createUser(['administer bakers'], 'billing-archiver-' . $project->id());
-    assert($admin instanceof UserInterface);
     $current_user->setAccount($admin);
     $assignments = $this->container->get('bb_track.assignments');
     foreach ($assignments->activeAccounts((int) $project->id()) as $account) {

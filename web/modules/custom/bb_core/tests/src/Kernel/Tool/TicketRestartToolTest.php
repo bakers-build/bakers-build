@@ -8,6 +8,7 @@ use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -84,7 +85,7 @@ final class TicketRestartToolTest extends BakersToolTestBase {
   public function testOneRefusedTicketRestartsNothing(): void {
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'own_editor', 'label' => 'Own editor'])->save();
-    user_role_grant_permissions('own_editor', ['view bb_ticket', 'update own bb_ticket', 'view bb_project']);
+    Role::load('own_editor')->grantPermissions(['view bb_ticket', 'update own bb_ticket', 'view bb_project'])->save();
     $owner = $this->account('box-owner', ['own_editor']);
     foreach ($etm->getStorage('bb_team')->loadByProperties(['name' => 'tool-team']) as $team) {
       $this->addMembership($team, $owner);

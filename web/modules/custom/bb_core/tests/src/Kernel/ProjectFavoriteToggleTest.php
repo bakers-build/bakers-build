@@ -119,7 +119,6 @@ final class ProjectFavoriteToggleTest extends KernelTestBase {
    */
   public function testNonViewerAnonymousAndOtherPagesAreRefused(): void {
     $outsider = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $outsider);
     $this->setCurrentUser($outsider);
     $this->visit('entity.bb_project.canonical', $this->parameters());
     self::assertFalse($this->island()->accessAction('toggle', [], $outsider)->isAllowed(), 'non-viewer');
@@ -211,7 +210,6 @@ final class ProjectFavoriteToggleTest extends KernelTestBase {
    */
   private function lead(): UserInterface {
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $this->addMembership($this->workspace, $lead, ['lead']);
     $this->setCurrentUser($lead);
     return $lead;

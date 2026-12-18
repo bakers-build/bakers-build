@@ -9,6 +9,7 @@ use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -70,7 +71,7 @@ final class RunCancelToolTest extends BakersToolTestBase {
     $run = $this->seedRun($ticket, 'running', $this->account('machine-owner'));
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'viewer', 'label' => 'Viewer'])->save();
-    user_role_grant_permissions('viewer', ['view bb_ticket', 'view bb_project']);
+    Role::load('viewer')->grantPermissions(['view bb_ticket', 'view bb_project'])->save();
     $reader = $this->account('reader', ['viewer']);
     foreach ($etm->getStorage('bb_team')->loadByProperties(['name' => 'tool-team']) as $team) {
       $this->addMembership($team, $reader);
@@ -160,7 +161,7 @@ final class RunCancelToolTest extends BakersToolTestBase {
     $runs = $this->seedFailedRuns($ticket, 3);
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'viewer', 'label' => 'Viewer'])->save();
-    user_role_grant_permissions('viewer', ['view bb_ticket', 'view bb_project']);
+    Role::load('viewer')->grantPermissions(['view bb_ticket', 'view bb_project'])->save();
     $reader = $this->account('reader', ['viewer']);
     foreach ($etm->getStorage('bb_team')->loadByProperties(['name' => 'tool-team']) as $team) {
       $this->addMembership($team, $reader);
@@ -268,10 +269,10 @@ final class RunCancelToolTest extends BakersToolTestBase {
     // A conductor account that may edit only the tickets it owns.
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'own_editor', 'label' => 'Own editor'])->save();
-    user_role_grant_permissions('own_editor', [
+    Role::load('own_editor')->grantPermissions([
       'view bb_ticket', 'update own bb_ticket', 'view bb_comment', 'create bb_comment',
       'use text format bb_rich', 'view bb_term', 'view bb_project', 'register bakers conductor',
-    ]);
+    ])->save();
     $owner = $this->account('box-owner', ['own_editor']);
     foreach ($etm->getStorage('bb_team')->loadByProperties(['name' => 'tool-team']) as $team) {
       $this->addMembership($team, $owner);
@@ -294,10 +295,10 @@ final class RunCancelToolTest extends BakersToolTestBase {
   public function testCallerWithoutCommentAccessIsRefused(): void {
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'no_comment', 'label' => 'No comment'])->save();
-    user_role_grant_permissions('no_comment', [
+    Role::load('no_comment')->grantPermissions([
       'view bb_ticket', 'update own bb_ticket', 'view bb_comment',
       'view bb_term', 'view bb_project', 'register bakers conductor',
-    ]);
+    ])->save();
     $owner = $this->account('box-owner', ['no_comment']);
     foreach ($etm->getStorage('bb_team')->loadByProperties(['name' => 'tool-team']) as $team) {
       $this->addMembership($team, $owner);
@@ -384,7 +385,7 @@ final class RunCancelToolTest extends BakersToolTestBase {
     $run = $this->seedRun($this->ticket('SEL-8'), 'running', $this->account('machine-owner'));
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'viewer', 'label' => 'Viewer'])->save();
-    user_role_grant_permissions('viewer', ['view bb_ticket', 'view bb_project']);
+    Role::load('viewer')->grantPermissions(['view bb_ticket', 'view bb_project'])->save();
     $reader = $this->account('reader', ['viewer']);
     foreach ($etm->getStorage('bb_team')->loadByProperties(['name' => 'tool-team']) as $team) {
       $this->addMembership($team, $reader);
@@ -401,7 +402,7 @@ final class RunCancelToolTest extends BakersToolTestBase {
   public function testMachineOwnerCancelsRunOfTicketTheyMayNotEdit(): void {
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'own_editor', 'label' => 'Own editor'])->save();
-    user_role_grant_permissions('own_editor', ['view bb_ticket', 'update own bb_ticket', 'view bb_project']);
+    Role::load('own_editor')->grantPermissions(['view bb_ticket', 'update own bb_ticket', 'view bb_project'])->save();
     $owner = $this->account('box-owner', ['own_editor']);
     foreach ($etm->getStorage('bb_team')->loadByProperties(['name' => 'tool-team']) as $team) {
       $this->addMembership($team, $owner);

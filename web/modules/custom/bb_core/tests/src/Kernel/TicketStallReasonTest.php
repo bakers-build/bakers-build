@@ -32,7 +32,7 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og', 'file', 'image',
-    'link', 'text', 'serialization', 'jsonapi', 'bb_core',
+    'link', 'text', 'filter', 'serialization', 'jsonapi', 'bb_core',
   ];
 
   /**

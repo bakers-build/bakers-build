@@ -7,6 +7,7 @@ namespace Drupal\Tests\bb_core\Kernel\Tool;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -24,7 +25,7 @@ final class RunListRestartableToolTest extends BakersToolTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('bb_machine');
-    user_role_grant_permissions('skill_user', ['view bb_run']);
+    Role::load('skill_user')->grantPermissions(['view bb_run'])->save();
   }
 
   /**

@@ -88,6 +88,10 @@ $ts = $etm->getStorage("bb_ticket");
 foreach (($map["bb_ticket"] ?? []) as $ident => $state) {
   foreach ($ts->loadByProperties(["identifier" => $ident]) as $t) { $t->set("state", $state)->save(); }
 }
+// The Testing tab opens only on a ready-to-test ticket; BB-142 carries the tab scenarios.
+foreach ($ts->loadByProperties(["identifier" => "BB-142"]) as $t) {
+  if (\Drupal::service(\Drupal\bb_core\Ticket\ReadyToTestLabel::class)->add($t)) { $t->save(); }
+}
 $rs = $etm->getStorage("bb_run");
 foreach (($map["bb_run"] ?? []) as $uuid => $state) {
   $runs = $rs->loadByProperties(["uuid" => $uuid]);

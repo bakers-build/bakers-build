@@ -9,7 +9,6 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Plugin\UiPatterns\Source\BbMenuSource;
 use Drupal\ui_patterns\SourcePluginBase;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -194,7 +193,6 @@ final class BbRailMyWorkTest extends KernelTestBase {
     $actual = [];
     foreach (array_keys($expected) as $rank) {
       $account = $this->createUser([], $rank);
-      self::assertInstanceOf(UserInterface::class, $account);
       if ($rank === 'non-member') {
         $this->addMembership($this->rival, $account, ['contributor']);
       }

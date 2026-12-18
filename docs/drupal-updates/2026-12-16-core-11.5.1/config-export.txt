@@ -1,0 +1,37 @@
+$ ddev drush cex -y
+ [notice] Differences of the active config to the export directory:
++------------+-------------------------------------------------------+-----------+
+| Collection | Config                                                | Operation |
++------------+-------------------------------------------------------+-----------+
+|            | core.entity_form_display.bb_ticket.bb_ticket.property | Update    |
+|            | filter.format.bb_rich                                 | Update    |
+|            | search_api.index.bb_tickets                           | Update    |
+|            | system.performance                                    | Update    |
+|            | system.site                                           | Update    |
+|            | core.entity_view_display.user.user.full               | Update    |
+|            | core.entity_view_display.user.user.compact            | Update    |
+|            | views.view.activities                                 | Update    |
+|            | views.view.bb_webhooks                                | Update    |
+|            | views.view.conductors                                 | Update    |
+|            | views.view.groups                                     | Update    |
+|            | views.view.machines                                   | Update    |
+|            | views.view.project_board                              | Update    |
+|            | views.view.projects                                   | Update    |
+|            | core.entity_view_display.bb_team.bb_team.full         | Update    |
+|            | views.view.ticket_comments                            | Update    |
+|            | views.view.ticket_relations                           | Update    |
+|            | views.view.ticket_runs                                | Update    |
+|            | views.view.ticket_testing                             | Update    |
+|            | views.view.user_admin_people                          | Update    |
+|            | views.view.tickets                                    | Update    |
+|            | views.view.runs                                       | Update    |
+|            | field.settings                                        | Delete    |
++------------+-------------------------------------------------------+-----------+
+
+
+ // The .yml files in your export directory will be deleted and replaced with   
+ // the active config.: yes.                                                    
+
+ [success] Configuration successfully exported to ../config/sync.
+../config/sync
+exit 0

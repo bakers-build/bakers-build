@@ -23,12 +23,12 @@ use Drupal\tool\TypedData\OutputDefinition;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Corrects one of the caller's recorded or proposed worklogs.
+ * Corrects a recorded or proposed worklog of the caller, or of a led member.
  */
 #[Tool(
   id: 'bakers_worklog_update',
-  label: new TranslatableMarkup('Update own worklog'),
-  description: new TranslatableMarkup('Changes one of the caller’s recorded or proposed worklogs under the time form’s rules; fields not given are kept. A new project clears the ticket, and a new project or ticket returns the billing account to its default, unless given. Returns the saved worklog with its new version.'),
+  label: new TranslatableMarkup('Update worklog'),
+  description: new TranslatableMarkup('Changes one of the caller’s recorded or proposed worklogs under the time form’s rules; fields not given are kept. A team lead may change a member’s recorded, unbilled entry, except its project. A new project clears the ticket, and a new project or ticket returns the billing account to its default, unless given. Returns the saved worklog with its new version.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   input_definitions: [

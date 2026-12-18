@@ -13,6 +13,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\island\Render\WrappedRouteRenderer;
 use Drupal\island_test\Form\BypassFormatForm;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
@@ -23,7 +24,7 @@ use Symfony\Component\Routing\Route;
  *
  * THE FORMAT IS THE ALLOWLIST, and the first case is a positive assertion of
  * that rather than a comment: core's `MainContentViewSubscriber` resolves
- * `_wrapper_format` against the `main_content_renderers` container parameter
+ * `_wrapper_format` against its locator of tagged renderers
  * and falls back to `html` for anything it does not find, so the hulls a
  * request may ask for are the REGISTERED FORMATS and nothing else. The fixture
  * module registers one the way any consumer does — a service tag, with the hull
@@ -59,11 +60,12 @@ final class WrappedRouteRendererTest extends KernelTestBase {
    * A service tag is the whole registration.
    */
   public function testTheFormatIsRegisteredFromItsServiceTag(): void {
-    $renderers = $this->container->getParameter('main_content_renderers');
-    self::assertIsArray($renderers);
+    $subscriber = $this->container->get('main_content_view_subscriber');
+    $renderers = (new \ReflectionProperty($subscriber, 'renderers'))->getValue($subscriber);
+    self::assertInstanceOf(ServiceLocator::class, $renderers);
 
-    self::assertArrayHasKey('island_test_hull', $renderers);
-    self::assertSame('main_content_renderer.island_test_hull', $renderers['island_test_hull']);
+    self::assertTrue($renderers->has('island_test_hull'));
+    self::assertSame($this->container->get('main_content_renderer.island_test_hull'), $renderers->get('island_test_hull'));
   }
 
   /**
@@ -301,11 +303,12 @@ final class WrappedRouteRendererTest extends KernelTestBase {
    * assertion as the fixture case above, against the module's real service.
    */
   public function testTheModulesOwnDefaultFormatIsRegistered(): void {
-    $renderers = $this->container->getParameter('main_content_renderers');
-    self::assertIsArray($renderers);
+    $subscriber = $this->container->get('main_content_view_subscriber');
+    $renderers = (new \ReflectionProperty($subscriber, 'renderers'))->getValue($subscriber);
+    self::assertInstanceOf(ServiceLocator::class, $renderers);
 
-    self::assertArrayHasKey('island_dialog', $renderers);
-    self::assertSame('main_content_renderer.island_dialog', $renderers['island_dialog']);
+    self::assertTrue($renderers->has('island_dialog'));
+    self::assertSame($this->container->get('main_content_renderer.island_dialog'), $renderers->get('island_dialog'));
   }
 
   /**

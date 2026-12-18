@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_login\Kernel;
 
+use Drupal\Core\Database\Statement\FetchAs;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\bb_login\Form\BbCodeForm;
@@ -57,7 +58,7 @@ final class CodeFormLogTest extends KernelTestBase {
       ->fields('w', ['message', 'severity'])
       ->condition('type', 'bb_login')
       ->orderBy('wid')
-      ->execute()->fetchAll(\PDO::FETCH_ASSOC);
+      ->execute()->fetchAll(FetchAs::Associative);
     $messages = array_column($rows, 'message');
     self::assertSame(
       array_merge(array_fill(0, LoginCode::MAX_ATTEMPTS, 'Wrong login code for %mail.'), ['Login code attempts blocked for %mail.']),

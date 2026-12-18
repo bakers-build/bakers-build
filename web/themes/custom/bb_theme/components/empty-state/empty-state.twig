@@ -3,15 +3,31 @@
    stands in for a whole screen body: centred, dashed outline, large icon,
    a heading over the message. #}
 {% set error_page = (icon ~ '') in ['signpost-missing', 'signpost-denied'] %}
-{% set page = error_page or title|default('') is not empty %}
+{# The way being looked for: the drawing of signpost-missing.svg without its question mark. It is
+   inline because a sprite icon cannot move its parts. Each board turns around the post; `near`
+   has the upper board settled, `found` points both the same way. #}
+{% set boards = {
+  'signpost-seeking': ['motion-safe:animate-signpost-turn', 'motion-safe:animate-signpost-turn-late'],
+  'signpost-near': ['motion-safe:animate-signpost-nod', 'motion-safe:animate-signpost-turn-late'],
+  'signpost-found': ['', '-scale-x-100'],
+}[icon ~ '']|default([]) %}
+{% set page = error_page or boards is not empty or title|default('') is not empty %}
 {% set state_classes = page
   ? ['flex', 'flex-col', 'items-center', 'justify-center', 'gap-stack', 'text-center', 'text-text-light', 'min-w-0', 'py-gutter', 'px-group', 'border', 'border-dashed', 'border-border', 'rounded-sm']
   : ['flex', 'items-center', 'justify-center', 'gap-inline', 'text-meta', 'text-text-faint', 'min-w-0'] %}
 <div{{ (attributes ?: create_attribute()).addClass(state_classes) }}>
-  {{ include('bb_theme:icon', {
-    name: icon|default('inbox'),
-    attributes: create_attribute().addClass([page ? 'size-empty-state-icon' : 'size-empty-state-compact-icon', 'shrink-0', page ? 'text-primary' : 'text-text-faint']),
-  }, with_context = false) }}
+  {% if boards is not empty %}
+    <svg class="size-empty-state-icon shrink-0 text-primary" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+      <path d="m29 8 1-4h5v4m-6 38-1 13h8l-1-13m-6 3 6 3-6 3 6 3"/>
+      <path class="origin-center {{ boards[0] }}" d="m8 11 39-3 9 8-8 9-40 1Z"/>
+      <path class="origin-center {{ boards[1] }}" d="m55 32-38-3-9 8 10 9 37-1Z"/>
+    </svg>
+  {% else %}
+    {{ include('bb_theme:icon', {
+      name: icon|default('inbox'),
+      attributes: create_attribute().addClass([page ? 'size-empty-state-icon' : 'size-empty-state-compact-icon', 'shrink-0', page ? 'text-primary' : 'text-text-faint']),
+    }, with_context = false) }}
+  {% endif %}
   {% if title|default('') is not empty %}<h2 class="m-0 text-section-title text-title">{{ title }}</h2>{% endif %}
   <p class="{{ page ? 'text-prose' : 'text-meta' }} max-w-prose wrap-break-word">{{ message }}</p>
 </div>

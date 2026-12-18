@@ -55,9 +55,7 @@ final class PendingReviewsFieldTest extends KernelTestBase {
    */
   public function testPendingReviewsAreSubmittedOnly(): void {
     $reviewer = $this->createUser(['view bb_ticket', 'view bb_comment']);
-    self::assertInstanceOf(UserInterface::class, $reviewer);
     $assignee = $this->createUser(['view bb_ticket', 'view bb_comment']);
-    self::assertInstanceOf(UserInterface::class, $assignee);
     $ticket = $this->createTicket($assignee, $reviewer);
     $this->setCurrentUser($reviewer);
 
@@ -101,11 +99,8 @@ final class PendingReviewsFieldTest extends KernelTestBase {
    */
   public function testReaderSeesEmptyPendingQueue(): void {
     $reviewer = $this->createUser(['view bb_ticket', 'view bb_comment']);
-    self::assertInstanceOf(UserInterface::class, $reviewer);
     $assignee = $this->createUser(['view bb_ticket', 'view bb_comment']);
-    self::assertInstanceOf(UserInterface::class, $assignee);
     $reader = $this->createUser(['view bb_ticket', 'view bb_comment']);
-    self::assertInstanceOf(UserInterface::class, $reader);
     $ticket = $this->createTicket($assignee, $reviewer);
     $this->setCurrentUser($reviewer);
     $submitted = $this->createReview($ticket, $reviewer, 'please accept');

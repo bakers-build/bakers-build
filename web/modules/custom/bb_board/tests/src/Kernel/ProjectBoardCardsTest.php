@@ -10,6 +10,7 @@ use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -244,7 +245,7 @@ final class ProjectBoardCardsTest extends ClaimKernelTestBase {
   private function createViewer(string $name, BbProjectInterface $project): UserInterface {
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'r_' . $name, 'label' => $name])->save();
-    user_role_grant_permissions('r_' . $name, ['view bb_ticket', 'view bb_run']);
+    Role::load('r_' . $name)->grantPermissions(['view bb_ticket', 'view bb_run'])->save();
     $account = $etm->getStorage('user')->create(['name' => $name, 'status' => 1, 'roles' => ['r_' . $name]]);
     $account->save();
     self::assertInstanceOf(UserInterface::class, $account);

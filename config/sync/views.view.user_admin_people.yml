@@ -3,6 +3,7 @@ langcode: en
 status: true
 dependencies:
   module:
+    - bb_core
     - user
 _core:
   default_config_hash: hZxrM4LiKjRy1g-zZSX1RExTVK8SKQAtMrsRER1420I

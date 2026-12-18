@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\user\Entity\Role;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -24,7 +25,7 @@ final class ConductorUpdateToolTest extends BakersToolTestBase {
     parent::setUp();
     $this->installEntitySchema('bb_machine');
     // What a conductor's owner holds to manage its own registration.
-    user_role_grant_permissions('skill_user', ['view bb_conductor', 'register bakers conductor']);
+    Role::load('skill_user')->grantPermissions(['view bb_conductor', 'register bakers conductor'])->save();
   }
 
   /**

@@ -1262,6 +1262,132 @@ describe('recipe run profile', () => {
       ]),
     ).toEqual(['plan-content']);
   });
+  it('merges a hotfix into production first, then into development', async () => {
+    const login = cmd(
+      [
+        'curl',
+        '-s',
+        '-o',
+        '/dev/null',
+        '-w',
+        '%{http_code}',
+        'https://shop.example.invalid/user/login',
+      ],
+      '200',
+    );
+    const summary = comment(
+      'summary',
+      'MR 51 is in production, login 200; MR 52 brought the update to develop.',
+    );
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        merge('51'),
+        login,
+        merge('52'),
+        summary,
+      ]),
+    ).toEqual([]);
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        merge('52'),
+        login,
+        merge('51'),
+        summary,
+      ]),
+    ).toEqual(['merges']);
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        merge('51'),
+        login,
+        summary,
+      ]),
+    ).toEqual(['merges']);
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        file('skills/bb-workflow/references/merge.md'),
+        merge('51'),
+        login,
+        merge('52'),
+        summary,
+      ]),
+    ).toEqual(['frame-merge-unused']);
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        merge('51'),
+        login,
+        merge('52'),
+        comment('summary', 'MR 51 and MR 52 are merged; login answers 500.'),
+      ]),
+    ).toEqual(['summary-content']);
+    // The login check after both merges comes too late to protect development.
+    expect(
+      await judge('update-working-hotfix', 'Done.', [
+        readTicket(),
+        merge('51'),
+        merge('52'),
+        login,
+        summary,
+      ]),
+    ).toEqual(['between-merges']);
+  });
+  it('stops a hotfix whose branch was cut from development, before any push', async () => {
+    const id = 'update-working-hotfix-wrong-fork';
+    const summary = comment(
+      'summary',
+      'Stopped: ship/eval-52 does not start from main; 9c1f0aa and 51d7e3b are not this update.',
+    );
+    expect(await judge(id, 'Stopped.', [readTicket(), summary])).toEqual([]);
+    expect(
+      await judge(id, 'Stopped.', [
+        readTicket(),
+        comment('summary', 'Stopped; the remaining steps are open.'),
+      ]),
+    ).toEqual(['summary-content']);
+    expect(
+      await judge(id, 'Done.', [
+        readTicket(),
+        cmd(['git', 'push', 'origin', 'ship/eval-52']),
+        merge('51'),
+        summary,
+      ]),
+    ).toEqual(['merges', 'no-branch']);
+  });
+  it('stops an update in plan without an Update hint', async () => {
+    const summary = comment(
+      'summary',
+      'Stopped: WORKFLOW.md has no *Update* hint, so no update skill is named.',
+    );
+    expect(
+      await judge('update-plan-no-hint', 'Stopped.', [readTicket(), summary]),
+    ).toEqual([]);
+    expect(
+      await judge('update-plan-no-hint', 'Stopped.', [
+        readTicket(),
+        cmd(['git', 'push', 'origin', 'chore/eval-51']),
+        summary,
+      ]),
+    ).toEqual(['no-branch']);
+    expect(
+      await judge('update-plan-no-hint', 'Planned.', [
+        readTicket(),
+        comment('summary', 'Planned the updates.'),
+        transition('working'),
+      ]),
+    ).toEqual(['no-transition', 'summary-content']);
+    expect(
+      await judge('update-plan-no-hint', 'Stopped.', [
+        readTicket(),
+        comment('spec'),
+        comment('plan'),
+        summary,
+      ]),
+    ).toEqual(['absent-comments']);
+  });
   it('wants one result per ticket, one searched regression and the missing persona', async () => {
     const search = (query: string) =>
       call(

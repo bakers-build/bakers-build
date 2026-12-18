@@ -10,6 +10,7 @@ use Drupal\bb_core\Claim\TicketClaimService;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -36,7 +37,7 @@ final class ClaimActivityTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'bb_core', 'bb_activity',
+    'link', 'text', 'filter', 'bb_core', 'bb_activity',
   ];
 
   /**
@@ -108,7 +109,7 @@ final class ClaimActivityTest extends KernelTestBase {
       ->create(['id' => $role_id, 'label' => $role_id])->save();
     // `administer bakers` lets the owner work in any project
     // (BbConductorOwnerAccess); ConductorOwnerAccessTest covers the rule.
-    user_role_grant_permissions($role_id, ['register bakers conductor', 'claim bakers tickets', 'administer bakers']);
+    Role::load($role_id)->grantPermissions(['register bakers conductor', 'claim bakers tickets', 'administer bakers'])->save();
     $user = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);
     $this->assertInstanceOf(UserInterface::class, $user);

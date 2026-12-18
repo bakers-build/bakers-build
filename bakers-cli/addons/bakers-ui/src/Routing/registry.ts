@@ -89,6 +89,7 @@ export function defineRoutes<const T extends readonly ScreenClass[]>(
   const tabLocation = (
     routeId: string,
     params: Readonly<Record<string, string>>,
+    context?: unknown,
   ): TabLocation | null => {
     const metadata = definitions.get(routeId)?.metadata;
     const reference =
@@ -101,7 +102,15 @@ export function defineRoutes<const T extends readonly ScreenClass[]>(
       throw new Error(
         `unknown active tab: ${reference.scope}/${reference.id} (from ${routeId})`,
       );
-    return { level: reference.scope, tab: reference.id, tabs: entries };
+    // The open tab always stays, so a deep link still shows where it is.
+    const tabs =
+      context === undefined
+        ? entries
+        : entries.filter(
+            (tab) =>
+              tab.id === reference.id || (tab.available?.(context) ?? true),
+          );
+    return { level: reference.scope, tab: reference.id, tabs };
   };
   const createSession = (environment: unknown) => {
     const entries = new Map<string, RegisteredRoute>(

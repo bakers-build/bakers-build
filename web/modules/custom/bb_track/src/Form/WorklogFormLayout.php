@@ -20,6 +20,7 @@ use Drupal\bb_core\Element\Time;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\WorkTargetOptions;
+use Drupal\bb_track\WorklogChanges;
 use Drupal\bb_track\WorkTimeRules;
 
 /**
@@ -42,6 +43,7 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
   public function __construct(
     private readonly string $defaultWorkDate,
     private readonly ?WorkTargetOptions $targets = NULL,
+    private readonly ?WorklogChanges $changes = NULL,
   ) {
   }
 
@@ -165,7 +167,9 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
     ?string $destination = NULL,
   ): array {
     $this->addScalars($form, $entry, $read_only);
-    $this->addProject($form, $form_state, $defaults, $read_only);
+    // Only the owner moves an entry to another project.
+    $foreign = $entry instanceof Worklog && (int) $entry->getOwnerId() !== (int) $account->id();
+    $this->addProject($form, $form_state, $defaults, $read_only || $foreign);
     $this->addTicket($form, $form_state, $defaults, $read_only);
     $this->addDescription($form, $entry, $read_only);
     $this->addActions($form, $entry, $account, $read_only, $destination);
@@ -175,6 +179,8 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
     }
     if ($entry instanceof Worklog) {
       $this->addContext($form, $entry, $defaults, $account);
+      $form['#cache']['tags'][] = 'bb_track_worklog_change_list';
+      $form += $this->changes?->section($entry) ?? [];
     }
     return $form;
   }

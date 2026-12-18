@@ -414,13 +414,11 @@ display:
       footer: {  }
       display_extenders: {  }
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
         - 'languages:language_content'
         - 'languages:language_interface'
         - url
-        - url.query_args
-        - user
         - user.permissions
       tags: {  }
   page:
@@ -465,12 +463,10 @@ display:
               node_id: bb_api_keys_page_canvas
       path: user/%user/api-keys
     cache_metadata:
-      max-age: 0
+      max-age: -1
       contexts:
         - 'languages:language_content'
         - 'languages:language_interface'
         - url
-        - url.query_args
-        - user
         - user.permissions
       tags: {  }

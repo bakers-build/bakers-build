@@ -46,7 +46,6 @@ trait WorkspaceTransferFixtureTrait {
     // Uid 1 bypasses every access check, so it is never an actor here.
     $this->createUser([], 'uid1-dummy');
     $owner = $this->createUser([], 'owner');
-    self::assertInstanceOf(UserInterface::class, $owner);
     $this->owner = $owner;
     $this->setCurrentUser($owner);
   }
@@ -61,7 +60,6 @@ trait WorkspaceTransferFixtureTrait {
    */
   protected function account(string $name, array $permissions = []): UserInterface {
     $account = $this->createUser($permissions, $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }
 

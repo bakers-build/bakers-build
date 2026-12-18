@@ -15,7 +15,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 /**
  * The bakers.build auth experience: passwordless login by e-mail.
  *
- * `mail()` sends the pending sign-up's own mail, which `_user_mail_notify()`
+ * `mail()` sends the pending sign-up's own mail, which `NotificationHandler`
  * cannot without an account. `mailAlter()` and the `[bakers:*]` tokens put the
  * code, the claim URL and the one-hop login link into the generated mails.
  * Landing after login belongs to `BbOneTimeLoginController`, not here.
@@ -37,7 +37,7 @@ final class BbLoginMailHooks {
    * Implements hook_mail().
    *
    * THE OPERATOR'S TEMPLATE, SENT WITHOUT AN ACCOUNT. A pending sign-up has
-   * no user entity, so `_user_mail_notify()` cannot send it — but the text
+   * no user entity, so `NotificationHandler` cannot send it — but the text
    * should not fork. This loads the same
    * `user.mail.register_no_approval_required` the settings form edits and
    * replaces its tokens directly.

@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_activity\Kernel;
 
 use Drupal\bb_activity\Activity\ActivityKindManager;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\options\OptionsAllowedValuesInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -28,7 +29,7 @@ final class ActivityInstallTest extends KernelTestBase {
   protected static $modules = [
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
-    'field', 'og', 'link', 'text', 'bb_core', 'bb_activity',
+    'field', 'og', 'link', 'text', 'filter', 'bb_core', 'bb_activity',
   ];
 
   /**
@@ -94,7 +95,7 @@ final class ActivityInstallTest extends KernelTestBase {
     $kind = \Drupal::entityDefinitionUpdateManager()->getFieldStorageDefinition('kind', 'bb_activity');
     self::assertNotNull($kind);
     self::assertSame(ActivityKindManager::class . '::allowedValues', $kind->getSetting('allowed_values_function'));
-    self::assertSame('Claimed', options_allowed_values($kind)['claimed'] ?? NULL);
+    self::assertSame('Claimed', $this->container->get(OptionsAllowedValuesInterface::class)->getAllowedValues($kind)['claimed'] ?? NULL);
   }
 
 }

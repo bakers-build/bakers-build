@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Routing;
 
 use Drupal\Core\Routing\RouteSubscriberBase;
+use Drupal\bb_core\Access\TestingTabAccess;
 use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
 use Drupal\bb_core\ParamConverter\BbWorkspaceSlugConverter;
@@ -94,6 +95,18 @@ final class BbWorkspaceRouteSubscriber extends RouteSubscriberBase {
   ];
 
   /**
+   * The checks that run first, in their route's order.
+   *
+   * @var array<string, true>
+   */
+  private const CHECKS_BEFORE_OTHERS = [
+    '_entity_access' => TRUE,
+    '_custom_access' => TRUE,
+    '_bb_run_parentage_match' => TRUE,
+    '_bb_workspace_match' => TRUE,
+  ];
+
+  /**
    * {@inheritdoc}
    */
   protected function alterRoutes(RouteCollection $collection): void {
@@ -124,6 +137,12 @@ final class BbWorkspaceRouteSubscriber extends RouteSubscriberBase {
       $route->setOption('parameters', $parameters);
       $route->setRequirement('bb_workspace', self::SLUG_PATTERN);
       $route->setRequirement('_bb_workspace_match', 'TRUE');
+      // Core stops at the first check that does not allow. Entity and custom
+      // access forbid an outsider, a 403; the other checks are neutral about
+      // one, so they must not hide the 404 of the match.
+      $requirements = $route->getRequirements();
+      $first = array_intersect_key($requirements, self::CHECKS_BEFORE_OTHERS);
+      $route->setRequirements($first + $requirements);
     }
   }
 
@@ -173,6 +192,9 @@ final class BbWorkspaceRouteSubscriber extends RouteSubscriberBase {
       $defaults = $route->getDefaults();
       unset($defaults['_title']);
       $route->setDefaults(['_title_callback' => BbTicketDetailController::class . '::title'] + $defaults);
+    }
+    if ($name === 'view.ticket_testing.testing') {
+      $route->setRequirement('_custom_access', TestingTabAccess::class . '::access');
     }
     if (isset(self::PERMISSION_VIEWS[$name])) {
       $route->setRequirement('_bb_workspace_permission', self::PERMISSION_VIEWS[$name]);

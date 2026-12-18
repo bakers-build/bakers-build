@@ -28,6 +28,7 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
 
   Scenario: A guest reviewer shares the worktree's services
     Given a disposable addons ticket whose conductor runs the ports addon
+    And the disposable addons ticket is ready to test
     And I am logged in as the account "north-guest"
     When I visit the disposable addons ticket's Testing tab
     Then the addons card offers "Share services"
@@ -48,6 +49,7 @@ Feature: A reviewer shares a ticket's preview through the ticket's Addons card
 
   Scenario: Another requester's newer answer never replaces my own
     Given a disposable addons ticket whose conductor runs the ports addon
+    And the disposable addons ticket is ready to test
     And I am logged in as the account "north-guest"
     When I visit the disposable addons ticket's Testing tab
     And I click "Share services" in the addons card

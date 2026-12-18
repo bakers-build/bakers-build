@@ -243,8 +243,6 @@ final class TeamMemberAddAccessTest extends KernelTestBase {
   public function testTheLeadRankReachesItsOwnWorkspacesTeamAndNoOther(): void {
     $ours = $this->createUser(['view bb_team']);
     $theirs = $this->createUser(['view bb_team']);
-    self::assertInstanceOf(UserInterface::class, $ours);
-    self::assertInstanceOf(UserInterface::class, $theirs);
 
     $rival = $this->container->get('entity_type.manager')
       ->getStorage('bb_workspace')
@@ -337,7 +335,6 @@ final class TeamMemberAddAccessTest extends KernelTestBase {
     $this->createTeamRole('lead', 'Lead');
     $this->actAs(['view bb_team', 'update any bb_team']);
     $candidate = $this->createUser([], 'candidate');
-    self::assertInstanceOf(UserInterface::class, $candidate);
     $this->joinWorkspace($candidate);
     $this->container->get('request_stack')->getCurrentRequest()->query->set('_wrapper_format', 'island_dialog');
 
@@ -370,7 +367,6 @@ final class TeamMemberAddAccessTest extends KernelTestBase {
   public function testSomeoneAlreadyInTheTeamIsRefused(): void {
     $this->actAs(['view bb_team', 'update any bb_team']);
     $crew = $this->createUser([], 'crew');
-    self::assertInstanceOf(UserInterface::class, $crew);
     $this->joinWorkspace($crew);
     Og::createMembership($this->team, $crew)->setState(OgMembershipInterface::STATE_ACTIVE)->save();
 
@@ -420,9 +416,6 @@ final class TeamMemberAddAccessTest extends KernelTestBase {
     $candidate = $this->createUser([], 'candidate');
     $crew = $this->createUser([], 'crew');
     $outsider = $this->createUser([], 'outsider');
-    self::assertInstanceOf(UserInterface::class, $candidate);
-    self::assertInstanceOf(UserInterface::class, $crew);
-    self::assertInstanceOf(UserInterface::class, $outsider);
     $this->joinWorkspace($candidate);
     $this->joinWorkspace($crew);
     Og::createMembership($this->team, $crew)->setState(OgMembershipInterface::STATE_ACTIVE)->save();
@@ -440,7 +433,6 @@ final class TeamMemberAddAccessTest extends KernelTestBase {
   public function testSomeoneOutsideTheWorkspaceCannotBeAddedToTheTeam(): void {
     $this->actAs(['view bb_team', 'update any bb_team', 'access user profiles']);
     $outsider = $this->createUser([]);
-    self::assertInstanceOf(UserInterface::class, $outsider);
 
     $errors = $this->submitAddForm($outsider);
 
@@ -460,8 +452,6 @@ final class TeamMemberAddAccessTest extends KernelTestBase {
     $this->actAs(['view bb_team', 'update any bb_team']);
     $ada = $this->createUser([], 'ada');
     $alan = $this->createUser([], 'alan');
-    self::assertInstanceOf(UserInterface::class, $ada);
-    self::assertInstanceOf(UserInterface::class, $alan);
     $this->joinWorkspace($ada);
     $this->joinWorkspace($alan);
 
@@ -494,8 +484,6 @@ final class TeamMemberAddAccessTest extends KernelTestBase {
     $this->actAs(['view bb_team', 'update any bb_team']);
     $ada = $this->createUser([], 'ada');
     $crew = $this->createUser([], 'crew');
-    self::assertInstanceOf(UserInterface::class, $ada);
-    self::assertInstanceOf(UserInterface::class, $crew);
     $this->joinWorkspace($ada);
     $this->joinWorkspace($crew);
     Og::createMembership($this->team, $crew)->setState(OgMembershipInterface::STATE_ACTIVE)->save();
@@ -515,7 +503,6 @@ final class TeamMemberAddAccessTest extends KernelTestBase {
    */
   private function actAs(array $permissions): UserInterface {
     $account = $this->createUser($permissions);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
     $this->enterTeamRoute();
     return $account;

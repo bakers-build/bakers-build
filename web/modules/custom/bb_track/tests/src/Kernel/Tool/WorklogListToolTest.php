@@ -59,7 +59,6 @@ final class WorklogListToolTest extends TimeToolTestBase {
    */
   public function testUnreadableAccountIsOmitted(): void {
     $owner = $this->createUser(['record own worklog'], 'viewless');
-    self::assertInstanceOf(UserInterface::class, $owner);
     $this->addMembership($this->fixtureWorkspace(), $owner, ['contributor']);
     $this->container->get('current_user')->setAccount($owner);
     // Stored directly: the owner may not read the project or its account.

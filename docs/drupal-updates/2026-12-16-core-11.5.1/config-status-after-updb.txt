@@ -1,0 +1,52 @@
+$ ddev drush config:status
+ -------------------------------------------- ---------- 
+  Name                                         State     
+ -------------------------------------------- ---------- 
+  core.entity_form_display.bb_ticket.bb_tick   Differe   
+  et.property                                  nt        
+  core.entity_view_display.bb_team.bb_team.f   Differe   
+  ull                                          nt        
+  core.entity_view_display.user.user.compact   Differe   
+                                               nt        
+  core.entity_view_display.user.user.full      Differe   
+                                               nt        
+  field.settings                               Only in   
+                                               sync dir  
+  filter.format.bb_rich                        Differe   
+                                               nt        
+  search_api.index.bb_tickets                  Differe   
+                                               nt        
+  system.performance                           Differe   
+                                               nt        
+  system.site                                  Differe   
+                                               nt        
+  views.view.activities                        Differe   
+                                               nt        
+  views.view.bb_webhooks                       Differe   
+                                               nt        
+  views.view.conductors                        Differe   
+                                               nt        
+  views.view.groups                            Differe   
+                                               nt        
+  views.view.machines                          Differe   
+                                               nt        
+  views.view.project_board                     Differe   
+                                               nt        
+  views.view.projects                          Differe   
+                                               nt        
+  views.view.runs                              Differe   
+                                               nt        
+  views.view.ticket_comments                   Differe   
+                                               nt        
+  views.view.ticket_relations                  Differe   
+                                               nt        
+  views.view.ticket_runs                       Differe   
+                                               nt        
+  views.view.ticket_testing                    Differe   
+                                               nt        
+  views.view.tickets                           Differe   
+                                               nt        
+  views.view.user_admin_people                 Differe   
+                                               nt        
+ -------------------------------------------- ---------- 
+exit 0

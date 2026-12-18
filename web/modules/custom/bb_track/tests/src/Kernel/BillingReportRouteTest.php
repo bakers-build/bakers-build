@@ -10,7 +10,6 @@ use Drupal\Core\Url;
 use Drupal\Tests\bb_core\Kernel\Statistics\InsightsFixtureTrait;
 use Drupal\bb_core\Access\BbWorkspaceAccessCheck;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -60,7 +59,6 @@ final class BillingReportRouteTest extends WorkTimeTestBase {
   public function testNonLeadMemberGets403(): void {
     foreach (['contributor', 'member', 'guest'] as $rank) {
       $account = $this->createUser([], 'week-' . $rank);
-      assert($account instanceof UserInterface);
       $this->addMembership($this->fixtureWorkspace(), $account, [$rank]);
       $result = $this->access($account);
       self::assertFalse($result->isAllowed(), "A $rank is refused.");
@@ -77,7 +75,6 @@ final class BillingReportRouteTest extends WorkTimeTestBase {
     $south->save();
     assert($south instanceof BbWorkspaceInterface);
     $lead = $this->createUser([], 'south-lead');
-    assert($lead instanceof UserInterface);
     $this->addMembership($south, $lead, ['lead']);
     $result = $this->access($lead);
     self::assertTrue($result->isForbidden());

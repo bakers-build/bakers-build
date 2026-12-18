@@ -3,7 +3,7 @@ _meta:
   entity_type: bb_conductor
   uuid: 24d58e69-defd-4ffe-bfdf-a5f250c99302
   depends:
-    dbm00000-0000-4000-8000-000000000001: bb_machine
+    dbe00000-0000-4000-8000-000000000001: bb_machine
     dbf00000-0000-4000-8000-000000000001: bb_project
 default:
   # BB-197 AC-4 fixture: a conductor with no states and never seen, so the
@@ -29,7 +29,7 @@ default:
       value: "offline"
   machine:
     -
-      entity: "dbm00000-0000-4000-8000-000000000001"
+      entity: "dbe00000-0000-4000-8000-000000000001"
   project_id:
     -
       entity: "dbf00000-0000-4000-8000-000000000001"

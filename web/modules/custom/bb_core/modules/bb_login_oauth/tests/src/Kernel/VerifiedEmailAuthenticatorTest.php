@@ -143,7 +143,8 @@ final class VerifiedEmailAuthenticatorTest extends KernelTestBase {
     ));
 
     self::assertTrue(\Drupal::currentUser()->isAuthenticated());
-    $created = user_load_by_mail('grace@example.com');
+    $matches = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['mail' => 'grace@example.com']);
+    $created = reset($matches);
     self::assertNotFalse($created);
     self::assertSame('grace', $created->getAccountName());
     self::assertTrue($created->isActive());

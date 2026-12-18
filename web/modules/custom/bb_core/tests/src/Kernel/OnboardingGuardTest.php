@@ -11,7 +11,6 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\bb_core\EventSubscriber\OnboardingGuardSubscriber;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
@@ -67,7 +66,6 @@ final class OnboardingGuardTest extends KernelTestBase {
    */
   public function testIncompleteBrowserRequestRedirectsToWizard(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
 
     $event = $this->requestEvent('/home', 'bb_core.home', 'text/html');
@@ -86,7 +84,6 @@ final class OnboardingGuardTest extends KernelTestBase {
    */
   public function testCompleteAccountIsNotRedirected(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $account->set('field_onboarding_completed', TRUE)->save();
     $this->container->get('current_user')->setAccount($account);
 
@@ -101,7 +98,6 @@ final class OnboardingGuardTest extends KernelTestBase {
    */
   public function testWizardRouteIsNotIntercepted(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
 
     $event = $this->requestEvent('/home/onboarding', 'bb_core.onboarding', 'text/html');
@@ -115,7 +111,6 @@ final class OnboardingGuardTest extends KernelTestBase {
    */
   public function testJsonApiRequestIsNotIntercepted(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
 
     $event = $this->requestEvent(
@@ -146,7 +141,6 @@ final class OnboardingGuardTest extends KernelTestBase {
    */
   public function testLogoutRouteIsNotIntercepted(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
 
     $event = $this->requestEvent('/user/logout', 'user.logout', 'text/html');
@@ -166,7 +160,6 @@ final class OnboardingGuardTest extends KernelTestBase {
     FieldConfig::loadByName('user', 'user', 'field_onboarding_completed')?->delete();
     $this->container->get('entity_field.manager')->clearCachedFieldDefinitions();
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
 
     $event = $this->requestEvent('/home', 'bb_core.home', 'text/html');
@@ -180,7 +173,6 @@ final class OnboardingGuardTest extends KernelTestBase {
    */
   public function testBbApiRequestIsNotIntercepted(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->container->get('current_user')->setAccount($account);
 
     $event = $this->requestEvent(
@@ -198,7 +190,6 @@ final class OnboardingGuardTest extends KernelTestBase {
    */
   public function testCompletionFieldEditAccessIsForbidden(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     $items = $account->get('field_onboarding_completed');
     self::assertFalse($items->access('edit', $account));
     self::assertFalse($items->access('edit', $this->container->get('current_user')));

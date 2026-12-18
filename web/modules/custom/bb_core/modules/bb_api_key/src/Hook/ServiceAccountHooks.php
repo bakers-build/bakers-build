@@ -208,11 +208,11 @@ final class ServiceAccountHooks {
    * password-reset login) and `social_auth`'s
    * `UserAuthenticator` (which backs `VerifiedEmailAuthenticator` and
    * `IdentityLink`) all end an interactive sign-in by calling core's
-   * `user_login_finalize()`, and that function is what invokes this hook —
-   * so this single implementation covers every one of them without a guard
-   * copied into each. Bearer/OAuth authentication never calls
-   * `user_login_finalize()` (`ApiKeyAuthenticationProvider` resolves the
-   * account per request instead), so a service account's API key keeps
+   * `LoginFinalizer::finalizeLogin()`, and that method is what invokes this
+   * hook — so this single implementation covers every one of them without a
+   * guard copied into each. Bearer/OAuth authentication never calls it
+   * (`ApiKeyAuthenticationProvider` resolves the account per request
+   * instead), so a service account's API key keeps
    * working; only an interactive SESSION is refused. The session is
    * destroyed and the request fails closed instead of silently continuing
    * as an authenticated service identity.

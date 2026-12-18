@@ -60,7 +60,6 @@ final class GroupTeamCreateActionTest extends KernelTestBase {
     $this->config('system.theme')->set('default', 'bb_theme')->save();
     $this->createUser([], 'uid1-dummy');
     $account = $this->createUser(['administer bakers', 'create bb_group', 'create bb_team']);
-    self::assertNotFalse($account);
     $this->setCurrentUser($account);
     $workspace = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->create([
       'name' => 'A',

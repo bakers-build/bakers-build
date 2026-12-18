@@ -67,11 +67,11 @@ final class WebhookDelivery extends QueueWorkerBase implements ContainerFactoryP
     array $configuration,
     $plugin_id,
     $plugin_definition,
-    private readonly EntityTypeManagerInterface $entityTypeManager,
-    private readonly ClientInterface $httpClient,
-    private readonly QueueFactory $queueFactory,
-    private readonly TimeInterface $time,
-    private readonly LoggerInterface $logger,
+    protected readonly EntityTypeManagerInterface $entityTypeManager,
+    protected readonly ClientInterface $httpClient,
+    protected readonly QueueFactory $queueFactory,
+    protected readonly TimeInterface $time,
+    protected readonly LoggerInterface $logger,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
   }

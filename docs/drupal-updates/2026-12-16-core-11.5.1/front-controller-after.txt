@@ -1,0 +1,8 @@
+/ 302 http://localhost/user/login?destination=/home | 0 error-detail lines
+/user/login 200  | 4 error-detail lines
+/update.php 403  | 0 error-detail lines
+/index.php/user/login 200  | 4 error-detail lines
+/core/install.php 200  | 3 error-detail lines
+/nope 404  | 4 error-detail lines
+/jsonapi 200  | 0 error-detail lines
+/admin 302 http://localhost/user/login?destination=/admin | 0 error-detail lines

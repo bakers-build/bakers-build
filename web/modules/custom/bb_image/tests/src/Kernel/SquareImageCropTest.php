@@ -14,7 +14,6 @@ use Drupal\bb_image\Hook\SquareCropHooks;
 use Drupal\image\Entity\ImageStyle;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -158,7 +157,6 @@ final class SquareImageCropTest extends KernelTestBase {
 
     // Someone who may edit their own test entities, but none of the owner's.
     $outsider = $this->createUser(['edit own entity_test content']);
-    assert($outsider instanceof UserInterface);
     $this->setCurrentUser($outsider);
     $right = ['x' => 200, 'y' => 0, 'size' => 100];
     // Their own upload on their own entity is theirs to crop, so only the

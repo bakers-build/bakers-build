@@ -194,7 +194,6 @@ final class TicketReviewsViewTest extends KernelTestBase {
     self::assertSame([], $this->transitions($entry));
 
     $outsider = $this->createUser(['view bb_comment'], 'outsider');
-    self::assertInstanceOf(UserInterface::class, $outsider);
     $this->setCurrentUser($outsider);
     self::assertFalse($actors['ticket']->access('view', $outsider));
     self::assertSame([], $this->entries($actors['ticket']), 'A viewer who cannot see the ticket sees none of its reviews.');
@@ -221,7 +220,6 @@ final class TicketReviewsViewTest extends KernelTestBase {
   public function testTeamlessGuestAuthorSeesOwnReview(): void {
     $actors = $this->actors();
     $guest = $this->createUser(['view bb_comment', 'view bb_ticket'], 'teamless-guest');
-    self::assertInstanceOf(UserInterface::class, $guest);
     $workspace = current($this->container->get('entity_type.manager')->getStorage('bb_workspace')
       ->loadByProperties(['slug' => 'ws-reviews']));
     self::assertInstanceOf(EntityInterface::class, $workspace);
@@ -380,7 +378,6 @@ final class TicketReviewsViewTest extends KernelTestBase {
       'view bb_comment',
       ...$extra,
     ], $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }
 

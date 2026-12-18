@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\user\Entity\Role;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -24,7 +25,7 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('bb_environment');
-    user_role_grant_permissions('skill_user', ['view bb_environment']);
+    Role::load('skill_user')->grantPermissions(['view bb_environment'])->save();
   }
 
   /**
@@ -95,8 +96,8 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
   public function testLinkOperations(): void {
     $ticket = $this->ticket('TU-links', [
       'links' => [
-      ['uri' => 'https://example.test/keep', 'title' => 'Keep'],
-      ['uri' => 'https://example.test/edit', 'title' => 'Old'],
+        ['uri' => 'https://example.test/keep', 'title' => 'Keep'],
+        ['uri' => 'https://example.test/edit', 'title' => 'Old'],
       ],
     ]);
     $out = $this->outputs($this->runTool('bakers_ticket_update', [
@@ -1286,9 +1287,9 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
     $ticket = $this->ticket('TU-E5', ['state' => 'done']);
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'session_agent', 'label' => 'Session agent'])->save();
-    user_role_grant_permissions('session_agent', [
+    Role::load('session_agent')->grantPermissions([
       'view bb_ticket', 'view bb_project', 'view bb_environment', 'write bakers via session scope',
-    ]);
+    ])->save();
     $agent = $this->account('agent', ['session_agent']);
     $this->addMembership($this->workspace, $agent, ['member']);
     $this->addMembership($this->project->get('teams')->entity, $agent);
@@ -1327,7 +1328,7 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
   private function actAsReader(): void {
     $etm = $this->container->get('entity_type.manager');
     $etm->getStorage('user_role')->create(['id' => 'viewer', 'label' => 'Viewer'])->save();
-    user_role_grant_permissions('viewer', ['view bb_ticket', 'view bb_project']);
+    Role::load('viewer')->grantPermissions(['view bb_ticket', 'view bb_project'])->save();
     $reader = $this->account('reader', ['viewer']);
     foreach ($etm->getStorage('bb_team')->loadByProperties(['name' => 'tool-team']) as $team) {
       $this->addMembership($team, $reader);

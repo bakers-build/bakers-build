@@ -232,7 +232,8 @@ final class ProjectStatsRouteTest extends KernelTestBase {
    *   The page render array.
    */
   private function page(array $query, bool $closed = TRUE): array {
-    $lead = user_load_by_name('north-lead') ?: $this->member($this->north, 'north-lead', ['lead']);
+    $leads = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'north-lead']);
+    $lead = reset($leads) ?: $this->member($this->north, 'north-lead', ['lead']);
     $this->setCurrentUser($lead);
     if ($closed && !$this->closedOnce) {
       $this->closedOnce = TRUE;
@@ -372,7 +373,6 @@ final class ProjectStatsRouteTest extends KernelTestBase {
    */
   private function member(BbWorkspaceInterface $workspace, string $name, array $ranks): UserInterface {
     $account = $this->createUser([], $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->addMembership($workspace, $account, $ranks);
     return $account;
   }

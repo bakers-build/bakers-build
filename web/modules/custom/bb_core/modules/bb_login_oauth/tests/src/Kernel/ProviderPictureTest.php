@@ -208,8 +208,9 @@ final class ProviderPictureTest extends KernelTestBase implements LoggerInterfac
    * Loads the account holding an address, fresh from storage.
    */
   private function account(string $mail): UserInterface {
-    $this->container->get('entity_type.manager')->getStorage('user')->resetCache();
-    $account = user_load_by_mail($mail);
+    $users = $this->container->get('entity_type.manager')->getStorage('user');
+    $users->resetCache();
+    $account = current($users->loadByProperties(['mail' => $mail]));
     self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }

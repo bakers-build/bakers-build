@@ -92,7 +92,15 @@ class RecordingWorkspace implements BbWorkspace {
     _branch?: string,
     _baseRef?: string,
   ): Promise<EnsuredWorkspace> {
-    return { path: `/fake/${identifier}`, instructions: null, created: true };
+    return {
+      path: `/fake/${identifier}`,
+      instructions: {
+        path: `/fake/${identifier}/WORKFLOW.md`,
+        sha256: 'fake',
+        text: '',
+      },
+      created: true,
+    };
   }
 }
 
@@ -532,7 +540,11 @@ describe('Conductor workspace env', () => {
     const workspace: BbWorkspace = {
       ensure: async (identifier) => ({
         path: `/fake/${identifier}`,
-        instructions: null,
+        instructions: {
+          path: `/fake/${identifier}/WORKFLOW.md`,
+          sha256: 'fake',
+          text: '',
+        },
         created: true,
         env: { GIT_CONFIG_COUNT: '1', BAKERS_ID: 'evil' },
       }),

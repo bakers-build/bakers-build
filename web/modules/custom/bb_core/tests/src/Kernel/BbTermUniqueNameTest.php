@@ -42,7 +42,7 @@ final class BbTermUniqueNameTest extends KernelTestBase {
    */
   protected static $modules = [
     'file', 'image',
-    'system', 'user', 'field', 'options', 'link', 'text',
+    'system', 'user', 'field', 'options', 'link', 'text', 'filter',
     'entity', 'state_machine', 'og', 'bb_core', 'bb_connector',
   ];
 
@@ -78,7 +78,6 @@ final class BbTermUniqueNameTest extends KernelTestBase {
     // Uid 1 bypasses every access check, so it must not be the actor.
     $this->createUser();
     $actor = $this->createUser(['view bb_workspace']);
-    self::assertInstanceOf(UserInterface::class, $actor);
     $this->actor = $actor;
     $this->setCurrentUser($this->actor);
   }

@@ -13,7 +13,7 @@ use Drupal\bb_track\Entity\Submission;
  */
 final class WorkActivityInput {
 
-  use WorkTimePersistence;
+  use WorkTimePersistenceTrait;
 
   /**
    * Constructs the application service.

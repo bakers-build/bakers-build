@@ -114,7 +114,6 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
     $workspace->save();
 
     $human = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $human);
 
     $membership = OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
       ->setOwner($human)
@@ -282,7 +281,6 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
     $this->leadOf($workspace);
     $owner = $this->teamOwnerOf($workspace, $team);
     $human = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $human);
     $service = $this->serviceAccount($workspace, 'service-ci-eeeeeeee');
     foreach ([$human, $service] as $account) {
       OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
@@ -322,7 +320,6 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
     $this->setCurrentUser($lead);
 
     $human = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $human);
     $service = $this->serviceAccount($workspace, 'service-ci-dddddddd');
     $memberships = [];
     foreach ([$human, $service] as $account) {
@@ -391,7 +388,6 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
    */
   private function leadOf(BbWorkspaceInterface $workspace): UserInterface {
     $lead = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $lead);
     $role = OgRole::load('bb_workspace-bb_workspace-lead');
     self::assertInstanceOf(OgRole::class, $role);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])
@@ -408,7 +404,6 @@ final class ServiceAccountMemberRoleOptionsTest extends KernelTestBase {
    */
   private function teamOwnerOf(BbWorkspaceInterface $workspace, BbTeamInterface $team): UserInterface {
     $owner = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $owner);
     $role = OgRole::load('bb_workspace-bb_workspace-contributor');
     self::assertInstanceOf(OgRole::class, $role);
     OgMembership::create(['type' => OgMembershipInterface::TYPE_DEFAULT])

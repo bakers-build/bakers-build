@@ -22,7 +22,6 @@ use Drupal\bb_core\RunLog\RunLogPolicy;
 use Drupal\bb_core\RunLog\RunLogStore;
 use Drupal\file\FileInterface;
 use Drupal\ui_patterns\SourcePluginBase;
-use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -380,7 +379,6 @@ final class RunCanonicalViewTest extends KernelTestBase {
     self::assertMatchesRegularExpression('#<a[^>]*data-hx-boost="false"[^>]*><span class="button__label">Log</span>#', $html, 'The Log downloads outside the boost.');
 
     $guest = $this->createUser([]);
-    self::assertInstanceOf(UserInterface::class, $guest);
     $this->setCurrentUser($guest);
     $html = $this->renderBuild($this->inspector()->status($this->run));
     self::assertStringContainsString('plugins: claude install failed: 401', $html);
@@ -520,7 +518,6 @@ final class RunCanonicalViewTest extends KernelTestBase {
       ->set('error_log', "Error: dispatch exploded\nstack trace")
       ->save();
     $viewer = $this->createUser(['view bb_ticket', 'view bb_run']);
-    self::assertInstanceOf(UserInterface::class, $viewer);
     $this->setCurrentUser($viewer);
     self::assertTrue($this->run->access('view'));
 
@@ -553,7 +550,6 @@ final class RunCanonicalViewTest extends KernelTestBase {
   public function testOverlayCarriesTheLogAccessCacheability(): void {
     $this->run->set('error_log', 'dispatch exploded')->save();
     $editor = $this->createUser(['view bb_ticket', 'view bb_run', 'update any bb_ticket']);
-    self::assertInstanceOf(UserInterface::class, $editor);
     $this->setCurrentUser($editor);
     $access = CacheableMetadata::createFromObject($this->run->access('view_log', NULL, TRUE));
     self::assertNotSame([], $access->getCacheTags());

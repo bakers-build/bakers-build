@@ -22,6 +22,7 @@ import {
 } from '../Component/ticket-content/index.js';
 import {
   commentItems,
+  isReadyToTest,
   ticketHeaderTree,
   ticketTitleOf,
 } from '../Component/ticket-detail/index.js';
@@ -56,6 +57,7 @@ const testLinks = (links: readonly KindedLink[]): VNode[] =>
         ),
       ];
 const EMPTY = 'Nothing to test yet.';
+const NOT_READY = 'Not ready to test.';
 
 /** The Testing tab: the newest testing_instruction comment and its add-on card. */
 export class TicketTestingScreen extends AsyncScreen<TicketDetailDocument> {
@@ -63,7 +65,14 @@ export class TicketTestingScreen extends AsyncScreen<TicketDetailDocument> {
     id: 'ticket.testing',
     path: '/tickets/:ticketId/testing',
     parent: 'project.tickets',
-    tab: { id: 'testing', label: 'Testing', scope: 'ticket', weight: 20 },
+    tab: {
+      id: 'testing',
+      label: 'Testing',
+      scope: 'ticket',
+      weight: 20,
+      available: (context) =>
+        isReadyToTest(readTicket(context as ScreenContext)),
+    },
     fallback: { routeId: 'my.work' },
     context: ticketInputContext,
   } satisfies RouteMetadata;
@@ -205,13 +214,17 @@ export class TicketTestingScreen extends AsyncScreen<TicketDetailDocument> {
           width: '100%',
           flexShrink: 1,
         },
-        item
-          ? MarkdownLines({
-              id: 'ticket-testing-body',
-              lines: item.bodyLines,
-            })
-          : textNode({ id: 'ticket-testing-empty', content: EMPTY }),
-        ...testLinks(ticketTestLinks(document)),
+        ...(!isReadyToTest(document)
+          ? [textNode({ id: 'ticket-testing-empty', content: NOT_READY })]
+          : [
+              item
+                ? MarkdownLines({
+                    id: 'ticket-testing-body',
+                    lines: item.bodyLines,
+                  })
+                : textNode({ id: 'ticket-testing-empty', content: EMPTY }),
+              ...testLinks(ticketTestLinks(document)),
+            ]),
       ),
       ...(card ? [card] : []),
     );

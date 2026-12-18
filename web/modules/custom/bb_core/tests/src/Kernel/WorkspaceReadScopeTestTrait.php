@@ -7,6 +7,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Entity\BbVocabulary;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 
 /**
@@ -340,7 +341,7 @@ trait WorkspaceReadScopeTestTrait {
     $this->container->get('entity_type.manager')->getStorage('user_role')
       ->create(['id' => $role_id, 'label' => $role_id])->save();
     if ($permissions !== []) {
-      user_role_grant_permissions($role_id, $permissions);
+      Role::load($role_id)->grantPermissions($permissions)->save();
     }
     $account = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => $name, 'status' => 1, 'roles' => [$role_id]]);

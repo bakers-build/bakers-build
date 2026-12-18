@@ -735,8 +735,8 @@ describe('Conductor', () => {
 
     await conductor.tick();
 
-    // FakeWorkspace has no WORKFLOW.md → bare command from the chosen agent.
-    expect(executor.started[0]?.command).toBe('run-hi');
+    // The command comes from the chosen agent.
+    expect(executor.started[0]?.command).toMatch(/^run-hi\b/);
     expect(remote.calls.markRunning[0]).toMatchObject({
       runUuid: 'r-1',
       attrs: { agent: 'hi' },
@@ -1155,8 +1155,8 @@ describe('Conductor', () => {
     expect(input?.workspacePath).toBe('/fake/BB-1');
     expect(input?.ticket.url).toBe('https://issues/1');
     // The conductor launches the run via the agent plugin's command. The
-    // FakeWorkspace has no WORKFLOW.md (instructions === null) → bare command.
-    expect(input?.command).toBe('claude');
+    // FakeWorkspace has WORKFLOW.md → claude with the rendered default prompt.
+    expect(input?.command).toMatch(/^claude 'You are working ticket BB-1 /);
     expect(input?.env).toEqual({
       BAKERS_URL: 'http://web',
       BAKERS_ID: 't-1',
@@ -3879,7 +3879,7 @@ describe('Conductor', () => {
     const workspace = new FakeWorkspace();
     workspace.ensure = async (identifier: string) => ({
       path: `/fake/${identifier}`,
-      instructions: null,
+      instructions: 'WORKFLOW content',
       created: false, // exists, but nothing says it is provisioned
     });
     const conductor = await startedConductor(
@@ -3995,7 +3995,7 @@ describe('Conductor', () => {
     const workspace = new FakeWorkspace();
     workspace.ensure = async (identifier: string) => ({
       path: `/fake/${identifier}`,
-      instructions: null,
+      instructions: 'WORKFLOW content',
       created,
     });
     const conductor = await startedConductor(
@@ -4067,7 +4067,11 @@ describe('Conductor', () => {
       handler: 'code',
     });
     const workspace = new FakeWorkspace();
-    workspace.ensure = async () => ({ path, instructions: null, created });
+    workspace.ensure = async () => ({
+      path,
+      instructions: 'WORKFLOW content',
+      created,
+    });
     const conductor = await startedConductor(
       makeConfig(),
       remote,
@@ -4183,9 +4187,9 @@ describe('Conductor', () => {
     }
   });
 
-  // --- missing WORKFLOW.md warns and proceeds (BB-84) ---------------------
+  // --- missing WORKFLOW.md: own prompt starts, default prompt fails (BAKERS-588) ---
 
-  it('dispatch warns (naming ticket + workspace) when WORKFLOW.md is missing, but still starts the run', async () => {
+  function queuedWorkingRun(): FakeBbRemote {
     const remote = new FakeBbRemote({
       tickets: {
         't-1': { identifier: 'BB-1', title: 'One', state: 'working' },
@@ -4198,80 +4202,73 @@ describe('Conductor', () => {
       stateAtStart: 'working',
       handler: 'code',
     });
+    return remote;
+  }
+
+  it('dispatch fails the run, naming WORKFLOW.md, when it is missing and the prompt is the default', async () => {
+    const remote = queuedWorkingRun();
     const executor = new RecordingExecutor();
-    // FakeWorkspace → instructions=null → no WORKFLOW.md.
-    const { log, calls } = spyLogger();
+    const conductor = new TestConductor(
+      makeConfig(),
+      remote,
+      executor,
+      new FakeWorkspace({ instructions: null }),
+      resolved(fakeAgent),
+      spyLogger().log,
+      CHECKOUT,
+    );
+    await conductor.start();
+
+    await conductor.tick();
+
+    expect(executor.started).toHaveLength(0);
+    expect(remote.calls.markFailed).toHaveLength(1);
+    expect(remote.calls.markFailed[0]?.errorLog).toContain('WORKFLOW.md');
+    expect(remote.calls.markFailed[0]?.errorLog).toContain('/fake/BB-1');
+  });
+
+  it("dispatch starts the agent with the project's own prompt when WORKFLOW.md is missing", async () => {
+    const remote = queuedWorkingRun();
+    const executor = new RecordingExecutor();
+    const conductor = new TestConductor(
+      makeConfig({ prompt: 'Own prompt {identifier}' }),
+      remote,
+      executor,
+      new FakeWorkspace({ instructions: null }),
+      resolved(fakeAgent),
+      spyLogger().log,
+      CHECKOUT,
+    );
+    await conductor.start();
+
+    await conductor.tick();
+
+    expect(remote.calls.markFailed).toHaveLength(0);
+    expect(executor.started).toHaveLength(1);
+    expect(executor.started[0]?.command).toContain('Own prompt BB-1');
+  });
+
+  it('dispatch starts the agent with the default prompt when WORKFLOW.md is present', async () => {
+    const remote = queuedWorkingRun();
+    const executor = new RecordingExecutor();
     const conductor = new TestConductor(
       makeConfig(),
       remote,
       executor,
       new FakeWorkspace(),
       resolved(fakeAgent),
-      log,
+      spyLogger().log,
       CHECKOUT,
     );
     await conductor.start();
 
     await conductor.tick();
 
-    const warn = calls.find(
-      (c) => c.level === 'warn' && String(c.msg).includes('WORKFLOW.md'),
-    );
-    expect(warn).toBeDefined();
-    expect(warn?.obj).toMatchObject({
-      ticket: 'BB-1',
-      workspace: '/fake/BB-1',
-    });
-    expect(warn?.msg).toContain(
-      'WORKFLOW.md missing — no project instructions dispatched',
-    );
-    // Nothing is blocked — the run still starts without project instructions.
+    expect(remote.calls.markFailed).toHaveLength(0);
     expect(executor.started).toHaveLength(1);
-  });
-
-  it('dispatch does not warn about WORKFLOW.md when it is present', async () => {
-    const remote = new FakeBbRemote({
-      tickets: {
-        't-1': { identifier: 'BB-1', title: 'One', state: 'working' },
-      },
-    });
-    remote.queue.push({
-      runUuid: 'r-1',
-      runId: 1,
-      ticketUuid: 't-1',
-      stateAtStart: 'working',
-      handler: 'code',
-    });
-    const executor = new RecordingExecutor();
-    const workspace = new FakeWorkspace();
-    workspace.ensure = async (identifier: string) => ({
-      path: `/fake/${identifier}`,
-      instructions: {
-        path: `/fake/${identifier}/WORKFLOW.md`,
-        sha256: 'abc',
-        text: 'WORKFLOW content',
-      },
-      created: true,
-    });
-    const { log, calls } = spyLogger();
-    const conductor = new TestConductor(
-      makeConfig(),
-      remote,
-      executor,
-      workspace,
-      resolved(fakeAgent),
-      log,
-      CHECKOUT,
+    expect(executor.started[0]?.command).toContain(
+      'You are working ticket BB-1 in state working. 1. Read ./WORKFLOW.md',
     );
-    await conductor.start();
-
-    await conductor.tick();
-
-    expect(
-      calls.some(
-        (c) => c.level === 'warn' && String(c.msg).includes('WORKFLOW.md'),
-      ),
-    ).toBe(false);
   });
 });
 
@@ -5694,7 +5691,7 @@ describe('Conductor — bakers ui refresh signal', () => {
     return {
       ensure: async () => ({
         path: worktree,
-        instructions: null,
+        instructions: 'WORKFLOW content',
         created: false,
       }),
       remove: async () => 'removed',

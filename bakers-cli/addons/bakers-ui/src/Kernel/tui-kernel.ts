@@ -210,7 +210,7 @@ export async function runTicketTui(
   const tabLocation = (): TabLocation | null => {
     const screen = active();
     return screen
-      ? routes.tabLocation(screen.id, context().params ?? {})
+      ? routes.tabLocation(screen.id, context().params ?? {}, context())
       : null;
   };
   // The terminal geometry. The renderer knows it once there is one — it is the

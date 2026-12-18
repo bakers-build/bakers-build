@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Cache\Cache;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\og\Og;
@@ -183,7 +184,7 @@ final class ConductorRegistrationAccessTest extends KernelTestBase {
     $owner = $this->teamContributor('b');
     $conductor = $this->heartbeat($owner, 'project-b', ['current_load' => 1]);
     Og::getMembership($this->fixture('b', 'bb_team'), $owner, OgMembershipInterface::ALL_STATES)?->delete();
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
 
     $refusal = $this->refusal($owner, 'project-b', ['current_load' => 4]);
 
@@ -203,7 +204,7 @@ final class ConductorRegistrationAccessTest extends KernelTestBase {
     foreach (['bb_team', 'bb_workspace'] as $group) {
       Og::getMembership($this->fixture('a', $group), $owner, OgMembershipInterface::ALL_STATES)?->delete();
     }
-    $this->container->get('cache.static')->deleteAll();
+    Cache::invalidateTags(['og_membership_list']);
 
     $refusal = $this->refusal($owner, 'shared', ['current_load' => 4]);
 

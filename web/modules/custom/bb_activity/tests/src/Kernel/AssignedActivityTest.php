@@ -12,7 +12,6 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\ui_patterns\SourcePluginBase;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -79,7 +78,6 @@ final class AssignedActivityTest extends KernelTestBase {
     $this->projectId = (int) $project->id();
     foreach (['owner', 'first', 'second', 'reviewer', 'reader'] as $name) {
       $account = $this->createUser(['access user profiles'], $name);
-      self::assertInstanceOf(UserInterface::class, $account);
       $this->addMembership($workspace, $account, ['contributor']);
       $this->seatOnProjectTeam($project, $account);
       $this->people[$name] = $account;

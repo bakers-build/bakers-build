@@ -28,6 +28,7 @@ final class BbTermTest extends KernelTestBase {
     'options',
     'link',
     'text',
+    'filter',
     'user',
     'state_machine',
     'entity',

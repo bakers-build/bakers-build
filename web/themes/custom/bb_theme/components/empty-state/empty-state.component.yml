@@ -28,7 +28,10 @@ props:
       title: Icon
       description: >-
         Small decorative icon beside the existing list message; defaults to
-        inbox.
+        inbox. `signpost-missing` and `signpost-denied` use the page layout, and
+        so do `signpost-seeking`, `signpost-near` and `signpost-found`: the same
+        signpost, moving while the way is being looked for, and still under
+        prefers-reduced-motion.
     compact:
       type: boolean
       title: Compact

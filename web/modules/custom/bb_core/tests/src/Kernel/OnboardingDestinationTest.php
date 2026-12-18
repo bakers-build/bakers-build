@@ -11,7 +11,6 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Onboarding\OnboardingDestination;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -82,7 +81,6 @@ final class OnboardingDestinationTest extends KernelTestBase {
    */
   public function testIsCompleteReadsStoredFlagNotProfileFields(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     self::assertFalse($this->destination->isComplete($account));
 
     $account->set('field_onboarding_completed', TRUE)->save();
@@ -96,7 +94,6 @@ final class OnboardingDestinationTest extends KernelTestBase {
     FieldConfig::loadByName('user', 'user', OnboardingDestination::COMPLETION_FIELD)?->delete();
     $this->container->get('entity_field.manager')->clearCachedFieldDefinitions();
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     self::assertTrue($this->destination->isComplete($account));
   }
 
@@ -124,7 +121,6 @@ final class OnboardingDestinationTest extends KernelTestBase {
    */
   public function testMarkCompleteSetsStoredFlag(): void {
     $account = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $account);
     self::assertFalse($this->destination->isComplete($account));
     $this->destination->markComplete($account);
     self::assertTrue($this->destination->isComplete($account));

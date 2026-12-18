@@ -1,0 +1,129 @@
+diff --git a/config/sync/core.entity_view_display.bb_team.bb_team.full.yml b/config/sync/core.entity_view_display.bb_team.bb_team.full.yml
+index ab5875a7c..9733fcc07 100644
+--- a/config/sync/core.entity_view_display.bb_team.bb_team.full.yml
++++ b/config/sync/core.entity_view_display.bb_team.bb_team.full.yml
+@@ -4,9 +4,15 @@ status: true
+ dependencies:
+   config:
+     - core.entity_view_mode.bb_team.full
++    - views.view.activities
++    - views.view.projects
+   module:
+     - bb_core
+     - display_builder
++    - ui_patterns
++    - views
++  theme:
++    - bb_theme
+   enforced:
+     module:
+       - og
+diff --git a/config/sync/core.entity_view_display.user.user.compact.yml b/config/sync/core.entity_view_display.user.user.compact.yml
+index 9155a04bb..b4c7adc94 100644
+--- a/config/sync/core.entity_view_display.user.user.compact.yml
++++ b/config/sync/core.entity_view_display.user.user.compact.yml
+@@ -9,7 +9,10 @@ dependencies:
+     - field.field.user.user.user_picture
+   module:
+     - display_builder
++    - ui_patterns
+     - user
++  theme:
++    - bb_theme
+   enforced:
+     config:
+       - image.style.avatar
+@@ -52,6 +55,7 @@ bundle: user
+ mode: compact
+ content: {  }
+ hidden:
++  created: true
+   field_full_name: true
+   field_onboarding_completed: true
+   member_for: true
+diff --git a/config/sync/core.entity_view_display.user.user.full.yml b/config/sync/core.entity_view_display.user.user.full.yml
+index ac21d30d9..9673b63ea 100644
+--- a/config/sync/core.entity_view_display.user.user.full.yml
++++ b/config/sync/core.entity_view_display.user.user.full.yml
+@@ -9,7 +9,10 @@ dependencies:
+     - field.field.user.user.user_picture
+   module:
+     - display_builder
++    - ui_patterns
+     - user
++  theme:
++    - bb_theme
+   enforced:
+     config:
+       - image.style.avatar
+@@ -68,6 +71,7 @@ bundle: user
+ mode: full
+ content: {  }
+ hidden:
++  created: true
+   field_full_name: true
+   field_onboarding_completed: true
+   member_for: true
+diff --git a/config/sync/field.settings.yml b/config/sync/field.settings.yml
+deleted file mode 100644
+index 1578b105e..000000000
+--- a/config/sync/field.settings.yml
++++ /dev/null
+@@ -1 +0,0 @@
+-purge_batch_size: 50
+diff --git a/config/sync/filter.format.bb_rich.yml b/config/sync/filter.format.bb_rich.yml
+index ad2e44bb7..94e6fd932 100644
+--- a/config/sync/filter.format.bb_rich.yml
++++ b/config/sync/filter.format.bb_rich.yml
+@@ -16,7 +16,7 @@ filters:
+     status: true
+     weight: 10
+     settings:
+-      allowed_html: '<br> <p> <strong> <em> <ul> <ol> <li> <a href hreflang title> <code> <pre> <h1 id> <h2 id> <h3 id> <h4 id> <blockquote> <hr> <table> <thead> <tbody> <tr> <th class="markdown-align-left markdown-align-center markdown-align-right"> <td class="markdown-align-left markdown-align-center markdown-align-right">'
++      allowed_html: '<a href hreflang title> <blockquote> <br> <code> <em> <h1 id> <h2 id> <h3 id> <h4 id> <hr> <li> <ol> <p> <pre> <strong> <table> <tbody> <td class="markdown-align-left markdown-align-center markdown-align-right"> <th class="markdown-align-left markdown-align-center markdown-align-right"> <thead> <tr> <ul>'
+       filter_html_help: false
+       filter_html_nofollow: false
+   markdown_easy:
+diff --git a/config/sync/system.performance.yml b/config/sync/system.performance.yml
+index 2219cf102..20e1dccaa 100644
+--- a/config/sync/system.performance.yml
++++ b/config/sync/system.performance.yml
+@@ -5,7 +5,7 @@ cache:
+     max_age: 0
+ css:
+   preprocess: true
+-  gzip: true
++  compress: true
+ fast_404:
+   enabled: true
+   paths: '/\.(?:txt|png|gif|jpe?g|css|js|ico|swf|flv|cgi|bat|pl|dll|exe|asp)$/i'
+@@ -13,4 +13,4 @@ fast_404:
+   html: '<!DOCTYPE html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested URL "@path" was not found on this server.</p></body></html>'
+ js:
+   preprocess: true
+-  gzip: true
++  compress: true
+diff --git a/config/sync/system.site.yml b/config/sync/system.site.yml
+index 66bad42f1..091a60eef 100644
+--- a/config/sync/system.site.yml
++++ b/config/sync/system.site.yml
+@@ -9,7 +9,6 @@ page:
+   403: ''
+   404: ''
+   front: /home
+-admin_compact_mode: false
+ weight_select_max: 100
+ default_langcode: en
+ mail_notification: null
+diff --git a/config/sync/views.view.user_admin_people.yml b/config/sync/views.view.user_admin_people.yml
+index e8cad18d5..8b52334a0 100644
+--- a/config/sync/views.view.user_admin_people.yml
++++ b/config/sync/views.view.user_admin_people.yml
+@@ -3,6 +3,7 @@ langcode: en
+ status: true
+ dependencies:
+   module:
++    - bb_core
+     - user
+ _core:
+   default_config_hash: hZxrM4LiKjRy1g-zZSX1RExTVK8SKQAtMrsRER1420I

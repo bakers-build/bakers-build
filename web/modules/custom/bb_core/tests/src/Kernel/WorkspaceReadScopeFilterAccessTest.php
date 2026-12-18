@@ -46,7 +46,7 @@ final class WorkspaceReadScopeFilterAccessTest extends KernelTestBase {
    */
   protected static $modules = [
     'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'field', 'og', 'file', 'image', 'serialization', 'jsonapi',
+    'link', 'text', 'filter', 'field', 'og', 'file', 'image', 'serialization', 'jsonapi',
     'bb_core',
   ];
 

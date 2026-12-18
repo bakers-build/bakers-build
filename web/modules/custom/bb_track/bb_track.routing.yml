@@ -33,7 +33,7 @@ bb_track.worklog.edit:
   requirements:
     _user_is_logged_in: 'TRUE'
     _entity_access: 'bb_track_worklog.view'
-    _custom_access: '\Drupal\bb_track\Access\WorklogFormAccess::own'
+    _custom_access: '\Drupal\bb_track\Access\WorklogFormAccess::edit'
   options:
     parameters:
       bb_track_worklog:

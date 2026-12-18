@@ -34,7 +34,7 @@ trait PlainResourceTrait {
     foreach ($fields as $field) {
       $attributes[$field] = new ResourceTypeAttribute($field);
     }
-    $type = new ResourceType($name, $name, '', FALSE, FALSE, FALSE, FALSE, $attributes, $name);
+    $type = new ResourceType($name, $name, \stdClass::class, FALSE, FALSE, FALSE, FALSE, $attributes, $name);
     $type->setRelatableResourceTypes([]);
     return $type;
   }

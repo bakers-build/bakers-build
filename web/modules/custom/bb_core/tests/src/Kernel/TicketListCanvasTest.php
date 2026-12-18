@@ -557,7 +557,6 @@ final class TicketListCanvasTest extends KernelTestBase {
    */
   private function asAccountWith(array $permissions): void {
     $account = $this->createUser($permissions);
-    self::assertInstanceOf(UserInterface::class, $account);
     self::assertSame(
       in_array('create bb_ticket', $permissions, TRUE),
       $account->hasPermission('create bb_ticket'),
@@ -624,7 +623,6 @@ final class TicketListCanvasTest extends KernelTestBase {
     // composition rather than about tenancy — which TicketIndexReadScopeTest
     // owns.
     $account = $this->createUser(['administer bakers', 'view bb_ticket']);
-    self::assertInstanceOf(UserInterface::class, $account);
     $this->setCurrentUser($account);
 
     $workspace = $this->create('bb_workspace', [

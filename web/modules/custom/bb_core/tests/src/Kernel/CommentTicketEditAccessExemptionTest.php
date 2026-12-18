@@ -171,7 +171,6 @@ final class CommentTicketEditAccessExemptionTest extends KernelTestBase {
       ['write bakers via session scope', 'update any bb_ticket'],
       'flattened-token-identity',
     );
-    self::assertInstanceOf(UserInterface::class, $machine);
     $workspace = $this->createWorkspace('tenant-g');
     $project = $this->createProject('below-g', $workspace);
     // A membership carrying no OG role at all: BB-462 D9 deleted the
@@ -232,7 +231,6 @@ final class CommentTicketEditAccessExemptionTest extends KernelTestBase {
    */
   private function createSessionActor(string $name): UserInterface {
     $actor = $this->createUser(['write bakers via session scope'], $name);
-    self::assertInstanceOf(UserInterface::class, $actor);
     return $actor;
   }
 

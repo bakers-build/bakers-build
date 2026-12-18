@@ -5,10 +5,13 @@
 import { Given, When, Then } from '../../bdd.fixtures';
 import { createBdd } from 'playwright-bdd';
 import { expect } from '@playwright/test';
-import type { Page, Response } from '@playwright/test';
+import type { ElementHandle, Page, Response } from '@playwright/test';
 import { test } from '../../bdd.fixtures';
 import { php } from '../../support/drush';
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 
 const { After } = createBdd(test);
 
@@ -33,7 +36,7 @@ const linksDefinition = (version: string) => ({
   },
 });
 
-type Subject = { ticket: string; url: string; conductor: string; version: string; response?: Response | null; target?: string };
+type Subject = { ticket: string; url: string; conductor: string; version: string; response?: Response | null; target?: string; region?: ElementHandle; slow?: { server: Server; requests: number } };
 
 const disposable = new WeakMap<Page, Subject>();
 
@@ -105,6 +108,8 @@ After({ tags: '@feature:ticket-link-entry' }, async ({ page }) => {
   const found = disposable.get(page);
   disposable.delete(page);
   if (!found) return;
+  found.slow?.server.close();
+  found.slow?.server.closeAllConnections();
   php([
     '$etm = \\Drupal::entityTypeManager();',
     `$c = current($etm->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "${found.conductor}"]));`,
@@ -140,6 +145,22 @@ When('the runner answers with a link', async ({ page, baseURL }) => {
   answer(page, 'done', `[Log in to the preview](<${linkTarget(page, baseURL)}>)`);
 });
 
+When('the runner answers with a link that needs {int} seconds to load', async ({ page }, seconds: number) => {
+  // A real server: Playwright routes do not see the target of a redirect.
+  const server = createServer((request, response) => {
+    if (request.url !== '/slow') {
+      response.writeHead(404).end();
+      return;
+    }
+    slow.requests++;
+    setTimeout(() => response.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>Opened</h1>'), seconds * 1000);
+  });
+  const slow = (subject(page).slow = { server, requests: 0 });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const target = (subject(page).target = `http://127.0.0.1:${(server.address() as AddressInfo).port}/slow`);
+  answer(page, 'done', `[Log in to the preview](<${target}>)`);
+});
+
 When('the runner answers with a local-only link', async ({ page, baseURL }) => {
   answer(page, 'done', `[Log in to the preview](<${linkTarget(page, baseURL)}>)\n\n_local only — no tunnel runs_`);
 });
@@ -160,9 +181,40 @@ Then('I land on the link the runner answered with', async ({ page }) => {
   await expect(page).toHaveURL(subject(page).target!, { timeout: 15_000 });
 });
 
-Then('the link page is at the step {string}', async ({ page }, step: string) => {
-  const current = page.getByRole('listitem').filter({ hasText: 'In progress' });
-  await expect(current).toContainText(step, { timeout: 10_000 });
+Then('the link was asked for once', async ({ page }) => {
+  expect(subject(page).slow!.requests).toBe(1);
+});
+
+Then('the link is being generated with the status {string}', async ({ page }, status: string) => {
+  await expect(page.getByRole('heading', { level: 1, name: 'Link is being generated', exact: true })).toBeVisible();
+  const region = page.getByRole('status').filter({ hasText: status });
+  await expect(region).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(0);
+  subject(page).region ??= (await region.elementHandle())!;
+});
+
+Then('the status changed in place', async ({ page }) => {
+  // A live region announces only while it stays on the page; after a reload the first one is gone.
+  const current = await page.getByRole('status').filter({ hasText: 'Starting the environment' }).elementHandle();
+  expect(await subject(page).region!.evaluate((first, now) => first === now, current)).toBe(true);
+});
+
+Then('the signpost moves', async ({ page }) => {
+  const running = await page.getByRole('status').evaluate((region) =>
+    region.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length);
+  expect(running).toBeGreaterThan(0);
+});
+
+Given('I prefer reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+
+Then('nothing on the page moves', async ({ page }) => {
+  const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+  expect(running).toBe(0);
+  // The logo's steam is an animation inside the SVG file, so only its source tells.
+  const logo = page.getByRole('img', { name: 'bakers.build' });
+  expect(await logo.evaluate((img: HTMLImageElement) => img.currentSrc)).not.toContain('steam');
 });
 
 Then('the link page is titled {string}', async ({ page }, title: string) => {

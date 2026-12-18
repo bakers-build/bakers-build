@@ -211,6 +211,7 @@ display:
         - 'languages:language_content'
         - 'languages:language_interface'
         - url
+        - url.query_args
       tags: {  }
   deployments:
     id: deployments

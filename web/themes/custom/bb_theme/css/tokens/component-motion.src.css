@@ -1,0 +1,13 @@
+@theme static {
+  --animate-signpost-turn: signpost-turn 3.2s ease-in-out infinite;
+  --animate-signpost-turn-late: signpost-turn 3.2s ease-in-out calc(3.2s / -2) infinite;
+  --animate-signpost-nod: signpost-nod 1.2s ease-in-out infinite;
+  @keyframes signpost-turn {
+    0%, 20%, 90%, 100% { transform: scaleX(1); }
+    45%, 65% { transform: scaleX(-1); }
+  }
+  @keyframes signpost-nod {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(3px); }
+  }
+}

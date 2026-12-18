@@ -1,0 +1,22 @@
+$ ddev drush config:status
+ --------------------------------------- ----------- 
+  Name                                    State      
+ --------------------------------------- ----------- 
+  core.entity_form_display.bb_ticket.bb   Different  
+  _ticket.property                                   
+  search_api.index.bb_tickets             Different  
+  views.view.activities                   Different  
+  views.view.bb_webhooks                  Different  
+  views.view.conductors                   Different  
+  views.view.groups                       Different  
+  views.view.machines                     Different  
+  views.view.project_board                Different  
+  views.view.projects                     Different  
+  views.view.runs                         Different  
+  views.view.ticket_comments              Different  
+  views.view.ticket_relations             Different  
+  views.view.ticket_runs                  Different  
+  views.view.ticket_testing               Different  
+  views.view.tickets                      Different  
+ --------------------------------------- ----------- 
+exit 0

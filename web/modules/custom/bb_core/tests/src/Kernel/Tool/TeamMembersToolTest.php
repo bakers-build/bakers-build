@@ -45,8 +45,9 @@ final class TeamMembersToolTest extends BakersToolTestBase {
    * Active members of active accounts, by username, with sorted roles.
    */
   public function testListsActiveMembersWithRoles(): void {
-    $bea = user_load_by_name('bea');
-    $cem = user_load_by_name('cem');
+    $users = $this->container->get('entity_type.manager')->getStorage('user');
+    $bea = current($users->loadByProperties(['name' => 'bea']));
+    $cem = current($users->loadByProperties(['name' => 'cem']));
     assert($bea instanceof UserInterface && $cem instanceof UserInterface);
     self::assertSame([
       'members' => [

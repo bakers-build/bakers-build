@@ -547,10 +547,8 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
    */
   private function seed(): void {
     $me = $this->createUser(['administer bakers', 'view bb_ticket'], 'me');
-    self::assertInstanceOf(UserInterface::class, $me);
     $this->me = $me;
     $other = $this->createUser([], 'somebody-else');
-    self::assertInstanceOf(UserInterface::class, $other);
     $this->setCurrentUser($this->me);
 
     $workspace = $this->create('bb_workspace', [

@@ -11,7 +11,6 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Plugin\UiPatterns\Source\BbEntityPageHeaderMarkSource;
 use Drupal\file\Entity\File;
 use Drupal\ui_patterns\SourcePluginBase;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -78,7 +77,6 @@ final class EntityPageHeaderMarkTest extends KernelTestBase {
     $this->team = $team;
 
     $member = $this->createUser([], 'crew-member');
-    self::assertInstanceOf(UserInterface::class, $member);
     $this->addMembership($workspace, $member, ['contributor']);
     $this->addMembership($team, $member, ['member']);
     $this->setCurrentUser($member);

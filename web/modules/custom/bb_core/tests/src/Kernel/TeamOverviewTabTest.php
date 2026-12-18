@@ -11,7 +11,6 @@ use Drupal\bb_core\Controller\BbTeamTabController;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
-use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -193,7 +192,6 @@ final class TeamOverviewTabTest extends KernelTestBase {
    */
   public function testReaderWithoutViewAccessSeesNoOverviewContent(): void {
     $reader = $this->createUser([]);
-    self::assertInstanceOf(UserInterface::class, $reader);
     self::assertFalse($this->team->access('view', $reader), 'The fixture reader has no view access on the team.');
   }
 

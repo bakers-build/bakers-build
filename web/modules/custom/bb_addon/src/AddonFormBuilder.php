@@ -31,8 +31,8 @@ final class AddonFormBuilder {
       $element = self::element($field) + [
         '#title' => $field['title'] ?? $name,
         '#required' => $field['type'] !== 'boolean'
-        && in_array($name, $required, TRUE)
-        && !array_key_exists('default', $field),
+          && in_array($name, $required, TRUE)
+          && !array_key_exists('default', $field),
       ];
       if (isset($field['description'])) {
         $element['#description'] = $field['description'];

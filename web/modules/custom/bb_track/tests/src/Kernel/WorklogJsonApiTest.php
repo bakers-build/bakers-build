@@ -94,7 +94,7 @@ final class WorklogJsonApiTest extends KernelTestBase {
       'bb_team',
       'bb_project',
       'bb_ticket',
-      'bb_track_submission', 'bb_track_account', 'bb_track_worklog',
+      'bb_track_submission', 'bb_track_account', 'bb_track_worklog', 'bb_track_worklog_change',
     ] as $entity_type_id) {
       $this->installEntitySchema($entity_type_id);
     }
@@ -111,9 +111,6 @@ final class WorklogJsonApiTest extends KernelTestBase {
     $world_owner = $this->createUser([], 'world-owner');
     $employee = $this->createUser($permissions, 'employee-a');
     $peer = $this->createUser($permissions, 'employee-b');
-    self::assertInstanceOf(UserInterface::class, $world_owner);
-    self::assertInstanceOf(UserInterface::class, $employee);
-    self::assertInstanceOf(UserInterface::class, $peer);
     $this->worldOwner = $world_owner;
     $this->employee = $employee;
     $this->peer = $peer;

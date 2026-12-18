@@ -50,7 +50,7 @@ final class TicketLinkStripTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_run', 'bb_comment',
+      'bb_project', 'bb_ticket', 'bb_run', 'bb_comment', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -115,6 +115,7 @@ final class TicketLinkStripTest extends KernelTestBase {
    * The Testing tab's group holds the report and preview links only.
    */
   public function testTestLinksAreTheReportAndPreview(): void {
+    $this->markReadyToTest();
     $build = $this->source('bb_ticket_test_links', 'view.ticket_testing.testing');
 
     self::assertSame('bb_theme:link-group', $build['#component']);
@@ -135,6 +136,27 @@ final class TicketLinkStripTest extends KernelTestBase {
     $this->container->get('state')->set('bb_property_access_test.denied', []);
     $this->ticket->set('links', [['uri' => 'https://github.com/o/r/pull/485', 'title' => 'PR']])->save();
     self::assertArrayNotHasKey('#component', $this->source('bb_ticket_test_links', 'view.ticket_testing.testing'));
+  }
+
+  /**
+   * Without ready-to-test the group is gone; the links stay on the ticket.
+   */
+  public function testTestLinksNeedReadyToTest(): void {
+    self::assertArrayNotHasKey('#component', $this->source('bb_ticket_test_links', 'view.ticket_testing.testing'));
+
+    $this->markReadyToTest();
+    self::assertSame('bb_theme:link-group', $this->source('bb_ticket_test_links', 'view.ticket_testing.testing')['#component']);
+
+    $this->ticket->set('labels', [])->save();
+    self::assertArrayNotHasKey('#component', $this->source('bb_ticket_test_links', 'view.ticket_testing.testing'));
+    self::assertCount(4, $this->ticket->get('links'), 'The links stay stored.');
+  }
+
+  /**
+   * Gives the ticket the ready-to-test label.
+   */
+  private function markReadyToTest(): void {
+    $this->ticket->set('labels', [$this->create('bb_term', ['vid' => 'label', 'name' => 'ready-to-test'])->id()])->save();
   }
 
   /**

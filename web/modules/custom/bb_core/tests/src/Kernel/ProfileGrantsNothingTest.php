@@ -36,7 +36,7 @@ final class ProfileGrantsNothingTest extends KernelTestBase {
     'file', 'image',
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
-    'link', 'text', 'bb_core',
+    'link', 'text', 'filter', 'bb_core',
   ];
 
   /**
@@ -60,7 +60,6 @@ final class ProfileGrantsNothingTest extends KernelTestBase {
    */
   public function testSavingProfileFieldsGrantsNothing(): void {
     $user = $this->createUser();
-    self::assertInstanceOf(UserInterface::class, $user);
 
     $membership_storage = $this->container->get('entity_type.manager')->getStorage('og_membership');
     $roles_before = $user->getRoles();

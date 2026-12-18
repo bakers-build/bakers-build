@@ -263,7 +263,6 @@ final class ReviewStateTransitionFormTest extends KernelTestBase {
       'view bb_comment',
       ...$extra,
     ], $name);
-    self::assertInstanceOf(UserInterface::class, $account);
     return $account;
   }
 
