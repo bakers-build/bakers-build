@@ -86,6 +86,8 @@ COPY --chown=root --from=php /var/www/html /var/www/html
 COPY --chown=root docker/nginx/oauth-discovery.conf /etc/nginx/oauth-discovery.conf
 # http-level rate-limit zone for /oauth/register (applied in oauth-discovery.conf).
 COPY --chown=root docker/nginx/oauth-register-zone.conf /etc/nginx/conf.d/oauth-register-zone.conf
+# The preview gate (8081) and frpc control (8082) of the shared preview server.
+COPY --chown=root docker/nginx/previews.conf /etc/nginx/conf.d/previews.conf
 
 # --- Docs site build stage ---
 # The VitePress site (docs/) plus the plugin marketplace: marketplace.json and

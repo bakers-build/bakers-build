@@ -62,6 +62,8 @@ services:
       DRUPAL_HASH_SALT: ${DRUPAL_HASH_SALT:?Set DRUPAL_HASH_SALT}
       # SaaS: run-log storage stays off; only docker/compose/docker-compose.yml may enable it.
       FEATURE_FLAG_RUN_LOG_STORAGE: "0"
+      PREVIEW_DOMAIN: ${PREVIEW_DOMAIN:-}
+      PREVIEW_PLUGIN_SECRET: ${PREVIEW_PLUGIN_SECRET:-}
     volumes:
       - public_files:/var/www/html/web/sites/default/files
       - private_files:/var/www/html/private-files
@@ -153,6 +155,8 @@ services:
       DRUPAL_HASH_SALT: ${DRUPAL_HASH_SALT:?Set DRUPAL_HASH_SALT}
       # SaaS: run-log storage stays off; only docker/compose/docker-compose.yml may enable it.
       FEATURE_FLAG_RUN_LOG_STORAGE: "0"
+      PREVIEW_DOMAIN: ${PREVIEW_DOMAIN:-}
+      PREVIEW_PLUGIN_SECRET: ${PREVIEW_PLUGIN_SECRET:-}
       # Outbound SMTP: settings.container.php reads these at runtime (getenv). The
       # values are per-stack Komodo variables declared in komodo/bakers.toml; the
       # stack .env carries them, but Drupal only sees them if the runtime
@@ -221,6 +225,8 @@ services:
       DRUPAL_HASH_SALT: ${DRUPAL_HASH_SALT:?Set DRUPAL_HASH_SALT}
       # SaaS: run-log storage stays off; only docker/compose/docker-compose.yml may enable it.
       FEATURE_FLAG_RUN_LOG_STORAGE: "0"
+      PREVIEW_DOMAIN: ${PREVIEW_DOMAIN:-}
+      PREVIEW_PLUGIN_SECRET: ${PREVIEW_PLUGIN_SECRET:-}
       # Cron sends scheduled mail too, so it needs the same SMTP passthrough.
       MAIL_SMTP_DSN: ${MAIL_SMTP_DSN:-}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
@@ -247,6 +253,36 @@ services:
       DOCS_DOMAIN: ${DOCS_DOMAIN:-}
     networks:
       - internal
+
+  # The shared preview server (docker/nginx/previews.conf is its gate). Profile-gated: only
+  # stacks that set COMPOSE_PROFILES=...,previews and a PREVIEW_DOMAIN run it.
+  frps:
+    image: fatedier/frps:v0.72.1
+    profiles: [previews]
+    restart: unless-stopped
+    command: ["-c", "/etc/frp/frps.toml"]
+    configs:
+      - source: frps
+        target: /etc/frp/frps.toml
+    networks:
+      - internal
+
+configs:
+  frps:
+    content: |
+      # Only HTTP vhosts behind the nginx gate: no dashboard, no HTTPS vhost, and
+      # no port for tcp/udp proxies (an empty allowPorts list would allow every port).
+      bindPort = 7000
+      vhostHTTPPort = 8080
+      subDomainHost = "${PREVIEW_DOMAIN:-}"
+      allowPorts = [{ single = 1 }]
+      log.to = "console"
+      # Drupal decides every login and proxy (Login, NewProxy) and frees routes (CloseProxy).
+      [[httpPlugins]]
+      name = "bakers"
+      addr = "nginx:80"
+      path = "/_preview/frps/${PREVIEW_PLUGIN_SECRET:-}"
+      ops = ["Login", "NewProxy", "CloseProxy"]
 
 volumes:
   db:

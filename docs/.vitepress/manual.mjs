@@ -228,6 +228,7 @@ export const SIDEBAR = {
       ["Overview", "/self-hosting/"],
       ["Server", "/self-hosting/server"],
       ["Reverse proxy", "/self-hosting/reverse-proxy"],
+      ["Preview server", "/self-hosting/previews"],
     ]),
   ],
 }
