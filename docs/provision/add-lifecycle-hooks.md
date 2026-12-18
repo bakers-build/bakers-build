@@ -84,3 +84,34 @@ parent repository.
 
 A maintainer makes and delivers changes to protected files outside the isolated run. The host
 runtime has no such check and no such protection.
+
+### When the protection applies
+
+The protection applies only where a command can run on the host: when any runtime the project
+enables (`runtime.enabled`, else every catalog entry and the built-in `system`) runs commands on the
+host, such as [Docker](/addons/runtime-docker), [Bubblewrap](/addons/runtime-bwrap), microsandbox or
+`system`, or when the machine's [`runtime.placement`](/provision/tools-and-integrations#where-tools-run)
+puts a command on the host. [sbx](/addons/runtime-sbx) runs hooks, provision commands and links in its
+microVM, so a project that enables only sbx needs no protection:
+
+```js
+// VM-only project: no protection
+runtime: { enabled: ['sbx'] },
+hooks: { after_create: 'ddev start' },
+provision_exec: { drush: 'ddev drush "$@"' },
+```
+
+Its runs get no read-only mounts, and `forge_update_branch` and `forge_push` accept changes to
+`.bakers/`. A project that also enables a host runtime keeps the full protection for all its runs,
+sbx runs included: otherwise an sbx run could commit a changed `.bakers/` script that the next
+Docker run executes on the host.
+
+```js
+// project with a host runtime, alone or mixed: full protection
+runtime: { enabled: ['sbx', 'docker'], read_only: ['.bakers', '.ddev', '.github'] },
+hooks: { after_create: 'bash .bakers/ddev-init.sh' },
+```
+
+A command the machine places on the host turns the full protection back on, even in a VM-only
+project.
+

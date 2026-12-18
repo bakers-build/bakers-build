@@ -93,6 +93,25 @@ refuses `forge_push`, and the next run starts at the merge. When only ordinary f
 run merges `origin/<target>` itself. Protected conflicts or blocking read-only mounts need a
 maintainer.
 
+The protection applies only where a command can run on the host: when the project enables a runtime
+that runs commands on the host (Docker, Bubblewrap, microsandbox, `system`) or the machine places a
+command on the host with `runtime.placement`. A project that enables only
+[sbx](/addons/runtime-sbx), whose commands run in its microVM, needs none:
+
+```js
+// VM-only: no protection
+runtime: { enabled: ['sbx'] },
+hooks: { after_create: 'ddev start' },
+```
+
+```js
+// host runtime, alone or mixed with sbx: full protection for every run
+runtime: { enabled: ['sbx', 'docker'], read_only: ['.bakers', '.ddev', '.github'] },
+hooks: { after_create: 'bash .bakers/ddev-init.sh' },
+```
+
+See [when the protection applies](/provision/add-lifecycle-hooks#when-the-protection-applies).
+
 ### DDEV tool protection
 
 Your project's own containers must protect the same paths: bakers.build does not propagate
