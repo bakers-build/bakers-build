@@ -284,7 +284,7 @@ describe('runtime slot — launch wrapping', () => {
     const runtime = recordingRuntime([], { wraps: [], cleanups: [] });
     const isolated = setup(runtime, false, {}, 'workflow');
     isolated.config.prompt = 'Project instructions.';
-    isolated.config.readOnly = ['.ddev'];
+    isolated.config.locked = { recording: ['.ddev'] };
     await isolated.run();
     expect(isolated.seen.prompt).toContain('Project instructions.');
     expect(isolated.seen.prompt).toContain('fresh clone of the ticket branch');
@@ -471,41 +471,38 @@ describe('runtime slot — launch wrapping', () => {
     expect(rec.wraps[0]).toMatchObject(declared);
   });
 
-  it('passes the built-in and the project protected paths to an isolating runtime', async () => {
+  it("mounts a host runtime's run .bakers and its own locked paths, and records no protection", async () => {
     const rec: Recorded = { wraps: [], cleanups: [] };
     const s = setup(recordingRuntime([], rec));
-    s.config.readOnly = ['.ddev'];
+    s.config.locked = { recording: ['.ddev'] };
     await s.run();
-    expect(loadRunClone(worktree)?.protectedPaths).toEqual(['.ddev']);
-    expect(rec.wraps[0]?.readPaths).toEqual([
-      join(worktree, '.bakers'),
-      join(worktree, '.ddev'),
-    ]);
-  });
-
-  it('protects nothing in a run whose runtime runs commands in its environment', async () => {
-    const rec: Recorded = { wraps: [], cleanups: [] };
-    const s = setup({ ...recordingRuntime([], rec), environment: 'run' });
-    s.config.readOnly = ['.ddev'];
-    await s.run();
-    expect(loadRunClone(worktree)?.unprotected).toBe(true);
-    expect(rec.wraps[0]?.readPaths ?? []).toEqual([]);
-    expect(s.seen.prompt).toContain('fresh clone of the ticket branch');
-    expect(s.seen.prompt).not.toContain('Read-only here');
-  });
-
-  it('protects such a run when the machine places a command on the host', async () => {
-    const rec: Recorded = { wraps: [], cleanups: [] };
-    const s = setup({ ...recordingRuntime([], rec), environment: 'run' });
-    s.config.readOnly = ['.ddev'];
-    s.config.hostPlacement = true;
-    await s.run();
-    expect(loadRunClone(worktree)?.unprotected).toBeUndefined();
+    const record = loadRunClone(worktree);
+    expect(record).not.toHaveProperty('protectedPaths');
+    expect(record).not.toHaveProperty('unprotected');
     expect(rec.wraps[0]?.readPaths).toEqual([
       join(worktree, '.bakers'),
       join(worktree, '.ddev'),
     ]);
     expect(s.seen.prompt).toContain('Read-only here: .bakers, .ddev.');
+  });
+
+  it("mounts only its own runtime's locked paths in a run whose runtime runs commands in its environment", async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup({ ...recordingRuntime([], rec), environment: 'run' });
+    // `docker` is another runtime of the project; its (missing) path would fail the dispatch.
+    s.config.locked = { recording: ['.ddev'], docker: ['host-script'] };
+    await s.run();
+    expect(rec.wraps[0]?.readPaths).toEqual([join(worktree, '.ddev')]);
+    expect(s.seen.prompt).toContain('Read-only here: .ddev.');
+  });
+
+  it('locks nothing in such a run without a locked list', async () => {
+    const rec: Recorded = { wraps: [], cleanups: [] };
+    const s = setup({ ...recordingRuntime([], rec), environment: 'run' });
+    await s.run();
+    expect(rec.wraps[0]?.readPaths ?? []).toEqual([]);
+    expect(s.seen.prompt).toContain('fresh clone of the ticket branch');
+    expect(s.seen.prompt).not.toContain('Read-only here');
   });
 
   it.each([
@@ -520,7 +517,7 @@ describe('runtime slot — launch wrapping', () => {
       git(parent, 'branch', '-f', BRANCH);
     }
     const s = setup(recordingRuntime([], rec));
-    s.config.readOnly = ['host-script'];
+    s.config.locked = { recording: ['host-script'] };
     await s.run();
     expect(rec.wraps).toHaveLength(0);
     expect(s.executor.started).toHaveLength(0);
