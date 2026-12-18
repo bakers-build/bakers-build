@@ -45,3 +45,5 @@ services:
     autowire: true
   Drupal\bb_addon\Preview\PreviewEntries:
     autowire: true
+  Drupal\bb_addon\Preview\GateToken:
+    autowire: true

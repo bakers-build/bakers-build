@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\bb_addon\Unit;
+
+use Drupal\Component\Datetime\TimeInterface;
+use Drupal\Core\Site\Settings;
+use Drupal\Tests\UnitTestCase;
+use Drupal\bb_addon\Preview\GateToken;
+use PHPUnit\Framework\Attributes\Group;
+
+/**
+ * The signed, host-bound and expiring gate token.
+ */
+#[Group('bb_addon')]
+final class GateTokenTest extends UnitTestCase {
+
+  private const HOST = 'bakers-1-web-abcdefgh.preview.test';
+
+  /**
+   * The clock.
+   */
+  private int $now = 1_000_000;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    new Settings(['hash_salt' => 'salt-one']);
+  }
+
+  /**
+   * A fresh token names its user on its own host.
+   */
+  public function testValidTokenNamesItsUser(): void {
+    self::assertSame(7, $this->tokens()->verify($this->tokens()->mint(self::HOST, 7, 120), self::HOST));
+  }
+
+  /**
+   * Another host, an expired, tampered or foreign-key token names nobody.
+   */
+  public function testRefusedTokens(): void {
+    $token = $this->tokens()->mint(self::HOST, 7, 120);
+    self::assertNull($this->tokens()->verify($token, 'other-1-web-abcdefgh.preview.test'), 'other host');
+    [$payload, $signature] = explode('.', $token);
+    $forged = rtrim(strtr(base64_encode((string) json_encode(['h' => self::HOST, 'u' => 1, 'e' => $this->now + 120])), '+/', '-_'), '=');
+    self::assertNull($this->tokens()->verify("$forged.$signature", self::HOST), 'tampered payload');
+    self::assertNull($this->tokens()->verify("$payload.x$signature", self::HOST), 'tampered signature');
+    foreach (['', 'garbage', '..', "$payload."] as $broken) {
+      self::assertNull($this->tokens()->verify($broken, self::HOST), "broken '$broken'");
+    }
+    $this->now += 121;
+    self::assertNull($this->tokens()->verify($token, self::HOST), 'expired');
+    $this->now -= 121;
+    new Settings(['hash_salt' => 'salt-two']);
+    self::assertNull($this->tokens()->verify($token, self::HOST), 'other key');
+  }
+
+  /**
+   * The token service on the test clock.
+   */
+  private function tokens(): GateToken {
+    $time = $this->createMock(TimeInterface::class);
+    $time->method('getCurrentTime')->willReturnCallback(fn (): int => $this->now);
+    return new GateToken($time);
+  }
+
+}

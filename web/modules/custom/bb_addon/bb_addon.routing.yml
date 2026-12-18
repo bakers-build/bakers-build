@@ -136,3 +136,27 @@ bb_addon.preview_plugin:
     _access: 'TRUE'
   options:
     no_cache: 'TRUE'
+
+# The preview gate: nginx's auth_request asks it under the preview host.
+bb_addon.preview_gate:
+  path: '/_preview/gate'
+  methods: ['GET']
+  defaults:
+    _controller: '\Drupal\bb_addon\Controller\PreviewGateController::gate'
+  requirements:
+    _access: 'TRUE'
+  options:
+    no_cache: 'TRUE'
+
+# Where the gate sends a visitor without a valid cookie: back through the
+# ticket's link entry point, which checks ticket access again.
+bb_addon.preview_enter:
+  path: '/_preview/enter/{host}'
+  methods: ['GET']
+  defaults:
+    _controller: '\Drupal\bb_addon\Controller\PreviewGateController::enter'
+  requirements:
+    _user_is_logged_in: 'TRUE'
+    host: '[a-z0-9.-]+'
+  options:
+    no_cache: 'TRUE'
