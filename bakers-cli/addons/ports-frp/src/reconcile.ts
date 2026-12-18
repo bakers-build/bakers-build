@@ -62,6 +62,8 @@ export interface FrpReconcileConfig {
   readonly adminPassword: string;
   /** Service keys shared without credentials. */
   readonly publicKeys?: readonly string[];
+  /** Behind a bakers preview server's gate: no credentials on any route. */
+  readonly gate?: boolean;
   /** Bounded status-poll deadline/interval — never an unbounded wait. */
   readonly pollTimeoutMs?: number;
   readonly pollIntervalMs?: number;
@@ -202,19 +204,20 @@ export async function reconcileFrp(
   readonly ok: boolean;
 }> {
   const publicKeys = new Set(cfg.publicKeys ?? []);
-  // Every active route gets its derived credentials, or (public) none.
+  // Every active route gets its derived credentials, or (public, gated) none.
   let next = await Promise.all(
     records.map(async (r) =>
       r.desired !== 'present'
         ? r
         : {
             ...r,
-            access: publicKeys.has(r.key)
-              ? undefined
-              : {
-                  user: 'preview',
-                  password: await deps.previewSecret(r.ticket, r.key),
-                },
+            access:
+              cfg.gate || publicKeys.has(r.key)
+                ? undefined
+                : {
+                    user: 'preview',
+                    password: await deps.previewSecret(r.ticket, r.key),
+                  },
           },
     ),
   );

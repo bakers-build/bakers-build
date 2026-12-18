@@ -53,7 +53,7 @@ bakers ports reap                         # machine-wide reconciliation
 - Only claimed services get a tunnel: host processes by [`services`](/addons/ports-services), runtime services by `claimers`. A service key comes from `list`, never a raw port; `up` alone shares every eligible one.
 - In `bakers ui`, select the message card on Testing to send **Share services**.
 - Reap is no message: run `bakers ports reap` or wire the [`after_done` hook](/provision/add-lifecycle-hooks#clean-up-a-preview), so finished tickets leave no tunnel.
-- A public URL is reachable from the internet while the tunnel lives. A protecting transport's Basic auth header is ignored on cookie-only routes.
+- A public URL is reachable from the internet while the tunnel lives. The gated [preview server](/self-hosting/previews) admits only people who may update the ticket.
 - A [link](/configuration/project/links) to a shared service's origin opens through its tunnel.
 
 ## Alternatives (not recommended)
