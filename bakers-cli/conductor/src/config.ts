@@ -901,9 +901,13 @@ async function loadEngineConfig(
   );
   if (hostRuntimes.length > 0) {
     try {
+      // Only a path every host runtime locks: another host runtime's run could rewrite it.
+      const [first = [], ...rest] = hostRuntimes.map(
+        (alias) => locked[alias] ?? [],
+      );
       assertProtectedEntryPoints(
         config.hooks,
-        hostRuntimes.flatMap((alias) => locked[alias] ?? []),
+        first.filter((path) => rest.every((list) => list.includes(path))),
       );
     } catch (error) {
       throw new Error(`${configPath}: ${(error as Error).message}`);

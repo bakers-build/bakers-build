@@ -1011,6 +1011,36 @@ describe('offline configuration inventory', () => {
         ).toEqual(['hooks.after_create']);
       });
 
+      it('accepts an entry point only in a path every host runtime locks', () => {
+        mkdirSync(join(project, '.ddev'));
+        const bwrap = "{alias:'cage',use:'@bakers-build/addon-runtime-bwrap'}";
+        const command = "hooks:{after_create:'bash .ddev/x.sh'}";
+        expect(
+          check(
+            machine(`${box},${bwrap}`),
+            `{runtime:{box:{locked:['.ddev']}},${command}}`,
+            kinds,
+          ).findings.map((f) => f.key),
+        ).toEqual(['hooks.after_create']);
+        expect(
+          check(
+            machine(`${box},${bwrap}`),
+            `{runtime:{box:{locked:['.ddev']},cage:{locked:['.ddev']}},${command}}`,
+            kinds,
+          ).findings,
+        ).toEqual([]);
+      });
+
+      it('reports read_only together with a locked list, as the loader refuses it', () => {
+        mkdirSync(join(project, '.ddev'));
+        const { findings } = check(
+          machine(`${vm},${box}`),
+          "{runtime:{read_only:['.ddev'],box:{locked:['.ddev']}}}",
+          kinds,
+        );
+        expect(findings.map((f) => f.key)).toEqual(['runtime.read_only']);
+      });
+
       it('reports a locked path that does not exist', () => {
         const { findings } = check(
           machine(`${vm},${box}`),

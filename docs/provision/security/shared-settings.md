@@ -85,7 +85,7 @@ dispatch. No machine-level key or addon default exists. bakers.build mounts a ru
 read-only in that runtime's runs only.
 
 In a project with a host runtime every hook and provision command must begin with a script in
-`.bakers` or a host runtime's locked path
+`.bakers` or a path every host runtime locks
 ([entry-point rule](/provision/add-lifecycle-hooks#protect-host-executed-files)); otherwise the
 config fails to load. The forge checks no locked path: `forge_update_branch` merges in place and
 `forge_push` accepts the commit. `runtime.read_only` is a deprecated alias for every isolating

@@ -137,6 +137,15 @@ export function protectedPathProblems(
         property,
       });
   }
+  const readOnlyKey = project.properties.get('runtime.read_only');
+  if (readOnlyKey && locked[0])
+    problems.push({
+      key: 'runtime.read_only',
+      expected: `runtime.read_only is not combined with ${locked[0].key.replace(/\[\d+\]$/, '')}`,
+      remediation:
+        "Move the runtime.read_only paths into each runtime's runtime.<alias>.locked list and remove runtime.read_only.",
+      property: readOnlyKey,
+    });
   // A computed runtime block hides a locked list or enabled: judge no hook against a guess.
   const runtimeComputed =
     project.unknownKeys ||
@@ -161,12 +170,16 @@ export function protectedPathProblems(
     .filter((r) => hostExecutes([r]))
     .map((r) => r.alias);
   if (hostAliases.length === 0) return problems;
+  // Only a path every host runtime locks: another host runtime's run could rewrite it.
+  const [first = [], ...rest] = hostAliases.map((alias) =>
+    locked
+      .filter((p) => p.key.split('.')[1] === alias)
+      .map((p) => String(p.value)),
+  );
   const roots = [
-    ...readOnly,
-    ...locked.filter((p) =>
-      hostAliases.includes(p.key.split('.')[1] as string),
-    ),
-  ].map((p) => String(p.value));
+    ...readOnly.map((p) => String(p.value)),
+    ...first.filter((path) => rest.every((list) => list.includes(path))),
+  ];
   const commands = new Map<string, ConfigSourceProperty>();
   for (const property of staticStrings(
     project,

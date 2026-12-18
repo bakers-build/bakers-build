@@ -2397,6 +2397,23 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       ).rejects.toThrow(/hooks\.after_create.*protected path/);
     });
 
+    it('accepts an entry point only in a path every host runtime locks', async () => {
+      const dir = writeMachine(
+        `runtime: { catalog: [{ alias: 'box', use: './box.js' }] },`,
+      );
+      writeFileSync(join(dir, 'box.js'), runtimeModule('box', true));
+      const command = `hooks: { after_create: 'bash .ddev/x.sh' },`;
+      // A box run mounts no .ddev, so it could rewrite the script the host runs.
+      await expect(
+        load(`runtime: { preset: { locked: ['.ddev'] } }, ${command}`),
+      ).rejects.toThrow(/hooks\.after_create.*protected path/);
+      await expect(
+        load(
+          `runtime: { preset: { locked: ['.ddev'] }, box: { locked: ['.ddev'] } }, ${command}`,
+        ),
+      ).resolves.toBeDefined();
+    });
+
     it('takes the deprecated read_only as locked of every isolating runtime, with a warning', async () => {
       const seen = warnings();
       const cfg = await project(`runtime: { read_only: ['.ddev'] },`, true);
