@@ -270,6 +270,8 @@ jobs:
     env:
       BAKERS_TEST_BWRAP_REQUIRED: "1"
       BAKERS_TEST_DDEV_PROTECTION_REQUIRED: "1"
+      # A dind Docker resolves bind mounts on its own disk; it shares the work dir, not /tmp.
+      TMPDIR: ${{ runner.temp }}
       PNPM_CONFIG_MINIMUM_RELEASE_AGE: "0"
       PNPM_CONFIG_DANGEROUSLY_ALLOW_ALL_BUILDS: "true"
     steps:

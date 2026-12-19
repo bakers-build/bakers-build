@@ -220,6 +220,8 @@ describe('GitHub migration checks', () => {
     expect(job).toBeDefined();
     expect(job.container).toBeUndefined();
     expect(job.env.BAKERS_TEST_BWRAP_REQUIRED).toBe('1');
+    // A dind Docker shares the runner's work dir, not the job's /tmp, so bind-mounted temp dirs live there.
+    expect(job.env.TMPDIR).toBe('${{ runner.temp }}');
     expect(workflow.jobs.required.needs).toContain('runtime_bwrap');
     const commands = job.steps
       .map((step: { run?: string }) => step.run ?? '')
