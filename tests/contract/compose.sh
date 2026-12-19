@@ -389,14 +389,15 @@ assert "COPY --chown=root docker/nginx/previews.conf /etc/nginx/conf.d/previews.
 
 toml = open("komodo/bakers.toml").read()
 stacks = {m.group(1): m.group(0) for m in re.finditer(r'name = "([^"]+)".*?(?=\n\[\[stack|\Z)', toml, re.S)}
-prod = stacks["bakers-prod"]
-assert "COMPOSE_PROFILES=docs,previews" in prod and "docker-compose.previews.yml" in prod
-domain = re.search(r"^PREVIEW_DOMAIN=(\S+)$", prod, re.M).group(1)
-assert domain != "bakers.build" and not domain.endswith(".bakers.build"), f"preview zone {domain} is inside bakers.build"
-assert "PREVIEW_PLUGIN_SECRET=[[" in prod, "the plugin secret is not a Komodo variable"
+preview_stacks = {"bakers-prod", "bakers-develop"}
 for name, stack in stacks.items():
-    if name != "bakers-prod":
+    if name not in preview_stacks:
         assert "previews" not in stack, f"{name} runs previews"
+        continue
+    assert "COMPOSE_PROFILES=docs,previews" in stack and "docker-compose.previews.yml" in stack, name
+    domain = re.search(r"^PREVIEW_DOMAIN=(\S+)$", stack, re.M).group(1)
+    assert domain != "bakers.build" and not domain.endswith(".bakers.build"), f"{name}: preview zone {domain} is inside bakers.build"
+    assert "PREVIEW_PLUGIN_SECRET=[[" in stack, f"{name}: the plugin secret is not a Komodo variable"
 
 # Self-hosted: the same frps under the profile, and a Traefik overlay with a DNS-01 wildcard.
 src = "docker/compose"
