@@ -228,8 +228,8 @@ export interface FrpProxy {
 /** frps refuses a custom domain under its own subDomainHost, so a route
  *  behind the preview server's gate names its host by the zone's subdomain. */
 export function asSubdomain({ customDomains, ...proxy }: FrpProxy): FrpProxy {
-  const [host] = customDomains ?? [''];
-  return { ...proxy, subdomain: host.split('.')[0] };
+  const host = customDomains?.[0] ?? '';
+  return { ...proxy, subdomain: host.replace(/\..*/, '') };
 }
 
 export class FrpUnverifiedHttpsError extends FrpConfigError {
