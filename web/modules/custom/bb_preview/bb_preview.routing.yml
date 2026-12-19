@@ -36,3 +36,24 @@ bb_preview.enter:
     host: '[a-z0-9.-]+'
   options:
     no_cache: 'TRUE'
+
+# A runner's preview transport settings and token; only for the owner of an
+# active runner.
+bb_preview.session:
+  path: '/%jsonapi%/bakers/preview/session'
+  methods: ['POST']
+  defaults:
+    _jsonapi_resource: Drupal\bb_preview\Resource\PreviewSessionResource
+  requirements:
+    _permission: 'register bakers conductor'
+    _csrf_request_header_token: 'TRUE'
+
+# The host the server assigns to a ticket's service on that runner.
+bb_preview.host:
+  path: '/%jsonapi%/bakers/preview/host'
+  methods: ['POST']
+  defaults:
+    _jsonapi_resource: Drupal\bb_preview\Resource\PreviewHostResource
+  requirements:
+    _permission: 'register bakers conductor'
+    _csrf_request_header_token: 'TRUE'

@@ -8,7 +8,7 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { TunnelDesiredRecord } from '@bakers-build/addon-ports/transport';
 import { upsertRecord } from '@bakers-build/addon-ports/transport';
-import { directOrigin, type FrpProxy, toFrpProxy } from './frp.js';
+import { asSubdomain, directOrigin, type FrpProxy, toFrpProxy } from './frp.js';
 
 /** The injectable seams (TDD deps pattern, matching `addon-ports-cloudflare`'s
  *  `CloudflareDeps` / `addon-ports`'s `TunnelStateDeps`): fs, fetch, clock,
@@ -267,7 +267,9 @@ export async function reconcileFrp(
           `${record.hostname}: direct container routing needs a host that reaches Docker container IPs (${direct.host}:${direct.port} is unreachable) — on macOS use OrbStack`,
         );
       }
-      const proxy = toFrpProxy(record);
+      const proxy = cfg.gate
+        ? asSubdomain(toFrpProxy(record))
+        : toFrpProxy(record);
       proxies.push(proxy);
       proxyByKey.set(`${record.worktree}:${record.key}`, proxy);
     } catch (err) {

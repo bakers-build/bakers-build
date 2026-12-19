@@ -43,3 +43,20 @@ Feature: A runner shares a preview through the shared preview server
 
   Scenario: The runner's route limit holds
     Then the runner shares 2 of 3 previews over its route limit of 2
+
+  Scenario: A runner without any frp setup shares its preview through its own server
+    Given the runner runs its managed preview tunnel
+    Then the runner check reports "tunnel: ok — frpc running, logged in, zone"
+    When the managed tunnel shares the service of its login link
+    And I am logged in as the account "north-lead"
+    And I open the ticket's login link for "north-lead"
+    And the runner answers with its preview at "/managed"
+    Then I land on the preview at "/managed"
+    And the preview app received no credentials and no gate cookie
+    And the runner's token file and frpc config are private
+
+  Scenario: A revoked runner's managed tunnel reports the refused login
+    Given the runner runs its managed preview tunnel
+    When the runner's preview token is revoked
+    And the managed frpc exits
+    Then the runner check fails with "unknown or revoked token"
