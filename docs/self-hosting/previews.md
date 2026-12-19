@@ -10,7 +10,7 @@ The preview server lets runners share a ticket's running app at a link such as
 server, frps, behind the server's nginx, which acts as an access gate: only people who may update
 the ticket open its preview, and the app behind it never sees their credentials.
 
-The hosted service runs one under `bakers-preview.dev`. On your own server it is optional, under
+The hosted service runs one under `bakers.run`. On your own server it is optional, under
 the Compose profile `previews`.
 
 ## How access works
