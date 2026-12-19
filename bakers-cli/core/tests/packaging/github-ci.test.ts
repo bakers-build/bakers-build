@@ -221,7 +221,10 @@ describe('GitHub migration checks', () => {
     expect(job.container).toBeUndefined();
     expect(job.env.BAKERS_TEST_BWRAP_REQUIRED).toBe('1');
     // A dind Docker shares the runner's work dir, not the job's /tmp, so bind-mounted temp dirs live there.
-    expect(job.env.TMPDIR).toBe('${{ runner.temp }}');
+    const lifecycle = job.steps.find((step: { run?: string }) =>
+      step.run?.includes('protection-runtime.test.ts'),
+    );
+    expect(lifecycle.env.TMPDIR).toBe('${{ runner.temp }}');
     expect(workflow.jobs.required.needs).toContain('runtime_bwrap');
     const commands = job.steps
       .map((step: { run?: string }) => step.run ?? '')
@@ -257,6 +260,20 @@ describe('GitHub migration checks', () => {
       expect(read(`.github/workflows/${file}`), file).not.toMatch(
         /github-runner-1|blacksmith/,
       );
+  });
+
+  it('uses the runner context in no job-level env, where GitHub rejects the whole workflow file', () => {
+    const files = readdirSync(
+      new URL('../../../../.github/workflows/', import.meta.url),
+    ).filter((file) => file.endsWith('.yml'));
+    for (const file of files)
+      for (const [name, job] of Object.entries(
+        parse(read(`.github/workflows/${file}`)).jobs ?? {},
+      ))
+        expect(
+          JSON.stringify((job as { env?: unknown }).env ?? {}),
+          `${file} › ${name}`,
+        ).not.toContain('runner.');
   });
 
   it('lets a new PR revision cancel its old run, but never a later push cancel a branch run', () => {
