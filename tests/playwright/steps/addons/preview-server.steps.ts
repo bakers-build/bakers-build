@@ -253,22 +253,18 @@ Given('the runner runs its managed preview tunnel', async ({ page }) => {
   managedRuns.set(page, { module, ctx, dir: started.stateHome, stop: started.stop, transport: started.transport, env });
 });
 
-/** Polls the runner check until its row matches. */
-async function checkRow(page: Page, matches: (row: CheckRow) => boolean): Promise<void> {
+/** Polls the runner check until it has the row; a failure shows the last rows. */
+async function checkRow(page: Page, row: { ok: boolean; text: unknown }): Promise<void> {
   const { module, ctx } = managed(page);
-  let rows: CheckRow[] = [];
-  await expect.poll(async () => {
-    rows = await module.checkManagedFrp(ctx);
-    return rows.some(matches);
-  }, { timeout: 40_000, message: `runner check: ${JSON.stringify(rows)}` }).toBe(true);
+  await expect.poll(() => module.checkManagedFrp(ctx), { timeout: 40_000 }).toContainEqual(row);
 }
 
 Then('the runner check reports {string}', async ({ page }, text: string) => {
-  await checkRow(page, (row) => row.ok && row.text.startsWith(text));
+  await checkRow(page, { ok: true, text: expect.stringMatching(new RegExp(`^${text}`)) });
 });
 
 Then('the runner check fails with {string}', async ({ page }, reason: string) => {
-  await checkRow(page, (row) => !row.ok && row.text.startsWith('tunnel: cannot log in:') && row.text.includes(reason));
+  await checkRow(page, { ok: false, text: expect.stringMatching(new RegExp(`^tunnel: cannot log in:.*${reason}`)) });
 });
 
 When('the managed tunnel shares the service of its login link', async ({ page }) => {
