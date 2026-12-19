@@ -228,6 +228,20 @@ describe('GitHub migration checks', () => {
     expect(commands).toContain('conductor/tests/core/conductor-bwrap.test.ts');
   });
 
+  it('sets up its own Node 22 before compose_render runs the Node-based contract scripts', () => {
+    const steps = parse(read('.github/workflows/checks.yml')).jobs
+      .compose_render.steps;
+    const setup = steps.findIndex(
+      (s: { uses?: string }) => s.uses === 'actions/setup-node@v4',
+    );
+    const gates = steps.findIndex((s: { run?: string }) =>
+      s.run?.includes('bash tests/contract/compose.sh'),
+    );
+    expect(setup).toBeGreaterThanOrEqual(0);
+    expect(steps[setup].with['node-version']).toBe('22');
+    expect(setup).toBeLessThan(gates);
+  });
+
   it('runs the self-host lifecycle on a disposable WarpBuild runner and names no old runner in any workflow', () => {
     const workflow = parse(read('.github/workflows/self-host-lifecycle.yml'));
     expect(workflow.jobs.lifecycle['runs-on']).toBe(
