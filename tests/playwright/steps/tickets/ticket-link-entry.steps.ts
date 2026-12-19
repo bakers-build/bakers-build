@@ -40,7 +40,7 @@ type Subject = { ticket: string; url: string; conductor: string; version: string
 
 const disposable = new WeakMap<Page, Subject>();
 
-function subject(page: Page): Subject {
+export function subject(page: Page): Subject {
   const found = disposable.get(page);
   if (!found) throw new Error('No disposable link ticket was created in this scenario.');
   return found;
@@ -94,7 +94,7 @@ function withMessage(page: Page, code: string): void {
 }
 
 /** Writes status and answer as the runner would. */
-function answer(page: Page, status: 'running' | 'done' | 'failed', markdown?: string): void {
+export function answer(page: Page, status: 'running' | 'done' | 'failed', markdown?: string): void {
   const result = markdown === undefined ? 'NULL' : `["markdown" => json_decode(${jsonLiteral(markdown)})]`;
   withMessage(page, `$m->setResult("${status}", ${result});`);
 }
@@ -104,7 +104,8 @@ function linkTarget(page: Page, baseURL: string | undefined): string {
   return (subject(page).target = new URL(`${subject(page).url}?link-opened=1`, baseURL).toString());
 }
 
-After({ tags: '@feature:ticket-link-entry' }, async ({ page }) => {
+// The preview-server feature reuses the disposable link ticket and its cleanup.
+After({ tags: '@feature:ticket-link-entry or @feature:preview-server' }, async ({ page }) => {
   const found = disposable.get(page);
   disposable.delete(page);
   if (!found) return;

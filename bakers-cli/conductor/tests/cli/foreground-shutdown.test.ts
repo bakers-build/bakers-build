@@ -160,6 +160,95 @@ describe('bakers conductor start --foreground shutdown', () => {
    * `bakers runner stop` would: the SIGTERM handler cmdStartForeground
    * installs aborts the loop.
    */
+  it('starts runner_started listeners after registering and stops them before writing offline', async () => {
+    const remote = new ShutdownRemote();
+    const events: string[] = [];
+    remote.onStatusWrite = () => events.push('offline');
+    let preview: unknown;
+    const config = {
+      ...makeConfig(),
+      hookListeners: [
+        {
+          runner_started: async (ctx: {
+            conductorId: string;
+            home: string;
+            preview?: { session(issue: boolean): Promise<unknown> };
+          }) => {
+            events.push(`started:${ctx.conductorId}:${ctx.home}`);
+            preview = await ctx.preview?.session(false);
+            return {
+              stop: async () => {
+                events.push('stopped');
+              },
+            };
+          },
+        },
+      ],
+    } as ConductorFileConfig;
+
+    await runForeground(remote, { config });
+
+    expect(events).toEqual([
+      `started:mid-fg:${join(home, '.bakers')}`,
+      'stopped',
+      'offline',
+    ]);
+    expect(preview).toEqual({ zone: 'preview.test', conductor: 'mid-fg' });
+  });
+
+  it('a failing runner_started listener is logged and the runner still serves', async () => {
+    const remote = new ShutdownRemote();
+    const config = {
+      ...makeConfig(),
+      hookListeners: [
+        {
+          runner_started: async () => {
+            throw new Error('frpc download failed');
+          },
+        },
+      ],
+    } as ConductorFileConfig;
+
+    await runForeground(remote, { config });
+
+    expect(remote.statusWrites).toEqual([['mid-fg', 'offline']]);
+  });
+
+  it('a runner_started listener that never settles does not hold the runner up', async () => {
+    const remote = new ShutdownRemote();
+    const config = {
+      ...makeConfig(),
+      hookListeners: [{ runner_started: () => new Promise<never>(() => {}) }],
+    } as ConductorFileConfig;
+
+    await runForeground(remote, { config });
+
+    expect(remote.statusWrites).toEqual([['mid-fg', 'offline']]);
+  });
+
+  it('a runner_started listener that settles after shutdown is stopped at once', async () => {
+    const remote = new ShutdownRemote();
+    const events: string[] = [];
+    let settle: (value: { stop(): Promise<void> }) => void = () => {};
+    const config = {
+      ...makeConfig(),
+      hookListeners: [
+        {
+          runner_started: () =>
+            new Promise<{ stop(): Promise<void> }>((resolve) => {
+              settle = resolve;
+            }),
+        },
+      ],
+    } as ConductorFileConfig;
+
+    await runForeground(remote, { config });
+    settle({ stop: async () => void events.push('stopped') });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(events).toEqual(['stopped']);
+  });
+
   async function runForeground(
     remote: ShutdownRemote,
     extra: Partial<BbCliDeps> = {},
@@ -231,6 +320,14 @@ class ShutdownRemote extends FakeBbRemote {
     // One tick is enough to prove the loop ran; ask it to wind down.
     if (!this.restartOnTick) process.emit('SIGTERM');
     return status;
+  }
+
+  async previewSession(conductorId: string, _issue: boolean) {
+    return { zone: 'preview.test', conductor: conductorId } as never;
+  }
+
+  async previewHost(_id: string, ticket: string, key: string) {
+    return `${ticket}-${key}.preview.test`;
   }
 
   override async setConductorStatus(id: string, status: string): Promise<void> {

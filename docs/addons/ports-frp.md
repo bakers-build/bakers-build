@@ -1,12 +1,30 @@
 # frp tunnel
 
-**A ports transport that shares services through your own frp server under fixed names.**
+**A ports transport that shares services through frp under fixed names.**
 
-For teams running their own [frp](https://gofrp.org/en/docs/) server; used by [Ports](/addons/ports).
+The recommended [Ports](/addons/ports) transport. Against a bakers server with a [preview server](/self-hosting/previews) it needs no setup.
 
-## Enable it
+## Zero configuration
 
-Set it as the [Ports](/addons/ports) entry's transport, usually in `~/.bakers/machine.config.js`, never as its own `addons` entry.
+Connect with `bakers init` and start the runner. When the server offers previews and the Ports entry names no `transport`, the runner:
+
+1. gets the zone, the frps address and its own token from the server; the token is issued once and kept in `~/.bakers/frp/<runner>/token`, mode `600`;
+2. downloads `frpc` 0.72.1 into `~/.cache/bakers/frpc/`, checked against a pinned SHA-256;
+3. writes `frpc.json` (mode `600`) beside it, with a free local admin port, a random admin password and the system CA bundle;
+4. runs `frpc` while it runs and restarts it when it exits. `bakers daemon` starts the runner at login.
+
+`bakers ports up <service-key>` returns `https://<name>.<zone>`: the server assigns the name, and its gate admits only people who may open the ticket. Nothing goes into `machine.config.js`. `bakers runner check` reports the tunnel:
+
+```text
+tunnel: ok — frpc running, logged in, zone previews.example.org
+tunnel: cannot log in: unknown or revoked token
+```
+
+Deactivating the runner, or `drush bb:preview-token <runner ID> --revoke`, refuses its next login. To get a new token, delete the token file and restart the runner. frp is Apache-2.0 licensed.
+
+## Your own frp server
+
+Set it as the Ports entry's transport, usually in `~/.bakers/machine.config.js`, never as its own `addons` entry. No managed `frpc` runs then.
 
 ```js
 addons: [
@@ -28,13 +46,11 @@ addons: [
 ],
 ```
 
-The operator runs `frps` with a public-CA certificate behind a wildcard TLS proxy for `*.<zone>`, and hands out your server, port, user and token.
+You run `frps` with a public-CA certificate behind a wildcard TLS proxy for `*.<zone>`.
 
-## Set up
-
-1. **Install `frpc` 0.68.0** per frp's [setup docs](https://gofrp.org/en/docs/setup/), from its [release](https://github.com/fatedier/frp/releases/tag/v0.68.0).
-2. **Add the ports entry** above: the operator's `zone`, a `client_config_path` your user can write (an absolute path: `~` is not expanded; a committed config uses `` `${homedir()}/.config/frp/frpc.json` `` with `import { homedir } from 'node:os'`), a free `admin_port`, an admin user and password.
-3. **Write `client_config_path`** with mode `600` from this template. `serverAddr`, `serverPort`, `user` and `token` come from your operator; `webServer` matches the entry.
+1. **Install `frpc`** from frp's [releases](https://github.com/fatedier/frp/releases).
+2. **Add the entry** above: an absolute `client_config_path` (`~` is not expanded), a free `admin_port`, an admin user and password.
+3. **Write `client_config_path`** with mode `600`; `webServer` matches the entry, `trustedCaFile` is the system CA bundle.
 
    ```json
    {
@@ -44,7 +60,7 @@ The operator runs `frps` with a public-CA certificate behind a wildcard TLS prox
      "loginFailExit": false,
      "auth": { "method": "token", "token": "<token>" },
      "transport": {
-       "tls": { "enable": true, "trustedCaFile": "<ca>", "serverName": "<server>" }
+       "tls": { "enable": true, "trustedCaFile": "/etc/ssl/certs/ca-certificates.crt", "serverName": "<server>" }
      },
      "webServer": {
        "addr": "127.0.0.1", "port": 7400, "user": "<admin_user>", "password": "<admin_password>"
@@ -53,34 +69,20 @@ The operator runs `frps` with a public-CA certificate behind a wildcard TLS prox
    }
    ```
 
-   frpc verifies the server certificate against `trustedCaFile`, the system CA bundle: `/etc/ssl/certs/ca-certificates.crt` (Debian, Ubuntu), `/etc/pki/tls/certs/ca-bundle.crt` (Fedora, RHEL) or `/etc/ssl/cert.pem` (macOS).
-4. **Create the `includes` directory, then run `frpc -c <client_config_path>` as a user service**: a `systemd --user` unit on Linux ([frp's guide](https://gofrp.org/en/docs/setup/systemd/)), a launchd agent on macOS.
+4. **Run `frpc -c <client_config_path>` as a user service**: `systemd --user` ([guide](https://gofrp.org/en/docs/setup/systemd/)) or a launchd agent.
 
-To undo it, remove that service and delete `client_config_path`; `routes.json` and the ports entry stay.
+Sharing returns `https://<ticket>-<key>.<zone>`. If it stays off: check the file mode, `frpc verify -c <client_config_path>`, the service, and `curl -u <admin_user>:<admin_password> http://127.0.0.1:<admin_port>/api/status`.
 
 ## Options
 
 <!-- @options @bakers-build/addon-ports-frp -->
 
-## Check it works
-
-Use `bakers ports list`, then `bakers ports up <service-key>` with the runner running. Sharing returns a `https://<ticket>-<key>.<zone>` URL with its credentials.
-
-If sharing stays off, check in order:
-
-1. `ls -l <client_config_path>` shows `-rw-------`.
-2. `frpc verify -c <client_config_path>` prints `syntax is ok`.
-3. The frpc user service is active.
-4. `curl -u <admin_user>:<admin_password> http://127.0.0.1:<admin_port>/api/status` answers.
-
 ## Good to know
 
-- The URL asks for a user and password, fixed per ticket and service until `preview-salt` is deleted, and shown nowhere. The ticket's [link](/configuration/project/links) entry point hands them over in its redirect. Keys in `public` need none. Every route sends `noindex`.
-- frp forwards that header: bakers.build ignores it on cookie-only routes, other apps may reject it.
-
-- It writes only `routes.json` and `preview-salt` in `<BAKERS_HOME>/frp/`, mode `600`. It never starts `frpc`. It reads the client config to validate it, but does not use its server-auth token.
-- A client config of the wrong shape is rejected before anything changes.
-- A service whose claim names a container address is proxied straight to that IP. An unreachable IP, for example on Docker Desktop, fails that service; OrbStack works.
-- An HTTPS origin is shared only when its rule allows skipping certificate checks, because frp's `http2https` plugin cannot verify it.
+- With `gate: true` the preview server's gate admits people from the ticket's [link](/configuration/project/links); no `public` keys.
+- Without it the URL asks for a user and password, fixed per ticket and service until `preview-salt` is deleted; keys in `public` need none.
+- Every route sends `noindex`. A client config of the wrong shape is rejected before anything changes.
+- A claim naming a container address is proxied straight to that IP; Docker Desktop cannot reach it, OrbStack can.
+- An HTTPS origin is shared only when its rule skips certificate checks.
 
 Package source in a checkout: `bakers-cli/addons/ports-frp`.

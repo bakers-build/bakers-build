@@ -5,6 +5,8 @@ FROM mcr.microsoft.com/playwright:v1.61.1-noble
 
 COPY --from=docker:26-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY docker/e2e/drush /usr/local/bin/drush
+# The preview-server scenarios run a real frpc against the stack's frps (same tag as frps).
+COPY --from=fatedier/frpc:v0.72.1 /usr/bin/frpc /usr/local/bin/frpc
 ENV CI=true \
     PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 \
     PNPM_CONFIG_DANGEROUSLY_ALLOW_ALL_BUILDS=true \

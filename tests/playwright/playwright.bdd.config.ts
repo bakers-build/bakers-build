@@ -13,7 +13,8 @@ const testDir = defineBddConfig({
     steps: ['./steps/**/*.ts', './support/steps/**/*.ts'],
     importTestFrom: './bdd.fixtures.ts', // BDD test (merged) + project fixtures
     outputDir: '.features-gen/js',
-    tags: 'not @nojs',
+    // @preview-server needs the stack's own frps and nginx gate: only the CI e2e stack has them.
+    tags: process.env.PREVIEW_DOMAIN ? 'not @nojs' : 'not @nojs and not @preview-server',
 });
 
 const noJsTestDir = defineBddConfig({
@@ -62,7 +63,13 @@ export default defineConfig({
         // unrelated features. Disk-backed shm removes the ceiling. Applied in
         // global `use` so both chromium projects inherit it (neither overrides
         // launchOptions via devices['Desktop Chrome']).
-        launchOptions: { args: ['--disable-dev-shm-usage'] },
+        // Preview hosts (*.PREVIEW_DOMAIN) resolve to the stack's nginx, which serves the gate.
+        launchOptions: {
+            args: [
+                '--disable-dev-shm-usage',
+                ...(process.env.PREVIEW_DOMAIN ? [`--host-resolver-rules=MAP *.${process.env.PREVIEW_DOMAIN} nginx`] : []),
+            ],
+        },
     },
     projects: [
         { name: 'chromium', testDir, use: { ...devices['Desktop Chrome'] } },

@@ -50,8 +50,12 @@ function type(node, file, depth) {
       ]),
     );
     const { $ref: _ref, ...own } = node;
+    // A `true` key only names an inherited key (so additionalProperties skips it); keep the inherited type.
+    const named = Object.fromEntries(
+      Object.entries(node.properties).filter(([, v]) => v !== true),
+    );
     return objectType(
-      { ...own, properties: { ...inherited, ...node.properties } },
+      { ...own, properties: { ...inherited, ...named } },
       file,
       depth,
     );
@@ -97,9 +101,10 @@ function objectType(node, file, depth) {
     ([name, child]) =>
       `${doc(child.description, pad)}${pad}${key(name)}${required.has(name) ? '' : '?'}: ${type(child, file, depth + 1)};`,
   );
+  // shortcut: beside named keys the index is unknown, since TypeScript needs it to cover them; type it if an editor needs it.
   if (node.additionalProperties && node.additionalProperties !== false)
     lines.push(
-      `${pad}[key: string]: ${type(node.additionalProperties, file, depth + 1)};`,
+      `${pad}[key: string]: ${lines.length > 0 ? 'unknown' : type(node.additionalProperties, file, depth + 1)};`,
     );
   else if (node.additionalProperties === undefined && !node.properties)
     lines.push(`${pad}[key: string]: unknown;`);

@@ -90,6 +90,6 @@ Accept your workspace invitation at the server's `/user/login`. `Online: pending
 
 ### Optional: preview tunnel
 
-To share previews through your team's frp server, follow [frp tunnel › Set up](/addons/ports-frp#set-up) with the server details from your operator. Skip this without them; previews stay local.
+Previews need no setup when your bakers server has a preview server: the runner runs [frp](/addons/ports-frp#zero-configuration) itself. For your own frp server, follow [frp tunnel › Your own frp server](/addons/ports-frp#your-own-frp-server).
 
 **Next:** [Prepare your project](/get-started/connect-a-project) in the chosen environment. Apply the local guide's commands there. You can reuse the same execution setup for more repositories.

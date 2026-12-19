@@ -16,7 +16,7 @@ git_account      = ""
 repo             = "bakers-build/bakers-build"
 branch           = "next"
 run_directory    = "."
-file_paths       = ["docker-compose.yml", "docker-compose.traefik.yml"]
+file_paths       = ["docker-compose.yml", "docker-compose.traefik.yml", "docker-compose.previews.yml"]
 auto_pull        = true
 registry_provider = "ghcr.io"
 registry_account = ""
@@ -35,10 +35,16 @@ DRUPAL_HASH_SALT=[[BB_DEVELOP_HASH_SALT]]
 REGISTRY_IMAGE_PHP=ghcr.io/bakers-build/bakers-build/php:next
 REGISTRY_IMAGE_NGINX=ghcr.io/bakers-build/bakers-build/nginx:next
 # The public docs and plugin marketplace (docs service, profile docs), content from develop.
-COMPOSE_PROFILES=docs
+COMPOSE_PROFILES=docs,previews
 DOCS_DOMAIN=docs-develop.dev.bakers.build
 DOCS_ALIAS_DOMAIN=docs-develop.dev.bakers.build
 REGISTRY_IMAGE_DOCS=ghcr.io/bakers-build/bakers-build/docs:next
+# The shared preview server (profile previews), one level below prod's zone: dev.bakers.run and
+# *.dev.bakers.run point at dev2 (DNS only), whose Traefik needs the DNS-01 resolver
+# `letsencrypt-dns` for the wildcard certificate.
+PREVIEW_DOMAIN=dev.bakers.run
+PREVIEW_PLUGIN_SECRET=[[BB_DEVELOP_PREVIEW_PLUGIN_SECRET]]
+PREVIEW_APP_URL=https://develop.dev.bakers.build
 # Auto-deploy runs scripts/deploy/site-deploy.sh: on an installed site drush deploy (Komodo
 # dumps beforehand); it installs only a reachable database without any table. The explicit
 # first install stays available on the host:
@@ -108,7 +114,7 @@ git_account      = ""
 repo             = "bakers-build/bakers-build"
 branch           = "main"
 run_directory    = "."
-file_paths       = ["docker-compose.yml", "docker-compose.traefik.yml"]
+file_paths       = ["docker-compose.yml", "docker-compose.traefik.yml", "docker-compose.previews.yml"]
 auto_pull        = true
 registry_provider = "ghcr.io"
 registry_account = ""
@@ -129,10 +135,18 @@ REGISTRY_IMAGE_NGINX=ghcr.io/bakers-build/bakers-build/nginx:main
 # The public docs and plugin marketplace (docs service, profile docs), content from the
 # released main. bakers.build and www.bakers.build: A records to this host, DNS only, like
 # app.bakers.build; www redirects to bakers.build.
-COMPOSE_PROFILES=docs
+COMPOSE_PROFILES=docs,previews
 DOCS_DOMAIN=bakers.build
 DOCS_ALIAS_DOMAIN=www.bakers.build
 REGISTRY_IMAGE_DOCS=ghcr.io/bakers-build/bakers-build/docs:main
+# The shared preview server (frps + nginx gate, profile previews). Its zone lies outside
+# bakers.build so previews share no cookies with the app (Public Suffix List request:
+# docs/bakers/public-suffix-request.md). Before the first deploy a person registers the
+# domain, points *.bakers.run and bakers.run at this host, and adds the
+# DNS-01 resolver `letsencrypt-dns` to the host's Traefik for the wildcard certificate.
+PREVIEW_DOMAIN=bakers.run
+PREVIEW_PLUGIN_SECRET=[[BB_PROD_PREVIEW_PLUGIN_SECRET]]
+PREVIEW_APP_URL=https://app.bakers.build
 # Auto-deploy runs scripts/deploy/site-deploy.sh: drush deploy (Komodo dumps first). It installs
 # only a reachable database without any table, so a bootstrap false-negative cannot wipe
 # prod. The explicit first install stays available on the prod host:

@@ -27,7 +27,7 @@ export const FORGE_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
   },
   forge_update_branch: {
     description:
-      "Merge the ticket's current target (fetched fresh) into the ticket branch of an isolated run; pushes nothing, changes no PR/MR. Commit first. Returns previous, target and resulting SHAs and sync: none (no-op), in_place (run the returned git merge --ff-only before further work) or restart (protected paths changed: stop, cancel the run with bakers_run_cancel; the next run starts at resulting). Refuses uncommitted work, conflicts and concurrent branch movement without changing anything. A conflict names its paths and the way on: in ordinary paths only, merge origin/<target> in the run, resolve those paths, commit and forge_push; in a protected path, stop and report it to the developers, who merge outside the run.",
+      "Merge the ticket's current target (fetched fresh) into the ticket branch of an isolated run; pushes nothing, changes no PR/MR. Commit first. Returns previous, target and resulting SHAs and sync: none (no-op) or in_place (run the returned git merge --ff-only before further work). Refuses uncommitted work, conflicts and concurrent branch movement without changing anything. A conflict names its paths and the way on: merge origin/<target> in the run, resolve those paths, commit and forge_push; if Git cannot write a read-only path, stop and report it to the developers.",
     input: { type: 'object', properties: {} },
   },
   forge_push: {

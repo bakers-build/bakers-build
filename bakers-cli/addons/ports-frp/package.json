@@ -6,6 +6,7 @@
   "license": "MIT",
   "exports": {
     ".": "./dist/src/index.js",
+    "./managed": "./dist/src/managed.js",
     "./options.schema.json": "./options.schema.json"
   },
   "files": [

@@ -9,6 +9,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_inbox\Kernel\InboxWorldTrait;
 use Drupal\bb_addon\Controller\LinkEntryController;
+use Drupal\bb_addon\LinkAnswerGateInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_inbox\Entity\BbInboxMessageInterface;
 use Drupal\bb_inbox\Resource\InboxPendingResource;
@@ -254,6 +255,15 @@ final class LinkEntryPointTest extends KernelTestBase {
   public function testFollowRedirectsToTheLink(): void {
     $message = $this->sent('done', self::ANSWER, ['user' => 'preview', 'password' => 'p@ss:w/rd']);
     $this->assertOpens(self::TARGET, $this->follow($message));
+  }
+
+  /**
+   * Without a gate module every link opens directly, a preview zone or not.
+   */
+  public function testFollowWithoutGateOpensTheLinkDirectly(): void {
+    self::assertFalse($this->container->has(LinkAnswerGateInterface::class));
+    $this->setSetting('bakers_preview', ['domain' => 'example.test', 'secret' => 's']);
+    $this->assertOpens(self::TARGET, $this->follow($this->sent('done', self::ANSWER)));
   }
 
   /**

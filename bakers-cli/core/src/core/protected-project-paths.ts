@@ -9,7 +9,7 @@ export function protectedProjectPaths(
   const root = realpathSync(workspace);
   const protectedRoots = [
     ...new Set(
-      ['.bakers', ...paths].map((path) => {
+      paths.map((path) => {
         if (
           !path ||
           path.startsWith('/') ||

@@ -10,13 +10,23 @@ use Drupal\bb_core\Conductor\ConductorDeactivationReassigner;
 use Drupal\bb_core\Entity\BbConductorInterface;
 
 /**
- * Reassigns tickets when a conductor crosses from active to inactive.
+ * Reassigns tickets and drops the preview token of a deactivated conductor.
  */
 final class ConductorDeactivationHooks {
 
   public function __construct(
     private readonly ConductorDeactivationReassigner $reassigner,
   ) {
+  }
+
+  /**
+   * Implements hook_bb_conductor_presave().
+   */
+  #[Hook('bb_conductor_presave')]
+  public function conductorPresave(EntityInterface $entity): void {
+    if ($entity instanceof BbConductorInterface && !(bool) $entity->get('active')->value) {
+      $entity->set('preview_token', NULL);
+    }
   }
 
   /**

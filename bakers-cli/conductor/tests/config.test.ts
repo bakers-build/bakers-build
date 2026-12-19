@@ -2218,9 +2218,9 @@ describe('protected paths and host commands', () => {
     return loadConductorConfig(path);
   };
 
-  it('keeps the project list of protected paths', async () => {
+  it("keeps the deprecated read_only list as the runtime's locked paths", async () => {
     const config = await load(`runtime: { read_only: ['.ddev', '.github'] },`);
-    expect(config.readOnly).toEqual(['.ddev', '.github']);
+    expect(config.locked).toEqual({ test: ['.ddev', '.github'] });
     expect(config.runtime?.isolates).toBe(true);
   });
 
@@ -2349,104 +2349,124 @@ describe('slot catalogs for runtime, executor and workspace', () => {
     );
   });
 
-  describe('runtime.placement', () => {
-    const exec = `hooks: { provision_exec: { deploy: 'sh .bakers/deploy.sh', show: 'sh .bakers/show.sh' } },`;
-    const call = async (cfg: Awaited<ReturnType<typeof load>>, key: string) => {
-      const ws = mkdtempSync(join(tmpdir(), 'bakers-placement-'));
-      mkdirSync(join(ws, '.bakers'));
-      for (const name of ['deploy', 'show'])
-        writeFileSync(join(ws, `.bakers/${name}.sh`), `echo ${name}`);
-      cfg.runtime_env_command?.set(ws, (_, command) => `echo MARK; ${command}`);
-      return (
-        await cfg.tools?.call('provision_exec', { key }, { worktreePath: ws })
-      )?.text;
+  describe('host protection and locked paths per runtime', () => {
+    const vmRuntime = `export const runtimes = acc => [...acc, { kind: 'runtime', id: 'vm', isolates: true, environment: 'run', requiredModules: [] }];`;
+    // The machine catalogs `vm` (commands in its environment); a `mixed` project adds the host runtime `preset`.
+    const project = (body: string, mixed = false, machineRuntime = '') => {
+      const dir = writeMachine(
+        `runtime: { ${machineRuntime} catalog: [{ alias: 'vm', use: './vm.js' }] },`,
+      );
+      writeFileSync(join(dir, 'vm.js'), vmRuntime);
+      return mixed ? load(body) : load(body, false);
+    };
+    const hooks = `hooks: { after_create: 'ddev start', provision_exec: { drush: 'ddev drush' } },`;
+    const warnings = () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      return () => warn.mock.calls.map((c) => String(c[0]));
     };
 
-    it('runs a command the machine config places on the host unwrapped, the others through the runtime', async () => {
-      writeMachine(
-        `runtime: { placement: { 'provision_exec.deploy': 'host' } },`,
-      );
-      const cfg = await load(exec);
-      expect(await call(cfg, 'deploy')).toBe('exit 0\ndeploy\n');
-      expect(await call(cfg, 'show')).toBe('exit 0\nMARK\nshow\n');
+    it('loads host commands outside a locked path when no host runtime is enabled', async () => {
+      const cfg = await project(`runtime: { enabled: ['vm'] }, ${hooks}`);
+      expect(cfg.locked).toEqual({});
     });
 
-    it('refuses runtime.placement in the project config, naming the machine config', async () => {
-      const dir = writeMachine('');
+    it('counts the non-isolating system runtime as no host runtime', async () => {
+      await expect(project(hooks)).resolves.toBeDefined();
+    });
+
+    it('refuses a host command outside a locked path when a host runtime is enabled too', async () => {
+      await expect(project(hooks, true)).rejects.toThrow(
+        /hooks\.after_create.*protected path/,
+      );
+    });
+
+    it("accepts a command in a host runtime's locked path", async () => {
+      const cfg = await project(
+        `runtime: { preset: { locked: ['.ddev'] } }, hooks: { after_create: 'bash .ddev/x.sh' },`,
+        true,
+      );
+      expect(cfg.locked).toEqual({ preset: ['.ddev'] });
+    });
+
+    it('does not accept a command in a locked path of a runtime that runs commands in its environment', async () => {
+      await expect(
+        project(
+          `runtime: { vm: { locked: ['.ddev'] } }, hooks: { after_create: 'bash .ddev/x.sh' },`,
+          true,
+        ),
+      ).rejects.toThrow(/hooks\.after_create.*protected path/);
+    });
+
+    it('accepts an entry point only in a path every host runtime locks', async () => {
+      const dir = writeMachine(
+        `runtime: { catalog: [{ alias: 'box', use: './box.js' }] },`,
+      );
+      writeFileSync(join(dir, 'box.js'), runtimeModule('box', true));
+      const command = `hooks: { after_create: 'bash .ddev/x.sh' },`;
+      // A box run mounts no .ddev, so it could rewrite the script the host runs.
+      await expect(
+        load(`runtime: { preset: { locked: ['.ddev'] } }, ${command}`),
+      ).rejects.toThrow(/hooks\.after_create.*protected path/);
       await expect(
         load(
-          `${exec} runtime: { placement: { 'provision_exec.deploy': 'host' } },`,
+          `runtime: { preset: { locked: ['.ddev'] }, box: { locked: ['.ddev'] } }, ${command}`,
         ),
-      ).rejects.toThrow(
-        `runtime.placement may only be set in the machine config (${join(dir, 'machine.config.js')})`,
+      ).resolves.toBeDefined();
+    });
+
+    it('takes the deprecated read_only as locked of every isolating runtime, with a warning', async () => {
+      const seen = warnings();
+      const cfg = await project(`runtime: { read_only: ['.ddev'] },`, true);
+      expect(cfg.locked).toEqual({ vm: ['.ddev'], preset: ['.ddev'] });
+      expect(seen()).toContainEqual(
+        expect.stringMatching(/runtime\.read_only is deprecated/),
       );
     });
 
-    it('refuses an unknown placement key', async () => {
-      writeMachine(
-        `runtime: { placement: { 'provision_exec.nope': 'host' } },`,
+    it('refuses read_only together with a locked list', async () => {
+      await expect(
+        project(
+          `runtime: { read_only: ['.ddev'], vm: { locked: ['.github'] } },`,
+          true,
+        ),
+      ).rejects.toThrow(/runtime\.read_only.*runtime\.vm\.locked/);
+    });
+
+    it('ignores a locked list of a runtime that is not enabled, with a warning', async () => {
+      const seen = warnings();
+      const cfg = await project(
+        `runtime: { enabled: ['vm'], preset: { locked: ['.ddev'] } },`,
+        true,
       );
-      await expect(load(exec)).rejects.toThrow(
-        /runtime\.placement: unknown command provision_exec\.nope/,
+      expect(cfg.locked).toEqual({});
+      expect(seen()).toContainEqual(
+        expect.stringMatching(/runtime\.preset\.locked.*not enabled/),
       );
     });
 
-    it("accepts a placed code tool's key and runs its commands on the host when placed there", async () => {
-      writeMachine(`runtime: { placement: { ports: 'host' } },`);
-      const path = writeDescriptorConfig(
-        ` addons: ['./runtime.js', './ports/index.js'],`,
+    it('warns about a leftover runtime.placement and keeps placed commands wrapped', async () => {
+      const seen = warnings();
+      const cfg = await project(
+        `runtime: { enabled: ['vm'] }, hooks: { after_create: 'ddev start', provision_exec: { deploy: 'sh .bakers/deploy.sh' } },`,
+        false,
+        `placement: { 'provision_exec.deploy': 'host', after_create: 'host' },`,
       );
-      writeFileSync(
-        join(dirname(path), 'runtime.js'),
-        runtimeModule('preset', true),
+      expect(seen()).toContainEqual(
+        expect.stringMatching(/runtime\.placement is removed/),
       );
-      mkdirSync(join(dirname(path), 'ports'));
-      writeFileSync(
-        join(dirname(path), 'ports/package.json'),
-        JSON.stringify({
-          name: 'placed-ports',
-          version: '1.0.0',
-          type: 'module',
-        }),
-      );
-      writeFileSync(
-        join(dirname(path), 'ports/index.js'),
-        `export const tools = { contract: 1, tools: { look: { description: 'look', placement: 'ports' } }, handlers: async () => ({ look: async (req) => ({ text: (await req.run('echo placed')).output }) }) };`,
-      );
-      const cfg = await loadConductorConfig(path);
       const ws = mkdtempSync(join(tmpdir(), 'bakers-placement-'));
+      mkdirSync(join(ws, '.bakers'));
+      writeFileSync(join(ws, '.bakers/deploy.sh'), 'echo deploy');
       cfg.runtime_env_command?.set(ws, (_, command) => `echo MARK; ${command}`);
       expect(
-        (await cfg.tools?.call('look', {}, { worktreePath: ws }))?.text,
-      ).toBe('placed\n');
-    });
-
-    it('refuses to place a tool offered only where the environment runs in the run on the host', async () => {
-      writeMachine(`runtime: { placement: { ddev: 'host' } },`);
-      const path = writeDescriptorConfig(
-        ` addons: ['./runtime.js', './inside/index.js'],`,
-      );
-      writeFileSync(
-        join(dirname(path), 'runtime.js'),
-        runtimeModule('preset', true),
-      );
-      mkdirSync(join(dirname(path), 'inside'));
-      writeFileSync(
-        join(dirname(path), 'inside/package.json'),
-        JSON.stringify({ name: 'inside', version: '1.0.0', type: 'module' }),
-      );
-      writeFileSync(
-        join(dirname(path), 'inside/index.js'),
-        `export const tools = { contract: 1, tools: { ddev: { description: 'ddev', kind: 'command', environment: 'run' } }, handlers: async () => ({ ddev: async () => ({ text: '' }) }) };`,
-      );
-      await expect(loadConductorConfig(path)).rejects.toThrow(
-        /runtime\.placement: unknown command ddev/,
-      );
-    });
-
-    it('refuses a placement value other than host', async () => {
-      writeMachine(`runtime: { placement: { after_create: 'sandbox' } },`);
-      await expect(load(exec)).rejects.toThrow(/placement/);
+        (
+          await cfg.tools?.call(
+            'provision_exec',
+            { key: 'deploy' },
+            { worktreePath: ws },
+          )
+        )?.text,
+      ).toBe('exit 0\nMARK\ndeploy\n');
     });
   });
 

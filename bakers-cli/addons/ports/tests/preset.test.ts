@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { checkManaged, startManaged } from '../src/managed.js';
 import { hooks, inbox, tools } from '../src/preset.js';
 import { resolveLink } from '../src/resolve-link.js';
+
+vi.mock('../src/managed.js', () => ({
+  startManaged: vi.fn(async () => undefined),
+  checkManaged: vi.fn(async () => []),
+}));
 
 vi.mock('../src/resolve-link.js', () => ({
   resolveLink: vi.fn(async () => undefined),
@@ -43,5 +49,19 @@ describe('ports hooks', () => {
     };
     await listener?.resolve_link?.(ctx);
     expect(resolveLink).toHaveBeenCalledWith(ctx, options);
+  });
+
+  it('starts and checks the managed transport with the addon options', async () => {
+    const options = { services: [] };
+    const [listener] = await (hooks?.([], options) ?? []);
+    const ctx = {
+      conductorId: 'c1',
+      home: '/h',
+      logger: { info() {}, warn() {}, error() {} },
+    };
+    await listener?.runner_started?.(ctx);
+    await listener?.runner_check?.(ctx);
+    expect(startManaged).toHaveBeenCalledWith(ctx, options);
+    expect(checkManaged).toHaveBeenCalledWith(ctx, options);
   });
 });

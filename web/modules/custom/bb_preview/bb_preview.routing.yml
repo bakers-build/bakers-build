@@ -1,0 +1,59 @@
+# The frps server plugin (Login, NewProxy, CloseProxy); the secret in the path
+# is shared with frps only. 404 without a preview domain or with a wrong secret.
+bb_preview.plugin:
+  path: '/_preview/frps/{secret}'
+  methods: ['POST']
+  defaults:
+    _controller: '\Drupal\bb_preview\Controller\PreviewPluginController::handle'
+  requirements:
+    # frps has no account; the secret in the path is the check.
+    _access: 'TRUE'
+  options:
+    no_cache: 'TRUE'
+
+# The preview gate: nginx's auth_request asks it under the preview host.
+bb_preview.gate:
+  path: '/_preview/gate'
+  methods: ['GET']
+  defaults:
+    _controller: '\Drupal\bb_preview\Controller\PreviewGateController::gate'
+  requirements:
+    # The gate decides itself: it answers only for preview hosts and grants
+    # nothing but a signed, host-bound cookie.
+    _access: 'TRUE'
+  options:
+    no_cache: 'TRUE'
+
+# Where the gate sends a visitor without a valid cookie: back through the
+# ticket's link entry point, which checks ticket access again.
+bb_preview.enter:
+  path: '/_preview/enter/{host}'
+  methods: ['GET']
+  defaults:
+    _controller: '\Drupal\bb_preview\Controller\PreviewGateController::enter'
+  requirements:
+    _user_is_logged_in: 'TRUE'
+    host: '[a-z0-9.-]+'
+  options:
+    no_cache: 'TRUE'
+
+# A runner's preview transport settings and token; only for the owner of an
+# active runner.
+bb_preview.session:
+  path: '/%jsonapi%/bakers/preview/session'
+  methods: ['POST']
+  defaults:
+    _jsonapi_resource: Drupal\bb_preview\Resource\PreviewSessionResource
+  requirements:
+    _permission: 'register bakers conductor'
+    _csrf_request_header_token: 'TRUE'
+
+# The host the server assigns to a ticket's service on that runner.
+bb_preview.host:
+  path: '/%jsonapi%/bakers/preview/host'
+  methods: ['POST']
+  defaults:
+    _jsonapi_resource: Drupal\bb_preview\Resource\PreviewHostResource
+  requirements:
+    _permission: 'register bakers conductor'
+    _csrf_request_header_token: 'TRUE'

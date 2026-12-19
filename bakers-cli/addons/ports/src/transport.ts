@@ -20,6 +20,9 @@ export interface PortsTransport {
    *  allocated-URL transport (Quick-style) — not used by Task 2 itself, but
    *  the type must carry it for later tasks. */
   readonly zone?: string | undefined;
+  /** The public host of a ticket's service when the server assigns it; absent:
+   *  `<ticket>-<key>.<zone>`. */
+  hostname?(ticket: string, key: string): Promise<string>;
   /** Reject any provider state that isn't this transport's own allowlisted
    *  shape — thrown, never silently coerced. */
   validateData(data: unknown): void;
@@ -81,6 +84,12 @@ export function assertPortsTransport(
     throw new InvalidTransportModuleError(
       spec,
       '"zone" must be a string when present',
+    );
+  }
+  if (obj.hostname !== undefined && typeof obj.hostname !== 'function') {
+    throw new InvalidTransportModuleError(
+      spec,
+      '"hostname" must be a function when present',
     );
   }
   if (typeof obj.validateData !== 'function') {

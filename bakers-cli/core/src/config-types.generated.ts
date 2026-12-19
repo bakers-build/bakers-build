@@ -145,8 +145,9 @@ export interface ProjectConfig {
     enabled?: Array<string>;
     /** Runtime alias for tickets no label or machine route places. */
     default?: string;
-    /** Under an isolating runtime: worktree-relative paths the run sees read-only and may not change in a commit. Host commands must start in one of them. .bakers is always protected. */
+    /** Deprecated: use runtime.<alias>.locked. Counts as the locked list of every enabled isolating runtime; cannot be combined with a locked list. */
     read_only?: Array<string>;
+    [key: string]: unknown;
   };
   /** Agent slot keys for every agent addon; a value applies only for a key in the machine's agents.allow. */
   agents?: {
@@ -270,7 +271,7 @@ export interface MachineConfig {
     select?: (...args: never[]) => unknown;
     /** Let a runtime:<alias> label choose a runtime that does not isolate. Default false. */
     allow_unsandboxed?: boolean;
-    /** Command tools that run on the host instead of where the runtime places them, by key: a hook name, provision_up, provision_exec.<key>, link.<key> or an addon command tool. Machine config only. */
+    /** Removed: ignored with a load warning. Commands run where their runtime places them. */
     placement?: {
       [key: string]: "host";
     };

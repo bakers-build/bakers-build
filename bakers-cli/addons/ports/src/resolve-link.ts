@@ -3,9 +3,9 @@
 
 import { realpathSync } from 'node:fs';
 import type { ToolRequest } from '@bakers-build/conductor/contract';
-import { homeBbDir } from '@bakers-build/core';
 import { readMachineTunnelRecords, type TunnelDesiredRecord } from './core.js';
 import { nodeTunnelOpsDeps } from './deps-node.js';
+import { stateHome } from './managed.js';
 
 /** The conductor's `resolve_link` context as ports reads it. */
 type LinkRequest = {
@@ -97,7 +97,7 @@ export interface ResolveLinkIo {
 function liveIo(options: unknown): ResolveLinkIo {
   return {
     records: (worktree) =>
-      readMachineTunnelRecords(worktree, homeBbDir(), nodeTunnelOpsDeps),
+      readMachineTunnelRecords(worktree, stateHome(), nodeTunnelOpsDeps),
     // Loaded on first share only; tools.js also imports this module.
     // The link's placed run and expose hooks: discovered and exposed like `ports_up`.
     share: (link) =>

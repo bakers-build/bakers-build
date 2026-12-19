@@ -417,15 +417,36 @@
         },
         "read_only": {
           "type": "array",
-          "description": "Under an isolating runtime: worktree-relative paths the run sees read-only and may not change in a commit. Host commands must start in one of them. .bakers is always protected.",
+          "deprecated": true,
+          "description": "Deprecated: use runtime.<alias>.locked. Counts as the locked list of every enabled isolating runtime; cannot be combined with a locked list.",
           "items": {
-            "type": "string",
-            "pattern": "^(?:(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)(?!.*?/$)[^\\\\:\\u0000$]+)$"
+            "$ref": "#/$defs/relativePath"
           }
-        }
+        },
+        "image": true,
+        "shared": true,
+        "prompt": true
       },
       "unevaluatedProperties": false,
-      "description": "The project's runtime restrictions, protected paths and runtime slot keys; a slot key applies only when the machine's runtime.allow lists it."
+      "description": "The project's runtime restrictions, locked paths per runtime alias and runtime slot keys; a slot key applies only when the machine's runtime.allow lists it.",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Keyed by runtime alias: what that runtime's runs see.",
+        "properties": {
+          "locked": {
+            "type": "array",
+            "description": "Worktree-relative paths this runtime's runs see read-only. A host runtime also locks .bakers, and its locked paths may hold hook and provision entry points.",
+            "items": {
+              "$ref": "#/$defs/relativePath"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "relativePath": {
+      "type": "string",
+      "pattern": "^(?:(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)(?!.*?/$)[^\\\\:\\u0000$]+)$"
     }
   }
 }

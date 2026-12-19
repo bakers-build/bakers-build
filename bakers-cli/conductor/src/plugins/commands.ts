@@ -32,8 +32,6 @@ export interface CommandRunnerOptions {
   envCommand?: (
     worktreePath: string,
   ) => EnvCommand | null | undefined | Promise<EnvCommand | null | undefined>;
-  /** Machine `runtime.placement`: command keys that run on the host unwrapped. */
-  placement?: Readonly<Record<string, 'host'>>;
   /** The run's runtime traits, or how to read them per worktree; exported to every command. Absent: the host. */
   runtime?: RuntimeTraits | ((worktreePath: string) => RuntimeTraits);
   timeoutMs?: number | undefined;
@@ -80,7 +78,7 @@ export function commandRunner(opts: CommandRunnerOptions = {}): CommandRunner {
     command: string,
     envNames: readonly string[],
   ): Promise<string> => {
-    if (opts.placement?.[key] === 'host' || !opts.envCommand) return command;
+    if (!opts.envCommand) return command;
     const wrap = await opts.envCommand(worktreePath);
     if (wrap) return wrap(worktreePath, command, envNames, key);
     // A run clone outlives a runner restart; its runtime does not: never fall back to the host.

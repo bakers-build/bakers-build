@@ -31,14 +31,16 @@ if [ "${phpunit_status:-0}" != 0 ]; then exit "$phpunit_status"; fi
 
 export COMPOSE_PROJECT_NAME=github-recipe
 export COMPOSE_FILE=docker-compose.yml:docker/e2e/compose.yml
-export COMPOSE_PROFILES=e2e
+export COMPOSE_PROFILES=e2e,previews
+# The stack's own preview server: frps behind the nginx gate, for the @preview-server scenarios.
+export PREVIEW_DOMAIN=preview.test PREVIEW_PLUGIN_SECRET=e2e-preview-plugin-secret
 cleanup() {
   docker compose logs --no-color > "gate-reports/$COMPOSE_PROJECT_NAME.log" 2>&1 || true
   docker compose down -v --remove-orphans || true
 }
 trap cleanup EXIT
 docker compose run --rm install
-docker compose up -d --no-build --wait php nginx mailpit
+docker compose up -d --no-build --wait php nginx mailpit frps
 status=0
 docker compose run --name github-browser --no-deps runner bash -c '
 cd tests/playwright && npm run typecheck && npm run test:unit || exit 1

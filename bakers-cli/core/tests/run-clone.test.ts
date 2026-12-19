@@ -50,6 +50,14 @@ const commit = (cwd: string, message: string) =>
   );
 
 /** A parent with `ticket` one commit ahead of the base and `origin/next` one commit beside it. */
+
+/** Commits a submodule (gitlink), which the transfer refuses. */
+function commitRefused(run: (...args: string[]) => string): void {
+  const head = run('rev-parse', 'HEAD');
+  run('update-index', '--add', '--cacheinfo', `160000,${head},planted`);
+  run('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'planted');
+}
+
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'bb-run-clone-'));
   roots.push(root);
@@ -284,10 +292,7 @@ it('stashes nothing when the previous run left no tracked change', () => {
 it("sets a previous run's uncommitted work aside when its tip cannot be transferred", () => {
   const { workspace, create, run } = fixture();
   create();
-  mkdirSync(join(workspace, '.bakers'));
-  writeFileSync(join(workspace, '.bakers/planted'), 'x');
-  run('add', '-A');
-  run('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'planted');
+  commitRefused(run);
   writeFileSync(join(workspace, 'file'), 'edited');
 
   const record = create();
@@ -301,10 +306,7 @@ it("sets a previous run's uncommitted work aside when its tip cannot be transfer
 it("holds a previous run's uncommitted work that cannot be set aside until the work tree is clean", async () => {
   const { workspace, gitDir, create, run } = fixture();
   create();
-  mkdirSync(join(workspace, '.bakers'));
-  writeFileSync(join(workspace, '.bakers/planted'), 'x');
-  run('add', '-A');
-  run('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'planted');
+  commitRefused(run);
   writeFileSync(join(workspace, 'file'), 'edited');
   writeFileSync(`${gitDir}.set-aside`, 'in the way');
 
@@ -320,7 +322,6 @@ it("holds a previous run's uncommitted work that cannot be set aside until the w
   const { recheck } = error as DispatchBlocked;
   expect(await recheck()).toBe(false);
   run('checkout', '--', 'file');
-  rmSync(join(workspace, '.bakers'), { recursive: true });
   expect(await recheck()).toBe(true);
 });
 
@@ -365,10 +366,10 @@ it('stores the clone outside the workspace by default and finds it again by work
     true,
   );
   expect(loadRunClone(workspace, env)).toEqual(record);
-  saveRunClone({ ...record, expected: 'moved', protectedPaths: ['.ddev'] });
+  saveRunClone({ ...record, expected: 'moved', target: 'next' });
   expect(loadRunClone(workspace, env)).toMatchObject({
     expected: 'moved',
-    protectedPaths: ['.ddev'],
+    target: 'next',
   });
   removeRunClone(workspace, env);
   expect(loadRunClone(workspace, env)).toBeUndefined();
@@ -411,10 +412,7 @@ it('saves the previous run commits before starting fresh, and sets a refused Git
   expect(next.expected).toBe(tip);
   expect(existsSync(`${gitDir}.unsaved`)).toBe(false);
 
-  mkdirSync(join(workspace, '.bakers'));
-  writeFileSync(join(workspace, '.bakers/planted'), 'x');
-  run('add', '-A');
-  run('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'planted');
+  commitRefused(run);
   const refused = run('rev-parse', 'HEAD');
 
   create();
@@ -722,7 +720,7 @@ it('refuses a gitlink in a tree whose listing exceeds 1 MiB', () => {
 });
 
 it('keeps the Git directory itself in place so a running sandbox mount survives a refresh, and nothing of the previous run in it', () => {
-  const { gitDir, create, run, workspace } = fixture();
+  const { gitDir, create, run } = fixture();
   create();
   const inode = statSync(gitDir).ino;
   const plant = () => {
@@ -748,10 +746,7 @@ it('keeps the Git directory itself in place so a running sandbox mount survives 
   expectFresh();
 
   // A tip the transfer refuses: the contents move to `.unsaved`, not the directory.
-  mkdirSync(join(workspace, '.bakers'));
-  writeFileSync(join(workspace, '.bakers/planted'), 'x');
-  run('add', '-A');
-  run('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'planted');
+  commitRefused(run);
   const refused = run('rev-parse', 'HEAD');
   plant();
   create();

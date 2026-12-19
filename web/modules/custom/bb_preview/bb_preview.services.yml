@@ -1,0 +1,12 @@
+services:
+  Drupal\bb_preview\PreviewSettings: {}
+  Drupal\bb_preview\PreviewNames:
+    autowire: true
+  Drupal\bb_preview\PreviewHosts:
+    autowire: true
+  Drupal\bb_preview\GateToken:
+    autowire: true
+  Drupal\bb_preview\GateEntry:
+    autowire: true
+  # The link entry point sends preview answers through the gate.
+  Drupal\bb_addon\LinkAnswerGateInterface: '@Drupal\bb_preview\GateEntry'

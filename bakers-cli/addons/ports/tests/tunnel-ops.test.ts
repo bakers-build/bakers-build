@@ -288,6 +288,41 @@ describe('bringUp / takeDown / reap orchestration', () => {
     );
   });
 
+  it('bringUp uses transport.hostname when present', async () => {
+    const asked: string[] = [];
+    const transport = {
+      ...fakeTransport(),
+      hostname: async (ticket: string, key: string) => {
+        asked.push(`${ticket}/${key}`);
+        return `${ticket.toLowerCase()}-${key}-abcdefgh.${ZONE}`;
+      },
+    };
+    const result = await bringUp(
+      { key: 'docs', service: 'http://127.0.0.1:4173' },
+      ctxFor('/wt/pynq-42', 'PYNQ-42', transport),
+      fakeDeps(),
+    );
+    expect(asked).toEqual(['PYNQ-42/docs']);
+    expect(result.url).toBe('https://pynq-42-docs-abcdefgh.preview.example');
+  });
+
+  it('bringUp reports a failing transport.hostname without writing a record', async () => {
+    const deps = fakeDeps();
+    const transport = {
+      ...fakeTransport(),
+      hostname: async () => {
+        throw new Error('server refused the name');
+      },
+    };
+    const result = await bringUp(
+      { key: 'docs', service: 'http://127.0.0.1:4173' },
+      ctxFor('/wt/pynq-42', 'PYNQ-42', transport),
+      deps,
+    );
+    expect(result).toEqual({ ok: false, message: 'server refused the name' });
+    expect(transport.reconcileCalls).toBe(0);
+  });
+
   it('recordMatchesRule sees a changed direct origin', () => {
     const service = 'https://127.0.0.1:443';
     expect(

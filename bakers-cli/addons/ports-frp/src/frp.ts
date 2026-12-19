@@ -18,6 +18,8 @@ export interface FrpSettings {
   readonly adminPassword: string;
   /** Service keys shared without credentials; every other route is protected. */
   readonly publicKeys: readonly string[];
+  /** Behind a bakers preview server's gate: no credentials on any route. */
+  readonly gate: boolean;
 }
 
 export class FrpConfigError extends Error {
@@ -74,6 +76,17 @@ export function validateSettings(settings: unknown): FrpSettings {
       "the @bakers-build/addon-ports entry's with.transport.with for 'frp' requires 'public' to be a list of service keys",
     );
   }
+  const gate = obj.gate ?? false;
+  if (typeof gate !== 'boolean') {
+    throw new FrpConfigError(
+      "the @bakers-build/addon-ports entry's with.transport.with for 'frp' requires 'gate' to be true or false",
+    );
+  }
+  if (gate && publicKeys.length > 0) {
+    throw new FrpConfigError(
+      "the @bakers-build/addon-ports entry's with.transport.with for 'frp' cannot list 'public' keys with 'gate': the preview server gates every host",
+    );
+  }
   return {
     zone: obj.zone,
     clientConfigPath: obj.client_config_path,
@@ -81,6 +94,7 @@ export function validateSettings(settings: unknown): FrpSettings {
     adminUser: obj.admin_user,
     adminPassword: obj.admin_password,
     publicKeys,
+    gate,
   };
 }
 
@@ -189,7 +203,9 @@ export function validateClientConfig(
 export interface FrpProxy {
   readonly name: string;
   readonly type: 'http';
-  readonly customDomains: readonly [string];
+  readonly customDomains?: readonly [string];
+  /** The host's first label under frps' subDomainHost (the preview zone). */
+  readonly subdomain?: string;
   readonly localIP?: string;
   readonly localPort?: number;
   readonly hostHeaderRewrite?: string;
@@ -207,6 +223,13 @@ export interface FrpProxy {
     readonly localAddr: string;
     readonly hostHeaderRewrite?: string;
   };
+}
+
+/** frps refuses a custom domain under its own subDomainHost, so a route
+ *  behind the preview server's gate names its host by the zone's subdomain. */
+export function asSubdomain({ customDomains, ...proxy }: FrpProxy): FrpProxy {
+  const host = customDomains?.[0] ?? '';
+  return { ...proxy, subdomain: host.replace(/\..*/, '') };
 }
 
 export class FrpUnverifiedHttpsError extends FrpConfigError {

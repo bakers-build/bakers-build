@@ -47,6 +47,9 @@ install:
   # on it.
   - bb_inbox
   - bb_addon
+  # The shared preview server's Drupal side (frps plugin, edge gate); inert
+  # without a preview domain in settings.
+  - bb_preview
   # Core's breakpoint registry, BEFORE the views are imported: Better Exposed
   # Filters reads `bb_theme:bb_theme.lg` from it to auto-submit the ticket
   # facets only from `lg` up, so the phone filter sheet applies on "Show
