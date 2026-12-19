@@ -882,6 +882,20 @@ describe('reconcileFrp preview protection', () => {
     }
   });
 
+  // frps refuses a custom domain under its own subDomainHost (the preview zone).
+  it('behind a preview server gate shares each host as a subdomain of the zone', async () => {
+    const { deps, writes } = fakeWorld({ statusSequence: running });
+    await reconcileFrp(
+      [record()],
+      baseCfg({ gate: true }),
+      deps,
+      noopCheckpoint,
+    );
+    const [proxy] = JSON.parse(writes[0]!.data).proxies;
+    expect(proxy.subdomain).toBe('bb-99-storybook');
+    expect(proxy.customDomains).toBeUndefined();
+  });
+
   it('rewrites a routes.json from before protection instead of refusing it as foreign', async () => {
     const oldProxies = [
       {

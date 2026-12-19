@@ -203,7 +203,9 @@ export function validateClientConfig(
 export interface FrpProxy {
   readonly name: string;
   readonly type: 'http';
-  readonly customDomains: readonly [string];
+  readonly customDomains?: readonly [string];
+  /** The host's first label under frps' subDomainHost (the preview zone). */
+  readonly subdomain?: string;
   readonly localIP?: string;
   readonly localPort?: number;
   readonly hostHeaderRewrite?: string;
@@ -221,6 +223,13 @@ export interface FrpProxy {
     readonly localAddr: string;
     readonly hostHeaderRewrite?: string;
   };
+}
+
+/** frps refuses a custom domain under its own subDomainHost, so a route
+ *  behind the preview server's gate names its host by the zone's subdomain. */
+export function asSubdomain({ customDomains, ...proxy }: FrpProxy): FrpProxy {
+  const [host] = customDomains ?? [''];
+  return { ...proxy, subdomain: host.split('.')[0] };
 }
 
 export class FrpUnverifiedHttpsError extends FrpConfigError {
