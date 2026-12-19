@@ -563,35 +563,55 @@ function runnerContext(
 }
 
 /** Runs every `runner_started` listener; a failing one is logged, never fatal. Returns the stop of all. */
-async function startRunnerHooks(
+/**
+ * Starts the runner_started listeners in the background: a slow server or
+ * download never holds the runner up. A listener that settles after the
+ * returned stop ran is stopped at once.
+ */
+function startRunnerHooks(
   listeners: readonly HookListener[],
   ctx: RunnerContext,
-): Promise<() => Promise<void>> {
+): () => Promise<void> {
   const stops: Array<{ id: string; stop(): Promise<void> }> = [];
-  for (const listener of listeners) {
-    if (!listener.runner_started) continue;
-    const id = listener.id ?? '(unnamed)';
+  let stopped = false;
+  const stopOne = async ({
+    id,
+    stop,
+  }: {
+    id: string;
+    stop(): Promise<void>;
+  }) => {
     try {
-      const started = await listener.runner_started(ctx);
-      if (started) stops.push({ id, stop: () => started.stop() });
+      await stop();
     } catch (err) {
-      ctx.logger.error(
+      ctx.logger.warn(
         { listener: id, err: String(err) },
-        `runner_started listener ${id} failed: ${err instanceof Error ? err.message : String(err)}`,
+        `runner_started listener ${id} did not stop cleanly`,
       );
     }
-  }
-  return async () => {
-    for (const { id, stop } of stops.reverse()) {
+  };
+  void (async () => {
+    for (const listener of listeners) {
+      if (stopped) return;
+      if (!listener.runner_started) continue;
+      const id = listener.id ?? '(unnamed)';
       try {
-        await stop();
+        const started = await listener.runner_started(ctx);
+        if (!started) continue;
+        const entry = { id, stop: () => started.stop() };
+        if (stopped) await stopOne(entry);
+        else stops.push(entry);
       } catch (err) {
-        ctx.logger.warn(
+        ctx.logger.error(
           { listener: id, err: String(err) },
-          `runner_started listener ${id} did not stop cleanly`,
+          `runner_started listener ${id} failed: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     }
+  })();
+  return async () => {
+    stopped = true;
+    for (const entry of stops.splice(0).reverse()) await stopOne(entry);
   };
 }
 
@@ -875,7 +895,7 @@ async function cmdStartForeground(
     join(homeBbDir(), 'conductors', `${conductor.id}.json`),
   );
   // What lives as long as this runner, such as the managed preview tunnel.
-  const stopRunnerHooks = await startRunnerHooks(
+  const stopRunnerHooks = startRunnerHooks(
     config.hookListeners ?? [],
     runnerContext(config, remote, logger),
   );

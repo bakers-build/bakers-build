@@ -5,7 +5,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -202,14 +202,42 @@ export async function startManagedFrp(ctx: RunnerContext): Promise<
 > {
   if (!ctx.preview) return undefined;
   const dir = managedDir(ctx.home, ctx.conductorId);
-  const got = await ensureToken(dir, ctx.preview);
+  const failed = join(dir, START_ERROR);
+  try {
+    const started = await start(ctx, ctx.preview, dir);
+    await rm(failed, { force: true });
+    return started;
+  } catch (error) {
+    // Without a pid file the check would read "runner not running"; this says why.
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    await writeFile(
+      failed,
+      error instanceof Error ? error.message : String(error),
+      { mode: 0o600 },
+    );
+    throw error;
+  }
+}
+
+/** Why the last managed start failed; removed by the next successful one. */
+const START_ERROR = 'frpc.error';
+
+async function start(
+  ctx: RunnerContext,
+  preview: PreviewAccess,
+  dir: string,
+): Promise<
+  | { transport: PortsTransport; stateHome: string; stop(): Promise<void> }
+  | undefined
+> {
+  const got = await ensureToken(dir, preview);
   if (!got) return undefined;
   const binary = await ensureFrpc({
     platform: process.platform,
     arch: process.arch,
     cacheDir: process.env.XDG_CACHE_HOME || join(homedir(), '.cache'),
     fetch: async (url) => {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
       if (!res.ok) throw new Error(`frpc download failed: HTTP ${res.status}`);
       return new Uint8Array(await res.arrayBuffer());
     },
@@ -229,7 +257,7 @@ export async function startManagedFrp(ctx: RunnerContext): Promise<
       dir,
       ctx.conductorId,
       got.session,
-      ctx.preview,
+      preview,
       admin,
     ),
     stateHome: dir,
@@ -244,6 +272,12 @@ export async function checkManagedFrp(
   if (!ctx.preview) return [];
   const session = await ctx.preview.session(false);
   if (session.zone === null) return [];
+  const failed = await readFile(
+    join(managedDir(ctx.home, ctx.conductorId), START_ERROR),
+    'utf8',
+  ).catch(() => undefined);
+  if (failed !== undefined)
+    return [{ text: `tunnel: frpc not started: ${failed}`, ok: false }];
   const status: TunnelStatus = await tunnelStatus(
     managedDir(ctx.home, ctx.conductorId),
   );

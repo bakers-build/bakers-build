@@ -11,9 +11,11 @@ import { describe, expect, it } from 'vitest';
 import {
   CA_BUNDLES,
   caBundle,
+  checkManagedFrp,
   ensureToken,
   managedDir,
   managedTransport,
+  startManagedFrp,
   writeManagedConfig,
 } from '../src/managed.js';
 
@@ -169,5 +171,28 @@ describe('managedTransport', () => {
       'bakers-1-web-abcdefgh.preview.test',
     );
     expect(p.calls).toEqual(['host:BAKERS-1/web']);
+  });
+});
+
+describe('runner check after a failed start', () => {
+  it('fails with the start error instead of reading as stopped', async () => {
+    const home = tmp();
+    const logger = { info() {}, warn() {}, error() {} };
+    const working = preview();
+    const failing = {
+      ...working,
+      session: async (issue: boolean) => {
+        if (issue) throw new Error('token issue refused: HTTP 403');
+        return working.session(issue);
+      },
+    };
+    const ctx = { conductorId: 'r1', home, logger, preview: failing };
+    await expect(startManagedFrp(ctx as never)).rejects.toThrow('HTTP 403');
+    expect(await checkManagedFrp(ctx as never)).toEqual([
+      {
+        text: 'tunnel: frpc not started: token issue refused: HTTP 403',
+        ok: false,
+      },
+    ]);
   });
 });

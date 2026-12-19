@@ -214,6 +214,41 @@ describe('bakers conductor start --foreground shutdown', () => {
     expect(remote.statusWrites).toEqual([['mid-fg', 'offline']]);
   });
 
+  it('a runner_started listener that never settles does not hold the runner up', async () => {
+    const remote = new ShutdownRemote();
+    const config = {
+      ...makeConfig(),
+      hookListeners: [{ runner_started: () => new Promise<never>(() => {}) }],
+    } as ConductorFileConfig;
+
+    await runForeground(remote, { config });
+
+    expect(remote.statusWrites).toEqual([['mid-fg', 'offline']]);
+  });
+
+  it('a runner_started listener that settles after shutdown is stopped at once', async () => {
+    const remote = new ShutdownRemote();
+    const events: string[] = [];
+    let settle: (value: { stop(): Promise<void> }) => void = () => {};
+    const config = {
+      ...makeConfig(),
+      hookListeners: [
+        {
+          runner_started: () =>
+            new Promise<{ stop(): Promise<void> }>((resolve) => {
+              settle = resolve;
+            }),
+        },
+      ],
+    } as ConductorFileConfig;
+
+    await runForeground(remote, { config });
+    settle({ stop: async () => void events.push('stopped') });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(events).toEqual(['stopped']);
+  });
+
   async function runForeground(
     remote: ShutdownRemote,
     extra: Partial<BbCliDeps> = {},
