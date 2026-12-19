@@ -2,14 +2,14 @@
 // stopped with it. No user service is installed; `bakers daemon` starts the
 // runner at login, and so frpc.
 
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 interface Child {
   readonly pid?: number | undefined;
   kill(signal: NodeJS.Signals): boolean;
-  once(event: 'exit', listener: () => void): unknown;
+  once(event: 'exit' | 'error', listener: (error?: unknown) => void): unknown;
 }
 
 export interface SuperviseDeps {
@@ -20,7 +20,7 @@ export interface SuperviseDeps {
   readFile(path: string): string | undefined;
   writeFile(path: string, data: string): void;
   removeFile(path: string): void;
-  /** `/proc/<pid>/cmdline`, undefined when unreadable. */
+  /** The process's command line (`/proc`, else `ps`), undefined when unreadable. */
   cmdline(pid: number): string | undefined;
   kill(pid: number, signal: NodeJS.Signals): void;
 }
@@ -50,7 +50,14 @@ const nodeDeps: SuperviseDeps = {
     try {
       return readFileSync(`/proc/${pid}/cmdline`, 'utf8');
     } catch {
-      return undefined;
+      // macOS has no /proc.
+      try {
+        return execFileSync('ps', ['-o', 'command=', '-p', String(pid)], {
+          encoding: 'utf8',
+        });
+      } catch {
+        return undefined;
+      }
     }
   },
   kill: (pid, signal) => {
@@ -76,7 +83,7 @@ export function superviseFrpc(opts: {
   const pidFile = join(opts.dir, 'frpc.pid');
   // A runner that crashed left its frpc running; a reused pid is not ours.
   const stale = Number(deps.readFile(pidFile));
-  if (stale > 0 && deps.cmdline(stale)?.split('\0').includes(opts.config))
+  if (stale > 0 && deps.cmdline(stale)?.includes(opts.config))
     deps.kill(stale, 'SIGKILL');
 
   let child: Child | undefined;
@@ -92,7 +99,11 @@ export function superviseFrpc(opts: {
     const current = deps.spawn(opts.binary, ['-c', opts.config]);
     child = current;
     if (current.pid !== undefined) deps.writeFile(pidFile, String(current.pid));
-    current.once('exit', () => {
+    let ended = false;
+    // A launch failure (EACCES, ENOEXEC, ENOENT) emits 'error' and no 'exit'.
+    const end = () => {
+      if (ended) return;
+      ended = true;
       child = undefined;
       if (stopping) {
         exited?.();
@@ -105,6 +116,14 @@ export function superviseFrpc(opts: {
       );
       timer = deps.setTimer(start, backoff);
       backoff = Math.min(backoff * 2, MAX_BACKOFF_MS);
+    };
+    current.once('exit', end);
+    current.once('error', (error: unknown) => {
+      opts.logger.warn(
+        { error: String(error) },
+        'preview tunnel: frpc failed to start',
+      );
+      end();
     });
   };
   start();

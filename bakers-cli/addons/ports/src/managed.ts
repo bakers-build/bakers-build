@@ -8,7 +8,7 @@ import type {
   RunnerCheckRow,
   RunnerContext,
 } from '@bakers-build/conductor/contract';
-import { resolveModuleEslintStyle } from '@bakers-build/core';
+import { homeBbDir, resolveModuleEslintStyle } from '@bakers-build/core';
 import type { PortsTransport } from './transport.js';
 
 export interface ManagedRunner {
@@ -35,6 +35,11 @@ export function managedRunner(): ManagedRunner | undefined {
 
 export function setManagedRunner(runner: ManagedRunner | undefined): void {
   running = runner;
+}
+
+/** A managed runner keeps its tunnels apart from the machine's other runners. */
+export function stateHome(): string {
+  return running?.stateHome ?? homeBbDir();
 }
 
 /** An explicit transport entry keeps its own frpc (or other provider): nothing managed. */

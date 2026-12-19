@@ -128,6 +128,26 @@ describe('superviseFrpc', () => {
     expect(h.files.has('/d/frpc.pid')).toBe(false);
   });
 
+  it('a child that fails to launch is retried like an exit, and stop does not hang', async () => {
+    const h = harness();
+    const s = h.sup();
+    h.children[0]?.emit('error', new Error('spawn EACCES'));
+    h.advance(1000);
+    expect(h.children).toHaveLength(2);
+    h.children[1]?.emit('error', new Error('spawn EACCES'));
+    await s.stop();
+    h.advance(60_000);
+    expect(h.children).toHaveLength(2);
+  });
+
+  it('stop resolves when the running child fails instead of exiting', async () => {
+    const h = harness();
+    const s = h.sup();
+    const stopped = s.stop();
+    h.children[0]?.emit('error', new Error('kill ESRCH'));
+    await stopped;
+  });
+
   it('stop during a backoff wait starts nothing', async () => {
     const h = harness();
     const s = h.sup();

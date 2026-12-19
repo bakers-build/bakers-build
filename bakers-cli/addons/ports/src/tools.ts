@@ -36,7 +36,7 @@ import {
   staleKeys,
   unclaimedLine,
 } from './index.js';
-import { managedRunner } from './managed.js';
+import { stateHome } from './managed.js';
 import { type PlacedRun, placedClaimerDeps } from './placed.js';
 import { findLinkTarget } from './resolve-link.js';
 import { serviceRules } from './service-config.js';
@@ -513,9 +513,4 @@ export function portsDeps(options: unknown): PortsToolDeps {
     branch: currentBranch,
     home: stateHome,
   };
-}
-
-/** A managed runner keeps its tunnels apart from the machine's other runners. */
-function stateHome(): string {
-  return managedRunner()?.stateHome ?? homeBbDir();
 }
