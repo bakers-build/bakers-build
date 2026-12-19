@@ -7,6 +7,7 @@ import {
   PORTS_NEEDS_ENTRY,
   portsSettings,
 } from '../src/config.js';
+import { setManagedRunner } from '../src/managed.js';
 import {
   assertPortsTransport,
   InvalidTransportModuleError,
@@ -80,6 +81,34 @@ describe('loadPortsTransport', () => {
     await expect(loadPortsTransport({}, dir)).rejects.toThrow(
       PORTS_NEEDS_ENTRY,
     );
+  });
+
+  describe("with the runner's managed transport", () => {
+    const managed = {
+      id: 'frp-managed',
+      identity: 'managed',
+      zone: 'preview.test',
+      validateData: () => {},
+      reconcile: async () => ({ records: [], ok: true }),
+    };
+    beforeEach(() =>
+      setManagedRunner({ transport: managed, stateHome: '/state' }),
+    );
+    afterEach(() => setManagedRunner(undefined));
+
+    it('loads it when no transport entry is set', async () => {
+      expect(await loadPortsTransport(undefined, dir)).toBe(managed);
+      expect(await loadPortsTransport({ services: [] }, dir)).toBe(managed);
+    });
+
+    it('keeps an explicit transport entry', async () => {
+      await expect(
+        loadPortsTransport(
+          { transport: { use: '@bakers-build/this-does-not-exist' } },
+          dir,
+        ),
+      ).rejects.toThrow(/cannot resolve transport package/);
+    });
   });
 
   it('rejects a module with no default export factory', async () => {

@@ -51,6 +51,12 @@ x-env: &env
   FEATURE_FLAG_RUN_LOG_STORAGE: ${FEATURE_FLAG_RUN_LOG_STORAGE:-0}
   # The first administrator; signs in by email link.
   ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL}
+  # The shared preview server (profile `previews`, docs: self-hosting/previews).
+  PREVIEW_DOMAIN: ${PREVIEW_DOMAIN:-}
+  PREVIEW_PLUGIN_SECRET: ${PREVIEW_PLUGIN_SECRET:-}
+  PREVIEW_APP_URL: ${PREVIEW_APP_URL:-}
+  PREVIEW_ROUTE_LIMIT: ${PREVIEW_ROUTE_LIMIT:-}
+  PREVIEW_BANDWIDTH: ${PREVIEW_BANDWIDTH:-}
 
 services:
   init-perms:
@@ -124,6 +130,35 @@ services:
       - 127.0.0.1:${HTTP_PORT:-8080}:80
     networks: [internal]
 
+  # The shared preview server (docker/nginx/previews.conf is its gate). Profile-gated: only
+  # stacks that set COMPOSE_PROFILES=...,previews and a PREVIEW_DOMAIN run it.
+  frps:
+    image: fatedier/frps:v0.72.1
+    profiles: [previews]
+    restart: unless-stopped
+    command: ["-c", "/etc/frp/frps.toml"]
+    configs:
+      - source: frps
+        target: /etc/frp/frps.toml
+    networks: [internal]
+
+configs:
+  frps:
+    content: |
+      # Only HTTP vhosts behind the nginx gate: no dashboard, no HTTPS vhost, and
+      # no port for tcp/udp proxies (an empty allowPorts list would allow every port).
+      bindPort = 7000
+      vhostHTTPPort = 8080
+      subDomainHost = "${PREVIEW_DOMAIN:-}"
+      allowPorts = [{ single = 1 }]
+      log.to = "console"
+      # Drupal decides every login and proxy (Login, NewProxy) and frees routes (CloseProxy).
+      [[httpPlugins]]
+      name = "bakers"
+      addr = "nginx:80"
+      path = "/_preview/frps/${PREVIEW_PLUGIN_SECRET:-}"
+      ops = ["Login", "NewProxy", "CloseProxy"]
+
 volumes:
   db:
   public_files:
@@ -162,6 +197,18 @@ INTERNAL_SUBNET=172.30.42.0/24
 TRUSTED_PROXY_SUBNET=
 BB_OAUTH_GOOGLE_CLIENT_ID=
 BB_OAUTH_GOOGLE_CLIENT_SECRET=
+# Shared preview server, with `--profile previews` and previews.yml (docs: self-hosting/previews).
+# PREVIEW_DOMAIN is a zone of its own, not a subdomain of DOMAIN, e.g. previews.example.org.
+PREVIEW_DOMAIN=
+# One more random value (openssl rand -hex 32); frps sends it to the server.
+PREVIEW_PLUGIN_SECRET=
+# Traefik's DNS provider for the wildcard certificate, e.g. cloudflare; its credentials go in preview-dns.env.
+PREVIEW_DNS_PROVIDER=
+# Optional: the app URL the gate sends visitors back to (default https://DOMAIN), preview hosts per
+# runner (default 20) and bandwidth per preview (default 2MB).
+# PREVIEW_APP_URL=
+# PREVIEW_ROUTE_LIMIT=
+# PREVIEW_BANDWIDTH=
 ```
 
 | Variable | Value |

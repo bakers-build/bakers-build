@@ -36,6 +36,7 @@ import {
   staleKeys,
   unclaimedLine,
 } from './index.js';
+import { stateHome } from './managed.js';
 import { type PlacedRun, placedClaimerDeps } from './placed.js';
 import { findLinkTarget } from './resolve-link.js';
 import { serviceRules } from './service-config.js';
@@ -504,12 +505,12 @@ export function portsDeps(options: unknown): PortsToolDeps {
         claimers: await loadClaimers(options, homeBbDir()),
       }),
     readRecords: (worktree) =>
-      readMachineTunnelRecords(worktree, homeBbDir(), nodeTunnelOpsDeps),
+      readMachineTunnelRecords(worktree, stateHome(), nodeTunnelOpsDeps),
     bringUp: (rule, ctx) => bringUpTunnel(rule, ctx, nodeTunnelOpsDeps),
     takeDown: (worktree, key, ctx) =>
       takeDownTunnel(worktree, key, ctx, nodeTunnelOpsDeps),
     reap: (ctx, isLive) => reapTunnels(ctx, isLive, nodeTunnelOpsDeps),
     branch: currentBranch,
-    home: () => homeBbDir(),
+    home: stateHome,
   };
 }

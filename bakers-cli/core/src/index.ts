@@ -28,6 +28,10 @@ export {
   verifyConfigConnections,
   withBakersClientHeader,
 } from './cli/config-online.js';
+export {
+  type RuntimeKinds,
+  readRuntimeKinds,
+} from './cli/config-protected-paths.js';
 export type {
   ConfigChange,
   ConfigFileKind,
@@ -169,9 +173,8 @@ export {
   hostCommandEntry,
   unprotectedEntryPoints,
 } from './core/host-commands.js';
+export { hostExecutes, lockedPaths } from './core/host-executes.js';
 export {
-  changedProtectedPaths,
-  protectedAmong,
   refreshRunTarget,
   runCloneTip,
   transferIsolatedCommit,

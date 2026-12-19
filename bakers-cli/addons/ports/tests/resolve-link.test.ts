@@ -251,3 +251,38 @@ describe('resolveLink', () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe('resolveLink on a managed runner', () => {
+  it("reads the managed runner's own tunnel records", async () => {
+    const { mkdtempSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { setManagedRunner } = await import('../src/managed.js');
+    const home = mkdtempSync(join(tmpdir(), 'managed-home-'));
+    const worktree = mkdtempSync(join(tmpdir(), 'managed-wt-'));
+    writeFileSync(
+      join(home, 'tunnels.json'),
+      JSON.stringify({
+        schemaVersion: 2,
+        transport: 'frp',
+        identity: 'managed/r1',
+        records: [record({ worktree })],
+      }),
+    );
+    setManagedRunner({ transport: {} as never, stateHome: home });
+    try {
+      expect(
+        await resolveLink(
+          {
+            url: 'https://127.0.0.1:32768/x',
+            worktreePath: worktree,
+            tunnel: false,
+          } as never,
+          {},
+        ),
+      ).toEqual({ url: 'https://web-t-1.example.com/x', shared: true });
+    } finally {
+      setManagedRunner(undefined);
+    }
+  });
+});

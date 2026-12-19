@@ -57,5 +57,10 @@ export const hooks: Preset['hooks'] = (acc, options) => [
     id: 'ports',
     resolve_link: (ctx) =>
       import('./resolve-link.js').then((m) => m.resolveLink(ctx, options)),
+    // Without a `with.transport`, the runner runs frpc against its own server.
+    runner_started: (ctx) =>
+      import('./managed.js').then((m) => m.startManaged(ctx, options)),
+    runner_check: (ctx) =>
+      import('./managed.js').then((m) => m.checkManaged(ctx, options)),
   },
 ];

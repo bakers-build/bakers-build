@@ -8,7 +8,10 @@ import {
   homeBbDir,
   stemForConfigFile,
 } from './bakers-dir.js';
-import { protectedPathProblems } from './config-protected-paths.js';
+import {
+  protectedPathProblems,
+  type RuntimeKinds,
+} from './config-protected-paths.js';
 import {
   type ConfigFileKind,
   type ConfigFileReport,
@@ -57,6 +60,8 @@ export interface ConfigInventoryOptions {
   sourceTexts?: ReadonlyMap<string, string | null>;
   /** Where addon packages resolve from (the CLI install), after the config's dir and cwd. */
   addonBases?: string[];
+  /** The machine's runtime addons, read by `readRuntimeKinds`; absent ones count as on the host. */
+  runtimeKinds?: RuntimeKinds;
 }
 
 export interface ConfigInventory {
@@ -623,15 +628,16 @@ export function inventoryConfig(
         source,
         sources.get(machinePath),
         projectRoot,
+        options.runtimeKinds,
       ))
         if (!flagged.has(problem.key))
           add(
-            'invalid_value',
+            problem.severity ? 'dead_key' : 'invalid_value',
             problem.key,
             problem.expected,
             problem.remediation,
             'schema',
-            'error',
+            problem.severity ?? 'error',
             problem.property,
           );
     }

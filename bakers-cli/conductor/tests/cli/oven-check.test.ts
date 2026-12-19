@@ -134,6 +134,46 @@ describe('bakers conductor check / start sandbox report', () => {
     expect(process.exitCode).toBe(1);
   });
 
+  it('check prints addon runner_check rows and exits 1 on a failing one', async () => {
+    const seen: string[] = [];
+    await run(['check'], [], fakeSpawn(), undefined, {
+      hookListeners: [
+        {
+          runner_check: async (ctx) => {
+            seen.push(ctx.conductorId);
+            return [
+              {
+                text: 'tunnel: cannot log in: unknown or revoked token',
+                ok: false,
+              },
+            ];
+          },
+        },
+      ],
+    });
+    expect(seen).toEqual(['mid-check']);
+    expect(out).toEqual([
+      ...SLOTS,
+      'tunnel: cannot log in: unknown or revoked token',
+    ]);
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('check reports a runner_check listener that throws', async () => {
+    await run(['check'], [], fakeSpawn(), undefined, {
+      hookListeners: [
+        {
+          id: 'ports',
+          runner_check: async () => {
+            throw new Error('server unreachable');
+          },
+        },
+      ],
+    });
+    expect(out).toEqual([...SLOTS, 'ports: check failed: server unreachable']);
+    expect(process.exitCode).toBe(1);
+  });
+
   const runtime = (over: Partial<RuntimePlugin> = {}): RuntimePlugin => ({
     kind: 'runtime',
     id: 'docker',

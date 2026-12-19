@@ -172,6 +172,24 @@ describe('addon options schemas', () => {
     expect(v('forge-gitlab')({ project: 'g/r', auth: 'glab' })).toBe(true);
   });
 
+  it('ports-frp behind the preview server gate takes no public keys', () => {
+    const validate =
+      ajv.getSchema(
+        'https://bakers.build/schema/addon-ports-frp/options.schema.json',
+      ) ?? ajv.compile(load('addons/ports-frp/options.schema.json'));
+    const base = {
+      zone: 'preview.example.org',
+      client_config_path: '/etc/frp/frpc.json',
+      admin_port: 7400,
+      admin_user: 'admin',
+      admin_password: 's',
+    };
+    expect(validate({ ...base, gate: true })).toBe(true);
+    expect(validate({ ...base, public: ['docs'] })).toBe(true);
+    expect(validate({ ...base, gate: false, public: ['docs'] })).toBe(true);
+    expect(validate({ ...base, gate: true, public: ['docs'] })).toBe(false);
+  });
+
   it('workspace-git rejects the removed branch template keys', () => {
     const validate =
       ajv.getSchema(

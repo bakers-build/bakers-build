@@ -8,13 +8,13 @@ The `bakers ports` commands ship with the CLI. The addon entry adds the **Test s
 
 ## Enable it
 
-1. Add the package to `addons` with one tunnel transport in its `with.transport`, usually in `~/.bakers/machine.config.js`: [Named Cloudflare](/addons/ports-cloudflare) and [frp](/addons/ports-frp) give a fixed name (`https://<ticket>-<key>.<zone>`), [Cloudflare Quick](/addons/ports-cloudflare-quick) an allocated `trycloudflare.com` URL. Named Cloudflare and frp also need their connector running there.
+1. Add the package to `addons`. With a [preview server](/self-hosting/previews) the runner runs [frp](/addons/ports-frp#zero-configuration) itself; else set `with.transport` in `~/.bakers/machine.config.js`.
 
    ```js
    addons: [
      {
        use: '@bakers-build/addon-ports',
-       with: { transport: { use: '@bakers-build/addon-ports-cloudflare-quick' } },
+       with: { transport: { use: '@bakers-build/addon-ports-frp', with: { /* see frp tunnel */ } } },
      },
    ],
    ```
@@ -29,7 +29,7 @@ The runner registers the addon; its **Share services** message appears on the **
 
 `services`, `all_node` and `claimers` are described in [Shared processes](/addons/ports-services); `transport.with` on each transport's page and in [Shared service tunnels](/configuration/machine#shared-service-tunnels-bakers-ports).
 
-Without a ports entry with `transport.use`, tunnel commands refuse with `bakers ports needs '@bakers-build/addon-ports' in addons[] …`; `bakers ports list` still works. Projects naming different transports are refused at runtime. A top-level `ports` key in the machine file fails as unknown; move it into the entry.
+Lacking a ports entry, or both `transport.use` and previews, tunnel commands refuse with `bakers ports needs '@bakers-build/addon-ports' in addons[] …`; `bakers ports list` still works. Projects naming different transports are refused at runtime. A top-level `ports` key in the machine file fails as unknown; move it into the entry.
 
 ## Check it works
 
@@ -53,8 +53,12 @@ bakers ports reap                         # machine-wide reconciliation
 - Only claimed services get a tunnel: host processes by [`services`](/addons/ports-services), runtime services by `claimers`. A service key comes from `list`, never a raw port; `up` alone shares every eligible one.
 - In `bakers ui`, select the message card on Testing to send **Share services**.
 - Reap is no message: run `bakers ports reap` or wire the [`after_done` hook](/provision/add-lifecycle-hooks#clean-up-a-preview), so finished tickets leave no tunnel.
-- A public URL is reachable from the internet while the tunnel lives. A protecting transport's Basic auth header is ignored on cookie-only routes.
+- A public URL is reachable from the internet while the tunnel lives. The gated [preview server](/self-hosting/previews) admits only people who may update the ticket.
 - A [link](/configuration/project/links) to a shared service's origin opens through its tunnel.
+
+## Alternatives (not recommended)
+
+[Named Cloudflare](/addons/ports-cloudflare) and [Cloudflare Quick](/addons/ports-cloudflare-quick) publish previews **unprotected**: anyone with the URL opens them.
 
 ::: tip Ask your AI
 "Add the ports addon with a transport to my machine file's addons, then run the checks."

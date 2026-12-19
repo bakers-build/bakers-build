@@ -70,6 +70,37 @@ describe('runtime.read_only', () => {
   });
 });
 
+describe('runtime.<alias>.locked', () => {
+  const runtime = (value: object) => () =>
+    assertValidConfig('project', { ...project, runtime: value }, 'config');
+
+  it('lists locked paths per runtime alias beside the slot keys', () => {
+    expect(
+      runtime({ sbx: { locked: ['.github'] }, image: 'php:8.3', shared: true }),
+    ).not.toThrow();
+  });
+
+  it('rejects an absolute path, an unknown key and a non-list', () => {
+    expect(runtime({ sbx: { locked: ['/abs'] } })).toThrow(/runtime/);
+    expect(runtime({ sbx: { lockd: ['.github'] } })).toThrow(/runtime/);
+    expect(runtime({ sbx: ['.github'] })).toThrow(/runtime/);
+  });
+
+  it('names every slot key, so a slot key is never read as an alias', () => {
+    const read = (name: string) =>
+      JSON.parse(
+        readFileSync(new URL(`../schema/${name}`, import.meta.url), 'utf8'),
+      );
+    expect(
+      Object.keys(read('project.schema.json').$defs.runtime.properties),
+    ).toEqual(
+      expect.arrayContaining(
+        Object.keys(read('runtime-options.schema.json').properties),
+      ),
+    );
+  });
+});
+
 describe('slot keys', () => {
   const valid = (kind: 'project' | 'machine', config: object) => () =>
     assertValidConfig(

@@ -8,7 +8,7 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { TunnelDesiredRecord } from '@bakers-build/addon-ports/transport';
 import { upsertRecord } from '@bakers-build/addon-ports/transport';
-import { directOrigin, type FrpProxy, toFrpProxy } from './frp.js';
+import { asSubdomain, directOrigin, type FrpProxy, toFrpProxy } from './frp.js';
 
 /** The injectable seams (TDD deps pattern, matching `addon-ports-cloudflare`'s
  *  `CloudflareDeps` / `addon-ports`'s `TunnelStateDeps`): fs, fetch, clock,
@@ -62,6 +62,8 @@ export interface FrpReconcileConfig {
   readonly adminPassword: string;
   /** Service keys shared without credentials. */
   readonly publicKeys?: readonly string[];
+  /** Behind a bakers preview server's gate: no credentials on any route. */
+  readonly gate?: boolean;
   /** Bounded status-poll deadline/interval — never an unbounded wait. */
   readonly pollTimeoutMs?: number;
   readonly pollIntervalMs?: number;
@@ -202,19 +204,20 @@ export async function reconcileFrp(
   readonly ok: boolean;
 }> {
   const publicKeys = new Set(cfg.publicKeys ?? []);
-  // Every active route gets its derived credentials, or (public) none.
+  // Every active route gets its derived credentials, or (public, gated) none.
   let next = await Promise.all(
     records.map(async (r) =>
       r.desired !== 'present'
         ? r
         : {
             ...r,
-            access: publicKeys.has(r.key)
-              ? undefined
-              : {
-                  user: 'preview',
-                  password: await deps.previewSecret(r.ticket, r.key),
-                },
+            access:
+              cfg.gate || publicKeys.has(r.key)
+                ? undefined
+                : {
+                    user: 'preview',
+                    password: await deps.previewSecret(r.ticket, r.key),
+                  },
           },
     ),
   );
@@ -264,7 +267,9 @@ export async function reconcileFrp(
           `${record.hostname}: direct container routing needs a host that reaches Docker container IPs (${direct.host}:${direct.port} is unreachable) — on macOS use OrbStack`,
         );
       }
-      const proxy = toFrpProxy(record);
+      const proxy = cfg.gate
+        ? asSubdomain(toFrpProxy(record))
+        : toFrpProxy(record);
       proxies.push(proxy);
       proxyByKey.set(`${record.worktree}:${record.key}`, proxy);
     } catch (err) {

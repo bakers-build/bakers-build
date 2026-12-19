@@ -116,3 +116,29 @@ if (getenv('DOMAIN')) {
   }
   $settings['trusted_host_patterns'] = ['^' . preg_quote(getenv('DOMAIN'), '/') . '$'];
 }
+
+// The shared preview server (compose profile `previews`): previews live one label below
+// PREVIEW_DOMAIN. Their gate asks Drupal under the preview host, and frps calls its plugin
+// at http://nginx/, so both join the trusted hosts.
+if (getenv('PREVIEW_DOMAIN')) {
+  $preview_domain = strtolower(getenv('PREVIEW_DOMAIN'));
+  if (!filter_var($preview_domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+    throw new \RuntimeException('PREVIEW_DOMAIN must be a DNS hostname without a scheme or path');
+  }
+  $settings['bakers_preview'] = [
+    'domain' => $preview_domain,
+    'secret' => getenv('PREVIEW_PLUGIN_SECRET') ?: NULL,
+    'app_url' => getenv('PREVIEW_APP_URL') ?: 'https://' . getenv('DOMAIN'),
+    'route_limit' => (int) (getenv('PREVIEW_ROUTE_LIMIT') ?: 20),
+    'bandwidth' => getenv('PREVIEW_BANDWIDTH') ?: '2MB',
+    // Where runners reach frps; default frp.PREVIEW_DOMAIN:443 over wss (the e2e stack sets them).
+    'frp_addr' => getenv('PREVIEW_FRP_ADDR') ?: NULL,
+    'frp_port' => getenv('PREVIEW_FRP_PORT') ? (int) getenv('PREVIEW_FRP_PORT') : NULL,
+    'frp_protocol' => getenv('PREVIEW_FRP_PROTOCOL') ?: NULL,
+  ];
+  // Without DOMAIN every host is trusted already; adding patterns would narrow that.
+  if (isset($settings['trusted_host_patterns'])) {
+    $settings['trusted_host_patterns'][] = '^[a-z0-9-]+\.' . preg_quote($preview_domain, '/') . '$';
+    $settings['trusted_host_patterns'][] = '^nginx$';
+  }
+}
