@@ -39,6 +39,7 @@ const { After } = createBdd(test);
  * the document at large.
  */
 import { CONTENT_ISLAND, RAIL_ISLAND } from '../../support/shell';
+import { deleteDisposableTicket } from '../../support/disposable-ticket';
 
 /** The ticket list: the tickets view's table, rendered as `bb_theme:table`. */
 const TICKET_TABLE = `${CONTENT_ISLAND} [data-component-id="bb_theme:table"]`;
@@ -1683,11 +1684,17 @@ Then('the ticket {string} shows its assignee', async ({ page }, title: string) =
   await expect(await columnCell(page, title, 'Assignee · Runner')).not.toHaveText(/^\s*(Unassigned|—)?\s*$/);
 });
 
-// A boosted click on a row's ticket link, as a reader leaves the list.
-When('I open the first listed ticket', async ({ page }) => {
+// A boosted click on a row's ticket link, as a reader leaves the list. The row
+// is the scenario's own ticket: parallel scenarios delete the newest rows, and a
+// deleted ticket answers 404, which htmx neither swaps nor pushes.
+When('I open the listed ticket {string}', async ({ page }, title: string) => {
   const target = active(page);
-  const link = target.locator(`${CONTENT_ISLAND} a[href*="/ticket/"]:not([href*="/ticket/create"])`).first();
+  const link = ticketRow(page, title).locator('a[href*="/ticket/"]').first();
   const href = await link.getAttribute('href');
   await link.click();
   await target.waitForURL((url) => url.pathname === href, { timeout: 20000 });
+});
+
+After({ tags: '@feature:ticket-list' }, async ({ page }) => {
+  deleteDisposableTicket(page);
 });

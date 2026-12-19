@@ -289,8 +289,9 @@ Feature: The ticket list is the nav home
   # markup Alpine already processed, so its pickers sent nothing.
   Scenario: A facet pick works after going back from a ticket
     Given I am signed in as a member of the "bakers" workspace
+    And a disposable ticket titled "Opened from the list"
     When I visit the full ticket list of the "bakers" workspace
-    And I open the first listed ticket
+    And I open the listed ticket "Opened from the list"
     And I go back
     And I click "Working" in the "State" facet with a pointer
     Then the address carries "state[]=working"
