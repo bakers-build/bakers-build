@@ -12,7 +12,7 @@ use Drupal\Core\Site\Settings;
 final class PreviewSettings {
 
   /**
-   * The preview zone, e.g. `bakers-preview.dev`; NULL turns previews off.
+   * The preview zone, e.g. `bakers.run`; NULL turns previews off.
    */
   public function domain(): ?string {
     $domain = $this->value('domain');
