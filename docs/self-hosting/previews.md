@@ -137,8 +137,7 @@ COMPOSE_PROFILES=previews
 Runners configure themselves: a runner whose [Ports](/addons/ports) entry names no transport gets
 the zone, the frps address and its own token from this server when it starts, and runs `frpc`
 itself ([frp tunnel](/addons/ports-frp#zero-configuration)). Runners reach frps at
-`frp.<PREVIEW_DOMAIN>:443` over `wss`; set `PREVIEW_FRP_ADDR`, `PREVIEW_FRP_PORT` and
-`PREVIEW_FRP_PROTOCOL` when they reach it elsewhere.
+`frp.<PREVIEW_DOMAIN>:443` over `wss`.
 
 A token is issued once per runner. Revoke it, or issue one by hand, on the server; deactivating the
 runner revokes it too:
