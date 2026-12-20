@@ -1,0 +1,301 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\bb_core\Kernel;
+
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\KernelTests\KernelTestBase;
+use Drupal\bb_core\Access\MachineVisibilityInterface;
+use Drupal\bb_core\Entity\BbMachineInterface;
+use Drupal\og\Og;
+use Drupal\og\OgMembershipInterface;
+use Drupal\user\Entity\User;
+use Drupal\user\UserInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
+/**
+ * A bot's machine is visible to the developers of the bot's teams.
+ *
+ * A developer is a human, active account with a team seat that is not
+ * Reporter-only and a Contributor or Admin rank in the team's workspace.
+ */
+#[Group('bb_core')]
+#[RunTestsInSeparateProcesses]
+final class MachineTeamVisibilityTest extends KernelTestBase {
+
+  use OgScopeFixtureTrait;
+
+  /**
+   * {@inheritdoc}
+   *
+   * @var array<string>
+   */
+  protected static $modules = [
+    'system', 'user', 'serialization', 'options', 'image', 'file',
+    'text', 'link', 'filter', 'markdown_easy', 'field', 'state_machine', 'entity', 'og',
+    'consumers', 'simple_oauth', 'views', 'island', 'bb_core', 'bb_api_key',
+  ];
+
+  /**
+   * The workspace every fixture lives in.
+   */
+  private ContentEntityInterface $workspace;
+
+  /**
+   * The bot's team.
+   */
+  private ContentEntityInterface $team;
+
+  /**
+   * The bot-owned machine.
+   */
+  private BbMachineInterface $botMachine;
+
+  /**
+   * The human-owned machine.
+   */
+  private BbMachineInterface $humanMachine;
+
+  /**
+   * Fixture accounts by name.
+   *
+   * @var array<string, \Drupal\user\UserInterface>
+   */
+  private array $accounts = [];
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    foreach ([
+      'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
+      'bb_project', 'bb_machine', 'consumer',
+    ] as $type) {
+      $this->installEntitySchema($type);
+    }
+    $this->installConfig(['system', 'user']);
+    $this->installOgScopeFixture();
+    // The team Reporter role ships with bb_api_key.
+    $this->installConfig(['bb_api_key']);
+    // Uid 1 would bypass every check.
+    $this->human('root');
+
+    $this->workspace = $this->create('bb_workspace', ['name' => 'Acme', 'slug' => 'acme']);
+    $this->team = $this->create('bb_team', ['name' => 'Core', 'workspace_id' => $this->workspace->id()]);
+
+    $bot = $this->bot('bot');
+    $this->addMembership($this->workspace, $bot, ['contributor']);
+    $this->addMembership($this->team, $bot);
+
+    $seats = [
+      'dev' => [['contributor'], []],
+      'lead' => [['lead'], ['lead']],
+      'reporter' => [['contributor'], ['reporter']],
+      'leadreporter' => [['contributor'], ['lead', 'reporter']],
+      'guest' => [['guest'], []],
+    ];
+    foreach ($seats as $name => [$rank, $team_roles]) {
+      $account = $this->human($name);
+      $this->addMembership($this->workspace, $account, $rank);
+      $this->addMembership($this->team, $account, $team_roles);
+    }
+
+    $bot2 = $this->bot('bot2');
+    $this->addMembership($this->workspace, $bot2, ['contributor']);
+    $this->addMembership($this->team, $bot2);
+
+    $outsider = $this->human('outsider');
+    $this->addMembership($this->workspace, $outsider, ['contributor']);
+
+    $blocked = $this->human('blocked');
+    $this->addMembership($this->workspace, $blocked, ['contributor']);
+    $this->addMembership($this->team, $blocked);
+    $blocked->block()->save();
+
+    $this->human('owner');
+
+    $this->botMachine = $this->machine('bot-box', $bot);
+    $this->humanMachine = $this->machine('human-box', $this->accounts['owner']);
+  }
+
+  /**
+   * T1, T5: developers of the bot's team list the bot's machine.
+   */
+  public function testDevelopersListTheBotsMachine(): void {
+    foreach (['dev', 'lead', 'leadreporter'] as $name) {
+      self::assertContains((int) $this->botMachine->id(), $this->visibility()->machineIds($this->accounts[$name]), $name);
+    }
+  }
+
+  /**
+   * T2, T3, T5: the viewers of the bot's machine are the bot and its developers.
+   */
+  public function testViewersAreTheBotAndItsDevelopers(): void {
+    self::assertSame($this->ids(['bot', 'dev', 'lead', 'leadreporter']), $this->visibility()->viewerIds($this->botMachine));
+    foreach (['reporter', 'guest', 'bot2', 'outsider', 'blocked'] as $name) {
+      self::assertNotContains((int) $this->botMachine->id(), $this->visibility()->machineIds($this->accounts[$name]), $name);
+    }
+  }
+
+  /**
+   * T4: a human-owned machine is its owner's alone.
+   */
+  public function testHumanMachineKeepsTheOwnerRule(): void {
+    self::assertSame($this->ids(['owner']), $this->visibility()->viewerIds($this->humanMachine));
+    self::assertFalse($this->humanMachine->access('view', $this->accounts['dev']));
+    self::assertSame([(int) $this->humanMachine->id()], $this->visibility()->machineIds($this->accounts['owner']));
+  }
+
+  /**
+   * T6: service and entity access agree for every account.
+   */
+  public function testServiceAgreesWithEntityAccess(): void {
+    $viewers = $this->visibility()->viewerIds($this->botMachine);
+    foreach ($this->accounts as $name => $account) {
+      $sees = in_array((int) $account->id(), $viewers, TRUE);
+      self::assertSame($sees, $this->visibility()->canView($this->botMachine, $account), $name);
+      self::assertSame($sees, $this->botMachine->access('view', $account), $name);
+    }
+  }
+
+  /**
+   * T7, T8: a developer may view, not change, the bot's machine.
+   */
+  public function testDeveloperViewsButCannotChange(): void {
+    $result = $this->botMachine->access('view', $this->accounts['dev'], TRUE);
+    self::assertTrue($result->isAllowed());
+    self::assertInstanceOf(AccessResult::class, $result);
+    self::assertContains('og_membership_list', $result->getCacheTags());
+    self::assertContains('user', $result->getCacheContexts());
+    self::assertFalse($this->botMachine->access('update', $this->accounts['dev']));
+    self::assertFalse($this->botMachine->access('delete', $this->accounts['dev']));
+  }
+
+  /**
+   * T9, T10: the access-checked query returns the bot's machine to developers.
+   */
+  public function testQueryReturnsTheBotsMachineToDevelopersOnly(): void {
+    self::assertContains((int) $this->botMachine->id(), $this->queryAs('dev'));
+    foreach (['reporter', 'guest', 'outsider'] as $name) {
+      self::assertSame([], $this->queryAs($name), $name);
+    }
+    self::assertSame([(int) $this->humanMachine->id()], $this->queryAs('owner'));
+  }
+
+  /**
+   * T11: losing the seat, the bot's seat or the rank ends visibility at once.
+   */
+  public function testMembershipChangesTakeEffectAtOnce(): void {
+    $dev = $this->accounts['dev'];
+    self::assertTrue($this->botMachine->access('view', $dev));
+
+    $this->seat($this->team, $dev)->delete();
+    self::assertFalse($this->botMachine->access('view', $dev));
+    self::assertNotContains((int) $this->botMachine->id(), $this->queryAs('dev'));
+
+    $this->addMembership($this->team, $dev);
+    self::assertTrue($this->botMachine->access('view', $dev));
+    $this->seat($this->team, $this->accounts['bot'])->delete();
+    self::assertFalse($this->botMachine->access('view', $dev));
+    self::assertSame($this->ids(['bot']), $this->visibility()->viewerIds($this->botMachine));
+
+    $this->addMembership($this->team, $this->accounts['bot']);
+    self::assertTrue($this->botMachine->access('view', $dev));
+    $this->addMembership($this->workspace, $dev, ['guest']);
+    self::assertFalse($this->botMachine->access('view', $dev));
+  }
+
+  /**
+   * The machine visibility service.
+   */
+  private function visibility(): MachineVisibilityInterface {
+    return $this->container->get('bb_core.machine_visibility');
+  }
+
+  /**
+   * Machine ids an access-checked entity query returns to one account.
+   *
+   * @return list<int>
+   *   The machine ids, ascending.
+   */
+  private function queryAs(string $name): array {
+    $this->container->get('account_switcher')->switchTo($this->accounts[$name]);
+    $ids = $this->container->get('entity_type.manager')->getStorage('bb_machine')->getQuery()
+      ->accessCheck(TRUE)
+      ->sort('id')
+      ->execute();
+    $this->container->get('account_switcher')->switchBack();
+    return array_map('intval', array_values($ids));
+  }
+
+  /**
+   * The sorted user ids of named fixture accounts.
+   *
+   * @param list<string> $names
+   *   Fixture account names.
+   *
+   * @return list<int>
+   *   The ids, ascending.
+   */
+  private function ids(array $names): array {
+    $ids = array_map(fn (string $name): int => (int) $this->accounts[$name]->id(), $names);
+    sort($ids);
+    return $ids;
+  }
+
+  /**
+   * An account's membership in a group.
+   */
+  private function seat(ContentEntityInterface $group, UserInterface $account): OgMembershipInterface {
+    $membership = Og::getMembership($group, $account, OgMembershipInterface::ALL_STATES);
+    self::assertNotNull($membership);
+    return $membership;
+  }
+
+  /**
+   * Creates an active human account without site roles.
+   */
+  private function human(string $name): UserInterface {
+    $user = User::create(['name' => $name, 'status' => 1]);
+    $user->save();
+    return $this->accounts[$name] = $user;
+  }
+
+  /**
+   * Creates a service account of the fixture workspace.
+   */
+  private function bot(string $name): UserInterface {
+    $user = User::create(['name' => $name, 'status' => 1, 'bb_service_workspace' => $this->workspace->id()]);
+    $user->save();
+    return $this->accounts[$name] = $user;
+  }
+
+  /**
+   * Creates a machine owned by an account.
+   */
+  private function machine(string $name, UserInterface $owner): BbMachineInterface {
+    $machine = $this->create('bb_machine', ['name' => $name, 'host_key' => 'host-' . $name, 'owner_user_id' => $owner->id()]);
+    self::assertInstanceOf(BbMachineInterface::class, $machine);
+    return $machine;
+  }
+
+  /**
+   * Creates and saves an entity of the given type.
+   *
+   * @param string $entity_type_id
+   *   The entity type id.
+   * @param array<string, mixed> $values
+   *   The field values.
+   */
+  private function create(string $entity_type_id, array $values): ContentEntityInterface {
+    $entity = $this->container->get('entity_type.manager')->getStorage($entity_type_id)->create($values);
+    self::assertInstanceOf(ContentEntityInterface::class, $entity);
+    $entity->save();
+    return $entity;
+  }
+
+}
