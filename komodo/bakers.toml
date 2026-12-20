@@ -16,7 +16,7 @@ git_account      = ""
 repo             = "bakers-build/bakers-build"
 branch           = "next"
 run_directory    = "."
-file_paths       = ["docker-compose.yml", "docker-compose.traefik.yml", "docker-compose.previews.yml"]
+file_paths       = ["docker-compose.yml", "docker-compose.traefik.yml", "docker-compose.previews.yml", "docker-compose.vpn.yml"]
 auto_pull        = true
 registry_provider = "ghcr.io"
 registry_account = ""
@@ -35,7 +35,7 @@ DRUPAL_HASH_SALT=[[BB_DEVELOP_HASH_SALT]]
 REGISTRY_IMAGE_PHP=ghcr.io/bakers-build/bakers-build/php:next
 REGISTRY_IMAGE_NGINX=ghcr.io/bakers-build/bakers-build/nginx:next
 # The public docs and plugin marketplace (docs service, profile docs), content from develop.
-COMPOSE_PROFILES=docs,previews
+COMPOSE_PROFILES=docs,previews,vpn
 DOCS_DOMAIN=docs-develop.dev.bakers.build
 DOCS_ALIAS_DOMAIN=docs-develop.dev.bakers.build
 REGISTRY_IMAGE_DOCS=ghcr.io/bakers-build/bakers-build/docs:next
@@ -45,6 +45,13 @@ REGISTRY_IMAGE_DOCS=ghcr.io/bakers-build/bakers-build/docs:next
 PREVIEW_DOMAIN=dev.bakers.run
 PREVIEW_PLUGIN_SECRET=[[BB_DEVELOP_PREVIEW_PLUGIN_SECRET]]
 PREVIEW_APP_URL=https://develop.dev.bakers.build
+# The private network (profile vpn): Headscale on vpn.dev.bakers.run (a host its router takes
+# from the preview wildcard), bakers as its login. The OIDC client secret is any random value;
+# the API key is created on the host after the first start:
+#   docker compose exec headscale headscale apikeys create --expiration 365d
+VPN_DOMAIN=vpn.dev.bakers.run
+VPN_OIDC_CLIENT_SECRET=[[BB_DEVELOP_VPN_OIDC_CLIENT_SECRET]]
+VPN_API_KEY=[[BB_DEVELOP_VPN_API_KEY]]
 # Auto-deploy runs scripts/deploy/site-deploy.sh: on an installed site drush deploy (Komodo
 # dumps beforehand); it installs only a reachable database without any table. The explicit
 # first install stays available on the host:

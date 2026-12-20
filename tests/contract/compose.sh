@@ -225,10 +225,10 @@ case "$1" in
 esac
 """)
 os.chmod(stub, 0o755)
-def run(db_up, tables, has_config, admin="admin@example.test", fail_on=""):
+def run(db_up, tables, has_config, admin="admin@example.test", fail_on="", vpn=""):
     open(log, "w").close()
     env = {"PATH": os.environ["PATH"], "DRUSH": stub, "LOG": log, "OAUTH_KEYS": f"{work}/keys",
-           "DB_UP": db_up, "TABLES": tables, "HAS_CONFIG": has_config, "ADMIN_EMAIL": admin, "DOMAIN": "app.example.test", "FAIL_ON": fail_on}
+           "DB_UP": db_up, "TABLES": tables, "HAS_CONFIG": has_config, "ADMIN_EMAIL": admin, "DOMAIN": "app.example.test", "FAIL_ON": fail_on, "VPN_DOMAIN": vpn}
     r = subprocess.run(["sh", "scripts/deploy/site-deploy.sh"], env=env, capture_output=True, text=True)
     if r.returncode == 0:
         out = r.stdout + r.stderr
@@ -262,15 +262,23 @@ r, calls = run("1", "57", "1")
 assert "pm:uninstall" not in calls, calls
 r, calls = run("1", "3", "0")
 assert r.returncode != 0 and "site:install" not in calls and "-y deploy" not in calls, calls
+# The Headscale login client is written only on a stack that runs the vpn profile.
+for args in (("1", "57", "1"), ("1", "0", "0")):
+    r, calls = run(*args)
+    assert r.returncode == 0 and "bb:vpn-client" not in calls, calls
+    r, calls = run(*args, vpn="vpn.example.test")
+    assert r.returncode == 0 and calls.splitlines()[-1] == "bb:vpn-client", calls
+r, calls = run("1", "57", "1", vpn="vpn.example.test", fail_on="bb:vpn-client")
+assert r.returncode != 0, calls
 PYTEST
 pass "site-deploy.sh installs only an empty database and updates only an installed site"
 
 # Every stack uses the same Traefik overlay; a second ingress overlay is drift. The preview
 # overlay only adds the preview routes on top of it.
 overlays="$(ls docker-compose.*.yml | tr '\n' ' ')"
-[ "$overlays" = "docker-compose.previews.yml docker-compose.traefik.yml " ] \
-  || fail "expected docker-compose.traefik.yml as the only ingress overlay (plus the preview routes), found: $overlays"
-[ "$(grep -oE 'docker-compose\.[a-z]+\.yml' komodo/bakers.toml | grep -v '^docker-compose.previews.yml$' | sort -u)" = "docker-compose.traefik.yml" ] \
+[ "$overlays" = "docker-compose.previews.yml docker-compose.traefik.yml docker-compose.vpn.yml " ] \
+  || fail "expected docker-compose.traefik.yml as the only ingress overlay (plus the preview and vpn routes), found: $overlays"
+[ "$(grep -oE 'docker-compose\.[a-z]+\.yml' komodo/bakers.toml | grep -vE '^docker-compose.(previews|vpn).yml$' | sort -u)" = "docker-compose.traefik.yml" ] \
   || fail "komodo/bakers.toml must name docker-compose.traefik.yml as its only ingress overlay"
 grep -oE '"docker-compose\.traefik\.yml", "docker-compose\.previews\.yml"' komodo/bakers.toml >/dev/null \
   || fail "komodo/bakers.toml layers the preview routes without the Traefik overlay beneath them"
@@ -323,9 +331,9 @@ done
 for stack in bakers-develop bakers-prod; do
   # grep without -q reads to the end: under pipefail, an early exit can SIGPIPE sed and fail.
   sed -n "/^name = \"$stack\"\$/,/^\[\[stack/p" komodo/bakers.toml \
-    | grep -E '^COMPOSE_PROFILES=docs(,previews)?$' >/dev/null || fail "komodo/bakers.toml: $stack does not enable the docs profile"
+    | grep -E '^COMPOSE_PROFILES=docs(,previews(,vpn)?)?$' >/dev/null || fail "komodo/bakers.toml: $stack does not enable the docs profile"
 done
-[ "$(grep -cE '^COMPOSE_PROFILES=docs(,previews)?$' komodo/bakers.toml)" = 2 ] \
+[ "$(grep -cE '^COMPOSE_PROFILES=docs(,previews(,vpn)?)?$' komodo/bakers.toml)" = 2 ] \
   || fail "komodo/bakers.toml: a stack other than develop and prod enables the docs profile"
 pass "komodo/bakers.toml enables the docs host on develop and prod only"
 
@@ -441,6 +449,105 @@ assert open(f"{src}/previews.yml").read() in open("docs/self-hosting/previews.md
 shutil.rmtree(work)
 PYTEST
 pass "previews profile: frps http-only behind the nginx gate, wildcard routes, prod on its own zone"
+
+# Headscale (the private network) under the `vpn` profile: its own Traefik overlay, bakers as
+# its OIDC login, a deny-all policy seeded once, and no trace of it while the profile is off.
+(
+  export VPN_DOMAIN=vpn.example.test VPN_OIDC_CLIENT_SECRET=dummy-oidc-secret VPN_API_KEY=dummy-api-key
+  export PREVIEW_DOMAIN=preview.example.test PREVIEW_PLUGIN_SECRET=dummy-plugin-secret RENDER_FORMAT=json
+  # The vpn variables set, profile and overlay off: nothing of the vpn renders.
+  render docker-compose.traefik.yml -f docker-compose.previews.yml --profile docs --profile previews > "${TMPDIR:-/tmp}/bakers-novpn.json"
+  render docker-compose.traefik.yml -f docker-compose.previews.yml -f docker-compose.vpn.yml --profile previews --profile vpn \
+    > "${TMPDIR:-/tmp}/bakers-vpn.json"
+)
+NOVPN_JSON="${TMPDIR:-/tmp}/bakers-novpn.json" VPN_JSON="${TMPDIR:-/tmp}/bakers-vpn.json" python3 <<'PYTEST'
+import json, os, re, shutil, subprocess, tempfile
+plain = open(os.environ["NOVPN_JSON"]).read()
+for needle in ("headscale", "VPN_", "3478"):
+    assert needle not in plain, f"{needle} renders while the vpn profile is off"
+c = json.load(open(os.environ["VPN_JSON"]))
+
+def check_vpn(c, where, router, resolver):
+    s = c["services"]
+    hs, seed = s["headscale"], s["headscale-policy"]
+    assert hs["image"] == "headscale/headscale:0.29.8", where
+    assert seed["image"] == "headscale/headscale:0.29.8-debug", where
+    assert hs["profiles"] == ["vpn"] and seed["profiles"] == ["vpn"], where
+    assert hs["depends_on"]["headscale-policy"]["condition"] == "service_completed_successfully", where
+    assert [(p["protocol"], str(p["published"]), p["target"]) for p in hs["ports"]] == [("udp", "3478", 3478)], f"{where}: {hs['ports']}"
+    assert not seed.get("ports"), where
+    for svc in (hs, seed):
+        assert [v["target"] for v in svc["volumes"]] == ["/var/lib/headscale"], where
+        assert svc["volumes"][0]["source"] == "headscale", where
+        assert svc["environment"]["HEADSCALE_OIDC_CLIENT_SECRET"] == "dummy-oidc-secret", where
+    conf = c["configs"]["headscale"]["content"]
+    for line in ("server_url: https://vpn.example.test", "listen_addr: 0.0.0.0:8080",
+                 "metrics_listen_addr: 127.0.0.1:9090", "grpc_listen_addr: 127.0.0.1:50443",
+                 "mode: database", "magic_dns: true", "base_domain: bakers.internal",
+                 "stun_listen_addr: 0.0.0.0:3478", "method: S256", "issuer: https://" + where_domain[where],
+                 "client_id: headscale", "only_start_if_oidc_is_available: true", "urls: []"):
+        assert line in conf, f"{where}: headscale config misses {line}"
+    assert "dummy-oidc-secret" not in conf and "client_secret" not in conf, f"{where}: the OIDC secret is in the config file"
+    policy = json.loads(c["configs"]["headscale-policy"]["content"])
+    assert policy == {"tagOwners": {"tag:bb-machine": []}, "acls": []}, f"{where}: seed {policy}"
+    cmd = seed["command"][0].replace("$$", "$")
+    for part in ("policy get --force --bypass-grpc-and-access-database-directly 2>&1) && exit 0",
+                 '*"acl policy not found"*) ;; *) echo "$out" >&2; exit 1 ;; esac',
+                 "policy set --force --bypass-grpc-and-access-database-directly -f /etc/headscale/seed-policy.json"):
+        assert part in cmd, f"{where}: seed command misses {part}: {cmd}"
+    for name in ("deploy", "php", "cron"):
+        e = s[name]["environment"]
+        assert (e["VPN_DOMAIN"], e["VPN_OIDC_CLIENT_SECRET"], e["VPN_API_KEY"]) == ("vpn.example.test", "dummy-oidc-secret", "dummy-api-key"), f"{where}: {name}"
+    labels = hs["labels"]
+    assert labels[f"traefik.http.routers.{router}-vpn.rule"] == "Host(`vpn.example.test`)", where
+    assert labels[f"traefik.http.routers.{router}-vpn.tls.certresolver"] == resolver, where
+    assert labels[f"traefik.http.services.{router}-vpn.loadbalancer.server.port"] == "8080", where
+    previews = s["nginx"]["labels"].get(f"traefik.http.routers.{router}-previews.rule", "")
+    assert int(labels[f"traefik.http.routers.{router}-vpn.priority"]) > len(previews), f"{where}: the vpn host loses to the preview wildcard"
+    # The hosted Traefik reaches it on traefik_proxy; the self-hosted one sits on internal.
+    assert {"internal", *(["traefik_proxy"] if where == "hosted" else [])} == set(hs["networks"]), where
+
+where_domain = {"hosted": "dummy.example.test", "self-hosted": "app.example.test"}
+check_vpn(c, "hosted", "dummy-stack", "letsencrypt")
+
+toml = open("komodo/bakers.toml").read()
+stacks = {m.group(1): m.group(0) for m in re.finditer(r'name = "([^"]+)".*?(?=\n\[\[stack|\Z)', toml, re.S)}
+for name, stack in stacks.items():
+    if name != "bakers-develop":
+        assert "vpn" not in stack.lower(), f"{name} runs the vpn profile"
+        continue
+    assert re.search(r"^COMPOSE_PROFILES=docs,previews,vpn$", stack, re.M), name
+    assert '"docker-compose.previews.yml", "docker-compose.vpn.yml"]' in stack, name
+    assert re.search(r"^VPN_DOMAIN=vpn\.dev\.bakers\.run$", stack, re.M), name
+    assert "VPN_OIDC_CLIENT_SECRET=[[" in stack and "VPN_API_KEY=[[" in stack, f"{name}: a vpn secret is not a Komodo variable"
+
+# Self-hosted: the same profile and an overlay of its own, shown verbatim in the docs.
+src = "docker/compose"
+work = tempfile.mkdtemp()
+for f in ("docker-compose.yml", "traefik.yml", "vpn.yml", ".env.example"):
+    shutil.copy(f"{src}/{f}", work)
+example = open(f"{work}/.env.example").read()
+for key in ("VPN_DOMAIN", "VPN_BASE_DOMAIN", "VPN_OIDC_CLIENT_SECRET", "VPN_API_KEY"):
+    assert re.search(rf"^#? ?{key}=", example, re.M), f".env.example does not name {key}"
+values = dict(BAKERS_VERSION="1.2.3", DOMAIN="app.example.test", ADMIN_EMAIL="admin@example.test",
+    DB_PASSWORD="dummy-pw", DB_ROOT_PASSWORD="dummy-root-pw", HASH_SALT="dummy-salt",
+    MAIL_SMTP_DSN="smtp://smtp.example.test:587", MAIL_FROM_ADDRESS="sender@example.test",
+    VPN_DOMAIN="vpn.example.test", VPN_OIDC_CLIENT_SECRET="dummy-oidc-secret", VPN_API_KEY="dummy-api-key")
+lines = [l for l in example.splitlines() if not re.match(r"^[A-Z_][A-Z0-9_]*=", l) or l.split("=")[0] not in values]
+open(f"{work}/.env", "w").write("\n".join(lines + [f"{k}={v}" for k, v in values.items()]) + "\n")
+env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", work)}
+cmd = ["docker", "compose", "--project-name", "bakers-operator", "-f", "docker-compose.yml", "-f", "traefik.yml"]
+r = subprocess.run(cmd + ["-f", "vpn.yml", "--profile", "vpn", "config", "--format", "json"], cwd=work, env=env, capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+check_vpn(json.loads(r.stdout), "self-hosted", "bakers", "le")
+r = subprocess.run(cmd + ["config", "--format", "json"], cwd=work, env=env, capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+for needle in ("headscale", "VPN_", "3478"):
+    assert needle not in r.stdout, f"self-hosted: {needle} renders while the vpn profile is off"
+assert open(f"{src}/vpn.yml").read() in open("docs/self-hosting/vpn.md").read(), "docs/self-hosting/vpn.md does not show vpn.yml verbatim"
+shutil.rmtree(work)
+PYTEST
+pass "vpn profile: Headscale behind Traefik with the bakers login, deny-all seed, absent while off"
 
 # The merge gate's e2e overlay: no host port anywhere, the recipe world never runs
 # `drush deploy` (it imports config/sync), and the runner is opt-in by profile.

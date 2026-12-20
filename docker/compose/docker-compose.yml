@@ -124,6 +124,47 @@ services:
       - source: frps
         target: /etc/frp/frps.toml
     networks: [internal]
+  # The private network to machines (Headscale), bakers as its login. Profile-gated: only
+  # stacks that set COMPOSE_PROFILES=...,vpn and layer vpn.yml run it.
+  headscale:
+    image: headscale/headscale:0.29.8
+    profiles: [vpn]
+    restart: unless-stopped
+    command: ["serve"]
+    depends_on:
+      headscale-policy:
+        condition: service_completed_successfully
+    environment: &headscale-env
+      HEADSCALE_OIDC_CLIENT_SECRET: ${VPN_OIDC_CLIENT_SECRET:-}
+    configs: &headscale-configs
+      - source: headscale
+        target: /etc/headscale/config.yaml
+      - source: headscale-policy
+        target: /etc/headscale/seed-policy.json
+    volumes: &headscale-volumes
+      - headscale:/var/lib/headscale
+    # STUN for the embedded DERP; DERP itself runs over the HTTPS router.
+    ports:
+      - "3478:3478/udp"
+    networks: [internal]
+
+  # One-shot: a fresh database gets the deny-all policy; an existing policy (bakers writes
+  # it later) is never replaced. The server image has no shell, its debug twin has.
+  headscale-policy:
+    image: headscale/headscale:0.29.8-debug
+    profiles: [vpn]
+    restart: "no"
+    environment: *headscale-env
+    configs: *headscale-configs
+    volumes: *headscale-volumes
+    # Only "not found" seeds; any other error fails here, so Headscale never starts policy-less.
+    entrypoint: ["/busybox/sh", "-c"]
+    command:
+      - |
+        out=$$(headscale policy get --force --bypass-grpc-and-access-database-directly 2>&1) && exit 0
+        case "$$out" in *"acl policy not found"*) ;; *) echo "$$out" >&2; exit 1 ;; esac
+        headscale policy set --force --bypass-grpc-and-access-database-directly -f /etc/headscale/seed-policy.json
+    networks: [internal]
 
 configs:
   frps:
@@ -141,6 +182,62 @@ configs:
       addr = "nginx:80"
       path = "/_preview/frps/${PREVIEW_PLUGIN_SECRET:-}"
       ops = ["Login", "NewProxy", "CloseProxy"]
+  headscale:
+    content: |
+      server_url: https://${VPN_DOMAIN:-}
+      listen_addr: 0.0.0.0:8080
+      metrics_listen_addr: 127.0.0.1:9090
+      grpc_listen_addr: 127.0.0.1:50443
+      grpc_allow_insecure: false
+      noise:
+        private_key_path: /var/lib/headscale/noise_private.key
+      prefixes:
+        v4: 100.64.0.0/10
+        v6: fd7a:115c:a1e0::/48
+        allocation: sequential
+      # Relays stay in the stack: the embedded DERP only, no public Tailscale relays.
+      derp:
+        server:
+          enabled: true
+          region_id: 999
+          region_code: bakers
+          region_name: bakers
+          stun_listen_addr: 0.0.0.0:3478
+          private_key_path: /var/lib/headscale/derp_server_private.key
+          automatically_add_embedded_derp_region: true
+        urls: []
+        paths: []
+        auto_update_enabled: false
+      disable_check_updates: true
+      database:
+        type: sqlite
+        sqlite:
+          path: /var/lib/headscale/db.sqlite
+          write_ahead_log: true
+      # bakers writes the policy through the API; the seed service sets the first one.
+      policy:
+        mode: database
+      dns:
+        magic_dns: true
+        base_domain: ${VPN_BASE_DOMAIN:-bakers.internal}
+        override_local_dns: false
+      unix_socket: /var/lib/headscale/headscale.sock
+      unix_socket_permission: "0770"
+      # The secret comes from HEADSCALE_OIDC_CLIENT_SECRET, never from this file.
+      oidc:
+        only_start_if_oidc_is_available: true
+        issuer: https://${DOMAIN}
+        client_id: headscale
+        scope: [openid, profile, email]
+        pkce:
+          enabled: true
+          method: S256
+      logtail:
+        enabled: false
+  # Deny by default: no rule, and no person owns a tag; only bakers' API key tags nodes.
+  headscale-policy:
+    content: |
+      {"tagOwners": {"tag:bb-machine": []}, "acls": []}
 
 volumes:
   db:
@@ -148,6 +245,7 @@ volumes:
   private_files:
   tmp_files:
   oauth_keys:
+  headscale:
 
 networks:
   internal:
