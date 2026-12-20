@@ -37,7 +37,7 @@ Container `bb-run-<run uuid>`, under your uid, mounts:
 - the bakers CLI package, read-only, never the global `node_modules`; a root containing your home
   refuses to start;
 - `$XDG_CACHE_HOME/bakers/runtime/<run uuid>` at its host path;
-- the agent's own preparation: plugins read-only, its transcript folder writable, and its host login file read-write (Claude: only with `network: host` and no API credential; Codex: a private copy without refresh token).
+- the agent's own preparation: plugins read-only, its transcript folder writable, and its host login file read-write (Claude: only with `egress: 'host'` and no API credential; Codex: a private copy without refresh token).
 
 No `~/.ssh`, `~/.bakers` or Docker socket. Secrets use `-e KEY`, never values in argv.
 
@@ -59,10 +59,11 @@ point, not what that script calls. See [residual risks](/provision/security/shar
 
 ## Allowlist mode
 
-With `network: 'allowlist'`, runs join the internal network `bb-runtime-<conductorKey>`.
-Each runner’s proxy is its runs’ only way out: HTTPS to `allow` hosts (others get `403`), the agent's model API with the
+With `egress: 'allowlist'`, runs join the internal network `bb-runtime-<conductorKey>`.
+Each runner’s proxy is its runs’ only way out: HTTPS to [`network.allow`](/configuration/slot-catalogs#network) hosts (others get `403` and fail the run), the agent's model API with the
 real credential added by the proxy, and the runner tool server. The run holds a placeholder key.
 Each runner's proxy serves one model API. The host's `127.0.0.1` is not
 reachable; use the runner tools for DDEV and ports.
+
 
 On macOS use allowlist mode; host networking cannot reach the host. macOS is untested.

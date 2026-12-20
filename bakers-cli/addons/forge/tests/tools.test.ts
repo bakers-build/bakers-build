@@ -42,6 +42,7 @@ function fakeBackend(options: {
   checks?: ForgeCheck[];
   blocker?: string;
   failWith?: string;
+  createFail?: string;
   log?: string;
   labels?: IssueLabel[];
   issueFail?: string;
@@ -84,6 +85,7 @@ function fakeBackend(options: {
       calls.push(
         `create:${head}->${base}:${title}${fork ? `@${fork.path}` : ''}`,
       );
+      if (options.createFail) throw new Error(options.createFail);
       const pr = {
         number: prs.length + 1,
         url: `https://forge/pr/${prs.length + 1}`,
@@ -348,6 +350,21 @@ describe('forge tools', () => {
       'create:feat/bb-7-work-2->feat/bb-7-work:feat: x',
     ]);
     expect(calls).toContain('update:1->feat/bb-7-work:feat(cli)!: y');
+  });
+
+  it('forge_pr_upsert names a target branch the forge lacks, and passes other failures through', async () => {
+    const f = gitFixture();
+    const raw = '422 Validation Failed, field: base, code: invalid';
+    const { backend } = fakeBackend({ remote: f.remote, createFail: raw });
+    const tools = forgeTools({ backend: async () => backend, settings: {} });
+    const upsert = (baseBranch: string) =>
+      tools.forge_pr_upsert!(
+        request({ title: 'feat: x' }, f.clone, { ...RUN, baseBranch }),
+      );
+    await expect(upsert('feat/bb-1-gone')).rejects.toThrow(
+      "target branch 'feat/bb-1-gone' does not exist on the forge",
+    );
+    await expect(upsert('next')).rejects.toThrow(raw);
   });
 
   describe('forge_pr_upsert request_reviewers', () => {

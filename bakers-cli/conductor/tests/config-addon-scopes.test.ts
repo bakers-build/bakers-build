@@ -539,6 +539,46 @@ export const runtimes = (acc, options) => [...acc, {
     ]);
   });
 
+  it('unions a project network the machine allows and warns that it opens hosts', async () => {
+    machineWith(
+      "runtime: { network: { allow: ['mirror.local'] }, allow: ['network'] },",
+    );
+    const { warnings, result } = await captureWarnings(() =>
+      loadConductorConfig(
+        projectWith(
+          "runtime: { network: { allow: ['getcomposer.org'], ignore: ['one.one.one.one'] } },",
+        ),
+      ),
+    );
+    expect(optionsOf(result.runtime)).toEqual({
+      network: {
+        allow: ['mirror.local', 'getcomposer.org'],
+        ignore: ['one.one.one.one'],
+      },
+    });
+    expect(
+      warnings.filter((w) =>
+        w.includes(
+          'runtime.network.allow opens getcomposer.org on every machine that runs it',
+        ),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('does not apply a project network without runtime.allow', async () => {
+    machineWith();
+    const { warnings, result } = await captureWarnings(() =>
+      loadConductorConfig(
+        projectWith("runtime: { network: { allow: ['getcomposer.org'] } },"),
+      ),
+    );
+    expect(optionsOf(result.runtime)).toBeUndefined();
+    expect(
+      warnings.filter((w) => w.includes('runtime.network = ')),
+    ).toHaveLength(1);
+    expect(warnings.some((w) => w.includes(' opens '))).toBe(false);
+  });
+
   it("gives the host runtime the machine's prompt, and keeps its own without one", async () => {
     writeMachine("export default { addons: ['@bakers-build/addon-codex'] };");
     const plain = await loadConductorConfig(projectWith());

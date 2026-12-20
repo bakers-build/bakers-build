@@ -60,6 +60,17 @@ describe('startProxy', () => {
     );
   });
 
+  it('prints one JSON line per refused CONNECT, naming host and client', async () => {
+    const lines: string[] = [];
+    const p = await proxy({ allow: [], print: (l: string) => lines.push(l) });
+    expect(await connectVia(p.ports.egress, 'getcomposer.org:443')).toMatch(
+      / 403 /,
+    );
+    expect(lines.map((l) => JSON.parse(l))).toEqual([
+      { denied: 'getcomposer.org', from: '127.0.0.1' },
+    ]);
+  });
+
   it('refuses invalid CONNECT ports and still accepts a valid tunnel', async () => {
     // A crash must fail this check without killing the test runner.
     const { stdout } = await promisify(execFile)(

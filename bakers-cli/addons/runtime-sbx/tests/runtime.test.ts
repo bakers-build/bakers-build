@@ -54,6 +54,8 @@ let noNode: boolean;
 let failSetCustom: boolean;
 let failOn: ((args: string[]) => boolean) | undefined;
 let warnings: unknown[][];
+/** `sbx policy log --json` output; unverified shape (sbx documents no fields). */
+let policyLog: string;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'bb-runtime-sbx-'));
@@ -85,6 +87,7 @@ beforeEach(() => {
   failSetCustom = false;
   failOn = undefined;
   warnings = [];
+  policyLog = '{"allowed":[],"blocked":[]}';
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -96,6 +99,7 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...opts });
   if (args[0] === 'ls') return { stdout: [...sandboxes].join('\n') };
   if (args[0] === 'version') return { stdout: 'sbx version v0.51.0\n' };
+  if (args[0] === 'policy' && args[1] === 'log') return { stdout: policyLog };
   if (failOn?.(args)) throw new Error(`sbx ${args[0]} failed: exit status 1`);
   if (failSetCustom && args[1] === 'set-custom')
     throw new Error('sbx secret failed: experimental feature disabled');
@@ -198,6 +202,11 @@ async function start(
 const sbx = (verb: string) =>
   calls.filter((c) => c.file === 'sbx' && c.args[0] === verb);
 
+const policyAllows = () =>
+  sbx('policy')
+    .filter((c) => c.args[1] === 'allow')
+    .map((c) => c.args);
+
 const TRIM = 'sync; echo 3 > /proc/sys/vm/drop_caches';
 const trimArgs = (name: string) => [
   'exec',
@@ -281,7 +290,7 @@ it('sets nothing up inside the sandbox and allows the configured hosts', async (
     'sh',
     workspace,
   ]);
-  expect(sbx('policy').map((c) => c.args)).toEqual([
+  expect(policyAllows()).toEqual([
     ['policy', 'allow', 'network', '--sandbox', name, 'ftp.drupal.org'],
     ['policy', 'allow', 'network', '--sandbox', name, 'registry.npmjs.org'],
   ]);
@@ -994,7 +1003,7 @@ it('holds dispatch when set-custom fails, naming the command and sbx version', a
 it('allows each secret host without allowHosts listing it', async () => {
   await start(runtime({ secrets }), 'run-1');
   const name = [...sandboxes][0] as string;
-  expect(sbx('policy').map((c) => c.args)).toEqual([
+  expect(policyAllows()).toEqual([
     ['policy', 'allow', 'network', '--sandbox', name, 'ftp.drupal.org'],
     ['policy', 'allow', 'network', '--sandbox', name, 'registry.npmjs.org'],
     ['policy', 'allow', 'network', '--sandbox', name, 'git.key-tec.de'],
@@ -1007,7 +1016,7 @@ it('allows secret hosts in a sandbox created before they were configured', async
   calls = [];
   await start(runtime({ secrets }), 'run-2');
   expect(sbx('create')).toHaveLength(0);
-  expect(sbx('policy').map((c) => c.args)).toEqual([
+  expect(policyAllows()).toEqual([
     ['policy', 'allow', 'network', '--sandbox', name, 'git.key-tec.de'],
   ]);
 });
@@ -1185,4 +1194,55 @@ it('binds the DDEV router to all sandbox interfaces on each start; a failure onl
   failOn = (args) => args.includes(DDEV_ROUTER_BIND_SCRIPT);
   await start(rt, 'run-2');
   expect(warnings.flat().join(' ')).toContain('router');
+});
+
+it('allows network.allow beside allowHosts, on a new and a reused sandbox', async () => {
+  await start(runtime({ network: { allow: ['getcomposer.org'] } }), 'run-1');
+  const name = [...sandboxes][0] as string;
+  expect(policyAllows()).toEqual([
+    ['policy', 'allow', 'network', '--sandbox', name, 'ftp.drupal.org'],
+    ['policy', 'allow', 'network', '--sandbox', name, 'registry.npmjs.org'],
+    ['policy', 'allow', 'network', '--sandbox', name, 'getcomposer.org'],
+  ]);
+  calls = [];
+  await start(runtime({ network: { allow: ['packagist.org'] } }), 'run-2');
+  expect(policyAllows()).toEqual([
+    ['policy', 'allow', 'network', '--sandbox', name, 'packagist.org'],
+  ]);
+});
+
+it('reports hosts blocked since the run started, outside network.ignore', async () => {
+  // Cumulative per sandbox: what was blocked before this run is its baseline.
+  policyLog = JSON.stringify({
+    allowed: [{ host: 'api.anthropic.com:443', count: 9 }],
+    blocked: [{ host: 'old.example:443', count: 2 }],
+  });
+  const rt = runtime({ network: { ignore: ['one.one.one.one'] } });
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  expect(sbx('policy').map((c) => c.args)).toContainEqual([
+    'policy',
+    'log',
+    name,
+    '--type',
+    'network',
+    '--json',
+  ]);
+  expect(await rt.blockedHosts?.(runOf('run-1'))).toEqual([]);
+  policyLog = JSON.stringify({
+    allowed: [{ host: 'api.anthropic.com:443', count: 12 }],
+    blocked: [
+      { host: 'old.example:443', count: 2 },
+      { host: 'one.one.one.one:443', count: 1 },
+      { host: 'getcomposer.org:443', count: 1 },
+    ],
+  });
+  expect(await rt.blockedHosts?.(runOf('run-1'))).toEqual(['getcomposer.org']);
+  policyLog = JSON.stringify([
+    { domain: 'old.example', decision: 'blocked', requests: 3 },
+    { domain: 'api.anthropic.com', decision: 'allowed', requests: 20 },
+  ]);
+  expect(await rt.blockedHosts?.(runOf('run-1'))).toEqual(['old.example']);
+  // A run this runtime did not start has no baseline: nothing to report.
+  expect(await rt.blockedHosts?.(runOf('run-9'))).toEqual([]);
 });

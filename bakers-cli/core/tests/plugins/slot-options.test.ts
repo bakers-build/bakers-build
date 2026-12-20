@@ -46,6 +46,25 @@ describe('slotOptions', () => {
     });
   });
 
+  it('unions network.allow and network.ignore across layers, deduplicated', () => {
+    const { value, sources } = slotOptions({
+      keys: ['network'],
+      machine: { network: { allow: ['mirror.local', 'a.example'] } },
+      entry: { network: { ignore: ['one.one.one.one'] } },
+      project: {
+        network: { allow: ['a.example', 'getcomposer.org'], ignore: ['x.io'] },
+      },
+      allow: ['network'],
+    });
+    expect(value).toEqual({
+      network: {
+        allow: ['mirror.local', 'a.example', 'getcomposer.org'],
+        ignore: ['one.one.one.one', 'x.io'],
+      },
+    });
+    expect(sources).toEqual({ network: 'project' });
+  });
+
   it('rejects every project key without allow', () => {
     const { value, rejected } = slotOptions({
       keys: docker,

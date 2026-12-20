@@ -95,6 +95,11 @@ export interface Ticket {
   /** Branch the ticket's work merges into (computed server-side): a deployment's environment branch, else baseBranch. */
   targetBranch?: string;
   /**
+   * The parent ticket's branch and its own base, so the conductor can create a
+   * parent branch the forge does not have yet. Omitted without a readable parent.
+   */
+  parent?: { branchName: string; baseBranch?: string };
+  /**
    * Effective environment variables (BB-99), resolved server-side along the
    * parent_id chain (child wins) as canonical `.env`-style `KEY=value` lines.
    * The conductor parses this, strips reserved keys, overlays the core BAKERS_*

@@ -113,6 +113,22 @@ it('lets the call override the clone mode set at build time', async () => {
   expect(git(root, 'worktree', 'list', '--porcelain')).toContain('feat/gl-2');
 });
 
+it.each([
+  true,
+  false,
+])('cuts a new ticket branch at its base, not at the root HEAD (clone: %s)', async (clone) => {
+  const next = git(root, 'rev-parse', 'origin/next');
+  writeFileSync(join(root, 'local'), 'ahead');
+  git(root, 'add', '.');
+  git(root, ...ident, 'commit', '-qm', 'local only');
+
+  await new GitWorkspace({ root }).ensure('GL-3', 'feat/gl-3', 'origin/next', {
+    clone,
+  });
+
+  expect(git(root, 'rev-parse', 'feat/gl-3')).toBe(next);
+});
+
 it('keeps the ticket branch where it is when it already exists', async () => {
   git(root, 'checkout', '-qb', 'feat/gl-9');
   writeFileSync(join(root, 'work'), 'done');
@@ -415,5 +431,8 @@ it('fetches the target, so the clone carries where the remote moved it', async (
   expect(
     git(root, `--git-dir=${ws.clone?.gitDir}`, 'rev-parse', 'origin/next'),
   ).toBe(moved);
-  expect(git(root, 'rev-parse', 'feat/gl-9')).not.toBe(moved);
+  // A new ticket branch starts where the remote moved its base.
+  expect(git(root, 'rev-parse', 'feat/gl-9')).toBe(moved);
+  // No upstream: a push must never follow the base branch.
+  expect(() => git(root, 'config', 'branch.feat/gl-9.merge')).toThrow();
 });

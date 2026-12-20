@@ -186,6 +186,32 @@ describe('slot keys', () => {
     );
   });
 
+  it('takes network allow/ignore in both files, on docker and sbx', () => {
+    const network = {
+      allow: ['getcomposer.org', '*.drupal.org'],
+      ignore: ['one.one.one.one'],
+    };
+    expect(valid('project', { runtime: { network } })).not.toThrow();
+    expect(
+      valid('machine', { runtime: { network, allow: ['network'] } }),
+    ).not.toThrow();
+    expect(
+      valid('project', { runtime: { network: { allow: ['https://x'] } } }),
+    ).toThrow(/runtime/);
+    expect(valid('project', { runtime: { network: { deny: [] } } })).toThrow(
+      /runtime/,
+    );
+    for (const runtime of ['runtime-docker', 'runtime-sbx'])
+      expect(runtimeValidator(runtime)({ network })).toBe(true);
+  });
+
+  it('moves runtime-docker egress mode to egress and drops allow', () => {
+    const validate = runtimeValidator('runtime-docker');
+    expect(validate({ egress: 'allowlist' })).toBe(true);
+    expect(validate({ network: 'allowlist' })).toBe(false);
+    expect(validate({ allow: ['a.example'] })).toBe(false);
+  });
+
   it('gives prompt to every runtime addon', () => {
     for (const runtime of [
       'runtime-docker',
