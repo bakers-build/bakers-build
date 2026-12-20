@@ -125,6 +125,8 @@ final class VpnConsumerTest extends KernelTestBase {
 
   /**
    * The code exchange returns an ID token naming the account's email.
+   *
+   * It carries the authorize request's nonce, which Headscale verifies.
    */
   public function testCodeExchangeYieldsIdTokenWithEmail(): void {
     VpnConsumer::ensure(self::DOMAIN, self::SECRET);
@@ -156,6 +158,7 @@ final class VpnConsumerTest extends KernelTestBase {
     self::assertTrue($claims['email_verified']);
     // Headscale names the issuer https://DOMAIN/ and compares verbatim.
     self::assertSame($this->issuer(), $claims['iss']);
+    self::assertSame('dummy-nonce', $claims['nonce'] ?? NULL);
   }
 
   /**
@@ -198,6 +201,7 @@ final class VpnConsumerTest extends KernelTestBase {
       'redirect_uri' => self::CALLBACK,
       'scope' => 'openid profile email',
       'state' => 'dummy-state',
+      'nonce' => 'dummy-nonce',
       'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $this->verifier(), TRUE)), '+/', '-_'), '='),
       'code_challenge_method' => 'S256',
     ], static fn (?string $value): bool => $value !== NULL);

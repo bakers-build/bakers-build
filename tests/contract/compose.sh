@@ -523,6 +523,26 @@ def check_vpn(c, where, router, resolver):
 where_domain = {"hosted": "dummy.example.test", "self-hosted": "app.example.test"}
 check_vpn(c, "hosted", "dummy-stack", "letsencrypt")
 
+# DDEV's Headscale (.ddev/docker-compose.headscale.yaml) runs the profile's config and seed.
+with tempfile.TemporaryDirectory() as d:
+    open(f"{d}/web.yaml", "w").write("services:\n  web:\n    image: busybox\n")
+    open(f"{d}/vol.yaml", "w").write("volumes:\n  ddev-global-cache:\n    external: false\n")
+    r = subprocess.run(["docker", "compose", "-p", "ddevcheck", "-f", ".ddev/docker-compose.headscale.yaml", "-f", f"{d}/web.yaml",
+                        "config", "--format", "json"], env=dict(os.environ, DDEV_SITENAME="dummy", DDEV_TLD="example.test", DDEV_APPROOT="/x"),
+                       capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+dd = json.loads(r.stdout)
+ddev_conf = dd["configs"]["headscale"]["content"].replace("https://vpn.dummy.example.test", "https://vpn.example.test")
+assert ddev_conf == c["configs"]["headscale"]["content"], "DDEV's Headscale config differs from the vpn profile's"
+assert dd["configs"]["headscale-policy"]["content"] == c["configs"]["headscale-policy"]["content"], "DDEV's seed policy differs"
+dhs = dd["services"]["headscale"]
+assert dhs["image"] == c["services"]["headscale-policy"]["image"], dhs["image"]
+seed_lines = [l.strip() for l in c["services"]["headscale-policy"]["command"][0].splitlines()[1:-1]]
+ddev_cmd = dhs["command"][0]
+assert all(l in ddev_cmd for l in seed_lines) and ddev_cmd.rstrip().endswith("exec headscale serve"), ddev_cmd
+web_env = dd["services"]["web"]["environment"]
+assert web_env["VPN_DOMAIN"] == "vpn.dummy.example.test" and web_env["VPN_OIDC_CLIENT_SECRET"] == dhs["environment"]["HEADSCALE_OIDC_CLIENT_SECRET"], web_env
+
 toml = open("komodo/bakers.toml").read()
 stacks = {m.group(1): m.group(0) for m in re.finditer(r'name = "([^"]+)".*?(?=\n\[\[stack|\Z)', toml, re.S)}
 for name, stack in stacks.items():

@@ -87,3 +87,18 @@ $settings['feature_flags']['run_log_storage'] = in_array(
 if (getenv('DB_HOST') && file_exists(__DIR__ . '/settings.container.php')) {
   include __DIR__ . '/settings.container.php';
 }
+
+// The private network (compose profile `vpn`, or DDEV's Headscale):
+// Headscale signs people in through this site. Its client secret and API key
+// come from the environment only.
+if (getenv('VPN_DOMAIN')) {
+  $vpn_domain = strtolower(getenv('VPN_DOMAIN'));
+  if (!filter_var($vpn_domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+    throw new \RuntimeException('VPN_DOMAIN must be a DNS hostname without a scheme or path');
+  }
+  $settings['bb_vpn'] = [
+    'domain' => $vpn_domain,
+    'oidc_client_secret' => getenv('VPN_OIDC_CLIENT_SECRET') ?: NULL,
+    'api_key' => getenv('VPN_API_KEY') ?: NULL,
+  ];
+}
