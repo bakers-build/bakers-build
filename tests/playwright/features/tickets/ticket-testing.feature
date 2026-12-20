@@ -2,10 +2,9 @@
 Feature: The ticket's Testing tab shows what to test and the testing add-ons
   A ticket has a Testing tab between Overview and Comments only while it is
   ready to test. It shows the newest published testing instruction, or says
-  there is nothing to test, and its Test links, the ticket's login entry
-  points among them,
-  and beside it the Reviews block above the add-ons that declare the testing
-  extension point. An add-on that declares no extension point shows only
+  there is nothing to test, and beside it its Test links, the ticket's login
+  entry points among them, above the Reviews block and the add-ons that
+  declare the testing extension point. An add-on that declares no extension point shows only
   under More → Addons.
   Every scenario works on its own disposable ticket.
 

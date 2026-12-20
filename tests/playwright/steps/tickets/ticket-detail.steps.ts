@@ -168,7 +168,7 @@ When('I visit the Testing tab of the ticket {string}', async ({ page }, identifi
 // The group by its label's text (not innerText: the label is uppercased by CSS).
 const linkGroup = (page: Page, group: string) =>
   page
-    .locator(`${MAIN_REGION} .link-group`)
+    .locator(`${LINKS} .link-group`)
     .filter({ has: page.locator('.link-group__label', { hasText: new RegExp(`^\\s*${group}\\s*$`) }) });
 
 Then('the link group {string} links {string}', async ({ page }, group: string, url: string) => {
@@ -646,7 +646,7 @@ Then('the page heading shows the whole title of the disposable ticket as text, a
 // ---------------------------------------------------------------------------
 
 Then('every report row names its source before its counts', async ({ page }) => {
-  const rows = page.locator(`${MAIN_REGION} .link-report-row`);
+  const rows = page.locator(`${LINKS} .link-report-row`);
   const count = await rows.count();
   expect(count, 'the band shows no report row').toBeGreaterThan(0);
   for (let i = 0; i < count; i++) {

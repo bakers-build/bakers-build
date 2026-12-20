@@ -1,3 +1,4 @@
+import type { VNode } from '@opentui/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { TicketAddon } from '../../../../src/Entity/ticket/Data/addons.js';
 import { ticketDetailInputContext } from '../../../../src/Entity/ticket/Screen/ticket-detail.js';
@@ -6,7 +7,7 @@ import { ContextBag } from '../../../../src/Routing/context.js';
 import { buildRoutes } from '../../../../src/Routing/routes.js';
 import type { ScreenContext } from '../../../../src/Screen/screen.js';
 import type { TicketDetailDocument } from '../../../../src/types.js';
-import { renderTree } from '../../../render-tree.js';
+import { childrenOf, renderTree } from '../../../render-tree.js';
 
 const comment = (
   id: string,
@@ -193,7 +194,7 @@ describe('TicketTestingScreen', () => {
     expect(text).not.toContain('chatter');
   });
 
-  it('lists the report, ddev and entry links under Test links, below the instruction', async () => {
+  it('lists the report, ddev and entry links under Test links, beside the instruction', async () => {
     const { screen, context } = await open(
       [
         comment(
@@ -214,9 +215,19 @@ describe('TicketTestingScreen', () => {
         },
       ],
     );
-    const rows = renderTree(screen.present(context).body);
+    const byId = (node: VNode, id: string): VNode | undefined =>
+      node.props?.id === id
+        ? node
+        : childrenOf(node)
+            .map((child) => byId(child, id))
+            .find(Boolean);
+    const body = screen.present(context).body;
+    expect(renderTree(byId(body, 'ticket-testing-main')!)).toEqual([
+      'the steps',
+    ]);
+    const rows = renderTree(byId(body, 'ticket-testing-aside')!);
     const at = rows.indexOf('Test links');
-    expect(at).toBeGreaterThan(rows.indexOf('the steps'));
+    expect(at).toBe(0);
     expect(rows.slice(at, at + 4)).toEqual([
       'Test links',
       '* Report',
