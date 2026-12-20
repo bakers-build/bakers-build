@@ -132,6 +132,19 @@ const hostPreflight = (withSandboxes: boolean) =>
     },
   });
 
+/** The Git work tree holding the config; undefined when there is none (the warm-up then stays off). */
+const projectRootOf = (configPath: string) => {
+  try {
+    return execFileSync(
+      'git',
+      ['-C', dirname(configPath), 'rev-parse', '--show-toplevel'],
+      { stdio: 'pipe', encoding: 'utf8' },
+    ).trim();
+  } catch {
+    return undefined;
+  }
+};
+
 /** Ticket directories and host-only sandbox records. */
 const cachePath = () =>
   join(
@@ -177,7 +190,7 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],
     preflight: async () => hostPreflight(true),
-    createRuntime: async (_config, { logger }) => {
+    createRuntime: async (config, { logger }) => {
       const checked = hostPreflight(false);
       if (!checked.ok)
         throw new Error(`runtime-sbx: ${checked.cause} — ${checked.fix}`);
@@ -185,6 +198,9 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
         exec,
         logger,
         cachePath: cachePath(),
+        project: config.project,
+        provisionUp: config.hooks?.provision_up,
+        projectRoot: options.warm ? projectRootOf(config.config_path) : undefined,
         cliRoot: cliRootOf(
           packageOf(fileURLToPath(import.meta.url)),
           packageOf(

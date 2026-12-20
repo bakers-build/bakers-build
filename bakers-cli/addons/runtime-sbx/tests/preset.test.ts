@@ -22,7 +22,7 @@ it('contributes an isolating runtime only at machine scope', () => {
   expect(runtimes!([], {})[0]?.prompt).toBeUndefined();
 });
 
-it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets, shared and trimPageCache as its only options, with the documented defaults', () => {
+it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets, shared, trimPageCache and warm as its only options, with the documented defaults', () => {
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
   );
@@ -38,10 +38,22 @@ it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets, sh
     'secrets',
     'shared',
     'trimPageCache',
+    'warm',
   ]);
   expect(schema.properties.memory.default).toBe('8g');
   expect(schema.properties.cpus.default).toBe(4);
   expect(schema.properties.trimPageCache.default).toBe(true);
+  // warm: off when absent; an unknown key or maxAgeDays below 1 is rejected.
+  const warm = schema.properties.warm;
+  expect(warm).not.toHaveProperty('default');
+  expect(warm.additionalProperties).toBe(false);
+  expect(Object.keys(warm.properties).sort()).toEqual(['maxAgeDays', 'profile']);
+  expect(warm.properties.maxAgeDays).toMatchObject({
+    type: 'integer',
+    minimum: 1,
+    default: 7,
+  });
+  expect(warm.properties.profile).toMatchObject({ type: 'string', minLength: 1 });
 });
 
 it('reports a host without Linux, KVM access, sbx or a usable daemon, with a fix', () => {

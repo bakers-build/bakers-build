@@ -29,6 +29,7 @@ import {
   ddevProxyArgs,
 } from './ddev-proxy.js';
 import { placeholderOf, syncSecrets } from './secrets.js';
+import type { ProvisionUp, WarmOptions } from './warm.js';
 
 export interface SbxOptions {
   /** Hosts each sandbox may reach beyond the sbx policy preset. */
@@ -53,6 +54,8 @@ export interface SbxOptions {
   secrets?: Record<string, { value: string; hosts: string[] }>;
   /** Runtime slot key: `allow` joins allowHosts; a denied host outside `ignore` fails the run. */
   network?: { allow?: string[]; ignore?: string[] };
+  /** Start new ticket sandboxes from a warm per-project template; absent: cold. */
+  warm?: WarmOptions;
 }
 
 /**
@@ -100,6 +103,12 @@ export interface SbxDeps {
   cachePath: string;
   /** The host CLI build the launch command runs from; mounted read-only. */
   cliRoot: string;
+  /** The conductor's project name; names the warm template. */
+  project?: string;
+  /** The project's `hooks.provision_up`; the warm-up runs one profile of it. */
+  provisionUp?: ProvisionUp | undefined;
+  /** The project's Git work tree on the host; the warm-up clones it. */
+  projectRoot?: string | undefined;
 }
 
 /** What the host keeps per ticket, outside the directory its sandbox mounts. */
