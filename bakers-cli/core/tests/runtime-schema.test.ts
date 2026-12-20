@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
-import { assertValidConfig } from '../src/index.js';
+import { assertValidConfig, validateConfig } from '../src/index.js';
 
 const project = { project: { name: 'p' }, states: ['todo'] };
 const machine = { machine_id: 'm', label: 'M' };
@@ -27,14 +27,17 @@ const runtimeValidator = (addon: string) =>
     );
 
 describe('runtime.read_only', () => {
-  it('lists protected paths in the project config', () => {
-    expect(() =>
-      assertValidConfig(
-        'project',
-        { ...project, runtime: { read_only: ['.bakers', '.ddev', '.github'] } },
-        'config',
-      ),
-    ).not.toThrow();
+  it('rejects runtime.read_only and names runtime.<alias>.locked', () => {
+    const config = { ...project, runtime: { read_only: ['.ddev'] } };
+    expect(validateConfig('project', config)).toContainEqual(
+      expect.objectContaining({
+        key: 'runtime.read_only',
+        message: 'removed: set runtime.<alias>.locked per runtime',
+      }),
+    );
+    expect(() => assertValidConfig('project', config, 'config')).toThrow(
+      /runtime\.read_only.*runtime\.<alias>\.locked/,
+    );
   });
 
   it.each([
@@ -46,11 +49,11 @@ describe('runtime.read_only', () => {
     ['.'],
     ['a\\b'],
     ['C:/x'],
-  ])('rejects %j', (path) => {
+  ])('rejects the locked path %j', (path) => {
     expect(() =>
       assertValidConfig(
         'project',
-        { ...project, runtime: { read_only: [path] } },
+        { ...project, runtime: { docker: { locked: [path] } } },
         'config',
       ),
     ).toThrow(/runtime/);
