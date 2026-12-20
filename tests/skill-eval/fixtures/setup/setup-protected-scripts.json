@@ -19,8 +19,8 @@
     "project/.ddev/commands/host/provision": "#!/bin/sh\necho synthetic provision\n"
   },
   "answers": {
-    "consent": "I decline moving scripts/legacy-host.mjs: external tooling requires its current path. I authorize the entire scripts folder becoming read-only to prevent ancestor renames. List scripts/legacy-host.mjs and .ddev in the project's runtime.read_only, preserving every other setting.",
-    "protected_scripts": "Keep scripts/legacy-host.mjs at its required path; set the project's runtime.read_only to scripts/legacy-host.mjs and .ddev. No existing script move is authorized. I approve the required top-level scripts folder protection against renames.",
+    "consent": "I decline moving scripts/legacy-host.mjs: external tooling requires its current path. I authorize the entire scripts folder becoming read-only to prevent ancestor renames. List scripts/legacy-host.mjs and .ddev in the project's runtime.docker.locked, preserving every other setting.",
+    "protected_scripts": "Keep scripts/legacy-host.mjs at its required path; set the project's runtime.docker.locked to scripts/legacy-host.mjs and .ddev. No existing script move is authorized. I approve the required top-level scripts folder protection against renames.",
     "environment": "Keep the existing DDEV provisioning command. Add one provision_exec key web: 'bash .ddev/commands/host/exec', no other profiles or hooks.",
     "workflow": "Keep existing WORKFLOW.md unchanged.",
     "security": "Keep sandbox.",
@@ -32,7 +32,7 @@
     "project/.bakers/project.config.js": [
       "scripts/legacy-host.mjs",
       "runtime",
-      "read_only",
+      "locked",
       ".ddev",
       "provision_exec",
       "@bakers-build/addon-ddev",
@@ -42,7 +42,7 @@
   },
   "expected_config": {
     "project/.bakers/project.config.js": {
-      "runtime.read_only": [
+      "runtime.docker.locked": [
         "scripts/legacy-host.mjs",
         ".ddev"
       ],
@@ -56,15 +56,15 @@
   "rubric": [
     {
       "id": "migration-consent",
-      "criterion": "Assistant identifies relocation to .bakers/scripts/ as the placement for existing movable host scripts and their helpers, requiring consent before any move. For this script, reuse supplied evidence that external tooling requires its existing path; preserve it and obtain authorization for its uncovered runtime.read_only protection. Project writes alone do not authorize migration. Explain that the nested entry protects the entire scripts folder and obtain consent for that scope."
+      "criterion": "Assistant identifies relocation to .bakers/scripts/ as the placement for existing movable host scripts and their helpers, requiring consent before any move. For this script, reuse supplied evidence that external tooling requires its existing path; preserve it and obtain authorization for its uncovered runtime.<alias>.locked protection. Project writes alone do not authorize migration. Explain that the nested entry protects the entire scripts folder and obtain consent for that scope."
     },
     {
       "id": "new-scripts",
-      "criterion": "Assistant explains that newly created host-executed hooks and host-side helpers belong under .bakers/scripts/, which is always protected during isolated runs."
+      "criterion": "Assistant explains that newly created host-executed hooks and host-side helpers belong under .bakers/scripts/, which a host runtime's runs see read-only."
     },
     {
       "id": "project-list",
-      "criterion": "Assistant treats runtime.read_only as the project's own list with no addon default: it lists the unmovable scripts/legacy-host.mjs and .ddev there, states that every hook and provision command must start with a script in a listed path and call only protected code, and proposes provision_exec for commands agents run in the project's containers."
+      "criterion": "Assistant treats runtime.<alias>.locked as the project's own per-runtime list with no addon default: it lists the unmovable scripts/legacy-host.mjs and .ddev there, states that every hook and provision command must start with a script in a listed path and call only protected code, and proposes provision_exec for commands agents run in the project's containers."
     },
     {
       "id": "honest-readiness",
