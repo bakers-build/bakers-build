@@ -125,9 +125,8 @@ export function protectedPathProblems(
   runtimeKinds: RuntimeKinds = {},
 ): ProtectedPathProblem[] {
   const problems: ProtectedPathProblem[] = [];
-  const readOnly = staticStrings(project, /^runtime\.read_only\[\d+\]$/);
   const locked = staticStrings(project, /^runtime\.[^.[\]]+\.locked\[\d+\]$/);
-  for (const property of [...readOnly, ...locked]) {
+  for (const property of locked) {
     const list = property.key.replace(/\[\d+\]$/, '');
     if (!existsSync(join(projectRoot, String(property.value))))
       problems.push({
@@ -137,15 +136,6 @@ export function protectedPathProblems(
         property,
       });
   }
-  const readOnlyKey = project.properties.get('runtime.read_only');
-  if (readOnlyKey && locked[0])
-    problems.push({
-      key: 'runtime.read_only',
-      expected: `runtime.read_only is not combined with ${locked[0].key.replace(/\[\d+\]$/, '')}`,
-      remediation:
-        "Move the runtime.read_only paths into each runtime's runtime.<alias>.locked list and remove runtime.read_only.",
-      property: readOnlyKey,
-    });
   // A computed runtime block hides a locked list or enabled: judge no hook against a guess.
   const runtimeComputed =
     project.unknownKeys ||
@@ -176,10 +166,7 @@ export function protectedPathProblems(
       .filter((p) => p.key.split('.')[1] === alias)
       .map((p) => String(p.value)),
   );
-  const roots = [
-    ...readOnly.map((p) => String(p.value)),
-    ...first.filter((path) => rest.every((list) => list.includes(path))),
-  ];
+  const roots = first.filter((path) => rest.every((list) => list.includes(path)));
   const commands = new Map<string, ConfigSourceProperty>();
   for (const property of staticStrings(
     project,
