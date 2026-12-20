@@ -321,6 +321,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     );
   let warming: Promise<void> | undefined;
   let warmFailedAt = Number.NEGATIVE_INFINITY;
+  /** After a failed warm create, tickets start cold for an hour instead of failing and rebuilding each time. */
+  let warmCreateFailedAt = Number.NEGATIVE_INFINITY;
   /** At most one warm-up per runtime (and per host, by its lock); never awaited by a run. */
   const startWarmUp = (name: string) => {
     if (warming || Date.now() - warmFailedAt < WARM_RETRY_MS) return;
@@ -339,6 +341,10 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       .then((result) => {
         if (result === 'failed') warmFailedAt = Date.now();
       })
+      .catch((err: unknown) => {
+        warmFailedAt = Date.now();
+        deps.logger.warn({ err: String(err) }, 'runtime-sbx: warm-up failed');
+      })
       .finally(() => {
         warming = undefined;
       });
@@ -346,7 +352,12 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   /** The template a new `workload` sandbox starts from, and whether it needs a rebuild. */
   const warmFor = async (workload: string) => {
     // shortcut: claude only, the workload the template is saved from; widen once a codex sandbox is shown to start from it.
-    if (!warm || workload !== 'claude') return undefined;
+    if (
+      !warm ||
+      workload !== 'claude' ||
+      Date.now() - warmCreateFailedAt < WARM_RETRY_MS
+    )
+      return undefined;
     const template = templateOf(warm);
     // unverified (sbx 0.51): `sbx template ls` prints one template per row, its name first.
     const listed = await sbx(['template', 'ls']).then(
@@ -485,6 +496,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         // A broken template never fails the run: drop it, start cold, rebuild it.
         await sbx(['rm', '-f', name]).catch(() => {});
         dropWarm(deps.cachePath, fromWarm.name);
+        warmCreateFailedAt = Date.now();
         deps.logger.warn(
           { sandbox: name, err: String(err) },
           `runtime-sbx: warm create of ${name} from ${templateOf(fromWarm.name)} failed; creating it cold`,

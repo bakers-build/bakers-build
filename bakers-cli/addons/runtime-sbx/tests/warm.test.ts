@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -70,6 +71,12 @@ it('keeps the record on the host per template name', () => {
   expect(readWarm(root, 'y-2')).toBeUndefined();
 });
 
+it('takes over the lock of a process that no longer runs', () => {
+  const dir = join(root, 'warm-x');
+  writeFileSync(`${dir}.lock`, '2147483646');
+  expect(lockWarm(dir)).toBe(true);
+});
+
 it('skips a warm-up another process holds the lock for, and takes over a lock older than 3 h', () => {
   const dir = join(root, 'warm-x');
   expect(lockWarm(dir)).toBe(true);
@@ -100,7 +107,10 @@ it('resolves the warm-up command from provision_up and the profile', () => {
 type Call = { file: string; args: string[]; env?: Record<string, string> };
 
 /** A warm-up as the runtime starts it, with a fake exec; `fail` throws on the matching call. */
-async function warmUpWith(fail?: (call: Call) => boolean) {
+async function warmUpWith(
+  fail?: (call: Call) => boolean,
+  afterClone?: (src: string) => void,
+) {
   const calls: Call[] = [];
   const warnings: unknown[][] = [];
   const cachePath = join(root, 'cache');
@@ -109,7 +119,10 @@ async function warmUpWith(fail?: (call: Call) => boolean) {
     calls.push(call);
     if (fail?.(call)) throw new Error(`${file} ${args[0]} failed: boom`);
     // The clone and the archive exist on the host after their commands.
-    if (file === 'git') mkdirSync(args.at(-1) as string, { recursive: true });
+    if (file === 'git') {
+      mkdirSync(args.at(-1) as string, { recursive: true });
+      afterClone?.(args.at(-1) as string);
+    }
     if (args.includes('sh') && String(args.at(-1)).endsWith('images.tar'))
       writeFileSync(args.at(-1) as string, 'images');
     return { stdout: '' };
@@ -252,4 +265,23 @@ it('does nothing while another process holds the warm-up lock', async () => {
   const { result, calls } = await warmUpWith();
   expect(result).toBe('locked');
   expect(calls).toEqual([]);
+});
+
+it('reports a failed warm-up, never rejects, when its clone cannot be removed', async () => {
+  let locked = '';
+  const { result, cachePath } = await warmUpWith(undefined, (src) => {
+    // Files the guest wrote as another user: the host cannot delete them.
+    locked = join(src, 'web');
+    mkdirSync(locked);
+    writeFileSync(join(locked, 'f'), '');
+    chmodSync(locked, 0o500);
+  });
+  try {
+    expect(result).toBe('failed');
+    expect(existsSync(`${warmDir(cachePath, 'bakers-1234abcd')}.lock`)).toBe(
+      false,
+    );
+  } finally {
+    chmodSync(locked, 0o700);
+  }
 });

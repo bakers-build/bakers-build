@@ -1504,3 +1504,18 @@ it('warns on a failed warm-up and retries no sooner than an hour later', async (
     vi.useRealTimers();
   }
 });
+
+it('creates cold without another rebuild within an hour of a failed warm create', async () => {
+  seedTemplate();
+  failOn = (args) => args[0] === 'create' && args.includes('--pull');
+  const rt = warmRuntime();
+  await start(rt, 'run-1');
+  await warmUpDone();
+  await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
+  await start(rt, 'run-2');
+  // One failed warm create and one rebuild, not one per ticket.
+  expect(ticketCreates().filter((c) => c.args.includes('--pull'))).toHaveLength(
+    1,
+  );
+  expect(warmCreates()).toHaveLength(1);
+});

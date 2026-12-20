@@ -96,6 +96,18 @@ export function warmState(
   return now - record.created > maxAgeDays * DAY_MS ? 'stale' : 'fresh';
 }
 
+/** Whether the process that wrote `lock` still runs; unreadable counts as running. */
+const holderRuns = (lock: string) => {
+  const pid = Number(readFileSync(lock, 'utf8'));
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+};
+
 /** One warm-up per template on the host; false when another holds it. */
 export function lockWarm(dir: string): boolean {
   const lock = `${dir}.lock`;
@@ -104,7 +116,9 @@ export function lockWarm(dir: string): boolean {
     return true;
   } catch {
     try {
-      if (Date.now() - statSync(lock).mtimeMs <= LOCK_MS) return false;
+      // A runner restarted mid-warm-up leaves its lock; the age is the backstop for reused pids.
+      if (Date.now() - statSync(lock).mtimeMs <= LOCK_MS && holderRuns(lock))
+        return false;
       rmSync(lock, { force: true });
       writeFileSync(lock, String(process.pid), { flag: 'wx' });
       return true;
@@ -168,7 +182,15 @@ export async function warmUp(
   const template = templateOf(w.name);
   const sbx = (args: string[], env?: Record<string, string>) =>
     w.exec('sbx', args, env ? { env } : undefined);
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+  } catch (err) {
+    w.logger.warn(
+      { template, err: String(err) },
+      `runtime-sbx: warm-up of ${template} failed`,
+    );
+    return 'failed';
+  }
   if (!lockWarm(dir)) return 'locked';
   const started = Date.now();
   try {
@@ -240,8 +262,16 @@ export async function warmUp(
     );
     return 'failed';
   } finally {
+    // Cleanup never rejects: this runs in the background, where a rejection would end the runner.
     await sbx(['rm', '-f', w.sandbox]).catch(() => {});
-    rmSync(src, { recursive: true, force: true });
+    try {
+      rmSync(src, { recursive: true, force: true });
+    } catch (err) {
+      w.logger.warn(
+        { template, err: String(err) },
+        `runtime-sbx: could not remove the warm-up clone ${src}`,
+      );
+    }
     unlockWarm(dir);
   }
 }
