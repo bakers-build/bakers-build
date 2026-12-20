@@ -136,20 +136,20 @@ export class GitWorkspace implements BbWorkspace {
       ? undefined
       : await runBranchGit(this.root, this.logger);
     const extra = env ? { env } : {};
+    const target = targetOf(baseRef);
+    if (target && baseRef?.startsWith('origin/')) {
+      try {
+        await this.runGit(
+          ['-C', this.root, 'fetch', '--quiet', 'origin', '--', target],
+          this.root,
+        );
+      } catch {
+        // Offline or no remote: the base stays as last fetched.
+      }
+    }
     if (options?.clone ?? this.clone) {
       const created = !existsSync(path);
-      await this.ensureBranch(branch);
-      const target = targetOf(baseRef);
-      if (target && baseRef?.startsWith('origin/')) {
-        try {
-          await this.runGit(
-            ['-C', this.root, 'fetch', '--quiet', 'origin', '--', target],
-            this.root,
-          );
-        } catch {
-          // Offline or no remote: the clone carries the target as last fetched.
-        }
-      }
+      await this.ensureBranch(branch, baseRef);
       const clone = ensureRunClone({
         parent: this.root,
         workspace: path,
@@ -189,7 +189,7 @@ export class GitWorkspace implements BbWorkspace {
         ...extra,
       };
     }
-    await this.ensureBranch(branch);
+    await this.ensureBranch(branch, baseRef);
     // No `-B`: an existing ticket branch is checked out, never reset;
     // `--force` takes over a registration whose directory is gone.
     await this.runGit(
@@ -206,8 +206,11 @@ export class GitWorkspace implements BbWorkspace {
     };
   }
 
-  /** Create `branch` at the root's HEAD unless it exists; an existing one stays put. */
-  private async ensureBranch(branch: string): Promise<void> {
+  /**
+   * Create `branch` at `baseRef` (the root's HEAD when it does not resolve)
+   * unless it exists; an existing one stays put.
+   */
+  private async ensureBranch(branch: string, baseRef?: string): Promise<void> {
     try {
       await this.runGit(
         [
@@ -221,7 +224,31 @@ export class GitWorkspace implements BbWorkspace {
         this.root,
       );
     } catch {
-      await this.runGit(['-C', this.root, 'branch', branch], this.root);
+      const start = baseRef && (await this.resolves(baseRef)) ? [baseRef] : [];
+      await this.runGit(
+        ['-C', this.root, 'branch', branch, ...start],
+        this.root,
+      );
+    }
+  }
+
+  private async resolves(ref: string): Promise<boolean> {
+    try {
+      await this.runGit(
+        [
+          '-C',
+          this.root,
+          'rev-parse',
+          '--verify',
+          '--quiet',
+          '--end-of-options',
+          `${ref}^{commit}`,
+        ],
+        this.root,
+      );
+      return true;
+    } catch {
+      return false;
     }
   }
 

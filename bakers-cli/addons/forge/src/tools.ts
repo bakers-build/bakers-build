@@ -399,15 +399,22 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const fork = await forkOf(req, b);
       const head = remoteName(branch, run, fork);
       const open = await b.findOpenPr(head, fork);
-      const pr = open
-        ? await b.updatePr(open, { title, body, base })
-        : await b.createPr({
-            head,
-            base,
-            title,
-            body,
-            ...(fork ? { fork } : {}),
-          });
+      const pr = await (open
+        ? b.updatePr(open, { title, body, base })
+        : b.createPr({ head, base, title, body, ...(fork ? { fork } : {}) })
+      ).catch(async (err: unknown) => {
+        // The forge's own answer (GitHub's 422 `base invalid`) does not say the target is missing.
+        const dir =
+          loadRunClone(req.worktreePath)?.parentGitDir ?? req.worktreePath;
+        const found = await fetchBranches(dir, await b.gitAuth(), [base]).catch(
+          () => undefined,
+        );
+        if (found?.length === 0)
+          throw new Error(
+            `target branch '${base}' does not exist on the forge`,
+          );
+        throw err;
+      });
       return json({
         url: pr.url,
         number: pr.number,
