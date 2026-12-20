@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
 use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
+use Drupal\bb_core\Access\MachineVisibilityInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbWorkspace;
@@ -47,6 +48,8 @@ final class WorkspaceMembershipHooks {
     #[Autowire(service: 'entity.last_installed_schema.repository')]
     private readonly EntityLastInstalledSchemaRepositoryInterface $installedSchema,
     private readonly Profiles $profiles,
+    #[Autowire(service: 'bb_core.machine_visibility')]
+    private readonly MachineVisibilityInterface $machineVisibility,
   ) {
   }
 
@@ -287,8 +290,8 @@ final class WorkspaceMembershipHooks {
    *
    * OG's own upsert resolves the read scope before writing, so without this
    * the rest of the request reads a stale, empty scope, and ticket health
-   * judges a conductor owner by ranks it no longer holds. Scoped to the one
-   * account whose memberships changed.
+   * judges a conductor owner by ranks it no longer holds. Read scope and ranks
+   * are reset for the one account; machine visibility for every account.
    *
    * @param \Drupal\Core\Entity\EntityInterface $membership
    *   The membership that was written or removed.
@@ -299,6 +302,9 @@ final class WorkspaceMembershipHooks {
     }
     $this->readScope->reset((int) $membership->getOwnerId());
     $this->rankCapability->reset((int) $membership->getOwnerId());
+    // A bot's seat moves every viewer of its machines, not only the bot.
+    $this->machineVisibility->reset();
+    $this->entityTypeManager->getAccessControlHandler('bb_machine')->resetCache();
   }
 
   /**
