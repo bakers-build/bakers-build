@@ -378,11 +378,15 @@ describe('runtime-docker cleanup', () => {
 
 describe('runtime-docker allowlist mode', () => {
   const allowOpts = {
-    network: 'allowlist' as const,
-    allow: ['registry.npmjs.org'],
+    egress: 'allowlist' as const,
+    network: { allow: ['registry.npmjs.org'] },
   };
 
-  function fakeDocker(state: { networks: Set<string>; label?: string }) {
+  function fakeDocker(state: {
+    networks: Set<string>;
+    label?: string;
+    logs?: string;
+  }) {
     return deps({
       conductorKey: 'aaa',
       exec: async (file, args) => {
@@ -395,6 +399,9 @@ describe('runtime-docker allowlist mode', () => {
         }
         if (args[0] === 'network' && args[1] === 'create')
           state.networks.add(args[args.length - 1] as string);
+        if (args[0] === 'logs') return { stdout: state.logs ?? '' };
+        if (args[0] === 'inspect' && args.at(-1) === 'bb-run-r-uuid')
+          return { stdout: '172.31.0.5\n' };
         if (args[0] === 'inspect') {
           if (state.label === undefined) throw new Error('no such object');
           return { stdout: `${state.label}\n` };
@@ -538,7 +545,7 @@ describe('runtime-docker allowlist mode', () => {
       JSON.stringify([
         '172.30.0.1',
         '4242',
-        allowOpts.allow,
+        allowOpts.network.allow,
         `bakers-runtime:1.2.3-${shortHash('install-agent')}`,
         agent().modelApi,
       ]),
@@ -565,6 +572,60 @@ describe('runtime-docker allowlist mode', () => {
     const sidecar = ([, a]: Call) =>
       a[0] === 'rm' || (a[0] === 'run' && !a.includes('--entrypoint'));
     expect(calls.some(sidecar)).toBe(false);
+  });
+
+  it('reports the hosts the proxy refused this run since its start, ignored ones left out', async () => {
+    const state = {
+      networks: new Set<string>(),
+      logs: [
+        'bb-runtime proxy listening {}',
+        '{"denied":"getcomposer.org","from":"172.31.0.5"}',
+        '{"denied":"other-run.example","from":"172.31.0.9"}',
+        '{"denied":"one.one.one.one","from":"172.31.0.5"}',
+        '{"denied":"getcomposer.org","from":"172.31.0.5"}',
+        '',
+      ].join('\n'),
+    };
+    const rt = dockerRuntime(
+      {
+        ...allowOpts,
+        network: { ...allowOpts.network, ignore: ['one.one.one.one'] },
+      },
+      fakeDocker(state),
+    );
+    await rt.toolServerHosts?.();
+    rt.toolsUrl?.('http://127.0.0.1:4242');
+    await rt.wrap(launch());
+    expect(await rt.blockedHosts?.({ uuid: 'r-uuid', id: 7 })).toEqual([
+      'getcomposer.org',
+    ]);
+    const logs = calls.find(([, a]) => a[0] === 'logs')?.[1];
+    expect(logs?.[1]).toBe('--since');
+    expect(logs?.at(-1)).toBe('bb-runtime-proxy-aaa');
+    expect(calls).toContainEqual([
+      'docker',
+      [
+        'inspect',
+        '-f',
+        '{{(index .NetworkSettings.Networks "bb-runtime-aaa").IPAddress}}',
+        'bb-run-r-uuid',
+      ],
+    ]);
+  });
+
+  it('reports nothing for a run it did not start and blocks nothing in host mode', async () => {
+    const rt = dockerRuntime(allowOpts, fakeDocker({ networks: new Set() }));
+    expect(await rt.blockedHosts?.({ uuid: 'r-uuid', id: 7 })).toEqual([]);
+    expect(dockerRuntime({}, deps()).blockedHosts).toBeUndefined();
+  });
+
+  it('refuses the former network mode and allow list, naming the new keys', () => {
+    expect(() =>
+      dockerRuntime({ network: 'allowlist' } as never, deps()),
+    ).toThrow(/with\.egress/);
+    expect(() =>
+      dockerRuntime({ allow: ['a.example'] } as never, deps()),
+    ).toThrow(/network\.allow/);
   });
 
   it("never touches another conductor's sidecar", async () => {

@@ -33,6 +33,7 @@ it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets, sh
     'kitArgs',
     'kits',
     'memory',
+    'network',
     'prompt',
     'secrets',
     'shared',

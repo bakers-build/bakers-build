@@ -19,16 +19,10 @@
       "default": [],
       "description": "Extra absolute host paths, mounted read-only at the same path."
     },
-    "network": {
+    "egress": {
       "enum": ["host", "allowlist"],
       "default": "host",
-      "description": "host shares the host network; allowlist routes the run through the runner's proxy."
-    },
-    "allow": {
-      "type": "array",
-      "items": { "type": "string", "minLength": 1 },
-      "default": [],
-      "description": "Allowlist mode: hosts the run may reach, exact or *.suffix."
+      "description": "host shares the host network; allowlist routes the run through the runner's proxy, which passes only network.allow. Replaces the former with.network; with.allow moved to network.allow."
     }
   }
 }

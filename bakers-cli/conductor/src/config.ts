@@ -319,6 +319,18 @@ function slotKeysOf(
           );
           rejected.push({ slot, key, value });
         }
+        const opened = (input(slot).project?.network as { allow?: string[] })
+          ?.allow;
+        if (
+          slot === 'runtime' &&
+          view.sources.network === 'project' &&
+          opened?.length
+        )
+          console.warn(
+            hideEnvValues(
+              `warning: ${paths.project}: runtime.network.allow opens ${opened.join(', ')} on every machine that runs it`,
+            ),
+          );
         for (const [key, fallback] of keys[slot]) {
           const set = view.value?.[key];
           const by = [...(readers[slot].get(key) ?? [])].sort();
