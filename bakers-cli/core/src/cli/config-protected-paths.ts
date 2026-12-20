@@ -166,7 +166,9 @@ export function protectedPathProblems(
       .filter((p) => p.key.split('.')[1] === alias)
       .map((p) => String(p.value)),
   );
-  const roots = first.filter((path) => rest.every((list) => list.includes(path)));
+  const roots = first.filter((path) =>
+    rest.every((list) => list.includes(path)),
+  );
   const commands = new Map<string, ConfigSourceProperty>();
   for (const property of staticStrings(
     project,

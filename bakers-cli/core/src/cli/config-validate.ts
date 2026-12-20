@@ -134,7 +134,10 @@ function messageOf(error: ErrorObject): string {
     case 'function':
       return 'must be a function';
     case 'not':
-      return (error.parentSchema as { description?: string })?.description ?? 'is not allowed';
+      return (
+        (error.parentSchema as { description?: string })?.description ??
+        'is not allowed'
+      );
     case 'anyOf':
       return `must be ${(error.schema as { type?: string }[])
         .map((branch) => branch.type ?? 'another shape')
