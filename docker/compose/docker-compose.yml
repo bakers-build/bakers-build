@@ -158,12 +158,16 @@ services:
     configs: *headscale-configs
     volumes: *headscale-volumes
     # Only "not found" seeds; any other error fails here, so Headscale never starts policy-less.
+    # The marker keeps later runs out of the live database (a new image would migrate it).
     entrypoint: ["/busybox/sh", "-c"]
     command:
       - |
-        out=$$(headscale policy get --force --bypass-grpc-and-access-database-directly 2>&1) && exit 0
-        case "$$out" in *"acl policy not found"*) ;; *) echo "$$out" >&2; exit 1 ;; esac
-        headscale policy set --force --bypass-grpc-and-access-database-directly -f /etc/headscale/seed-policy.json
+        [ -e /var/lib/headscale/.policy-seeded ] && exit 0
+        if ! out=$$(headscale policy get --force --bypass-grpc-and-access-database-directly 2>&1); then
+          case "$$out" in *"acl policy not found"*) ;; *) echo "$$out" >&2; exit 1 ;; esac
+          headscale policy set --force --bypass-grpc-and-access-database-directly -f /etc/headscale/seed-policy.json || exit 1
+        fi
+        touch /var/lib/headscale/.policy-seeded
     networks: [internal]
 
 configs:

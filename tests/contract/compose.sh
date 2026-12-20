@@ -457,14 +457,24 @@ pass "previews profile: frps http-only behind the nginx gate, wildcard routes, p
   export PREVIEW_DOMAIN=preview.example.test PREVIEW_PLUGIN_SECRET=dummy-plugin-secret RENDER_FORMAT=json
   # The vpn variables set, profile and overlay off: nothing of the vpn renders.
   render docker-compose.traefik.yml -f docker-compose.previews.yml --profile docs --profile previews > "${TMPDIR:-/tmp}/bakers-novpn.json"
+  # The profile alone, without its overlay: it may add the headscale parts and nothing else.
+  render docker-compose.traefik.yml -f docker-compose.previews.yml --profile docs --profile previews --profile vpn > "${TMPDIR:-/tmp}/bakers-vpnprofile.json"
   render docker-compose.traefik.yml -f docker-compose.previews.yml -f docker-compose.vpn.yml --profile previews --profile vpn \
     > "${TMPDIR:-/tmp}/bakers-vpn.json"
 )
-NOVPN_JSON="${TMPDIR:-/tmp}/bakers-novpn.json" VPN_JSON="${TMPDIR:-/tmp}/bakers-vpn.json" python3 <<'PYTEST'
+NOVPN_JSON="${TMPDIR:-/tmp}/bakers-novpn.json" VPN_JSON="${TMPDIR:-/tmp}/bakers-vpn.json" \
+  VPNPROFILE_JSON="${TMPDIR:-/tmp}/bakers-vpnprofile.json" python3 <<'PYTEST'
 import json, os, re, shutil, subprocess, tempfile
 plain = open(os.environ["NOVPN_JSON"]).read()
 for needle in ("headscale", "VPN_", "3478"):
     assert needle not in plain, f"{needle} renders while the vpn profile is off"
+
+def without_vpn(c):
+    for key in ("services", "configs", "volumes"):
+        for name in [n for n in c.get(key, {}) if n.startswith("headscale")]:
+            del c[key][name]
+    return c
+assert without_vpn(json.load(open(os.environ["VPNPROFILE_JSON"]))) == json.loads(plain), "the vpn profile changes more than its own services"
 c = json.load(open(os.environ["VPN_JSON"]))
 
 def check_vpn(c, where, router, resolver):
@@ -491,9 +501,12 @@ def check_vpn(c, where, router, resolver):
     policy = json.loads(c["configs"]["headscale-policy"]["content"])
     assert policy == {"tagOwners": {"tag:bb-machine": []}, "acls": []}, f"{where}: seed {policy}"
     cmd = seed["command"][0].replace("$$", "$")
-    for part in ("policy get --force --bypass-grpc-and-access-database-directly 2>&1) && exit 0",
+    # After the first success the seed never opens the live database again (an upgrade migrates it).
+    assert cmd.startswith("[ -e /var/lib/headscale/.policy-seeded ] && exit 0\n"), f"{where}: seed command {cmd}"
+    assert cmd.rstrip().endswith("touch /var/lib/headscale/.policy-seeded"), f"{where}: seed command {cmd}"
+    for part in ("if ! out=$(headscale policy get --force --bypass-grpc-and-access-database-directly 2>&1); then",
                  '*"acl policy not found"*) ;; *) echo "$out" >&2; exit 1 ;; esac',
-                 "policy set --force --bypass-grpc-and-access-database-directly -f /etc/headscale/seed-policy.json"):
+                 "policy set --force --bypass-grpc-and-access-database-directly -f /etc/headscale/seed-policy.json || exit 1"):
         assert part in cmd, f"{where}: seed command misses {part}: {cmd}"
     for name in ("deploy", "php", "cron"):
         e = s[name]["environment"]
@@ -520,6 +533,8 @@ for name, stack in stacks.items():
     assert '"docker-compose.previews.yml", "docker-compose.vpn.yml"]' in stack, name
     assert re.search(r"^VPN_DOMAIN=vpn\.dev\.bakers\.run$", stack, re.M), name
     assert "VPN_OIDC_CLIENT_SECRET=[[" in stack and "VPN_API_KEY=[[" in stack, f"{name}: a vpn secret is not a Komodo variable"
+    # The one-shot seed exits after its run; Komodo must not count it as a stopped service.
+    assert re.search(r'^ignore_services\s*=\s*\[.*"headscale-policy".*\]$', stack, re.M), f"{name}: Komodo watches the exited policy seed"
 
 # Self-hosted: the same profile and an overlay of its own, shown verbatim in the docs.
 src = "docker/compose"
