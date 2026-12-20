@@ -22,7 +22,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * `view bb_machine` is still an OG listing permission (the Views page).
  * Layer A unions that grant into `hasPermission()`, so the stock entity
  * handler would treat every ranked human as able to view every machine.
- * Owner view/update, and site-wide `view bb_machine` for agent identities,
+ * Owner view/update, view by the developers of a bot owner's teams
+ * (MachineVisibility), and site-wide `view bb_machine` for agent identities,
  * are the product rules; OG-unioned view/update-any must not become them.
  */
 final class BbMachineAccessControlHandler extends EntityAccessControlHandler implements EntityHandlerInterface {
@@ -34,10 +35,13 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
    *   The entity type definition.
    * @param \Drupal\bb_core\Access\BbRankCapabilityInterface $capability
    *   Distinguishes a Drupal-role / OAuth grant from an OG-unioned one.
+   * @param \Drupal\bb_core\Access\MachineVisibilityInterface $visibility
+   *   Per-machine viewers: owner, and a bot owner's team developers.
    */
   public function __construct(
     EntityTypeInterface $entity_type,
     protected readonly BbRankCapabilityInterface $capability,
+    protected readonly MachineVisibilityInterface $visibility,
   ) {
     parent::__construct($entity_type);
   }
@@ -49,6 +53,7 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
     return new static(
       $entity_type,
       $container->get('bb_core.rank_capability'),
+      $container->get('bb_core.machine_visibility'),
     );
   }
 
@@ -79,8 +84,29 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
         ->addCacheableDependency($entity);
     }
 
-    return AccessResult::forbidden()
+    return $this->teamAccess($entity, $operation, $account);
+  }
+
+  /**
+   * View by the developers of a bot owner's teams; forbidden otherwise.
+   *
+   * Team seats and ranks decide it, so both results carry the membership
+   * list tag and the owner, whose bot marker the rule reads.
+   */
+  private function teamAccess(EntityInterface $entity, string $operation, AccountInterface $account): AccessResultInterface {
+    $tags = ['og_membership_list'];
+    $allowed = FALSE;
+    if ($entity instanceof BbMachineInterface) {
+      $owner_id = $entity->get('owner_user_id')->target_id;
+      if ($owner_id !== NULL) {
+        $tags[] = 'user:' . $owner_id;
+      }
+      $allowed = $operation === 'view' && $this->visibility->canView($entity, $account);
+    }
+    $result = $allowed ? AccessResult::allowed() : AccessResult::forbidden();
+    return $result
       ->cachePerUser()
+      ->addCacheTags($tags)
       ->addCacheableDependency($entity);
   }
 
