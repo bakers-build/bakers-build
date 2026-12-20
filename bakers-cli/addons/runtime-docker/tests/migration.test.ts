@@ -114,7 +114,7 @@ it('uses neutral installation and prepared paths without an agent-specific adapt
 });
 
 it('prepares only a placeholder credential in allowlist mode', async () => {
-  const f = fixture({ network: 'allowlist' });
+  const f = fixture({ egress: 'allowlist' });
   expect(f.runtime.prepareRun).toBeTypeOf('function');
   const context = await f.runtime.prepareRun!(f.run, f.metadata);
   expect(context.env).toEqual({ MODEL_KEY: 'bb-runtime-placeholder' });

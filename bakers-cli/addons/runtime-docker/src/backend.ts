@@ -19,6 +19,7 @@ import type {
 import {
   type ConductorLogger,
   DispatchBlocked,
+  matchesHost,
   shellQuote,
 } from '@bakers-build/core';
 import {
@@ -38,9 +39,10 @@ export interface RuntimeDockerOptions {
   image?: string;
   /** Extra host paths mounted read-only. */
   mounts?: string[];
-  network?: 'host' | 'allowlist';
-  /** Allowlist mode: hosts the run may reach, exact or `*.suffix`. */
-  allow?: string[];
+  /** `allowlist` routes the run through the proxy sidecar. Default `host`. */
+  egress?: 'host' | 'allowlist';
+  /** Runtime slot key: allowlist mode passes `allow`; a refused host outside `ignore` fails the run. */
+  network?: { allow?: string[]; ignore?: string[] };
   /** Run clones borrow the parent's objects (`git clone --shared`). */
   shared?: boolean;
   /** Appended to every run's prompt on this runtime (runtime slot key). */
@@ -80,11 +82,19 @@ export function dockerRuntime(
   options: RuntimeDockerOptions,
   deps: BackendDeps,
 ): BbRuntime {
+  const former = options as { network?: unknown; allow?: unknown };
+  if (typeof former.network === 'string' || former.allow !== undefined)
+    throw new Error(
+      'runtime-docker: with.network (host|allowlist) is now with.egress, and with.allow is now network.allow (runtime.network.allow in the machine config)',
+    );
   const docker = options.docker ?? 'docker';
+  const allowHosts = options.network?.allow ?? [];
+  const ignoreHosts = options.network?.ignore ?? [];
+  const startedAt = new Map<string, string>();
   const opts: Omit<DockerOptions, 'image'> = {
     docker,
     mounts: options.mounts ?? [],
-    network: options.network ?? 'host',
+    network: options.egress ?? 'host',
     runNetwork: `bb-runtime-${deps.conductorKey ?? 'default'}`,
   };
   const allowlist = opts.network === 'allowlist';
@@ -200,7 +210,7 @@ export function dockerRuntime(
         EGRESS_NETWORK,
         ...Object.keys(credentials).flatMap((k) => ['-e', k]),
         '-e',
-        `BB_ALLOW=${(options.allow ?? []).join(',')}`,
+        `BB_ALLOW=${allowHosts.join(',')}`,
         '-e',
         `BB_TOOLS=${gateway}:${toolsPort}`,
         '-e',
@@ -282,7 +292,7 @@ export function dockerRuntime(
           JSON.stringify([
             gateway,
             toolsPort,
-            options.allow ?? [],
+            allowHosts,
             image,
             api,
             opts.runNetwork,
@@ -303,6 +313,11 @@ export function dockerRuntime(
           };
         await proxyReady.ready;
       }
+      // Second precision: docker logs --since takes RFC 3339.
+      startedAt.set(
+        launch.run.uuid,
+        new Date(Math.floor(Date.now() / 1000) * 1000).toISOString(),
+      );
       const ws = launch.workspacePath;
       const runGitDir = launch.gitDir;
       const within = (path: string, root: string) =>
@@ -411,6 +426,7 @@ export function dockerRuntime(
         );
         return;
       }
+      startedAt.delete(r.uuid);
       rmSync(runHomeOf(r.uuid), { recursive: true, force: true });
     },
   };
@@ -433,6 +449,36 @@ export function dockerRuntime(
       ]);
       gateway = stdout.trim();
       return [gateway];
+    };
+    // The proxy prints one JSON line per refused CONNECT; the run's IP on the run network picks its own.
+    runtime.blockedHosts = async (r) => {
+      const since = startedAt.get(r.uuid);
+      if (!since || !plainName(r.uuid)) return [];
+      const ip = (
+        await deps.exec(docker, [
+          'inspect',
+          '-f',
+          `{{(index .NetworkSettings.Networks "${opts.runNetwork}").IPAddress}}`,
+          `bb-run-${r.uuid}`,
+        ])
+      ).stdout.trim();
+      const { stdout } = await deps.exec(docker, [
+        'logs',
+        '--since',
+        since,
+        proxyName,
+      ]);
+      const hosts = new Set<string>();
+      for (const line of stdout.split('\n')) {
+        if (!line.startsWith('{"denied"')) continue;
+        const { denied, from } = JSON.parse(line) as {
+          denied: string;
+          from: string;
+        };
+        if (ip && from === ip && !matchesHost(denied, ignoreHosts))
+          hosts.add(denied);
+      }
+      return [...hosts];
     };
   }
   return runtime;

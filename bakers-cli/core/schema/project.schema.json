@@ -425,7 +425,8 @@
         },
         "image": true,
         "shared": true,
-        "prompt": true
+        "prompt": true,
+        "network": true
       },
       "unevaluatedProperties": false,
       "description": "The project's runtime restrictions, locked paths per runtime alias and runtime slot keys; a slot key applies only when the machine's runtime.allow lists it.",

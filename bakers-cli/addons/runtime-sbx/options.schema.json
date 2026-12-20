@@ -89,6 +89,10 @@
     },
     "shared": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/shared"
+    },
+    "network": {
+      "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/network",
+      "description": "network.allow is allowed beside allowHosts; a host sbx denies outside network.ignore fails the run."
     }
   }
 }

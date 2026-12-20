@@ -56,8 +56,10 @@ import type {
 } from '../plugins/remote.js';
 import {
   type BbRuntime,
+  blockedHostMessage,
   hostRuntime,
   type RuntimePlugin,
+  type RuntimeRun,
   type RuntimeTraits,
   recordedTraits,
   runtimeAgentFailure,
@@ -297,6 +299,14 @@ export function registrationOf(
   };
 }
 
+/** A started run whose runtime reports blocked hosts, and what failing it needs. */
+interface BlockWatch {
+  runtime: BbRuntime;
+  run: RuntimeRun;
+  final: FinalizableRun;
+  branch: string;
+}
+
 export class Conductor {
   private uuid: string | null = null;
   /** While the server refuses claims (426): the current backoff, else 0. */
@@ -334,6 +344,8 @@ export class Conductor {
 
   /** The runtime alias of each run this process dispatched. */
   private readonly runRuntimes = new Map<string, string>();
+  /** Started runs whose runtime reports blocked hosts, by run uuid. */
+  private readonly blockWatch = new Map<string, BlockWatch>();
   /**
    * Tickets whose dispatch failed for a reason that cannot heal by itself, by
    * ticket uuid; the server does not claim them until the recheck passes.
@@ -848,6 +860,7 @@ export class Conductor {
     }
     // A hung action blocks only its ticket's lane; make it visible.
     this.queue.warnOverdue(this.config.lease_seconds * 1000);
+    this.enqueueBlockedHostChecks();
     await this.step('finalize', () => this.enqueueFinalize());
     await this.step('reap', () => this.enqueueReap());
     await this.step('freeze', () => this.observeFreezes());
@@ -964,17 +977,68 @@ export class Conductor {
     }
   }
 
-  /** Finalises one run; a failure is logged and retried next tick. */
-  private async finalizeOne(r: FinalizableRun): Promise<void> {
+  /** One blocked-host check per watched run; its own lane, so a running agent never delays it. */
+  private enqueueBlockedHostChecks(): void {
+    for (const [uuid, watched] of this.blockWatch) {
+      if (!this.runRuntimes.has(uuid)) {
+        this.blockWatch.delete(uuid);
+        continue;
+      }
+      this.queue.enqueue({
+        key: `blocked:${uuid}`,
+        lane: `blocked:${uuid}`,
+        run: () => this.failIfBlocked(uuid, watched),
+      });
+    }
+  }
+
+  /** The first blocked host fails the run: terminal first, then stopped and finalised like a cancel. */
+  private async failIfBlocked(
+    uuid: string,
+    watched: BlockWatch,
+  ): Promise<void> {
+    let host: string | undefined;
+    try {
+      [host] = (await watched.runtime.blockedHosts?.(watched.run)) ?? [];
+    } catch (err) {
+      this.logger.warn(
+        { run: uuid, err: String(err) },
+        'blocked-host check failed',
+      );
+      return;
+    }
+    if (!host || !this.blockWatch.has(uuid)) return;
+    const message = blockedHostMessage(host);
+    this.logger.error({ run: uuid, host }, message);
+    try {
+      await this.remote.markFailed(uuid, message);
+    } catch (err) {
+      this.logger.warn({ run: uuid, err: String(err) }, 'markFailed failed');
+      return;
+    }
+    this.blockWatch.delete(uuid);
+    await this.finalizeOne(watched.final, watched.branch);
+  }
+
+  /**
+   * Finalises one run; a failure is logged and retried next tick. `branch`
+   * stops and closes the run whatever the executor (a blocked-host failure).
+   */
+  private async finalizeOne(
+    r: FinalizableRun,
+    stopBranch?: string,
+  ): Promise<void> {
     try {
       // Signal the agent to stop before capturing its log. Best-effort and
       // gated on the persistent capability (only hosted executors have a live
       // agent). For herdr this is a no-op
       // (the tab-close in closeRunTab kills the PTY); a stop failure must
       // never block finalisation.
-      const branch = this.executor.capabilities().persistent
-        ? await this.remote.getRunTicketBranchName(r.runUuid)
-        : '';
+      const branch =
+        stopBranch ??
+        (this.executor.capabilities().persistent
+          ? await this.remote.getRunTicketBranchName(r.runUuid)
+          : '');
       if (branch) {
         try {
           await this.executor.stopRun(branch);
@@ -2456,6 +2520,22 @@ export class Conductor {
         : {}),
     });
     launch.started = true;
+    if (runtime.blockedHosts)
+      this.blockWatch.set(run.runUuid, {
+        runtime,
+        run: runtimeRun,
+        branch: t.branchName,
+        // shortcut: no run-log policy here, so a blocked run's transcript is not uploaded; read it from the server when that is needed.
+        final: {
+          runUuid: run.runUuid,
+          state: 'cancelled',
+          runId: run.runId,
+          ticketUuid: t.uuid,
+          stateAtStart: run.stateAtStart,
+          worktreePath: ws.path,
+          agent: chosen.id,
+        },
+      });
     this.logger.info(
       {
         ticket: t.identifier,
