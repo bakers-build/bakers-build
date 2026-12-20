@@ -12,6 +12,9 @@ package_name() {
   else printf '%s-%s' "$prefix" "$1"; fi
 }
 images=(php nginx docs)
+# After github-image-import.sh (SOURCE_RUN_ID set) the images are :local; in the gate job they carry its run tag.
+source_tag=local
+[ -n "${SOURCE_RUN_ID:-}" ] || source_tag=gate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
 mkdir -p gate-reports
 for image in "${images[@]}"; do
   package=$(package_name "$image")
@@ -32,8 +35,8 @@ for image in "${images[@]}"; do
   package=$(package_name "$image")
   encoded=$(jq -nr --arg value "$package" '$value|@uri')
   target="ghcr.io/$owner/$package:sha-$revision-run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-  expected=$(docker image inspect "bakers-gate/$image:local" --format '{{.Id}}')
-  docker tag "bakers-gate/$image:local" "$target"
+  expected=$(docker image inspect "bakers-gate/$image:$source_tag" --format '{{.Id}}')
+  docker tag "bakers-gate/$image:$source_tag" "$target"
   # GHCR can refuse a manifest with "unknown blob" right after its layers upload; a re-push succeeds.
   for try in 1 2 3; do
     docker push "$target" && break
