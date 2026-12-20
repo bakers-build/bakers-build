@@ -564,7 +564,7 @@ describe('DrupalBbRemote', () => {
     // labels + environments for agent selection (BB-144), and BB-495's
     // project_id.group_id.workspace_id chain for the dispatch env.
     expect(get).toHaveBeenCalledWith(
-      'bb_ticket/bb_ticket/tic-1?include=labels,environments,ticket_type,recipe,project_id.group_id.workspace_id,conductor_id.owner_user_id,reviewers',
+      'bb_ticket/bb_ticket/tic-1?include=labels,environments,ticket_type,recipe,project_id.group_id.workspace_id,conductor_id.owner_user_id,reviewers,parent_id',
     );
     expect(ticket).toEqual({
       uuid: 'tic-1',
@@ -639,6 +639,45 @@ describe('DrupalBbRemote', () => {
       'tic-8',
     );
     expect(ticket).toMatchObject({ type: 'feature', recipe: 'matt' });
+  });
+
+  it("getTicket sideloads the parent's branch and base, and omits a parent it cannot read", async () => {
+    const get = vi.fn(async () => ({
+      data: {
+        id: 'tic-11',
+        attributes: { identifier: 'GL-11', title: 'Child', state: 'working' },
+        relationships: {
+          parent_id: { data: { type: 'bb_ticket--bb_ticket', id: 'tic-p' } },
+        },
+      },
+      included: [
+        {
+          type: 'bb_ticket--bb_ticket',
+          id: 'tic-p',
+          attributes: { branch_name: 'feat/p', base_branch: 'next' },
+        },
+      ],
+    }));
+    const remote = new DrupalBbRemote(fakeClient({ get }));
+    expect((await remote.getTicket('tic-11')).parent).toEqual({
+      branchName: 'feat/p',
+      baseBranch: 'next',
+    });
+    expect(String((get.mock.calls[0] as unknown[])[0])).toMatch(
+      /include=[^&]*\bparent_id\b/,
+    );
+
+    get.mockResolvedValueOnce({
+      data: {
+        id: 'tic-11',
+        attributes: { identifier: 'GL-11', title: 'Child', state: 'working' },
+        relationships: {
+          parent_id: { data: { type: 'bb_ticket--bb_ticket', id: 'tic-p' } },
+        },
+      },
+      included: [],
+    });
+    expect(await remote.getTicket('tic-11')).not.toHaveProperty('parent');
   });
 
   it('getTicket sideloads the conductor owner through conductor_id.owner_user_id', async () => {
@@ -2122,6 +2161,61 @@ describe('drupalRemote.createRemote', () => {
 
     await expect(fetchRunLog('run-uuid-1')).resolves.toBe(
       'already decoded by fetch',
+    );
+  });
+});
+
+describe('preview session and host (zero-config previews)', () => {
+  it('previewSession POSTs bakers/preview/session and returns the settings', async () => {
+    const post = vi.fn(async () => ({
+      data: {
+        attributes: {
+          zone: 'preview.test',
+          server_addr: 'frp.preview.test',
+          server_port: 443,
+          protocol: 'wss',
+          token: 'tok',
+        },
+      },
+    }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    expect(await remote.previewSession('runner-1', true)).toEqual({
+      zone: 'preview.test',
+      server_addr: 'frp.preview.test',
+      server_port: 443,
+      protocol: 'wss',
+      token: 'tok',
+    });
+    expect(post).toHaveBeenCalledWith('bakers/preview/session', {
+      data: { attributes: { conductor_id: 'runner-1', issue: true } },
+    });
+  });
+
+  it('previewHost POSTs bakers/preview/host and returns the host', async () => {
+    const post = vi.fn(async () => ({
+      data: { attributes: { host: 'bakers-1-web-abcdefgh.preview.test' } },
+    }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    expect(await remote.previewHost('runner-1', 'BAKERS-1', 'web')).toBe(
+      'bakers-1-web-abcdefgh.preview.test',
+    );
+    expect(post).toHaveBeenCalledWith('bakers/preview/host', {
+      data: {
+        attributes: {
+          conductor_id: 'runner-1',
+          ticket: 'BAKERS-1',
+          key: 'web',
+        },
+      },
+    });
+  });
+
+  it('previewHost refuses an answer without a host', async () => {
+    const remote = new DrupalBbRemote(
+      fakeClient({ post: vi.fn(async () => ({ data: { attributes: {} } })) }),
+    );
+    await expect(remote.previewHost('r', 'T-1', 'web')).rejects.toThrow(
+      /no preview host/,
     );
   });
 });

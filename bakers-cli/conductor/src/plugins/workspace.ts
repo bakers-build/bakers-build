@@ -35,9 +35,10 @@ export interface BbWorkspace {
    * identifier- or branch-derived so reuse is stable across runs.
    *
    * `baseRef`, when given, overrides the base the new branch is created from
-   * (e.g. `origin/<base_branch>` so a sub-ticket stacks on its parent); if it
-   * does not resolve on the remote the implementation falls back to its default
-   * base — never a hard error.
+   * (e.g. `origin/<base_branch>` so a sub-ticket stacks on its parent). The
+   * conductor has already made sure the base exists on the remote, or found the
+   * remote unreachable; a `baseRef` that still does not resolve falls back to
+   * the implementation's default base — never a hard error.
    *
    * Reports `created` so the caller can decide whether `after_create` needs to
    * run (fresh worktree, or no recorded success for this one — BB-663).

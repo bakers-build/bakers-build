@@ -14,9 +14,9 @@ import type { ChildProcess } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const { After } = createBdd(test);
 
@@ -109,8 +109,9 @@ Given("the ticket's runner has a preview token", async ({ page }) => {
   expect(preview(page).token).toMatch(/^[A-Za-z0-9_-]{43}$/);
 });
 
-Given('the runner shares the preview of its login link', async ({ page }) => {
-  const host = (preview(page).host = assignedHost(page, 'login'));
+// The ports add-on names the tunnel after the service, not after the link that answers on it.
+Given('the runner shares its web service as the preview', async ({ page }) => {
+  const host = (preview(page).host = assignedHost(page, 'web'));
   const port = await echoApp(page);
   const log = await frpc(page, preview(page).token, [{ name: 'web', type: 'http', subdomain: host.split('.')[0] }], port);
   expect(log).toContain('[web] start proxy success');
@@ -191,4 +192,100 @@ Then('the runner shares {int} of {int} previews over its route limit of {int}', 
   const log = await frpc(page, preview(page).token, proxies);
   expect(log.match(/start proxy success/g) ?? []).toHaveLength(shared);
   expect(log.match(/start error: route limit reached/g) ?? []).toHaveLength(asked - limit);
+});
+
+// The runner's managed frp client (@bakers-build/addon-ports-frp/managed), built in the image.
+const MANAGED = resolve(__dirname, '../../../../bakers-cli/addons/ports-frp/dist/src/managed.js');
+const PROXY_ENV = ['http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY', 'XDG_CACHE_HOME'];
+
+type CheckRow = { text: string; ok: boolean };
+type Transport = {
+  hostname(ticket: string, key: string): Promise<string>;
+  reconcile(records: object[], ctx: { checkpoint(records: object[]): Promise<void> }): Promise<{ records: Array<{ applied: string; error?: string }> }>;
+};
+type ManagedModule = {
+  startManagedFrp(ctx: object): Promise<{ transport: Transport; stateHome: string; stop(): Promise<void> } | undefined>;
+  checkManagedFrp(ctx: object): Promise<CheckRow[]>;
+};
+type Managed = { module: ManagedModule; ctx: object; dir: string; stop(): Promise<void>; transport: Transport; env: Record<string, string | undefined> };
+const managedRuns = new WeakMap<Page, Managed>();
+
+function managed(page: Page): Managed {
+  const found = managedRuns.get(page);
+  if (!found) throw new Error('The runner runs no managed preview tunnel in this scenario.');
+  return found;
+}
+
+After({ tags: '@feature:preview-server' }, async ({ page }) => {
+  const found = managedRuns.get(page);
+  managedRuns.delete(page);
+  if (!found) return;
+  await found.stop();
+  for (const [name, value] of Object.entries(found.env)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+});
+
+Given('the runner runs its managed preview tunnel', async ({ page }) => {
+  // frpc reaches the stack directly; the image's frpc stands in for the download.
+  const env = Object.fromEntries(PROXY_ENV.map((name) => [name, process.env[name]]));
+  PROXY_ENV.forEach((name) => delete process.env[name]);
+  const cache = mkdtempSync(join(tmpdir(), 'bakers-cache-'));
+  mkdirSync(join(cache, 'bakers', 'frpc', '0.72.1'), { recursive: true });
+  copyFileSync('/usr/local/bin/frpc', join(cache, 'bakers', 'frpc', '0.72.1', 'frpc'));
+  process.env.XDG_CACHE_HOME = cache;
+  const module = (await import(MANAGED)) as ManagedModule;
+  // The server's answers, as bakers/preview/session and bakers/preview/host give them.
+  const ctx = {
+    conductorId: subject(page).conductor,
+    home: mkdtempSync(join(tmpdir(), 'bakers-home-')),
+    logger: { info() {}, warn() {}, error() {} },
+    preview: {
+      session: async (issue: boolean) => JSON.parse(onRunner(page, [
+        '$s = \\Drupal::service("Drupal\\bb_preview\\PreviewSettings");',
+        `print json_encode(["zone" => $s->domain(), "server_addr" => $s->frpAddr(), "server_port" => $s->frpPort(), "protocol" => $s->frpProtocol(), "token" => ${issue ? '$names->issueToken($c)' : 'NULL'}]);`,
+      ].join(' '))),
+      host: async (_ticket: string, key: string) => assignedHost(page, key),
+    },
+  };
+  const started = await module.startManagedFrp(ctx);
+  if (!started) throw new Error('The server offered no preview zone.');
+  managedRuns.set(page, { module, ctx, dir: started.stateHome, stop: started.stop, transport: started.transport, env });
+});
+
+/** Polls the runner check until it has the row; a failure shows the last rows. */
+async function checkRow(page: Page, row: { ok: boolean; text: unknown }): Promise<void> {
+  const { module, ctx } = managed(page);
+  await expect.poll(() => module.checkManagedFrp(ctx), { timeout: 40_000 }).toContainEqual(row);
+}
+
+Then('the runner check reports {string}', async ({ page }, text: string) => {
+  await checkRow(page, { ok: true, text: expect.stringMatching(new RegExp(`^${text}`)) });
+});
+
+Then('the runner check fails with {string}', async ({ page }, reason: string) => {
+  await checkRow(page, { ok: false, text: expect.stringMatching(new RegExp(`^tunnel: cannot log in:.*${reason}`)) });
+});
+
+When('the managed tunnel shares its web service', async ({ page }) => {
+  const { transport } = managed(page);
+  const host = await transport.hostname('ignored', 'web');
+  expect(host).toBe(assignedHost(page, 'web'));
+  preview(page).host = host;
+  const port = await echoApp(page);
+  const { records } = await transport.reconcile([{
+    worktree: '/managed', ticket: 'managed', key: 'web', hostname: host,
+    service: `http://127.0.0.1:${port}`, desired: 'present', applied: 'pending',
+  }], { checkpoint: async () => {} });
+  expect(records[0]).toMatchObject({ applied: 'applied' });
+});
+
+Then("the runner's token file and frpc config are private", async ({ page }) => {
+  const { dir } = managed(page);
+  for (const file of ['token', 'frpc.json']) expect(statSync(join(dir, file)).mode & 0o777).toBe(0o600);
+});
+
+When('the managed frpc exits', async ({ page }) => {
+  process.kill(Number(readFileSync(join(managed(page).dir, 'frpc.pid'), 'utf8')), 'SIGKILL');
 });

@@ -31,8 +31,9 @@ export const inbox: Preset['inbox'] = {
   messages: {
     tunnel: { label: 'Share services', access: 'view' },
   },
-  // Shares every eligible service through the same tool agents use.
-  bindings: { tunnel: { tool: 'ports_up', args: {} } },
+  // Shares every eligible service through the same tool agents use; the card,
+  // seen only by the sender, the runner owner and administrators, asks for access.
+  bindings: { tunnel: { tool: 'ports_up', args: { access: true } } },
 };
 
 // Configurable on either level; the machine entry's with wins.
@@ -57,5 +58,10 @@ export const hooks: Preset['hooks'] = (acc, options) => [
     id: 'ports',
     resolve_link: (ctx) =>
       import('./resolve-link.js').then((m) => m.resolveLink(ctx, options)),
+    // Without a `with.transport`, the runner runs frpc against its own server.
+    runner_started: (ctx) =>
+      import('./managed.js').then((m) => m.startManaged(ctx, options)),
+    runner_check: (ctx) =>
+      import('./managed.js').then((m) => m.checkManaged(ctx, options)),
   },
 ];

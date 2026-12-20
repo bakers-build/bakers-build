@@ -8,7 +8,7 @@ The `bakers ports` commands ship with the CLI. The addon entry adds the **Test s
 
 ## Enable it
 
-1. Add the package to `addons` with one tunnel transport in its `with.transport`, usually in `~/.bakers/machine.config.js`. Use [frp](/addons/ports-frp) behind the gated [preview server](/self-hosting/previews).
+1. Add the package to `addons`. With a [preview server](/self-hosting/previews) the runner runs [frp](/addons/ports-frp#zero-configuration) itself; else set `with.transport` in `~/.bakers/machine.config.js`.
 
    ```js
    addons: [
@@ -29,7 +29,7 @@ The runner registers the addon; its **Share services** message appears on the **
 
 `services`, `all_node` and `claimers` are described in [Shared processes](/addons/ports-services); `transport.with` on each transport's page and in [Shared service tunnels](/configuration/machine#shared-service-tunnels-bakers-ports).
 
-Without a ports entry with `transport.use`, tunnel commands refuse with `bakers ports needs '@bakers-build/addon-ports' in addons[] …`; `bakers ports list` still works. Projects naming different transports are refused at runtime. A top-level `ports` key in the machine file fails as unknown; move it into the entry.
+Lacking a ports entry, or both `transport.use` and previews, tunnel commands refuse with `bakers ports needs '@bakers-build/addon-ports' in addons[] …`; `bakers ports list` still works. Projects naming different transports are refused at runtime. A top-level `ports` key in the machine file fails as unknown; move it into the entry.
 
 ## Check it works
 

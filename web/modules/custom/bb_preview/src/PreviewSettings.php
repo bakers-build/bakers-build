@@ -12,7 +12,7 @@ use Drupal\Core\Site\Settings;
 final class PreviewSettings {
 
   /**
-   * The preview zone, e.g. `bakers-preview.dev`; NULL turns previews off.
+   * The preview zone, e.g. `bakers.run`; NULL turns previews off.
    */
   public function domain(): ?string {
     $domain = $this->value('domain');
@@ -46,6 +46,32 @@ final class PreviewSettings {
    */
   public function bandwidth(): string {
     return (string) ($this->value('bandwidth') ?? '2MB');
+  }
+
+  /**
+   * Where runners reach frps; default `frp.<domain>`.
+   */
+  public function frpAddr(): ?string {
+    $addr = $this->value('frp_addr');
+    if (is_string($addr) && $addr !== '') {
+      return $addr;
+    }
+    $domain = $this->domain();
+    return $domain === NULL ? NULL : "frp.$domain";
+  }
+
+  /**
+   * The port of that address; default 443.
+   */
+  public function frpPort(): int {
+    return (int) ($this->value('frp_port') ?? 443);
+  }
+
+  /**
+   * The frpc transport protocol: `wss` behind TLS, `websocket` without.
+   */
+  public function frpProtocol(): string {
+    return (string) ($this->value('frp_protocol') ?? 'wss');
   }
 
   /**

@@ -39,6 +39,9 @@ Linux only (inherits `@bakers-build/addon-docker-compose`'s constraint); nothing
 
 ## Agent tools
 
+After a start or restart the tools run `ddev exec log-stderr.sh --show`; any output fails the call
+with it, instead of DDEV's silent no-cache image rebuild on every start.
+
 `./preset` exports `tools` (`src/tools.ts`): `ddev_status` and `ddev_start`,
 run with `cwd` = the run's bound worktree. Each first runs `ddev describe -j` and refuses unless
 its `approot` is that worktree, so an unregistered worktree never reaches the parent checkout's

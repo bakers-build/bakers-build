@@ -10,7 +10,7 @@ The preview server lets runners share a ticket's running app at a link such as
 server, frps, behind the server's nginx, which acts as an access gate: only people who may update
 the ticket open its preview, and the app behind it never sees their credentials.
 
-The hosted service runs one under `bakers-preview.dev`. On your own server it is optional, under
+The hosted service runs one under `bakers.run`. On your own server it is optional, under
 the Compose profile `previews`.
 
 ## How access works
@@ -134,28 +134,20 @@ COMPOSE_PROFILES=previews
 
 ## Connect a runner
 
-Issue the runner's token on the server; it is shown once, and a new one replaces the old:
+Runners configure themselves: a runner whose [Ports](/addons/ports) entry names no transport gets
+the zone, the frps address and its own token from this server when it starts, and runs `frpc`
+itself ([frp tunnel](/addons/ports-frp#zero-configuration)). Runners reach frps at
+`frp.<PREVIEW_DOMAIN>:443` over `wss`.
+
+A token is issued once per runner. Revoke it, or issue one by hand, on the server; deactivating the
+runner revokes it too:
 
 ```sh
-docker compose exec php drush bb:preview-token <runner ID>
 docker compose exec php drush bb:preview-token <runner ID> --revoke
+docker compose exec php drush bb:preview-token <runner ID>
 ```
 
-The name a ticket's link gets is printed by `drush bb:preview-host <ticket> <link key>`. Until
-runners configure themselves, an `frpc.toml` on the runner's machine looks like this:
-
-```toml
-serverAddr = "frp.previews.example.org"
-serverPort = 443
-transport.protocol = "wss"
-metadatas.token = "<the runner's preview token>"
-
-[[proxies]]
-name = "web"
-type = "http"
-localPort = 3000
-subdomain = "<the name from bb:preview-host, without the domain>"
-```
+The name a ticket's link gets is printed by `drush bb:preview-host <ticket> <link key>`.
 
 ## Your responsibilities
 

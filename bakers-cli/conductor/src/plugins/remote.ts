@@ -1,4 +1,5 @@
 import type { MessageDefinition, MessageResult } from '@bakers-build/message';
+import type { PreviewSession } from './executor.js';
 import type { AddonSlotEntry } from './message.js';
 
 /** A contract-2 addon's wire registration shape (BB-661). */
@@ -93,6 +94,11 @@ export interface Ticket {
   baseBranch?: string;
   /** Branch the ticket's work merges into (computed server-side): a deployment's environment branch, else baseBranch. */
   targetBranch?: string;
+  /**
+   * The parent ticket's branch and its own base, so the conductor can create a
+   * parent branch the forge does not have yet. Omitted without a readable parent.
+   */
+  parent?: { branchName: string; baseBranch?: string };
   /**
    * Effective environment variables (BB-99), resolved server-side along the
    * parent_id chain (child wins) as canonical `.env`-style `KEY=value` lines.
@@ -369,6 +375,14 @@ export interface SiteToolClient {
 export interface BbRemote {
   /** The site's tools, served to agent runs on the `bakers` MCP server; absent: none. */
   siteTools?: SiteToolClient;
+  /** The preview transport settings, and with `issue` a new token; absent: no previews. */
+  previewSession?(conductorId: string, issue: boolean): Promise<PreviewSession>;
+  /** The host the server assigns to a ticket's service on this conductor. */
+  previewHost?(
+    conductorId: string,
+    ticket: string,
+    key: string,
+  ): Promise<string>;
   /** POSTs heartbeat registration; returns the Drupal entity uuid. */
   registerConductor(reg: ConductorRegistration): Promise<string>;
   /**

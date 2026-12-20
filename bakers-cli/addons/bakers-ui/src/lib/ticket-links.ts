@@ -78,6 +78,7 @@ const KINDS = [
   'design',
   'ddev',
   'chat',
+  'entry',
 ] as const;
 export type LinkKind = (typeof KINDS)[number];
 
@@ -88,6 +89,8 @@ const has = (uri: string, ...parts: string[]): boolean =>
 export function linkKind(uri: string, stored?: unknown): LinkKind {
   if (stored !== 'doc' && KINDS.includes(stored as LinkKind))
     return stored as LinkKind;
+  // First: its query (`path=/checks`) must not match a later arm.
+  if (/\/ticket\/[^/?]+\/link\/[a-z]/.test(uri)) return 'entry';
   if (has(uri, '/-/merge_requests/', '/pull/')) return 'mr';
   // Report before CI: a report artifact URL also contains '/-/jobs/'.
   if (has(uri, '/artifacts/', 'playwright-report')) return 'report';
@@ -157,9 +160,9 @@ export function ticketLinkStrip(document: TicketDetailDocument): LinkGroup[] {
   });
 }
 
-/** Port of `TicketLinkGroups::testLinks`: the report and ddev links. */
+const TEST: readonly LinkKind[] = ['report', 'ddev', 'entry'];
+
+/** Port of `TicketLinkGroups::testLinks`: the report, ddev and entry links. */
 export function ticketTestLinks(document: TicketDetailDocument): KindedLink[] {
-  return kindedLinks(document).filter(
-    (row) => row.kind === 'report' || row.kind === 'ddev',
-  );
+  return kindedLinks(document).filter((row) => TEST.includes(row.kind));
 }

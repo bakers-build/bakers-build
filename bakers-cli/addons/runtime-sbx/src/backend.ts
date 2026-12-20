@@ -18,6 +18,7 @@ import {
   type ConductorLogger,
   DispatchBlocked,
   loadRunClone,
+  matchesHost,
   saveRunClone,
   shellQuote,
 } from '@bakers-build/core';
@@ -50,6 +51,41 @@ export interface SbxOptions {
   prompt?: string;
   /** Per sandbox variable name: the real value and the hosts the sbx proxy puts it in headers for. */
   secrets?: Record<string, { value: string; hosts: string[] }>;
+  /** Runtime slot key: `allow` joins allowHosts; a denied host outside `ignore` fails the run. */
+  network?: { allow?: string[]; ignore?: string[] };
+}
+
+/**
+ * Blocked hosts and their request counts in `sbx policy log --json`.
+ * unverified (sbx documents no fields): a `blocked` list, or entries whose
+ * decision/action/status says blocked or denied; host from host/domain/hostname,
+ * port dropped; count from count/requests, else 1.
+ */
+export function blockedCounts(json: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  const verdict = /block|den/i;
+  const visit = (node: unknown, blocked: boolean): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, blocked);
+      return;
+    }
+    if (!node || typeof node !== 'object') return;
+    const entry = node as Record<string, unknown>;
+    const said = String(entry.decision ?? entry.action ?? entry.status ?? '');
+    const host = entry.host ?? entry.domain ?? entry.hostname;
+    if (typeof host === 'string') {
+      if (said ? verdict.test(said) : blocked) {
+        const key = host.toLowerCase().replace(/:\d+$/, '');
+        const n = Number(entry.count ?? entry.requests ?? 1) || 1;
+        counts.set(key, (counts.get(key) ?? 0) + n);
+      }
+      return;
+    }
+    for (const [key, value] of Object.entries(entry))
+      visit(value, blocked || verdict.test(key));
+  };
+  visit(JSON.parse(json || 'null'), false);
+  return counts;
 }
 
 export interface SbxDeps {
@@ -203,6 +239,17 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   const secretHosts = [
     ...new Set(Object.values(options.secrets ?? {}).flatMap((s) => s.hosts)),
   ];
+  const networkAllow = options.network?.allow ?? [];
+  /** Per run: the sandbox's cumulative blocked counts at its start. */
+  const baselines = new Map<
+    string,
+    { name: string; counts: Map<string, number> }
+  >();
+  const policyLog = async (name: string) =>
+    blockedCounts(
+      (await sbx(['policy', 'log', name, '--type', 'network', '--json']))
+        .stdout,
+    );
   const allow = async (name: string, hosts: string[]) => {
     for (const host of hosts)
       await sbx(['policy', 'allow', 'network', '--sandbox', name, host]);
@@ -286,7 +333,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           `runtime-sbx: sandbox ${name} was created with kits ${JSON.stringify(known.kits ?? [])}, configured ${kits}; remove it with \`sbx rm ${name}\` to recreate it`,
         );
       // Secrets may be configured after the sandbox was made.
-      await allow(name, secretHosts);
+      await allow(name, [...new Set([...networkAllow, ...secretHosts])]);
       return known;
     }
     // A half-made sandbox (a failed policy step) starts over.
@@ -315,7 +362,11 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       ...mounts,
     ]);
     await allow(name, [
-      ...new Set([...(options.allowHosts ?? []), ...secretHosts]),
+      ...new Set([
+        ...(options.allowHosts ?? []),
+        ...networkAllow,
+        ...secretHosts,
+      ]),
     ]);
     const state = {
       name,
@@ -390,6 +441,15 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       const state = await ensureSandbox(name, launch, workload).catch((err) => {
         throw held(err);
       });
+      // A baseline that cannot be read leaves the run unwatched, never failed.
+      await policyLog(name).then(
+        (counts) => baselines.set(launch.run.uuid, { name, counts }),
+        (err: unknown) =>
+          deps.logger.warn(
+            { sandbox: name, err: String(err) },
+            'runtime-sbx: sbx policy log unreadable; blocked hosts of this run are not reported',
+          ),
+      );
       const created = state.workload ?? workload;
       if (created !== workload) {
         // sbx picks the workload only at create; removing the sandbox would lose its state.
@@ -548,7 +608,19 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         env,
       };
     },
+    async blockedHosts(run) {
+      const base = baselines.get(run.uuid);
+      if (!base) return [];
+      const ignore = options.network?.ignore ?? [];
+      return [...(await policyLog(base.name))]
+        .filter(
+          ([host, n]) =>
+            n > (base.counts.get(host) ?? 0) && !matchesHost(host, ignore),
+        )
+        .map(([host]) => host);
+    },
     async cleanup(run) {
+      baselines.delete(run.uuid);
       if (!/^[A-Za-z0-9-]+$/.test(run.uuid)) return;
       const server = serverOf(run.uuid);
       // A removed server stays loaded in a running gateway; the next run's tools would collide.

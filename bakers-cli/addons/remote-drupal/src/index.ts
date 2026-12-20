@@ -21,6 +21,7 @@ import type {
   FinalizableRun,
   FrozenTicket,
   InboxSnapshot,
+  PreviewSession,
   RemotePlugin,
   RunMetrics,
   RunWriteAttributes,
@@ -308,7 +309,7 @@ export class DrupalBbRemote implements BbRemote {
     // in the SAME request — a `bb_project` belongs to a `bb_group` (the
     // OG group), and a `bb_group` belongs to a `bb_workspace`.
     const doc = (await this.api.get(
-      `bb_ticket/bb_ticket/${uuid}?include=labels,environments,ticket_type,recipe,project_id.group_id.workspace_id,conductor_id.owner_user_id,reviewers`,
+      `bb_ticket/bb_ticket/${uuid}?include=labels,environments,ticket_type,recipe,project_id.group_id.workspace_id,conductor_id.owner_user_id,reviewers,parent_id`,
     )) as JsonApiTicketDoc;
     const attrs = doc.data?.attributes ?? {};
     const issueUrl =
@@ -392,6 +393,22 @@ export class DrupalBbRemote implements BbRemote {
     const conductorOwner = [ownerAttrs?.display_name, ownerAttrs?.name].find(
       (n): n is string => typeof n === 'string' && n !== '',
     );
+    // The parent's branch and base let the conductor create a parent branch the forge lacks.
+    const parentRef = ref(doc.data, 'parent_id');
+    const parentAttrs = parentRef
+      ? byId.get(`${parentRef.type}:${parentRef.id}`)?.attributes
+      : undefined;
+    const parent =
+      typeof parentAttrs?.branch_name === 'string' &&
+      parentAttrs.branch_name !== ''
+        ? {
+            branchName: parentAttrs.branch_name,
+            ...(typeof parentAttrs.base_branch === 'string' &&
+            parentAttrs.base_branch !== ''
+              ? { baseBranch: parentAttrs.base_branch }
+              : {}),
+          }
+        : undefined;
     return {
       uuid: doc.data?.id ?? uuid,
       ...(conductorOwner ? { conductorOwner } : {}),
@@ -407,6 +424,7 @@ export class DrupalBbRemote implements BbRemote {
       ...(typeof attrs.target_branch === 'string' && attrs.target_branch !== ''
         ? { targetBranch: attrs.target_branch }
         : {}),
+      ...(parent ? { parent } : {}),
       ...(typeof attrs.effective_env_vars === 'string' &&
       attrs.effective_env_vars !== ''
         ? { effectiveEnvVars: attrs.effective_env_vars }
@@ -503,6 +521,35 @@ export class DrupalBbRemote implements BbRemote {
     })) as {
       data?: { id?: unknown; attributes?: { status?: unknown } };
     };
+  }
+
+  async previewSession(
+    conductorId: string,
+    issue: boolean,
+  ): Promise<PreviewSession> {
+    const res = (await this.api.post('bakers/preview/session', {
+      data: { attributes: { conductor_id: conductorId, issue } },
+    })) as { data?: { attributes?: PreviewSession } };
+    const session = res.data?.attributes;
+    if (!session || !('zone' in session))
+      throw new Error('bakers/preview/session answered no session');
+    return session;
+  }
+
+  async previewHost(
+    conductorId: string,
+    ticket: string,
+    key: string,
+  ): Promise<string> {
+    const res = (await this.api.post('bakers/preview/host', {
+      data: { attributes: { conductor_id: conductorId, ticket, key } },
+    })) as { data?: { attributes?: { host?: unknown } } };
+    const host = res.data?.attributes?.host;
+    if (typeof host !== 'string' || host === '')
+      throw new Error(
+        `the bakers server assigned no preview host for ${ticket}/${key}`,
+      );
+    return host;
   }
 
   async registerConductor(reg: ConductorRegistration): Promise<string> {

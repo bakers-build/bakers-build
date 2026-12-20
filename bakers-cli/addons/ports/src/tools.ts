@@ -36,6 +36,7 @@ import {
   staleKeys,
   unclaimedLine,
 } from './index.js';
+import { stateHome } from './managed.js';
 import { type PlacedRun, placedClaimerDeps } from './placed.js';
 import { findLinkTarget } from './resolve-link.js';
 import { serviceRules } from './service-config.js';
@@ -352,16 +353,21 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         const outcomes = await shareAll(toShare, (claimed) =>
           upExposed(deps, claimed.rules[0]!, ctx, req, req.signal),
         );
+        // Tunnel credentials only on request: agents copy tool text into comments.
+        const records =
+          req.args.access === true ? await deps.readRecords(worktree) : [];
         // A shared service is a named Markdown link; a failure stays plain text.
-        for (const { service: claimed, result } of outcomes)
+        for (const { service: claimed, result } of outcomes) {
+          const access = records.find((r) => r.key === claimed.key)?.access;
           lines.push(
             result.ok && result.url
-              ? `- [${claimed.key}](${result.url})`
+              ? `- [${claimed.key}](${result.url})${access ? ` — user \`${access.user}\` · password \`${access.password}\`` : ''}`
               : `${claimed.key}: ${result.message}`,
           );
+        }
         if (outcomes.some(({ result }) => !result.ok))
           throw new Error(lines.join('\n'));
-        return { text: lines.join('\n') };
+        return { text: ['## Preview links', '', ...lines].join('\n') };
       }
       const selection = selectService(discovery, key);
       if (!selection.ok) throw new Error(selection.message);
@@ -504,12 +510,12 @@ export function portsDeps(options: unknown): PortsToolDeps {
         claimers: await loadClaimers(options, homeBbDir()),
       }),
     readRecords: (worktree) =>
-      readMachineTunnelRecords(worktree, homeBbDir(), nodeTunnelOpsDeps),
+      readMachineTunnelRecords(worktree, stateHome(), nodeTunnelOpsDeps),
     bringUp: (rule, ctx) => bringUpTunnel(rule, ctx, nodeTunnelOpsDeps),
     takeDown: (worktree, key, ctx) =>
       takeDownTunnel(worktree, key, ctx, nodeTunnelOpsDeps),
     reap: (ctx, isLive) => reapTunnels(ctx, isLive, nodeTunnelOpsDeps),
     branch: currentBranch,
-    home: () => homeBbDir(),
+    home: stateHome,
   };
 }

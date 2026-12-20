@@ -1,3 +1,4 @@
+import type { ConductorLogger } from '@bakers-build/core';
 import type { ExposePort, UnexposePort } from './expose.js';
 import type { ResolveLink } from './links.js';
 import type { Ticket } from './remote.js';
@@ -75,6 +76,42 @@ export interface ConductorStartContext {
   variant: string;
 }
 
+/** The preview transport settings the bakers server hands its runner. */
+export interface PreviewSession {
+  /** The preview zone; null: the server offers no previews. */
+  zone: string | null;
+  server_addr: string;
+  server_port: number;
+  /** frpc's `transport.protocol`: `wss` or `websocket`. */
+  protocol: string;
+  /** Present only when issued; it replaced the runner's earlier token. */
+  token?: string | null;
+}
+
+/** The runner's preview calls on its bakers server, as this conductor. */
+export interface PreviewAccess {
+  session(issue: boolean): Promise<PreviewSession>;
+  /** The server-assigned public host of a ticket's service. */
+  host(ticket: string, key: string): Promise<string>;
+}
+
+/** What `runner_started` and `runner_check` listeners get. */
+export interface RunnerContext {
+  /** The conductor's registration id. */
+  conductorId: string;
+  /** `~/.bakers`. */
+  home: string;
+  /** Absent when the server slot offers no previews. */
+  preview?: PreviewAccess;
+  logger: Pick<ConductorLogger, 'info' | 'warn' | 'error'>;
+}
+
+/** One `runner check` row; `ok: false` fails the check. */
+export interface RunnerCheckRow {
+  text: string;
+  ok: boolean;
+}
+
 /**
  * One addon contribution to the conductor `hooks` accumulator (BB-599): an
  * object with an optional function per lifecycle slot. Listeners run in
@@ -91,6 +128,12 @@ export type HookListener = { [K in HookName]?: HookListenerFn } & {
   expose_port?: ExposePort;
   /** Ends what `expose_port` started, once the service's tunnel is down. */
   unexpose_port?: UnexposePort;
+  /** Starts what lives as long as the serving runner; `stop` runs on its way out. A failure is logged, never fatal. */
+  runner_started?: (
+    ctx: RunnerContext,
+  ) => Promise<{ stop(): Promise<void> } | undefined>;
+  /** Rows for `bakers runner check`. */
+  runner_check?: (ctx: RunnerContext) => Promise<readonly RunnerCheckRow[]>;
   /** Names the listener in conductor logs. */
   id?: string;
 };

@@ -40,7 +40,7 @@ final class GateEntry implements LinkAnswerGateInterface {
   public function url(string $url, BbTicketInterface $ticket, string $key, BbInboxMessageInterface $message): string {
     $parts = parse_url($url);
     $host = strtolower((string) ($parts['host'] ?? ''));
-    if (!$this->settings->isPreviewHost($host) || $host !== $this->assignedHost($ticket, $key)) {
+    if (!$this->settings->isPreviewHost($host) || !$this->isAssignedToTicket($host, $ticket)) {
       return $url;
     }
     $this->hosts->setEntry($host, (string) $ticket->uuid(), $key, $message->payload());
@@ -56,20 +56,22 @@ final class GateEntry implements LinkAnswerGateInterface {
   }
 
   /**
-   * The host the server assigned to this ticket's link, if any.
+   * Whether the server assigned this host to the ticket, for any of its links.
    *
-   * A runner answers with any URL; only its own assigned host gets a token.
+   * A runner answers with any URL; only a host bound to this ticket and its
+   * conductor gets a token, whatever link or service it was assigned for.
    */
-  private function assignedHost(BbTicketInterface $ticket, string $key): ?string {
+  private function isAssignedToTicket(string $host, BbTicketInterface $ticket): bool {
     $conductor = $ticket->getConductor();
     if ($conductor === NULL) {
-      return NULL;
+      return FALSE;
     }
+    $label = substr($host, 0, -strlen('.' . $this->settings->domain()));
     try {
-      return $this->names->assigned($conductor, $ticket, $key) . '.' . $this->settings->domain();
+      return $this->names->ticketForLabel($conductor, $label)?->id() === $ticket->id();
     }
     catch (\LengthException) {
-      return NULL;
+      return FALSE;
     }
   }
 

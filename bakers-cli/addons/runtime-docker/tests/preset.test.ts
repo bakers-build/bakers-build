@@ -28,10 +28,9 @@ describe('runtime-docker preset', () => {
       readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
     );
     expect(Object.keys(schema.properties).sort()).toEqual([
-      'allow',
       'docker',
+      'egress',
       'mounts',
-      'network',
     ]);
     // `image` and `shared` are the runtime slot's keys (`runtime` block).
     expect(schema.$ref).toBe(
@@ -43,6 +42,7 @@ describe('runtime-docker preset', () => {
     );
     expect(Object.keys(slot.properties).sort()).toEqual([
       'image',
+      'network',
       'prompt',
       'shared',
     ]);
