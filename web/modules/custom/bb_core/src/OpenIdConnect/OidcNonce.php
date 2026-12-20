@@ -6,6 +6,7 @@ namespace Drupal\bb_core\OpenIdConnect;
 
 use Drupal\Core\KeyValueStore\KeyValueExpirableFactoryInterface;
 use Drupal\Core\KeyValueStore\KeyValueStoreExpirableInterface;
+use Drupal\Core\Session\AccountInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -29,6 +30,7 @@ final class OidcNonce implements EventSubscriberInterface {
 
   public function __construct(
     private readonly KeyValueExpirableFactoryInterface $keyValue,
+    private readonly AccountInterface $currentUser,
   ) {}
 
   /**
@@ -40,17 +42,21 @@ final class OidcNonce implements EventSubscriberInterface {
   }
 
   /**
-   * Remembers the nonce of an authorize request.
+   * Remembers the nonce of a signed-in person's authorize request.
+   *
+   * Anonymous requests are only redirected to the login, which comes back
+   * with the same query; skipping them keeps the store closed to strangers.
    */
   public function onRequest(RequestEvent $event): void {
     $request = $event->getRequest();
-    if ($request->attributes->get('_route') !== 'oauth2_token.authorize') {
+    if ($request->attributes->get('_route') !== 'oauth2_token.authorize'
+      || $this->currentUser->isAnonymous()) {
       return;
     }
     $nonce = $request->query->get('nonce');
     $challenge = $request->query->get('code_challenge');
     if (!is_string($nonce) || $nonce === '' || strlen($nonce) > 255
-      || !is_string($challenge) || $challenge === ''
+      || !is_string($challenge) || !preg_match('/^[A-Za-z0-9_-]{43}$/', $challenge)
       || $request->query->get('code_challenge_method') !== 'S256') {
       return;
     }

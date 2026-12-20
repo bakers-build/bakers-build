@@ -162,6 +162,26 @@ final class VpnConsumerTest extends KernelTestBase {
   }
 
   /**
+   * Only a signed-in person's valid S256 authorize request keeps a nonce.
+   *
+   * Anonymous requests cannot fill the store.
+   */
+  public function testNonceIsKeptOnlyForSignedInValidChallenges(): void {
+    VpnConsumer::ensure(self::DOMAIN, self::SECRET);
+    $store = $this->container->get('keyvalue.expirable')->get('bb_core.oidc_nonce');
+
+    $this->authorize([]);
+    self::assertSame([], $store->getAll(), 'anonymous');
+
+    $this->setCurrentUser($this->createUser(['grant simple_oauth codes']));
+    $this->authorize(['code_challenge' => str_repeat('x', 200)]);
+    self::assertSame([], $store->getAll(), 'malformed challenge');
+
+    $this->authorize([]);
+    self::assertCount(1, $store->getAll());
+  }
+
+  /**
    * Headscale finds the issuer through the OIDC discovery document.
    */
   public function testDiscoveryServesOpenidConfiguration(): void {
