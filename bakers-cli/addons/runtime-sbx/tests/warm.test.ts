@@ -1,5 +1,4 @@
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -9,7 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { SbxDeps } from '../src/backend.js';
 import {
   archiveOf,
@@ -24,6 +23,26 @@ import {
   warmUp,
   writeWarm,
 } from '../src/warm.js';
+
+/** A path whose removal fails, as files the guest wrote as another user do; root included. */
+const fault = vi.hoisted(() => ({ path: undefined as string | undefined }));
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...fs,
+    rmSync: (
+      path: Parameters<typeof fs.rmSync>[0],
+      options?: Parameters<typeof fs.rmSync>[1],
+    ) => {
+      if (fault.path && String(path) === fault.path)
+        throw Object.assign(
+          new Error(`EACCES: permission denied, rmdir '${path}'`),
+          { code: 'EACCES' },
+        );
+      fs.rmSync(path, options);
+    },
+  };
+});
 
 let root: string;
 beforeEach(() => {
@@ -268,20 +287,15 @@ it('does nothing while another process holds the warm-up lock', async () => {
 });
 
 it('reports a failed warm-up, never rejects, when its clone cannot be removed', async () => {
-  let locked = '';
-  const { result, cachePath } = await warmUpWith(undefined, (src) => {
-    // Files the guest wrote as another user: the host cannot delete them.
-    locked = join(src, 'web');
-    mkdirSync(locked);
-    writeFileSync(join(locked, 'f'), '');
-    chmodSync(locked, 0o500);
-  });
   try {
+    const { result, cachePath } = await warmUpWith(undefined, (src) => {
+      fault.path = src;
+    });
     expect(result).toBe('failed');
     expect(existsSync(`${warmDir(cachePath, 'bakers-1234abcd')}.lock`)).toBe(
       false,
     );
   } finally {
-    chmodSync(locked, 0o700);
+    fault.path = undefined;
   }
 });
