@@ -237,6 +237,47 @@ describe('TicketContent', () => {
     expect(blank.frame).not.toContain('You have not sent a message');
   });
 
+  it('paints the whole addon answer: headline, entries and access', async () => {
+    const painted = await paint(
+      () =>
+        content({
+          model: ticketContentModel(document(), labels, NOW),
+          expandedKeys: new Set<string>(),
+          select: noop,
+          toggle: noop,
+          addonsPreview: {
+            conductor: { status: 'online' },
+            addons: [
+              {
+                id: 'a1',
+                name: 'ports',
+                version: '0.1.0',
+                contract: 2,
+                label: 'Test services',
+                messages: [],
+                latest: {
+                  action: 'ports.tunnel',
+                  label: 'Share services',
+                  status: 'done',
+                  result: {
+                    markdown:
+                      '## Preview links\n\n- [web](https://bb-7-web.example.test) — user `qa` · password `s3cret`\n- [mail](https://bb-7-mail.example.test)',
+                  },
+                  changed: 0,
+                },
+                slots: [{ slot: 'TICKET_OVERVIEW_SIDEBAR', weight: 0 }],
+              },
+            ],
+          },
+        }),
+      80,
+      80,
+    );
+    expect(painted.frame).toContain('Preview links');
+    expect(painted.frame).toMatch(/web.*user qa · password s3cret/);
+    expect(painted.frame).toContain('mail');
+  });
+
   it('paints every Details group and property without collapsing', async () => {
     const painted = await paintPage(document(), undefined, 80, 80);
     for (const group of ['Details', 'Reviews', 'Properties', 'Code', 'Status'])
