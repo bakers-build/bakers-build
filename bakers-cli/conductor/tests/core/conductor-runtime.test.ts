@@ -1467,3 +1467,61 @@ describe('runtime slot — ticket teardown', () => {
     expect(r.remote.calls.markCleanedUp).toEqual([]);
   });
 });
+
+describe('runtime slot — blocked network hosts', () => {
+  const message =
+    'Network access to `getcomposer.org` blocked. Add it to `.bakers/project.config.js` under `runtime.network.allow` (or `runtime.network.ignore` if it is not needed), commit, and restart the runner.';
+
+  it('fails the run once with the host and the fix, after stopping and cleaning it up', async () => {
+    const rec = { wraps: [], cleanups: [] };
+    const asked: string[] = [];
+    const ctx = setup((order) =>
+      recordingRuntime(order, rec, {
+        blockedHosts: async (run) => {
+          asked.push(run.uuid);
+          return ['getcomposer.org'];
+        },
+      }),
+    );
+    await ctx.run(async () => {
+      await ctx.conductor.tick();
+      await ctx.conductor.tick();
+    });
+    expect(ctx.remote.calls.markFailed).toEqual([
+      { runUuid: 'r-uuid', errorLog: message },
+    ]);
+    expect(asked).toEqual(['r-uuid']);
+    expect(rec.cleanups.map((r) => r.uuid)).toContain('r-uuid');
+    expect(ctx.logs.some((l) => l.msg === message)).toBe(true);
+  });
+
+  it('keeps the run when none is blocked and only warns when the poll fails', async () => {
+    let calls = 0;
+    const ctx = setup((order) =>
+      recordingRuntime(
+        order,
+        { wraps: [], cleanups: [] },
+        {
+          blockedHosts: async () => {
+            calls += 1;
+            if (calls === 1) return [];
+            throw new Error('sbx gone');
+          },
+        },
+      ),
+    );
+    await ctx.run(async () => {
+      await ctx.conductor.tick();
+      await ctx.conductor.tick();
+    });
+    expect(calls).toBe(2);
+    expect(ctx.remote.calls.markFailed).toEqual([]);
+    expect(
+      ctx.logs.some(
+        (l) =>
+          l.msg === 'blocked-host check failed' &&
+          String(l.obj.err).includes('sbx gone'),
+      ),
+    ).toBe(true);
+  });
+});

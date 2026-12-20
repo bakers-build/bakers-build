@@ -564,7 +564,7 @@ describe('DrupalBbRemote', () => {
     // labels + environments for agent selection (BB-144), and BB-495's
     // project_id.group_id.workspace_id chain for the dispatch env.
     expect(get).toHaveBeenCalledWith(
-      'bb_ticket/bb_ticket/tic-1?include=labels,environments,ticket_type,recipe,project_id.group_id.workspace_id,conductor_id.owner_user_id,reviewers',
+      'bb_ticket/bb_ticket/tic-1?include=labels,environments,ticket_type,recipe,project_id.group_id.workspace_id,conductor_id.owner_user_id,reviewers,parent_id',
     );
     expect(ticket).toEqual({
       uuid: 'tic-1',
@@ -639,6 +639,45 @@ describe('DrupalBbRemote', () => {
       'tic-8',
     );
     expect(ticket).toMatchObject({ type: 'feature', recipe: 'matt' });
+  });
+
+  it("getTicket sideloads the parent's branch and base, and omits a parent it cannot read", async () => {
+    const get = vi.fn(async () => ({
+      data: {
+        id: 'tic-11',
+        attributes: { identifier: 'GL-11', title: 'Child', state: 'working' },
+        relationships: {
+          parent_id: { data: { type: 'bb_ticket--bb_ticket', id: 'tic-p' } },
+        },
+      },
+      included: [
+        {
+          type: 'bb_ticket--bb_ticket',
+          id: 'tic-p',
+          attributes: { branch_name: 'feat/p', base_branch: 'next' },
+        },
+      ],
+    }));
+    const remote = new DrupalBbRemote(fakeClient({ get }));
+    expect((await remote.getTicket('tic-11')).parent).toEqual({
+      branchName: 'feat/p',
+      baseBranch: 'next',
+    });
+    expect(String((get.mock.calls[0] as unknown[])[0])).toMatch(
+      /include=[^&]*\bparent_id\b/,
+    );
+
+    get.mockResolvedValueOnce({
+      data: {
+        id: 'tic-11',
+        attributes: { identifier: 'GL-11', title: 'Child', state: 'working' },
+        relationships: {
+          parent_id: { data: { type: 'bb_ticket--bb_ticket', id: 'tic-p' } },
+        },
+      },
+      included: [],
+    });
+    expect(await remote.getTicket('tic-11')).not.toHaveProperty('parent');
   });
 
   it('getTicket sideloads the conductor owner through conductor_id.owner_user_id', async () => {

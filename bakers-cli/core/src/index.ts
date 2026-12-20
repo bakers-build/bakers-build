@@ -279,6 +279,7 @@ export {
   scopeAddons,
 } from './plugins/scoped-addons.js';
 export {
+  matchesHost,
   type SlotOptions,
   type SlotOptionsInput,
   type SlotSource,

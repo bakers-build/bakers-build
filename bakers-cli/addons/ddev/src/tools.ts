@@ -68,6 +68,17 @@ export function ddevTools(): Record<string, Handler> {
     }
     return raw;
   };
+  /**
+   * A failed image build step (log-stderr.sh) makes DDEV rebuild without cache
+   * on every start, silently; surface it as the start's error instead.
+   */
+  const guarded = async (req: Request, started: { text: string }) => {
+    const check = 'exec log-stderr.sh --show';
+    const { output } = await ddev(req, check);
+    if (output.trim())
+      throw new Error(`${started.text}\nddev ${check}:\n${tail(output)}`);
+    return started;
+  };
   return {
     ddev_status: async (req) => {
       const raw = await ownProject(req);
@@ -86,12 +97,20 @@ export function ddevTools(): Record<string, Handler> {
     },
     ddev_start: async (req) => {
       await ownProject(req);
-      return { text: (await ddev(req, 'start', START_TIMEOUT_MS)).text };
+      return {
+        text: (await guarded(req, await ddev(req, 'start', START_TIMEOUT_MS)))
+          .text,
+      };
     },
     // Offered only where the environment runs inside the run, which owns its only DDEV project.
-    ddev: async (req) => ({
-      text: (await ddev(req, '"$@"', RUN_TIMEOUT_MS, req.args.args as string[]))
-        .text,
-    }),
+    ddev: async (req) => {
+      const argv = req.args.args as string[];
+      const done = await ddev(req, '"$@"', RUN_TIMEOUT_MS, argv);
+      return {
+        text: ['start', 'restart'].includes(argv[0] ?? '')
+          ? (await guarded(req, done)).text
+          : done.text,
+      };
+    },
   };
 }

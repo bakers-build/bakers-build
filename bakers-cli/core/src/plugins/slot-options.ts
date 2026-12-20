@@ -2,7 +2,8 @@
 // of that slot that reads them (its options schema declares the key). Per
 // addon instance, weakest first: machine slot keys → the instance's own `with`
 // → the project's slot keys the machine lists in that slot's `allow`. Plain
-// objects merge per key; lists and scalars replace.
+// objects merge per key; lists and scalars replace, except the `network`
+// key's lists, which union so a project adds hosts but never removes any.
 
 export type SlotValues = Record<string, unknown>;
 export type SlotSource = 'machine' | 'entry' | 'project';
@@ -47,6 +48,18 @@ const merge = (lower: unknown, higher: unknown): unknown =>
       )
     : higher;
 
+const mergeKey = (key: string, lower: unknown, higher: unknown): unknown =>
+  key === 'network' && isPlain(lower) && isPlain(higher)
+    ? Object.fromEntries(
+        Object.entries(merge(lower, higher) as SlotValues).map(([k, v]) => [
+          k,
+          Array.isArray(lower[k]) && Array.isArray(v)
+            ? [...new Set([...lower[k], ...v])]
+            : v,
+        ]),
+      )
+    : merge(lower, higher);
+
 export function slotOptions(input: SlotOptionsInput): SlotOptions {
   const allow = new Set(input.allow ?? []);
   const reads = new Set(input.keys);
@@ -55,7 +68,7 @@ export function slotOptions(input: SlotOptionsInput): SlotOptions {
   for (const [key, given] of Object.entries(input.machine ?? {}))
     if (reads.has(key) && given !== undefined) {
       const own = value[key];
-      value[key] = own === undefined ? given : merge(given, own);
+      value[key] = own === undefined ? given : mergeKey(key, given, own);
       sources[key] = own === undefined ? 'machine' : 'entry';
     }
   const rejected: SlotOptions['rejected'] = [];
@@ -63,7 +76,7 @@ export function slotOptions(input: SlotOptionsInput): SlotOptions {
     if (given === undefined) continue;
     if (!allow.has(key)) rejected.push({ key, value: given });
     else if (reads.has(key)) {
-      value[key] = merge(value[key], given);
+      value[key] = mergeKey(key, value[key], given);
       sources[key] = 'project';
     }
   }
@@ -73,3 +86,12 @@ export function slotOptions(input: SlotOptionsInput): SlotOptions {
     rejected,
   };
 }
+
+/** A `network.allow`/`network.ignore` match: exact host or `*.suffix`, case-insensitive. */
+export const matchesHost = (host: string, patterns: readonly string[]) => {
+  const h = host.toLowerCase();
+  return patterns.some((p) => {
+    const q = p.toLowerCase();
+    return q.startsWith('*.') ? h.endsWith(q.slice(1)) : h === q;
+  });
+};
