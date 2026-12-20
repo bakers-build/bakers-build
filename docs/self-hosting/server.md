@@ -240,10 +240,11 @@ configs:
         override_local_dns: false
       unix_socket: /var/lib/headscale/headscale.sock
       unix_socket_permission: "0770"
-      # The secret comes from HEADSCALE_OIDC_CLIENT_SECRET, never from this file.
+      # The secret comes from HEADSCALE_OIDC_CLIENT_SECRET, never from this file. The issuer
+      # keeps its trailing slash: bakers announces it so, and Headscale compares verbatim.
       oidc:
         only_start_if_oidc_is_available: true
-        issuer: https://${DOMAIN}
+        issuer: https://${DOMAIN}/
         client_id: headscale
         scope: [openid, profile, email]
         pkce:

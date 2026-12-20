@@ -484,7 +484,7 @@ def check_vpn(c, where, router, resolver):
     for line in ("server_url: https://vpn.example.test", "listen_addr: 0.0.0.0:8080",
                  "metrics_listen_addr: 127.0.0.1:9090", "grpc_listen_addr: 127.0.0.1:50443",
                  "mode: database", "magic_dns: true", "base_domain: bakers.internal",
-                 "stun_listen_addr: 0.0.0.0:3478", "method: S256", "issuer: https://" + where_domain[where],
+                 "stun_listen_addr: 0.0.0.0:3478", "method: S256", "issuer: https://" + where_domain[where] + "/\n",
                  "client_id: headscale", "only_start_if_oidc_is_available: true", "urls: []"):
         assert line in conf, f"{where}: headscale config misses {line}"
     assert "dummy-oidc-secret" not in conf and "client_secret" not in conf, f"{where}: the OIDC secret is in the config file"
@@ -612,6 +612,10 @@ if [ -n "$nginx_image" ] && command -v docker >/dev/null \
     [ "$code" = 404 ] || fail "$path answered ${code:-nothing}, want 404"
   done
   pass "the web installer answers 404 in the baked nginx config"
+  # OIDC clients (Headscale) read the discovery document from Drupal, not a static file.
+  code="$(status_of /.well-known/openid-configuration)"
+  [ "$code" = 502 ] || fail "/.well-known/openid-configuration answered ${code:-nothing}, want 502 (handed to PHP)"
+  pass "the OIDC discovery document reaches Drupal"
 else
   echo "SKIP: nginx request check (no docker/image)"
 fi

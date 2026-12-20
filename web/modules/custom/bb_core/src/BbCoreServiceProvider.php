@@ -16,6 +16,8 @@ use Symfony\Component\DependencyInjection\Reference;
 /**
  * Swaps in the authentication subscriber, JSON:API and UI Patterns services.
  *
+ * Also restores the OpenID Connect user claims a contrib module narrows.
+ *
  * A class swap rather than a decorator, because the method that has to change
  * — ResourceTypeRepository::createResourceType() — is protected and a decorator
  * cannot reach it. Drupal discovers this class by name: it must stay
@@ -36,6 +38,16 @@ final class BbCoreServiceProvider extends ServiceProviderBase {
     if ($container->has('ui_patterns.sample_entity_generator')) {
       $container->findDefinition('ui_patterns.sample_entity_generator')
         ->setClass(PreviewSampleEntityGenerator::class);
+    }
+    // simple_oauth_server_metadata redefines this list with registered JWT
+    // claims only, which drops email and name from the ID token and userinfo;
+    // OIDC clients such as Headscale identify the person by those.
+    if ($container->hasParameter('simple_oauth.openid.claims')) {
+      $container->setParameter('simple_oauth.openid.claims', array_values(array_unique([
+        ...(array) $container->getParameter('simple_oauth.openid.claims'),
+        'sub', 'name', 'preferred_username', 'email', 'email_verified',
+        'locale', 'profile', 'updated_at', 'zoneinfo',
+      ])));
     }
     if (!$container->hasDefinition('jsonapi.resource_type.repository')) {
       // The jsonapi module is optional; nothing to do when it is absent.
