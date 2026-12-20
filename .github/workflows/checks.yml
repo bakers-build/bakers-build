@@ -217,6 +217,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Existing validation gates
         shell: sh
         run: |-
@@ -291,6 +294,10 @@ jobs:
           docker pull node:24-bookworm-slim
       - name: Run the deterministic agent lifecycle in real isolation
         working-directory: bakers-cli
+        env:
+          # A dind Docker resolves bind mounts on its own disk; it shares the work dir, not /tmp.
+          # Step level: GitHub rejects the runner context in a job's env.
+          TMPDIR: ${{ runner.temp }}
         run: |
           corepack enable pnpm
           pnpm install --frozen-lockfile

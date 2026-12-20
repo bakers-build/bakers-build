@@ -109,8 +109,9 @@ Given("the ticket's runner has a preview token", async ({ page }) => {
   expect(preview(page).token).toMatch(/^[A-Za-z0-9_-]{43}$/);
 });
 
-Given('the runner shares the preview of its login link', async ({ page }) => {
-  const host = (preview(page).host = assignedHost(page, 'login'));
+// The ports add-on names the tunnel after the service, not after the link that answers on it.
+Given('the runner shares its web service as the preview', async ({ page }) => {
+  const host = (preview(page).host = assignedHost(page, 'web'));
   const port = await echoApp(page);
   const log = await frpc(page, preview(page).token, [{ name: 'web', type: 'http', subdomain: host.split('.')[0] }], port);
   expect(log).toContain('[web] start proxy success');
@@ -267,14 +268,14 @@ Then('the runner check fails with {string}', async ({ page }, reason: string) =>
   await checkRow(page, { ok: false, text: expect.stringMatching(new RegExp(`^tunnel: cannot log in:.*${reason}`)) });
 });
 
-When('the managed tunnel shares the service of its login link', async ({ page }) => {
+When('the managed tunnel shares its web service', async ({ page }) => {
   const { transport } = managed(page);
-  const host = await transport.hostname('ignored', 'login');
-  expect(host).toBe(assignedHost(page, 'login'));
+  const host = await transport.hostname('ignored', 'web');
+  expect(host).toBe(assignedHost(page, 'web'));
   preview(page).host = host;
   const port = await echoApp(page);
   const { records } = await transport.reconcile([{
-    worktree: '/managed', ticket: 'managed', key: 'login', hostname: host,
+    worktree: '/managed', ticket: 'managed', key: 'web', hostname: host,
     service: `http://127.0.0.1:${port}`, desired: 'present', applied: 'pending',
   }], { checkpoint: async () => {} });
   expect(records[0]).toMatchObject({ applied: 'applied' });
