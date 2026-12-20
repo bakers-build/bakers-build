@@ -84,18 +84,27 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
         ->addCacheableDependency($entity);
     }
 
-    // Team seats and ranks decide the bot-machine grant.
-    $owner_id = $entity->get('owner_user_id')->target_id;
-    $tags = $owner_id === NULL ? ['og_membership_list'] : ['og_membership_list', 'user:' . $owner_id];
-    if ($operation === 'view' && $entity instanceof BbMachineInterface
-      && $this->visibility->canView($entity, $account)) {
-      return AccessResult::allowed()
-        ->cachePerUser()
-        ->addCacheTags($tags)
-        ->addCacheableDependency($entity);
-    }
+    return $this->teamAccess($entity, $operation, $account);
+  }
 
-    return AccessResult::forbidden()
+  /**
+   * View by the developers of a bot owner's teams; forbidden otherwise.
+   *
+   * Team seats and ranks decide it, so both results carry the membership
+   * list tag and the owner, whose bot marker the rule reads.
+   */
+  private function teamAccess(EntityInterface $entity, string $operation, AccountInterface $account): AccessResultInterface {
+    $tags = ['og_membership_list'];
+    $allowed = FALSE;
+    if ($entity instanceof BbMachineInterface) {
+      $owner_id = $entity->get('owner_user_id')->target_id;
+      if ($owner_id !== NULL) {
+        $tags[] = 'user:' . $owner_id;
+      }
+      $allowed = $operation === 'view' && $this->visibility->canView($entity, $account);
+    }
+    $result = $allowed ? AccessResult::allowed() : AccessResult::forbidden();
+    return $result
       ->cachePerUser()
       ->addCacheTags($tags)
       ->addCacheableDependency($entity);

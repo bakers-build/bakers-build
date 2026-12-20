@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Access;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\og\OgMembershipInterface;
@@ -143,7 +144,7 @@ final class MachineVisibility implements MachineVisibilityInterface {
       return FALSE;
     }
     $team = $this->entityTypeManager->getStorage('bb_team')->load($seat->getGroupId());
-    $workspace = $team?->get('workspace_id')->target_id;
+    $workspace = $team instanceof FieldableEntityInterface ? $team->get('workspace_id')->target_id : NULL;
     if ($workspace === NULL) {
       return FALSE;
     }

@@ -95,16 +95,24 @@ final class BbMachineQueryAccessHandler extends QueryAccessHandler {
     // compares it with ===; a cast makes that comparison fail.
     $conditions->addCondition($owner_key, $account->id());
     if ($operation === 'view') {
-      $conditions->addCacheTags(['og_membership_list']);
-      $ids = $this->visibility->machineIds($account);
-      if ($ids !== []) {
-        $id_key = $this->entityType->getKey('id');
-        assert(is_string($id_key) && $id_key !== '');
-        $conditions->addCondition($id_key, $ids, 'IN');
-      }
+      $this->addTeamMachines($conditions, $account);
     }
 
     return $conditions;
+  }
+
+  /**
+   * Adds the machines of bots in the account's developer teams.
+   */
+  private function addTeamMachines(ConditionGroup $conditions, AccountInterface $account): void {
+    $conditions->addCacheTags(['og_membership_list']);
+    $ids = $this->visibility->machineIds($account);
+    if ($ids === []) {
+      return;
+    }
+    $id_key = $this->entityType->getKey('id');
+    assert(is_string($id_key) && $id_key !== '');
+    $conditions->addCondition($id_key, $ids, 'IN');
   }
 
 }

@@ -73,7 +73,7 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_machine', 'consumer',
+      'bb_project', 'bb_machine', 'consumer', 'oauth2_token',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -81,8 +81,8 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
     $this->installOgScopeFixture();
     // The team Reporter role ships with bb_api_key.
     $this->installConfig(['bb_api_key']);
-    // Uid 1 would bypass every check.
-    $this->human('root');
+    // Uid 1 bypasses every check, so it stays out of the fixture accounts.
+    User::create(['name' => 'root', 'status' => 1])->save();
 
     $this->workspace = $this->create('bb_workspace', ['name' => 'Acme', 'slug' => 'acme']);
     $this->team = $this->create('bb_team', ['name' => 'Core', 'workspace_id' => $this->workspace->id()]);
@@ -132,7 +132,7 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
   }
 
   /**
-   * T2, T3, T5: the viewers of the bot's machine are the bot and its developers.
+   * T2, T3, T5: the bot's machine is seen by the bot and its developers.
    */
   public function testViewersAreTheBotAndItsDevelopers(): void {
     self::assertSame($this->ids(['bot', 'dev', 'lead', 'leadreporter']), $this->visibility()->viewerIds($this->botMachine));
@@ -278,7 +278,11 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
    * Creates a machine owned by an account.
    */
   private function machine(string $name, UserInterface $owner): BbMachineInterface {
-    $machine = $this->create('bb_machine', ['name' => $name, 'host_key' => 'host-' . $name, 'owner_user_id' => $owner->id()]);
+    $machine = $this->create('bb_machine', [
+      'name' => $name,
+      'host_key' => 'host-' . $name,
+      'owner_user_id' => $owner->id(),
+    ]);
     self::assertInstanceOf(BbMachineInterface::class, $machine);
     return $machine;
   }
