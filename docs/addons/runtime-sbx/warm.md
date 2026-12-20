@@ -17,8 +17,8 @@ with: { warm: { profile: 'recipe-test', maxAgeDays: 7 } }
 - **Rebuild:** a missing template, or one older than `warm.maxAgeDays` (default 7), is rebuilt in
   the background; that ticket starts cold, or from the old template. Refresh on demand with
   `sbx template rm bakers-warm/<name>`. A failed warm-up warns and is retried after an hour.
-- **Never fails a run:** a failed warm create falls back to the cold create; a failed image load
-  only warns.
+- **Never fails a run:** a failed warm create falls back to the cold create, and new sandboxes
+  start cold for an hour while the template is rebuilt; a failed image load only warns.
 - **Holds no secrets:** credentials, agent homes, ticket workspaces and the archive are mounts or
   host files, which a template excludes; the warm-up gets secret placeholders only.
 - **Disk:** the archive (`~/.cache/bakers/runtime-sbx/warm-<name>/images.tar`) is about the size of
