@@ -22,7 +22,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * `view bb_machine` is still an OG listing permission (the Views page).
  * Layer A unions that grant into `hasPermission()`, so the stock entity
  * handler would treat every ranked human as able to view every machine.
- * Owner view/update, and site-wide `view bb_machine` for agent identities,
+ * Owner view/update, view by the developers of a bot owner's teams
+ * (MachineVisibility), and site-wide `view bb_machine` for agent identities,
  * are the product rules; OG-unioned view/update-any must not become them.
  */
 final class BbMachineAccessControlHandler extends EntityAccessControlHandler implements EntityHandlerInterface {
@@ -34,10 +35,13 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
    *   The entity type definition.
    * @param \Drupal\bb_core\Access\BbRankCapabilityInterface $capability
    *   Distinguishes a Drupal-role / OAuth grant from an OG-unioned one.
+   * @param \Drupal\bb_core\Access\MachineVisibilityInterface $visibility
+   *   Per-machine viewers: owner, and a bot owner's team developers.
    */
   public function __construct(
     EntityTypeInterface $entity_type,
     protected readonly BbRankCapabilityInterface $capability,
+    protected readonly MachineVisibilityInterface $visibility,
   ) {
     parent::__construct($entity_type);
   }
@@ -49,6 +53,7 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
     return new static(
       $entity_type,
       $container->get('bb_core.rank_capability'),
+      $container->get('bb_core.machine_visibility'),
     );
   }
 
@@ -79,8 +84,20 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
         ->addCacheableDependency($entity);
     }
 
+    // Team seats and ranks decide the bot-machine grant.
+    $owner_id = $entity->get('owner_user_id')->target_id;
+    $tags = $owner_id === NULL ? ['og_membership_list'] : ['og_membership_list', 'user:' . $owner_id];
+    if ($operation === 'view' && $entity instanceof BbMachineInterface
+      && $this->visibility->canView($entity, $account)) {
+      return AccessResult::allowed()
+        ->cachePerUser()
+        ->addCacheTags($tags)
+        ->addCacheableDependency($entity);
+    }
+
     return AccessResult::forbidden()
       ->cachePerUser()
+      ->addCacheTags($tags)
       ->addCacheableDependency($entity);
   }
 

@@ -305,6 +305,11 @@ services:
     arguments: ['@?og.membership_manager', '@?og.access', '@entity_type.manager', '@logger.channel.bb_core', '@bb_core.membership_resolution_guard', '@?simple_oauth.oauth2_scope.provider', '%security.enable_super_user%']
   Drupal\bb_core\Access\BbRankCapabilityInterface:
     alias: bb_core.rank_capability
+  bb_core.machine_visibility:
+    class: Drupal\bb_core\Access\MachineVisibility
+    arguments: ['@entity_type.manager']
+  Drupal\bb_core\Access\MachineVisibilityInterface:
+    alias: bb_core.machine_visibility
   # Rank permissions join the account's effective permission set through
   # core's Access Policy API.
   bb_core.rank_access_policy:

@@ -9,6 +9,7 @@ use Drupal\Core\Entity\EntityLastInstalledSchemaRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
+use Drupal\bb_core\Access\MachineVisibilityInterface;
 use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
@@ -47,6 +48,8 @@ final class WorkspaceMembershipHooks {
     #[Autowire(service: 'entity.last_installed_schema.repository')]
     private readonly EntityLastInstalledSchemaRepositoryInterface $installedSchema,
     private readonly Profiles $profiles,
+    #[Autowire(service: 'bb_core.machine_visibility')]
+    private readonly MachineVisibilityInterface $machineVisibility,
   ) {
   }
 
@@ -299,6 +302,9 @@ final class WorkspaceMembershipHooks {
     }
     $this->readScope->reset((int) $membership->getOwnerId());
     $this->rankCapability->reset((int) $membership->getOwnerId());
+    // A bot's seat moves every viewer of its machines, not only the bot.
+    $this->machineVisibility->reset();
+    $this->entityTypeManager->getAccessControlHandler('bb_machine')->resetCache();
   }
 
   /**
