@@ -47,13 +47,19 @@ it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets, sh
   const warm = schema.properties.warm;
   expect(warm).not.toHaveProperty('default');
   expect(warm.additionalProperties).toBe(false);
-  expect(Object.keys(warm.properties).sort()).toEqual(['maxAgeDays', 'profile']);
+  expect(Object.keys(warm.properties).sort()).toEqual([
+    'maxAgeDays',
+    'profile',
+  ]);
   expect(warm.properties.maxAgeDays).toMatchObject({
     type: 'integer',
     minimum: 1,
     default: 7,
   });
-  expect(warm.properties.profile).toMatchObject({ type: 'string', minLength: 1 });
+  expect(warm.properties.profile).toMatchObject({
+    type: 'string',
+    minLength: 1,
+  });
 });
 
 it('reports a host without Linux, KVM access, sbx or a usable daemon, with a fix', () => {

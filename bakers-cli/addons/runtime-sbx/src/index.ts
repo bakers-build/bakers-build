@@ -200,7 +200,9 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
         cachePath: cachePath(),
         project: config.project,
         provisionUp: config.hooks?.provision_up,
-        projectRoot: options.warm ? projectRootOf(config.config_path) : undefined,
+        projectRoot: options.warm
+          ? projectRootOf(config.config_path)
+          : undefined,
         cliRoot: cliRootOf(
           packageOf(fileURLToPath(import.meta.url)),
           packageOf(

@@ -73,7 +73,11 @@ export function readWarm(
   }
 }
 
-export const writeWarm = (cachePath: string, name: string, record: WarmRecord) =>
+export const writeWarm = (
+  cachePath: string,
+  name: string,
+  record: WarmRecord,
+) =>
   writeFileSync(recordFile(cachePath, name), JSON.stringify(record), {
     mode: 0o600,
   });
@@ -156,7 +160,9 @@ export interface WarmUp extends Pick<SbxDeps, 'exec' | 'logger' | 'cachePath'> {
  * Builds the project's template in a clean sandbox: clone, `provision_up`, image archive,
  * `sbx template save`. A failure only warns: tickets keep the previous template or start cold.
  */
-export async function warmUp(w: WarmUp): Promise<'saved' | 'locked' | 'failed'> {
+export async function warmUp(
+  w: WarmUp,
+): Promise<'saved' | 'locked' | 'failed'> {
   const dir = warmDir(w.cachePath, w.name);
   const src = join(dir, 'src');
   const template = templateOf(w.name);

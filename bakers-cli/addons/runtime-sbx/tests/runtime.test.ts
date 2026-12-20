@@ -28,6 +28,7 @@ import {
   DDEV_ROUTER_BIND_SCRIPT,
   DDEV_WEB_BIND_SCRIPT,
 } from '../src/ddev-proxy.js';
+import { archiveOf, warmDir, warmName, writeWarm } from '../src/warm.js';
 
 const TOKEN = 'run-token-0123456789';
 const git = (cwd: string, ...args: string[]) =>
@@ -48,6 +49,8 @@ let calls: Array<{
   input?: string;
 }>;
 let sandboxes: Set<string>;
+/** What `sbx template ls` lists. */
+let templates: Set<string>;
 let failCreate: boolean;
 let failCleanup: boolean;
 let noNode: boolean;
@@ -81,6 +84,7 @@ beforeEach(() => {
   staleMount = undefined;
   calls = [];
   sandboxes = new Set();
+  templates = new Set();
   failCreate = false;
   failCleanup = false;
   noNode = false;
@@ -98,6 +102,8 @@ const refresh = (shared = false) =>
 const exec: SbxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...opts });
   if (args[0] === 'ls') return { stdout: [...sandboxes].join('\n') };
+  if (args[0] === 'template' && args[1] === 'ls')
+    return { stdout: [...templates].map((t) => `${t}  latest`).join('\n') };
   if (args[0] === 'version') return { stdout: 'sbx version v0.51.0\n' };
   if (args[0] === 'policy' && args[1] === 'log') return { stdout: policyLog };
   if (failOn?.(args)) throw new Error(`sbx ${args[0]} failed: exit status 1`);
@@ -112,8 +118,10 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   if (args[0] === 'create')
     sandboxes.add(args[args.indexOf('--name') + 1] as string);
   if (args[0] === 'rm') sandboxes.delete(args.at(-1) as string);
+  if (args[0] === 'template' && args[1] === 'save')
+    templates.add(args[3] as string);
   if (args[0] === 'stop' && staleMount === 'until-stop') staleMount = undefined;
-  if (args[0] === 'exec') {
+  if (args[0] === 'exec' && args[1] !== '-w') {
     if (!sandboxes.has(args[1] as string))
       throw new Error(`sbx exec failed: no sandbox ${args[1]}`);
     // Scripts that get the Git directory run for real, on the VM's disk.
@@ -129,7 +137,7 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   return { stdout: '' };
 };
 
-const runtime = (options = {}) =>
+const runtime = (options = {}, extra: Partial<SbxDeps> = {}) =>
   sbxRuntime(
     { allowHosts: ['ftp.drupal.org', 'registry.npmjs.org'], ...options },
     {
@@ -144,6 +152,7 @@ const runtime = (options = {}) =>
       },
       cachePath: join(root, 'cache'),
       cliRoot: join(root, 'cli'),
+      ...extra,
     },
   );
 
@@ -1245,4 +1254,253 @@ it('reports hosts blocked since the run started, outside network.ignore', async 
   expect(await rt.blockedHosts?.(runOf('run-1'))).toEqual(['old.example']);
   // A run this runtime did not start has no baseline: nothing to report.
   expect(await rt.blockedHosts?.(runOf('run-9'))).toEqual([]);
+});
+
+const DAY = 86_400_000;
+const PROVISION = {
+  'recipe-test': 'bash .bakers/provision.sh recipe-test',
+  deps: 'bash .bakers/provision.sh deps',
+};
+const PROJECT = 'Bakers Build';
+/** A runtime of a project with a `recipe-test` warm profile. */
+const warmRuntime = (options = {}) =>
+  runtime(
+    { warm: { profile: 'recipe-test' }, ...options },
+    { project: PROJECT, provisionUp: PROVISION, projectRoot: parent },
+  );
+const warmNameOf = (o: { image?: string; kits?: string[] } = {}) =>
+  warmName(PROJECT, o.image, o.kits ?? []);
+/** A template sbx lists and the host recorded, `ageDays` old, with an image archive. */
+const seedTemplate = (
+  ageDays = 1,
+  o: { image?: string; kits?: string[] } = {},
+) => {
+  const cache = join(root, 'cache');
+  const name = warmNameOf(o);
+  mkdirSync(warmDir(cache, name), { recursive: true });
+  writeFileSync(archiveOf(cache, name), 'images');
+  writeWarm(cache, name, {
+    template: `bakers-warm/${name}`,
+    created: Date.now() - ageDays * DAY,
+  });
+  templates.add(`bakers-warm/${name}`);
+  return name;
+};
+const ticketCreates = () =>
+  sbx('create').filter((c) => String(c.args[4]).endsWith('-bb-7'));
+const warmCreates = () =>
+  sbx('create').filter((c) => String(c.args[4]).includes('-warm-'));
+/** The background warm-up removes its sandbox twice: leftover first, then at its end. */
+const warmUpDone = () =>
+  vi.waitFor(() =>
+    expect(
+      sbx('rm').filter((c) => String(c.args.at(-1)).includes('-warm-')),
+    ).toHaveLength(2),
+  );
+const coldArgs = () => [
+  'create',
+  '--static-mcp',
+  'none',
+  '--name',
+  [...sandboxes].find((n) => n.endsWith('-bb-7')),
+  '-m',
+  '8g',
+  '--cpus',
+  '4',
+  'claude',
+  join(
+    root,
+    'cache',
+    [...sandboxes].find((n) => n.endsWith('-bb-7')) as string,
+  ),
+  gitDir,
+  `${join(root, 'cli')}:ro`,
+];
+
+it("creates exactly today's sandbox when warm is not configured", async () => {
+  await start(
+    runtime(
+      {},
+      { project: PROJECT, provisionUp: PROVISION, projectRoot: parent },
+    ),
+    'run-1',
+  );
+  expect(sbx('template')).toEqual([]);
+  expect(ticketCreates()[0]?.args).toEqual(coldArgs());
+});
+
+it('creates cold and starts one background warm-up when the project has no template', async () => {
+  const { wrapped } = await start(warmRuntime(), 'run-1');
+  // The run starts before the warm-up ends.
+  expect(wrapped.command).toContain('sbx exec');
+  expect(ticketCreates()[0]?.args).toEqual(coldArgs());
+  await warmUpDone();
+  expect(warmCreates()).toHaveLength(1);
+  expect(templates.has(`bakers-warm/${warmNameOf()}`)).toBe(true);
+  expect(
+    calls.find((c) => c.args[0] === 'exec' && c.args[1] === '-w')?.args.at(-1),
+  ).toBe(PROVISION['recipe-test']);
+});
+
+it('creates a ticket sandbox from the fresh project template', async () => {
+  const o = {
+    image: 'ghcr.io/acme/sbx:1',
+    kits: ['docker.io/sbx/node', '/srv/kits/ddev'],
+    kitArgs: { channel: 'stable' },
+    memory: '16g',
+    cpus: 8,
+  };
+  const name = seedTemplate(1, o);
+  await start(warmRuntime(o), 'run-1');
+  const ticket = [...sandboxes].find((n) => n.endsWith('-bb-7')) as string;
+  const dir = warmDir(join(root, 'cache'), name);
+  expect(ticketCreates()[0]?.args).toEqual([
+    'create',
+    '--static-mcp',
+    'none',
+    '--name',
+    ticket,
+    '-m',
+    '16g',
+    '--cpus',
+    '8',
+    '--pull',
+    'never',
+    '-t',
+    `bakers-warm/${name}`,
+    '--kit',
+    'docker.io/sbx/node',
+    '--kit',
+    '/srv/kits/ddev',
+    '--kit-arg',
+    'channel=stable',
+    'claude',
+    join(root, 'cache', ticket),
+    gitDir,
+    `${join(root, 'cli')}:ro`,
+    `${dir}:ro`,
+  ]);
+  // The warm directory is no ticket mount: existing sandboxes keep passing the mount check.
+  const state = JSON.parse(
+    readFileSync(join(root, 'cache', `${ticket}.json`), 'utf8'),
+  );
+  expect(state.mounts).not.toContain(`${dir}:ro`);
+  const load = sbx('exec').findIndex((c) =>
+    c.args.includes(archiveOf(join(root, 'cache'), name)),
+  );
+  expect(load).toBeGreaterThan(-1);
+  expect(sbx('exec')[load]?.args.join(' ')).toMatch(/docker load .*-i "\$1"/);
+  expect(sbx('exec')[load + 1]?.args).toEqual(trimArgs(ticket));
+  // Fresh: no rebuild.
+  expect(warmCreates()).toEqual([]);
+});
+
+it('loads the image archive but drops no page cache with trimPageCache false', async () => {
+  seedTemplate();
+  await start(warmRuntime({ trimPageCache: false }), 'run-1');
+  expect(ticketCreates()[0]?.args).toContain('--pull');
+  expect(trims()).toEqual([]);
+});
+
+it('uses a template older than maxAgeDays and rebuilds it in the background', async () => {
+  const name = seedTemplate(3);
+  await start(
+    warmRuntime({ warm: { profile: 'recipe-test', maxAgeDays: 2 } }),
+    'run-1',
+  );
+  expect(ticketCreates()[0]?.args).toContain(`bakers-warm/${name}`);
+  await warmUpDone();
+  expect(warmCreates()).toHaveLength(1);
+});
+
+it('creates cold and rebuilds when the template was removed with sbx template rm', async () => {
+  seedTemplate();
+  templates.clear();
+  await start(warmRuntime(), 'run-1');
+  expect(ticketCreates()[0]?.args).toEqual(coldArgs());
+  await warmUpDone();
+  expect(warmCreates()).toHaveLength(1);
+});
+
+it("falls back to today's create when the warm create fails", async () => {
+  const name = seedTemplate();
+  failOn = (args) => args[0] === 'create' && args.includes('--pull');
+  const { wrapped } = await start(warmRuntime(), 'run-1');
+  expect(wrapped.command).toContain('sbx exec');
+  const ticket = [...sandboxes].find((n) => n.endsWith('-bb-7')) as string;
+  const creates = ticketCreates();
+  expect(creates).toHaveLength(2);
+  expect(creates[1]?.args).toEqual(coldArgs());
+  expect(sbx('rm').map((c) => c.args)).toContainEqual(['rm', '-f', ticket]);
+  expect(String(warnings[0]?.[1])).toMatch(/warm create .* failed/);
+  failOn = undefined;
+  // The broken template is dropped and rebuilt.
+  await warmUpDone();
+  const record = JSON.parse(
+    readFileSync(join(root, 'cache', `warm-${name}.json`), 'utf8'),
+  );
+  expect(record.created).toBeGreaterThan(Date.now() - DAY / 2);
+});
+
+it('only warns when the image archive cannot be loaded', async () => {
+  seedTemplate();
+  failOn = (args) => args.join(' ').includes('docker load');
+  const { wrapped } = await start(warmRuntime(), 'run-1');
+  expect(wrapped.command).toContain('sbx exec');
+  expect(String(warnings[0]?.[1])).toMatch(/image archive/);
+});
+
+it('names another template when image or kits differ', async () => {
+  seedTemplate();
+  await start(warmRuntime({ kits: ['docker.io/sbx/node'] }), 'run-1');
+  expect(ticketCreates()[0]?.args).not.toContain('--pull');
+  await warmUpDone();
+  expect(
+    templates.has(
+      `bakers-warm/${warmNameOf({ kits: ['docker.io/sbx/node'] })}`,
+    ),
+  ).toBe(true);
+});
+
+it('creates a codex ticket sandbox cold while a template exists', async () => {
+  seedTemplate(30);
+  await start(warmRuntime(), 'run-1', 'codex', codex());
+  expect(ticketCreates()[0]?.args).not.toContain('--pull');
+  expect(sbx('template')).toEqual([]);
+  expect(warmCreates()).toEqual([]);
+});
+
+it('warns once and never warms when provision_up has several profiles and warm names none', async () => {
+  const rt = runtime(
+    { warm: {} },
+    { project: PROJECT, provisionUp: PROVISION, projectRoot: parent },
+  );
+  await start(rt, 'run-1');
+  await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
+  await start(rt, 'run-2');
+  expect(sbx('template')).toEqual([]);
+  expect(warmCreates()).toEqual([]);
+  expect(warnings.filter((w) => String(w[1]).includes('warm'))).toHaveLength(1);
+});
+
+it('warns on a failed warm-up and retries no sooner than an hour later', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    failOn = (args) => args[0] === 'clone';
+    const rt = warmRuntime();
+    await start(rt, 'run-1');
+    await warmUpDone();
+    expect(String(warnings[0]?.[1])).toMatch(/warm-up .* failed/);
+    await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
+    await start(rt, 'run-2');
+    expect(calls.filter((c) => c.args[0] === 'clone')).toHaveLength(1);
+    vi.setSystemTime(Date.now() + 61 * 60_000);
+    await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
+    await start(rt, 'run-3');
+    await vi.waitFor(() =>
+      expect(calls.filter((c) => c.args[0] === 'clone')).toHaveLength(2),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });

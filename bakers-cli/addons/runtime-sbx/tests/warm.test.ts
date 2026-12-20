@@ -17,8 +17,8 @@ import {
   readWarm,
   templateOf,
   unlockWarm,
-  warmName,
   warmDir,
+  warmName,
   warmState,
   warmUp,
   writeWarm,
@@ -90,7 +90,9 @@ it('resolves the warm-up command from provision_up and the profile', () => {
   );
   expect(profileCommand({ a: 'make a' }, 'a')).toBe('make a');
   // Several profiles and none named: nothing to warm.
-  expect(profileCommand({ a: 'make a', b: 'make b' }, undefined)).toBeUndefined();
+  expect(
+    profileCommand({ a: 'make a', b: 'make b' }, undefined),
+  ).toBeUndefined();
   expect(profileCommand({ a: 'make a' }, 'missing')).toBeUndefined();
   expect(profileCommand(undefined, 'a')).toBeUndefined();
 });
@@ -156,9 +158,7 @@ it('warms up in a fresh sandbox that mounts only the warm directory', async () =
     dir,
   ]);
   expect(
-    calls
-      .filter((c) => c.args[0] === 'policy')
-      .map((c) => c.args.at(-1)),
+    calls.filter((c) => c.args[0] === 'policy').map((c) => c.args.at(-1)),
   ).toEqual(['ftp.drupal.org', 'api.example.com']);
 });
 
@@ -233,7 +233,7 @@ it('warns on a failed warm-up, removes its sandbox and keeps the previous templa
   );
   expect(result).toBe('failed');
   expect(warnings[0]?.[1]).toMatch(/warm-up .* failed/);
-  expect(String((warnings[0]?.[0] as { err: string }).err)).toMatch(/boom/);
+  expect(JSON.stringify(warnings[0]?.[0])).toMatch(/boom/);
   expect(calls.at(-1)?.args).toEqual(['rm', '-f', 'bb-x-warm-bakers-1234abcd']);
   expect(calls.some((c) => c.args[0] === 'template')).toBe(false);
   expect(readWarm(cachePath, 'bakers-1234abcd')?.created).toBe(5);
