@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Access\MachineVisibilityInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
+use Drupal\jsonapi\Access\TemporaryQueryGuard;
+use Drupal\jsonapi\Query\Filter;
 use Drupal\og\Og;
 use Drupal\og\OgMembershipInterface;
 use Drupal\user\Entity\User;
@@ -27,6 +30,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 final class MachineTeamVisibilityTest extends KernelTestBase {
 
   use OgScopeFixtureTrait;
+  use ProjectsViewTestTrait;
 
   /**
    * {@inheritdoc}
@@ -37,6 +41,8 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
     'system', 'user', 'serialization', 'options', 'image', 'file',
     'text', 'link', 'filter', 'markdown_easy', 'field', 'state_machine', 'entity', 'og',
     'consumers', 'simple_oauth', 'views', 'island', 'bb_core', 'bb_api_key',
+    'jsonapi', 'tool', 'better_exposed_filters', 'ui_patterns', 'ui_patterns_views',
+    'display_builder', 'display_builder_views',
   ];
 
   /**
@@ -207,6 +213,77 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
     self::assertTrue($this->botMachine->access('view', $dev));
     $this->addMembership($this->workspace, $dev, ['guest']);
     self::assertFalse($this->botMachine->access('view', $dev));
+  }
+
+  /**
+   * T12: a JSON:API filtered read lists the bot's machine and the own one.
+   *
+   * The `id IN` team condition is unmappable by the entity module, so without
+   * bb_core's filter grant every filtered read is empty, own machines too.
+   */
+  public function testJsonApiFilteredReadReturnsTheBotsMachine(): void {
+    $own = $this->machine('dev-box', $this->accounts['dev']);
+    self::assertSame([(int) $this->botMachine->id(), (int) $own->id()], $this->jsonApiReadAs('dev'));
+    foreach (['reporter', 'outsider'] as $name) {
+      self::assertSame([], $this->jsonApiReadAs($name), $name);
+    }
+  }
+
+  /**
+   * T13: the shipped machines View lists the bot's machine to developers.
+   *
+   * The default display has no argument, so query access alone bounds it;
+   * `user_list` also validates the URL account, which is out of scope.
+   */
+  public function testMachinesViewListsTheBotsMachine(): void {
+    $this->installShippedView('views.view.machines');
+    foreach (['dev' => [(string) $this->botMachine->id()], 'reporter' => []] as $name => $expected) {
+      $this->container->get('account_switcher')->switchTo($this->accounts[$name]);
+      self::assertSame($expected, $this->viewResultIds('machines'), $name);
+      $this->container->get('account_switcher')->switchBack();
+    }
+  }
+
+  /**
+   * T14: the machine list tool lists the bot's machine to developers.
+   */
+  public function testMachineListToolListsTheBotsMachine(): void {
+    foreach (['dev' => ['host-bot-box'], 'reporter' => []] as $name => $expected) {
+      $this->container->get('current_user')->setAccount($this->accounts[$name]);
+      $result = $this->container->get('tool.runner')->run('bakers_machine_list', [])->getFormattedResult();
+      self::assertTrue($result->isSuccess(), $name . ': ' . $result->getMessage());
+      self::assertSame($expected, array_column($result->getContextValues()['machines'], 'machine_id'), $name);
+    }
+  }
+
+  /**
+   * Machine ids a JSON:API collection filtered by name returns to an account.
+   *
+   * Mirrors EntityResource::getCollectionQuery(): the guard applies the
+   * filter together with the filter access it requires.
+   *
+   * @return list<int>
+   *   The machine ids, ascending.
+   */
+  private function jsonApiReadAs(string $name): array {
+    $this->container->get('account_switcher')->switchTo($this->accounts[$name]);
+    $resource_type = $this->container->get('jsonapi.resource_type.repository')->get('bb_machine', 'bb_machine');
+    self::assertNotNull($resource_type);
+    $names = ['bot-box', 'dev-box', 'human-box'];
+    $filter = Filter::createFromQueryParameter(
+      ['named' => ['condition' => ['path' => 'name', 'operator' => 'IN', 'value' => $names]]],
+      $resource_type,
+      $this->container->get('jsonapi.field_resolver'),
+    );
+    $query = $this->container->get('entity_type.manager')->getStorage('bb_machine')->getQuery()
+      ->accessCheck(TRUE)
+      ->sort('id');
+    TemporaryQueryGuard::setFieldManager($this->container->get('entity_field.manager'));
+    TemporaryQueryGuard::setModuleHandler($this->container->get('module_handler'));
+    TemporaryQueryGuard::applyAccessControls($filter, $query, new CacheableMetadata());
+    $ids = $query->execute();
+    $this->container->get('account_switcher')->switchBack();
+    return array_map('intval', array_values($ids));
   }
 
   /**
