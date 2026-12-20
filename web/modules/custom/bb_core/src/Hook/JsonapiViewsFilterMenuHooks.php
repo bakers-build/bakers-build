@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Hook;
 
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Database\Query\AlterableInterface;
+use Drupal\Core\Database\Query\ConditionInterface;
+use Drupal\Core\Database\Query\SelectInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Hook\Order\Order;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\entity\QueryAccess\ConditionGroup;
 use Drupal\entity\QueryAccess\QueryAccessHandlerInterface;
 use Drupal\facets_exposed_filters\Plugin\views\filter\FacetsFilter;
 use Drupal\bb_core\EventSubscriber\WorkspaceReadScopeSubscriber;
@@ -68,6 +72,60 @@ final class JsonapiViewsFilterMenuHooks {
       JsonApiFilter::AMONG_ALL => AccessResult::allowed()
         ->addCacheableDependency($conditions),
     ];
+  }
+
+  /**
+   * Implements hook_query_TAG_alter() for the `bb_machine_access` tag.
+   *
+   * The machine's AMONG_ALL filter grant above leaves a JSON:API filter that
+   * goes through a machine reference (`machine.host_key` on a runner) without
+   * a machine access condition. As core's node access does, each joined
+   * `bb_machine` table gets the machine's query access in its join condition,
+   * so a machine the account cannot view never joins. The query's own base
+   * table is the entity module's.
+   */
+  #[Hook('query_bb_machine_access_alter')]
+  public function queryBbMachineAccessAlter(AlterableInterface $query): void {
+    if (!$query instanceof SelectInterface) {
+      return;
+    }
+    $handler = $this->entityTypeManager->getHandler('bb_machine', 'query_access');
+    assert($handler instanceof QueryAccessHandlerInterface);
+    $conditions = $handler->getConditions('view');
+    // An empty group is the site-wide grant: every machine may join.
+    if (!$conditions->isAlwaysFalse() && count($conditions) === 0) {
+      return;
+    }
+    $tables = &$query->getTables();
+    foreach ($tables as $alias => &$table) {
+      if ($table['table'] !== 'bb_machine' || empty($table['join type'])) {
+        continue;
+      }
+      $access = $conditions->isAlwaysFalse()
+        ? $query->andConditionGroup()->where('1 = 0')
+        : $this->machineCondition($query, $conditions, (string) $alias);
+      $table['condition'] = $query->andConditionGroup()
+        ->where((string) $table['condition'], $table['arguments'] ?? [])
+        ->condition($access);
+      $table['arguments'] = [];
+    }
+  }
+
+  /**
+   * Maps machine query access onto one joined `bb_machine` table.
+   */
+  private function machineCondition(SelectInterface $query, ConditionGroup $conditions, string $alias): ConditionInterface {
+    // shortcut: maps base-table columns only (owner, id), use the entity
+    // module's Tables mapping once a machine condition names a field table.
+    $sql = $query->conditionGroupFactory($conditions->getConjunction());
+    foreach ($conditions->getConditions() as $condition) {
+      if ($condition instanceof ConditionGroup) {
+        $sql->condition($this->machineCondition($query, $condition, $alias));
+        continue;
+      }
+      $sql->condition($alias . '.' . $condition->getField(), $condition->getValue(), $condition->getOperator());
+    }
+    return $sql;
   }
 
   /**

@@ -79,7 +79,7 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_machine', 'consumer', 'oauth2_token',
+      'bb_project', 'bb_machine', 'bb_conductor', 'consumer', 'oauth2_token',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -223,10 +223,45 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
    */
   public function testJsonApiFilteredReadReturnsTheBotsMachine(): void {
     $own = $this->machine('dev-box', $this->accounts['dev']);
-    self::assertSame([(int) $this->botMachine->id(), (int) $own->id()], $this->jsonApiReadAs('dev'));
+    $names = ['bot-box', 'dev-box', 'human-box'];
+    self::assertSame([(int) $this->botMachine->id(), (int) $own->id()], $this->jsonApiReadAs('dev', 'bb_machine', 'name', $names));
     foreach (['reporter', 'outsider'] as $name) {
-      self::assertSame([], $this->jsonApiReadAs($name), $name);
+      self::assertSame([], $this->jsonApiReadAs($name, 'bb_machine', 'name', $names), $name);
     }
+  }
+
+  /**
+   * T15: a filter through a runner's machine link cannot probe hidden machines.
+   *
+   * A Reporter reads the project's runners, but a filter on fields of a machine
+   * it cannot view matches nothing; a developer reaches the bot's runner, never
+   * the human's.
+   */
+  public function testFilterThroughTheMachineLinkKeepsMachineAccess(): void {
+    $project = $this->create('bb_project', [
+      'name' => 'Shop',
+      'workspace_id' => $this->workspace->id(),
+      'teams' => [$this->team->id()],
+    ]);
+    $runners = [];
+    foreach ([$this->botMachine, $this->humanMachine] as $machine) {
+      $runners[] = (int) $this->create('bb_conductor', [
+        'conductor_id' => 'runner-' . $machine->label(),
+        'label' => 'runner-' . $machine->label(),
+        'project_id' => $project->id(),
+        'machine' => $machine->id(),
+        'owner_user_id' => $machine->get('owner_user_id')->target_id,
+      ])->id();
+    }
+    $hosts = ['host-bot-box', 'host-human-box'];
+    foreach (['dev', 'reporter'] as $name) {
+      // Probe: the account reads both runners, so an empty result below is the
+      // machine's access, not the runner's.
+      $labels = ['runner-bot-box', 'runner-human-box'];
+      self::assertSame($runners, $this->jsonApiReadAs($name, 'bb_conductor', 'label', $labels), $name);
+    }
+    self::assertSame([$runners[0]], $this->jsonApiReadAs('dev', 'bb_conductor', 'machine.host_key', $hosts));
+    self::assertSame([], $this->jsonApiReadAs('reporter', 'bb_conductor', 'machine.host_key', $hosts));
   }
 
   /**
@@ -257,25 +292,33 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
   }
 
   /**
-   * Machine ids a JSON:API collection filtered by name returns to an account.
+   * Entity ids a JSON:API collection filtered by `path IN values` returns.
    *
    * Mirrors EntityResource::getCollectionQuery(): the guard applies the
    * filter together with the filter access it requires.
    *
+   * @param string $name
+   *   The fixture account reading.
+   * @param string $entity_type_id
+   *   The collection's entity type, also its bundle.
+   * @param string $path
+   *   The JSON:API filter path.
+   * @param list<string> $values
+   *   The values the path must match.
+   *
    * @return list<int>
-   *   The machine ids, ascending.
+   *   The entity ids, ascending.
    */
-  private function jsonApiReadAs(string $name): array {
+  private function jsonApiReadAs(string $name, string $entity_type_id, string $path, array $values): array {
     $this->container->get('account_switcher')->switchTo($this->accounts[$name]);
-    $resource_type = $this->container->get('jsonapi.resource_type.repository')->get('bb_machine', 'bb_machine');
+    $resource_type = $this->container->get('jsonapi.resource_type.repository')->get($entity_type_id, $entity_type_id);
     self::assertNotNull($resource_type);
-    $names = ['bot-box', 'dev-box', 'human-box'];
     $filter = Filter::createFromQueryParameter(
-      ['named' => ['condition' => ['path' => 'name', 'operator' => 'IN', 'value' => $names]]],
+      ['named' => ['condition' => ['path' => $path, 'operator' => 'IN', 'value' => $values]]],
       $resource_type,
       $this->container->get('jsonapi.field_resolver'),
     );
-    $query = $this->container->get('entity_type.manager')->getStorage('bb_machine')->getQuery()
+    $query = $this->container->get('entity_type.manager')->getStorage($entity_type_id)->getQuery()
       ->accessCheck(TRUE)
       ->sort('id');
     TemporaryQueryGuard::setFieldManager($this->container->get('entity_field.manager'));
