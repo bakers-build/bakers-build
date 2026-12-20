@@ -80,6 +80,7 @@ import { readDaemonState } from '../process/daemon-state.js';
 import type { ConductorFileConfig } from '../types.js';
 import { ActionQueue } from './action-queue.js';
 import { attemptFamily } from './attempt.js';
+import { ensureBaseBranch } from './base-branch.js';
 import { type HookRunner, shellHookRunner } from './hook-runner.js';
 import { httpErrorDetail, httpErrorText } from './http-error.js';
 import { InboxRuntime, runInbox } from './inbox-runtime.js';
@@ -2034,13 +2035,15 @@ export class Conductor {
       chosen.agent,
     );
     const runPlugin = this.runtimePlugin(run.runUuid);
-    const ws = await this.serialGit(() =>
-      this.workspace.ensure(t.identifier, t.branchName, baseRef, {
+    const ws = await this.serialGit(async () => {
+      // A missing base is created (the parent's branch) or stops the run here, never a silent fallback.
+      await ensureBaseBranch(this.checkoutRoot, t, this.logger);
+      return this.workspace.ensure(t.identifier, t.branchName, baseRef, {
         clone: runPlugin.isolates === true,
         // Only a runtime that states `shared` overrides the workspace option.
         ...(runPlugin.shared !== undefined && { shared: runPlugin.shared }),
-      }),
-    );
+      });
+    });
     at.worktree = ws.path;
     // The record is the host's alone.
     if (ws.clone) saveRunClone({ ...ws.clone, runtime: runtime.alias });
