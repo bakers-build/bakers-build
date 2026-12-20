@@ -115,12 +115,13 @@ from the slots guide.
 ## Persist the choices
 
 Place new host-executed hook and provisioning scripts, including their host-side helpers, under
-`.bakers/scripts/` and point every caller there. `.bakers/` is always read-only during isolated
-runs. For existing scripts elsewhere, explain the proposed move and affected callers, then obtain
+`.bakers/scripts/` and point every caller there. A host runtime's runs see `.bakers/` read-only.
+For existing scripts elsewhere, explain the proposed move and affected callers, then obtain
 consent before moving them; general project-write authorization alone is not migration consent.
 List every other path the host executes or reads as trusted (such as `.ddev` or `.github`) in the
-project's `runtime.read_only`: the list is the project's alone, with no addon default. Under an
-isolating runtime each hook, `provision_up` and `provision_exec` command must start with a script
+`locked` list of every host runtime alias, `runtime.<alias>.locked`
+(`docker: { locked: ['.ddev', '.github'] }`): the lists are the project's alone, with no addon default. With a
+host runtime each hook, `provision_up` and `provision_exec` command must start with a script
 in a listed path, and that script calls only protected code; anything the run can write, such as
 a dependency install or a build, belongs in a container. Offer one fixed `provision_exec` key per command
 agents run in the project's containers; add `args: true` only where the command needs input its script

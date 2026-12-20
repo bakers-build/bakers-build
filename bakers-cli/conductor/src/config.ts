@@ -188,10 +188,7 @@ function warnProjectLoosening(
     );
 }
 
-/**
- * The project's locked paths per enabled runtime alias (`runtime.<alias>.locked`).
- * The deprecated `runtime.read_only` stands for the list of every isolating runtime.
- */
+/** The project's locked paths per enabled runtime alias (`runtime.<alias>.locked`). */
 function lockedByRuntime(
   project: Record<string, unknown> | undefined,
   entries: Record<string, { isolates: boolean }>,
@@ -202,21 +199,6 @@ function lockedByRuntime(
       ? [[alias, block.locked as string[]] as const]
       : [],
   );
-  const readOnly = project?.read_only as string[] | undefined;
-  if (readOnly !== undefined) {
-    if (lists[0])
-      throw new Error(
-        `${configPath}: runtime.read_only cannot be combined with runtime.${lists[0][0]}.locked; move its paths into each runtime's locked list`,
-      );
-    console.warn(
-      `warning: ${configPath}: runtime.read_only is deprecated; set runtime.<alias>.locked per runtime`,
-    );
-    return Object.fromEntries(
-      Object.entries(entries)
-        .filter(([, runtime]) => runtime.isolates)
-        .map(([alias]) => [alias, readOnly]),
-    );
-  }
   const locked: Record<string, string[]> = {};
   for (const [alias, paths] of lists)
     if (Object.hasOwn(entries, alias)) locked[alias] = paths;
@@ -319,6 +301,18 @@ function slotKeysOf(
           );
           rejected.push({ slot, key, value });
         }
+        const opened = (input(slot).project?.network as { allow?: string[] })
+          ?.allow;
+        if (
+          slot === 'runtime' &&
+          view.sources.network === 'project' &&
+          opened?.length
+        )
+          console.warn(
+            hideEnvValues(
+              `warning: ${paths.project}: runtime.network.allow opens ${opened.join(', ')} on every machine that runs it`,
+            ),
+          );
         for (const [key, fallback] of keys[slot]) {
           const set = view.value?.[key];
           const by = [...(readers[slot].get(key) ?? [])].sort();
@@ -874,7 +868,6 @@ async function loadEngineConfig(
   // The schema has checked the shape; the lists are the project's alone.
   const projectRuntime = config.runtime as
     | (Record<string, unknown> & {
-        read_only?: string[];
         enabled?: string[];
         default?: string;
       })

@@ -88,8 +88,7 @@ In a project with a host runtime every hook and provision command must begin wit
 `.bakers` or a path every host runtime locks
 ([entry-point rule](/provision/add-lifecycle-hooks#protect-host-executed-files)); otherwise the
 config fails to load. The forge checks no locked path: `forge_update_branch` merges in place and
-`forge_push` accepts the commit. `runtime.read_only` is a deprecated alias for every isolating
-runtime's list.
+`forge_push` accepts the commit. The removed `runtime.read_only` alias fails the config load.
 
 ### DDEV tool protection
 

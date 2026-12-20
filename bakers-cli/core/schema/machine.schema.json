@@ -76,7 +76,7 @@
         "allow": {
           "type": "array",
           "description": "Runtime slot keys the project's runtime block may set; absent: none.",
-          "items": { "enum": ["image", "shared", "prompt"] }
+          "items": { "enum": ["image", "shared", "prompt", "network"] }
         },
         "catalog": {
           "type": "array",

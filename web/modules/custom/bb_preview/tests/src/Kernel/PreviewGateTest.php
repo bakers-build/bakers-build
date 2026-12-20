@@ -64,7 +64,10 @@ final class PreviewGateTest extends KernelTestBase {
       'version' => '1.0.0',
       'contract' => 2,
       'label' => 'Links',
-      'messages' => ['web' => ['label' => 'Open the preview', 'access' => 'update']],
+      'messages' => [
+        'web' => ['label' => 'Open the preview', 'access' => 'update'],
+        'login' => ['label' => 'Log in', 'access' => 'update'],
+      ],
     ], [$this->conductor]);
     $names = $this->container->get(PreviewNames::class);
     $this->host = $names->assigned($this->conductor, $this->ticket, 'web') . '.preview.test';
@@ -100,6 +103,28 @@ final class PreviewGateTest extends KernelTestBase {
     $location = $this->follow($this->answered("https://$foreign/x"))->headers->get('Location');
     self::assertSame("https://$foreign/x", $location, 'No entry token for a host this link was not assigned.');
     self::assertNull($this->container->get(PreviewHosts::class)->entry($foreign), 'The foreign host keeps its own entry point.');
+  }
+
+  /**
+   * A link answering on another assigned host of its ticket is gated too.
+   *
+   * The ports add-on names the tunnel after the service (`web`), not the link.
+   */
+  public function testFollowGatesAnyHostAssignedToTheTicket(): void {
+    $location = (string) $this->follow($this->answered("https://$this->host/x", NULL, 'login'), 'login')->headers->get('Location');
+    self::assertStringStartsWith("https://$this->host/.bakers/gate?", $location);
+    self::assertSame('login', $this->container->get(PreviewHosts::class)->entry($this->host)['key'] ?? NULL, 'The entry goes back through the login link.');
+    self::assertStringEndsWith('/link/login', (string) $this->enter($this->host, '/')->headers->get('Location'));
+  }
+
+  /**
+   * A well-formed preview name never assigned to anything is not gated.
+   */
+  public function testFollowLeavesUnassignedPreviewHostsAlone(): void {
+    $unassigned = strtolower($this->ticket->getIdentifier()) . '-web-aaaaaaaa.preview.test';
+    $location = $this->follow($this->answered("https://$unassigned/x"))->headers->get('Location');
+    self::assertSame("https://$unassigned/x", $location);
+    self::assertNull($this->container->get(PreviewHosts::class)->entry($unassigned));
   }
 
   /**
@@ -271,15 +296,17 @@ final class PreviewGateTest extends KernelTestBase {
   }
 
   /**
-   * A done `links.web` message with the given link.
+   * A done `links.<key>` message with the given link.
    *
    * @param string $url
    *   The link.
    * @param array<string, string>|null $access
    *   Access credentials of the answer, if any.
+   * @param string $key
+   *   The link key.
    */
-  private function answered(string $url, ?array $access = NULL): BbInboxMessageInterface {
-    $message = $this->send($this->contributor, 'links.web');
+  private function answered(string $url, ?array $access = NULL, string $key = 'web'): BbInboxMessageInterface {
+    $message = $this->send($this->contributor, "links.$key");
     self::assertSame([], $this->writeResult($message, 'done', ['markdown' => "[Open](<$url>)"] + ($access === NULL ? [] : ['access' => $access])));
     return $message;
   }
@@ -287,11 +314,11 @@ final class PreviewGateTest extends KernelTestBase {
   /**
    * Follows the message as the contributor.
    */
-  private function follow(BbInboxMessageInterface $message): Response {
+  private function follow(BbInboxMessageInterface $message, string $key = 'web'): Response {
     $this->container->get('current_user')->setAccount($this->contributor);
     $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->loadUnchanged($this->ticket->id());
     self::assertInstanceOf(BbTicketInterface::class, $ticket);
-    return LinkEntryController::create($this->container)->follow($ticket, 'web', $this->reloadMessage($message));
+    return LinkEntryController::create($this->container)->follow($ticket, $key, $this->reloadMessage($message));
   }
 
 }

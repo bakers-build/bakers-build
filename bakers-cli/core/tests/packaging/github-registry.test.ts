@@ -53,7 +53,7 @@ printf 200
 
 // Runs the script against public packages with every external tool stubbed;
 // the first `failingPushes` pushes print `unknown blob` and fail.
-function rehearse(failingPushes: number) {
+function rehearse(failingPushes: number, env: Record<string, string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'registry-push-'));
   const stub = (name: string, body: string) =>
     writeFileSync(join(dir, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
@@ -75,6 +75,7 @@ printf 200`,
     'docker',
     `[[ "$1" == --config ]] && shift 2
 case "$1" in
+  tag) echo "$2" >> tags ;;
   login) cat > /dev/null ;;
   push)
     echo push >> pushes
@@ -105,6 +106,7 @@ esac`,
           GITHUB_ACTOR: 'bot',
           REGISTRY_VISIBILITY: 'public',
           REGISTRY_PACKAGE_PREFIX: 'bakers-build',
+          ...env,
         },
       },
     );
@@ -119,6 +121,7 @@ esac`,
       result,
       pushes: read('pushes').split('\n').filter(Boolean).length,
       registry: read('gate-reports/registry.txt').split('\n').filter(Boolean),
+      tags: read('tags').split('\n').filter(Boolean),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -141,4 +144,19 @@ it('fails when every push fails, keeping the registry error', () => {
   expect(result.stderr).toContain('unknown blob');
   expect(pushes).toBe(3);
   expect(registry).toEqual([]);
+});
+
+it('publishes the run-tagged images in the gate job and :local after an import', () => {
+  expect(rehearse(0).tags).toEqual([
+    'bakers-gate/php:gate-1-1',
+    'bakers-gate/nginx:gate-1-1',
+    'bakers-gate/docs:gate-1-1',
+  ]);
+  expect(
+    rehearse(0, { SOURCE_RUN_ID: '7', SOURCE_RUN_ATTEMPT: '1' }).tags,
+  ).toEqual([
+    'bakers-gate/php:local',
+    'bakers-gate/nginx:local',
+    'bakers-gate/docs:local',
+  ]);
 });

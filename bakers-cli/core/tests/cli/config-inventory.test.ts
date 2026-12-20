@@ -895,24 +895,24 @@ describe('offline configuration inventory', () => {
       expect(findings).toEqual([]);
     });
 
-    it('accepts entry points under .bakers and an existing read_only path', () => {
+    it('accepts entry points under .bakers and an existing locked path', () => {
       mkdirSync(join(project, '.ddev'));
       const { findings } = check(
         isolating,
-        "{runtime:{read_only:['.ddev']},hooks:{before_run:'bash ./.ddev/x.sh',after_run:'bash .bakers/a.sh'}}",
+        "{runtime:{sandbox:{locked:['.ddev']}},hooks:{before_run:'bash ./.ddev/x.sh',after_run:'bash .bakers/a.sh'}}",
       );
       expect(findings).toEqual([]);
     });
 
-    it('reports a read_only path that does not exist', () => {
+    it('reports a locked path that does not exist', () => {
       mkdirSync(join(project, '.ddev'));
       const { findings } = check(
-        hostOnly,
-        "{runtime:{read_only:['.ddev','.missing']}}",
+        isolating,
+        "{runtime:{sandbox:{locked:['.ddev','.missing']}}}",
       );
       expect(findings).toEqual([
         expect.objectContaining({
-          key: 'runtime.read_only[1]',
+          key: 'runtime.sandbox.locked[1]',
           observed: '.missing',
         }),
       ]);
@@ -927,8 +927,8 @@ describe('offline configuration inventory', () => {
     });
 
     it.each([
-      "{runtime:{read_only:[process.env.X ?? '.ddev']},hooks:{after_create:'bash .ddev/x.sh'}}",
-      "{runtime:{read_only:[...ro]},hooks:{after_create:'bash .ddev/x.sh'}}",
+      "{runtime:{sandbox:{locked:[process.env.X ?? '.ddev']}},hooks:{after_create:'bash .ddev/x.sh'}}",
+      "{runtime:{sandbox:{locked:[...ro]}},hooks:{after_create:'bash .ddev/x.sh'}}",
       '{runtime,hooks:{after_create:"bash .ddev/x.sh"}}',
     ])('reports no entry point when the runtime settings are computed: %s', (config) => {
       mkdirSync(join(project, '.ddev'));
@@ -1031,14 +1031,19 @@ describe('offline configuration inventory', () => {
         ).toEqual([]);
       });
 
-      it('reports read_only together with a locked list, as the loader refuses it', () => {
+      it('reports runtime.read_only as removed', () => {
         mkdirSync(join(project, '.ddev'));
         const { findings } = check(
           machine(`${vm},${box}`),
-          "{runtime:{read_only:['.ddev'],box:{locked:['.ddev']}}}",
+          "{runtime:{read_only:['.ddev']}}",
           kinds,
         );
-        expect(findings.map((f) => f.key)).toEqual(['runtime.read_only']);
+        expect(findings).toEqual([
+          expect.objectContaining({
+            key: 'runtime.read_only',
+            expected: expect.stringMatching(/runtime\.<alias>\.locked/),
+          }),
+        ]);
       });
 
       it('reports a locked path that does not exist', () => {
@@ -1098,10 +1103,10 @@ describe('offline configuration inventory', () => {
       });
     });
 
-    it('skips computed hook commands and read_only paths', () => {
+    it('skips computed hook commands and locked paths', () => {
       const { findings } = check(
         isolating,
-        '{runtime:{read_only:[process.env.X]},hooks:{after_create:process.env.Y}}',
+        '{runtime:{sandbox:{locked:[process.env.X]}},hooks:{after_create:process.env.Y}}',
       );
       expect(findings).toEqual([]);
     });

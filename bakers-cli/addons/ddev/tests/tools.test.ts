@@ -16,10 +16,11 @@ const describeJson = (approot = '/work/bb-7') =>
     },
   });
 
-/** `ddev describe` answers with `described`, every other command with `result`. */
+/** `ddev describe` answers with `described`, the image build log with `stderr`, every other command with `result`. */
 function fake(
   result: { exitCode: number; output: string },
   described = describeJson(),
+  stderr = '',
 ) {
   const calls: {
     command: string;
@@ -37,6 +38,7 @@ function fake(
         timeoutMs: opts?.timeoutMs,
         ...(opts?.args ? { args: opts.args } : {}),
       });
+      if (command === GUARD) return { exitCode: 0, output: stderr };
       return command.startsWith('ddev describe')
         ? { exitCode: 0, output: described }
         : result;
@@ -46,6 +48,8 @@ function fake(
 }
 
 const describeCall = { command: 'ddev describe -j', timeoutMs: 300_000 };
+const GUARD = 'ddev exec log-stderr.sh --show';
+const guardCall = { command: GUARD, timeoutMs: 300_000 };
 
 describe('ddev tools', () => {
   it("ddev_status describes the worktree's project as a summary", async () => {
@@ -66,7 +70,39 @@ describe('ddev tools', () => {
     expect(calls).toEqual([
       describeCall,
       { command: 'ddev start', timeoutMs: 600_000 },
+      guardCall,
     ]);
+  });
+
+  it('fails a start whose image build logged errors, with that log', async () => {
+    const log = 'composer self-update --2 failed: getcomposer.org blocked';
+    const { tools, req } = fake(
+      { exitCode: 0, output: 'Started' },
+      describeJson(),
+      log,
+    );
+    await expect(tools.ddev_start(req())).rejects.toThrow(
+      `exit 0\nStarted\n${GUARD}:\n${log}`,
+    );
+    await expect(tools.ddev(req({ args: ['restart'] }))).rejects.toThrow(log);
+    await expect(tools.ddev(req({ args: ['start', '-y'] }))).rejects.toThrow(
+      log,
+    );
+  });
+
+  it('checks the image build log only after start and restart', async () => {
+    const { tools, calls, req } = fake(
+      { exitCode: 0, output: 'ok' },
+      describeJson(),
+      'stale error',
+    );
+    await tools.ddev(req({ args: ['exec', 'ls'] }));
+    expect(calls.map((c) => c.command)).not.toContain(GUARD);
+    const clean = fake({ exitCode: 0, output: 'ok' });
+    expect(
+      (await clean.tools.ddev(clean.req({ args: ['restart'] }))).text,
+    ).toBe('exit 0\nok');
+    expect(clean.calls.at(-1)).toEqual(guardCall);
   });
 
   it('declares every tool as a command tool and spawns no process itself', () => {
