@@ -120,6 +120,27 @@ device. Later starts keep whatever policy is stored; they never reset it. Check 
 docker compose exec headscale headscale policy get
 ```
 
+## Which machines get rules
+
+The policy sync writes rules only for machines that belong to this network: a workspace of the
+machine's runners names `https://VPN_DOMAIN` as its login server. Machines of other networks, or of
+none, get no rule. A machine whose runners work for workspaces with different login servers gets no
+rule in any of them.
+
+Two machines with the same ID both get no rule, and the sync logs it. A machine without a known
+login server counts here, because its device may still be in this network; a machine that names
+another login server does not.
+
+The sync logs every access it adds or removes. An entry marked `unconfirmed` belongs to a write whose
+answer was lost, so Headscale may or may not have applied it.
+
+### Known limit: a runner chooses its hostname
+
+A rule applies to the device named `bb-<machine>`, and the runner picks that name when it joins. All
+runners that share one OAuth client secret can therefore pose as each other: one that joins under
+another machine's name can receive the SSH sessions of the people who may see that machine. Give
+the secret only to runners that you trust equally.
+
 ## Without the profile
 
 Leave out `--profile vpn` and `vpn.yml`, and the stack runs exactly as before: no Headscale, no

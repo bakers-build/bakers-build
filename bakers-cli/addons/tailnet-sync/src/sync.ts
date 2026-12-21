@@ -1,0 +1,176 @@
+import { readFile } from 'node:fs/promises';
+import {
+  type Device,
+  grants,
+  MACHINE_TAG,
+  type Policy,
+  render,
+  type Visibility,
+} from './policy.js';
+
+export interface Env {
+  /** The machine-visibility file bakers writes on a shared volume. */
+  VISIBILITY_FILE: string;
+  VPN_API_URL: string;
+  VPN_API_KEY: string;
+  /** The public host of the Headscale this sync writes to. */
+  VPN_DOMAIN: string;
+}
+
+type Log = (line: string) => void;
+
+const TIMEOUT_MS = 10_000;
+
+/** The API answered 4xx, so it did not apply the request. */
+class Refused extends Error {}
+
+/**
+ * Syncs forever. A cycle starts only after the previous one ended, so a stalled
+ * cycle never writes its older policy over a newer one.
+ */
+export async function syncLoop(
+  env: Env,
+  fetch: typeof globalThis.fetch,
+  log: Log,
+  pause: () => Promise<unknown>,
+): Promise<never> {
+  for (;;) {
+    await syncOnce(env, fetch, log).catch((error: unknown) =>
+      log(`sync failed: ${message(error)}`),
+    );
+    await pause();
+  }
+}
+
+/**
+ * One cycle: read the visibility file and the tailnet, write the rendered policy if it
+ * differs from the live one, then delete blocked accounts' nodes. Any read or
+ * guard failure writes nothing and logs one line; the next cycle retries. A failed
+ * write never stops the deletes.
+ */
+export async function syncOnce(
+  env: Env,
+  fetch: typeof globalThis.fetch,
+  log: Log,
+): Promise<void> {
+  const call = async (path: string, init?: RequestInit): Promise<Response> => {
+    const response = await fetch(`${env.VPN_API_URL}/api/v2${path}`, {
+      ...init,
+      headers: {
+        authorization: `Bearer ${env.VPN_API_KEY}`,
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      const answer = `${path} answered ${response.status} ${await response.text()}`;
+      throw response.status < 500 ? new Refused(answer) : new Error(answer);
+    }
+    return response;
+  };
+  let visibility: Visibility;
+  let devices: Device[];
+  let live: Partial<Policy>;
+  let next: Policy;
+  try {
+    visibility = await readVisibility(env.VISIBILITY_FILE);
+    const answer = (await (await call('/tailnet/-/devices')).json()) as {
+      devices?: Device[];
+    };
+    if (!Array.isArray(answer?.devices))
+      throw new Error('the device answer has no device list');
+    devices = answer.devices;
+    live = (await (await call('/tailnet/-/acl')).json()) as Partial<Policy>;
+    next = render(visibility, devices, log, env.VPN_DOMAIN);
+  } catch (error) {
+    log(`sync skipped, policy unchanged: ${message(error)}`);
+    return;
+  }
+
+  if (canonical(live) !== canonical(next)) {
+    const before = grants(live);
+    try {
+      await call('/tailnet/-/acl', {
+        method: 'POST',
+        body: JSON.stringify(next),
+      });
+      audit(before, grants(next), log);
+    } catch (error) {
+      if (error instanceof Refused) {
+        log(`policy write rejected: ${message(error)}`);
+      } else {
+        // It may be applied; the next cycle would then see no change to log.
+        log(`policy write unconfirmed: ${message(error)}`);
+        audit(before, grants(next), log, { unconfirmed: true });
+      }
+    }
+  }
+
+  const blocked = new Set(visibility.blocked.map((mail) => mail.toLowerCase()));
+  for (const device of devices) {
+    if (
+      (device.tags ?? []).includes(MACHINE_TAG) ||
+      !blocked.has(device.user.toLowerCase())
+    )
+      continue;
+    await call(`/device/${encodeURIComponent(device.id)}`, {
+      method: 'DELETE',
+    }).catch((error: unknown) =>
+      log(
+        `node delete failed for ${device.user} (${device.id}): ${message(error)}`,
+      ),
+    );
+  }
+}
+
+/** Machine visibility from the file bakers writes; missing or malformed throws. */
+async function readVisibility(path: string): Promise<Visibility> {
+  const visibility = JSON.parse(await readFile(path, 'utf8')) as Visibility;
+  const strings = (list: unknown) =>
+    Array.isArray(list) && list.every((item) => typeof item === 'string');
+  if (
+    !visibility ||
+    !strings(visibility.blocked) ||
+    !Array.isArray(visibility.machines) ||
+    !visibility.machines.every(
+      (machine) =>
+        typeof machine?.machine_id === 'string' &&
+        (machine.login_server === null ||
+          typeof machine.login_server === 'string') &&
+        strings(machine.viewers),
+    )
+  ) {
+    throw new Error(`${path} has an unexpected machine-visibility shape`);
+  }
+  return visibility;
+}
+
+/** JSON with sorted keys, so key order never counts as a change. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v).sort(([a], [b]) => a.localeCompare(b)),
+        )
+      : v,
+  );
+}
+
+function audit(
+  before: Set<string>,
+  after: Set<string>,
+  log: Log,
+  extra: { unconfirmed?: true } = {},
+): void {
+  const time = new Date().toISOString();
+  const line = (event: string, pair: string) => {
+    const [account, machine] = pair.split(' ');
+    log(JSON.stringify({ event, account, machine, time, ...extra }));
+  };
+  for (const pair of after) if (!before.has(pair)) line('grant_added', pair);
+  for (const pair of before) if (!after.has(pair)) line('grant_removed', pair);
+}
+
+const message = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);

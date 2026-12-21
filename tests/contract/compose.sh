@@ -325,6 +325,28 @@ for overlay in docker-compose.traefik.yml; do
   echo "$docs_block" | grep -qF 'redirectregex.permanent: "true"' || fail "$overlay: docs router has no permanent www redirect"
   echo "$docs_block" | grep -qF 'traefik_proxy' || fail "$overlay: docs service is not on traefik_proxy"
   pass "$overlay renders the docs host only under the docs profile"
+
+  # The private-network policy sync is opt-in by profile, publishes no port and bakes in no key.
+  REGISTRY_IMAGE_TAILNET_SYNC=dummy/tailnet-sync:dummy RENDER_FORMAT=json render "$overlay" | python3 -c '
+import json, sys
+assert "tailnet-sync" not in json.load(sys.stdin)["services"], "tailnet-sync runs without the vpn profile"
+' || fail "$overlay: tailnet-sync is active without the vpn profile"
+  REGISTRY_IMAGE_TAILNET_SYNC=dummy/tailnet-sync:dummy VPN_API_URL=https://vpn.example.test \
+    RENDER_FORMAT=json render "$overlay" --profile vpn | python3 -c '
+import json, sys
+s = json.load(sys.stdin)["services"]["tailnet-sync"]
+assert s["image"] == "dummy/tailnet-sync:dummy", s["image"]
+assert s["profiles"] == ["vpn"], s["profiles"]
+assert not s.get("ports") and not s.get("expose"), "tailnet-sync publishes a port"
+assert set(s["networks"]) == {"internal"}, s["networks"]
+env = s["environment"]
+assert set(env) == {"VISIBILITY_FILE", "VPN_API_URL", "VPN_API_KEY", "VPN_DOMAIN"}, env
+assert env["VISIBILITY_FILE"] == "/vpn-state/machine-visibility.json" and env["VPN_API_URL"] == "https://vpn.example.test", env
+assert env["VPN_API_KEY"] == "", "a key has a default value"
+vols = [(v["source"], v["target"], v.get("read_only", False)) for v in s["volumes"]]
+assert vols == [("vpn_state", "/vpn-state", True)], vols
+' || fail "$overlay: tailnet-sync under the vpn profile is not image, profile, internal network, read-only visibility volume and env only"
+  pass "$overlay renders tailnet-sync only under the vpn profile, without ports or keys, reading the visibility volume read-only"
 done
 
 # Only develop and prod serve the docs; every other stack leaves the profile off.
@@ -453,7 +475,7 @@ pass "previews profile: frps http-only behind the nginx gate, wildcard routes, p
 # Headscale (the private network) under the `vpn` profile: its own Traefik overlay, bakers as
 # its OIDC login, a deny-all policy seeded once, and no trace of it while the profile is off.
 (
-  export VPN_DOMAIN=vpn.example.test VPN_OIDC_CLIENT_SECRET=dummy-oidc-secret
+  export VPN_DOMAIN=vpn.example.test VPN_OIDC_CLIENT_SECRET=dummy-oidc-secret REGISTRY_IMAGE_TAILNET_SYNC=dummy/tailnet-sync:dummy
   export PREVIEW_DOMAIN=preview.example.test PREVIEW_PLUGIN_SECRET=dummy-plugin-secret RENDER_FORMAT=json
   # The vpn variables set, profile and overlay off: nothing of the vpn renders.
   render docker-compose.traefik.yml -f docker-compose.previews.yml --profile docs --profile previews > "${TMPDIR:-/tmp}/bakers-novpn.json"
@@ -466,12 +488,15 @@ NOVPN_JSON="${TMPDIR:-/tmp}/bakers-novpn.json" VPN_JSON="${TMPDIR:-/tmp}/bakers-
   VPNPROFILE_JSON="${TMPDIR:-/tmp}/bakers-vpnprofile.json" python3 <<'PYTEST'
 import json, os, re, shutil, subprocess, tempfile
 plain = open(os.environ["NOVPN_JSON"]).read()
+# php and cron always name the visibility file; empty, so Drupal writes nothing.
+for name in ("php", "cron"):
+    assert json.loads(plain)["services"][name]["environment"]["VPN_VISIBILITY_FILE"] == "", name
 for needle in ("headscale", "VPN_", "3478"):
-    assert needle not in plain, f"{needle} renders while the vpn profile is off"
+    assert needle not in plain.replace('"VPN_VISIBILITY_FILE": ""', ""), f"{needle} renders while the vpn profile is off"
 
 def without_vpn(c):
     for key in ("services", "configs", "volumes"):
-        for name in [n for n in c.get(key, {}) if n.startswith("headscale")]:
+        for name in [n for n in c.get(key, {}) if n.startswith("headscale") or n == "tailnet-sync"]:
             del c[key][name]
     return c
 assert without_vpn(json.load(open(os.environ["VPNPROFILE_JSON"]))) == json.loads(plain), "the vpn profile changes more than its own services"
@@ -515,8 +540,10 @@ def check_vpn(c, where, router, resolver):
     e = s["deploy"]["environment"]
     assert (e["VPN_DOMAIN"], e["VPN_OIDC_CLIENT_SECRET"]) == ("vpn.example.test", "dummy-oidc-secret"), f"{where}: deploy"
     for name in ("php", "cron"):
-        assert not any(k.startswith("VPN_") for k in s[name].get("environment") or {}), f"{where}: {name} gets VPN env"
-    assert "VPN_API_KEY" not in json.dumps(c), f"{where}: a Headscale API key reaches the stack"
+        assert not any(k.startswith("VPN_") and k != "VPN_VISIBILITY_FILE" for k in s[name].get("environment") or {}), f"{where}: {name} gets VPN env"
+    # Only the policy sync gets the API key.
+    others = {**c, "services": {n: v for n, v in s.items() if n != "tailnet-sync"}}
+    assert "VPN_API_KEY" not in json.dumps(others), f"{where}: a Headscale API key reaches the stack"
     labels = hs["labels"]
     assert labels[f"traefik.http.routers.{router}-vpn.rule"] == "Host(`vpn.example.test`)", where
     assert labels[f"traefik.http.routers.{router}-vpn.tls.certresolver"] == resolver, where
