@@ -29,6 +29,19 @@ import {
   ddevProxyArgs,
 } from './ddev-proxy.js';
 import { placeholderOf, syncSecrets } from './secrets.js';
+import {
+  archiveOf,
+  dropWarm,
+  type ProvisionUp,
+  profileCommand,
+  readWarm,
+  templateOf,
+  type WarmOptions,
+  warmDir,
+  warmName,
+  warmState,
+  warmUp,
+} from './warm.js';
 
 export interface SbxOptions {
   /** Hosts each sandbox may reach beyond the sbx policy preset. */
@@ -53,6 +66,8 @@ export interface SbxOptions {
   secrets?: Record<string, { value: string; hosts: string[] }>;
   /** Runtime slot key: `allow` joins allowHosts; a denied host outside `ignore` fails the run. */
   network?: { allow?: string[]; ignore?: string[] };
+  /** Start new ticket sandboxes from a warm per-project template; absent: cold. */
+  warm?: WarmOptions;
 }
 
 /**
@@ -100,6 +115,12 @@ export interface SbxDeps {
   cachePath: string;
   /** The host CLI build the launch command runs from; mounted read-only. */
   cliRoot: string;
+  /** The conductor's project name; names the warm template. */
+  project?: string;
+  /** The project's `hooks.provision_up`; the warm-up runs one profile of it. */
+  provisionUp?: ProvisionUp | undefined;
+  /** The project's Git work tree on the host; the warm-up clones it. */
+  projectRoot?: string | undefined;
 }
 
 /** What the host keeps per ticket, outside the directory its sandbox mounts. */
@@ -124,6 +145,10 @@ const DEFAULT_MEMORY = '8g';
 const DEFAULT_CPUS = 4;
 /** The host cannot reclaim a guest's page cache; dropping it returns the pages (as root, via the guest's sudo). */
 const TRIM_SCRIPT = "sudo -n sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'";
+/** Loads the warm template's image archive ($1) into the sandbox's Docker. */
+const LOAD_SCRIPT = 'docker load -q -i "$1" >/dev/null';
+/** A failed warm-up is not retried sooner. */
+const WARM_RETRY_MS = 3_600_000;
 const trimFailed = (name: string) =>
   `runtime-sbx: page cache trim failed in ${name}`;
 /** How long a ticket whose sandbox could not be set up is held before it is claimed again. */
@@ -254,6 +279,109 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     for (const host of hosts)
       await sbx(['policy', 'allow', 'network', '--sandbox', name, host]);
   };
+  /** What a new sandbox may reach: a ticket's, and the warm-up's alike. */
+  const createHosts = [
+    ...new Set([
+      ...(options.allowHosts ?? []),
+      ...networkAllow,
+      ...secretHosts,
+    ]),
+  ];
+  /** `sbx create` flags; from a warm template its image replaces `image`. */
+  const createFlags = (template?: string | false) => [
+    '-m',
+    options.memory ?? DEFAULT_MEMORY,
+    '--cpus',
+    String(options.cpus ?? DEFAULT_CPUS),
+    ...(template
+      ? ['--pull', 'never', '-t', template]
+      : options.image
+        ? ['-t', options.image]
+        : []),
+    ...(options.kits ?? []).flatMap((kit) => ['--kit', kit]),
+    ...Object.entries(options.kitArgs ?? {}).flatMap(([n, v]) => [
+      '--kit-arg',
+      `${n}=${v}`,
+    ]),
+  ];
+  const warmCommand = options.warm
+    ? profileCommand(deps.provisionUp, options.warm.profile)
+    : undefined;
+  /** The project's template name, when `warm` is configured and usable. */
+  const warm =
+    warmCommand && deps.project && deps.projectRoot
+      ? warmName(
+          deps.project,
+          options.image,
+          options.kits ?? [],
+          deps.projectRoot,
+          options.warm?.profile,
+        )
+      : undefined;
+  if (options.warm && !warm)
+    deps.logger.warn(
+      { profile: options.warm.profile },
+      !warmCommand
+        ? 'runtime-sbx: warm names no provision_up profile of this project (set warm.profile); ticket sandboxes start cold'
+        : 'runtime-sbx: warm needs the project name and its Git work tree; ticket sandboxes start cold',
+    );
+  let warming: Promise<void> | undefined;
+  let warmFailedAt = Number.NEGATIVE_INFINITY;
+  /** After a failed warm create, tickets start cold for an hour instead of failing and rebuilding each time. */
+  let warmCreateFailedAt = Number.NEGATIVE_INFINITY;
+  /** At most one warm-up per runtime (and per host, by its lock); never awaited by a run. */
+  const startWarmUp = (name: string) => {
+    if (warming || Date.now() - warmFailedAt < WARM_RETRY_MS) return;
+    warming = warmUp({
+      exec: deps.exec,
+      logger: deps.logger,
+      cachePath: deps.cachePath,
+      name,
+      sandbox: `${prefix}warm-${name}`,
+      projectRoot: deps.projectRoot as string,
+      command: warmCommand as string,
+      createFlags: createFlags(),
+      allowHosts: createHosts,
+      secretNames,
+    })
+      .then((result) => {
+        if (result === 'failed') warmFailedAt = Date.now();
+      })
+      .catch((err: unknown) => {
+        warmFailedAt = Date.now();
+        deps.logger.warn({ err: String(err) }, 'runtime-sbx: warm-up failed');
+      })
+      .finally(() => {
+        warming = undefined;
+      });
+  };
+  /** The template a new `workload` sandbox starts from, and whether it needs a rebuild. */
+  const warmFor = async (workload: string) => {
+    // shortcut: claude only, the workload the template is saved from; widen once a codex sandbox is shown to start from it.
+    if (
+      !warm ||
+      workload !== 'claude' ||
+      Date.now() - warmCreateFailedAt < WARM_RETRY_MS
+    )
+      return undefined;
+    const template = templateOf(warm);
+    // unverified (sbx 0.51): `sbx template ls` prints one template per row, its name first.
+    const listed = await sbx(['template', 'ls']).then(
+      ({ stdout }) =>
+        stdout
+          .split(/\s+/)
+          .some((t) => t === template || t.startsWith(`${template}:`)),
+      () => false,
+    );
+    return {
+      name: warm,
+      state: warmState(
+        readWarm(deps.cachePath, warm),
+        listed,
+        options.warm?.maxAgeDays,
+      ),
+    };
+  };
   // Config and env-file changes restart the runner, so one sync per runtime keeps sbx in line.
   let synced: Promise<void> | undefined = syncSecrets(options.secrets, deps);
   synced.catch(() => {}); // wrap reports it; never an unhandled rejection
@@ -342,32 +470,68 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     mkdirSync(join(ticketDir(name), 'runs'), { recursive: true, mode: 0o700 });
     deps.logger.info({ sandbox: name }, 'creating the ticket sandbox');
     // sbx 0.51: extra workspaces mount at their host path, `:ro` read-only.
-    await sbx([
-      'create',
-      '--static-mcp',
-      'none',
-      '--name',
-      name,
-      '-m',
-      options.memory ?? DEFAULT_MEMORY,
-      '--cpus',
-      String(options.cpus ?? DEFAULT_CPUS),
-      ...(options.image ? ['-t', options.image] : []),
-      ...(options.kits ?? []).flatMap((kit) => ['--kit', kit]),
-      ...Object.entries(options.kitArgs ?? {}).flatMap(([n, v]) => [
-        '--kit-arg',
-        `${n}=${v}`,
-      ]),
-      workload,
-      ...mounts,
-    ]);
-    await allow(name, [
-      ...new Set([
-        ...(options.allowHosts ?? []),
-        ...networkAllow,
-        ...secretHosts,
-      ]),
-    ]);
+    const create = (template?: string) =>
+      sbx([
+        'create',
+        '--static-mcp',
+        'none',
+        '--name',
+        name,
+        ...createFlags(template && templateOf(template)),
+        workload,
+        ...mounts,
+        // Not recorded in `mounts`: a sandbox made cold must keep passing the mount check.
+        ...(template ? [`${warmDir(deps.cachePath, template)}:ro`] : []),
+      ]);
+    const fromWarm = await warmFor(workload);
+    let warmed = false;
+    if (fromWarm && fromWarm.state !== 'absent') {
+      const started = Date.now();
+      try {
+        await create(fromWarm.name);
+        warmed = true;
+        deps.logger.info(
+          {
+            sandbox: name,
+            template: templateOf(fromWarm.name),
+            seconds: Math.round((Date.now() - started) / 1000),
+          },
+          'runtime-sbx: ticket sandbox created from the warm template',
+        );
+      } catch (err) {
+        // A broken template never fails the run: drop it, start cold, rebuild it.
+        await sbx(['rm', '-f', name]).catch(() => {});
+        dropWarm(deps.cachePath, fromWarm.name);
+        warmCreateFailedAt = Date.now();
+        deps.logger.warn(
+          { sandbox: name, err: String(err) },
+          `runtime-sbx: warm create of ${name} from ${templateOf(fromWarm.name)} failed; creating it cold`,
+        );
+      }
+    }
+    if (!warmed) await create();
+    if (fromWarm && (fromWarm.state !== 'fresh' || !warmed))
+      startWarmUp(fromWarm.name);
+    await allow(name, createHosts);
+    if (warmed && fromWarm) {
+      const archive = archiveOf(deps.cachePath, fromWarm.name);
+      if (existsSync(archive))
+        await sbx(['exec', name, 'sh', '-c', LOAD_SCRIPT, 'sh', archive]).catch(
+          (err: unknown) =>
+            deps.logger.warn(
+              { sandbox: name, err: String(err) },
+              `runtime-sbx: could not load the warm image archive into ${name}; its provision_up pulls the images`,
+            ),
+        );
+      if (options.trimPageCache !== false)
+        await sbx(['exec', name, 'sh', '-c', TRIM_SCRIPT]).catch(
+          (err: unknown) =>
+            deps.logger.warn(
+              { sandbox: name, err: String(err) },
+              trimFailed(name),
+            ),
+        );
+    }
     const state = {
       name,
       worktreePath: ws,
