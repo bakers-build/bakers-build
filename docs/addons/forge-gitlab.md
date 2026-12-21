@@ -56,6 +56,7 @@ Start the runner and let a run call `forge_checks` with `ref` set to the default
 
 ## Good to know
 
+- `forge_rerun_failed` retries the head pipeline's failed jobs (in the issue fork with `fork`); the Developer role and `api` scope above allow it.
 - Required means the head pipeline and every job without `allow_failure`; a manual job that may not fail stays `pending` until it is played.
 - Every merge sends `squash` and `should_remove_source_branch`, so nothing stored on the MR decides them. A stored `force_remove_source_branch: true` on a source that must be kept blocks the merge until the branch owner clears it.
 - bakers.build does not watch the token's expiry date.

@@ -41,6 +41,7 @@ Without a `forge` entry no tool is served; without `backend.use` the runner won'
 | `forge_pr_upsert` | Opens, updates or retargets the PR/MR into the derived base; `request_reviewers` only adds ticket reviewers, by public e-mail. | Refuses non-Conventional Commits titles first; names skipped reviewers. |
 | `forge_checks` | Lists checks with raw `conclusion`, `run_id`, `job_id` and `overall`. | Read only. |
 | `forge_job_log` | A job's log tail, 16 KiB by default. | Read only. |
+| `forge_rerun_failed` | Reruns the failed and cancelled jobs of a CI run on an owned branch's current head; default the newest run, or a `run_id` from `forge_checks`. Returns the `run_id` to follow. | Refuses a run not on that head, still running, or without a failed job. |
 | `forge_issue_update` | Labels or comments on the origin issue. | [GitLab](/addons/forge-gitlab) only. |
 | `forge_merge` | Merges an owned branch's PR/MR. | Correct target, valid title, no conflict, `overall` is `success`. |
 
