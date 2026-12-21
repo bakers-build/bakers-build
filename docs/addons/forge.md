@@ -23,7 +23,7 @@ addons: [
 ],
 ```
 
-Without `backend.use` the runner won't start.
+Without a `forge` entry no tool is served; without `backend.use` the runner won't start.
 
 ## Options
 
@@ -55,10 +55,10 @@ Tools take the ticket, `branch_name` and `base_branch` from the calling run, els
 
 ## Isolation
 
-Network git runs in a throwaway repository on the clone's object store, without config or hooks, against the configured URL. Config and hooks planted in the clone have no effect; a clone whose `objects/info/alternates` lists another object store is refused. The token travels as an environment header and is redacted from every result.
+Network git runs in a throwaway repository on the clone's object store against the configured URL, so config and hooks planted in the clone have no effect; a clone whose `objects/info/alternates` lists another object store is refused. The token travels as an environment header, redacted from every result.
 
 ## Good to know
 
-- Without these tools a run falls back to `git` and the service's client, allowed in `sandbox` permissions only as trusted commands.
+- Without these tools a run falls back to `git` and the service's client, in `sandbox` only as trusted commands.
 
 Package source in a checkout: `bakers-cli/addons/forge`.
