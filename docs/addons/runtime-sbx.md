@@ -42,10 +42,10 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 ## How it works
 
 - **Per ticket:** the first run creates the sandbox with `sbx create`, the agent's
-  harness id as workload, plus `image` and `kits`. Later runs reuse it until `sbx rm <name>` or
+  harness id as workload, `image` and `kits`. Later runs reuse it until `sbx rm <name>` or
   worktree removal.
 - **Nothing is installed:** DDEV, Node and the rest come from `image`,
-  [`kits`](/addons/runtime-sbx/kits) or `provision_up`.
+  [`kits`](/addons/runtime-sbx/kits), `provision_up` or a [`warm`](/addons/runtime-sbx/warm) template.
 - **Holds:** a failed setup, kit builds included, holds the ticket 5 minutes with sbx's error; so
   does a sandbox without `node`, or with another workload, mounts or `kits`, naming `sbx rm <name>`.
 - **Runs:** the agent starts with `sbx exec` in a work tree on the sandbox's own disk, at the
