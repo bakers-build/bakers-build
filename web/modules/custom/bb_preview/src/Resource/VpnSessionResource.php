@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\bb_preview\Resource;
+
+use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Access\WorkspaceResolverInterface;
+use Drupal\bb_core\Conductor\ConductorRegistrar;
+use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_inbox\Resource\PlainResourceTrait;
+use Drupal\jsonapi\ResourceResponse;
+use Drupal\jsonapi_resources\Resource\ResourceBase;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Route;
+
+/**
+ * A runner's VPN login server: its workspace's, or NULL.
+ *
+ * Only the address: the runner joins with its operator's own secret.
+ */
+final class VpnSessionResource extends ResourceBase implements ContainerInjectionInterface {
+
+  use OwnConductorTrait;
+  use PlainResourceTrait;
+
+  private const TYPE = 'bb_vpn_session';
+
+  private const FIELDS = ['login_server'];
+
+  public function __construct(
+    private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly AccountInterface $currentUser,
+    private readonly ConductorRegistrar $registrar,
+    private readonly WorkspaceResolverInterface $workspaceResolver,
+  ) {}
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container): static {
+    return new static(
+      $container->get('entity_type.manager'),
+      $container->get('current_user'),
+      $container->get('bb_core.conductor_registrar'),
+      $container->get(WorkspaceResolverInterface::class),
+    );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getRouteResourceTypes(Route $route, string $route_name): array {
+    return [self::plainResourceType(self::TYPE, self::FIELDS)];
+  }
+
+  /**
+   * Handles the session POST: `{conductor_id}`.
+   */
+  public function process(Request $request): ResourceResponse {
+    $conductor = $this->ownConductor($this->requestAttributes($request)['conductor_id'] ?? NULL);
+    // The resolver memoizes the object; load it for the current value.
+    $id = $this->workspaceResolver->resolve($conductor)?->id();
+    $workspace = $id === NULL ? NULL : $this->entityTypeManager->getStorage('bb_workspace')->load($id);
+    $login = $workspace instanceof BbWorkspaceInterface ? $workspace->get('vpn_login_server')->value : NULL;
+    $values = ['login_server' => is_string($login) && $login !== '' ? $login : NULL];
+    return $this->plainResponse($request, self::plainResourceType(self::TYPE, self::FIELDS), (string) $conductor->uuid(), $values);
+  }
+
+}

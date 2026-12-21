@@ -57,3 +57,14 @@ bb_preview.host:
   requirements:
     _permission: 'register bakers conductor'
     _csrf_request_header_token: 'TRUE'
+
+# A runner's VPN login server, its workspace's; only for the owner of an active
+# runner.
+bb_preview.vpn_session:
+  path: '/%jsonapi%/bakers/vpn/session'
+  methods: ['POST']
+  defaults:
+    _jsonapi_resource: Drupal\bb_preview\Resource\VpnSessionResource
+  requirements:
+    _permission: 'register bakers conductor'
+    _csrf_request_header_token: 'TRUE'
