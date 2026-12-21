@@ -1,7 +1,7 @@
 # GitHub migration
 
-GitHub is public with `next` as its default branch and `main` as stable. Both have active PR,
-required-check and history-protection rules.
+GitHub is public with `next` as its default branch and `main` as stable. Both have active PR
+and history-protection rules; [Checks](#checks) covers the required check.
 
 ## Checks
 
@@ -11,7 +11,9 @@ skipped in two cases:
 
 - **Docs only.** A pull request that changes nothing outside `docs/`. `branch_policy`, `mr_title`
   and `docs_pages` still run; `docs_pages` includes the repository contracts that read `docs/`
-  and need no install.
+  and need no package install. Not covered, although they read `docs/` too: `compose.sh`,
+  `appearance.mjs`, and the CLI tests `ports-frp/tests/frp.test.ts` and `addon-guide.test.ts`. A
+  docs change that breaks one of them fails the next code PR.
 - **Release to `main` with a tested tree.** A pull request into `main`, or the push that merges it,
   whose tree equals the tree of its `next` commit, when that commit has a green `GitHub checks`
   push run on `next` whose tested images are still stored (30 days). `release.yml` then deploys
@@ -22,10 +24,11 @@ token and the Actions API. `next` itself is never skipped: its push run builds a
 that both releases deploy.
 
 The `required` aggregate fails if any prerequisite fails or is cancelled, or is skipped for any
-other reason than these two or the event rules under [Runner selection](#runner-selection). It must be configured as a required check with strict
-up-to-date branch protection before GitHub becomes authoritative. Repository policy must
-also require a merge commit for `main`, preserving the frozen release second parent.
-These rules are active on both GitHub branches.
+other reason than these two or the event rules under [Runner selection](#runner-selection). It must be a required status check on `main` **and** on `next`: the PR
+into `next` is the only run of the PR checks for a release that reuses its `next` tree. Neither
+branch requires up-to-date branches, so two PRs that pass alone but break together are caught only
+as far as the after-merge jobs test them. `main` accepts merge commits only, preserving the frozen release second
+parent.
 
 The PHP, CLI, renderer (glibc and musl), theme/Storybook, configuration, compose, docs,
 skill-version and title checks run the validation commands. The image gate builds

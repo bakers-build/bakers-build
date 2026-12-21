@@ -88,7 +88,6 @@ jobs:
           test "$(jq -r .head release-plan/plan.json)" = "$RELEASE_HEAD"
           echo "version=$(jq -r .version release-plan/plan.json)" >> "$GITHUB_OUTPUT"
           echo "CI_SOURCE_SHA=$(jq -r .commit release-plan/plan.json)" >> "$GITHUB_ENV"
-          echo "CI_SOURCE_REF=$RELEASE_BRANCH" >> "$GITHUB_ENV"
           echo "CI_RELEASE_VERSION=$(jq -r .version release-plan/plan.json)" >> "$GITHUB_ENV"
       # A main run whose tree passed on `next` skips its image gate: the release takes that next run's images.
       - name: Resolve image source

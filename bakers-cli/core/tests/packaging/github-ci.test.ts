@@ -720,10 +720,13 @@ jq -r "$4" <<<"$body"
     docs_pages: [
       'node docs/scripts/check-pages.mjs',
       'node --test docs/scripts/manual.test.mjs docs/scripts/marketplace.test.mjs docs/scripts/third-party.test.mjs docs/scripts/config-fields.test.mjs',
-      // The contracts that read docs/ and need no install; a docs-only PR skips the conductor job.
+      // The contracts that read docs/ and need no package install; a docs-only PR skips the conductor job.
       'bash tests/contract/commit-convention.sh',
       'bash tests/contract/merge-request-options.sh',
+      'bash tests/contract/old-name-gate.sh',
+      'bash tests/contract/test-project-guard.sh',
       'bash tests/contract/test-users.sh',
+      'node tests/contract/runner-wording.mjs',
       'python3 tests/contract/skill-references.py',
     ],
     config_sync: [

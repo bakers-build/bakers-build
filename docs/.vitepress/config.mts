@@ -15,10 +15,10 @@ const require = createRequire(import.meta.url)
 const vitepressRequire = createRequire(require.resolve('vitepress/package.json'))
 const vueRoot = dirname(vitepressRequire.resolve('vue/package.json'))
 
-// The public site is the merge gate's `docs` image (Dockerfile), built with the target
-// branch and commit as build args; local builds are identified explicitly.
-const { CI_COMMIT_REF_NAME, CI_COMMIT_SHORT_SHA } = process.env
-const DOCS_VERSION = CI_COMMIT_SHORT_SHA ? `${CI_COMMIT_REF_NAME} · ${CI_COMMIT_SHORT_SHA}` : 'development'
+// The public site is the merge gate's `docs` image (Dockerfile), built with the
+// commit as build arg; local builds are identified explicitly.
+// No branch: a release to main may deploy the image built on next.
+const DOCS_VERSION = process.env.CI_COMMIT_SHORT_SHA || 'development'
 const SITE_URL = 'https://bakers.build'
 const RELEASES_URL = 'https://www.npmjs.com/package/@bakers-build/bakers?activeTab=versions'
 

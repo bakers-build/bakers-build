@@ -2,7 +2,6 @@
 # Only for disposable CI runners: never point this at a deployment daemon.
 set -euo pipefail
 revision=${CI_SOURCE_SHA:-$GITHUB_SHA}
-source_ref=${CI_SOURCE_REF:-$GITHUB_REF_NAME}
 # Every Docker name is the run's own: two gates on one host (push to next, release PR into main) run side by side.
 id=gate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
 export REGISTRY_IMAGE_PHP=bakers-gate/php:$id REGISTRY_IMAGE_NGINX=bakers-gate/nginx:$id REGISTRY_IMAGE_E2E=bakers-gate/e2e:$id
@@ -15,7 +14,7 @@ secrets=()
 if [ -n "${COMPOSER_AUTH:-}" ]; then secrets+=(--secret id=composer_auth,env=COMPOSER_AUTH); fi
 for image in "${images[@]}"; do
   docker build "${labels[@]}" "${secrets[@]}" --target "$image" --label "org.opencontainers.image.revision=$revision" \
-    --build-arg "CI_COMMIT_REF_NAME=$source_ref" --build-arg "CI_COMMIT_SHORT_SHA=${revision:0:8}" \
+    --build-arg "CI_COMMIT_SHORT_SHA=${revision:0:8}" \
     -t "bakers-gate/$image:$id" .
 done
 docker build -f docker/e2e/Dockerfile -t "$REGISTRY_IMAGE_E2E" .

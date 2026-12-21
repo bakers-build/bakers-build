@@ -177,9 +177,13 @@ jobs:
           node --test docs/scripts/manual.test.mjs docs/scripts/marketplace.test.mjs docs/scripts/third-party.test.mjs docs/scripts/config-fields.test.mjs docs/scripts/addon-options.test.mjs
           bash tests/contract/docs-preview.sh
           # Contracts that read docs/: a docs-only PR skips the conductor job that runs them otherwise.
+          apt-get update && apt-get install -y --no-install-recommends jq
           bash tests/contract/commit-convention.sh
           bash tests/contract/merge-request-options.sh
+          bash tests/contract/old-name-gate.sh
+          bash tests/contract/test-project-guard.sh
           bash tests/contract/test-users.sh
+          node tests/contract/runner-wording.mjs
           python3 tests/contract/skill-references.py
     container: node:22
   config_sync:
