@@ -81,6 +81,15 @@ project rulesets. Other addon QA commands and generic snapshot, multisite and co
 machinery have been removed. The standalone playground uses its own `ddev init` for a minimal
 Drupal installation; it is not a full recipe-test control plane.
 
+### Private network (Headscale)
+
+DDEV runs Headscale with the `vpn` profile's config at `https://vpn.<project>.ddev.site`
+(`.ddev/docker-compose.headscale.yaml`; `tests/contract/compose.sh` keeps both configs equal). It
+signs in through the site: `ddev start` creates missing OAuth keys in the `oauth_keys` volume, and
+the recipe installers write the `headscale` client (`drush bb:vpn-client`). A Tailscale client on the `ddev_default` network that
+trusts the mkcert root logs in with
+`tailscale up --login-server https://vpn.<project>.ddev.site`.
+
 ## Config export check at commit
 
 `.githooks/pre-commit` runs `scripts/check-config-export-clean.sh` in DDEV, only when the commit touches

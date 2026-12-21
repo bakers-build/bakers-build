@@ -23,6 +23,16 @@ web_extra_exposed_ports:
     container_port: 6006
     http_port: 6005
     https_port: 6007
+# The site's OAuth signing keys (the local Headscale signs in through it) live in the
+# oauth_keys volume (docker-compose.headscale.yaml); a missing pair is created on start.
+hooks:
+  post-start:
+    - exec: >-
+        sudo chown "$(id -u):$(id -g)" /var/www/oauth-keys
+        && { [ -f /var/www/oauth-keys/private.key ]
+        || { openssl genrsa -out /var/www/oauth-keys/private.key 2048
+        && openssl rsa -in /var/www/oauth-keys/private.key -pubout -out /var/www/oauth-keys/public.key
+        && chmod 600 /var/www/oauth-keys/private.key; }; }
 
 # Key features of DDEV's config.yaml:
 

@@ -10,11 +10,16 @@ use Drupal\bb_core\EventSubscriber\ForwardedBasicAuthSubscriber;
 use Drupal\bb_core\Hook\LoadedEntityChecksumHooks;
 use Drupal\bb_core\JsonApi\BbResourceTypeRepository;
 use Drupal\bb_core\JsonApi\FreshNormalizationCacher;
+use Drupal\bb_core\OpenIdConnect\NonceIdTokenResponse;
+use Drupal\bb_core\OpenIdConnect\OidcNonce;
 use Drupal\bb_core\Storage\PreviewSampleEntityGenerator;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * Swaps in the authentication subscriber, JSON:API and UI Patterns services.
+ *
+ * Also restores the OpenID Connect user claims a contrib module narrows, and
+ * adds the nonce to the ID token.
  *
  * A class swap rather than a decorator, because the method that has to change
  * — ResourceTypeRepository::createResourceType() — is protected and a decorator
@@ -36,6 +41,22 @@ final class BbCoreServiceProvider extends ServiceProviderBase {
     if ($container->has('ui_patterns.sample_entity_generator')) {
       $container->findDefinition('ui_patterns.sample_entity_generator')
         ->setClass(PreviewSampleEntityGenerator::class);
+    }
+    // simple_oauth_server_metadata redefines this list with registered JWT
+    // claims only, which drops email and name from the ID token and userinfo;
+    // OIDC clients such as Headscale identify the person by those.
+    if ($container->hasParameter('simple_oauth.openid.claims')) {
+      $container->setParameter('simple_oauth.openid.claims', array_values(array_unique([
+        ...(array) $container->getParameter('simple_oauth.openid.claims'),
+        'sub', 'name', 'preferred_username', 'email', 'email_verified',
+        'locale', 'profile', 'updated_at', 'zoneinfo',
+      ])));
+    }
+    // A class swap: the ID token's builder is protected. It adds the nonce.
+    if ($container->hasDefinition('simple_oauth.server.response_type')) {
+      $container->getDefinition('simple_oauth.server.response_type')
+        ->setClass(NonceIdTokenResponse::class)
+        ->addMethodCall('setNonceSource', [new Reference(OidcNonce::class), new Reference('request_stack')]);
     }
     if (!$container->hasDefinition('jsonapi.resource_type.repository')) {
       // The jsonapi module is optional; nothing to do when it is absent.
