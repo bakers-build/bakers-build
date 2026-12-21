@@ -31,6 +31,10 @@ if ($smtp_dsn = getenv('MAIL_SMTP_DSN')) {
 if (getenv('MAIL_FROM_ADDRESS') && !filter_var(getenv('MAIL_FROM_ADDRESS'), FILTER_VALIDATE_EMAIL)) {
   throw new \RuntimeException('MAIL_FROM_ADDRESS must be an email address');
 }
+// The machine-visibility file the private-network sync reads (`vpn` profile).
+if (getenv('VPN_VISIBILITY_FILE')) {
+  $settings['bb_vpn_visibility_file'] = getenv('VPN_VISIBILITY_FILE');
+}
 
 // Deployment settings — included from settings.php when running in a
 // deployed container (DB_HOST is set there, absent under DDEV). Overrides the

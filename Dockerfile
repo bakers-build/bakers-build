@@ -119,6 +119,24 @@ COPY --chmod=0755 docker/docs/marketplace-host.sh /docker-entrypoint.d/40-market
 COPY --chmod=0755 docker/docs/robots-host.sh /docker-entrypoint.d/41-robots-host.sh
 COPY --from=docs-build /repo/docs/.vitepress/dist /usr/share/nginx/html
 
+# --- tailnet-sync stage: writes the Headscale policy from machine visibility ---
+# Runs only in the `vpn` Compose profile. No runtime dependencies (Node fetch);
+# TypeScript and the Node types exist only in the build stage.
+FROM node:22-bookworm-slim AS tailnet-sync-build
+WORKDIR /repo/bakers-cli
+RUN npm install --no-save --no-audit --no-fund typescript@5.9.3 @types/node@22
+COPY bakers-cli/tsconfig.base.json ./
+COPY bakers-cli/addons/tailnet-sync/package.json bakers-cli/addons/tailnet-sync/tsconfig.json addons/tailnet-sync/
+COPY bakers-cli/addons/tailnet-sync/src addons/tailnet-sync/src
+RUN npx tsc -p addons/tailnet-sync
+
+FROM node:22-bookworm-slim AS tailnet-sync
+WORKDIR /app
+COPY bakers-cli/addons/tailnet-sync/package.json ./
+COPY --from=tailnet-sync-build /repo/bakers-cli/addons/tailnet-sync/dist/src dist/src
+USER node
+CMD ["node", "dist/src/main.js"]
+
 # --- PHPUnit stage (CI merge gate only, never deployed) ---
 # The shipped `php` image plus the dev dependencies, so the gate's `phpunit` job runs
 # the unit and kernel tests on the shipped code and PHP runtime.

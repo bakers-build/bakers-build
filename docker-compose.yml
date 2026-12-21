@@ -10,12 +10,13 @@ services:
   # (Drush compiles its DI container into /tmp) before php starts.
   init-perms:
     image: alpine:3
-    command: sh -c "chown -R 1000:1000 /pf /privf /oauthkeys && chown 1000:1000 /tmpdir && chmod 1777 /tmpdir"
+    command: sh -c "chown -R 1000:1000 /pf /privf /oauthkeys /vpnstate && chown 1000:1000 /tmpdir && chmod 1777 /tmpdir"
     volumes:
       - public_files:/pf
       - private_files:/privf
       - tmp_files:/tmpdir
       - oauth_keys:/oauthkeys
+      - vpn_state:/vpnstate
     restart: "no"
 
   db:
@@ -175,12 +176,15 @@ services:
       PHP_FPM_USER: "wodby"
       PHP_FPM_GROUP: "wodby"
       PHP_FPM_CLEAR_ENV: "no"
+      # Where Drupal writes machine visibility for tailnet-sync; empty = off.
+      VPN_VISIBILITY_FILE: ${VPN_VISIBILITY_FILE:-}
     volumes:
       - public_files:/var/www/html/web/sites/default/files
       - private_files:/var/www/html/private-files
       # Writable /tmp for Drush's compiled DI container (named volume, per stack).
       - tmp_files:/tmp
       - oauth_keys:/var/www/oauth-keys
+      - vpn_state:/var/www/vpn-state
     networks:
       - internal
 
@@ -240,10 +244,13 @@ services:
       MAIL_SMTP_DSN: ${MAIL_SMTP_DSN:-}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-}
+      # Cron rewrites the machine-visibility file as the safety net.
+      VPN_VISIBILITY_FILE: ${VPN_VISIBILITY_FILE:-}
     volumes:
       - public_files:/var/www/html/web/sites/default/files
       - private_files:/var/www/html/private-files
       - tmp_files:/tmp
+      - vpn_state:/var/www/vpn-state
     command: >
       sh -c 'while true; do
         /var/www/html/vendor/bin/drush core:cron || true;
@@ -260,6 +267,25 @@ services:
     restart: unless-stopped
     environment:
       DOCS_DOMAIN: ${DOCS_DOMAIN:-}
+    networks:
+      - internal
+
+  # The private-network policy sync (Dockerfile `tailnet-sync` target): every 30 s it writes
+  # the Headscale policy from the machine-visibility file Drupal writes to vpn_state (set
+  # VPN_VISIBILITY_FILE=/var/www/vpn-state/machine-visibility.json with the profile).
+  # Profile-gated: only stacks that set COMPOSE_PROFILES=...,vpn run it; no port is published.
+  tailnet-sync:
+    image: "${REGISTRY_IMAGE_TAILNET_SYNC:-}"
+    profiles: [vpn]
+    restart: unless-stopped
+    environment:
+      VISIBILITY_FILE: /vpn-state/machine-visibility.json
+      VPN_API_URL: ${VPN_API_URL:-}
+      VPN_API_KEY: ${VPN_API_KEY:-}
+      # Only machines whose workspace names this host as its login server get rules.
+      VPN_DOMAIN: ${VPN_DOMAIN:-}
+    volumes:
+      - vpn_state:/vpn-state:ro
     networks:
       - internal
 
@@ -405,6 +431,7 @@ volumes:
   private_files:
   tmp_files:
   oauth_keys:
+  vpn_state:
   headscale:
 
 networks:
