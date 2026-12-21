@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import {
   type Device,
   grants,
@@ -8,9 +9,8 @@ import {
 } from './policy.js';
 
 export interface Env {
-  BAKERS_URL: string;
-  /** A managed bakers key, `<client_id>:<secret>`. */
-  BAKERS_API_KEY: string;
+  /** The machine-visibility file bakers writes on a shared volume. */
+  VISIBILITY_FILE: string;
   VPN_API_URL: string;
   VPN_API_KEY: string;
 }
@@ -18,7 +18,7 @@ export interface Env {
 type Log = (line: string) => void;
 
 /**
- * One cycle: read bakers and the tailnet, write the rendered policy if it
+ * One cycle: read the visibility file and the tailnet, write the rendered policy if it
  * differs from the live one, then delete blocked accounts' nodes. Any read or
  * guard failure writes nothing and logs one line; the next cycle retries.
  */
@@ -36,7 +36,7 @@ export async function syncOnce(
   let live: Partial<Policy>;
   let next: Policy;
   try {
-    visibility = await readBakers(env, fetch);
+    visibility = await readVisibility(env.VISIBILITY_FILE);
     devices =
       (
         (await read(
@@ -95,34 +95,9 @@ export async function syncOnce(
   }
 }
 
-/** Machine visibility from bakers, through a client_credentials token of the managed key. */
-async function readBakers(
-  env: Env,
-  fetch: typeof globalThis.fetch,
-): Promise<Visibility> {
-  const separator = env.BAKERS_API_KEY.indexOf(':');
-  const token = (await read(
-    fetch,
-    `${env.BAKERS_URL}/oauth/token`,
-    { 'content-type': 'application/x-www-form-urlencoded' },
-    {
-      method: 'POST',
-      body: new URLSearchParams({
-        grant_type: 'client_credentials',
-        client_id: env.BAKERS_API_KEY.slice(0, separator),
-        client_secret: env.BAKERS_API_KEY.slice(separator + 1),
-      }).toString(),
-    },
-  )) as { access_token?: string };
-  const body = (await read(
-    fetch,
-    `${env.BAKERS_URL}/jsonapi/bakers/machine-visibility`,
-    {
-      authorization: `Bearer ${token.access_token}`,
-      accept: 'application/vnd.api+json',
-    },
-  )) as { data?: { attributes?: Visibility }[] };
-  const attributes = body.data?.[0]?.attributes;
+/** Machine visibility from the file bakers writes; missing or malformed throws. */
+async function readVisibility(path: string): Promise<Visibility> {
+  const attributes = JSON.parse(await readFile(path, 'utf8')) as Visibility;
   const strings = (list: unknown) =>
     Array.isArray(list) && list.every((item) => typeof item === 'string');
   if (
@@ -134,7 +109,7 @@ async function readBakers(
         typeof machine?.machine_id === 'string' && strings(machine.viewers),
     )
   ) {
-    throw new Error('bakers answered an unexpected machine-visibility shape');
+    throw new Error(`${path} has an unexpected machine-visibility shape`);
   }
   return attributes;
 }

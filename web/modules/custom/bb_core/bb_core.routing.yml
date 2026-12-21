@@ -601,16 +601,3 @@ entity.bb_workspace.transfer_form:
     _description: 'Move everything of this workspace into another workspace you own.'
   requirements:
     _custom_access: '\Drupal\bb_core\Access\WorkspaceTransferAccess::access'
-
-# Machine visibility for the private-network policy sync (tailnet-sync): a
-# service account with `read machine visibility`, over OAuth only.
-bb_core.machine_visibility:
-  path: '/%jsonapi%/bakers/machine-visibility'
-  methods: ['GET']
-  defaults:
-    _jsonapi_resource: Drupal\bb_core\Resource\MachineVisibilityResource
-  requirements:
-    _permission: 'read machine visibility'
-    _custom_access: '\Drupal\bb_core\Resource\MachineVisibilityResource::access'
-  options:
-    _auth: ['oauth2']

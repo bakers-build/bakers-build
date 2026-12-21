@@ -1,13 +1,9 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Device, Policy, Visibility } from '../src/policy.js';
 import { type Env, syncOnce } from '../src/sync.js';
-
-const env: Env = {
-  BAKERS_URL: 'https://bakers.test',
-  BAKERS_API_KEY: 'bb_client:secret',
-  VPN_API_URL: 'https://vpn.test',
-  VPN_API_KEY: 'vpn-key',
-};
 
 const box: Device = {
   id: '7',
@@ -36,7 +32,10 @@ const granted: Policy = {
   ],
 };
 
-/** A fake bakers + Tailscale API; `down` makes one endpoint answer 500. */
+/**
+ * The visibility file bakers writes, plus a fake Tailscale API. `down` makes
+ * one endpoint answer 500, or with 'visibility file' leaves the file missing.
+ */
 function world(state: {
   visibility: Visibility;
   devices: Device[];
@@ -44,6 +43,19 @@ function world(state: {
   down?: string;
   deleteFails?: boolean;
 }) {
+  const env: Env = {
+    VISIBILITY_FILE: join(
+      mkdtempSync(join(tmpdir(), 'tailnet-sync-')),
+      'machine-visibility.json',
+    ),
+    VPN_API_URL: 'https://vpn.test',
+    VPN_API_KEY: 'vpn-key',
+  };
+  const publish = () => {
+    if (state.down !== 'visibility file')
+      writeFileSync(env.VISIBILITY_FILE, JSON.stringify(state.visibility));
+  };
+  publish();
   const calls: string[] = [];
   const fetch = (async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
@@ -54,9 +66,6 @@ function world(state: {
       new Response(JSON.stringify(body), { status: 200 });
     if (state.down && call.includes(state.down))
       return new Response('down', { status: 500 });
-    if (call === 'POST /oauth/token') return json({ access_token: 'token' });
-    if (call === 'GET /jsonapi/bakers/machine-visibility')
-      return json({ data: [{ attributes: state.visibility }] });
     if (call === 'GET /api/v2/tailnet/-/devices')
       return json({ devices: state.devices });
     if (call === 'GET /api/v2/tailnet/-/acl') return json(state.policy);
@@ -72,6 +81,8 @@ function world(state: {
   }) as typeof globalThis.fetch;
   const lines: string[] = [];
   return {
+    env,
+    publish,
     fetch,
     calls,
     lines,
@@ -94,12 +105,12 @@ describe('syncOnce', () => {
       devices: [box],
       policy: empty,
     });
-    await syncOnce(env, w.fetch, w.log);
+    await syncOnce(w.env, w.fetch, w.log);
     expect(writes(w.calls)).toBe(1);
     expect(w.state.policy).toEqual(granted);
 
     w.calls.length = 0;
-    await syncOnce(env, w.fetch, w.log);
+    await syncOnce(w.env, w.fetch, w.log);
     expect(writes(w.calls)).toBe(0);
   });
 
@@ -115,36 +126,36 @@ describe('syncOnce', () => {
       devices: [box],
       policy: reordered,
     });
-    await syncOnce(env, w.fetch, w.log);
+    await syncOnce(w.env, w.fetch, w.log);
     expect(writes(w.calls)).toBe(0);
   });
 
   it.each([
-    ['bakers', '/jsonapi/bakers/machine-visibility'],
-    ['the token exchange', '/oauth/token'],
+    ['the visibility file', 'visibility file'],
     ['the device list', '/devices'],
     ['the policy read', 'GET /api/v2/tailnet/-/acl'],
-  ])('writes nothing and logs one line when %s fails, then converges once it is back', async (_name, down) => {
+  ])('writes nothing and logs one line when %s fails or is missing, then converges once it is back', async (_name, down) => {
     const w = world({
       visibility: sees(['ann@example.com']),
       devices: [box],
       policy: empty,
       down,
     });
-    await syncOnce(env, w.fetch, w.log);
+    await syncOnce(w.env, w.fetch, w.log);
     expect(writes(w.calls)).toBe(0);
     expect(w.lines).toHaveLength(1);
     expect(w.state.policy).toEqual(empty);
 
     delete w.state.down;
-    await syncOnce(env, w.fetch, w.log);
+    w.publish();
+    await syncOnce(w.env, w.fetch, w.log);
     expect(w.state.policy).toEqual(granted);
   });
 
-  it('writes nothing when bakers answers an unexpected shape or the guard refuses', async () => {
+  it('writes nothing when the visibility file has an unexpected shape or the guard refuses', async () => {
     for (const visibility of [{ machines: 'x' }, sees(['*'])] as Visibility[]) {
       const w = world({ visibility, devices: [box], policy: empty });
-      await syncOnce(env, w.fetch, w.log);
+      await syncOnce(w.env, w.fetch, w.log);
       expect(writes(w.calls)).toBe(0);
       expect(w.lines).toHaveLength(1);
     }
@@ -157,7 +168,7 @@ describe('syncOnce', () => {
       policy: empty,
       down: 'POST /api/v2/tailnet/-/acl',
     });
-    await syncOnce(env, w.fetch, w.log);
+    await syncOnce(w.env, w.fetch, w.log);
     expect(w.lines).toEqual(['policy write rejected: 500 down']);
   });
 
@@ -189,13 +200,13 @@ describe('syncOnce', () => {
       devices: nodes,
       policy: empty,
     });
-    await syncOnce(env, w.fetch, w.log);
+    await syncOnce(w.env, w.fetch, w.log);
     expect(w.calls.filter((call) => call.startsWith('DELETE'))).toEqual([
       'DELETE /api/v2/device/8',
     ]);
 
     w.state.deleteFails = true;
-    await syncOnce(env, w.fetch, w.log);
+    await syncOnce(w.env, w.fetch, w.log);
     expect(w.lines).toEqual([
       'node delete failed for Eve@example.com (8): 500',
     ]);
@@ -207,10 +218,11 @@ describe('syncOnce', () => {
       devices: [box],
       policy: empty,
     });
-    await syncOnce(env, w.fetch, w.log);
-    await syncOnce(env, w.fetch, w.log);
+    await syncOnce(w.env, w.fetch, w.log);
+    await syncOnce(w.env, w.fetch, w.log);
     w.state.visibility = sees(['bob@example.com']);
-    await syncOnce(env, w.fetch, w.log);
+    w.publish();
+    await syncOnce(w.env, w.fetch, w.log);
     const events = w.lines.map(
       (line) => JSON.parse(line) as Record<string, string>,
     );
