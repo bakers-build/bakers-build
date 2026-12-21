@@ -26,6 +26,11 @@
       "default": 4,
       "description": "CPUs per new sandbox (sbx create --cpus). Without it sbx would give each sandbox every CPU. An existing sandbox keeps its count until sbx rm."
     },
+    "maxSandboxes": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Sandboxes running at once on this host, warm-ups included, over every conductor that shares the runner's cache directory. Default: floor((host RAM - 8 GiB) / memory), at least 1. At the limit a new sandbox stops the least recently used idle one; with none idle the run is held for five minutes. Sandboxes keep running after their run, so their links stay up until the room is needed."
+    },
     "trimPageCache": {
       "type": "boolean",
       "default": true,

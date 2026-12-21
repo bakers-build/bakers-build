@@ -28,6 +28,7 @@ import {
   DDEV_ROUTER_BIND_SCRIPT,
   DDEV_WEB_BIND_SCRIPT,
 } from '../src/ddev-proxy.js';
+import { ensureSlot } from '../src/slots.js';
 import { archiveOf, warmDir, warmName, writeWarm } from '../src/warm.js';
 
 const TOKEN = 'run-token-0123456789';
@@ -139,7 +140,12 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
 
 const runtime = (options = {}, extra: Partial<SbxDeps> = {}) =>
   sbxRuntime(
-    { allowHosts: ['ftp.drupal.org', 'registry.npmjs.org'], ...options },
+    {
+      allowHosts: ['ftp.drupal.org', 'registry.npmjs.org'],
+      // Independent of the test host's RAM.
+      maxSandboxes: 10,
+      ...options,
+    },
     {
       exec,
       logger: {
@@ -589,8 +595,8 @@ it.each([
   expect((err as Error).message).toContain(
     `sbx exec ${name} true && git --git-dir '${join(parent, '.git')}' fetch --update-head-ok sandbox-${name} 'bakers/bb-7:bakers/bb-7' && sbx rm ${name}`,
   );
-  // Nothing that could change the sandbox.
-  expect(calls.map((c) => c.args)).toEqual([['ls']]);
+  // Nothing that could change the sandbox: the slot claim and the sandbox check only list.
+  expect(calls.map((c) => c.args)).toEqual([['ls'], ['ls']]);
 });
 
 it('restarts a sandbox once when its mount of the Git directory is stale', async () => {
@@ -1518,4 +1524,53 @@ it('creates cold without another rebuild within an hour of a failed warm create'
     1,
   );
   expect(warmCreates()).toHaveLength(1);
+});
+
+/** Another conductor's sandbox holding a slot, busy with `pid`. */
+const otherSandbox = async (pid: number) => {
+  sandboxes.add('bb-other-bb-1');
+  await ensureSlot(join(root, 'cache'), 'bb-other-bb-1', 1, {
+    listed: async () => [...sandboxes],
+    stop: async () => {},
+    pid,
+    now: () => 0,
+  });
+};
+
+it('holds a run while maxSandboxes sandboxes run busy on the host', async () => {
+  await otherSandbox(process.pid);
+  const err = await start(runtime({ maxSandboxes: 1 }), 'run-1').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect(String((err as Error).message)).toContain(
+    'runtime-sbx: 1 of 1 sandboxes run on this host (maxSandboxes); held',
+  );
+  expect(sbx('create')).toEqual([]);
+});
+
+it('stops the idle sandbox of another ticket to make room', async () => {
+  // A pid no process has: its runner is gone.
+  await otherSandbox(2 ** 22 + 1);
+  await start(runtime({ maxSandboxes: 1 }), 'run-1');
+  expect(sbx('stop').map((c) => c.args)).toEqual([['stop', 'bb-other-bb-1']]);
+  expect(sbx('create')).toHaveLength(1);
+});
+
+it('keeps the sandbox running after its run, idle for the next claim', async () => {
+  const rt = runtime({ maxSandboxes: 1 });
+  await start(rt, 'run-1');
+  await rt.cleanup?.(runOf('run-1'));
+  expect(sbx('stop')).toEqual([]);
+  expect(sbx('rm')).toEqual([]);
+  const own = [...sandboxes][0] as string;
+  sandboxes.add('bb-other-bb-1');
+  await expect(
+    ensureSlot(join(root, 'cache'), 'bb-other-bb-1', 1, {
+      listed: async () => [...sandboxes],
+      stop: async () => {},
+      pid: process.pid,
+      now: () => Date.now(),
+    }),
+  ).resolves.toEqual({ evicted: own });
 });

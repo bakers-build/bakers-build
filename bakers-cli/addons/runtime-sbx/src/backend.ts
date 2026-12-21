@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { totalmem } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import type {
   AgentRuntimeInfo,
@@ -29,6 +30,7 @@ import {
   ddevProxyArgs,
 } from './ddev-proxy.js';
 import { placeholderOf, syncSecrets } from './secrets.js';
+import { defaultMaxSandboxes, ensureSlot, releaseSlot } from './slots.js';
 import {
   archiveOf,
   dropWarm,
@@ -68,6 +70,8 @@ export interface SbxOptions {
   network?: { allow?: string[]; ignore?: string[] };
   /** Start new ticket sandboxes from a warm per-project template; absent: cold. */
   warm?: WarmOptions;
+  /** Sandboxes running at once on this host, warm-ups included; default: what fits beside 8 GiB for the host. */
+  maxSandboxes?: number;
 }
 
 /**
@@ -304,6 +308,34 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       `${n}=${v}`,
     ]),
   ];
+  const limit =
+    options.maxSandboxes ??
+    defaultMaxSandboxes(totalmem(), options.memory ?? DEFAULT_MEMORY);
+  /** Marks `name` busy in a host-wide slot; false when every slot is busy. */
+  const claim = async (name: string) => {
+    const result = await ensureSlot(deps.cachePath, name, limit, {
+      // unverified (sbx 0.51): `sbx ls` prints one sandbox name per row.
+      listed: async () => (await sbx(['ls'])).stdout.split(/\s+/),
+      stop: async (other) => {
+        await sbx(['stop', other]);
+      },
+      pid: process.pid,
+      now: Date.now,
+    });
+    if (typeof result === 'object')
+      deps.logger.info(
+        { sandbox: name, stopped: result.evicted },
+        `runtime-sbx: stopped the idle sandbox ${result.evicted} to stay within maxSandboxes (${limit})`,
+      );
+    return result !== 'full';
+  };
+  const release = (name: string, drop = false) =>
+    releaseSlot(deps.cachePath, name, drop).catch((err: unknown) =>
+      deps.logger.warn(
+        { sandbox: name, err: String(err) },
+        `runtime-sbx: could not release the slot of ${name}`,
+      ),
+    );
   const warmCommand = options.warm
     ? profileCommand(deps.provisionUp, options.warm.profile)
     : undefined;
@@ -332,18 +364,29 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   /** At most one warm-up per runtime (and per host, by its lock); never awaited by a run. */
   const startWarmUp = (name: string) => {
     if (warming || Date.now() - warmFailedAt < WARM_RETRY_MS) return;
-    warming = warmUp({
-      exec: deps.exec,
-      logger: deps.logger,
-      cachePath: deps.cachePath,
-      name,
-      sandbox: `${prefix}warm-${name}`,
-      projectRoot: deps.projectRoot as string,
-      command: warmCommand as string,
-      createFlags: createFlags(),
-      allowHosts: createHosts,
-      secretNames,
-    })
+    const sandbox = `${prefix}warm-${name}`;
+    // No room on the host: skipped like a locked warm-up, tried again with the next cold create.
+    warming = claim(sandbox)
+      .then(async (room) => {
+        if (!room) return 'locked';
+        try {
+          return await warmUp({
+            exec: deps.exec,
+            logger: deps.logger,
+            cachePath: deps.cachePath,
+            name,
+            sandbox,
+            projectRoot: deps.projectRoot as string,
+            command: warmCommand as string,
+            createFlags: createFlags(),
+            allowHosts: createHosts,
+            secretNames,
+          });
+        } finally {
+          // The warm-up removes its sandbox.
+          await release(sandbox, true);
+        }
+      })
       .then((result) => {
         if (result === 'failed') warmFailedAt = Date.now();
       })
@@ -601,6 +644,13 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         synced = undefined; // the claim after the hold syncs again
         throw held(err);
       }
+      const room = await claim(name).catch((err) => {
+        throw held(err);
+      });
+      if (!room)
+        throw held(
+          `runtime-sbx: ${limit} of ${limit} sandboxes run on this host (maxSandboxes); held`,
+        );
       // Every run: the sandbox may have been removed since the last one.
       const state = await ensureSandbox(name, launch, workload).catch((err) => {
         throw held(err);
@@ -819,6 +869,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
                 trimFailed(name),
               ),
           );
+        // It keeps running, so its links stay up until another sandbox needs the room.
+        if (existsSync(runDir)) await release(name);
         rmSync(runDir, { recursive: true, force: true });
       }
     },
@@ -826,6 +878,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       for (const state of states()) {
         if (state.worktreePath !== worktreePath) continue;
         await sbx(['rm', '-f', state.name]);
+        await release(state.name, true);
         rmSync(ticketDir(state.name), { recursive: true, force: true });
         rmSync(stateFile(state.name), { force: true });
       }
@@ -833,6 +886,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     envCommand(worktreePath, command, envNames, key) {
       const state = states().find((s) => s.worktreePath === worktreePath);
       // Never a silent host fallback: the sandbox comes with the first dispatch's wrap.
+      // shortcut: claims no slot (this hook is synchronous); a stopped sandbox restarts outside maxSandboxes until its next run claims one. Upgrade if envCommand turns async.
       if (!state)
         throw new Error(`runtime-sbx: no sandbox for ${worktreePath} yet`);
       // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.

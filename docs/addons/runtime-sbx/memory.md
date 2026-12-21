@@ -14,6 +14,15 @@ sandboxes then push the host into swap and OOM kills.
   exit code stays. `trimPageCache: false` turns both off.
 - **Existing sandboxes** keep the limits they were created with; `sbx rm <name>` applies new ones on
   the ticket's next run. The runner does not hold them.
+- **Bound:** at most `maxSandboxes` sandboxes run at once on the host, warm-ups included; default
+  floor((host RAM − 8 GiB) / `memory`), at least 1 (6 on a 60 GiB host with `8g`). Each sandbox
+  holds a slot in `~/.cache/bakers/runtime-sbx/slots.json`, shared by every conductor of the user,
+  from its first start until `sbx rm`; it stays running after its run, so its preview and login
+  links work. A new sandbox at the limit stops (`sbx stop`) the least recently used one whose run
+  has ended, and takes its slot; that sandbox's links answer again with its next run. With every
+  sandbox busy the run is held for five minutes: `runtime-sbx: <n> of <n> sandboxes run on this host
+  (maxSandboxes); held`. A warm-up that finds no room is skipped until the next cold create.
+  Command and link tools on a stopped sandbox restart it outside the bound until its next run.
 - **Rule of thumb:** `max_parallel` ≈ usable RAM / 8 GiB, usable RAM being the host's RAM minus
   what the host itself needs: about 6 tickets on a 60 GiB host with an 8 GiB reserve.
 

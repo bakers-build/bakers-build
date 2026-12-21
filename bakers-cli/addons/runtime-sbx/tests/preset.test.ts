@@ -31,7 +31,7 @@ it('contributes an isolating runtime only at machine scope', () => {
   expect(runtimes!([], {})[0]?.prompt).toBeUndefined();
 });
 
-it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets, shared, trimPageCache and warm as its only options, with the documented defaults', () => {
+it('declares allowHosts, memory, cpus, image, kits, kitArgs, maxSandboxes, prompt, secrets, shared, trimPageCache and warm as its only options, with the documented defaults', () => {
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
   );
@@ -41,6 +41,7 @@ it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets, sh
     'image',
     'kitArgs',
     'kits',
+    'maxSandboxes',
     'memory',
     'network',
     'prompt',
@@ -52,6 +53,9 @@ it('declares allowHosts, memory, cpus, image, kits, kitArgs, prompt, secrets, sh
   expect(schema.properties.memory.default).toBe('8g');
   expect(schema.properties.cpus.default).toBe(4);
   expect(schema.properties.trimPageCache.default).toBe(true);
+  // maxSandboxes: computed from the host's RAM, so no static default.
+  expect(schema.properties.maxSandboxes).not.toHaveProperty('default');
+  expect(schema.properties.maxSandboxes.minimum).toBe(1);
   // warm: off when absent; an unknown key or maxAgeDays below 1 is rejected.
   const warm = schema.properties.warm;
   expect(warm).not.toHaveProperty('default');
