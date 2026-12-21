@@ -416,12 +416,8 @@
           "description": "Runtime alias for tickets no label or machine route places."
         },
         "read_only": {
-          "type": "array",
-          "deprecated": true,
-          "description": "Deprecated: use runtime.<alias>.locked. Counts as the locked list of every enabled isolating runtime; cannot be combined with a locked list.",
-          "items": {
-            "$ref": "#/$defs/relativePath"
-          }
+          "not": {},
+          "description": "removed: set runtime.<alias>.locked per runtime"
         },
         "image": true,
         "shared": true,

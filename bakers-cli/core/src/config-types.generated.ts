@@ -152,8 +152,8 @@ export interface ProjectConfig {
     enabled?: Array<string>;
     /** Runtime alias for tickets no label or machine route places. */
     default?: string;
-    /** Deprecated: use runtime.<alias>.locked. Counts as the locked list of every enabled isolating runtime; cannot be combined with a locked list. */
-    read_only?: Array<string>;
+    /** removed: set runtime.<alias>.locked per runtime */
+    read_only?: unknown;
     [key: string]: unknown;
   };
   /** Agent slot keys for every agent addon; a value applies only for a key in the machine's agents.allow. */

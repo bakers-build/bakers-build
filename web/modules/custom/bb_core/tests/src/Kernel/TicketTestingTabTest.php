@@ -238,15 +238,17 @@ final class TicketTestingTabTest extends KernelTestBase {
   }
 
   /**
-   * The test links sit below the instruction; the sidebar lists no link.
+   * The test links sit beside the instruction, atop the sidebar.
    */
-  public function testTestLinksSitBelowTheInstructions(): void {
+  public function testTestLinksSitBesideTheInstructions(): void {
     $root = dirname(DRUPAL_ROOT);
     foreach (['/recipes/bakers/config/', '/config/sync/'] as $home) {
       $view = Yaml::decode((string) file_get_contents($root . $home . 'views.view.ticket_testing.yml'));
       $canvas = $view['display']['testing']['display_options']['display_extenders']['display_builder']['sources'][0];
       $main = $canvas['source']['component']['slots']['main']['sources'];
-      self::assertSame(['view_rows', 'bb_ticket_test_links'], array_column($main, 'source_id'), $home);
+      self::assertSame(['view_rows'], array_column($main, 'source_id'), $home);
+      $inspector = $canvas['source']['component']['slots']['inspector']['sources'];
+      self::assertSame(['bb_ticket_test_links', 'bb_route_ticket_view'], array_column($inspector, 'source_id'), $home);
 
       $sidebar = Yaml::decode((string) file_get_contents($root . $home . 'core.entity_view_display.bb_ticket.bb_ticket.testing_sidebar.yml'));
       self::assertArrayNotHasKey('links', $sidebar['content'], $home);

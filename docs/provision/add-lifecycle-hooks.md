@@ -130,6 +130,6 @@ Forge tools do not check locked paths. Two risks remain:
 
 Review changes to locked paths before the next run, or enable only sbx.
 
-`runtime.read_only` is deprecated: it counts as the `locked` list of every enabled isolating
-runtime, logs a warning and cannot be combined with `locked`. The machine's `runtime.placement` is
+`runtime.read_only` is removed: a config that still sets it fails to load, with an error naming
+`runtime.<alias>.locked`. The machine's `runtime.placement` is
 removed: a leftover key logs a warning and has no effect.
