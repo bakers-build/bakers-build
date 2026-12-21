@@ -1,7 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { HookListener } from '@bakers-build/conductor/contract';
 import { expect, it } from 'vitest';
-import { preflight } from '../src/index.js';
+import { preflight, projectRootOf } from '../src/index.js';
 import { hooks, runtimes, scopes } from '../src/preset.js';
 
 it('contributes an isolating runtime only at machine scope', () => {
@@ -134,4 +143,34 @@ it('contributes the port exposure listeners', () => {
   expect(listener?.id).toBe('runtime-sbx');
   expect(listener?.expose_port).toBeTypeOf('function');
   expect(listener?.unexpose_port).toBeTypeOf('function');
+});
+
+it('roots a linked worktree at its main clone, so both share one warm template', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'sbx-root-'));
+  try {
+    const main = join(tmp, 'main');
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: main, stdio: 'pipe' });
+    mkdirSync(join(main, '.bakers'), { recursive: true });
+    git('init', '-q');
+    git(
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'i',
+    );
+    git('worktree', 'add', '-q', join(tmp, 'wt'));
+    mkdirSync(join(tmp, 'wt', '.bakers'));
+    const root = realpathSync(main);
+    expect(projectRootOf(join(main, '.bakers', 'config.js'))).toBe(root);
+    expect(projectRootOf(join(tmp, 'wt', '.bakers', 'config.js'))).toBe(root);
+    expect(projectRootOf(join(tmp, 'config.js'))).toBeUndefined();
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });

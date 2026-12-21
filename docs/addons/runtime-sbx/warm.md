@@ -10,8 +10,9 @@ with: { warm: { profile: 'recipe-test', maxAgeDays: 7 } }
 - **Build:** a clean sandbox (never a ticket's) mounts only its warm directory (a shallow clone of the project), runs the
   `warm.profile` of `provision_up` and nothing else, writes every Docker image into one archive,
   then `sbx template save` keeps it as `bakers-warm/<project>-<hash>`. The hash covers the project
-  name and its Git root, `image`, `kits` and `warm.profile`, so projects never share a template, even
-  two with the same name in different workspaces.
+  name and its Git root (the main clone, also from a linked worktree), `image`, `kits` and
+  `warm.profile`, so projects never share a template, even two with the same name in different
+  workspaces.
 - **Use:** a new `claude` ticket sandbox is created with `--pull never -t <template>`, mounts the
   archive's directory read-only and `docker load`s it; `memory`, `cpus`, `kits` and `kitArgs` apply
   as before. Its `provision_up` still runs.
@@ -23,7 +24,9 @@ with: { warm: { profile: 'recipe-test', maxAgeDays: 7 } }
 - **Holds no secrets:** credentials, agent homes, ticket workspaces and the archive are mounts or
   host files, which a template excludes; the warm-up gets secret placeholders only.
 - **Disk:** the archive (`~/.cache/bakers/runtime-sbx/warm-<name>/images.tar`) is about the size of
-  the project's images, plus the template in sbx's store.
+  the project's images, plus the template in sbx's store. Nothing prunes a template whose name
+  changed (other `image`, `kits`, profile or root): remove it with `sbx template rm
+  bakers-warm/<old>` and `rm -r ~/.cache/bakers/runtime-sbx/warm-<old>*`.
 
 A profile that needs more than the project's files and secret placeholders fails the warm-up.
 

@@ -132,14 +132,22 @@ const hostPreflight = (withSandboxes: boolean) =>
     },
   });
 
-/** The Git work tree holding the config; undefined when there is none (the warm-up then stays off). */
-const projectRootOf = (configPath: string) => {
+/** The main clone holding the config, linked worktrees included (as core's deriveCheckoutRoot); undefined outside Git (the warm-up then stays off). */
+export const projectRootOf = (configPath: string) => {
   try {
-    return execFileSync(
-      'git',
-      ['-C', dirname(configPath), 'rev-parse', '--show-toplevel'],
-      { stdio: 'pipe', encoding: 'utf8' },
-    ).trim();
+    return dirname(
+      execFileSync(
+        'git',
+        [
+          '-C',
+          dirname(configPath),
+          'rev-parse',
+          '--path-format=absolute',
+          '--git-common-dir',
+        ],
+        { stdio: 'pipe', encoding: 'utf8' },
+      ).trim(),
+    );
   } catch {
     return undefined;
   }
