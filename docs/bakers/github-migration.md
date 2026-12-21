@@ -12,8 +12,8 @@ skipped in two cases:
 - **Docs only.** A pull request that changes nothing outside `docs/`. `branch_policy`, `mr_title`
   and `docs_pages` still run; `docs_pages` includes the repository contracts that read `docs/`
   and need no package install. Not covered, although they read `docs/` too: `compose.sh`,
-  `appearance.mjs`, and the CLI tests `ports-frp/tests/frp.test.ts` and `addon-guide.test.ts`. A
-  docs change that breaks one of them fails the next code PR.
+  `appearance.mjs`, and the CLI tests `ports-frp/tests/frp.test.ts`, `bakers-ui/tests/readme.test.ts`
+  and `addon-guide.test.ts`. A docs change that breaks one of them fails the next code PR.
 - **Release to `main` with a tested tree.** A pull request into `main`, or the push that merges it,
   whose tree equals the tree of its `next` commit, when that commit has a green `GitHub checks`
   push run on `next` whose tested images are still stored (30 days). `release.yml` then deploys
