@@ -36,8 +36,9 @@ Checked on a host with sbx 0.51 (2026-12-21):
 
 1. **Template save of a running sandbox:** refused. sbx asks to stop the sandbox first and fails
    without a terminal, so the warm-up runs `sbx stop` before `sbx template save`.
-2. **`--kit` on a saved template:** works. `sbx create --pull never -t bakers-warm/<name> --kit
-   <kit dir> …` starts the sandbox with the kit's tools (`ddev --version` shows the kit's version).
+2. **`--kit` on a saved template:** works.
+   `sbx create --pull never -t bakers-warm/<name> --kit <kit dir> …` starts the sandbox with the
+   kit's tools (`ddev --version` shows the kit's version).
 3. **Docker images in the template:** not kept. An image pulled before the save is missing in a
    sandbox created from the template, so the image archive stays.
 
