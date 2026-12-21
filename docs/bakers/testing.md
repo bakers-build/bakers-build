@@ -165,7 +165,7 @@ section is absent on every other site.
 | Fixture account | Memberships or site role | Purpose |
 |---|---|---|
 | `fixture-agent` | Northside lead, Platform Crew, Southside member | Runner agent of `bakers-e2e-project` and the Runner test setup |
-| `fixture-automation` | Northside contributor service account, Automation Crew (no password) | Execution identity of the seeded monthly trigger on *Monthly Drupal update* |
+| `fixture-automation` | Northside contributor service account, Automation Crew (no password) | Execution identity of the seeded monthly trigger on *Monthly Drupal update*; owns the bot machine `north-bot-runner`, which `north-lead` sees through Automation Crew and `south-lead` does not |
 | `fixture-onboarding` | Northside lead, Design Crew; onboarding not completed (scenarios reset it) | Onboarding wizard's first-project step: Yes, Later, invalid input |
 | `fixture-onboarding-guest` | Northside guest; onboarding not completed (scenarios reset it) | Onboarding wizard without the first-project step |
 | `fixture-app` | Northside lead, North Crew | Registers runners, which grants it the app rank |

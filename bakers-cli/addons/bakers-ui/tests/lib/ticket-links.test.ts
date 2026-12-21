@@ -154,6 +154,21 @@ describe('linkKind', () => {
     ['github tree', 'https://github.com/o/r/tree/feat/x', 'branch'],
     ['github commit', 'https://github.com/o/r/commit/abc123', 'branch'],
     ['github repo root stays doc', 'https://github.com/o/r', 'doc'],
+    [
+      'ticket entry point',
+      'https://app.example.com/bakers/ticket/bakers-1/link/login?user=north-lead&path=/',
+      'entry',
+    ],
+    [
+      'ddev ticket entry point',
+      'https://bb-131.ddev.site/bakers/ticket/bakers-1/link/login?user=north-lead',
+      'entry',
+    ],
+    [
+      'entry point path stays entry',
+      'https://app.example.com/bakers/ticket/bakers-1/link/login?path=/checks',
+      'entry',
+    ],
   ])('%s', (_name, uri, kind) => {
     expect(linkKind(uri)).toBe(kind);
   });
@@ -174,6 +189,10 @@ describe('ticketLinkStrip and ticketTestLinks', () => {
       { title: '', url: 'https://ci.example.com/o/r/actions/runs/9' },
       { title: 'Report', uri: 'https://x.test/playwright-report/index.html' },
       { title: 'Board', uri: 'https://bb-1.ddev.site/board' },
+      {
+        title: 'Log in as Northside lead',
+        uri: 'https://app.example.com/bakers/ticket/bakers-1/link/login?user=north-lead',
+      },
       {
         title: 'Pinned',
         uri: 'https://example.com/y',
@@ -222,7 +241,7 @@ describe('ticketLinkStrip and ticketTestLinks', () => {
     expect(ticketLinkStrip(ticket({}))).toEqual([]);
   });
 
-  it('lists the report and ddev links for the Testing tab', () => {
+  it('lists the report, ddev and entry links for the Testing tab', () => {
     expect(ticketTestLinks(doc)).toEqual([
       {
         title: 'Report',
@@ -230,6 +249,11 @@ describe('ticketLinkStrip and ticketTestLinks', () => {
         kind: 'report',
       },
       { title: 'Board', href: 'https://bb-1.ddev.site/board', kind: 'ddev' },
+      {
+        title: 'Log in as Northside lead',
+        href: 'https://app.example.com/bakers/ticket/bakers-1/link/login?user=north-lead',
+        kind: 'entry',
+      },
     ]);
     expect(ticketTestLinks(ticket({}))).toEqual([]);
   });

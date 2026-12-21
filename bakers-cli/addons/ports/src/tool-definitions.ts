@@ -18,7 +18,17 @@ export const PORTS_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
     description:
       "Share one of this worktree's claimed services over the tunnel and return its URL; every eligible service when `service` is omitted.",
     placement: 'ports',
-    input: { type: 'object', properties: { service } },
+    input: {
+      type: 'object',
+      properties: {
+        service,
+        access: {
+          type: 'boolean',
+          description:
+            "with every service: add each tunnel's basic-auth user and password; never copy them into a comment",
+        },
+      },
+    },
   },
   ports_down: {
     description:

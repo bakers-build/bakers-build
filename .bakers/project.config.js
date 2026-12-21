@@ -122,10 +122,18 @@ export default {
       },
     },
   },
-  // Under an isolating runtime a run sees these read-only and cannot change
-  // them in a commit: the host runs code only from here. A change to one is
-  // made and merged by a maintainer outside the run.
-  runtime: { read_only: ['.bakers', '.ddev', '.github'] },
+  // A host runtime's run (docker, bwrap, microsandbox) sees these read-only,
+  // plus .bakers: the host runs code only from here. An sbx run runs commands
+  // in its own VM, so it may change .ddev and .bakers. Risk: docker stays
+  // enabled, so the next docker run executes such a change on the host
+  // (ddev start reads .ddev/docker-compose.*.yaml, hooks call
+  // .bakers/provision.sh). Review .ddev and .bakers changes before that run.
+  runtime: {
+    docker: { locked: ['.ddev', '.github'] },
+    bwrap: { locked: ['.ddev', '.github'] },
+    microsandbox: { locked: ['.ddev', '.github'] },
+    sbx: { locked: ['.github'] },
+  },
   // The agent plugins every run of this project gets, installed into a
   // per-declaration agent home (~/.cache/bakers/agent-homes/<harness>/<hash>):
   // the skills WORKFLOW.md bb-phase-work and the recipes require. The bakers

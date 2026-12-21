@@ -59,14 +59,16 @@ final class LinkAnswerTest extends UnitTestCase {
   }
 
   /**
-   * Access credentials go into the userinfo, URL-encoded.
+   * Access credentials stay beside the URL, never in its userinfo.
    */
-  public function testCredentialsBecomeUserinfo(): void {
+  public function testCredentialsStayBesideTheUrl(): void {
     $answer = LinkAnswer::fromResult([
       'markdown' => '[Log in](<https://p.example.test/reset/1?x=1#top>)',
       'access' => ['user' => 'preview', 'password' => 'p@ss:w/rd'],
     ]);
-    self::assertSame('https://preview:p%40ss%3Aw%2Frd@p.example.test/reset/1?x=1#top', $answer->url);
+    self::assertSame('https://p.example.test/reset/1?x=1#top', $answer->url);
+    self::assertSame(['user' => 'preview', 'password' => 'p@ss:w/rd'], $answer->access);
+    self::assertNull(LinkAnswer::fromResult(['markdown' => '[x](https://p.example.test)', 'access' => ['user' => 'u']])->access);
   }
 
   /**
