@@ -16,7 +16,7 @@ sandboxes then push the host into swap and OOM kills.
   the ticket's next run. The runner does not hold them.
 - **Bound:** at most `maxSandboxes` sandboxes run at once on the host, warm-ups included; default
   floor((host RAM − 8 GiB) / `memory`), at least 1 (6 on a 60 GiB host with `8g`). Each sandbox
-  holds a slot in `~/.cache/bakers/runtime-sbx/slots.json`, shared by every conductor of the user,
+  holds a slot in `~/.cache/bakers/runtime-sbx/slots.json`, shared by every runner of the user,
   from its first start until `sbx rm`; it stays running after its run, so its preview and login
   links work. A new sandbox at the limit stops (`sbx stop`) the least recently used one whose run
   has ended, and takes its slot; that sandbox's links answer again with its next run. With every
