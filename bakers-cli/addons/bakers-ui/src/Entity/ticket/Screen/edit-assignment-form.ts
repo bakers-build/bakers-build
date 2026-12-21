@@ -36,7 +36,7 @@ import {
 import { loadEditFormOptions } from '../Form/edit-data.js';
 import { editParentOptionSource } from '../Form/edit-parent-source.js';
 import { keyToIntent } from '../Form/keys.js';
-import { withSelectedReviewers } from '../Form/reviewer-options.js';
+import { withSelectedOptions } from '../Form/reference-options.js';
 
 interface EditAssignmentData {
   document: TicketDetailDocument;
@@ -164,19 +164,31 @@ export class EditAssignmentFormScreen extends AsyncModalScreen<EditAssignmentDat
         ...(ownerOutcome.kind === 'resolved'
           ? { ownerUserId: ownerOutcome.id }
           : {}),
-        ...(context.services.workspaceId === undefined
-          ? {}
-          : { workspaceId: context.services.workspaceId }),
+        ticketId,
       },
     ).catch(() => EMPTY_EDIT_FORM_OPTIONS);
+    // A stored value outside the offered set stays shown and selected, so
+    // saving another field never clears it (BAKERS-623 AC6).
+    const labels = includedUserLabels(document);
+    const assigneeId = relationshipId(document, 'assignee_user_id');
     const options = {
       ...loaded,
-      reviewers: withSelectedReviewers(
+      users: withSelectedOptions(
+        loaded.users,
+        assigneeId === undefined ? [] : [assigneeId],
+        labels,
+      ),
+      reviewers: withSelectedOptions(
         loaded.reviewers,
         reviewerIds(document),
-        includedUserLabels(document),
+        labels,
       ),
     };
+    // A select draws no bag failure of its own; the message line carries it.
+    this.message =
+      loaded.errors?.users === undefined
+        ? ''
+        : `Assignee options could not be loaded: ${loaded.errors.users}`;
 
     // Parent typeahead: project-scoped source with self-exclusion (D5/D11).
     // No project ⇒ no source, so the bag stays absent and the field shows

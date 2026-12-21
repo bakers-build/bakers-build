@@ -5,7 +5,7 @@
 // local filter, the suggestion cursor, pick and cancel — all live in `Form/`;
 // nothing of them is repeated here.
 //
-// The screen's only user read is `loadWhoCandidates`, composed as
+// The screen's only user read is the site's assignee handler, composed as
 // `whoOptionSource` (D5) — never a second lookup path.
 
 import {
