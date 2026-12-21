@@ -58,9 +58,34 @@ final class MachineVisibilityExport implements DestructableInterface {
       return;
     }
     try {
-      if (!is_dir(dirname($path)) || !is_writable(dirname($path))) {
-        throw new \RuntimeException('its directory is missing or not writable');
-      }
+      $this->publish($path);
+    }
+    catch (\Throwable $e) {
+      $this->logger->error('Machine visibility file @path not written: @message', [
+        '@path' => $path,
+        '@message' => $e->getMessage(),
+      ]);
+    }
+  }
+
+  /**
+   * Computes and replaces the file, one request at a time.
+   *
+   * The lock is held from reading to renaming, so a slower request never
+   * publishes older access over a revocation. All writers share the volume.
+   *
+   * @throws \RuntimeException
+   *   When the file cannot be locked or written.
+   */
+  private function publish(string $path): void {
+    if (!is_dir(dirname($path)) || !is_writable(dirname($path))) {
+      throw new \RuntimeException('its directory is missing or not writable');
+    }
+    $lock = fopen($path . '.lock', 'c');
+    if ($lock === FALSE || !flock($lock, LOCK_EX)) {
+      throw new \RuntimeException('its lock file cannot be locked');
+    }
+    try {
       $json = json_encode($this->build(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
       // Same directory, then rename: a reader never sees a partial file.
       $temp = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
@@ -71,11 +96,8 @@ final class MachineVisibilityExport implements DestructableInterface {
         throw new \RuntimeException('writing or renaming the temporary file failed');
       }
     }
-    catch (\Throwable $e) {
-      $this->logger->error('Machine visibility file @path not written: @message', [
-        '@path' => $path,
-        '@message' => $e->getMessage(),
-      ]);
+    finally {
+      flock($lock, LOCK_UN);
     }
   }
 
@@ -87,8 +109,11 @@ final class MachineVisibilityExport implements DestructableInterface {
    */
   private function build(): array {
     $this->visibility->reset();
+    // Another request may have changed what this one loaded before the lock.
+    foreach (['user', 'og_membership', 'bb_team', 'bb_machine'] as $type) {
+      $this->entityTypeManager->getStorage($type)->resetCache();
+    }
     $users = $this->entityTypeManager->getStorage('user');
-    $users->resetCache();
     $machines = [];
     foreach ($this->entityTypeManager->getStorage('bb_machine')->loadMultiple() as $machine) {
       assert($machine instanceof BbMachineInterface);

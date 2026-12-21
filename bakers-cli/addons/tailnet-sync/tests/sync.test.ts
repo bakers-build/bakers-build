@@ -153,12 +153,36 @@ describe('syncOnce', () => {
   });
 
   it('writes nothing when the visibility file has an unexpected shape or the guard refuses', async () => {
-    for (const visibility of [{ machines: 'x' }, sees(['*'])] as Visibility[]) {
-      const w = world({ visibility, devices: [box], policy: empty });
+    const outside: Device = { ...box, addresses: ['10.0.0.1'] };
+    for (const [visibility, device] of [
+      [{ machines: 'x' } as unknown as Visibility, box],
+      [sees(['ann@example.com']), outside],
+    ] as const) {
+      const w = world({ visibility, devices: [device], policy: empty });
       await syncOnce(w.env, w.fetch, w.log);
       expect(writes(w.calls)).toBe(0);
       expect(w.lines).toHaveLength(1);
     }
+  });
+
+  it('still revokes grants and deletes blocked nodes when one viewer has an odd e-mail', async () => {
+    const laptop: Device = {
+      id: '8',
+      name: 'laptop',
+      user: 'eve@example.com',
+      addresses: ['100.64.0.8'],
+    };
+    const w = world({
+      visibility: {
+        ...sees(['admin@localhost']),
+        blocked: ['eve@example.com'],
+      },
+      devices: [box, laptop],
+      policy: granted,
+    });
+    await syncOnce(w.env, w.fetch, w.log);
+    expect(w.state.policy).toEqual(empty);
+    expect(w.calls).toContain('DELETE /api/v2/device/8');
   });
 
   it('logs a rejected write with its status and body', async () => {

@@ -118,13 +118,9 @@ async function read(
   fetch: typeof globalThis.fetch,
   url: string,
   headers: Record<string, string>,
-  init: RequestInit = {},
 ): Promise<unknown> {
-  const response = await fetch(url, { ...init, headers });
-  if (!response.ok)
-    throw new Error(
-      `${init.method ?? 'GET'} ${url} answered ${response.status}`,
-    );
+  const response = await fetch(url, { headers });
+  if (!response.ok) throw new Error(`GET ${url} answered ${response.status}`);
   return response.json();
 }
 

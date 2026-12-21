@@ -37,8 +37,9 @@ export const hostOf = (machineId: string): string =>
 
 /**
  * Renders the complete policy: deny by default, per viewer and machine one
- * port-22 accept, and per viewer one ssh accept as `bakers`. Throws when the
- * result could grant more than that, so the caller writes nothing.
+ * port-22 accept, and per viewer one ssh accept as `bakers`. An odd machine or
+ * viewer is skipped and logged, so every other revocation still applies. Throws
+ * when the result could grant more than that, so the caller writes nothing.
  */
 export function render(
   visibility: Visibility,
@@ -56,7 +57,24 @@ export function render(
   const machines = [...visibility.machines].sort((a, b) =>
     a.machine_id.localeCompare(b.machine_id),
   );
-  for (const { machine_id, viewers } of machines) {
+  // Owners register IDs independently, so a duplicate could open another owner's node.
+  const registered = new Map<string, number>();
+  for (const { machine_id } of machines)
+    registered.set(
+      hostOf(machine_id),
+      (registered.get(hostOf(machine_id)) ?? 0) + 1,
+    );
+  for (const machine of machines) {
+    const { machine_id } = machine;
+    if ((registered.get(hostOf(machine_id)) ?? 0) > 1) {
+      log(`skip machine ${machine_id}: its ID is registered more than once`);
+      continue;
+    }
+    const viewers = machine.viewers.filter((viewer) => {
+      if (EMAIL.test(viewer)) return true;
+      log(`skip viewer ${viewer} of machine ${machine_id}: not an e-mail`);
+      return false;
+    });
     if (viewers.length === 0) continue;
     if (!HOST_LABEL.test(machine_id.toLowerCase())) {
       log(`skip machine ${machine_id}: not a valid host label`);
@@ -80,7 +98,7 @@ export function render(
       continue;
     }
     policy.hosts[host] = `${ip}/32`;
-    for (const viewer of [...viewers].sort()) {
+    for (const viewer of viewers.sort()) {
       policy.acls.push({
         action: 'accept',
         src: [viewer],

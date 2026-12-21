@@ -6,6 +6,8 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\bb_core\Access\MachineVisibilityExport;
+use Drupal\bb_core\Access\MachineVisibilityInterface;
 use Drupal\og\Og;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
@@ -162,9 +164,56 @@ final class MachineVisibilityExportTest extends KernelTestBase {
   }
 
   /**
+   * A revocation survives a slower request that computed the file before it.
+   *
+   * A forked process is the second request: it revokes while the first one is
+   * between computing and publishing the file.
+   */
+  public function testRevocationSurvivesSlowerConcurrentRequest(): void {
+    // The site directory is a virtual one that no other process sees.
+    $directory = sys_get_temp_dir() . '/machine-visibility-' . bin2hex(random_bytes(4));
+    mkdir($directory);
+    $this->file = $directory . '/machine-visibility.json';
+    $this->setSetting('bb_vpn_visibility_file', $this->file);
+    $child = 0;
+    $viewers = function ($machine) use (&$child): array {
+      $ids = $this->container->get('bb_core.machine_visibility')->viewerIds($machine);
+      if ($child === 0) {
+        $child = pcntl_fork();
+        if ($child === 0) {
+          Og::getMembership($this->team, $this->accounts['dev'])?->delete();
+          $this->endRequest();
+          // Ends the copy without running the test runner's shutdown.
+          posix_kill((int) getmypid(), SIGKILL);
+        }
+        // Long enough for the other request to finish if nothing holds it.
+        sleep(2);
+      }
+      return $ids;
+    };
+    $visibility = $this->createStub(MachineVisibilityInterface::class);
+    $visibility->method('viewerIds')->willReturnCallback($viewers);
+    $slow = new MachineVisibilityExport(
+      $this->container->get('entity_type.manager'),
+      $visibility,
+      $this->container->get('logger.channel.bb_core'),
+    );
+    $slow->write();
+    self::assertGreaterThan(0, $child);
+    pcntl_waitpid($child, $status);
+    $machines = $this->read()['machines'];
+    array_map(unlink(...), glob($directory . '/*') ?: []);
+    rmdir($directory);
+    self::assertSame(['machine_id' => 'bot-box', 'viewers' => []], $machines[0]);
+  }
+
+  /**
    * Ends the request as the kernel does: services needing destruction run.
    */
   private function endRequest(): void {
+    $services = $this->container->getParameter('kernel.destructable_services');
+    self::assertIsArray($services);
+    self::assertContains('bb_core.machine_visibility_export', $services);
     $this->container->get('bb_core.machine_visibility_export')->destruct();
   }
 
