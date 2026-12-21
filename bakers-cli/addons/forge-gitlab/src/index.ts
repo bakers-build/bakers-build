@@ -384,6 +384,14 @@ const factory: ForgeBackendFactory = async (raw, context) => {
         );
       return tail(log, maxBytes);
     },
+    rerunFailed: async (runId, fork) =>
+      (
+        (await apiAt(
+          fork ? projectApi(fork.path) : project,
+          `/pipelines/${runId}/retry`,
+          { method: 'POST' },
+        )) as { id: number }
+      ).id,
     issueLabels: async (issueUrl) => labelsOf(issue(issueUrl).at),
     updateIssueLabels: async (issueUrl, { add, remove }) => {
       const i = issue(issueUrl);
