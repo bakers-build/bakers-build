@@ -3,7 +3,7 @@
 # Compose comes from this repo at each stack's branch; images are pulled per branch
 # (:<branch>); secrets are Komodo Variables referenced as [[NAME]].
 #
-# Environment: develop -> dev2, prod -> bakers-prod (162.55.171.54). Both hosts run the
+# Environment: develop -> dev2, prod -> bakers-prod (Core VM 10.10.0.40 behind 91.99.46.161). Both hosts run the
 # same Traefik ingress (TLS-ALPN challenge, network traefik_proxy), layered on the shared
 # ingress-agnostic docker-compose.yml via file_paths.
 
@@ -103,7 +103,7 @@ MAIL_FROM_NAME=[[BB_DEVELOP_MAIL_FROM_NAME]]
 """
 
 # Production. branch main -> stack bakers-prod on its own server (Komodo server
-# "bakers-prod", 162.55.171.54), Traefik ingress like dev2. Domain app.bakers.build,
+# "bakers-prod", Core VM 10.10.0.40 behind 91.99.46.161), Traefik ingress like dev2. Domain app.bakers.build,
 # DNS only in Cloudflare so Traefik's TLS-ALPN challenge reaches the host.
 [[stack]]
 name = "bakers-prod"
