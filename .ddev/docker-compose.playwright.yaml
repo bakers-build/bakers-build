@@ -3,7 +3,8 @@
 # The image tag matches @playwright/test in tests/playwright/package-lock.json
 # (tests/contract/ddev-provision.sh). No @playwright/cli release bundles playwright-core 1.61.1
 # (each uses an alpha), so the pinned @playwright/cli installs its own Chromium revision into the
-# image's /ms-playwright beside the suite's.
+# image's /ms-playwright beside the suite's; PLAYWRIGHT_SKIP_BROWSER_GC keeps the suite's revision,
+# which that install would otherwise delete as unused.
 services:
   playwright:
     container_name: ddev-${DDEV_SITENAME}-playwright
@@ -13,7 +14,7 @@ services:
         FROM mcr.microsoft.com/playwright:v1.61.1-noble
         COPY --from=docker:26-cli /usr/local/bin/docker /usr/local/bin/docker
         RUN npm install -g @playwright/cli@0.1.23 \
-         && playwright-cli install-browser chromium \
+         && PLAYWRIGHT_SKIP_BROWSER_GC=1 playwright-cli install-browser chromium \
          && chmod -R a+rX /ms-playwright \
          && ln -s /var/www/html/docker/e2e/drush /usr/local/bin/drush
     labels:

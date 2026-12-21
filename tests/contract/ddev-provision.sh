@@ -319,6 +319,8 @@ locked="$(node -p 'require(process.argv[1]).packages["node_modules/@playwright/t
 service="$root/.ddev/docker-compose.playwright.yaml"
 grep -qxF "        FROM mcr.microsoft.com/playwright:v$locked-noble" "$service" 2>/dev/null || fail "$service does not run mcr.microsoft.com/playwright:v$locked-noble"
 grep -qE '@playwright/cli@[0-9]+\.[0-9]+\.[0-9]+ ' "$service" 2>/dev/null || fail "$service does not pin @playwright/cli"
+# Without it the cli's browser install garbage-collects the image's browsers, which the suite uses.
+grep -qF 'PLAYWRIGHT_SKIP_BROWSER_GC=1 playwright-cli install-browser' "$service" 2>/dev/null || fail "$service lets playwright-cli remove the suite's browsers"
 [ ! -e "$root/.ddev/web-build/Dockerfile.playwright" ] || fail 'the web image still builds Playwright'
 grep -qF 'exec-host: bash .bakers/scripts/docker-sock-gid.sh' "$root/.ddev/config.yaml" || fail 'no pre-start hook writes DOCKER_SOCK_GID'
 grep -qF "cd tests/playwright && npm ci" "$root/.ddev/commands/host/init" || fail 'init does not install the Playwright suite'
