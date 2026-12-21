@@ -180,7 +180,9 @@ async function mintKey(
     signal: AbortSignal.timeout(15000),
   });
   if (!tokenRes.ok)
-    throw new Error(`the login server refused the OAuth client (HTTP ${tokenRes.status})`);
+    throw new Error(
+      `the login server refused the OAuth client (HTTP ${tokenRes.status})`,
+    );
   const token = ((await tokenRes.json()) as { access_token?: unknown })
     .access_token;
   if (typeof token !== 'string' || !token)
@@ -208,7 +210,9 @@ async function mintKey(
     signal: AbortSignal.timeout(15000),
   });
   if (!keyRes.ok)
-    throw new Error(`the login server refused a join key (HTTP ${keyRes.status})`);
+    throw new Error(
+      `the login server refused a join key (HTTP ${keyRes.status})`,
+    );
   const key = ((await keyRes.json()) as { key?: unknown }).key;
   if (typeof key !== 'string' || !key)
     throw new Error('the login server answered no join key');

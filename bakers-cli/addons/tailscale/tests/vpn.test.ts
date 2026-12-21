@@ -179,9 +179,21 @@ describe('VPN join', () => {
 describe('VPN prerequisites', () => {
   it.each([
     ['the tailscale client', { version: undefined }, 'tailscale.com/download'],
-    ['tailscaled', { 'debug prefs': new Error('x') }, 'systemctl enable --now tailscaled'],
-    ['operator rights', { 'debug prefs': prefs('', 'someone') }, 'tailscale set --operator=$USER'],
-    ['the user bakers', { id: new Error('no such user') }, 'useradd --create-home bakers'],
+    [
+      'tailscaled',
+      { 'debug prefs': new Error('x') },
+      'systemctl enable --now tailscaled',
+    ],
+    [
+      'operator rights',
+      { 'debug prefs': prefs('', 'someone') },
+      'tailscale set --operator=$USER',
+    ],
+    [
+      'the user bakers',
+      { id: new Error('no such user') },
+      'useradd --create-home bakers',
+    ],
   ])('missing %s: one message with its fix, nothing changed, check fails', async (_name, change, fix) => {
     const answers: Record<string, string | Error> = { ...ready };
     for (const [k, v] of Object.entries(change))
@@ -218,9 +230,12 @@ describe('VPN secrets', () => {
   it('keeps the secret, token and key out of logs and check rows when the join fails', async () => {
     tailscale({
       ...ready,
-      up: Object.assign(new Error(`Command failed: tailscale up --auth-key ${KEY}`), {
-        code: 1,
-      }),
+      up: Object.assign(
+        new Error(`Command failed: tailscale up --auth-key ${KEY}`),
+        {
+          code: 1,
+        },
+      ),
     });
     serverAnswers();
     await hook().runner_started?.(context(LOGIN));
