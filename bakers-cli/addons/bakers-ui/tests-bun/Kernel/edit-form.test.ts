@@ -136,6 +136,16 @@ function harness(
   };
 
   const write: DropshClient = {
+    // BAKERS-623: Assignee and Reviewers come from the site's selection handler.
+    callTool: async (_name: string, args: Record<string, unknown>) => {
+      rec.optionCollections.push(`tool:${String(args.field)}`);
+      return {
+        options: (optionRows.user ?? []).map((u) => ({
+          uuid: u.id,
+          label: String(u.attr('display_name')),
+        })),
+      };
+    },
     collection: (type: string) => {
       rec.optionCollections.push(type);
       const c: Collection = {
@@ -236,11 +246,10 @@ it('AC-1: the option lists load through the WRITE client', async () => {
   const h = harness();
   const { press, quit } = await openTicket(h);
   await press('e');
-  // Users + conductors prefer the write client; labels ride the read path and
-  // may not appear here when the write client is used only for write-preferring
-  // collections. The write-side bags are what this case pins.
+  // Conductors and the site tool (users) go through the write client; labels
+  // ride the read path. The write-side bags are what this case pins.
   expect(h.rec.optionCollections.sort()).toEqual(
-    expect.arrayContaining(['bb_conductor', 'user']),
+    expect.arrayContaining(['bb_conductor', 'tool:assignee_user_id']),
   );
   await quit();
 });
@@ -414,13 +423,17 @@ it('AC-8: no warning when no run is active', async () => {
 
 // ---- the read/write split (spec Risk table) ---------------------------------
 
-it('the write client is used ONLY for the PATCH and the two option lists', async () => {
+it('the write client is used ONLY for the PATCH and the option lists', async () => {
   const h = harness();
   const { press, quit } = await openTicket(h);
   await press('e');
   await press('\x13');
   // Every option query went to the write client…
-  expect(h.rec.optionCollections.sort()).toEqual(['bb_conductor', 'user']);
+  expect(h.rec.optionCollections.sort()).toEqual([
+    'bb_conductor',
+    'tool:assignee_user_id',
+    'tool:reviewers',
+  ]);
   // …and every document read went to the read client (its `update` throws, so a
   // write through it would have failed loudly).
   expect(

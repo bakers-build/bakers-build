@@ -6,8 +6,8 @@
 
 import type { DropshClient } from '../../../types.js';
 import type { OptionSource } from '../../../Widget/index.js';
-import { loadWhoCandidates } from '../../user/Data/users.js';
 import { UNASSIGNED_WHO_ID } from '../Data/query.js';
+import { loadReferenceOptions } from './reference-options.js';
 
 /**
  * The minimum fragment the Who picker queries with (D6). Below this, `load`
@@ -28,14 +28,16 @@ const UNASSIGNED_OPTION = { id: UNASSIGNED_WHO_ID, label: 'Unassigned' };
 /**
  * The `who` option source: the read, the label and the error, together.
  *
- * The candidate read never sees the filter it feeds (the parent filter's F7,
- * applied): `loadWhoCandidates` takes no criteria, so an active who filter can
- * never narrow the picker to that user's own tickets' assignees.
+ * Candidates are the assignee handler's on an unsaved ticket of `projectId`
+ * (BAKERS-623): users who may be assigned in that project's workspace, for
+ * both the assignee and the owner picker. The read never sees the filter it
+ * feeds (the parent filter's F7, applied).
  *
  * With `unassigned` the Unassigned row leads every load.
  */
 export function whoOptionSource(
-  client: DropshClient,
+  client: DropshClient | undefined,
+  projectId: string | undefined,
   { unassigned = false }: { unassigned?: boolean } = {},
 ): OptionSource {
   const lead = unassigned ? [UNASSIGNED_OPTION] : [];
@@ -44,14 +46,13 @@ export function whoOptionSource(
     debounceMs: WHO_QUERY_DEBOUNCE_MS,
     async load(query: string) {
       if (query.length < WHO_MIN_QUERY_LENGTH) return { options: lead };
-      const outcome = await loadWhoCandidates(client, query);
-      return {
-        options: [
-          ...lead,
-          ...outcome.rows.map((u) => ({ id: u.id, label: u.label })),
-        ],
-        error: outcome.error,
-      };
+      if (!projectId) return { options: lead, error: 'No project in scope.' };
+      const outcome = await loadReferenceOptions(client, {
+        project: projectId,
+        field: 'assignee_user_id',
+        query,
+      });
+      return { options: [...lead, ...outcome.options], error: outcome.error };
     },
   };
 }

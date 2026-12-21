@@ -68,7 +68,9 @@ export interface EditFormOptions {
   /** The `recipe` vocabulary, for the single-valued `recipe` (BAKERS-17). */
   recipes: Option[];
   labels: Option[];
-  errors?: { reviewers?: string | undefined } | undefined;
+  errors?:
+    | { users?: string | undefined; reviewers?: string | undefined }
+    | undefined;
   /**
    * Parent candidates from the option loader (project-scoped typeahead). Absent
    * until the screen primes a source; an empty array means "searched, nothing

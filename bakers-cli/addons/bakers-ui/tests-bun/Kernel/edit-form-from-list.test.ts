@@ -255,6 +255,17 @@ function harness(opts: HarnessOpts = {}) {
   };
 
   const write: DropshClient = {
+    // BAKERS-623: Assignee and Reviewers come from the site's selection handler.
+    callTool: async (_name: string, args: Record<string, unknown>) => {
+      rec.optionCollections.push(`tool:${String(args.field)}`);
+      if (opts.optionsError !== undefined) throw opts.optionsError;
+      return {
+        options: (optionRows.user ?? []).map((u) => ({
+          uuid: u.id,
+          label: String(u.attr('display_name')),
+        })),
+      };
+    },
     collection: (type: string) => {
       rec.optionCollections.push(type);
       const c: Collection = {
@@ -482,7 +493,8 @@ it('the latch: two `e` presses on the DETAIL screen open one popup', async () =>
   pressRaw('e');
   pressRaw('e');
   await settle();
-  expect(h.rec.optionCollections).toHaveLength(2);
+  // One popup: one conductor list and one tool call per user field.
+  expect(h.rec.optionCollections).toHaveLength(3);
   await press('\x1b');
   await quit();
 });
