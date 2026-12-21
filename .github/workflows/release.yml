@@ -23,8 +23,6 @@ jobs:
     env:
       RELEASE_HEAD: ${{ github.event.workflow_run.head_sha }}
       RELEASE_BRANCH: ${{ github.event.workflow_run.head_branch }}
-      SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
-      SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
       GH_TOKEN: ${{ github.token }}
       PNPM_CONFIG_MINIMUM_RELEASE_AGE: '0'
       PNPM_CONFIG_DANGEROUSLY_ALLOW_ALL_BUILDS: 'true'
@@ -90,14 +88,36 @@ jobs:
           test "$(jq -r .head release-plan/plan.json)" = "$RELEASE_HEAD"
           echo "version=$(jq -r .version release-plan/plan.json)" >> "$GITHUB_OUTPUT"
           echo "CI_SOURCE_SHA=$(jq -r .commit release-plan/plan.json)" >> "$GITHUB_ENV"
-          echo "CI_SOURCE_REF=$RELEASE_BRANCH" >> "$GITHUB_ENV"
           echo "CI_RELEASE_VERSION=$(jq -r .version release-plan/plan.json)" >> "$GITHUB_ENV"
+      # A main run whose tree passed on `next` skips its image gate: the release takes that next run's images.
+      - name: Resolve image source
+        if: env.RELEASE_SUPERSEDED != '1'
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          commit=$RELEASE_HEAD
+          source="$RUN_ID $RUN_ATTEMPT"
+          gate=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name == "image_gate") | .conclusion')
+          if [ "$RELEASE_BRANCH:$gate" = main:skipped ]; then
+            commit=$(git rev-parse 'HEAD^2')
+            source=$(bash scripts/ci/github-next-images.sh "$commit")
+          elif [ "$gate" != success ]; then
+            echo "No tested images: image_gate of run $RUN_ID is '$gate'." >&2
+            exit 1
+          fi
+          {
+            echo "SOURCE_RUN_ID=${source% *}"
+            echo "SOURCE_RUN_ATTEMPT=${source#* }"
+            echo "IMAGE_COMMIT=$commit"
+          } >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         if: env.RELEASE_SUPERSEDED != '1'
         with:
-          name: verified-images-${{ github.event.workflow_run.run_attempt }}
+          name: verified-images-${{ env.SOURCE_RUN_ATTEMPT }}
           path: verified-images
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ env.SOURCE_RUN_ID }}
           github-token: ${{ github.token }}
       - name: Import tested runtime images
         if: env.RELEASE_SUPERSEDED != '1'

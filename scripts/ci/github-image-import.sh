@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${RELEASE_HEAD:?}" "${SOURCE_RUN_ID:?}" "${SOURCE_RUN_ATTEMPT:?}"
-jq -e --arg commit "$RELEASE_HEAD" --arg tree "$(git rev-parse 'HEAD^{tree}')" \
+jq -e --arg commit "${IMAGE_COMMIT:-$RELEASE_HEAD}" --arg tree "$(git rev-parse 'HEAD^{tree}')" \
   --arg run "$SOURCE_RUN_ID" --arg attempt "$SOURCE_RUN_ATTEMPT" \
   '.commit==$commit and .tree==$tree and .run==$run and .attempt==$attempt' \
   verified-images/candidate.json > /dev/null
