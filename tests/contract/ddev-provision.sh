@@ -298,8 +298,11 @@ out="$(cd "$plain" && GIT_CEILING_DIRECTORIES="$work" BAKERS_RUNTIME_ISOLATES=1 
 # The site containers are as untrusted as a run: what the host executes or reads is read-only there.
 case=compose-protection
 protection="$root/.ddev/docker-compose.protection.yaml"
-for mount in '../.bakers:/var/www/html/.bakers:ro' '../.github:/var/www/html/.github:ro' '.:/var/www/html/.ddev:ro' '../.git:/var/www/html/.git:ro'; do
-  grep -qF -- "- $mount" "$protection" || fail "missing read-only mount $mount"
+for service in web playwright; do
+  mounts="$(sed -n "/^  $service:/,/^  [a-z]/p" "$protection")"
+  for mount in '../.bakers:/var/www/html/.bakers:ro' '../.github:/var/www/html/.github:ro' '.:/var/www/html/.ddev:ro' '../.git:/var/www/html/.git:ro'; do
+    grep -qF -- "- $mount" <<<"$mounts" || fail "$service lacks the read-only mount $mount"
+  done
 done
 node --input-type=module -e '
 const { runtime } = (await import(process.argv[1])).default;
