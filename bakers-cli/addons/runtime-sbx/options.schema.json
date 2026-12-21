@@ -84,6 +84,24 @@
       },
       "description": "Secrets handed to every sandbox only as sbx proxy placeholders, per variable name: the agent, command tools and DDEV's web container see bakers-sbx-NAME, and the sbx proxy on the host replaces it with the value in request headers to the listed hosts. Global on the machine (sbx secret set-custom)."
     },
+    "warm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The project's provision_up profile the warm-up runs; needed when provision_up has profiles, omitted when it is one command."
+        },
+        "maxAgeDays": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 7,
+          "description": "A template older than this many days is rebuilt in the background; tickets keep using it meanwhile."
+        }
+      },
+      "description": "Start new ticket sandboxes from a warm per-project template (sbx create --pull never -t, one template per project named bakers-warm/ plus the project and a hash) plus an archive of the Docker images: a clean warm-up sandbox runs only the profile's provision_up and is saved. Absent: every sandbox starts cold. A missing or old template is built in the background, the ticket meanwhile starts cold. Refresh on demand by removing it with sbx template rm; the next new ticket sandbox rebuilds it."
+    },
     "prompt": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/prompt"
     },
