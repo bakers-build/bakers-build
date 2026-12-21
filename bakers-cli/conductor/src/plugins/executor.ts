@@ -95,10 +95,20 @@ export interface PreviewAccess {
   host(ticket: string, key: string): Promise<string>;
 }
 
+/** The runner's VPN call on its bakers server, as this conductor. */
+export interface VpnAccess {
+  /** The workspace's VPN login server; null: the workspace names none. */
+  session(): Promise<{ login_server: string | null }>;
+}
+
 /** What `runner_started` and `runner_check` listeners get. */
 export interface RunnerContext {
   /** The conductor's registration id. */
   conductorId: string;
+  /** This machine's `machine_id`; absent when `machine.config.js` has none. */
+  machineId?: string;
+  /** Absent when the server slot offers no VPN call. */
+  vpn?: VpnAccess;
   /** `~/.bakers`. */
   home: string;
   /** Absent when the server slot offers no previews. */

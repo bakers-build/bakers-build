@@ -2191,6 +2191,28 @@ describe('preview session and host (zero-config previews)', () => {
     });
   });
 
+  it.each([
+    'https://vpn.example.org',
+    null,
+  ])('vpnSession POSTs bakers/vpn/session and returns login server %s', async (login_server) => {
+    const post = vi.fn(async () => ({
+      data: { attributes: { login_server } },
+    }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    expect(await remote.vpnSession('runner-1')).toEqual({ login_server });
+    expect(post).toHaveBeenCalledWith('bakers/vpn/session', {
+      data: { attributes: { conductor_id: 'runner-1' } },
+    });
+  });
+
+  it('vpnSession refuses an answer without a login server field', async () => {
+    const post = vi.fn(async () => ({ data: { attributes: {} } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    await expect(remote.vpnSession('runner-1')).rejects.toThrow(
+      'answered no login server',
+    );
+  });
+
   it('previewHost POSTs bakers/preview/host and returns the host', async () => {
     const post = vi.fn(async () => ({
       data: { attributes: { host: 'bakers-1-web-abcdefgh.preview.test' } },

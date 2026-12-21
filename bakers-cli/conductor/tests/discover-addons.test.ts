@@ -135,11 +135,13 @@ export const hooks = (acc) => [...acc, {
     );
     const cfg = await loadConductorConfig(file);
     expect(cfg.hookListeners?.map((l) => l.id)).toEqual([
+      // The implicit machine Tailscale entry comes first.
+      'tailscale',
       'herdr-frozen-marker',
       'child',
       'parent',
     ]);
-    const parent = cfg.hookListeners?.[2];
+    const parent = cfg.hookListeners?.[3];
     for (const slot of [
       'after_create',
       'before_run',
@@ -203,6 +205,7 @@ export const hooks = () => { throw new Error('machine hook accumulator ran'); };
 `);
       const cfg = await loadConductorConfig(file);
       expect(cfg.hookListeners?.map((l) => l.id)).toEqual([
+        'tailscale',
         'herdr-frozen-marker',
       ]);
     } finally {
@@ -230,6 +233,7 @@ export const hooks = (acc, opts) => { if (opts?.probe) throw new Error('catalog 
 `);
       const cfg = await loadConductorConfig(file);
       expect(cfg.hookListeners?.map((l) => l.id)).toEqual([
+        'tailscale',
         'herdr-frozen-marker',
       ]);
     } finally {

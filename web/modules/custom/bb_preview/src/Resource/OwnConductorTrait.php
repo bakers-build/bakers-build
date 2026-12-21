@@ -25,7 +25,7 @@ trait OwnConductorTrait {
     if (!$conductor instanceof BbConductorInterface
       || !$conductor->get('active')->value
       || !$this->registrar->serves($conductor, $this->currentUser)) {
-      throw new AccessDeniedHttpException('Only the owner of an active runner gets its preview settings.');
+      throw new AccessDeniedHttpException('Only the owner of an active runner gets its preview and VPN settings.');
     }
     return $conductor;
   }

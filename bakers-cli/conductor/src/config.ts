@@ -726,6 +726,27 @@ function identityOf(
   };
 }
 
+const TAILSCALE_ADDON = '@bakers-build/addon-tailscale';
+
+/**
+ * Every runner carries the Tailscale addon, so it joins its workspace's VPN
+ * without setup; a listed entry (with its `with`) stays the only one, and an
+ * install without the package loads nothing and warns nothing.
+ */
+function withImplicitTailscale(
+  entries: AddonEntry[],
+  bases: string[],
+): AddonEntry[] {
+  const listed = entries.some(
+    (entry) =>
+      (typeof entry === 'string' ? entry : (entry as { use?: unknown }).use) ===
+      TAILSCALE_ADDON,
+  );
+  if (listed || !resolveModuleEslintStyle(`${TAILSCALE_ADDON}/preset`, bases))
+    return entries;
+  return [...entries, TAILSCALE_ADDON];
+}
+
 /**
  * Load the ENGINE half of a conductor config (BB-201 split model). Reads
  * remote/executor/agent/workspace + project/states/prompt/
@@ -831,7 +852,10 @@ async function loadEngineConfig(
     {
       scope: 'machine',
       path: machineContextPath(),
-      entries: machineAddons as AddonEntry[],
+      entries: withImplicitTailscale(
+        machineAddons as AddonEntry[],
+        machineBases,
+      ),
       bases: machineBases,
     },
     {

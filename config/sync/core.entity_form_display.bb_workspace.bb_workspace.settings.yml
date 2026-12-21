@@ -45,6 +45,14 @@ content:
     settings:
       display_label: true
     third_party_settings: {  }
+  vpn_login_server:
+    type: string_textfield
+    weight: 5
+    region: content
+    settings:
+      size: 60
+      placeholder: 'https://vpn.example.org'
+    third_party_settings: {  }
 hidden:
   billing_profile: true
   changed: true

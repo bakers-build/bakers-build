@@ -377,6 +377,8 @@ export interface BbRemote {
   siteTools?: SiteToolClient;
   /** The preview transport settings, and with `issue` a new token; absent: no previews. */
   previewSession?(conductorId: string, issue: boolean): Promise<PreviewSession>;
+  /** The workspace's VPN login server; absent: no VPN. */
+  vpnSession?(conductorId: string): Promise<{ login_server: string | null }>;
   /** The host the server assigns to a ticket's service on this conductor. */
   previewHost?(
     conductorId: string,
