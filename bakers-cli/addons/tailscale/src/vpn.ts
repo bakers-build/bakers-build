@@ -1,0 +1,258 @@
+// Joins the workspace's VPN login server with a single-use key the runner
+// mints itself from the operator's OAuth client secret. bakers installs and
+// changes nothing on the machine: a missing piece is reported with its fix.
+
+import { execFile } from 'node:child_process';
+import type {
+  RunnerCheckRow,
+  RunnerContext,
+} from '@bakers-build/conductor/contract';
+
+const TAG = 'tag:bb-machine';
+const SECRET_ENV = 'BAKERS_VPN_CLIENT_SECRET';
+const RERUN = 'then rerun `bakers runner check`';
+
+type VpnState =
+  | { kind: 'off' }
+  | { kind: 'joined'; host: string }
+  | { kind: 'missing'; text: string }
+  | { kind: 'join'; login: string; host: string; secret: string };
+
+/** `runner_check`: the VPN row. */
+export async function checkVpn(
+  ctx: RunnerContext,
+  sshUser: string,
+): Promise<RunnerCheckRow> {
+  const state = await vpnState(ctx, sshUser);
+  switch (state.kind) {
+    case 'off':
+      return { text: 'vpn: off', ok: true };
+    case 'joined':
+      return { text: `vpn: ok — joined as ${state.host}`, ok: true };
+    case 'missing':
+      return { text: state.text, ok: false };
+    case 'join':
+      return {
+        text: `vpn: not joined yet — the runner joins ${state.login} as ${state.host} when it starts`,
+        ok: true,
+      };
+  }
+}
+
+/** `runner_started`: joins once; never throws, never logs the secret or the key. */
+export async function joinVpn(
+  ctx: RunnerContext,
+  sshUser: string,
+): Promise<void> {
+  let secrets: string[] = [];
+  try {
+    const state = await vpnState(ctx, sshUser);
+    if (state.kind === 'missing') ctx.logger.warn({}, state.text);
+    if (state.kind !== 'join') return;
+    secrets = [state.secret];
+    const key = await mintKey(state.login, state.secret, secrets);
+    secrets.push(key);
+    const up = await tailscale(
+      [
+        'up',
+        '--reset',
+        '--login-server',
+        state.login,
+        '--auth-key',
+        key,
+        '--advertise-tags',
+        TAG,
+        '--ssh',
+        '--hostname',
+        state.host,
+      ],
+      60000,
+    );
+    if (!up.ok) throw new Error(`tailscale up failed: ${up.stderr.trim()}`);
+    ctx.logger.info({}, `vpn: joined ${state.login} as ${state.host}`);
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    ctx.logger.warn({}, redact(`vpn: join failed — ${reason}`, secrets));
+  }
+}
+
+/**
+ * The tailnet name of a VPN join (`bb-…`, tagged {@link TAG}, running), or
+ * undefined. Short limit: it runs inside the 5 s start-hook deadline.
+ */
+export async function joinedHost(): Promise<string | undefined> {
+  const status = json(await tailscale(['status', '--json'], 1500));
+  const self = (status?.Self ?? {}) as { HostName?: unknown; Tags?: unknown };
+  return status?.BackendState === 'Running' &&
+    typeof self.HostName === 'string' &&
+    /^bb-[a-z0-9-]+$/.test(self.HostName) &&
+    Array.isArray(self.Tags) &&
+    self.Tags.includes(TAG)
+    ? self.HostName
+    : undefined;
+}
+
+async function vpnState(
+  ctx: RunnerContext,
+  sshUser: string,
+): Promise<VpnState> {
+  if (!ctx.vpn || !ctx.machineId) return { kind: 'off' };
+  const login = (await ctx.vpn.session()).login_server;
+  if (login === null) return { kind: 'off' };
+  const host = `bb-${ctx.machineId.toLowerCase()}`;
+  const darwin = process.platform === 'darwin';
+  const missing = (what: string, fix: string): VpnState => ({
+    kind: 'missing',
+    text: `vpn: ${what} — ${fix}; ${RERUN}`,
+  });
+  if (process.platform !== 'linux' && !darwin)
+    return missing(
+      `Tailscale SSH does not run on ${process.platform}`,
+      'use a Linux or macOS machine (https://tailscale.com/kb/1193/tailscale-ssh)',
+    );
+  if (!(await tailscale(['version'])).ok)
+    return missing(
+      'the tailscale client is not installed',
+      darwin
+        ? 'install it from https://tailscale.com/download'
+        : 'install it: curl -fsSL https://tailscale.com/install.sh | sh (https://tailscale.com/download)',
+    );
+  const prefs = json(await tailscale(['debug', 'prefs']));
+  const status = json(await tailscale(['status', '--json']));
+  if (!prefs || !status)
+    return missing(
+      'tailscaled is not running',
+      darwin
+        ? 'start the Tailscale app'
+        : 'start it: sudo systemctl enable --now tailscaled',
+    );
+  const control = String(prefs.ControlURL ?? '').replace(/\/+$/, '');
+  const self = (status.Self ?? {}) as { HostName?: unknown };
+  const running = status.BackendState === 'Running';
+  if (running && control.toLowerCase() !== login.toLowerCase())
+    return missing(
+      `this machine is signed in to ${control}, not ${login}`,
+      'run `tailscale logout` to let the runner join',
+    );
+  if (!(await run('id', ['-u', sshUser])).ok)
+    return missing(
+      `the local user ${sshUser} does not exist`,
+      darwin
+        ? `create it: sudo sysadminctl -addUser ${sshUser}`
+        : `create it: sudo useradd --create-home ${sshUser}`,
+    );
+  if (running && self.HostName === host) return { kind: 'joined', host };
+  const user = process.env.USER ?? '';
+  if (
+    !darwin &&
+    process.getuid?.() !== 0 &&
+    (prefs.OperatorUser ?? '') !== user
+  )
+    return missing(
+      `tailscaled does not let ${user || 'this user'} run tailscale up`,
+      'allow it: sudo tailscale set --operator=$USER',
+    );
+  const secret = process.env[SECRET_ENV];
+  if (!secret)
+    return missing(
+      `${SECRET_ENV} is not set`,
+      "set it to the runners' OAuth client secret from your VPN operator",
+    );
+  return { kind: 'join', login, host, secret };
+}
+
+/** A single-use key for {@link TAG} that expires after 300 s. */
+async function mintKey(
+  login: string,
+  secret: string,
+  secrets: string[],
+): Promise<string> {
+  // The secret reads `<prefix>-client-<id>-<secret>`; Tailscale needs the id, Headscale takes either.
+  const id = /^[a-z]+-client-([^-]+)-/.exec(secret)?.[1];
+  const tokenRes = await fetch(`${login}/api/v2/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'client_credentials',
+      ...(id ? { client_id: id } : {}),
+      client_secret: secret,
+    }).toString(),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!tokenRes.ok)
+    throw new Error(`the login server refused the OAuth client (HTTP ${tokenRes.status})`);
+  const token = ((await tokenRes.json()) as { access_token?: unknown })
+    .access_token;
+  if (typeof token !== 'string' || !token)
+    throw new Error('the login server answered no access token');
+  secrets.push(token);
+  const keyRes = await fetch(`${login}/api/v2/tailnet/-/keys`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      capabilities: {
+        devices: {
+          create: {
+            reusable: false,
+            ephemeral: false,
+            preauthorized: true,
+            tags: [TAG],
+          },
+        },
+      },
+      expirySeconds: 300,
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!keyRes.ok)
+    throw new Error(`the login server refused a join key (HTTP ${keyRes.status})`);
+  const key = ((await keyRes.json()) as { key?: unknown }).key;
+  if (typeof key !== 'string' || !key)
+    throw new Error('the login server answered no join key');
+  return key;
+}
+
+interface Ran {
+  ok: boolean;
+  stdout: string;
+  stderr: string;
+}
+
+function tailscale(args: string[], timeout = 3000): Promise<Ran> {
+  return run('tailscale', args, timeout);
+}
+
+/** Runs without a shell; the error message (it names the arguments) is never passed on. */
+function run(file: string, args: string[], timeout = 3000): Promise<Ran> {
+  return new Promise((resolve) => {
+    execFile(
+      file,
+      args,
+      { encoding: 'utf8', timeout, maxBuffer: 1 << 20 },
+      (error, stdout, stderr) =>
+        resolve({ ok: !error, stdout: String(stdout), stderr: String(stderr) }),
+    );
+  });
+}
+
+function json(ran: Ran): Record<string, unknown> | undefined {
+  if (!ran.ok) return undefined;
+  try {
+    const value = JSON.parse(ran.stdout) as unknown;
+    return value && typeof value === 'object'
+      ? (value as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function redact(text: string, secrets: readonly string[]): string {
+  return secrets.reduce(
+    (out, secret) => (secret ? out.split(secret).join('[redacted]') : out),
+    text,
+  );
+}

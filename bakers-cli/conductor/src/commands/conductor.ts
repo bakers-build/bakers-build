@@ -538,18 +538,22 @@ async function cmdPoll(deps: BbCliDeps, log: LogOpts = {}): Promise<void> {
   await conductor.tick();
 }
 
-/** What runner hooks get: this conductor's id, `~/.bakers` and its server's preview calls. */
+/** What runner hooks get: this conductor's id, `~/.bakers` and its server's preview and VPN calls. */
 function runnerContext(
   config: ConductorFileConfig,
   remote: BbRemote,
   logger: RunnerContext['logger'],
 ): RunnerContext {
   const id = conductorIdOf(config);
-  const { previewSession, previewHost } = remote;
+  const { previewSession, previewHost, vpnSession } = remote;
   return {
     conductorId: id,
     home: homeBbDir(),
     logger,
+    ...(config.host_key ? { machineId: config.host_key } : {}),
+    ...(vpnSession
+      ? { vpn: { session: () => vpnSession.call(remote, id) } }
+      : {}),
     ...(previewSession && previewHost
       ? {
           preview: {

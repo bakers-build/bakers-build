@@ -84,7 +84,9 @@ docker compose -f docker-compose.yml -f traefik.yml -f vpn.yml --profile vpn up 
 docker compose exec headscale headscale api oauth-clients create auth_keys --tags tag:bb-machine -d runners
 ```
 
-   It belongs to the runners only, in their environment, never in the server's `.env`.
+   It belongs to the runners only, as `BAKERS_VPN_CLIENT_SECRET` in their environment, never in
+   the server's `.env`. With it, each runner mints its own single-use join key
+   ([Tailscale addon](../addons/tailscale.md#private-network)).
 
 5. The policy sync, which writes the rules from who may see which machine, uses an API key. It
    belongs in the sync's environment only; bakers.build itself never holds a Headscale key:
@@ -94,6 +96,14 @@ docker compose exec headscale headscale api keys create --expiry 365d
 ```
 
    Renew the key before it expires.
+
+## Connect a workspace
+
+This Headscale belongs to you as its operator; bakers.build runs no network of its own and holds no
+key for it. A workspace admin enters its address once, in the workspace settings under *VPN login
+server*, as `https://VPN_DOMAIN` (https, host and optional port only). Every runner of the
+workspace then joins it when it starts, provided its environment holds the secret from step 4. A
+workspace may name any Headscale or Tailscale login server the same way.
 
 ## The starting policy
 

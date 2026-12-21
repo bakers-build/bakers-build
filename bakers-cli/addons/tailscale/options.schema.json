@@ -3,15 +3,12 @@
   "title": "Tailscale SSH options",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "ssh_user"
-  ],
   "properties": {
     "ssh_user": {
       "type": "string",
       "minLength": 1,
       "pattern": "^[^\\s\\u0000-\\u001f\\u007f:/?#@\\\\]+$",
-      "description": "Account in the published SSH connection URL."
+      "description": "Account in the published SSH connection URL; default bakers. Without it no Tailscale IPv4 address is published."
     },
     "ssh_port": {
       "type": "integer",
