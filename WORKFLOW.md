@@ -10,7 +10,7 @@ first drops its reuse marker (delete `.ddev/.bakers-test/profile` in the worktre
 (`ddev(['stop'])`), so the next `provision_up('recipe-test')` installs afresh. `config/sync`
 validation uses `provision_up('existing-config-fresh')` afterwards, a fresh `existing-config` install
 at the same revision. On sbx the site runs inside the run and the `ddev` tool runs every command in
-it; `ddev exec` takes `--raw` and `--` before the command, so each argument reaches it unchanged.
+it; its `exec` takes `--raw` and `--` before the command, so each argument reaches it unchanged.
 PHPUnit takes explicit test paths, never `--filter` or `--group`:
 
 | Check | `ddev` argv |
