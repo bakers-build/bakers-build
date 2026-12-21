@@ -111,6 +111,42 @@ it('takes over the lock of a process that no longer runs', () => {
   expect(lockWarm(dir)).toBe(true);
 });
 
+it("gives a dead process's lock to one of two claims that both saw it dead", () => {
+  const dir = join(root, 'warm-x');
+  const DEAD_PID = 2147483646;
+  const kill = process.kill.bind(process);
+  // The other claim runs in full at the outer one's nth check of the dead holder.
+  for (const nth of [1, 2]) {
+    writeFileSync(`${dir}.lock`, String(DEAD_PID));
+    let checks = 0;
+    let other: boolean | undefined;
+    const spy = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+      if (pid === DEAD_PID && ++checks === nth) other = lockWarm(dir);
+      return kill(pid, signal);
+    });
+    try {
+      const outer = lockWarm(dir);
+      // Undefined: the outer claim checked fewer than nth times.
+      expect([outer, other]).toEqual(nth === 1 ? [false, true] : [true, false]);
+    } finally {
+      spy.mockRestore();
+    }
+    unlockWarm(dir);
+  }
+});
+
+it('takes the lock although a claim died while taking it over', () => {
+  const dir = join(root, 'warm-x');
+  writeFileSync(`${dir}.lock`, '2147483646');
+  writeFileSync(`${dir}.lock.takeover`, '');
+  expect(lockWarm(dir)).toBe(false);
+  const old = (Date.now() - 2 * 60_000) / 1000;
+  utimesSync(`${dir}.lock.takeover`, old, old);
+  // The first try clears the leftover, the next takes the lock.
+  expect([lockWarm(dir), lockWarm(dir)]).toEqual([false, true]);
+  expect(existsSync(`${dir}.lock.takeover`)).toBe(false);
+});
+
 it('skips a warm-up another process holds the lock for, and takes over a lock older than 3 h', () => {
   const dir = join(root, 'warm-x');
   expect(lockWarm(dir)).toBe(true);
