@@ -166,3 +166,5 @@ Before enabling it:
 Rollback disables and drains GitHub first, then restores the recorded Komodo source/image digests. Never move a published version backwards or overwrite immutable npm versions.
 A failed partial npm attempt is resumed with its saved plan, not a freshly allocated version.
 Public repository approval does not close outstanding third-party image/license provenance items.
+
+<!-- docs-only probe, never merged -->
