@@ -178,6 +178,7 @@ jobs:
           bash tests/contract/docs-preview.sh
           # Contracts that read docs/: a docs-only PR skips the conductor job that runs them otherwise.
           apt-get update && apt-get install -y --no-install-recommends jq
+          corepack enable pnpm
           bash tests/contract/commit-convention.sh
           bash tests/contract/merge-request-options.sh
           bash tests/contract/old-name-gate.sh
