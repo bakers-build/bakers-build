@@ -186,10 +186,13 @@ docs-preview|worktree-deps.sh --all;docs-preview.sh
 conductor-e2e|worktree-deps.sh --all;ddev-own-project.sh;ddev provision --provider recipe-test;conductor-e2e.sh
 conductor-e2e-stop|conductor-e2e.sh stop
 conductor-e2e-start|conductor-e2e.sh start
-recipe-test|worktree-deps.sh;ddev-own-project.sh;ddev provision --provider recipe-test
-existing-config|worktree-deps.sh;ddev-own-project.sh;ddev provision --provider existing-config
-existing-config-fresh|worktree-deps.sh;ddev-own-project.sh;ddev init --provider existing-config
 EOF
+# Site profiles are plain DDEV commands behind the own-project check (parent-project cases above).
+for profile in recipe-test existing-config existing-config-fresh; do
+  case="provision-dispatch $profile"
+  dispatch "$profile"
+  [ "$rc" != 0 ] && [ ! -s "$TRACE" ] || fail "provision.sh still runs a site profile: $out"
+done
 case=provision-invalid-profile
 for profile in '' unknown 'recipe-test; touch bad'; do
   dispatch "$profile"
@@ -213,9 +216,9 @@ for failed in worktree-deps.sh ddev-own-project.sh ddev; do
   [ "$(tail -n1 "$TRACE")" = "$expected" ] || fail "continued after failure: $(cat "$TRACE")"
 done
 
-# provision_exec keys: each key is one fixed command in the web container; keys that take args pass
-# only checked arguments, unchanged and never through a shell.
-case=provision-exec
+# provision_exec is gone: commands in the site run through the `ddev` agent tool, so `exec` is no
+# profile and runs nothing.
+case=provision-exec-removed
 cat > "$provision_tree/bin/ddev" <<'EOF'
 #!/bin/bash
 echo "ddev $# $*" >> "$TRACE"
@@ -225,155 +228,49 @@ case "$1" in
   start) rm -f "$TRACE.stopped" ;;
 esac
 EOF
-entries="$(cd "$root" && node --input-type=module -e 'const e = (await import("./.bakers/project.config.js")).default.hooks.provision_exec; for (const [k, v] of Object.entries(e)) console.log(`${k}|${typeof v === "string" ? v : `${v.command}${v.args ? "|args=true" : ""}`}`)')"
-[ "$entries" = "$(printf '%s\n' \
-  'phpcs|bash .bakers/provision.sh exec phpcs' \
-  'phpmd|bash .bakers/provision.sh exec phpmd' \
-  'phpstan|bash .bakers/provision.sh exec phpstan' \
-  'phpunit|bash .bakers/provision.sh exec phpunit|args=true' \
-  'phpunit-mariadb|bash .bakers/provision.sh exec phpunit-mariadb|args=true' \
-  'paratest|bash .bakers/provision.sh exec paratest|args=true' \
-  'uli|bash .bakers/provision.sh exec uli|args=true' \
-  'playwright|bash .bakers/provision.sh exec playwright|args=true' \
-  'playwright-cli|bash .bakers/provision.sh exec playwright-cli|args=true' \
-  'designbook|bash .bakers/provision.sh exec designbook|args=true' \
-  'playground-ticket|bash .bakers/provision.sh exec playground-ticket|args=true' \
-  'down|bash .bakers/provision.sh exec down')" ] || fail "unstable entry points: $entries"
+dispatch exec
+[ "$rc" != 0 ] && [ ! -s "$TRACE" ] && grep -q 'Unsupported provision profile: exec' <<<"$out" || fail "exec ran: exit $rc: $out"
 dispatch exec phpcs
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 4 exec --raw -- .ddev/commands/web/phpcs' ] || fail "calls: $(cat "$TRACE")"
-dispatch exec phpunit -- web/modules/custom/a/tests/ATest.php web/modules/custom/b/tests/BTest.php
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 7 exec --raw -- ./vendor/bin/phpunit --configuration=phpunit.xml web/modules/custom/a/tests/ATest.php web/modules/custom/b/tests/BTest.php' ] || fail "calls: $(cat "$TRACE")"
-dispatch exec phpunit-mariadb -- web/modules/custom/a/tests/ATest.php
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 8 exec --raw -- env SIMPLETEST_DB=mysql://db:db@db/db ./vendor/bin/phpunit --configuration=phpunit.xml web/modules/custom/a/tests/ATest.php' ] || fail "calls: $(cat "$TRACE")"
-dispatch exec paratest -- unit-kernel
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 9 exec --raw -- ./vendor/bin/paratest --configuration=phpunit.xml --processes 4 --testsuite unit-kernel' ] || fail "calls: $(cat "$TRACE")"
-dispatch exec paratest -- web/modules/custom/a/tests
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 8 exec --raw -- ./vendor/bin/paratest --configuration=phpunit.xml --processes 4 web/modules/custom/a/tests' ] || fail "calls: $(cat "$TRACE")"
-dispatch exec uli -- north-lead https://x.ddev.site
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 9 exec --raw -- drush uli --name north-lead --uri https://x.ddev.site' ] || fail "calls: $(cat "$TRACE")"
-dispatch exec playground-ticket -- c1 '$(touch planted); id' working
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 10 exec --raw -- drush php:script scripts/e2e/playground-ticket.php -- c1 $(touch planted); id working' ] || fail "calls: $(cat "$TRACE")"
-[ ! -e "$provision_tree/planted" ] || fail 'an argument ran through a shell'
-dispatch exec designbook -- save 0123456789abcdef/fedcba9876543210 sec--scene default desktop-frame.mjs
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 19 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference save --reference /var/www/html/web/themes/custom/bb_theme/designbook/references/0123456789abcdef/fedcba9876543210 --url http://localhost:6006/iframe.html?id=sec--scene&viewMode=story --state default --session anonymous --prelude /var/www/html/web/themes/custom/bb_theme/designbook/preludes/desktop-frame.mjs' ] || fail "calls: $(cat "$TRACE")"
-dispatch exec designbook -- capture-image 0123456789abcdef/fedcba9876543210 sec--scene desktop members default 1440 none 'body > div:nth-of-type(5) > div'
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 25 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference capture-image --reference /var/www/html/web/themes/custom/bb_theme/designbook/references/0123456789abcdef/fedcba9876543210 --path desktop--members--default.png --url http://localhost:6006/iframe.html?id=sec--scene&viewMode=story --width 1440 --view desktop --state default --selector body > div:nth-of-type(5) > div --session anonymous' ] || fail "calls: $(cat "$TRACE")"
-# Any other CLI command passes through unchanged: flags without `=value`, theme-relative values.
-designbook_cli='ddev-own-project.sh;ddev %s exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh %s'
-while IFS='|' read -r count args; do
-  # shellcheck disable=SC2086
-  dispatch exec designbook -- $args
-  [ "$rc" = 0 ] || fail "exit $rc: $args: $out"
-  # shellcheck disable=SC2059
-  [ "$(paste -sd ';' "$TRACE")" = "$(printf "$designbook_cli" "$count" "$args")" ] || fail "calls: $(cat "$TRACE")"
-done <<'EOF'
-10|intake design-entity --palette
-16|plan build design-entity --tasks designbook/workflows/t/tasks.json --name groups-row --format json
-14|plan done designbook/plans/x/plan.md --task map --data-file designbook/workflows/t/r.json
-10|validate entity-mapping group
-16|compare-images --reference a.png --actual b.png --diff designbook/verify-diffs/d.png --threshold 0.1
-EOF
-dispatch exec designbook -- build
-[ "$rc" = 0 ] || fail "build: exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 8 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash -c cd web/themes/custom/bb_theme && npx storybook build --output-dir storybook-static' ] || fail "calls: $(cat "$TRACE")"
-# A Drupal target is a path on this container's site, observed as a signed-in persona.
-dispatch exec designbook -- capture-image 0123456789abcdef/fedcba9876543210 north-lead@/bakers/project/bb/tickets desktop row default 1280 none '[data-table-row]'
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 25 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference capture-image --reference /var/www/html/web/themes/custom/bb_theme/designbook/references/0123456789abcdef/fedcba9876543210 --path desktop--row--default.png --url http://localhost/bakers/project/bb/tickets --width 1280 --view desktop --state default --selector [data-table-row] --session north-lead' ] || fail "calls: $(cat "$TRACE")"
-dispatch exec designbook -- session north-lead
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 10 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash -c cd web/themes/custom/bb_theme && node /var/www/html/.bakers/scripts/designbook-session.mjs "$(drush uli --name "$1" --uri http://localhost --no-browser)" "designbook/sessions/$1.json" session north-lead' ] || fail "calls: $(cat "$TRACE")"
-# Reference commands take a revision and read JSON flags from a file; `to` keeps long output in a file.
-dispatch exec designbook -- to need.json reference approval-check --reference 0123456789abcdef/fedcba9876543210 --need designbook/plans/x/need.json
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 14 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright OUT=designbook/out/need.json bash .bakers/scripts/designbook-cli.sh reference approval-check --reference /var/www/html/web/themes/custom/bb_theme/designbook/references/0123456789abcdef/fedcba9876543210 --need @json:designbook/plans/x/need.json' ] || fail "calls: $(cat "$TRACE")"
-# The CLI reads --capture and --contract from the file, so those paths pass through unchanged.
-dispatch exec designbook -- reference publish --capture designbook/out/cap.json --workflow-id extract-reference --owner designbook/plans/x/plan.md --contract designbook/out/contract.json
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 17 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference publish --capture designbook/out/cap.json --workflow-id extract-reference --owner /var/www/html/web/themes/custom/bb_theme/designbook/plans/x/plan.md --contract designbook/out/contract.json' ] || fail "calls: $(cat "$TRACE")"
-# Figma evidence enters through `reference import` and `--input`, files the run wrote into the theme.
-dispatch exec designbook -- reference import --reference 0123456789abcdef/fedcba9876543210 --input designbook/out/doc.json --contract designbook/out/contract.json
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 15 exec --raw -- env PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright bash .bakers/scripts/designbook-cli.sh reference import --reference /var/www/html/web/themes/custom/bb_theme/designbook/references/0123456789abcdef/fedcba9876543210 --input designbook/out/doc.json --contract designbook/out/contract.json' ] || fail "calls: $(cat "$TRACE")"
-for args in 'intake --config=x' 'intake x --config-dir y' 'plan build w --output /x' 'plan done ../../p --task t --data-file r' 'intake @x' 'reference import --input /etc/passwd' 'build x' 'compare-images --reference -x'; do
-  # shellcheck disable=SC2086
-  dispatch exec designbook -- $args
-  [ "$rc" != 0 ] && [ ! -s "$TRACE" ] || fail "invalid designbook exec ran actions: $args: $out"
-done
-for args in 'save ../../x/fedcba9876543210 s d none' 'save 0123456789abcdef/fedcba9876543210 s d ../x.mjs' 'save 0123456789abcdef/fedcba9876543210 s --state=x none' 'capture-image 0123456789abcdef/fedcba9876543210 s v x d wide none' 'capture-image 0123456789abcdef/fedcba9876543210 s v x d 1440 none --selector=x' 'capture-image 0123456789abcdef/fedcba9876543210 s v x d 1440 none a;id' 'check' 'start x' 'save 0123456789abcdef/fedcba9876543210 north-lead@/a/../x d none' 'save 0123456789abcdef/fedcba9876543210 north-lead@http://x d none' 'session anonymous' 'session -x' 'reference image --reference ../x --path a.png' 'reference inspect --config x' 'reference approval-check --need {} ' 'reference approval-check --need designbook/n.yml' 'to ../x.json intake a' 'to x.json'; do
-  # shellcheck disable=SC2086
-  dispatch exec designbook -- $args
-  [ "$rc" != 0 ] && [ ! -s "$TRACE" ] || fail "invalid designbook exec ran actions: $args: $out"
-done
-for args in 'exec' 'exec web -- drush uli' 'exec other' 'exec phpcs -- x' 'exec phpcs x' 'exec uli' 'exec uli -- --name=admin' 'exec uli -- a;id' 'exec playwright -- --config=/x' 'exec playground-ticket -- c1 --eval' 'exec phpunit' 'exec phpunit -- --filter=X' 'exec phpunit-mariadb -- a;id' 'exec paratest' 'exec paratest -- a b' 'exec paratest -- --processes=99' 'exec down -- x'; do
-  # shellcheck disable=SC2086
-  dispatch $args
-  [ "$rc" != 0 ] && [ ! -s "$TRACE" ] || fail "invalid exec ran actions: $args: $out"
-done
+[ "$rc" != 0 ] && [ ! -s "$TRACE" ] || fail "exec phpcs ran: exit $rc: $out"
+node --input-type=module -e 'process.exit("provision_exec" in (await import(process.argv[1])).default.hooks ? 1 : 0)' "$root/.bakers/project.config.js" || fail 'project.config.js still declares provision_exec'
 
-# hooks.links keys: a fixed command each, its args only as checked BAKERS_LINK_* variables; the URL
-# is printed last, a stopped site started first.
 case=provision-link
 links="$(cd "$root" && node --input-type=module -e 'const l = (await import("./.bakers/project.config.js")).default.hooks.links; for (const [k, v] of Object.entries(l)) console.log(`${k}|${v.command}`)')"
-[ "$links" = "$(printf '%s\n' 'login|bash .bakers/provision.sh link login' 'preview|bash .bakers/provision.sh link preview' 'docs|bash .bakers/provision.sh link docs')" ] || fail "unstable entry points: $links"
-BAKERS_LINK_USER=north-lead BAKERS_LINK_PATH=/bakers/tickets dispatch link login
+link_cmd() { sed -n "s/^$1|//p" <<<"$links"; }
+[ "$(link_cmd docs)" = 'bash .bakers/provision.sh link docs' ] || fail "unstable docs entry point: $links"
+# login and preview run as the runner runs a link: its command through a shell, args as env only.
+link() {
+  : > "$TRACE"; rc=0
+  out="$(cd "$provision_tree" && PATH="$provision_tree/bin:$PATH" bash -c "$(link_cmd "$1")" 2>&1)" || rc=$?
+}
+BAKERS_LINK_USER=north-lead BAKERS_LINK_PATH=/bakers/tickets link login
 [ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 2 describe -j;ddev-own-project.sh;ddev 10 exec --raw -- drush uli --name north-lead --uri https://x.ddev.site /bakers/tickets' ] || fail "calls: $(cat "$TRACE")"
-touch "$TRACE.stopped"; BAKERS_LINK_USER=north-lead BAKERS_LINK_PATH= dispatch link login
-[ "$rc" = 0 ] || fail "stopped: exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 2 describe -j;ddev 1 start;ddev 2 describe -j;ddev-own-project.sh;ddev 9 exec --raw -- drush uli --name north-lead --uri https://x.ddev.site' ] || fail "stopped: calls: $(cat "$TRACE")"
-dispatch link preview
-[ "$rc" = 0 ] && [ "$out" = https://x.ddev.site ] || fail "preview: exit $rc: $out"
+[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 1 start;ddev 5 drush uli --name north-lead /bakers/tickets' ] || fail "calls: $(cat "$TRACE")"
+BAKERS_LINK_USER=north-lead BAKERS_LINK_PATH= link login
+[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 1 start;ddev 4 drush uli --name north-lead' ] || fail "no path: calls: $(cat "$TRACE")"
+# A value is one argument, never shell text.
+BAKERS_LINK_USER='$(touch planted); id' BAKERS_LINK_PATH= link login
+[ ! -e "$provision_tree/planted" ] && grep -qxF 'ddev 4 drush uli --name $(touch planted); id' "$TRACE" || fail "an argument ran through a shell: $(cat "$TRACE")"
+link preview
+[ "$rc" = 0 ] && [ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 1 start;ddev 3 exec printenv DDEV_PRIMARY_URL' ] || fail "preview: exit $rc: $(cat "$TRACE")"
+# Another worktree's site is never started or logged into.
+FAIL_COMMAND=ddev-own-project.sh BAKERS_LINK_USER=north-lead BAKERS_LINK_PATH= link login
+[ "$rc" != 0 ] && ! grep -q '^ddev ' "$TRACE" || fail "parent project: $(cat "$TRACE")"
 dispatch link docs
 [ "$rc" = 0 ] && [ "$(paste -sd ';' "$TRACE")" = 'docs-preview.sh url' ] || fail "docs: exit $rc: $(cat "$TRACE")"
 # No running preview: build one, then print its URL; a failed build fails the link.
 FAIL_COMMAND=docs-preview.sh dispatch link docs
 [ "$rc" != 0 ] && [ "$(paste -sd ';' "$TRACE")" = 'docs-preview.sh url;worktree-deps.sh --all;docs-preview.sh' ] || fail "docs fallback: exit $rc: $(cat "$TRACE")"
-for env in 'BAKERS_LINK_USER=' 'BAKERS_LINK_USER=--uid=1' 'BAKERS_LINK_USER=a;id' 'BAKERS_LINK_PATH=x BAKERS_LINK_USER=north-lead' 'BAKERS_LINK_PATH=-x BAKERS_LINK_USER=north-lead'; do
-  # shellcheck disable=SC2086
-  env $env bash -c ': > "$TRACE"; cd "$1" && PATH="$1/bin:$PATH" bash .bakers/provision.sh link login' link "$provision_tree" >/dev/null 2>&1 && fail "invalid link ran: $env"
-  [ ! -s "$TRACE" ] || fail "invalid link ran actions: $env: $(cat "$TRACE")"
-done
-for args in 'link' 'link other' 'link login x'; do
+for args in 'link' 'link other' 'link login' 'link docs x'; do
   # shellcheck disable=SC2086
   dispatch $args
   [ "$rc" != 0 ] && [ ! -s "$TRACE" ] || fail "invalid link ran actions: $args: $out"
 done
 
-# `down` stops this worktree's site on the host and drops the reuse marker, also when stop fails.
-case='provision-exec down'
-down_marker="$provision_tree/.ddev/.bakers-test/profile"
-mkdir -p "$(dirname "$down_marker")"; echo recipe-test > "$down_marker"
-dispatch exec down
-[ "$rc" = 0 ] || fail "exit $rc: $out"
-[ "$(paste -sd ';' "$TRACE")" = 'ddev-own-project.sh;ddev 1 stop' ] || fail "calls: $(cat "$TRACE")"
-[ ! -e "$down_marker" ] || fail 'marker left'
-dispatch exec down
-[ "$rc" = 0 ] || fail "repeat: exit $rc: $out"
-case=down-ddev-fails; echo recipe-test > "$down_marker"
-export FAIL_COMMAND=ddev; dispatch exec down; unset FAIL_COMMAND
-[ "$rc" != 0 ] || fail 'exit 0'
-grep -q 'ddev broke' <<<"$out" || fail "output lost: $out"
-[ ! -e "$down_marker" ] || fail 'marker left'
-case=down-parent-project; echo recipe-test > "$down_marker"
-export FAIL_COMMAND=ddev-own-project.sh; dispatch exec down; unset FAIL_COMMAND
-[ "$rc" != 0 ] && [ -e "$down_marker" ] && ! grep -q '^ddev ' "$TRACE" || fail "touched the parent's site: $(cat "$TRACE")"
-
-# A reused site whose database is behind the code: `down`, then provision_up installs afresh.
-case=down-then-up; arrange running recipe-test 200
-mkdir -p "$work/app/.bakers/scripts"; cp "$root/.bakers/provision.sh" "$work/app/.bakers/"
-printf '#!/bin/bash\n' > "$work/app/.bakers/scripts/ddev-own-project.sh"
-rc=0; out="$(cd "$work/app" && PATH="$work/bin:$PATH" bash .bakers/provision.sh exec down 2>&1)" || rc=$?
-[ "$rc" = 0 ] || fail "down: exit $rc: $out"
+# A reused site whose database is behind the code: once the reuse marker is gone (`ddev` tool:
+# exec rm -f .ddev/.bakers-test/profile, then stop), provision_up installs afresh.
+case=marker-removed-then-up; arrange running recipe-test 200
+rm -f "$work/app/.ddev/.bakers-test/profile"
 run recipe-test
 [ "$rc" = 0 ] || fail "exit $rc: $out"
 grep -qx 'init --provider recipe-test' "$STATE/calls" || fail "reused, no init: $(cat "$STATE/calls")"
@@ -416,12 +313,14 @@ for path in .ddev/config.worktree.yaml .ddev/.gitignore; do
 done
 [ -z "$(git -C "$root" ls-files .ddev/.gitignore .ddev/config.worktree.yaml)" ] || fail 'a host-written DDEV file is tracked'
 
-# Agents run Playwright through provision_exec, so the web image's browsers must match the suite's lock.
+# Agents run Playwright in DDEV's playwright service, so its image must match the suite's lock.
 case=playwright-image
 locked="$(node -p 'require(process.argv[1]).packages["node_modules/@playwright/test"].version' "$root/tests/playwright/package-lock.json")"
-image="$root/.ddev/web-build/Dockerfile.playwright"
-grep -qF "playwright@$locked " "$image" 2>/dev/null || fail "$image does not install playwright@$locked"
-grep -qE '@playwright/cli@[0-9]+\.[0-9]+\.[0-9]+ ' "$image" 2>/dev/null || fail "$image does not pin @playwright/cli"
+service="$root/.ddev/docker-compose.playwright.yaml"
+grep -qxF "        FROM mcr.microsoft.com/playwright:v$locked-noble" "$service" 2>/dev/null || fail "$service does not run mcr.microsoft.com/playwright:v$locked-noble"
+grep -qE '@playwright/cli@[0-9]+\.[0-9]+\.[0-9]+ ' "$service" 2>/dev/null || fail "$service does not pin @playwright/cli"
+[ ! -e "$root/.ddev/web-build/Dockerfile.playwright" ] || fail 'the web image still builds Playwright'
+grep -qF 'exec-host: bash .bakers/scripts/docker-sock-gid.sh' "$root/.ddev/config.yaml" || fail 'no pre-start hook writes DOCKER_SOCK_GID'
 grep -qF "cd tests/playwright && npm ci" "$root/.ddev/commands/host/init" || fail 'init does not install the Playwright suite'
 
 # Install output and seeded fixture files must remain writable with .ddev mounted read-only.
@@ -454,4 +353,4 @@ for token in KEYTEC_REGISTRY_TOKEN KEYTEC_REGISTRY_WRITE_TOKEN; do
 done
 
 [ "$failures" = 0 ] || exit 1
-echo 'PASS ddev provision: ready, stopped, missing, other profile, init failure, URL 500, no provider, parent project, registration, provision dispatch, provision exec, down, down then up, links, isolated deps, own project without Git, Compose protection, Playwright image, writable artifacts, container credentials'
+echo 'PASS ddev provision: ready, stopped, missing, other profile, init failure, URL 500, no provider, parent project, registration, provision dispatch, site profiles in config, provision exec removed, links, marker removed then up, isolated deps, own project without Git, Compose protection, Playwright image, writable artifacts, container credentials'

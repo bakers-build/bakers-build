@@ -6,35 +6,48 @@ Invoke `bakers:bb-workflow` and follow it for the ticket's current state.
 
 Drupal checks run on `provision_up('recipe-test')`, which reuses a ready `recipe-test` site.
 A site whose database is behind the code (for example after a merge that brings an update hook)
-gets `provision_exec('down')` first, which stops it and drops its reuse marker, so the next
-`provision_up('recipe-test')` installs afresh. `config/sync` validation uses `provision_up('existing-config-fresh')` afterwards, a fresh
-`existing-config` install at the same revision. The web container's commands are the
-fixed `provision_exec` keys `phpcs`, `phpmd`, `phpstan`, `phpunit` and `phpunit-mariadb` (test paths), `paratest`
-(one suite or path), `uli` (`[<persona>, <url>?]`), `playwright`
-(spec paths), `playwright-cli`, `designbook` (Storybook, checks, captures, the static build and the
-Designbook CLI) and `playground-ticket`. When the `ddev` tool is offered, use it
-(`ddev(['drush', 'cr'])`), the environment runs inside the run and the keys are shortcuts; otherwise
-use the `provision_exec` key, there is no free command. Either way PHPUnit takes explicit test
-paths, never `--filter` or `--group`. Designbook work runs entirely
-through `provision_exec('designbook', …)`; the host only edits files. A Designbook skill's
-`npx storybook-addon-designbook …`, `_debo …` or `storybook start` means that key, never a host
-process. Its plan, task-list and result files live under `web/themes/custom/bb_theme/designbook/`,
-paths relative to the theme, because the container does not see a host scratch directory. Captures of
-Drupal (`sync-verify`'s actual side) name `<persona>@<path>` as their target after
-`provision_exec('designbook', ['session', <persona>])`; the key's other forms are listed in `.bakers/provision.sh`. `ddev_status`/`ddev_start`, or the `ddev` tool where it is offered, replace
-project inspection and startup. Provisioning profiles use the fixed, protected `.bakers/provision.sh`
-entry point; their implementation is read from that file on each call.
+first drops its reuse marker and stops (`ddev(['exec', 'rm', '-f', '.ddev/.bakers-test/profile'])`,
+then `ddev(['stop'])`), so the next `provision_up('recipe-test')` installs afresh. `config/sync`
+validation uses `provision_up('existing-config-fresh')` afterwards, a fresh `existing-config` install
+at the same revision. On sbx the site runs inside the run and the `ddev` tool runs every command in
+it; PHPUnit takes explicit test paths, never `--filter` or `--group`:
+
+| Check | `ddev` argv |
+|---|---|
+| PHPCS, PHPMD, PHPStan | `['phpcs']`, `['phpmd']`, `['phpstan']` |
+| PHPUnit | `['exec', './vendor/bin/phpunit', '--configuration=phpunit.xml', <paths>…]`; on MariaDB `['exec', 'env', 'SIMPLETEST_DB=mysql://db:db@db/db', './vendor/bin/phpunit', …]` |
+| ParaTest | `['exec', './vendor/bin/paratest', '--configuration=phpunit.xml', '--processes', '4', '--testsuite', <suite>]`, or one path for the suite |
+| One-time login | `['drush', 'uli', '--name', <persona>, <path>?]` |
+| Playwright suite | `['exec', '-s', 'playwright', '-d', '/var/www/html/tests/playwright', 'npm', 'test', '--', <specs>…]` |
+| `playwright-cli` | `['exec', '-s', 'playwright', 'playwright-cli', …]`, the site at `http://web` |
+| Playground ticket | `['drush', 'php:script', 'scripts/e2e/playground-ticket.php', '--', <conductor_id>, <title>, <state>?]` |
+
+The `playwright` service (`.ddev/docker-compose.playwright.yaml`) runs the suite, `playwright-cli`
+and Designbook's browser commands beside web, reaching the site at `http://web` and Storybook at
+`http://web:6006`. Designbook work runs entirely in DDEV; the host only edits files. A Designbook
+skill's `npx storybook-addon-designbook …` or `_debo …` is
+`ddev(['exec', '-s', 'playwright', 'bash', '.bakers/scripts/designbook-cli.sh', …])`, with
+theme-relative paths and full URLs (`OUT=<file>` before `bash` keeps long output in a file);
+Storybook itself runs in web, the same command without `-s playwright`:
+`storybook start --port 6006 --force`, `stop`, `status`, and `storybook build`. Its plan, task-list
+and result files live under `web/themes/custom/bb_theme/designbook/`, paths relative to the theme.
+Captures of Drupal (`sync-verify`'s actual side) sign a persona in first with
+`ddev(['exec', '-s', 'playwright', '-d', '/var/www/html/web/themes/custom/bb_theme', 'bash', '-c', 'node /var/www/html/.bakers/scripts/designbook-session.mjs "$(drush uli --name "$1" --uri http://web --no-browser)" "designbook/sessions/$1.json"', 'session', <persona>])`
+and name `--session <persona>` with `--url http://web/<path>`. A host runtime (docker, bwrap,
+microsandbox) gets no `ddev` tool: its PHPCS, PHPMD, PHPStan, PHPUnit and Playwright results come
+from CI through `forge_checks`, and Designbook and `playwright-cli` work needs sbx.
+The site profiles (`recipe-test`, `existing-config`, `existing-config-fresh`) and the `login` and
+`preview` links are `ddev` commands in `.bakers/project.config.js`, each after
+`.bakers/scripts/ddev-own-project.sh`; the host-side profiles (`deps`, `docs-preview`,
+`conductor-e2e*`) and the `docs` link go through the fixed `.bakers/provision.sh`.
 Under an isolating runtime (`BAKERS_RUNTIME_ISOLATES=1`) the run installs and builds itself:
 `cd bakers-cli && pnpm install`, likewise in `docs`, and `npm ci` in `tests/skill-eval` for the core tests; the host installs nothing. Otherwise never run
-`pnpm install` in a run: every setup profile
-installs the `bakers-cli` and `docs` dependencies first, and `provision_up('deps')` installs them
-alone for work that needs no site. A site profile's initialization installs and builds
+`pnpm install` in a run: the `before_run` hook installs the `bakers-cli` dependencies, and
+`provision_up('deps')` installs them and those of `docs`. A site profile's initialization installs and builds
 `web/themes/custom/bb_theme`. A docs preview for functional checks or manual review starts with
 `provision_up('docs-preview')`, which builds and serves `docs/`, and is shared with `ports_up docs`;
-never run `vitepress preview` in a run. Storybook started with `provision_exec('designbook', ['start'])`
-serves at `https://<project>.ddev.site:6007` and is shared with `ports_up storybook`. The Playwright suite and `playwright-cli` run through
-`provision_exec('playwright', …)` and `provision_exec('playwright-cli', …)`. A server an agent starts in the
-sandbox, such as Storybook, is reachable only within that same command. Skill and conductor
+never run `vitepress preview` in a run. A server an agent starts in the
+sandbox is reachable only within that same command, except DDEV's own services. Skill and conductor
 behavior is tested in the playground workspace that `.bakers/scripts/setup-test-project.sh` sets up; a
 sandboxed run starts a playground conductor with `provision_up('conductor-e2e')` and stops or
 restarts it through `provision_up` with the `conductor-e2e-stop` and `conductor-e2e-start` profiles. Core tests, Playwright, conductor and skill-behavior
@@ -53,7 +66,7 @@ Apply all matching rows.
 | Scenes under `web/themes/custom/bb_theme/` | `designbook:design-screen`, or `designbook:design-shell` for the application shell |
 | Entity mappings under `web/themes/custom/bb_theme/` | `designbook:design-entity` |
 | Design tokens under `web/themes/custom/bb_theme/` | `designbook:tokens`, then `designbook:css-generate` for the token CSS |
-| Storybook for Designbook work under `web/themes/custom/bb_theme/` | `designbook:sb`, run through `provision_exec('designbook', …)` |
+| Storybook for Designbook work under `web/themes/custom/bb_theme/` | `designbook:sb`, run through the `ddev` tool (bb-phase-provision) |
 | Work from a design reference (Figma, Claude Design) under `web/themes/custom/bb_theme/` | `designbook:extract-reference` first |
 | Scenes or screens built from a design reference | `designbook:design-verify` last, `designbook:repair` for its findings |
 | Skills, frontmatter or plugin manifests | `mattpocock-skills:writing-for-agents`, `ponytail:ponytail` |
@@ -75,7 +88,7 @@ included in core tests. Ticket-specific functional checks apply separately.
 | `docs/**` or documentation links | `cd docs && pnpm build && node --test scripts/manual.test.mjs scripts/marketplace.test.mjs scripts/addon-options.test.mjs` |
 | bakers.build CLI, bakers.build skills, `WORKFLOW.md`, `scripts/**`, `.bakers/scripts/**`, `.bakers/provision.sh` or `tests/contract/**` | `cd bakers-cli && pnpm --filter @bakers-build/core test && pnpm lint` |
 | bakers.build CLI source | Dependencies installed (see provision), then `cd bakers-cli && pnpm -r run build` |
-| PHP implementation | PHP coding standards, mess detection and static analysis through `provision_exec('phpcs')`, `('phpmd')` and `('phpstan')` |
+| PHP implementation | PHP coding standards, mess detection and static analysis: `ddev(['phpcs'])`, `(['phpmd'])` and `(['phpstan'])`; on a host runtime the CI jobs through `forge_checks` |
 | Config in `config/sync/**` or a module's/recipe's `config/install`, `config/optional`, `config/` | `bash tests/config-sync/check-config-sync.sh` |
 | Update or post-update hooks (`*.install`, `*.post_update.php`), or entity/field schema changes | `bash scripts/ci/update-from-release.sh`: the latest release image (`ghcr.io/bakers-build/bakers-build/php:<version>`) with seeded content, then the branch's image, `drush updb -y`, `drush cim -y`, and the hook's data checks (values carried over, removed storage gone). The CI job `update_from_release` runs it on pull requests that touch these paths; a run without Docker reads that job through `forge_checks` |
 | `docker-compose*.yml`, `docker/**`, `komodo/**` | `bash tests/contract/compose.sh` |
