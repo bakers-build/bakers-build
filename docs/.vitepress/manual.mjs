@@ -142,6 +142,7 @@ export const SIDEBAR = {
       ["sbx secrets", "/addons/runtime-sbx/secrets"],
       ["sbx kits", "/addons/runtime-sbx/kits"],
       ["sbx memory", "/addons/runtime-sbx/memory"],
+      ["sbx warm template", "/addons/runtime-sbx/warm"],
     ]),
     group("Runtimes", [
       ["DDEV", "/addons/ddev"],
