@@ -867,6 +867,36 @@ it('refuses a recorded sandbox without kits once kits are configured', async () 
   expect((err as Error).message).toMatch(/kits .*sbx rm/);
 });
 
+it('refuses a sandbox whose local kit changed under the same path, as after a CLI update', async () => {
+  const kit = join(root, 'kits', 'ddev');
+  mkdirSync(kit, { recursive: true });
+  writeFileSync(join(kit, 'ddev.yaml'), 'v1');
+  await start(runtime({ kits: [kit] }), 'run-1');
+  // sbx gets the directory itself.
+  expect(sbx('create')[0]?.args).toContain(kit);
+  writeFileSync(join(kit, 'ddev.yaml'), 'v2');
+  const err = await start(runtime({ kits: [kit] }), 'run-2').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(/kits .*sbx rm/);
+});
+
+it('reuses a sandbox recorded with a local kit before kits carried their hash', async () => {
+  const kit = join(root, 'kits', 'ddev');
+  mkdirSync(kit, { recursive: true });
+  writeFileSync(join(kit, 'ddev.yaml'), 'v1');
+  await start(runtime({ kits: [kit] }), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const file = join(root, 'cache', `${name}.json`);
+  writeFileSync(
+    file,
+    JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), kits: [kit] }),
+  );
+  await start(runtime({ kits: [kit] }), 'run-2');
+  expect(sbx('create')).toHaveLength(1);
+});
+
 /** addon-claude's launch: claude-trust.mjs through the sandbox's `node`. */
 const nodeLaunch: Partial<RuntimeLaunch> = {
   command: "node '/cli/claude-trust.mjs' && claude --go",

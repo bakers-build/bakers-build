@@ -7,7 +7,7 @@ no DDEV and no Node. The tools come from **mixin kits** (sbx kit spec v3), one `
 
 ## Available kits
 
-They live in the bakers repository under `bakers-cli/addons/runtime-sbx/kits/` and are versioned
+They live in the bakers repository under `bakers-cli/addons/runtime-sbx/kits/`, ship in the addon's npm package and are versioned
 with it; each directory's `README.md` names its version, contents and bump steps.
 
 | Kit | Version | Contents |
@@ -19,37 +19,26 @@ Both recipes pick the amd64 or arm64 tarball by the build's architecture; built 
 
 ## Use them
 
-sbx 0.51 takes a kit as an absolute local directory, a Git reference or an OCI image. The bakers
-kits are not published to a registry yet, so a machine uses them as local directories, from one
-detached checkout of the bakers repository per release, outside every working copy:
-
-```sh
-git clone https://github.com/bakers-build/bakers-build ~/.bakers/kits/<version>
-git -C ~/.bakers/kits/<version> checkout --detach <release commit>
-```
+The kits ship in the npm package of this addon. Name them in the `kits` option; the runner uses
+them from the installed package, so they move with the CLI version:
 
 ```js
 // ~/.bakers/machine.config.js
 {
   use: '@bakers-build/addon-runtime-sbx',
-  with: {
-    kits: [
-      '/home/<user>/.bakers/kits/<version>/bakers-cli/addons/runtime-sbx/kits/ddev',
-      '/home/<user>/.bakers/kits/<version>/bakers-cli/addons/runtime-sbx/kits/node',
-    ],
-  },
+  with: { kits: ['ddev', 'node'] },
 }
 ```
 
-- **Pin a version** with that path: a kit moves only with a new directory and the changed `kits`
-  lines. A changed path also changes the [warm template](./warm.md)'s name, and sandboxes
-  created with the old kits are held, so nothing runs a mix. Remove an old directory once no
-  sandbox and no template uses it. sbx builds a local kit at `sbx create`, in its shared
-  `sbx-kit-builder` sandbox; a checkout that moves in place (a `git pull` in a working copy)
-  reaches new sandboxes unnoticed, which the per-release directory avoids.
+- **Version** = the installed CLI's. sbx builds a local kit at `sbx create`, in its shared
+  `sbx-kit-builder` sandbox, so a CLI update reaches new sandboxes only. Each sandbox records its
+  kits with a hash of their files: after an update that changed a kit, an existing sandbox is held
+  (below) and the [warm template](./warm.md) is rebuilt under a new name.
+- **Own kits:** any other entry is passed to sbx as given: an absolute local directory (also
+  hashed), a Git reference or an OCI image.
 - **Existing sandboxes** were created with the kits of their time. A sandbox whose recorded `kits`
-  differ from the configured ones is held, naming `sbx rm <name>`; a changed directory content
-  under the same path is not detected.
+  differ from the configured ones (another list, or a local kit whose files changed) is held,
+  naming `sbx rm <name>`.
 - **Check a kit** before configuring it: `sbx kit validate <absolute path of the kit directory>`.
 
 ## What sbx accepts
@@ -77,7 +66,7 @@ docker buildx build ./ddev -f ./ddev/ddev.yaml \
 ```
 
 sbx cannot use an image from the host's local Docker store; it has to be in a registry. **Gap:**
-no CI job publishes the bakers kits per release yet, so `kits` takes the local directories above.
+no CI job publishes the bakers kits per release yet, so `kits` takes the bundled names above.
 
 ## Ask for a missing kit
 

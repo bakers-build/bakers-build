@@ -12,7 +12,7 @@
   // A Drupal setup needs these hosts beyond the sbx policy preset.
   with: { allowHosts: ['ftp.drupal.org', 'packages.drupal.org', 'git.drupalcode.org', 'registry.npmjs.org'] },
   // Optional: sbx mixin kits instead of, or on top of, a template image; see Kits.
-  // with: { kits: ['/srv/bakers/bakers-cli/addons/runtime-sbx/kits/ddev', '/srv/bakers/bakers-cli/addons/runtime-sbx/kits/node'] },
+  // with: { kits: ['ddev', 'node'] },
   // Optional: other limits than 8 GiB and 4 CPUs per sandbox; see Memory.
   // with: { memory: '12g', cpus: 6 },
 }

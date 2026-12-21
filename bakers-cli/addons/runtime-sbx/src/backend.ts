@@ -29,6 +29,7 @@ import {
   DDEV_WEB_BIND_SCRIPT,
   ddevProxyArgs,
 } from './ddev-proxy.js';
+import { kitIds, sameKits } from './kits.js';
 import { placeholderOf, syncSecrets } from './secrets.js';
 import { defaultMaxSandboxes, ensureSlot, releaseSlot } from './slots.js';
 import {
@@ -56,7 +57,7 @@ export interface SbxOptions {
   trimPageCache?: boolean;
   /** `sbx create -t`: the template image; it brings what the project needs inside. */
   image?: string;
-  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference). */
+  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference; index.ts resolves bundled names). */
   kits?: string[];
   /** `sbx create --kit-arg name=value`, one per entry. */
   kitArgs?: Record<string, string>;
@@ -308,6 +309,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       `${n}=${v}`,
     ]),
   ];
+  /** Recorded per sandbox and hashed into the warm template's name: a changed local kit is noticed. */
+  const kits = kitIds(options.kits ?? []);
   const limit =
     options.maxSandboxes ??
     defaultMaxSandboxes(totalmem(), options.memory ?? DEFAULT_MEMORY);
@@ -345,7 +348,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       ? warmName(
           deps.project,
           options.image,
-          options.kits ?? [],
+          kits,
           deps.projectRoot,
           options.warm?.profile,
         )
@@ -498,10 +501,9 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         throw new Error(
           `runtime-sbx: sandbox ${name} lacks ${missing.join(', ')}; remove it with \`sbx rm ${name}\` to recreate it`,
         );
-      const kits = JSON.stringify(options.kits ?? []);
-      if (JSON.stringify(known.kits ?? []) !== kits)
+      if (!sameKits(known.kits ?? [], kits))
         throw new Error(
-          `runtime-sbx: sandbox ${name} was created with kits ${JSON.stringify(known.kits ?? [])}, configured ${kits}; remove it with \`sbx rm ${name}\` to recreate it`,
+          `runtime-sbx: sandbox ${name} was created with kits ${JSON.stringify(known.kits ?? [])}, configured ${JSON.stringify(kits)}; remove it with \`sbx rm ${name}\` to recreate it`,
         );
       // Secrets may be configured after the sandbox was made.
       await allow(name, [...new Set([...networkAllow, ...secretHosts])]);
@@ -581,7 +583,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       mounts,
       workload,
       launchRequires: [...(launch.launchRequires ?? [])],
-      kits: options.kits ?? [],
+      kits,
     };
     writeFileSync(stateFile(name), JSON.stringify(state), { mode: 0o600 });
     return state;

@@ -25,6 +25,7 @@ import {
 
 export { type SbxDeps, type SbxOptions, sbxRuntime } from './backend.js';
 
+import { resolveKits } from './kits.js';
 import { sbxPortHooks } from './ports.js';
 
 export interface PreflightDeps {
@@ -202,25 +203,34 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
       const checked = hostPreflight(false);
       if (!checked.ok)
         throw new Error(`runtime-sbx: ${checked.cause} — ${checked.fix}`);
-      return sbxRuntime(options, {
-        exec,
-        logger,
-        cachePath: cachePath(),
-        project: config.project,
-        provisionUp: config.hooks?.provision_up,
-        projectRoot: options.warm
-          ? projectRootOf(config.config_path)
-          : undefined,
-        cliRoot: cliRootOf(
-          packageOf(fileURLToPath(import.meta.url)),
-          packageOf(
-            fileURLToPath(
-              import.meta.resolve('@bakers-build/conductor/contract'),
+      const addonRoot = packageOf(fileURLToPath(import.meta.url));
+      return sbxRuntime(
+        options.kits
+          ? {
+              ...options,
+              kits: resolveKits(options.kits, join(addonRoot, 'kits')),
+            }
+          : options,
+        {
+          exec,
+          logger,
+          cachePath: cachePath(),
+          project: config.project,
+          provisionUp: config.hooks?.provision_up,
+          projectRoot: options.warm
+            ? projectRootOf(config.config_path)
+            : undefined,
+          cliRoot: cliRootOf(
+            addonRoot,
+            packageOf(
+              fileURLToPath(
+                import.meta.resolve('@bakers-build/conductor/contract'),
+              ),
             ),
+            realpathSync(homedir()),
           ),
-          realpathSync(homedir()),
-        ),
-      });
+        },
+      );
     },
   };
 }
