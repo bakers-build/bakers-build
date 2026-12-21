@@ -571,6 +571,88 @@ describe('linkTools', () => {
     );
   });
 
+  describe('save', () => {
+    const links = {
+      login: loginAs('echo "http://localhost:8080/one-time/SECRET"'),
+      preview: { command: 'echo http://localhost/', description: 'Home' },
+    };
+    const saving = async (
+      addTicketLinks = vi.fn(async (_: { uri: string; title: string }[]) => {}),
+      bound: object = { ticket },
+    ) => {
+      const c = await ctx();
+      const tools = await loadTools(linkTools(links, accounts));
+      const warn = vi.fn();
+      const call = (args: Record<string, unknown>) =>
+        tools.call(
+          'link',
+          args,
+          { worktreePath: c.worktreePath, ...bound, addTicketLinks },
+          { logger: { warn } as never },
+        );
+      return { call, addTicketLinks, warn };
+    };
+    const ENTRY_URI =
+      'https://app.example/acme/ticket/acme-7/link/login?user=north-lead';
+
+    it('stores the login entry point titled with the account label, the same URI each time', async () => {
+      const { call, addTicketLinks } = await saving();
+      const args = { key: 'login', args: { user: 'north-lead' }, save: true };
+      const first = await call(args);
+      await call(args);
+      expect(first.text).toBe(`${ENTRY}${ENTRY_URI}`);
+      expect(addTicketLinks.mock.calls).toEqual([
+        [[{ uri: ENTRY_URI, title: 'Log in as Northside lead' }]],
+        [[{ uri: ENTRY_URI, title: 'Log in as Northside lead' }]],
+      ]);
+    });
+
+    it('titles a link without a test account by its key', async () => {
+      const { call, addTicketLinks } = await saving();
+      await call({ key: 'preview', save: true });
+      expect(addTicketLinks).toHaveBeenCalledWith([
+        {
+          uri: 'https://app.example/acme/ticket/acme-7/link/preview',
+          title: 'Preview',
+        },
+      ]);
+    });
+
+    it('stores nothing without the flag or without a ticket URL', async () => {
+      const unflagged = await saving();
+      await unflagged.call({ key: 'login', args: { user: 'north-lead' } });
+      expect(unflagged.addTicketLinks).not.toHaveBeenCalled();
+      const urlless = await saving(undefined, {
+        ticket: { identifier: 'ACME-7' },
+      });
+      const { text } = await urlless.call({ key: 'preview', save: true });
+      expect(text).toBe(NONE);
+      expect(urlless.addTicketLinks).not.toHaveBeenCalled();
+    });
+
+    it('a failed write warns and keeps the result', async () => {
+      const { call, warn } = await saving(
+        vi.fn(async () => {
+          throw new Error('refused at https://app.example/x?token=T');
+        }),
+      );
+      const { text } = await call({
+        key: 'login',
+        args: { user: 'north-lead' },
+        save: true,
+      });
+      expect(text).toBe(`${ENTRY}${ENTRY_URI}`);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('token=T');
+    });
+
+    it('the description offers save for people-facing entry points', async () => {
+      const [tool] = (await loadTools(linkTools(links, accounts))).list();
+      expect(tool?.description).toContain('save: true');
+      expect(JSON.stringify(tool?.inputSchema)).toContain('"save"');
+    });
+  });
+
   it('the description names the entry point only', async () => {
     const [tool] = (
       await loadTools(linkTools({ login: login('echo x') }))

@@ -13,6 +13,8 @@ RETIRED_CALL = re.compile(
     r'|\bdropsh\s+(?:--[\w-]+(?:[= ]\S+)?\s+)*(?:read|search|create|update|delete|schema)\b'
     r'|--(?:fields|label_names|bundle)\b|\bbb_[a-z_]+/bb_[a-z_]+/|/api/time\b')
 TOOL = re.compile(r'\bbakers_[a-z_]+\b')
+# Entry points reach a ticket only through `link(…, save: true)`; the conductor refuses them in links_add.
+HAND_ENTRY_LINK = re.compile(r'(?=.*\blinks_add\b)(?=.*(?:entry point|login|preview|persona))', re.I)
 
 
 def violations(skills, modules):
@@ -26,6 +28,8 @@ def violations(skills, modules):
                 errors.append(f'{rel}:{line_no}: teaches the retired shell or /api/time instead of tools/auth')
             if re.search(r'`bakers tools\b|\bbakers tools\s+(?:tool_api__|<|--)', line) and rel != REFERENCE:
                 errors.append(f'{rel}:{line_no}: shows the tool transport; only {REFERENCE} does')
+            if HAND_ENTRY_LINK.search(line):
+                errors.append(f'{rel}:{line_no}: writes an entry point with links_add; request it with link(…, save: true)')
             errors += [f'{rel}:{line_no}: {name} is not a Drupal tool'
                        for name in TOOL.findall(line) if name not in served]
     return served, errors
@@ -42,6 +46,12 @@ if __name__ == '__main__':
                     'bakers tools tool_api__bakers_ticket_update --data @f.json', 'the dropsh library',
                     'a bb_ticket entity', '@dropsh/plugin-oauth2']:
         assert not RETIRED_CALL.search(command), command
+    for line in ['Write each of its entry points as a ticket link (`links_add`), titled with the persona label',
+                 'store the login with `links_add`', 'links_add the Preview URL']:
+        assert HAND_ENTRY_LINK.search(line), line
+    for line in ['Else `bakers_ticket_update` with ticket/`links_add` and **no state**.',
+                 'request each entry point with `link(…, save: true)`']:
+        assert not HAND_ENTRY_LINK.search(line), line
     skills = Path(sys.argv[1]) if len(sys.argv) > 1 else repo / '.claude/skills/bakers-build/skills'
     served, errors = violations(skills, repo / 'web/modules/custom')
     for error in errors:
