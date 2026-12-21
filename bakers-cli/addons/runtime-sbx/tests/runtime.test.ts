@@ -104,7 +104,15 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...opts });
   if (args[0] === 'ls') return { stdout: [...sandboxes].join('\n') };
   if (args[0] === 'template' && args[1] === 'ls')
-    return { stdout: [...templates].map((t) => `${t}  latest`).join('\n') };
+    // As sbx 0.51 prints it: a header, the repository with its registry, the tag in its own column.
+    return {
+      stdout: [
+        'REPOSITORY   TAG   IMAGE ID   FLAVOR   CREATED',
+        ...[...templates].map(
+          (t) => `docker.io/${t}   latest   c319af1377c8   claude   1s`,
+        ),
+      ].join('\n'),
+    };
   if (args[0] === 'version') return { stdout: 'sbx version v0.51.0\n' };
   if (args[0] === 'policy' && args[1] === 'log') return { stdout: policyLog };
   if (failOn?.(args)) throw new Error(`sbx ${args[0]} failed: exit status 1`);

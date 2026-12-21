@@ -317,7 +317,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   /** Marks `name` busy in a host-wide slot; false when every slot is busy. */
   const claim = async (name: string) => {
     const result = await ensureSlot(deps.cachePath, name, limit, {
-      // unverified (sbx 0.51): `sbx ls` prints one sandbox name per row.
+      // sbx 0.51 prints a sandbox's name first in its row (checked on the host).
       listed: async () => (await sbx(['ls'])).stdout.split(/\s+/),
       stop: async (other) => {
         await sbx(['stop', other]);
@@ -411,12 +411,12 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     )
       return undefined;
     const template = templateOf(warm);
-    // unverified (sbx 0.51): `sbx template ls` prints one template per row, its name first.
+    // sbx 0.51 lists `docker.io/<template>` with the tag in its own column.
     const listed = await sbx(['template', 'ls']).then(
       ({ stdout }) =>
         stdout
           .split(/\s+/)
-          .some((t) => t === template || t.startsWith(`${template}:`)),
+          .some((t) => t.replace(/^docker\.io\//, '') === template),
       () => false,
     );
     return {
@@ -480,7 +480,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         .filter((path) => !within(resolve(path), resolve(ws)))
         .map((path) => `${path}:ro`),
     ];
-    // unverified (sbx 0.51): `sbx ls` prints one sandbox name per row.
+    // sbx 0.51 prints a sandbox's name first in its row (checked on the host).
     const listed = (await sbx(['ls'])).stdout.split(/\s+/).includes(name);
     const known = readState(name);
     if (known && listed) {
