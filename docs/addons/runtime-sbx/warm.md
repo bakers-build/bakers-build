@@ -30,5 +30,13 @@ with: { warm: { profile: 'recipe-test', maxAgeDays: 7 } }
 
 A profile that needs more than the project's files and secret placeholders fails the warm-up.
 
-Unverified on sbx 0.51: `sbx template save` of a running sandbox, `--kit` on a saved template, and
-whether a template already holds the Docker images (then the archive goes).
+## Verification
+
+Unverified on sbx 0.51; to be checked on a host with `sbx`, the results replacing this list:
+
+1. **Template save of a running sandbox:** `sbx create --name w claude <dir> && sbx template save w
+   bakers-warm/probe` succeeds without `sbx stop w` first.
+2. **`--kit` on a saved template:** `sbx create --pull never -t bakers-warm/probe --kit <kit dir>
+   --name w2 claude <dir>`, then `sbx exec w2 ddev --version` shows the kit's tool.
+3. **Docker images in the template:** after `docker pull alpine` in `w` and the save,
+   `sbx exec w2 docker image ls` lists `alpine`; if so, the image archive goes.

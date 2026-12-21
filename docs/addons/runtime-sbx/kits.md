@@ -20,8 +20,13 @@ Both recipes pick the amd64 or arm64 tarball by the build's architecture; built 
 ## Use them
 
 sbx 0.51 takes a kit as an absolute local directory, a Git reference or an OCI image. The bakers
-kits are not published to a registry yet, so a machine uses them as local directories, from a
-checkout of the bakers repository on the host:
+kits are not published to a registry yet, so a machine uses them as local directories, from one
+detached checkout of the bakers repository per release, outside every working copy:
+
+```sh
+git clone https://github.com/bakers-build/bakers-build ~/.bakers/kits/<version>
+git -C ~/.bakers/kits/<version> checkout --detach <release commit>
+```
 
 ```js
 // ~/.bakers/machine.config.js
@@ -29,16 +34,19 @@ checkout of the bakers repository on the host:
   use: '@bakers-build/addon-runtime-sbx',
   with: {
     kits: [
-      '/srv/bakers/bakers-cli/addons/runtime-sbx/kits/ddev',
-      '/srv/bakers/bakers-cli/addons/runtime-sbx/kits/node',
+      '/home/<user>/.bakers/kits/<version>/bakers-cli/addons/runtime-sbx/kits/ddev',
+      '/home/<user>/.bakers/kits/<version>/bakers-cli/addons/runtime-sbx/kits/node',
     ],
   },
 }
 ```
 
-- **Pin a version** by checking out a release tag of that repository; the kit's version moves only
-  with the checkout. sbx builds a local kit at `sbx create`, in its shared `sbx-kit-builder`
-  sandbox, so an update of the checkout reaches new sandboxes only.
+- **Pin a version** with that path: a kit moves only with a new directory and the changed `kits`
+  lines. A changed path also changes the [warm template](./warm.md)'s name, and sandboxes
+  created with the old kits are held, so nothing runs a mix. Remove an old directory once no
+  sandbox and no template uses it. sbx builds a local kit at `sbx create`, in its shared
+  `sbx-kit-builder` sandbox; a checkout that moves in place (a `git pull` in a working copy)
+  reaches new sandboxes unnoticed, which the per-release directory avoids.
 - **Existing sandboxes** were created with the kits of their time. A sandbox whose recorded `kits`
   differ from the configured ones is held, naming `sbx rm <name>`; a changed directory content
   under the same path is not detected.
