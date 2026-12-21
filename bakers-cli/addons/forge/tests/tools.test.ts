@@ -1255,6 +1255,16 @@ describe('forge_rerun_failed', () => {
     expect(reruns()).toEqual([]);
   });
 
+  it('judges a GitLab pipeline by its own row, so a waiting manual job does not block the rerun', async () => {
+    const { rerun, reruns } = setup([
+      { ...job('pipeline', 'failure', 5, 'failed'), job_id: null },
+      job('test', 'failure', 5, 'failed'),
+      job('deploy', 'pending', 5, 'manual'),
+    ]);
+    await rerun();
+    expect(reruns()).toEqual(['rerun:5']);
+  });
+
   it('refuses a head without a CI run; a commit status alone is none', async () => {
     const { head, rerun, reruns } = setup([row('ci/legacy', 'failure', true)]);
     await expect(rerun()).rejects.toThrow(

@@ -577,11 +577,14 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const jobs = rows
         .map((c) => `${c.name}: ${c.conclusion ?? c.status}`)
         .join(', ');
-      if (rows.some((c) => c.status === 'pending'))
+      // A run's own row (GitLab's pipeline) is its verdict: a manual job waits forever.
+      const runRow = rows.filter((c) => c.job_id === null);
+      const judged = runRow.length > 0 ? runRow : rows;
+      if (judged.some((c) => c.status === 'pending'))
         throw new Error(
           `run ${runId} on ${at} is still queued or in progress (${jobs}); wait with forge_checks`,
         );
-      if (!rows.some((c) => c.status === 'failure'))
+      if (!judged.some((c) => c.status === 'failure'))
         throw new Error(
           `run ${runId} on ${at} has no failed or cancelled job (${jobs}); pass the run_id of a failed run from forge_checks`,
         );
