@@ -6,7 +6,7 @@
 // way, so the tunnel can dial it without the router's Host rewrite.
 
 import type { HookListener } from '@bakers-build/conductor/contract';
-import { runningIn, type SbxDeps, sandboxFor } from './backend.js';
+import { holdRunning, type SbxDeps, sandboxFor } from './backend.js';
 
 export type SbxPortDeps = Pick<SbxDeps, 'exec' | 'cachePath'>;
 
@@ -110,6 +110,13 @@ export function sbxPortHooks(deps: SbxPortDeps): HookListener {
     const target = sandboxPort(service);
     return name && target ? { name, ...target } : undefined;
   };
+  /** Publishing would start a stopped sandbox outside `maxSandboxes`; the command that starts the site claims a slot. */
+  const hold = async (name: string) => {
+    if (!(await holdRunning(deps, name)))
+      throw new Error(
+        `sandbox ${name} is not running; start its site first (provision_up)`,
+      );
+  };
   /** The host port of sandbox port `port`, published once: a second publish would add a second host port. */
   const published = async (name: string, port: number) => {
     const host = await listed(name, port);
@@ -124,6 +131,7 @@ export function sbxPortHooks(deps: SbxPortDeps): HookListener {
   const directOf = async (name: string, direct: string | undefined) => {
     const origin = originOf(direct);
     if (!origin) return undefined;
+    await hold(name);
     const vm = await deps
       .exec('sbx', ['exec', name, 'sh', '-c', 'docker inspect $(docker ps -q)'])
       .then(
@@ -141,12 +149,7 @@ export function sbxPortHooks(deps: SbxPortDeps): HookListener {
       const found = resolve(worktreePath, service);
       if (!found) return undefined;
       const { name, scheme, port } = found;
-      // Publishing would start it outside `maxSandboxes`; the command that starts the site claims a slot.
-      const { stdout } = await deps.exec('sbx', ['ls', '--json']);
-      if (!runningIn(stdout).includes(name))
-        throw new Error(
-          `sandbox ${name} is not running; start its site first (provision_up)`,
-        );
+      await hold(name);
       const host = await published(name, port);
       if (host === undefined)
         throw new Error(`sbx reports no host port for ${name} port ${port}`);

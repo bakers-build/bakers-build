@@ -57,6 +57,7 @@ let processes: string[];
 /** What `sbx template ls` lists. */
 let templates: Set<string>;
 let failCreate: boolean;
+let lsFails: boolean;
 let failCleanup: boolean;
 let noNode: boolean;
 let failSetCustom: boolean;
@@ -93,6 +94,7 @@ beforeEach(() => {
   processes = [];
   templates = new Set();
   failCreate = false;
+  lsFails = false;
   failCleanup = false;
   noNode = false;
   failSetCustom = false;
@@ -109,6 +111,7 @@ const refresh = (shared = false) =>
 const exec: SbxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...opts });
   if (file === 'ps') return { stdout: processes.join('\n') };
+  if (args[0] === 'ls' && lsFails) throw new Error('sbx ls failed: timeout');
   if (args[0] === 'ls')
     return {
       stdout: args.includes('--json')
@@ -1712,14 +1715,63 @@ it('starts no stopped sandbox for a ports command and stops no other for it', as
   expect(sbx('stop')).toEqual([]);
 });
 
-it('claims no slot for a ports command in a running sandbox', async () => {
+/** What a run of another ticket gets at limit 1 while no process works in any sandbox. */
+const rivalClaim = () =>
+  ensureSlot(join(root, 'cache'), 'bb-rival', 1, {
+    running: async () => new Map([...sandboxes].map((n) => [n, false])),
+    stop: async () => {},
+    pid: process.pid,
+    now: () => Date.now(),
+  });
+
+it('lets no claim stop the sandbox a ports command is about to run in', async () => {
   const rt = runtime({ maxSandboxes: 1 });
-  const own = await stoppedOwn(rt);
-  stoppedNames.delete(own);
-  const slots = join(root, 'cache', 'slots.json');
-  const before = readFileSync(slots, 'utf8');
+  await start(rt, 'run-1');
+  await rt.cleanup?.(runOf('run-1'));
+  const own = [...sandboxes][0] as string;
+  const used = () =>
+    JSON.parse(readFileSync(join(root, 'cache', 'slots.json'), 'utf8')).find(
+      (s: { sandbox: string }) => s.sandbox === own,
+    ).used;
+  const before = used();
   expect(await rt.envCommand?.(workspace, 'true', [], 'ports')).toContain(own);
-  expect(sbx('stop')).toEqual([]);
-  // Unchanged: a recheck of every tunnel is no use of its sandbox.
-  expect(readFileSync(slots, 'utf8')).toBe(before);
+  expect(await rivalClaim()).toBe('full');
+  // A recheck of every tunnel is no use of its sandbox.
+  expect(used()).toBe(before);
+});
+
+it('reports a ports command as blocked, not refused, when sbx ls fails', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  lsFails = true;
+  const err = await Promise.resolve(
+    rt.envCommand?.(workspace, 'true', [], 'ports'),
+  ).catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect(String((err as Error).message)).toContain('sbx ls failed');
+});
+
+it('lets no claim stop a sandbox between the check and the trim after a restart', async () => {
+  const name = await (async () => {
+    await start(runtime({ maxSandboxes: 1 }), 'run-1');
+    return [...sandboxes][0] as string;
+  })();
+  // The runner that held the run is gone.
+  writeFileSync(
+    join(root, 'cache', 'slots.json'),
+    JSON.stringify([{ sandbox: name, busyPid: 2 ** 22 + 1, used: 1 }]),
+  );
+  let rival: unknown;
+  const rt = runtime(
+    { maxSandboxes: 1 },
+    {
+      exec: async (file, args, opts) => {
+        if (args.at(-1)?.includes('drop_caches')) rival = await rivalClaim();
+        return exec(file, args, opts);
+      },
+    },
+  );
+  await rt.cleanup({ uuid: 'run-1', id: 1 });
+  expect(rival).toBe('full');
+  expect(await rivalClaim()).toEqual({ evicted: [name] });
 });

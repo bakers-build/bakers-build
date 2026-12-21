@@ -31,7 +31,12 @@ import {
 } from './ddev-proxy.js';
 import { kitIds, sameKits } from './kits.js';
 import { placeholderOf, syncSecrets } from './secrets.js';
-import { defaultMaxSandboxes, ensureSlot, releaseSlot } from './slots.js';
+import {
+  defaultMaxSandboxes,
+  ensureSlot,
+  holdSlot,
+  releaseSlot,
+} from './slots.js';
 import {
   archiveOf,
   dropWarm,
@@ -215,6 +220,24 @@ export const runningIn = (stdout: string): string[] =>
   )
     .filter((s) => s.status !== 'stopped')
     .map((s) => s.name);
+
+/**
+ * Whether `name` runs. If so, no claim stops it before the next sbx command, which would start it
+ * again outside `maxSandboxes`; with a runner's `pid`, until its release.
+ */
+export const holdRunning = (
+  deps: Pick<SbxDeps, 'exec' | 'cachePath'>,
+  name: string,
+  pid?: number,
+) =>
+  holdSlot(deps.cachePath, name, {
+    runs: async () =>
+      runningIn((await deps.exec('sbx', ['ls', '--json'])).stdout).includes(
+        name,
+      ),
+    pid,
+    now: Date.now,
+  });
 
 /** One sbx daemon can serve several conductors: names carry this conductor's scope. */
 export const sandboxPrefix = (cachePath: string) =>
@@ -889,11 +912,10 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       for (const { name } of states()) {
         const runDir = join(ticketDir(name), 'runs', run.uuid);
         if (options.trimPageCache !== false && existsSync(runDir))
-          await sbx(['ls', '--json'])
-            .then(async ({ stdout }) => {
+          await holdRunning(deps, name, process.pid)
+            .then(async (runs) => {
               // A stopped sandbox has no page cache, and the trim would start it.
-              if (runningIn(stdout).includes(name))
-                await sbx(['exec', name, 'sh', '-c', TRIM_SCRIPT]);
+              if (runs) await sbx(['exec', name, 'sh', '-c', TRIM_SCRIPT]);
             })
             .catch((err: unknown) =>
               deps.logger.warn(
@@ -923,8 +945,13 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       // `sbx exec` starts a stopped sandbox; a probe (no key) runs nothing.
       if (key === 'ports') {
         // Every `ports_up` rechecks the tunnels of all worktrees: that must neither start their sandboxes nor stop others for them.
-        const { stdout } = await sbx(['ls', '--json']);
-        if (!runningIn(stdout).includes(state.name))
+        const runs = await holdRunning(deps, state.name).catch(
+          (err: unknown) => {
+            // Unknown is not stopped: the recheck keeps the tunnels.
+            throw held(err);
+          },
+        );
+        if (!runs)
           throw new Error(
             `sandbox ${state.name} is not running; start its site first (provision_up)`,
           );

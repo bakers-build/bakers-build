@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolRequest } from '@bakers-build/conductor/contract';
+import { DispatchBlocked } from '@bakers-build/core';
 import { describe, expect, it } from 'vitest';
 import type { ClaimedService } from '../src/claims.js';
 import type { TunnelDesiredRecord } from '../src/core.js';
@@ -399,6 +400,30 @@ describe('placed discovery', () => {
       [gone, false],
       [kept, true],
     ]);
+  });
+
+  it('reap keeps a record whose runtime could not be asked', async () => {
+    const wt = mkdtempSync(join(tmpdir(), 'bb-unasked-'));
+    const { tools, deps } = fixture([service({ key: 'web' })]);
+    let verdict: unknown;
+    deps.reap = async (_ctx, isLive) => {
+      verdict = await isLive({
+        worktree: wt,
+        ticket: 'BB-7',
+        key: 'web',
+        service: 'https://127.0.0.1:443',
+        desired: 'present',
+        applied: 'applied',
+      });
+      return { ok: true, removedRecords: 0, message: 'reaped' };
+    };
+    await tools.ports_reap!({
+      ...request({}),
+      run: async () => {
+        throw new DispatchBlocked('sbx ls failed', () => false);
+      },
+    });
+    expect(verdict).toEqual({ live: true });
   });
 
   it('bounds the reap liveness probe, so a hung runtime cannot stall reap for the provision timeout', async () => {

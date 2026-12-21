@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import {
   defaultMaxSandboxes,
   ensureSlot,
+  holdSlot,
   releaseSlot,
   type SlotDeps,
 } from '../src/slots.js';
@@ -179,4 +180,50 @@ it('holds the slot for a command whose sandbox still names a dead runner', async
   await take('a', DEAD_PID, 1);
   await ensureSlot(dir, 'a', 1, deps());
   expect(await take('b', process.pid, 1)).toBe('full');
+});
+
+/** A hold on `name`, which runs or not. */
+const hold = (name: string, pid?: number) =>
+  holdSlot(dir, name, {
+    runs: async () => running.has(name),
+    pid,
+    now: () => clock++,
+  });
+
+it('stops no sandbox a command was just let into, until the command had time to start', async () => {
+  await take('a', DEAD_PID, 1);
+  expect(await hold('a')).toBe(true);
+  expect(await take('b', process.pid, 1)).toBe('full');
+  expect(stopped).toEqual([]);
+  clock += 60_000;
+  expect(await take('b', process.pid, 1)).toEqual({ evicted: ['a'] });
+});
+
+it('holds nothing for a sandbox that does not run', async () => {
+  expect(await hold('a')).toBe(false);
+  expect(await take('b', process.pid, 1)).toBe('added');
+});
+
+it('keeps the eviction order when a hold ends', async () => {
+  await take('a', DEAD_PID);
+  await take('b', DEAD_PID);
+  await hold('a');
+  clock += 60_000;
+  expect(await take('c')).toEqual({ evicted: ['a'] });
+});
+
+it('keeps a command safe whose run ends before it starts', async () => {
+  await take('a', process.pid, 1);
+  await hold('a');
+  await releaseSlot(dir, 'a', false, clock++);
+  expect(await take('b', process.pid, 1)).toBe('full');
+});
+
+it("ends a runner's hold with its release", async () => {
+  await take('a', DEAD_PID, 1);
+  await hold('a', process.pid);
+  clock += 60_000;
+  expect(await take('b', process.pid, 1)).toBe('full');
+  await releaseSlot(dir, 'a', false, clock++);
+  expect(await take('b', process.pid, 1)).toEqual({ evicted: ['a'] });
 });

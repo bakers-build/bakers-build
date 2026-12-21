@@ -10,9 +10,9 @@ import { lockWarm, pidRuns, unlockWarm } from './warm.js';
 interface Slot {
   sandbox: string;
   /** The runner process that prepares or runs a run in it. */
-  busyPid?: number;
-  /** Claimed for a command: held until the command's own process shows, START_MS at most. */
-  starting?: true;
+  busyPid?: number | undefined;
+  /** Epoch milliseconds when a command was let in: busy for START_MS, until its own process shows. */
+  held?: number;
   /** Epoch milliseconds of the last claim or release. */
   used: number;
 }
@@ -73,6 +73,10 @@ async function locked<T>(dir: string, fn: () => T | Promise<T>): Promise<T> {
   }
 }
 
+/** `slot` busy with the runner `pid`, or for a single command until that had time to start. */
+const marked = (slot: Slot, pid: number | undefined, now: number): Slot =>
+  pid === undefined ? { ...slot, held: now } : { ...slot, busyPid: pid };
+
 /** Marks `sandbox` used in its slot, adding one or taking those of idle sandboxes; `full` when too few are idle. */
 export const ensureSlot = (
   dir: string,
@@ -85,7 +89,7 @@ export const ensureSlot = (
     const now = deps.now();
     const busy = (s: Slot) =>
       (s.busyPid !== undefined && pidRuns(s.busyPid)) ||
-      (s.starting === true && now - s.used < START_MS) ||
+      (s.held !== undefined && now - s.held < START_MS) ||
       running.get(s.sandbox) === true;
     // A busy record that does not run yet is a sandbox being created or started.
     const slots = read(dir).filter((s) => running.has(s.sandbox) || busy(s));
@@ -94,12 +98,7 @@ export const ensureSlot = (
         slots.push({ sandbox: name, used: 0 });
     const own = slots.find((s) => s.sandbox === sandbox);
     const others = slots.filter((s) => s !== own);
-    const mine: Slot =
-      deps.pid !== undefined
-        ? { sandbox, busyPid: deps.pid, used: now }
-        : own?.busyPid !== undefined && pidRuns(own.busyPid)
-          ? { ...own, used: now }
-          : { sandbox, starting: true, used: now };
+    const mine = marked({ ...own, sandbox, used: now }, deps.pid, now);
     if (own) {
       write(dir, [...others, mine]);
       return 'kept';
@@ -119,7 +118,27 @@ export const ensureSlot = (
     return { evicted: evicted.map((s) => s.sandbox) };
   });
 
-/** Marks `sandbox` idle; `drop` frees its slot, for a sandbox that is removed. */
+/**
+ * Marks a running `sandbox` busy without counting as use, so no claim stops it before the
+ * caller's next sbx command shows; false, marking nothing, when it does not run.
+ */
+export const holdSlot = (
+  dir: string,
+  sandbox: string,
+  deps: Pick<SlotDeps, 'pid' | 'now'> & { runs(): Promise<boolean> },
+): Promise<boolean> =>
+  locked(dir, async () => {
+    if (!(await deps.runs())) return false;
+    const slots = read(dir);
+    const own = slots.find((s) => s.sandbox === sandbox);
+    write(dir, [
+      ...slots.filter((s) => s !== own),
+      marked(own ?? { sandbox, used: 0 }, deps.pid, deps.now()),
+    ]);
+    return true;
+  });
+
+/** Marks `sandbox` idle, but for a command just let in; `drop` frees its slot, for a sandbox that is removed. */
 export const releaseSlot = (
   dir: string,
   sandbox: string,
@@ -133,7 +152,7 @@ export const releaseSlot = (
       drop
         ? slots.filter((s) => s.sandbox !== sandbox)
         : slots.map((s) =>
-            s.sandbox === sandbox ? { sandbox, used: now } : s,
+            s.sandbox === sandbox ? { ...s, busyPid: undefined, used: now } : s,
           ),
     );
   });

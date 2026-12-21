@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type SbxDeps, sandboxPrefix } from '../src/backend.js';
 import { hostPortIn, sbxPortHooks, vmPortOf } from '../src/ports.js';
+import { ensureSlot } from '../src/slots.js';
 
 let cachePath: string;
 let calls: string[][];
@@ -120,6 +121,28 @@ it('refuses a stopped sandbox: publishing would start it outside maxSandboxes', 
     `sandbox ${name()} is not running`,
   );
   expect(calls.filter((c) => c[1] !== 'ls')).toEqual([]);
+});
+
+it('lets no claim stop the sandbox while its port is published', async () => {
+  const results: unknown[] = [];
+  const { expose_port } = sbxPortHooks({
+    cachePath,
+    exec: async (file, args) => {
+      if (args.includes('--publish') || args[0] === 'exec')
+        results.push(
+          await ensureSlot(cachePath, 'bb-rival', 1, {
+            running: async () => new Map([[name(), false]]),
+            stop: async () => {},
+            pid: process.pid,
+            now: () => Date.now(),
+          }),
+        );
+      return exec(file, args);
+    },
+  });
+  inspect = webContainer(25213);
+  await expose_port?.({ ...web, direct: 'http://172.18.0.4:80' });
+  expect(results).toEqual(['full', 'full', 'full']);
 });
 
 it('reuses an existing publication of the same port', async () => {
