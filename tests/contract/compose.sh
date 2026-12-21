@@ -317,6 +317,26 @@ for overlay in docker-compose.traefik.yml; do
   echo "$docs_block" | grep -qF 'redirectregex.permanent: "true"' || fail "$overlay: docs router has no permanent www redirect"
   echo "$docs_block" | grep -qF 'traefik_proxy' || fail "$overlay: docs service is not on traefik_proxy"
   pass "$overlay renders the docs host only under the docs profile"
+
+  # The private-network policy sync is opt-in by profile, publishes no port and bakes in no key.
+  REGISTRY_IMAGE_TAILNET_SYNC=dummy/tailnet-sync:dummy RENDER_FORMAT=json render "$overlay" | python3 -c '
+import json, sys
+assert "tailnet-sync" not in json.load(sys.stdin)["services"], "tailnet-sync runs without the vpn profile"
+' || fail "$overlay: tailnet-sync is active without the vpn profile"
+  REGISTRY_IMAGE_TAILNET_SYNC=dummy/tailnet-sync:dummy VPN_API_URL=https://vpn.example.test \
+    RENDER_FORMAT=json render "$overlay" --profile vpn | python3 -c '
+import json, sys
+s = json.load(sys.stdin)["services"]["tailnet-sync"]
+assert s["image"] == "dummy/tailnet-sync:dummy", s["image"]
+assert s["profiles"] == ["vpn"], s["profiles"]
+assert not s.get("ports") and not s.get("expose"), "tailnet-sync publishes a port"
+assert set(s["networks"]) == {"internal"}, s["networks"]
+env = s["environment"]
+assert set(env) == {"BAKERS_URL", "BAKERS_API_KEY", "VPN_API_URL", "VPN_API_KEY"}, env
+assert env["BAKERS_URL"] == "https://dummy.example.test" and env["VPN_API_URL"] == "https://vpn.example.test", env
+assert env["BAKERS_API_KEY"] == "" and env["VPN_API_KEY"] == "", "a key has a default value"
+' || fail "$overlay: tailnet-sync under the vpn profile is not image, profile, internal network and env only"
+  pass "$overlay renders tailnet-sync only under the vpn profile, without ports or keys"
 done
 
 # Only develop and prod serve the docs; every other stack leaves the profile off.

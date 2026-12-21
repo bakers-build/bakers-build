@@ -1,0 +1,20 @@
+{
+  "name": "@bakers-build/addon-tailnet-sync",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Writes the Headscale policy from bakers.build machine visibility, every 30 seconds; runs as its own container.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --root ../.. addons/tailnet-sync/tests"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.0"
+  },
+  "bakers": {
+    "stability": "internal"
+  }
+}

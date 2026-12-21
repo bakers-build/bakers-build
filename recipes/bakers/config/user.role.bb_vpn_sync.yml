@@ -1,0 +1,11 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_vpn_sync
+label: 'Private-network sync'
+weight: 2
+is_admin: false
+permissions:
+  - 'read machine visibility'

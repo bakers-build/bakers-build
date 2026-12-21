@@ -38,6 +38,11 @@ access bakers dashboard:
   title: 'Access the bakers.build product UI'
   description: 'View the bakers.build application shell and the screens that render inside it.'
 
+read machine visibility:
+  title: 'Read machine visibility for the private network'
+  description: 'Every machine with the e-mails of the accounts that may see it, and the e-mails of blocked accounts. For the private-network policy sync only: the route also requires a service account.'
+  restrict access: true
+
 # One `view bakers figure <id>` per configured composite figure.
 # Two per protected label namespace (`bb_core.settings:protected_label_namespaces`).
 permission_callbacks:

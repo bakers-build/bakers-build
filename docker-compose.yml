@@ -263,6 +263,22 @@ services:
     networks:
       - internal
 
+  # The private-network policy sync (Dockerfile `tailnet-sync` target): every 30 s it writes
+  # the Headscale policy from bakers machine visibility. Profile-gated: only stacks that set
+  # COMPOSE_PROFILES=...,vpn run it. BAKERS_API_KEY is a managed key of a service account
+  # with the `bb_vpn_sync` role; no port is published.
+  tailnet-sync:
+    image: "${REGISTRY_IMAGE_TAILNET_SYNC:-}"
+    profiles: [vpn]
+    restart: unless-stopped
+    environment:
+      BAKERS_URL: ${TAILNET_SYNC_BAKERS_URL:-https://${DOMAIN}}
+      BAKERS_API_KEY: ${TAILNET_SYNC_BAKERS_API_KEY:-}
+      VPN_API_URL: ${VPN_API_URL:-}
+      VPN_API_KEY: ${VPN_API_KEY:-}
+    networks:
+      - internal
+
   # The shared preview server (docker/nginx/previews.conf is its gate). Profile-gated: only
   # stacks that set COMPOSE_PROFILES=...,previews and a PREVIEW_DOMAIN run it.
   frps:
