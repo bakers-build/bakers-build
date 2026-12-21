@@ -180,8 +180,11 @@ type Call = { file: string; args: string[]; env?: Record<string, string> };
 async function warmUpWith(
   fail?: (call: Call) => boolean,
   afterClone?: (src: string) => void,
+  room = true,
 ) {
   const calls: Call[] = [];
+  /** Slot steps, each with whether the template's lock was held and the calls made before. */
+  const slot: Array<{ step: string; locked: boolean; after: number }> = [];
   const warnings: unknown[][] = [];
   const cachePath = join(root, 'cache');
   const exec: SbxDeps['exec'] = async (file, args, opts) => {
@@ -197,8 +200,21 @@ async function warmUpWith(
       writeFileSync(args.at(-1) as string, 'images');
     return { stdout: '' };
   };
+  const mark = (step: string) =>
+    slot.push({
+      step,
+      locked: existsSync(`${warmDir(cachePath, 'bakers-1234abcd')}.lock`),
+      after: calls.length,
+    });
   const result = await warmUp({
     exec,
+    claim: async () => {
+      mark('claim');
+      return room;
+    },
+    release: async () => {
+      mark('release');
+    },
     logger: {
       debug() {},
       info() {},
@@ -216,7 +232,7 @@ async function warmUpWith(
     allowHosts: ['ftp.drupal.org', 'api.example.com'],
     secretNames: ['API_TOKEN'],
   });
-  return { result, calls, warnings, cachePath };
+  return { result, calls, warnings, cachePath, slot };
 }
 
 it('warms up in a fresh sandbox that mounts only the warm directory', async () => {
@@ -335,9 +351,35 @@ it('does nothing while another process holds the warm-up lock', async () => {
   const cachePath = join(root, 'cache');
   mkdirSync(cachePath, { recursive: true });
   lockWarm(warmDir(cachePath, 'bakers-1234abcd'));
-  const { result, calls } = await warmUpWith();
+  const { result, calls, slot } = await warmUpWith();
   expect(result).toBe('locked');
   expect(calls).toEqual([]);
+  // The slot is the holder's too: both warm-ups use the same sandbox name.
+  expect(slot).toEqual([]);
+});
+
+it('holds its sandbox slot only while it holds the lock, from before the create until after the removal', async () => {
+  const { calls, slot } = await warmUpWith();
+  const created = calls.findIndex((c) => c.args[0] === 'create');
+  expect(slot.map(({ step, locked }) => [step, locked])).toEqual([
+    ['claim', true],
+    ['release', true],
+  ]);
+  expect(slot[0]?.after).toBeLessThanOrEqual(created);
+  expect(slot[1]?.after).toBe(calls.length);
+});
+
+it('creates no sandbox without a free slot and leaves the lock free', async () => {
+  const { result, calls, cachePath } = await warmUpWith(
+    undefined,
+    undefined,
+    false,
+  );
+  expect(result).toBe('full');
+  expect(calls).toEqual([]);
+  expect(existsSync(`${warmDir(cachePath, 'bakers-1234abcd')}.lock`)).toBe(
+    false,
+  );
 });
 
 it('reports a failed warm-up, never rejects, when its clone cannot be removed', async () => {

@@ -197,6 +197,10 @@ export interface WarmUp extends Pick<SbxDeps, 'exec' | 'logger' | 'cachePath'> {
   allowHosts: string[];
   /** Secret names; the warm-up gets their placeholders and nothing else of the host's env. */
   secretNames: string[];
+  /** Claims the host-wide slot of `sandbox`; false when every slot is busy. */
+  claim(): Promise<boolean>;
+  /** Frees that slot; never rejects. */
+  release(): Promise<void>;
 }
 
 /**
@@ -205,7 +209,7 @@ export interface WarmUp extends Pick<SbxDeps, 'exec' | 'logger' | 'cachePath'> {
  */
 export async function warmUp(
   w: WarmUp,
-): Promise<'saved' | 'locked' | 'failed'> {
+): Promise<'saved' | 'locked' | 'full' | 'failed'> {
   const dir = warmDir(w.cachePath, w.name);
   const src = join(dir, 'src');
   const template = templateOf(w.name);
@@ -222,7 +226,11 @@ export async function warmUp(
   }
   if (!lockWarm(dir)) return 'locked';
   const started = Date.now();
+  let claimed = false;
   try {
+    // Under the lock: another runner's warm-up of this template uses the same sandbox name, so the same slot.
+    claimed = await w.claim();
+    if (!claimed) return 'full';
     // A warm sandbox left by a runner that died mid-warm-up.
     await sbx(['rm', '-f', w.sandbox]).catch(() => {});
     rmSync(src, { recursive: true, force: true });
@@ -293,14 +301,17 @@ export async function warmUp(
     return 'failed';
   } finally {
     // Cleanup never rejects: this runs in the background, where a rejection would end the runner.
-    await sbx(['rm', '-f', w.sandbox]).catch(() => {});
-    try {
-      rmSync(src, { recursive: true, force: true });
-    } catch (err) {
-      w.logger.warn(
-        { template, err: String(err) },
-        `runtime-sbx: could not remove the warm-up clone ${src}`,
-      );
+    if (claimed) {
+      await sbx(['rm', '-f', w.sandbox]).catch(() => {});
+      try {
+        rmSync(src, { recursive: true, force: true });
+      } catch (err) {
+        w.logger.warn(
+          { template, err: String(err) },
+          `runtime-sbx: could not remove the warm-up clone ${src}`,
+        );
+      }
+      await w.release();
     }
     unlockWarm(dir);
   }

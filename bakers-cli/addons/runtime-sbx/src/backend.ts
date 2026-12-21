@@ -395,27 +395,20 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     if (warming || Date.now() - warmFailedAt < WARM_RETRY_MS) return;
     const sandbox = `${prefix}warm-${name}`;
     // No room on the host: skipped like a locked warm-up, tried again with the next cold create.
-    warming = claim(sandbox, process.pid)
-      .then(async (room) => {
-        if (!room) return 'locked';
-        try {
-          return await warmUp({
-            exec: deps.exec,
-            logger: deps.logger,
-            cachePath: deps.cachePath,
-            name,
-            sandbox,
-            projectRoot: deps.projectRoot as string,
-            command: warmCommand as string,
-            createFlags: createFlags(),
-            allowHosts: createHosts,
-            secretNames,
-          });
-        } finally {
-          // The warm-up removes its sandbox.
-          await release(sandbox, true);
-        }
-      })
+    warming = warmUp({
+      exec: deps.exec,
+      logger: deps.logger,
+      cachePath: deps.cachePath,
+      name,
+      sandbox,
+      projectRoot: deps.projectRoot as string,
+      command: warmCommand as string,
+      createFlags: createFlags(),
+      allowHosts: createHosts,
+      secretNames,
+      claim: () => claim(sandbox, process.pid),
+      release: () => release(sandbox, true),
+    })
       .then((result) => {
         if (result === 'failed') warmFailedAt = Date.now();
       })
@@ -928,7 +921,14 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       if (!state)
         throw new Error(`runtime-sbx: no sandbox for ${worktreePath} yet`);
       // `sbx exec` starts a stopped sandbox; a probe (no key) runs nothing.
-      if (key !== undefined && !(await claim(state.name)))
+      if (key === 'ports') {
+        // Every `ports_up` rechecks the tunnels of all worktrees: that must neither start their sandboxes nor stop others for them.
+        const { stdout } = await sbx(['ls', '--json']);
+        if (!runningIn(stdout).includes(state.name))
+          throw new Error(
+            `sandbox ${state.name} is not running; start its site first (provision_up)`,
+          );
+      } else if (key !== undefined && !(await claim(state.name)))
         throw new Error(`${noRoom}, all busy; try again when a run has ended`);
       // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
       const names = [

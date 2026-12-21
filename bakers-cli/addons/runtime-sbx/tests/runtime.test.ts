@@ -1702,3 +1702,24 @@ it('claims nothing for a probe', async () => {
   await rt.envCommand?.(workspace, 'true', []);
   expect(calls).toEqual([]);
 });
+
+it('starts no stopped sandbox for a ports command and stops no other for it', async () => {
+  const rt = runtime({ maxSandboxes: 1 });
+  const own = await stoppedOwn(rt);
+  await expect(rt.envCommand?.(workspace, 'true', [], 'ports')).rejects.toThrow(
+    `sandbox ${own} is not running`,
+  );
+  expect(sbx('stop')).toEqual([]);
+});
+
+it('claims no slot for a ports command in a running sandbox', async () => {
+  const rt = runtime({ maxSandboxes: 1 });
+  const own = await stoppedOwn(rt);
+  stoppedNames.delete(own);
+  const slots = join(root, 'cache', 'slots.json');
+  const before = readFileSync(slots, 'utf8');
+  expect(await rt.envCommand?.(workspace, 'true', [], 'ports')).toContain(own);
+  expect(sbx('stop')).toEqual([]);
+  // Unchanged: a recheck of every tunnel is no use of its sandbox.
+  expect(readFileSync(slots, 'utf8')).toBe(before);
+});
