@@ -76,9 +76,10 @@ it('counts a sandbox whose busy process died as idle', async () => {
   expect(await take('c')).toEqual({ evicted: 'b' });
 });
 
-it('drops the slot of a sandbox sbx no longer lists', async () => {
+it('drops the slot of an idle sandbox sbx no longer lists', async () => {
   await take('a');
   await take('b');
+  await releaseSlot(dir, 'a');
   listed.delete('a');
   expect(await take('c')).toBe('added');
   expect(stopped).toEqual([]);
@@ -99,4 +100,10 @@ it('gives the last slot to one of two concurrent claims', async () => {
     ensureSlot(dir, 'c', 2, deps()),
   ]);
   expect(results.sort()).toEqual(['added', 'full']);
+});
+
+it('keeps the busy slot of a sandbox still being created, which sbx does not list yet', async () => {
+  await ensureSlot(dir, 'a', 2, deps());
+  await take('b');
+  expect(await take('c')).toBe('full');
 });

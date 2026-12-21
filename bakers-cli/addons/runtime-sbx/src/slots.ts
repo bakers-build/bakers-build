@@ -3,6 +3,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -104,8 +105,9 @@ export const ensureSlot = (
 ): Promise<'kept' | 'added' | { evicted: string } | 'full'> =>
   locked(dir, async () => {
     const known = new Set(await deps.listed());
+    // A busy record sbx does not list yet is a sandbox being created.
     const slots = read(dir).filter(
-      (s) => s.sandbox === sandbox || known.has(s.sandbox),
+      (s) => s.sandbox === sandbox || known.has(s.sandbox) || alive(s.busyPid),
     );
     const mine = { sandbox, busyPid: deps.pid, used: deps.now() };
     const own = slots.findIndex((s) => s.sandbox === sandbox);
@@ -125,6 +127,8 @@ export const ensureSlot = (
       write(dir, slots);
       return 'full';
     }
+    // A slow stop must not let a waiter take this lock for stale.
+    utimesSync(join(dir, 'slots.lock'), new Date(), new Date());
     await deps.stop(idle.sandbox);
     write(dir, [...slots.filter((s) => s !== idle), mine]);
     return { evicted: idle.sandbox };

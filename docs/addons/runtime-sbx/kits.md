@@ -32,8 +32,10 @@ them from the installed package, so they move with the CLI version:
 
 - **Version** = the installed CLI's. sbx builds a local kit at `sbx create`, in its shared
   `sbx-kit-builder` sandbox, so a CLI update reaches new sandboxes only. Each sandbox records its
-  kits with a hash of their files: after an update that changed a kit, an existing sandbox is held
-  (below) and the [warm template](./warm.md) is rebuilt under a new name.
+  local kits as `<directory name>#<hash of its files but README.md>`: after an update that changed
+  a kit, an existing sandbox is held (below) and the [warm template](./warm.md) is rebuilt under a
+  new name; a moved install path (a Node upgrade) or a switch from a path to the bundled name of the
+  same kit changes nothing.
 - **Own kits:** any other entry is passed to sbx as given: an absolute local directory (also
   hashed), a Git reference or an OCI image.
 - **Existing sandboxes** were created with the kits of their time. A sandbox whose recorded `kits`

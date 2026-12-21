@@ -6,33 +6,34 @@ Invoke `bakers:bb-workflow` and follow it for the ticket's current state.
 
 Drupal checks run on `provision_up('recipe-test')`, which reuses a ready `recipe-test` site.
 A site whose database is behind the code (for example after a merge that brings an update hook)
-first drops its reuse marker and stops (`ddev(['exec', 'rm', '-f', '.ddev/.bakers-test/profile'])`,
-then `ddev(['stop'])`), so the next `provision_up('recipe-test')` installs afresh. `config/sync`
+first drops its reuse marker (delete `.ddev/.bakers-test/profile` in the worktree) and stops
+(`ddev(['stop'])`), so the next `provision_up('recipe-test')` installs afresh. `config/sync`
 validation uses `provision_up('existing-config-fresh')` afterwards, a fresh `existing-config` install
 at the same revision. On sbx the site runs inside the run and the `ddev` tool runs every command in
-it; PHPUnit takes explicit test paths, never `--filter` or `--group`:
+it; `ddev exec` takes `--raw` and `--` before the command, so each argument reaches it unchanged.
+PHPUnit takes explicit test paths, never `--filter` or `--group`:
 
 | Check | `ddev` argv |
 |---|---|
 | PHPCS, PHPMD, PHPStan | `['phpcs']`, `['phpmd']`, `['phpstan']` |
-| PHPUnit | `['exec', './vendor/bin/phpunit', '--configuration=phpunit.xml', <paths>…]`; on MariaDB `['exec', 'env', 'SIMPLETEST_DB=mysql://db:db@db/db', './vendor/bin/phpunit', …]` |
-| ParaTest | `['exec', './vendor/bin/paratest', '--configuration=phpunit.xml', '--processes', '4', '--testsuite', <suite>]`, or one path for the suite |
+| PHPUnit | `['exec', '--raw', '--', './vendor/bin/phpunit', '--configuration=phpunit.xml', <paths>…]`; on MariaDB `['exec', '--raw', '--', 'env', 'SIMPLETEST_DB=mysql://db:db@db/db', './vendor/bin/phpunit', …]` |
+| ParaTest | `['exec', '--raw', '--', './vendor/bin/paratest', '--configuration=phpunit.xml', '--processes', '4', '--testsuite', <suite>]`, or one path for the suite |
 | One-time login | `['drush', 'uli', '--name', <persona>, <path>?]` |
-| Playwright suite | `['exec', '-s', 'playwright', '-d', '/var/www/html/tests/playwright', 'npm', 'test', '--', <specs>…]` |
-| `playwright-cli` | `['exec', '-s', 'playwright', 'playwright-cli', …]`, the site at `http://web` |
+| Playwright suite | `['exec', '--raw', '-s', 'playwright', '-d', '/var/www/html/tests/playwright', '--', 'npm', 'test', '--', <specs>…]` |
+| `playwright-cli` | `['exec', '--raw', '-s', 'playwright', '--', 'playwright-cli', …]`, the site at `http://web` |
 | Playground ticket | `['drush', 'php:script', 'scripts/e2e/playground-ticket.php', '--', <conductor_id>, <title>, <state>?]` |
 
 The `playwright` service (`.ddev/docker-compose.playwright.yaml`) runs the suite, `playwright-cli`
 and Designbook's browser commands beside web, reaching the site at `http://web` and Storybook at
 `http://web:6006`. Designbook work runs entirely in DDEV; the host only edits files. A Designbook
 skill's `npx storybook-addon-designbook …` or `_debo …` is
-`ddev(['exec', '-s', 'playwright', 'bash', '.bakers/scripts/designbook-cli.sh', …])`, with
-theme-relative paths and full URLs (`OUT=<file>` before `bash` keeps long output in a file);
-Storybook itself runs in web, the same command without `-s playwright`:
+`ddev(['exec', '--raw', '-s', 'playwright', '--', 'bash', '.bakers/scripts/designbook-cli.sh', …])`, with
+theme-relative paths and full URLs (`'env', 'OUT=<file>'` before `'bash'` keeps long output in a file);
+Storybook itself runs in web, the same command without `'-s', 'playwright'`:
 `storybook start --port 6006 --force`, `stop`, `status`, and `storybook build`. Its plan, task-list
 and result files live under `web/themes/custom/bb_theme/designbook/`, paths relative to the theme.
 Captures of Drupal (`sync-verify`'s actual side) sign a persona in first with
-`ddev(['exec', '-s', 'playwright', '-d', '/var/www/html/web/themes/custom/bb_theme', 'bash', '-c', 'node /var/www/html/.bakers/scripts/designbook-session.mjs "$(drush uli --name "$1" --uri http://web --no-browser)" "designbook/sessions/$1.json"', 'session', <persona>])`
+`ddev(['exec', '--raw', '-s', 'playwright', '-d', '/var/www/html/web/themes/custom/bb_theme', '--', 'bash', '-c', 'node /var/www/html/.bakers/scripts/designbook-session.mjs "$(drush uli --name "$1" --uri http://web --no-browser)" "designbook/sessions/$1.json"', 'session', <persona>])`
 and name `--session <persona>` with `--url http://web/<path>`. A host runtime (docker, bwrap,
 microsandbox) gets no `ddev` tool: its PHPCS, PHPMD, PHPStan, PHPUnit and Playwright results come
 from CI through `forge_checks`, and Designbook and `playwright-cli` work needs sbx.

@@ -3,7 +3,10 @@
 # .ddev/docker-compose.playwright.yaml; other lines of that file stay.
 set -euo pipefail
 sock=/var/run/docker.sock
-gid="$(stat -c %g "$sock" 2>/dev/null || stat -Lf %g "$sock" 2>/dev/null || echo 0)"
+if ! gid="$(stat -c %g "$sock" 2>/dev/null || stat -Lf %g "$sock" 2>/dev/null)"; then
+  echo "docker-sock-gid: no $sock; drush in DDEV's playwright service will fail" >&2
+  gid=0
+fi
 env=.ddev/.env
 { grep -v '^DOCKER_SOCK_GID=' "$env" 2>/dev/null || true; echo "DOCKER_SOCK_GID=$gid"; } > "$env.tmp"
 mv "$env.tmp" "$env"

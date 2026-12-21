@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 
 /** A bare name in `kits` names a kit shipped in this package's `kits/`. */
 const BUNDLED = /^[a-z][a-z0-9-]*$/;
@@ -24,12 +24,15 @@ const filesOf = (dir: string, prefix = ''): string[] =>
     .flatMap((name) =>
       statSync(join(dir, name)).isDirectory()
         ? filesOf(join(dir, name), `${prefix}${name}/`)
-        : [`${prefix}${name}`],
+        : name === 'README.md'
+          ? []
+          : [`${prefix}${name}`],
     );
 
 /**
- * What a sandbox records of its kits: a local directory with a hash of its files, so an updated
- * CLI (same installed path, new kit) or a moved checkout is noticed; other references as given.
+ * What a sandbox records of its kits: a local directory as `<name>#<hash of its files but README>`,
+ * so an updated CLI (same installed path, new kit) is noticed and a moved install path (a Node
+ * upgrade) is not; other references as given.
  */
 export const kitIds = (kits: string[]) =>
   kits.map((kit) => {
@@ -41,7 +44,7 @@ export const kitIds = (kits: string[]) =>
         .update(file)
         .update('\0')
         .update(readFileSync(join(kit, file)));
-    return `${kit}#${hash.digest('hex').slice(0, 8)}`;
+    return `${basename(kit)}#${hash.digest('hex').slice(0, 8)}`;
   });
 
 /** Whether recorded kits match the configured ones; a record from before hashes matches by path. */
@@ -49,5 +52,6 @@ export const sameKits = (recorded: string[], ids: string[]) =>
   recorded.length === ids.length &&
   recorded.every(
     (kit, i) =>
-      kit === ids[i] || (!kit.includes('#') && ids[i]?.startsWith(`${kit}#`)),
+      kit === ids[i] ||
+      (!kit.includes('#') && ids[i]?.startsWith(`${basename(kit)}#`)),
   );

@@ -24,19 +24,29 @@ it('names the bundled kits when a name is unknown', () => {
   );
 });
 
-it('identifies a local kit by its files, so new content under the same path is noticed', () => {
+it('identifies a local kit by its name and recipe, so new content under the same path is noticed', () => {
   const dir = join(root, 'ddev');
   const before = kitIds([dir, 'docker.io/sbx/playwright']);
-  expect(before[0]).toMatch(new RegExp(`^${dir}#[0-9a-f]{8}$`));
+  expect(before[0]).toMatch(/^ddev#[0-9a-f]{8}$/);
   expect(before[1]).toBe('docker.io/sbx/playwright');
+  // Documentation is not the kit.
+  writeFileSync(join(dir, 'README.md'), 'notes');
+  expect(kitIds([dir])).toEqual([before[0]]);
   writeFileSync(join(dir, 'ddev.yaml'), 'v2');
   expect(kitIds([dir])[0]).not.toBe(before[0]);
+});
+
+it('keeps the id when only the install path moves, as with a Node upgrade', () => {
+  const moved = join(root, 'v2', 'ddev');
+  mkdirSync(moved, { recursive: true });
+  writeFileSync(join(moved, 'ddev.yaml'), 'v1');
+  expect(kitIds([moved])).toEqual(kitIds([join(root, 'ddev')]));
 });
 
 it('matches a record made before kits carried their content hash by path', () => {
   const ids = kitIds([join(root, 'ddev')]);
   expect(sameKits([join(root, 'ddev')], ids)).toBe(true);
   expect(sameKits(ids, ids)).toBe(true);
-  expect(sameKits([`${join(root, 'ddev')}#00000000`], ids)).toBe(false);
+  expect(sameKits(['ddev#00000000'], ids)).toBe(false);
   expect(sameKits([], ids)).toBe(false);
 });

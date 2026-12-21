@@ -1604,3 +1604,20 @@ it('keeps the sandbox running after its run, idle for the next claim', async () 
     }),
   ).resolves.toEqual({ evicted: own });
 });
+
+it('frees the slot of a run whose sandbox could not be set up', async () => {
+  failCreate = true;
+  const err = await start(runtime({ maxSandboxes: 1 }), 'run-1').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  sandboxes.add('bb-other-bb-1');
+  await expect(
+    ensureSlot(join(root, 'cache'), 'bb-other-bb-1', 1, {
+      listed: async () => [...sandboxes],
+      stop: async () => {},
+      pid: process.pid,
+      now: () => Date.now(),
+    }),
+  ).resolves.toBe('added');
+});

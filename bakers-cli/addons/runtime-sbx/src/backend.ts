@@ -653,177 +653,186 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         throw held(
           `runtime-sbx: ${limit} of ${limit} sandboxes run on this host (maxSandboxes); held`,
         );
-      // Every run: the sandbox may have been removed since the last one.
-      const state = await ensureSandbox(name, launch, workload).catch((err) => {
-        throw held(err);
-      });
-      // A baseline that cannot be read leaves the run unwatched, never failed.
-      await policyLog(name).then(
-        (counts) => baselines.set(launch.run.uuid, { name, counts }),
-        (err: unknown) =>
-          deps.logger.warn(
-            { sandbox: name, err: String(err) },
-            'runtime-sbx: sbx policy log unreadable; blocked hosts of this run are not reported',
-          ),
-      );
-      const created = state.workload ?? workload;
-      if (created !== workload) {
-        // sbx picks the workload only at create; removing the sandbox would lose its state.
-        // Re-check on retry: the operator may have run `sbx rm` meanwhile.
-        const until = Date.now() + HOLD_MS;
-        throw new DispatchBlocked(
-          `runtime-sbx: sandbox ${name} runs the ${created} workload, this run needs ${workload}; remove it with \`sbx rm ${name}\` to recreate it`,
-          () => Date.now() >= until,
+      try {
+        // Every run: the sandbox may have been removed since the last one.
+        const state = await ensureSandbox(name, launch, workload).catch(
+          (err) => {
+            throw held(err);
+          },
         );
-      }
-      // The image and kits bring the tools; an agent declares what its launch runs besides itself.
-      // The declaration gates the regex, which also matches a prompt that names node.
-      if (
-        launch.launchRequires?.includes('node') &&
-        NEEDS_NODE.test(launch.command) &&
-        !withNode.has(name)
-      ) {
-        const found = await sbx(nodeProbe(name)).then(
-          () => true,
-          () => false,
+        // A baseline that cannot be read leaves the run unwatched, never failed.
+        await policyLog(name).then(
+          (counts) => baselines.set(launch.run.uuid, { name, counts }),
+          (err: unknown) =>
+            deps.logger.warn(
+              { sandbox: name, err: String(err) },
+              'runtime-sbx: sbx policy log unreadable; blocked hosts of this run are not reported',
+            ),
         );
-        if (!found) {
+        const created = state.workload ?? workload;
+        if (created !== workload) {
+          // sbx picks the workload only at create; removing the sandbox would lose its state.
+          // Re-check on retry: the operator may have run `sbx rm` meanwhile.
           const until = Date.now() + HOLD_MS;
           throw new DispatchBlocked(
-            `runtime-sbx: ${noNodeCause(name)}`,
+            `runtime-sbx: sandbox ${name} runs the ${created} workload, this run needs ${workload}; remove it with \`sbx rm ${name}\` to recreate it`,
             () => Date.now() >= until,
           );
         }
-        withNode.add(name);
-      }
-      await syncBranch(name, launch.workspacePath);
-      // `ports up` reaches DDEV through `sbx ports`; a sandbox without DDEV only gets an unused setting.
-      await sbx(['exec', name, 'sh', '-c', DDEV_ROUTER_BIND_SCRIPT]).catch(
-        (err: unknown) =>
-          deps.logger.warn(
-            { sandbox: name, err: String(err) },
-            `runtime-sbx: could not bind the DDEV router to all interfaces in sandbox ${name}; its tunnel links will not answer`,
-          ),
-      );
-      // A direct tunnel origin to DDEV web :80 keeps the public Host; without it links go through the router.
-      await sbx([
-        'exec',
-        name,
-        'sh',
-        '-c',
-        DDEV_WEB_BIND_SCRIPT,
-        'sh',
-        launch.workspacePath,
-      ]).catch((err: unknown) =>
-        deps.logger.warn(
-          { sandbox: name, err: String(err) },
-          `runtime-sbx: could not bind the DDEV web container to all interfaces in sandbox ${name}; its tunnel links keep the DDEV host`,
-        ),
-      );
-      // Only with secrets: forcing the proxy on DDEV could break hosts that work by direct egress.
-      if (secretNames.length)
+        // The image and kits bring the tools; an agent declares what its launch runs besides itself.
+        // The declaration gates the regex, which also matches a prompt that names node.
+        if (
+          launch.launchRequires?.includes('node') &&
+          NEEDS_NODE.test(launch.command) &&
+          !withNode.has(name)
+        ) {
+          const found = await sbx(nodeProbe(name)).then(
+            () => true,
+            () => false,
+          );
+          if (!found) {
+            const until = Date.now() + HOLD_MS;
+            throw new DispatchBlocked(
+              `runtime-sbx: ${noNodeCause(name)}`,
+              () => Date.now() >= until,
+            );
+          }
+          withNode.add(name);
+        }
+        await syncBranch(name, launch.workspacePath);
+        // `ports up` reaches DDEV through `sbx ports`; a sandbox without DDEV only gets an unused setting.
+        await sbx(['exec', name, 'sh', '-c', DDEV_ROUTER_BIND_SCRIPT]).catch(
+          (err: unknown) =>
+            deps.logger.warn(
+              { sandbox: name, err: String(err) },
+              `runtime-sbx: could not bind the DDEV router to all interfaces in sandbox ${name}; its tunnel links will not answer`,
+            ),
+        );
+        // A direct tunnel origin to DDEV web :80 keeps the public Host; without it links go through the router.
         await sbx([
           'exec',
           name,
           'sh',
           '-c',
-          DDEV_PROXY_SCRIPT,
+          DDEV_WEB_BIND_SCRIPT,
           'sh',
-          ...ddevProxyArgs(secretNames),
-        ]).catch((err) => {
-          throw held(err, `the DDEV proxy setup in sandbox ${name} failed`);
-        });
-      const token = launch.env.BAKERS_CONDUCTOR_TOKEN;
-      if (tools && token) {
-        const server = serverOf(launch.run.uuid);
-        // Header secrets are global per host: one gateway server per run, removed at cleanup.
-        await sbx(['secret', 'set', `mcp:${server}:token`], token);
-        await sbx([
-          'mcp',
-          'add',
-          server,
-          '--url',
-          tools.href,
-          '--skip-ssrf-check',
-          '--skip-auth',
-          '--header',
-          'Authorization: Bearer ${token}',
-        ]);
-        await sbx(['mcp', 'load', server, '--sandbox', name]);
-        writeFileSync(loadedFile(server), name, { mode: 0o600 });
-      }
-      const env: Record<string, string> = {};
-      for (const [k, value] of Object.entries(launch.env))
-        if (!HOST_ONLY(k)) env[k] = value;
-      Object.assign(env, credentials);
-      // The gateway sets the real header; the agent's config still expands the name.
-      if (token) env.BAKERS_CONDUCTOR_TOKEN = 'sbx-gateway';
-      // A key the proxy carries goes in as the sandbox's service secret; the agent gets the dummy.
-      const services = launch.proxyServices ?? {};
-      const used = new Set<string>();
-      for (const [k, service] of Object.entries(services)) {
-        const value = credentials[k] ?? env[k];
-        if (!value || value === DUMMY_KEY) continue;
-        await sbx(
-          ['secret', 'set', '--force', '--sandbox', name, service],
-          value,
-        ).catch((err) => {
-          throw held(
-            err,
-            `sbx secret set ${service} for sandbox ${name} failed`,
-          );
-        });
-        env[k] = DUMMY_KEY;
-        used.add(service);
-      }
-      // With a key behind the proxy the model API's other credentials are not needed and stay out.
-      if (used.size)
-        for (const k of Object.keys(launch.modelApi?.auth ?? {}))
-          if (env[k] !== DUMMY_KEY) delete env[k];
-      // A stale service secret would make the proxy replace this run's own credential header.
-      for (const service of new Set(Object.values(services)))
-        if (!used.has(service))
+          launch.workspacePath,
+        ]).catch((err: unknown) =>
+          deps.logger.warn(
+            { sandbox: name, err: String(err) },
+            `runtime-sbx: could not bind the DDEV web container to all interfaces in sandbox ${name}; its tunnel links keep the DDEV host`,
+          ),
+        );
+        // Only with secrets: forcing the proxy on DDEV could break hosts that work by direct egress.
+        if (secretNames.length)
           await sbx([
-            'secret',
-            'rm',
-            '--force',
-            '--sandbox',
+            'exec',
             name,
-            service,
-          ]).catch((err: unknown) =>
-            deps.logger.warn(
-              { sandbox: name, err: String(err) },
-              `runtime-sbx: could not remove the ${service} secret of sandbox ${name}; a stale key there makes the proxy replace this run's credential`,
-            ),
-          );
-      // Last: a real value handed out from an env file never reaches the sandbox.
-      for (const k of secretNames) env[k] = placeholderOf(k);
-      // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
-      const command = [
-        'sbx',
-        'exec',
-        '-it',
-        '-w',
-        launch.workspacePath,
-        '-e',
-        `HOME=${home}`,
-        ...Object.keys(env).flatMap((k) => ['-e', k]),
-        name,
-        'sh',
-        '-c',
-        launch.command,
-      ];
-      return {
-        command: command
-          .map((part) =>
-            /^[A-Za-z0-9_-]+$/.test(part) && part !== name
-              ? part
-              : shellQuote(part),
-          )
-          .join(' '),
-        env,
-      };
+            'sh',
+            '-c',
+            DDEV_PROXY_SCRIPT,
+            'sh',
+            ...ddevProxyArgs(secretNames),
+          ]).catch((err) => {
+            throw held(err, `the DDEV proxy setup in sandbox ${name} failed`);
+          });
+        const token = launch.env.BAKERS_CONDUCTOR_TOKEN;
+        if (tools && token) {
+          const server = serverOf(launch.run.uuid);
+          // Header secrets are global per host: one gateway server per run, removed at cleanup.
+          await sbx(['secret', 'set', `mcp:${server}:token`], token);
+          await sbx([
+            'mcp',
+            'add',
+            server,
+            '--url',
+            tools.href,
+            '--skip-ssrf-check',
+            '--skip-auth',
+            '--header',
+            'Authorization: Bearer ${token}',
+          ]);
+          await sbx(['mcp', 'load', server, '--sandbox', name]);
+          writeFileSync(loadedFile(server), name, { mode: 0o600 });
+        }
+        const env: Record<string, string> = {};
+        for (const [k, value] of Object.entries(launch.env))
+          if (!HOST_ONLY(k)) env[k] = value;
+        Object.assign(env, credentials);
+        // The gateway sets the real header; the agent's config still expands the name.
+        if (token) env.BAKERS_CONDUCTOR_TOKEN = 'sbx-gateway';
+        // A key the proxy carries goes in as the sandbox's service secret; the agent gets the dummy.
+        const services = launch.proxyServices ?? {};
+        const used = new Set<string>();
+        for (const [k, service] of Object.entries(services)) {
+          const value = credentials[k] ?? env[k];
+          if (!value || value === DUMMY_KEY) continue;
+          await sbx(
+            ['secret', 'set', '--force', '--sandbox', name, service],
+            value,
+          ).catch((err) => {
+            throw held(
+              err,
+              `sbx secret set ${service} for sandbox ${name} failed`,
+            );
+          });
+          env[k] = DUMMY_KEY;
+          used.add(service);
+        }
+        // With a key behind the proxy the model API's other credentials are not needed and stay out.
+        if (used.size)
+          for (const k of Object.keys(launch.modelApi?.auth ?? {}))
+            if (env[k] !== DUMMY_KEY) delete env[k];
+        // A stale service secret would make the proxy replace this run's own credential header.
+        for (const service of new Set(Object.values(services)))
+          if (!used.has(service))
+            await sbx([
+              'secret',
+              'rm',
+              '--force',
+              '--sandbox',
+              name,
+              service,
+            ]).catch((err: unknown) =>
+              deps.logger.warn(
+                { sandbox: name, err: String(err) },
+                `runtime-sbx: could not remove the ${service} secret of sandbox ${name}; a stale key there makes the proxy replace this run's credential`,
+              ),
+            );
+        // Last: a real value handed out from an env file never reaches the sandbox.
+        for (const k of secretNames) env[k] = placeholderOf(k);
+        // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
+        const command = [
+          'sbx',
+          'exec',
+          '-it',
+          '-w',
+          launch.workspacePath,
+          '-e',
+          `HOME=${home}`,
+          ...Object.keys(env).flatMap((k) => ['-e', k]),
+          name,
+          'sh',
+          '-c',
+          launch.command,
+        ];
+        return {
+          command: command
+            .map((part) =>
+              /^[A-Za-z0-9_-]+$/.test(part) && part !== name
+                ? part
+                : shellQuote(part),
+            )
+            .join(' '),
+          env,
+        };
+      } catch (err) {
+        // The conductor runs no cleanup for a failed wrap: its slot would stay busy.
+        await release(name);
+        throw err;
+      }
     },
+
     async blockedHosts(run) {
       const base = baselines.get(run.uuid);
       if (!base) return [];
