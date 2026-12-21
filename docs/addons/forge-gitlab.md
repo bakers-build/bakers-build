@@ -52,11 +52,10 @@ With `fork`, a run works in its origin issue's fork: [setup](/addons/forge-gitla
 
 ## Check it works
 
-Start the runner and let a run call `forge_checks` with `ref` set to the default branch: it lists the newest pipeline's jobs without writing anything. `run_id` is the pipeline, `job_id` the job, and `forge_job_log` reads that job's trace.
+Start the runner and let a run call `forge_checks` with `ref` set to the default branch: it lists the newest pipeline's jobs without writing anything. `run_id` is the pipeline, `forge_rerun_failed` retries it; `job_id` the job, `forge_job_log` reads its trace.
 
 ## Good to know
 
-- `forge_rerun_failed` retries the head pipeline's failed jobs (in the issue fork with `fork`); the Developer role and `api` scope above allow it.
 - Required means the head pipeline and every job without `allow_failure`; a manual job that may not fail stays `pending` until it is played.
 - Every merge sends `squash` and `should_remove_source_branch`, so nothing stored on the MR decides them. A stored `force_remove_source_branch: true` on a source that must be kept blocks the merge until the branch owner clears it.
 - bakers.build does not watch the token's expiry date.
