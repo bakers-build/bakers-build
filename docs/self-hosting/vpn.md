@@ -117,6 +117,13 @@ machine's runners names `https://VPN_DOMAIN` as its login server. Machines of ot
 none, get no rule. A machine whose runners work for workspaces with different login servers gets no
 rule in any of them.
 
+Two machines with the same ID both get no rule, and the sync logs it. A machine without a known
+login server counts here, because its device may still be in this network; a machine that names
+another login server does not.
+
+The sync logs every access it adds or removes. An entry marked `unconfirmed` belongs to a write whose
+answer was lost, so Headscale may or may not have applied it.
+
 ### Known limit: a runner chooses its hostname
 
 A rule applies to the device named `bb-<machine>`, and the runner picks that name when it joins. All

@@ -143,8 +143,8 @@ final class MachineVisibilityExport implements DestructableInterface {
    * The login server of each machine's network.
    *
    * A machine has no workspace of its own; its runners' projects do. It joins
-   * one network only, so two different login servers count as none: no access
-   * rather than access through the wrong network.
+   * one network only, so login servers on two different hosts count as none: no
+   * access rather than access through the wrong network.
    *
    * @return array<int, string>
    *   Login server URLs by machine id; a machine without one is absent.
@@ -157,13 +157,30 @@ final class MachineVisibilityExport implements DestructableInterface {
       // The field is absent until the workspace declares it.
       $server = $workspace?->hasField('vpn_login_server') ? (string) $workspace->get('vpn_login_server')->value : '';
       if ($server !== '') {
-        $found[(int) $runner->get('machine')->target_id][$server] = TRUE;
+        $found[(int) $runner->get('machine')->target_id][$this->host($server)] = $server;
       }
     }
     return array_map(
-      static fn (array $servers): string => (string) array_key_first($servers),
+      static fn (array $servers): string => (string) reset($servers),
       array_filter($found, static fn (array $servers): bool => count($servers) === 1),
     );
+  }
+
+  /**
+   * The host a login server URL names, as the policy sync compares it.
+   *
+   * @return string
+   *   The lowercase host, with its port unless that is the scheme's default;
+   *   the text itself when it names no host.
+   */
+  private function host(string $server): string {
+    $url = parse_url($server);
+    if (!isset($url['host'])) {
+      return $server;
+    }
+    $default = ['http' => 80, 'https' => 443][strtolower($url['scheme'] ?? '')] ?? NULL;
+    $port = $url['port'] ?? $default;
+    return strtolower($url['host']) . ($port === $default ? '' : ':' . $port);
   }
 
   /**

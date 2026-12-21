@@ -149,7 +149,38 @@ describe('render', () => {
     expect(lines.join('\n')).toMatch(/skip machine Box: .*more than once/);
   });
 
-  it('gives no rule to a machine of another network or of none, and never counts it as a duplicate', () => {
+  it('gives no rule to a machine ID that a machine of an unknown network also has', () => {
+    for (const unknown of [null, 'not a url', 'vpn.example.org:443']) {
+      const lines: string[] = [];
+      const policy = render(
+        {
+          machines: [
+            {
+              machine_id: 'box',
+              login_server: unknown,
+              viewers: ['ann@example.com'],
+            },
+            {
+              machine_id: 'Box',
+              login_server: HERE,
+              viewers: ['eve@example.com'],
+            },
+          ],
+          blocked: [],
+        },
+        [node('bb-box')],
+        (line) => lines.push(line),
+        'vpn.example.org',
+      );
+      expect(policy.hosts).toEqual({});
+      expect(policy.acls).toEqual([]);
+      expect(lines).toEqual([
+        'skip machine Box: its ID is registered more than once',
+      ]);
+    }
+  });
+
+  it('gives no rule to a machine of another or an unknown network, and never counts one of another as a duplicate', () => {
     const lines: string[] = [];
     const policy = render(
       {

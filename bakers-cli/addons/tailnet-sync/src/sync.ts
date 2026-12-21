@@ -21,6 +21,9 @@ type Log = (line: string) => void;
 
 const TIMEOUT_MS = 10_000;
 
+/** The API answered 4xx, so it did not apply the request. */
+class Refused extends Error {}
+
 /**
  * Syncs forever. A cycle starts only after the previous one ended, so a stalled
  * cycle never writes its older policy over a newer one.
@@ -42,7 +45,8 @@ export async function syncLoop(
 /**
  * One cycle: read the visibility file and the tailnet, write the rendered policy if it
  * differs from the live one, then delete blocked accounts' nodes. Any read or
- * guard failure writes nothing and logs one line; the next cycle retries.
+ * guard failure writes nothing and logs one line; the next cycle retries. A failed
+ * write never stops the deletes.
  */
 export async function syncOnce(
   env: Env,
@@ -59,10 +63,10 @@ export async function syncOnce(
       },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok)
-      throw new Error(
-        `${path} answered ${response.status} ${await response.text()}`,
-      );
+    if (!response.ok) {
+      const answer = `${path} answered ${response.status} ${await response.text()}`;
+      throw response.status < 500 ? new Refused(answer) : new Error(answer);
+    }
     return response;
   };
   let visibility: Visibility;
@@ -91,11 +95,16 @@ export async function syncOnce(
         method: 'POST',
         body: JSON.stringify(next),
       });
+      audit(before, grants(next), log);
     } catch (error) {
-      log(`policy write rejected: ${message(error)}`);
-      return;
+      if (error instanceof Refused) {
+        log(`policy write rejected: ${message(error)}`);
+      } else {
+        // It may be applied; the next cycle would then see no change to log.
+        log(`policy write unconfirmed: ${message(error)}`);
+        audit(before, grants(next), log, { unconfirmed: true });
+      }
     }
-    audit(before, grants(next), log);
   }
 
   const blocked = new Set(visibility.blocked.map((mail) => mail.toLowerCase()));
@@ -148,11 +157,16 @@ function canonical(value: unknown): string {
   );
 }
 
-function audit(before: Set<string>, after: Set<string>, log: Log): void {
+function audit(
+  before: Set<string>,
+  after: Set<string>,
+  log: Log,
+  extra: { unconfirmed?: true } = {},
+): void {
   const time = new Date().toISOString();
   const line = (event: string, pair: string) => {
     const [account, machine] = pair.split(' ');
-    log(JSON.stringify({ event, account, machine, time }));
+    log(JSON.stringify({ event, account, machine, time, ...extra }));
   };
   for (const pair of after) if (!before.has(pair)) line('grant_added', pair);
   for (const pair of before) if (!after.has(pair)) line('grant_removed', pair);

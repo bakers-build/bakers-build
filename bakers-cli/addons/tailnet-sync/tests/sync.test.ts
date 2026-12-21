@@ -1,7 +1,7 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Device, Policy, Visibility } from '../src/policy.js';
 import { type Env, syncLoop, syncOnce } from '../src/sync.js';
 
@@ -43,11 +43,10 @@ function world(state: {
   down?: string;
   deleteFails?: boolean;
 }) {
+  const directory = mkdtempSync(join(tmpdir(), 'tailnet-sync-'));
+  onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
   const env: Env = {
-    VISIBILITY_FILE: join(
-      mkdtempSync(join(tmpdir(), 'tailnet-sync-')),
-      'machine-visibility.json',
-    ),
+    VISIBILITY_FILE: join(directory, 'machine-visibility.json'),
     VPN_API_URL: 'https://vpn.test',
     VPN_API_KEY: 'vpn-key',
     VPN_DOMAIN: 'vpn.example.org',
@@ -188,16 +187,80 @@ describe('syncOnce', () => {
     expect(w.calls).toContain('DELETE /api/v2/device/8');
   });
 
-  it('logs a rejected write with its status and body', async () => {
+  /** The world's API, except that a policy write ends in `post`. */
+  const posting =
+    (w: ReturnType<typeof world>, post: () => Promise<Response>) =>
+    async (input: string | URL | Request, init?: RequestInit) =>
+      init?.method === 'POST' ? post() : w.fetch(input, init);
+
+  it('logs a refused write with its status and body, and still deletes blocked nodes', async () => {
     const w = world({
-      visibility: sees(['ann@example.com']),
-      devices: [box],
+      visibility: {
+        ...sees(['ann@example.com']),
+        blocked: ['eve@example.com'],
+      },
+      devices: [
+        box,
+        {
+          id: '8',
+          name: 'laptop',
+          user: 'eve@example.com',
+          addresses: ['100.64.0.8'],
+        },
+      ],
       policy: empty,
-      down: 'POST /api/v2/tailnet/-/acl',
     });
-    await syncOnce(w.env, w.fetch, w.log);
+    const refuse = async () => new Response('bad policy', { status: 400 });
+    await syncOnce(w.env, posting(w, refuse), w.log);
     expect(w.lines).toEqual([
-      'policy write rejected: /tailnet/-/acl answered 500 down',
+      'policy write rejected: /tailnet/-/acl answered 400 bad policy',
+    ]);
+    expect(w.calls).toContain('DELETE /api/v2/device/8');
+  });
+
+  it.each([
+    [
+      'is lost',
+      async () => {
+        throw new Error('timed out');
+      },
+    ],
+    [
+      'is a gateway error',
+      async () => new Response('gateway timeout', { status: 504 }),
+    ],
+  ])('logs the grants as unconfirmed when a write is applied but its answer %s', async (_name, answer) => {
+    const w = world({
+      visibility: sees(['bob@example.com']),
+      devices: [box],
+      policy: granted,
+    });
+    const apply = async () => {
+      w.state.policy = {
+        ...granted,
+        acls: [{ ...granted.acls[0], src: ['bob@example.com'] }],
+        ssh: [{ ...granted.ssh[0], src: ['bob@example.com'] }],
+      };
+      return answer();
+    };
+    await syncOnce(w.env, posting(w, apply), w.log);
+    await syncOnce(w.env, posting(w, apply), w.log);
+    expect(w.lines[0]).toMatch(/^policy write unconfirmed: /);
+    expect(w.lines.slice(1).map((line) => JSON.parse(line))).toEqual([
+      {
+        event: 'grant_added',
+        account: 'bob@example.com',
+        machine: 'box',
+        time: expect.any(String),
+        unconfirmed: true,
+      },
+      {
+        event: 'grant_removed',
+        account: 'ann@example.com',
+        machine: 'box',
+        time: expect.any(String),
+        unconfirmed: true,
+      },
     ]);
   });
 

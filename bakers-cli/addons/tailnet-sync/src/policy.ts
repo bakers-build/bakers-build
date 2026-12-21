@@ -63,16 +63,20 @@ export function render(
     ssh: [],
   };
   const sshUsers = new Set<string>();
-  const machines = visibility.machines
-    .filter(({ login_server }) => isServer(login_server, domain))
-    .sort((a, b) => a.machine_id.localeCompare(b.machine_id));
+  const here = domain.toLowerCase();
   // Owners register IDs independently, so a duplicate could open another owner's node.
+  // A machine of an unknown network may own that node too, so it counts as well.
   const registered = new Map<string, number>();
-  for (const { machine_id } of machines)
+  for (const { machine_id, login_server } of visibility.machines) {
+    if ((serverHost(login_server) ?? here) !== here) continue;
     registered.set(
       hostOf(machine_id),
       (registered.get(hostOf(machine_id)) ?? 0) + 1,
     );
+  }
+  const machines = visibility.machines
+    .filter(({ login_server }) => serverHost(login_server) === here)
+    .sort((a, b) => a.machine_id.localeCompare(b.machine_id));
   for (const machine of machines) {
     const { machine_id } = machine;
     if ((registered.get(hostOf(machine_id)) ?? 0) > 1) {
@@ -129,13 +133,9 @@ export function render(
   return policy;
 }
 
-/** Whether a login server URL names the host `domain`; anything else is foreign. */
-function isServer(url: string | null, domain: string): boolean {
-  return (
-    url !== null &&
-    URL.canParse(url) &&
-    new URL(url).host === domain.toLowerCase()
-  );
+/** The host a login server URL names; null when it is missing or unreadable. */
+function serverHost(url: string | null): string | null {
+  return url !== null && URL.canParse(url) ? new URL(url).host || null : null;
 }
 
 /** The guard: e-mail sources only, port 22 only, tailnet IPv4 hosts only. */

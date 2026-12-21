@@ -166,6 +166,56 @@ final class MachineVisibilityExportTest extends KernelTestBase {
   }
 
   /**
+   * Two spellings of one login server are one network, another port is not.
+   */
+  public function testLoginServersAreComparedByHost(): void {
+    $this->workspace->set('vpn_login_server', 'https://vpn.acme.test')->save();
+    $this->runner('acme-runner', $this->workspace);
+    $other = $this->create('bb_workspace', [
+      'name' => 'Other',
+      'slug' => 'other',
+      'vpn_login_server' => 'https://VPN.acme.test:443/',
+    ]);
+    $this->runner('other-runner', $other);
+    $this->endRequest();
+    self::assertSame('vpn.acme.test', strtolower((string) parse_url((string) $this->loginServer(), PHP_URL_HOST)));
+
+    $other->set('vpn_login_server', 'https://vpn.acme.test:8443')->save();
+    $this->endRequest();
+    self::assertNull($this->loginServer());
+  }
+
+  /**
+   * The login server follows a moved runner, project and group.
+   */
+  public function testLoginServerFollowsMoves(): void {
+    $this->workspace->set('vpn_login_server', 'https://vpn.acme.test')->save();
+    $other = $this->create('bb_workspace', [
+      'name' => 'Other',
+      'slug' => 'other',
+      'vpn_login_server' => 'https://vpn.other.test',
+    ]);
+    $acme_group = $this->create('bb_group', ['name' => 'Acme', 'workspace_id' => $this->workspace->id()]);
+    $other_group = $this->create('bb_group', ['name' => 'Other', 'workspace_id' => $other->id()]);
+    $other_project = $this->create('bb_project', ['name' => 'Other', 'group_id' => $other_group->id()]);
+    $runner = $this->runner('acme-runner', $this->workspace);
+    $this->endRequest();
+    self::assertSame('https://vpn.acme.test', $this->loginServer());
+
+    $runner->set('project_id', $other_project->id())->save();
+    $this->endRequest();
+    self::assertSame('https://vpn.other.test', $this->loginServer(), 'a runner moved to another project');
+
+    $other_project->set('group_id', $acme_group->id())->save();
+    $this->endRequest();
+    self::assertSame('https://vpn.acme.test', $this->loginServer(), 'a project moved to another group');
+
+    $acme_group->set('workspace_id', $other->id())->save();
+    $this->endRequest();
+    self::assertSame('https://vpn.other.test', $this->loginServer(), 'a group moved to another workspace');
+  }
+
+  /**
    * A heartbeat leaves the file alone; a new owner or runner target does not.
    */
   public function testOnlyRelevantChangesRewriteTheFile(): void {
@@ -249,10 +299,14 @@ final class MachineVisibilityExportTest extends KernelTestBase {
       if ($child === 0) {
         $child = pcntl_fork();
         if ($child === 0) {
-          Og::getMembership($this->team, $this->accounts['dev'])?->delete();
-          $this->endRequest();
-          // Ends the copy without running the test runner's shutdown.
-          posix_kill((int) getmypid(), SIGKILL);
+          try {
+            Og::getMembership($this->team, $this->accounts['dev'])?->delete();
+            $this->endRequest();
+          }
+          finally {
+            // Ends the copy without running the test runner's shutdown.
+            posix_kill((int) getmypid(), SIGKILL);
+          }
         }
         $this->awaitBlockedOrEnded($child);
       }
@@ -267,13 +321,36 @@ final class MachineVisibilityExportTest extends KernelTestBase {
       $this->container->get('entity.memory_cache'),
       $this->container->get('logger.channel.bb_core'),
     );
-    $slow->write();
-    self::assertGreaterThan(0, $child);
-    pcntl_waitpid($child, $status);
-    $machines = $this->read()['machines'];
-    array_map(unlink(...), glob($directory . '/*') ?: []);
-    rmdir($directory);
-    self::assertSame(['machine_id' => 'bot-box', 'login_server' => NULL, 'viewers' => []], $machines[0]);
+    $running = FALSE;
+    try {
+      $slow->write();
+      self::assertGreaterThan(0, $child);
+      $running = !$this->ended($child);
+      self::assertFalse($running, 'The second request did not end.');
+      self::assertSame(['machine_id' => 'bot-box', 'login_server' => NULL, 'viewers' => []], $this->read()['machines'][0]);
+    }
+    finally {
+      if ($running) {
+        posix_kill($child, SIGKILL);
+        pcntl_waitpid($child, $status);
+      }
+      array_map(unlink(...), glob($directory . '/*') ?: []);
+      rmdir($directory);
+    }
+  }
+
+  /**
+   * Waits for a child process to end; FALSE when it still runs after 20 s.
+   */
+  private function ended(int $pid): bool {
+    $deadline = microtime(TRUE) + 20;
+    while (pcntl_waitpid($pid, $status, WNOHANG) === 0) {
+      if (microtime(TRUE) > $deadline) {
+        return FALSE;
+      }
+      usleep(10000);
+    }
+    return TRUE;
   }
 
   /**
