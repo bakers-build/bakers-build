@@ -1,6 +1,13 @@
-/** What bakers answers: per machine the e-mails that may see it, plus blocked accounts. */
+/**
+ * What bakers writes: per machine the login server of its network and the
+ * e-mails that may see it, plus blocked accounts.
+ */
 export interface Visibility {
-  machines: { machine_id: string; viewers: string[] }[];
+  machines: {
+    machine_id: string;
+    login_server: string | null;
+    viewers: string[];
+  }[];
   blocked: string[];
 }
 
@@ -38,13 +45,15 @@ export const hostOf = (machineId: string): string =>
 /**
  * Renders the complete policy: deny by default, per viewer and machine one
  * port-22 accept, and per viewer one ssh accept as `bakers`. An odd machine or
- * viewer is skipped and logged, so every other revocation still applies. Throws
+ * viewer is skipped and logged, so every other revocation still applies; a
+ * machine of another network than `domain` is none of this policy's business. Throws
  * when the result could grant more than that, so the caller writes nothing.
  */
 export function render(
   visibility: Visibility,
   devices: Device[],
   log: (line: string) => void,
+  domain: string,
 ): Policy {
   // Full replace must keep the tag ownerless, so no user can claim a machine's tag.
   const policy: Policy = {
@@ -54,9 +63,9 @@ export function render(
     ssh: [],
   };
   const sshUsers = new Set<string>();
-  const machines = [...visibility.machines].sort((a, b) =>
-    a.machine_id.localeCompare(b.machine_id),
-  );
+  const machines = visibility.machines
+    .filter(({ login_server }) => isServer(login_server, domain))
+    .sort((a, b) => a.machine_id.localeCompare(b.machine_id));
   // Owners register IDs independently, so a duplicate could open another owner's node.
   const registered = new Map<string, number>();
   for (const { machine_id } of machines)
@@ -120,6 +129,15 @@ export function render(
   return policy;
 }
 
+/** Whether a login server URL names the host `domain`; anything else is foreign. */
+function isServer(url: string | null, domain: string): boolean {
+  return (
+    url !== null &&
+    URL.canParse(url) &&
+    new URL(url).host === domain.toLowerCase()
+  );
+}
+
 /** The guard: e-mail sources only, port 22 only, tailnet IPv4 hosts only. */
 function assertNarrow(policy: Policy): void {
   const fail = (why: string): never => {
@@ -152,11 +170,11 @@ function inTailnet(cidr: string): boolean {
 }
 
 /** The (account, machine) pairs a policy grants, as `account machine` strings. */
-export function grants(policy: Partial<Policy>): Set<string> {
+export function grants(policy: { acls?: Partial<Rule>[] }): Set<string> {
   const pairs = new Set<string>();
   for (const rule of policy.acls ?? []) {
-    for (const src of rule.src) {
-      for (const dst of rule.dst)
+    for (const src of rule.src ?? []) {
+      for (const dst of rule.dst ?? [])
         pairs.add(`${src} ${dst.replace(/^bb-/, '').replace(/:22$/, '')}`);
     }
   }

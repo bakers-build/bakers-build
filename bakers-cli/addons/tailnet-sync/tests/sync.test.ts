@@ -1,9 +1,9 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Device, Policy, Visibility } from '../src/policy.js';
-import { type Env, syncOnce } from '../src/sync.js';
+import { type Env, syncLoop, syncOnce } from '../src/sync.js';
 
 const box: Device = {
   id: '7',
@@ -50,6 +50,7 @@ function world(state: {
     ),
     VPN_API_URL: 'https://vpn.test',
     VPN_API_KEY: 'vpn-key',
+    VPN_DOMAIN: 'vpn.example.org',
   };
   const publish = () => {
     if (state.down !== 'visibility file')
@@ -92,7 +93,9 @@ function world(state: {
 }
 
 const sees = (viewers: string[]): Visibility => ({
-  machines: [{ machine_id: 'box', viewers }],
+  machines: [
+    { machine_id: 'box', login_server: 'https://vpn.example.org', viewers },
+  ],
   blocked: [],
 });
 const writes = (calls: string[]) =>
@@ -193,7 +196,9 @@ describe('syncOnce', () => {
       down: 'POST /api/v2/tailnet/-/acl',
     });
     await syncOnce(w.env, w.fetch, w.log);
-    expect(w.lines).toEqual(['policy write rejected: 500 down']);
+    expect(w.lines).toEqual([
+      'policy write rejected: /tailnet/-/acl answered 500 down',
+    ]);
   });
 
   it('deletes only the untagged nodes of blocked accounts, and logs a failed delete', async () => {
@@ -232,7 +237,7 @@ describe('syncOnce', () => {
     w.state.deleteFails = true;
     await syncOnce(w.env, w.fetch, w.log);
     expect(w.lines).toEqual([
-      'node delete failed for Eve@example.com (8): 500',
+      'node delete failed for Eve@example.com (8): /device/8 answered 500 nope',
     ]);
   });
 
@@ -259,5 +264,83 @@ describe('syncOnce', () => {
     ]);
     for (const { time } of events)
       expect(new Date(time ?? '').toISOString()).toBe(time);
+  });
+
+  it('writes nothing when the device answer has no device list', async () => {
+    const w = world({
+      visibility: sees(['ann@example.com']),
+      devices: undefined as unknown as Device[],
+      policy: granted,
+    });
+    await syncOnce(w.env, w.fetch, w.log);
+    expect(writes(w.calls)).toBe(0);
+    expect(w.lines).toHaveLength(1);
+  });
+
+  it('still audits and deletes nodes when a live rule has no source or destination', async () => {
+    const laptop: Device = {
+      id: '8',
+      name: 'laptop',
+      user: 'eve@example.com',
+      addresses: ['100.64.0.8'],
+    };
+    const w = world({
+      visibility: {
+        ...sees(['ann@example.com']),
+        blocked: ['eve@example.com'],
+      },
+      devices: [box, laptop],
+      policy: { acls: [{ action: 'accept' }] },
+    });
+    await syncOnce(w.env, w.fetch, w.log);
+    expect(w.state.policy).toEqual(granted);
+    expect(w.lines.map((line) => JSON.parse(line).event)).toEqual([
+      'grant_added',
+    ]);
+    expect(w.calls).toContain('DELETE /api/v2/device/8');
+  });
+});
+
+describe('syncLoop', () => {
+  it('never restores revoked access when an earlier cycle stalls', async () => {
+    const w = world({
+      visibility: sees(['ann@example.com']),
+      devices: [box],
+      policy: empty,
+    });
+    // The API never answers the first device request, so only a timeout ends it.
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new Error('timed out')), 5);
+      return controller.signal;
+    });
+    let stalled = false;
+    const fetch = ((input: string, init?: RequestInit) => {
+      if (stalled || !input.endsWith('/devices')) return w.fetch(input, init);
+      stalled = true;
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(init.signal?.reason),
+        );
+      });
+    }) as typeof globalThis.fetch;
+    let pauses = 0;
+    const pause = async () => {
+      pauses += 1;
+      if (pauses === 1) {
+        expect(w.lines).toEqual(['sync skipped, policy unchanged: timed out']);
+        w.state.visibility = sees([]);
+        w.publish();
+      }
+      if (pauses === 2) throw new Error('stop');
+    };
+    try {
+      await expect(syncLoop(w.env, fetch, w.log, pause)).rejects.toThrow(
+        'stop',
+      );
+    } finally {
+      timeout.mockRestore();
+    }
+    expect(w.state.policy).toEqual(empty);
   });
 });

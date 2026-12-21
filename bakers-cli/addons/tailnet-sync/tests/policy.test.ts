@@ -13,11 +13,17 @@ const node = (
   tags,
 });
 const quiet = () => {};
+const HERE = 'https://vpn.example.org';
 
 describe('render', () => {
   it('denies by default: no visibility renders only the ownerless machine tag', () => {
     expect(
-      render({ machines: [], blocked: [] }, [node('bb-box')], quiet),
+      render(
+        { machines: [], blocked: [] },
+        [node('bb-box')],
+        quiet,
+        'vpn.example.org',
+      ),
     ).toEqual({
       tagOwners: { 'tag:bb-machine': [] },
       hosts: {},
@@ -29,11 +35,18 @@ describe('render', () => {
   it('grants one viewer exactly port 22 and ssh as bakers on the machine node', () => {
     const policy = render(
       {
-        machines: [{ machine_id: 'Box', viewers: ['ann@example.com'] }],
+        machines: [
+          {
+            machine_id: 'Box',
+            login_server: HERE,
+            viewers: ['ann@example.com'],
+          },
+        ],
         blocked: [],
       },
       [node('bb-box')],
       quiet,
+      'vpn.example.org',
     );
     expect(policy).toEqual({
       tagOwners: { 'tag:bb-machine': [] },
@@ -58,11 +71,27 @@ describe('render', () => {
     const policy = render(
       {
         machines: [
-          { machine_id: 'lonely', viewers: [] },
-          { machine_id: 'nonode', viewers: ['ann@example.com'] },
-          { machine_id: 'twice', viewers: ['ann@example.com'] },
-          { machine_id: 'untagged', viewers: ['ann@example.com'] },
-          { machine_id: 'not a host', viewers: ['ann@example.com'] },
+          { machine_id: 'lonely', login_server: HERE, viewers: [] },
+          {
+            machine_id: 'nonode',
+            login_server: HERE,
+            viewers: ['ann@example.com'],
+          },
+          {
+            machine_id: 'twice',
+            login_server: HERE,
+            viewers: ['ann@example.com'],
+          },
+          {
+            machine_id: 'untagged',
+            login_server: HERE,
+            viewers: ['ann@example.com'],
+          },
+          {
+            machine_id: 'not a host',
+            login_server: HERE,
+            viewers: ['ann@example.com'],
+          },
         ],
         blocked: [],
       },
@@ -73,6 +102,7 @@ describe('render', () => {
         node('bb-untagged', '100.64.0.9', []),
       ],
       (line) => lines.push(line),
+      'vpn.example.org',
     );
     expect(policy).toEqual({
       tagOwners: { 'tag:bb-machine': [] },
@@ -89,14 +119,27 @@ describe('render', () => {
     const policy = render(
       {
         machines: [
-          { machine_id: 'box', viewers: ['ann@example.com'] },
-          { machine_id: 'Box', viewers: ['eve@example.com'] },
-          { machine_id: 'solo', viewers: ['ann@example.com'] },
+          {
+            machine_id: 'box',
+            login_server: HERE,
+            viewers: ['ann@example.com'],
+          },
+          {
+            machine_id: 'Box',
+            login_server: HERE,
+            viewers: ['eve@example.com'],
+          },
+          {
+            machine_id: 'solo',
+            login_server: HERE,
+            viewers: ['ann@example.com'],
+          },
         ],
         blocked: [],
       },
       [node('bb-box'), node('bb-solo', '100.64.0.8')],
       (line) => lines.push(line),
+      'vpn.example.org',
     );
     expect(policy.hosts).toEqual({ 'bb-solo': '100.64.0.8/32' });
     expect(policy.acls).toEqual([
@@ -104,6 +147,55 @@ describe('render', () => {
     ]);
     expect(lines.join('\n')).toMatch(/skip machine box: .*more than once/);
     expect(lines.join('\n')).toMatch(/skip machine Box: .*more than once/);
+  });
+
+  it('gives no rule to a machine of another network or of none, and never counts it as a duplicate', () => {
+    const lines: string[] = [];
+    const policy = render(
+      {
+        machines: [
+          {
+            machine_id: 'box',
+            login_server: 'https://VPN.example.org/',
+            viewers: ['ann@example.com'],
+          },
+          {
+            machine_id: 'Box',
+            login_server: 'https://vpn.customer.test',
+            viewers: ['eve@example.com'],
+          },
+          {
+            machine_id: 'foreign',
+            login_server: 'https://vpn.customer.test',
+            viewers: ['eve@example.com'],
+          },
+          {
+            machine_id: 'none',
+            login_server: null,
+            viewers: ['eve@example.com'],
+          },
+          {
+            machine_id: 'odd',
+            login_server: 'vpn.example.org',
+            viewers: ['eve@example.com'],
+          },
+        ],
+        blocked: [],
+      },
+      [
+        node('bb-box'),
+        node('bb-foreign', '100.64.0.8'),
+        node('bb-none', '100.64.0.9'),
+        node('bb-odd', '100.64.0.10'),
+      ],
+      (line) => lines.push(line),
+      'vpn.example.org',
+    );
+    expect(policy.hosts).toEqual({ 'bb-box': '100.64.0.7/32' });
+    expect(policy.acls).toEqual([
+      { action: 'accept', src: ['ann@example.com'], dst: ['bb-box:22'] },
+    ]);
+    expect(lines).toEqual([]);
   });
 
   it('skips and logs a viewer that is not a plain e-mail, and keeps the others', () => {
@@ -118,13 +210,18 @@ describe('render', () => {
       const policy = render(
         {
           machines: [
-            { machine_id: 'box', viewers: [viewer, 'ann@example.com'] },
-            { machine_id: 'odd', viewers: [viewer] },
+            {
+              machine_id: 'box',
+              login_server: HERE,
+              viewers: [viewer, 'ann@example.com'],
+            },
+            { machine_id: 'odd', login_server: HERE, viewers: [viewer] },
           ],
           blocked: [],
         },
         [node('bb-box'), node('bb-odd', '100.64.0.8')],
         (line) => lines.push(line),
+        'vpn.example.org',
       );
       expect(policy.hosts).toEqual({ 'bb-box': '100.64.0.7/32' });
       expect(policy.acls).toEqual([
@@ -142,11 +239,18 @@ describe('render', () => {
       expect(() =>
         render(
           {
-            machines: [{ machine_id: 'box', viewers: ['ann@example.com'] }],
+            machines: [
+              {
+                machine_id: 'box',
+                login_server: HERE,
+                viewers: ['ann@example.com'],
+              },
+            ],
             blocked: [],
           },
           [node('bb-box', ip)],
           quiet,
+          'vpn.example.org',
         ),
       ).toThrow(/outside 100.64.0.0\/10/);
     }

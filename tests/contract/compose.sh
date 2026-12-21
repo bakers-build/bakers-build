@@ -340,7 +340,7 @@ assert s["profiles"] == ["vpn"], s["profiles"]
 assert not s.get("ports") and not s.get("expose"), "tailnet-sync publishes a port"
 assert set(s["networks"]) == {"internal"}, s["networks"]
 env = s["environment"]
-assert set(env) == {"VISIBILITY_FILE", "VPN_API_URL", "VPN_API_KEY"}, env
+assert set(env) == {"VISIBILITY_FILE", "VPN_API_URL", "VPN_API_KEY", "VPN_DOMAIN"}, env
 assert env["VISIBILITY_FILE"] == "/vpn-state/machine-visibility.json" and env["VPN_API_URL"] == "https://vpn.example.test", env
 assert env["VPN_API_KEY"] == "", "a key has a default value"
 vols = [(v["source"], v["target"], v.get("read_only", False)) for v in s["volumes"]]

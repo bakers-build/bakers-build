@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Access;
 
+use Drupal\Core\Cache\MemoryCache\MemoryCacheInterface;
 use Drupal\Core\DestructableInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Site\Settings;
+use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\user\UserInterface;
 use Psr\Log\LoggerInterface;
@@ -14,10 +16,11 @@ use Psr\Log\LoggerInterface;
 /**
  * Writes machine visibility to a file for the private-network policy sync.
  *
- * Per machine the e-mails of its active viewers, plus the e-mails of blocked
- * accounts. Only containers that mount the file's volume read it, so no
- * account, permission or endpoint guards it. The setting
- * `bb_vpn_visibility_file` names the file; without it nothing is written.
+ * Per machine its network's login server and the e-mails of its active
+ * viewers, plus the e-mails of blocked accounts. Only containers that mount the
+ * file's volume read it, so no account, permission or endpoint guards it. The
+ * setting `bb_vpn_visibility_file` names the file; without it nothing is
+ * written.
  */
 final class MachineVisibilityExport implements DestructableInterface {
 
@@ -29,6 +32,8 @@ final class MachineVisibilityExport implements DestructableInterface {
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly MachineVisibilityInterface $visibility,
+    private readonly WorkspaceResolver $workspaces,
+    private readonly MemoryCacheInterface $memoryCache,
     private readonly LoggerInterface $logger,
   ) {}
 
@@ -104,15 +109,17 @@ final class MachineVisibilityExport implements DestructableInterface {
   /**
    * The file's content.
    *
-   * @return array{machines: list<array{machine_id: string, viewers: list<string>}>, blocked: list<string>}
-   *   Machines by machine_id with their viewers' e-mails, and blocked e-mails.
+   * @return array{machines: list<array{machine_id: string, login_server: string|null, viewers: list<string>}>, blocked: list<string>}
+   *   Machines by machine_id with their login server and their viewers'
+   *   e-mails, and blocked e-mails.
    */
   private function build(): array {
-    $this->visibility->reset();
     // Another request may have changed what this one loaded before the lock.
-    foreach (['user', 'og_membership', 'bb_team', 'bb_machine'] as $type) {
-      $this->entityTypeManager->getStorage($type)->resetCache();
-    }
+    // Its save already cleared the persistent cache, which all requests share.
+    $this->visibility->reset();
+    $this->workspaces->reset();
+    $this->memoryCache->deleteAll();
+    $login_servers = $this->loginServers();
     $users = $this->entityTypeManager->getStorage('user');
     $machines = [];
     foreach ($this->entityTypeManager->getStorage('bb_machine')->loadMultiple() as $machine) {
@@ -123,12 +130,40 @@ final class MachineVisibilityExport implements DestructableInterface {
       );
       $machines[] = [
         'machine_id' => (string) $machine->get('host_key')->value,
+        'login_server' => $login_servers[(int) $machine->id()] ?? NULL,
         'viewers' => $this->mails($viewers),
       ];
     }
     usort($machines, static fn (array $a, array $b): int => strcmp($a['machine_id'], $b['machine_id']));
     $blocked = $users->getQuery()->accessCheck(FALSE)->condition('status', 0)->condition('uid', 0, '>')->execute();
     return ['machines' => $machines, 'blocked' => $this->mails($users->loadMultiple($blocked))];
+  }
+
+  /**
+   * The login server of each machine's network.
+   *
+   * A machine has no workspace of its own; its runners' projects do. It joins
+   * one network only, so two different login servers count as none: no access
+   * rather than access through the wrong network.
+   *
+   * @return array<int, string>
+   *   Login server URLs by machine id; a machine without one is absent.
+   */
+  private function loginServers(): array {
+    $found = [];
+    foreach ($this->entityTypeManager->getStorage('bb_conductor')->loadMultiple() as $runner) {
+      assert($runner instanceof BbConductorInterface);
+      $workspace = $this->workspaces->resolve($runner);
+      // The field is absent until the workspace declares it.
+      $server = $workspace?->hasField('vpn_login_server') ? (string) $workspace->get('vpn_login_server')->value : '';
+      if ($server !== '') {
+        $found[(int) $runner->get('machine')->target_id][$server] = TRUE;
+      }
+    }
+    return array_map(
+      static fn (array $servers): string => (string) array_key_first($servers),
+      array_filter($found, static fn (array $servers): bool => count($servers) === 1),
+    );
   }
 
   /**

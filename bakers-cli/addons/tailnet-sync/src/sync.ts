@@ -13,9 +13,31 @@ export interface Env {
   VISIBILITY_FILE: string;
   VPN_API_URL: string;
   VPN_API_KEY: string;
+  /** The public host of the Headscale this sync writes to. */
+  VPN_DOMAIN: string;
 }
 
 type Log = (line: string) => void;
+
+const TIMEOUT_MS = 10_000;
+
+/**
+ * Syncs forever. A cycle starts only after the previous one ended, so a stalled
+ * cycle never writes its older policy over a newer one.
+ */
+export async function syncLoop(
+  env: Env,
+  fetch: typeof globalThis.fetch,
+  log: Log,
+  pause: () => Promise<unknown>,
+): Promise<never> {
+  for (;;) {
+    await syncOnce(env, fetch, log).catch((error: unknown) =>
+      log(`sync failed: ${message(error)}`),
+    );
+    await pause();
+  }
+}
 
 /**
  * One cycle: read the visibility file and the tailnet, write the rendered policy if it
@@ -27,9 +49,21 @@ export async function syncOnce(
   fetch: typeof globalThis.fetch,
   log: Log,
 ): Promise<void> {
-  const vpn = {
-    authorization: `Bearer ${env.VPN_API_KEY}`,
-    accept: 'application/json',
+  const call = async (path: string, init?: RequestInit): Promise<Response> => {
+    const response = await fetch(`${env.VPN_API_URL}/api/v2${path}`, {
+      ...init,
+      headers: {
+        authorization: `Bearer ${env.VPN_API_KEY}`,
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok)
+      throw new Error(
+        `${path} answered ${response.status} ${await response.text()}`,
+      );
+    return response;
   };
   let visibility: Visibility;
   let devices: Device[];
@@ -37,40 +71,31 @@ export async function syncOnce(
   let next: Policy;
   try {
     visibility = await readVisibility(env.VISIBILITY_FILE);
-    devices =
-      (
-        (await read(
-          fetch,
-          `${env.VPN_API_URL}/api/v2/tailnet/-/devices`,
-          vpn,
-        )) as { devices?: Device[] }
-      ).devices ?? [];
-    live = (await read(
-      fetch,
-      `${env.VPN_API_URL}/api/v2/tailnet/-/acl`,
-      vpn,
-    )) as Partial<Policy>;
-    next = render(visibility, devices, log);
+    const answer = (await (await call('/tailnet/-/devices')).json()) as {
+      devices?: Device[];
+    };
+    if (!Array.isArray(answer?.devices))
+      throw new Error('the device answer has no device list');
+    devices = answer.devices;
+    live = (await (await call('/tailnet/-/acl')).json()) as Partial<Policy>;
+    next = render(visibility, devices, log, env.VPN_DOMAIN);
   } catch (error) {
     log(`sync skipped, policy unchanged: ${message(error)}`);
     return;
   }
 
   if (canonical(live) !== canonical(next)) {
-    const response = await fetch(`${env.VPN_API_URL}/api/v2/tailnet/-/acl`, {
-      method: 'POST',
-      headers: { ...vpn, 'content-type': 'application/json' },
-      body: JSON.stringify(next),
-    }).catch((error: unknown) => error);
-    if (!(response instanceof Response) || !response.ok) {
-      const why =
-        response instanceof Response
-          ? `${response.status} ${await response.text()}`
-          : message(response);
-      log(`policy write rejected: ${why}`);
+    const before = grants(live);
+    try {
+      await call('/tailnet/-/acl', {
+        method: 'POST',
+        body: JSON.stringify(next),
+      });
+    } catch (error) {
+      log(`policy write rejected: ${message(error)}`);
       return;
     }
-    audit(grants(live), grants(next), log);
+    audit(before, grants(next), log);
   }
 
   const blocked = new Set(visibility.blocked.map((mail) => mail.toLowerCase()));
@@ -80,48 +105,36 @@ export async function syncOnce(
       !blocked.has(device.user.toLowerCase())
     )
       continue;
-    const response = await fetch(
-      `${env.VPN_API_URL}/api/v2/device/${encodeURIComponent(device.id)}`,
-      {
-        method: 'DELETE',
-        headers: vpn,
-      },
-    ).catch((error: unknown) => error);
-    if (!(response instanceof Response) || !response.ok) {
+    await call(`/device/${encodeURIComponent(device.id)}`, {
+      method: 'DELETE',
+    }).catch((error: unknown) =>
       log(
-        `node delete failed for ${device.user} (${device.id}): ${response instanceof Response ? response.status : message(response)}`,
-      );
-    }
+        `node delete failed for ${device.user} (${device.id}): ${message(error)}`,
+      ),
+    );
   }
 }
 
 /** Machine visibility from the file bakers writes; missing or malformed throws. */
 async function readVisibility(path: string): Promise<Visibility> {
-  const attributes = JSON.parse(await readFile(path, 'utf8')) as Visibility;
+  const visibility = JSON.parse(await readFile(path, 'utf8')) as Visibility;
   const strings = (list: unknown) =>
     Array.isArray(list) && list.every((item) => typeof item === 'string');
   if (
-    !attributes ||
-    !strings(attributes.blocked) ||
-    !Array.isArray(attributes.machines) ||
-    !attributes.machines.every(
+    !visibility ||
+    !strings(visibility.blocked) ||
+    !Array.isArray(visibility.machines) ||
+    !visibility.machines.every(
       (machine) =>
-        typeof machine?.machine_id === 'string' && strings(machine.viewers),
+        typeof machine?.machine_id === 'string' &&
+        (machine.login_server === null ||
+          typeof machine.login_server === 'string') &&
+        strings(machine.viewers),
     )
   ) {
     throw new Error(`${path} has an unexpected machine-visibility shape`);
   }
-  return attributes;
-}
-
-async function read(
-  fetch: typeof globalThis.fetch,
-  url: string,
-  headers: Record<string, string>,
-): Promise<unknown> {
-  const response = await fetch(url, { headers });
-  if (!response.ok) throw new Error(`GET ${url} answered ${response.status}`);
-  return response.json();
+  return visibility;
 }
 
 /** JSON with sorted keys, so key order never counts as a change. */

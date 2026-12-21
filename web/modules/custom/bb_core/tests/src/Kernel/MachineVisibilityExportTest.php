@@ -8,6 +8,8 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Access\MachineVisibilityExport;
 use Drupal\bb_core\Access\MachineVisibilityInterface;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\og\Og;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
@@ -17,9 +19,9 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 /**
  * Drupal writes machine visibility to a file for the private-network sync.
  *
- * Per machine its machine_id and the e-mails of its active viewers, plus the
- * e-mails of blocked accounts, rewritten at the end of every request that
- * changed them and on every cron run.
+ * Per machine its machine_id, its network's login server and the e-mails of its
+ * active viewers, plus the e-mails of blocked accounts, rewritten at the end of
+ * every request that changed them and on every cron run.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -53,6 +55,11 @@ final class MachineVisibilityExportTest extends KernelTestBase {
   private array $machines = [];
 
   /**
+   * The workspace of the bot and its team.
+   */
+  private ContentEntityInterface $workspace;
+
+  /**
    * The team the bot and its developers sit in.
    */
   private ContentEntityInterface $team;
@@ -82,7 +89,8 @@ final class MachineVisibilityExportTest extends KernelTestBase {
     // Uid 1 bypasses every check, so it stays out of the fixture accounts.
     User::create(['name' => 'root', 'status' => 1])->save();
 
-    $workspace = $this->create('bb_workspace', ['name' => 'Acme', 'slug' => 'acme']);
+    $this->provideLoginServerField();
+    $workspace = $this->workspace = $this->create('bb_workspace', ['name' => 'Acme', 'slug' => 'acme']);
     $this->team = $this->create('bb_team', ['name' => 'Core', 'workspace_id' => $workspace->id()]);
     // A service account has no e-mail, so it is never a viewer.
     $bot = $this->account('bot', $workspace);
@@ -106,8 +114,8 @@ final class MachineVisibilityExportTest extends KernelTestBase {
   public function testTheFileListsActiveViewersAndBlockedAccounts(): void {
     self::assertSame([
       'machines' => [
-        ['machine_id' => 'bot-box', 'viewers' => ['dev@example.com']],
-        ['machine_id' => 'own-box', 'viewers' => ['owner@example.com']],
+        ['machine_id' => 'bot-box', 'login_server' => NULL, 'viewers' => ['dev@example.com']],
+        ['machine_id' => 'own-box', 'login_server' => NULL, 'viewers' => ['owner@example.com']],
       ],
       'blocked' => ['gone@example.com'],
     ], $this->read());
@@ -129,6 +137,66 @@ final class MachineVisibilityExportTest extends KernelTestBase {
     $this->machines['own-box']->delete();
     $this->endRequest();
     self::assertSame(['bot-box'], array_column($this->read()['machines'], 'machine_id'), 'a deleted machine');
+  }
+
+  /**
+   * A machine belongs to the network its runners' workspaces name.
+   */
+  public function testLoginServerFollowsTheWorkspacesOfTheRunners(): void {
+    $acme = $this->runner('acme-runner', $this->workspace);
+    $this->endRequest();
+    self::assertNull($this->loginServer(), 'a workspace without a login server');
+
+    $this->workspace->set('vpn_login_server', 'https://vpn.acme.test')->save();
+    $this->endRequest();
+    self::assertSame('https://vpn.acme.test', $this->loginServer());
+
+    $plain = $this->create('bb_workspace', ['name' => 'Plain', 'slug' => 'plain']);
+    $this->runner('plain-runner', $plain);
+    $this->endRequest();
+    self::assertSame('https://vpn.acme.test', $this->loginServer(), 'a second workspace without a login server');
+
+    $plain->set('vpn_login_server', 'https://vpn.plain.test')->save();
+    $this->endRequest();
+    self::assertNull($this->loginServer(), 'two different login servers');
+
+    $acme->delete();
+    $this->endRequest();
+    self::assertSame('https://vpn.plain.test', $this->loginServer(), 'a deleted runner');
+  }
+
+  /**
+   * A heartbeat leaves the file alone; a new owner or runner target does not.
+   */
+  public function testOnlyRelevantChangesRewriteTheFile(): void {
+    $runner = $this->runner('acme-runner', $this->workspace);
+    $this->endRequest();
+    unlink($this->file);
+
+    $this->machines['bot-box']->set('daemon', 'running')->set('current_load', 3)->save();
+    $runner->set('last_seen', 1700000000)->set('status', 'online')->save();
+    $this->workspace->set('name', 'Acme Ltd')->save();
+    $this->endRequest();
+    self::assertFileDoesNotExist($this->file);
+
+    $this->machines['bot-box']->set('owner_user_id', $this->accounts['owner']->id())->save();
+    $this->endRequest();
+    self::assertSame(['owner@example.com'], $this->read()['machines'][0]['viewers']);
+
+    unlink($this->file);
+    $runner->set('machine', $this->machines['own-box']->id())->save();
+    $this->endRequest();
+    self::assertFileExists($this->file);
+  }
+
+  /**
+   * Writing the file keeps the entity cache every other request relies on.
+   */
+  public function testWritingKeepsThePersistentEntityCache(): void {
+    $cache = $this->container->get('cache.entity');
+    $cache->set('values:bb_ticket:1', 'cached');
+    $this->container->get('bb_core.machine_visibility_export')->write();
+    self::assertNotFalse($cache->get('values:bb_ticket:1'));
   }
 
   /**
@@ -186,8 +254,7 @@ final class MachineVisibilityExportTest extends KernelTestBase {
           // Ends the copy without running the test runner's shutdown.
           posix_kill((int) getmypid(), SIGKILL);
         }
-        // Long enough for the other request to finish if nothing holds it.
-        sleep(2);
+        $this->awaitBlockedOrEnded($child);
       }
       return $ids;
     };
@@ -196,6 +263,8 @@ final class MachineVisibilityExportTest extends KernelTestBase {
     $slow = new MachineVisibilityExport(
       $this->container->get('entity_type.manager'),
       $visibility,
+      $this->container->get('bb_core.workspace_resolver'),
+      $this->container->get('entity.memory_cache'),
       $this->container->get('logger.channel.bb_core'),
     );
     $slow->write();
@@ -204,7 +273,62 @@ final class MachineVisibilityExportTest extends KernelTestBase {
     $machines = $this->read()['machines'];
     array_map(unlink(...), glob($directory . '/*') ?: []);
     rmdir($directory);
-    self::assertSame(['machine_id' => 'bot-box', 'viewers' => []], $machines[0]);
+    self::assertSame(['machine_id' => 'bot-box', 'login_server' => NULL, 'viewers' => []], $machines[0]);
+  }
+
+  /**
+   * Waits until a process waits for a file lock or has ended.
+   */
+  private function awaitBlockedOrEnded(int $pid): void {
+    $deadline = microtime(TRUE) + 20;
+    while (microtime(TRUE) < $deadline) {
+      // A child that ended stays a zombie (Z) until it is waited for.
+      $stat = (string) @file_get_contents("/proc/$pid/stat");
+      if ($stat === '' || str_contains($stat, ') Z ')) {
+        return;
+      }
+      if (preg_match("/-> FLOCK .* $pid /", (string) file_get_contents('/proc/locks')) === 1) {
+        return;
+      }
+      usleep(10000);
+    }
+    self::fail('The second request neither ended nor waited for the lock.');
+  }
+
+  /**
+   * Adds the workspace's login server field where the entity lacks it.
+   */
+  private function provideLoginServerField(): void {
+    // shortcut: a stand-in, remove once bb_workspace declares the field.
+    $definitions = $this->container->get('entity_field.manager')->getBaseFieldDefinitions('bb_workspace');
+    if (isset($definitions['vpn_login_server'])) {
+      return;
+    }
+    $field = ['field_name' => 'vpn_login_server', 'entity_type' => 'bb_workspace'];
+    FieldStorageConfig::create($field + ['type' => 'string'])->save();
+    FieldConfig::create($field + ['bundle' => 'bb_workspace'])->save();
+  }
+
+  /**
+   * The login server the file names for the bot's machine.
+   */
+  private function loginServer(): ?string {
+    return $this->read()['machines'][0]['login_server'];
+  }
+
+  /**
+   * Creates a runner on the bot's machine for a project of a workspace.
+   */
+  private function runner(string $id, ContentEntityInterface $workspace): ContentEntityInterface {
+    $group = $this->create('bb_group', ['name' => $id, 'workspace_id' => $workspace->id()]);
+    $project = $this->create('bb_project', ['name' => $id, 'group_id' => $group->id()]);
+    return $this->create('bb_conductor', [
+      'conductor_id' => $id,
+      'label' => $id,
+      'project_id' => $project->id(),
+      'machine' => $this->machines['bot-box']->id(),
+      'owner_user_id' => $this->accounts['bot']->id(),
+    ]);
   }
 
   /**

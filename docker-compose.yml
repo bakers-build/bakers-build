@@ -282,6 +282,8 @@ services:
       VISIBILITY_FILE: /vpn-state/machine-visibility.json
       VPN_API_URL: ${VPN_API_URL:-}
       VPN_API_KEY: ${VPN_API_KEY:-}
+      # Only machines whose workspace names this host as its login server get rules.
+      VPN_DOMAIN: ${VPN_DOMAIN:-}
     volumes:
       - vpn_state:/vpn-state:ro
     networks:
