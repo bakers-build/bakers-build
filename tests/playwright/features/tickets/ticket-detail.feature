@@ -99,11 +99,10 @@ Feature: The ticket detail screen is one canvas inside the shell's island
     And the page header does not link "https://bb-142.ddev.site/board"
     And the inspector shows no link group
 
-  Scenario: Test links sit below the instruction on the Testing tab
+  Scenario: Test links sit beside the instruction on the Testing tab
     When I visit the Testing tab of the ticket "BB-142"
     Then the link group "Test links" links "https://bb-142.ddev.site/board"
     And the link group "Test links" links "https://gitlab.example.com/bakers/bakers/-/jobs/9001/artifacts/file/playwright-report/index.html"
-    And the inspector shows no link group
 
   # The sub-tickets sit in the main area, below Description, as the project
   # list's table, closed ones included; there is no "Show in list" link.

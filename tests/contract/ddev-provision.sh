@@ -406,8 +406,11 @@ for mount in '../.bakers:/var/www/html/.bakers:ro' '../.github:/var/www/html/.gi
 done
 node --input-type=module -e '
 const { runtime } = (await import(process.argv[1])).default;
-if (JSON.stringify(runtime.read_only) !== JSON.stringify([".bakers", ".ddev", ".github"])) process.exit(1);
-' "$root/.bakers/project.config.js" || fail 'project.config.js does not list .bakers, .ddev and .github as runtime.read_only'
+const want = { docker: [".ddev", ".github"], bwrap: [".ddev", ".github"], microsandbox: [".ddev", ".github"], sbx: [".github"] };
+if ("read_only" in runtime) process.exit(1);
+for (const [alias, paths] of Object.entries(want))
+  if (JSON.stringify(runtime[alias]?.locked) !== JSON.stringify(paths)) process.exit(1);
+' "$root/.bakers/project.config.js" || fail 'project.config.js does not lock .ddev and .github for docker, bwrap and microsandbox and .github for sbx, or still sets runtime.read_only'
 for path in .ddev/config.worktree.yaml .ddev/.gitignore; do
   git -C "$root" check-ignore -q "$path" || fail "host-written $path is not ignored"
 done

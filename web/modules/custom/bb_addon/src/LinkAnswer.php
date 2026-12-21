@@ -16,9 +16,20 @@ final readonly class LinkAnswer {
    */
   public const LOCAL_ONLY = '_local only — no tunnel runs_';
 
+  /**
+   * Constructs the answer.
+   *
+   * @param string|null $url
+   *   The link, NULL without one.
+   * @param bool $localOnly
+   *   Whether no tunnel shares it.
+   * @param array{user: string, password: string}|null $access
+   *   The tunnel's basic-auth credentials, NULL for an open link.
+   */
   private function __construct(
     public ?string $url,
     public bool $localOnly,
+    public ?array $access = NULL,
   ) {}
 
   /**
@@ -31,10 +42,12 @@ final readonly class LinkAnswer {
     $markdown = is_string($result['markdown'] ?? NULL) ? $result['markdown'] : '';
     $url = self::firstWebLink($markdown);
     $access = $result['access'] ?? NULL;
-    if ($url !== NULL && is_array($access) && is_string($access['user'] ?? NULL) && is_string($access['password'] ?? NULL)) {
-      $url = self::withUserinfo($url, $access['user'], $access['password']);
-    }
-    return new self($url, str_ends_with(trim($markdown), self::LOCAL_ONLY));
+    // Shown beside the link, never in it: a `user:pass@host` page cannot
+    // rewrite its own history, which every htmx click does.
+    $access = is_array($access) && is_string($access['user'] ?? NULL) && is_string($access['password'] ?? NULL)
+      ? ['user' => $access['user'], 'password' => $access['password']]
+      : NULL;
+    return new self($url, str_ends_with(trim($markdown), self::LOCAL_ONLY), $access);
   }
 
   /**
@@ -47,13 +60,6 @@ final readonly class LinkAnswer {
     $target = $match[1] !== '' ? $match[1] : $match[2];
     $scheme = strtolower((string) parse_url($target, PHP_URL_SCHEME));
     return in_array($scheme, ['http', 'https'], TRUE) ? $target : NULL;
-  }
-
-  /**
-   * The URL with basic-auth userinfo, the only place the credentials meet it.
-   */
-  private static function withUserinfo(string $url, string $user, string $password): string {
-    return substr_replace($url, rawurlencode($user) . ':' . rawurlencode($password) . '@', strpos($url, '://') + 3, 0);
   }
 
 }

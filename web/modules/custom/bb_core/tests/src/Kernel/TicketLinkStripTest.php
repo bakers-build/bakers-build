@@ -29,6 +29,11 @@ final class TicketLinkStripTest extends KernelTestBase {
   private const REPORT = 'https://gitlab.example.com/g/g/-/jobs/1/artifacts/file/playwright-report/index.html';
 
   /**
+   * A login entry point of the ticket.
+   */
+  private const ENTRY = 'https://app.example.com/bakers/ticket/bakers-142/link/login?user=north-lead&path=/';
+
+  /**
    * {@inheritdoc}
    */
   protected static $modules = [
@@ -70,6 +75,7 @@ final class TicketLinkStripTest extends KernelTestBase {
         ['uri' => 'https://example.com/spec', 'title' => 'Spec'],
         ['uri' => self::REPORT, 'title' => 'Report'],
         ['uri' => 'https://bb-142.ddev.site/board', 'title' => 'Preview'],
+        ['uri' => self::ENTRY, 'title' => 'Log in as Northside lead'],
       ],
     ]);
   }
@@ -112,7 +118,7 @@ final class TicketLinkStripTest extends KernelTestBase {
   }
 
   /**
-   * The Testing tab's group holds the report and preview links only.
+   * The Testing tab's group holds the report, preview and entry links only.
    */
   public function testTestLinksAreTheReportAndPreview(): void {
     $this->markReadyToTest();
@@ -121,7 +127,7 @@ final class TicketLinkStripTest extends KernelTestBase {
     self::assertSame('bb_theme:link-group', $build['#component']);
     self::assertSame('Test links', $build['#props']['label']);
     self::assertSame(
-      [self::REPORT, 'https://bb-142.ddev.site/board'],
+      [self::REPORT, 'https://bb-142.ddev.site/board', self::ENTRY],
       array_column($build['#props']['links'], 'url'),
     );
   }
@@ -149,7 +155,7 @@ final class TicketLinkStripTest extends KernelTestBase {
 
     $this->ticket->set('labels', [])->save();
     self::assertArrayNotHasKey('#component', $this->source('bb_ticket_test_links', 'view.ticket_testing.testing'));
-    self::assertCount(4, $this->ticket->get('links'), 'The links stay stored.');
+    self::assertCount(5, $this->ticket->get('links'), 'The links stay stored.');
   }
 
   /**
