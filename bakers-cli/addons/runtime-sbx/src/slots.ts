@@ -18,7 +18,7 @@ interface Slot {
 }
 
 export interface SlotDeps {
-  /** Every running bakers sandbox, true while a host process works in it (an agent outlives its runner). */
+  /** Every running or booting bakers sandbox, true while a host process works in it (an agent outlives its runner). */
   running(): Promise<Map<string, boolean>>;
   stop(name: string): Promise<void>;
   /** The claiming runner, for a run; absent for a single command. */
@@ -98,14 +98,18 @@ export const ensureSlot = (
         slots.push({ sandbox: name, used: 0 });
     const own = slots.find((s) => s.sandbox === sandbox);
     const others = slots.filter((s) => s !== own);
-    const mine = marked({ ...own, sandbox, used: now }, deps.pid, now);
+    // Stamped when written: a slow stop must not use up the command's time to start.
+    const mine = () => {
+      const at = deps.now();
+      return marked({ ...own, sandbox, used: at }, deps.pid, at);
+    };
     if (own) {
-      write(dir, [...others, mine]);
+      write(dir, [...others, mine()]);
       return 'kept';
     }
     const excess = others.length + 1 - limit;
     if (excess <= 0) {
-      write(dir, [...others, mine]);
+      write(dir, [...others, mine()]);
       return 'added';
     }
     const evicted = others
@@ -114,7 +118,7 @@ export const ensureSlot = (
       .slice(0, excess);
     if (evicted.length < excess) return 'full';
     for (const s of evicted) await deps.stop(s.sandbox);
-    write(dir, [...others.filter((s) => !evicted.includes(s)), mine]);
+    write(dir, [...others.filter((s) => !evicted.includes(s)), mine()]);
     return { evicted: evicted.map((s) => s.sandbox) };
   });
 

@@ -30,7 +30,8 @@
 - A workspace with run clones: [Git workspace](/addons/workspace-git#isolated-runs) or
   [herdr](/addons/herdr#isolated-runs).
 
-`bakers runner check` probes sbx and each sandbox's `node`, naming fixes.
+`bakers runner check` probes the host and sbx, naming fixes; a sandbox without the `node` its agent
+needs holds its run with the fix.
 
 ## Options
 

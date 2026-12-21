@@ -8,5 +8,6 @@ if ! gid="$(stat -c %g "$sock" 2>/dev/null || stat -Lf %g "$sock" 2>/dev/null)";
   gid=0
 fi
 env=.ddev/.env
+umask 077 # The file may hold private settings; the new one replaces it.
 { grep -v '^DOCKER_SOCK_GID=' "$env" 2>/dev/null || true; echo "DOCKER_SOCK_GID=$gid"; } > "$env.tmp"
 mv "$env.tmp" "$env"

@@ -139,6 +139,19 @@ it('gives a claim without a process a slot others may take once its command had 
   expect(await take('b', process.pid, 1)).toBe('added');
 });
 
+it('gives a command its full time to start after a slow stop made its room', async () => {
+  running.set('a', false);
+  const claimed = await ensureSlot(dir, 'b', 1, {
+    ...deps(),
+    stop: async (name) => {
+      running.delete(name);
+      clock += 60_000;
+    },
+  });
+  expect(claimed).toEqual({ evicted: ['a'] });
+  expect(await take('c', process.pid, 1)).toBe('full');
+});
+
 it("leaves a run's mark in place when a command claims the same sandbox", async () => {
   await take('a', process.pid, 1);
   expect(await ensureSlot(dir, 'a', 1, deps())).toBe('kept');

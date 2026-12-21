@@ -21,11 +21,11 @@ sandboxes then push the host into swap and OOM kills.
   start one beyond the limit first stops (`sbx stop`) the least recently used idle ones. A stopped
   sandbox's login links start it again when opened; its tunnel links end and need its site started
   (`provision_up`) and `ports_up` again. A sandbox is busy, and never stopped, while its
-  runner holds a run in it, an `sbx exec` process works in it, or a command was let into it less
+  runner holds a run in it, an `sbx exec` process works in it or still boots it, or a command was let into it less
   than ten seconds ago, so an agent that outlives its runner keeps its sandbox. With too few idle, a run is held for five minutes:
   `runtime-sbx: <n> of <n> sandboxes run on this host (maxSandboxes); held`; a command or link fails
   with the same count, and a warm-up is skipped until the next cold create. Nothing else starts a
-  stopped sandbox: `bakers runner check` probes and the trim after a run reach only running ones, and
+  stopped sandbox: `bakers runner check` runs nothing in one, the trim after a run reaches only running ones, and
   the ports tools refuse a stopped one until its site is started again; their recheck of every tunnel
   on the machine drops its tunnels and leaves other sandboxes alone. When `sbx ls` fails, the recheck
   keeps the tunnels. The runners of a user

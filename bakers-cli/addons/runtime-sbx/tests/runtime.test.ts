@@ -1699,6 +1699,17 @@ it('refuses a command that would restart a stopped sandbox beyond the limit', as
   expect(sbx('stop')).toEqual([]);
 });
 
+it('counts a sandbox that is still booting for a command, which sbx ls calls stopped', async () => {
+  sandboxes.add('bb-other-bb-1');
+  stoppedNames.add('bb-other-bb-1');
+  processes = ['sbx exec -w /w bb-other-bb-1 sh -c ddev'];
+  const err = await start(runtime({ maxSandboxes: 1 }), 'run-1').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect(sbx('create')).toEqual([]);
+});
+
 it('claims nothing for a probe', async () => {
   const rt = runtime({ maxSandboxes: 1 });
   await stoppedOwn(rt);

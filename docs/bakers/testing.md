@@ -74,8 +74,9 @@ selected values, conflicting identities and symlink outputs. Writes are atomic a
 the overlay written first so retry repairs a missing env file. A per-worktree directory lock
 serializes setup. Retrying recovers a dead process's lock; a live or unrecognized lock fails
 with an actionable message instead of permitting overlapping writes. Keep legacy `.ddev/.env`
-and `.ddev/.env.web` private; they are no longer generated or read by project setup. Mixed local
-settings are never deleted automatically.
+and `.ddev/.env.web` private; project setup no longer generates or reads them. DDEV's pre-start hook
+writes only `DOCKER_SOCK_GID` into `.ddev/.env`, keeps its other lines and makes it readable by its
+owner alone. Mixed local settings are never deleted automatically.
 
 The three retained QA commands (`phpcs`, `phpmd`, `phpstan`) use Composer's binaries and the
 project rulesets. Other addon QA commands and generic snapshot, multisite and config-feed

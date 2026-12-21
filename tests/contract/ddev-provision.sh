@@ -326,6 +326,10 @@ grep -qE '@playwright/cli@[0-9]+\.[0-9]+\.[0-9]+ ' "$service" 2>/dev/null || fai
 grep -qF 'PLAYWRIGHT_SKIP_BROWSER_GC=1 playwright-cli install-browser' "$service" 2>/dev/null || fail "$service lets playwright-cli remove the suite's browsers"
 [ ! -e "$root/.ddev/web-build/Dockerfile.playwright" ] || fail 'the web image still builds Playwright'
 grep -qF 'exec-host: bash .bakers/scripts/docker-sock-gid.sh' "$root/.ddev/config.yaml" || fail 'no pre-start hook writes DOCKER_SOCK_GID'
+mkdir -p "$work/sock-gid/.ddev"
+(umask 022 && echo SECRET=x > "$work/sock-gid/.ddev/.env" && chmod 600 "$work/sock-gid/.ddev/.env" \
+  && cd "$work/sock-gid" && bash "$root/.bakers/scripts/docker-sock-gid.sh" 2>/dev/null)
+[ -n "$(find "$work/sock-gid/.ddev/.env" -perm 600)" ] || fail 'the pre-start hook opens a private .ddev/.env to others'
 grep -qF "cd tests/playwright && npm ci" "$root/.ddev/commands/host/init" || fail 'init does not install the Playwright suite'
 
 # Install output and seeded fixture files must remain writable with .ddev mounted read-only.

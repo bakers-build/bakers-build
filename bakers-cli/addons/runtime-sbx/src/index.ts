@@ -1,12 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process';
-import {
-  accessSync,
-  constants,
-  existsSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-} from 'node:fs';
+import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,14 +8,7 @@ import type {
   SandboxPreflight,
 } from '@bakers-build/conductor/contract';
 import { cliRootOf } from '@bakers-build/core';
-import {
-  nodeProbe,
-  noNodeCause,
-  runningIn,
-  type SbxDeps,
-  type SbxOptions,
-  sbxRuntime,
-} from './backend.js';
+import { type SbxDeps, type SbxOptions, sbxRuntime } from './backend.js';
 
 export { type SbxDeps, type SbxOptions, sbxRuntime } from './backend.js';
 
@@ -35,8 +21,6 @@ export interface PreflightDeps {
   kvmAccess(): boolean;
   /** Runs `sbx <args>` and returns its output; throws when it fails. */
   sbx(args: string[]): string;
-  /** Recorded sandboxes whose agent launch runs `node` (its `launchRequires`); only running ones are probed, `wrap` probes the others. */
-  sandboxes?: () => string[];
 }
 
 /** Whether runs can start here: Linux with KVM, sbx installed, its daemon up and logged in. */
@@ -63,9 +47,8 @@ export function preflight(deps: PreflightDeps): SandboxPreflight {
       fix: 'install sbx (Docker Sandboxes)',
     };
   }
-  let running: string[];
   try {
-    running = runningIn(deps.sbx(['ls', '--json']));
+    deps.sbx(['ls', '--json']);
   } catch (err) {
     return {
       ok: false,
@@ -73,26 +56,13 @@ export function preflight(deps: PreflightDeps): SandboxPreflight {
       fix: 'run `sbx login` with a Docker account and `sbx daemon start --detach`; on a headless Linux host unlock the GNOME keyring first: printf %s "$PASSWORD" | gnome-keyring-daemon --replace --unlock',
     };
   }
-  for (const name of deps.sandboxes?.() ?? []) {
-    if (!running.includes(name)) continue;
-    try {
-      deps.sbx(nodeProbe(name));
-    } catch {
-      return {
-        ok: false,
-        cause: noNodeCause(name),
-        fix: `add a Node kit to the runtime-sbx kits, then run \`sbx rm ${name}\``,
-      };
-    }
-  }
   return { ok: true };
 }
 
 const errorText = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
 
-/** `withSandboxes`: also probe recorded sandboxes (runner check); the runtime start holds per ticket instead. */
-const hostPreflight = (withSandboxes: boolean) =>
+const hostPreflight = () =>
   preflight({
     platform: process.platform,
     kvmAccess: () => {
@@ -115,22 +85,6 @@ const hostPreflight = (withSandboxes: boolean) =>
         ).trim();
         throw new Error(stderr.split('\n').pop() || errorText(err));
       }
-    },
-    sandboxes: () => {
-      if (!withSandboxes) return [];
-      const dir = cachePath();
-      if (!existsSync(dir)) return [];
-      return readdirSync(dir)
-        .filter((f) => f.endsWith('.json'))
-        .flatMap((f) => {
-          try {
-            const state = JSON.parse(readFileSync(join(dir, f), 'utf8'));
-            // shortcut: a record from before launchRequires was kept is skipped here; wrap still probes it per run.
-            return state.launchRequires?.includes('node') ? [state.name] : [];
-          } catch {
-            return [];
-          }
-        });
     },
   });
 
@@ -199,9 +153,9 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],
-    preflight: async () => hostPreflight(true),
+    preflight: async () => hostPreflight(),
     createRuntime: async (config, { logger }) => {
-      const checked = hostPreflight(false);
+      const checked = hostPreflight();
       if (!checked.ok)
         throw new Error(`runtime-sbx: ${checked.cause} — ${checked.fix}`);
       const addonRoot = packageOf(fileURLToPath(import.meta.url));

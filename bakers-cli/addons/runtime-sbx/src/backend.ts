@@ -140,8 +140,6 @@ interface TicketState {
   mounts: string[];
   /** The sbx workload (the agent's harness id) it was created with; absent in records made before workloads varied. */
   workload?: string;
-  /** What the creating agent's launch needs inside (`launchRequires`), for preflight. */
-  launchRequires?: string[];
   /** The `kits` it was created with; absent for sandboxes made before kits were recorded. */
   kits?: string[];
 }
@@ -195,14 +193,14 @@ const HOST_ONLY = (key: string) =>
 /** A launch that runs `node` as a command word needs it inside the sandbox. */
 export const NEEDS_NODE = /(^|\s)node\s/;
 /** `sbx exec` arguments that fail when the sandbox has no `node`. */
-export const nodeProbe = (name: string) => [
+const nodeProbe = (name: string) => [
   'exec',
   name,
   'sh',
   '-c',
   'command -v node',
 ];
-export const noNodeCause = (name: string) =>
+const noNodeCause = (name: string) =>
   `sandbox ${name} has no node, which the agent launch needs; add a Node kit to kits and remove it with \`sbx rm ${name}\``;
 
 const shortHash = (text: string) =>
@@ -210,14 +208,12 @@ const shortHash = (text: string) =>
 const within = (path: string, root: string) =>
   path === root || path.startsWith(root + sep);
 
+const listedIn = (stdout: string) =>
+  (JSON.parse(stdout || '[]') ?? []) as Array<{ name: string; status: string }>;
+
 /** The sandboxes `sbx ls --json` (`stdout`) reports as running; `sbx exec` and `sbx ports --publish` would start any other. */
 export const runningIn = (stdout: string): string[] =>
-  (
-    (JSON.parse(stdout || '[]') ?? []) as Array<{
-      name: string;
-      status: string;
-    }>
-  )
+  listedIn(stdout)
     .filter((s) => s.status !== 'stopped')
     .map((s) => s.name);
 
@@ -348,7 +344,10 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   const limit =
     options.maxSandboxes ??
     defaultMaxSandboxes(totalmem(), options.memory ?? DEFAULT_MEMORY);
-  /** Every running bakers sandbox of the host, other runners' included; true while an `sbx exec` works in it. */
+  /**
+   * Every running bakers sandbox of the host, other runners' included; true while an `sbx exec` works in it,
+   * also one still booting for that command, which sbx ls may call stopped.
+   */
   const running = async () => {
     const { stdout } = await sbx(['ls', '--json']);
     const execs = (await deps.exec('ps', ['-Awwo', 'args='])).stdout
@@ -357,10 +356,15 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       .filter(
         ([file, verb]) => basename(file ?? '') === 'sbx' && verb === 'exec',
       );
+    const up = runningIn(stdout);
     return new Map(
-      runningIn(stdout)
-        .filter((name) => name.startsWith('bb-'))
-        .map((name) => [name, execs.some((args) => args.includes(name))]),
+      listedIn(stdout)
+        .filter(({ name }) => name.startsWith('bb-'))
+        .map(({ name }): [string, boolean] => [
+          name,
+          execs.some((args) => args.includes(name)),
+        ])
+        .filter(([name, busy]) => busy || up.includes(name)),
     );
   };
   /** Claims a host-wide slot for `name`, busy with this runner for a run; false when every slot is busy. */
@@ -624,7 +628,6 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       worktreePath: ws,
       mounts,
       workload,
-      launchRequires: [...(launch.launchRequires ?? [])],
       kits,
     };
     writeFileSync(stateFile(name), JSON.stringify(state), { mode: 0o600 });
