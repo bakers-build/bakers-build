@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
+use Drupal\bb_core\Access\WorkspaceResolverInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Reference\ReferenceOptions as ReferenceOptionsReader;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -19,6 +19,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
+use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -49,7 +50,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'field' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Field'),
-      description: new TranslatableMarkup('The ticket field; default assignee_user_id.'),
+      description: new TranslatableMarkup('assignee_user_id (default) or reviewers.'),
       required: FALSE,
     ),
     'query' => new InputDefinition(
@@ -99,6 +100,16 @@ final class ReferenceOptions extends ToolBase {
   use ProjectInputTrait;
 
   /**
+   * The fields offered, each on a handler scoped to the ticket's workspace.
+   */
+  private const FIELDS = ['assignee_user_id', 'reviewers'];
+
+  /**
+   * The row-to-workspace walker the fields' handler uses.
+   */
+  protected WorkspaceResolverInterface $workspaceResolver;
+
+  /**
    * The selection-handler read the web pickers use too.
    */
   protected ReferenceOptionsReader $reader;
@@ -109,6 +120,7 @@ final class ReferenceOptions extends ToolBase {
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->reader = $container->get('bb_core.reference_options');
+    $instance->workspaceResolver = $container->get('bb_core.workspace_resolver');
     return $instance;
   }
 
@@ -117,10 +129,7 @@ final class ReferenceOptions extends ToolBase {
    */
   protected function doExecute(array $values): ExecutableResult {
     $host = $this->host($values['ticket'] ?? NULL, $values['project'] ?? NULL);
-    $field = (string) ($values['field'] ?? '') ?: 'assignee_user_id';
-    if (!$host->hasField($field) || !$host->get($field) instanceof EntityReferenceFieldItemListInterface) {
-      throw new \InvalidArgumentException(sprintf('%s is not a reference field of a ticket.', $field));
-    }
+    $field = $this->field((string) ($values['field'] ?? ''));
     $limit = (int) ($values['limit'] ?? 50);
     if ($limit < 1 || $limit > 100) {
       throw new \InvalidArgumentException('limit must be 1-100.');
@@ -131,7 +140,8 @@ final class ReferenceOptions extends ToolBase {
     $targets = $this->entities()->getStorage($target_type)->loadMultiple(array_keys($labels));
     $options = [];
     foreach ($labels as $id => $label) {
-      if (isset($targets[$id])) {
+      // The user bypass skips the handler's scope, Anonymous included.
+      if (isset($targets[$id]) && !($targets[$id] instanceof UserInterface && $targets[$id]->isAnonymous())) {
         $options[] = ['uuid' => (string) $targets[$id]->uuid(), 'label' => $label];
       }
     }
@@ -144,6 +154,8 @@ final class ReferenceOptions extends ToolBase {
   /**
    * The readable ticket, or an unsaved ticket of the readable project.
    *
+   * Either must resolve to a workspace.
+   *
    * @throws \InvalidArgumentException
    */
   private function host(?string $ticket, ?string $project): BbTicketInterface {
@@ -152,14 +164,32 @@ final class ReferenceOptions extends ToolBase {
     if (($ticket === '') === ($project === '')) {
       throw new \InvalidArgumentException('Give either ticket or project.');
     }
-    if ($ticket !== '') {
-      return $this->readableTicket($ticket);
-    }
-    $host = $this->entities()->getStorage('bb_ticket')->create([
+    $host = $ticket !== '' ? $this->readableTicket($ticket) : $this->entities()->getStorage('bb_ticket')->create([
       'project_id' => $this->readableProject($project)->id(),
     ]);
     assert($host instanceof BbTicketInterface);
+    // The handler answers an unresolved workspace with every account.
+    if ($this->workspaceResolver->resolve($host) === NULL) {
+      throw new \InvalidArgumentException('The ticket has no workspace.');
+    }
     return $host;
+  }
+
+  /**
+   * The offered field, default the assignee.
+   *
+   * Only fields whose handler scopes to the ticket's workspace: a user
+   * reference on core's handler (imported_by, owner_user_id) lists every
+   * account on the instance.
+   *
+   * @throws \InvalidArgumentException
+   */
+  private function field(string $field): string {
+    $field = $field ?: 'assignee_user_id';
+    if (!in_array($field, self::FIELDS, TRUE)) {
+      throw new \InvalidArgumentException(sprintf('%s is not offered; use %s.', $field, implode(' or ', self::FIELDS)));
+    }
+    return $field;
   }
 
   /**

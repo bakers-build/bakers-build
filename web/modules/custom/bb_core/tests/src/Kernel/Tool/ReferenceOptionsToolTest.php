@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -83,12 +84,44 @@ final class ReferenceOptionsToolTest extends BakersToolTestBase {
     $project = $this->project->uuid();
     $this->assertFailure($run([]), 'Give either ticket or project.');
     $this->assertFailure($run(['ticket' => $ticket, 'project' => $project]), 'Give either ticket or project.');
-    $this->assertFailure($run(['ticket' => $ticket, 'field' => 'title']), 'title is not a reference field of a ticket.');
+    // Only fields whose handler scopes to the ticket's workspace; the user
+    // references with core's handler would list the whole instance.
+    foreach (['title', 'imported_by', 'owner_user_id', 'parent_id'] as $field) {
+      $this->assertFailure($run(['ticket' => $ticket, 'field' => $field]), "$field is not offered; use assignee_user_id or reviewers.");
+    }
     $this->assertFailure($run(['ticket' => $ticket, 'limit' => 101]), 'limit must be 1-100.');
     // A stranger can read neither the ticket nor the project.
     $this->foreignWorkspace();
     $this->assertFailure($run(['ticket' => $ticket]), "Ticket $ticket does not exist or is not readable.");
     $this->assertFailure($run(['project' => $project]), 'does not exist or is not readable.');
+  }
+
+  /**
+   * An account that administers users sees all accounts but Anonymous.
+   */
+  public function testBypassOffersNoAnonymous(): void {
+    $anonymous = $this->entity('user', ['uid' => 0, 'name' => '', 'status' => 0]);
+    Role::load('skill_user')->grantPermission('administer users')->save();
+    foreach (['assignee_user_id', 'reviewers'] as $field) {
+      $outputs = $this->outputs($this->runTool('bakers_reference_options', [
+        'ticket' => $this->north->getIdentifier(),
+        'field' => $field,
+      ]));
+      self::assertNotContains($anonymous->uuid(), array_column($outputs['options'], 'uuid'), $field);
+      self::assertContains('south-dev', $this->labels($outputs), $field);
+    }
+  }
+
+  /**
+   * A host whose workspace does not resolve is refused, never answered for all.
+   */
+  public function testHostWithoutWorkspace(): void {
+    Role::load('skill_user')->grantPermission('administer bakers')->save();
+    $orphan = $this->entity('bb_project', ['name' => 'orphan']);
+    $this->assertFailure(
+      $this->runTool('bakers_reference_options', ['project' => $orphan->uuid()]),
+      'The ticket has no workspace.',
+    );
   }
 
   /**
