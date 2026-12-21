@@ -1,0 +1,38 @@
+# The Playwright suite, playwright-cli and Designbook's browser commands run here, beside web, the
+# way docker/e2e runs them in CI: `ddev exec -s playwright …` (docs/bakers/testing.md#setup).
+# The image tag matches @playwright/test in tests/playwright/package-lock.json
+# (tests/contract/ddev-provision.sh). No @playwright/cli release bundles playwright-core 1.61.1
+# (each uses an alpha), so the pinned @playwright/cli installs its own Chromium revision into the
+# image's /ms-playwright beside the suite's.
+services:
+  playwright:
+    container_name: ddev-${DDEV_SITENAME}-playwright
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM mcr.microsoft.com/playwright:v1.61.1-noble
+        COPY --from=docker:26-cli /usr/local/bin/docker /usr/local/bin/docker
+        RUN npm install -g @playwright/cli@0.1.23 \
+         && playwright-cli install-browser chromium \
+         && chmod -R a+rX /ms-playwright \
+         && ln -s /var/www/html/docker/e2e/drush /usr/local/bin/drush
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+    # The agent's uid owns test results; the socket's group (written by the pre-start hook in
+    # config.yaml) lets docker/e2e/drush run drush in web.
+    user: "${DDEV_UID}:${DDEV_GID}"
+    group_add:
+      - "${DOCKER_SOCK_GID:-0}"
+    working_dir: /var/www/html
+    command: sleep infinity
+    environment:
+      HOME: /tmp
+      PLAYWRIGHT_BASE_URL: http://web
+      MAILPIT_BASE_URL: http://web:8025
+      DRUSH_OPTIONS_URI: http://web
+      PHP_CONTAINER: ddev-${DDEV_SITENAME}-web
+      PHP_USER: ${DDEV_UID}
+    volumes:
+      - ${DDEV_APPROOT}:/var/www/html
+      - /var/run/docker.sock:/var/run/docker.sock
