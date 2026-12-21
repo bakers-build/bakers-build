@@ -41,6 +41,7 @@ Without a `forge` entry no tool is served; without `backend.use` the runner won'
 | `forge_pr_upsert` | Opens, updates or retargets the PR/MR into the derived base; `request_reviewers` only adds ticket reviewers, by public e-mail. | Refuses non-Conventional Commits titles first; names skipped reviewers. |
 | `forge_checks` | Lists checks with raw `conclusion`, `run_id`, `job_id` and `overall`. | Read only. |
 | `forge_job_log` | A job's log tail, 16 KiB by default. | Read only. |
+| `forge_rerun_failed` | Reruns failed jobs. | Owned branch's head only. |
 | `forge_issue_update` | Labels or comments on the origin issue. | [GitLab](/addons/forge-gitlab) only. |
 | `forge_merge` | Merges an owned branch's PR/MR. | Correct target, valid title, no conflict, `overall` is `success`. |
 
@@ -54,10 +55,10 @@ Tools take the ticket, `branch_name` and `base_branch` from the calling run, els
 
 ## Isolation
 
-Network git runs in a throwaway repository on the clone's object store, without config or hooks, against the backend's configured URL. Config and hooks planted in the clone have no effect; a clone whose `objects/info/alternates` lists another object store is refused. The token travels as an environment header and is redacted from every result.
+Network git runs in a throwaway repository on the clone's object store against the configured URL, so config and hooks planted in the clone have no effect; a clone whose `objects/info/alternates` lists another object store is refused. The token travels as an environment header, redacted from every result.
 
 ## Good to know
 
-- Without these tools a run falls back to `git` and the service's client, allowed in `sandbox` permissions only as trusted commands.
+- Without these tools a run falls back to `git` and the service's client, in `sandbox` only as trusted commands.
 
 Package source in a checkout: `bakers-cli/addons/forge`.

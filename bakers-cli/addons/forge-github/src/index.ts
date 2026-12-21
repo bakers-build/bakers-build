@@ -386,6 +386,22 @@ const factory: ForgeBackendFactory = async (raw, context) => {
         throw new Error(`job ${jobId} is not a job of ${s.repository}`);
       return tail(log, maxBytes);
     },
+    // A rerun is a new attempt of the same run, so `checks` keeps its run id.
+    rerunFailed: async (runId) => {
+      try {
+        await api(`/actions/runs/${runId}/rerun-failed-jobs`, {
+          method: 'POST',
+          text: true,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!/ answered 403: /.test(msg)) throw err;
+        throw new Error(
+          `rerunning needs the GitHub App's Actions: Read and write permission (or a gh login with the repo scope); GitHub said: ${msg}`,
+        );
+      }
+      return runId;
+    },
     issueLabels: unsupported,
     updateIssueLabels: unsupported,
     commentIssue: unsupported,

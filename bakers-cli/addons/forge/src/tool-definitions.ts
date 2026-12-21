@@ -92,6 +92,17 @@ export const FORGE_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
       required: ['job_id'],
     },
   },
+  forge_rerun_failed: {
+    description:
+      "Rerun the failed and cancelled jobs of a CI run on an owned branch's current head on the forge, with the conductor's token. run_id: a run_id from forge_checks; default the newest run on that head. Refuses a run that is not on the head, still queued or in progress, or has no failed or cancelled job. Returns the run_id forge_checks shows for the rerun.",
+    input: {
+      type: 'object',
+      properties: {
+        branch,
+        run_id: { type: 'integer', minimum: 1 },
+      },
+    },
+  },
   forge_issue_update: {
     description:
       "The run ticket's origin issue, with the conductor's credentials. operation list_labels: the origin project's labels, inherited group labels included, as {name, is_project_label}. update_labels: in one update add the label `add` and remove the labels `remove`; every name must be a listed label spelled exactly, none is created; returns the issue's labels. comment: post `body` (Markdown, sent unchanged) once, never retried; returns {id, url}. Refused without an origin, and on a backend without origin issues (GitHub): record the step in Manual review.",
