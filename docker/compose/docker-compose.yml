@@ -124,6 +124,55 @@ services:
       - source: frps
         target: /etc/frp/frps.toml
     networks: [internal]
+  # The private network to machines (Headscale), bakers as its login. Profile-gated: only
+  # stacks that set COMPOSE_PROFILES=...,vpn and layer vpn.yml run it.
+  headscale:
+    image: headscale/headscale:v0.30.0-alpha.1
+    profiles: [vpn]
+    restart: unless-stopped
+    command: ["serve"]
+    depends_on:
+      headscale-policy:
+        condition: service_completed_successfully
+    environment: &headscale-env
+      HEADSCALE_OIDC_CLIENT_SECRET: ${VPN_OIDC_CLIENT_SECRET:-}
+    configs: &headscale-configs
+      - source: headscale
+        target: /etc/headscale/config.yaml
+      - source: headscale-policy
+        target: /etc/headscale/seed-policy.json
+    volumes: &headscale-volumes
+      - headscale:/var/lib/headscale
+    # STUN for the embedded DERP; DERP itself runs over the HTTPS router.
+    ports:
+      - "3478:3478/udp"
+    networks: [internal]
+
+  # One-shot: a fresh database gets the deny-all policy; an existing policy (the policy sync writes
+  # it later) is never replaced. The server image has no shell, its debug twin has.
+  headscale-policy:
+    image: headscale/headscale:v0.30.0-alpha.1-debug
+    profiles: [vpn]
+    restart: "no"
+    environment: *headscale-env
+    configs: *headscale-configs
+    volumes: *headscale-volumes
+    # The marker keeps later runs out of the live database (the bypass refuses a database of another version).
+    entrypoint: ["/busybox/sh", "-c"]
+    command:
+      - |
+        [ -e /var/lib/headscale/.policy-seeded ] && exit 0
+        # Only serve creates the database: run it once on localhost, out of every node's reach.
+        if [ ! -e /var/lib/headscale/db.sqlite ]; then
+          HEADSCALE_LISTEN_ADDR=127.0.0.1:8080 HEADSCALE_OIDC_REQUIRE_PROVIDER_AT_STARTUP=false headscale serve &
+          i=0; until [ -S /var/lib/headscale/headscale.sock ]; do i=$$((i+1)); [ $$i -gt 60 ] && exit 1; sleep 1; done
+          kill $$!; wait
+        fi
+        # An empty answer means no policy; a failing read stops here, so Headscale never starts policy-less.
+        out=$$(headscale policy get --force --bypass-server-and-access-database-directly) || exit 1
+        [ -n "$$out" ] || headscale policy set --force --bypass-server-and-access-database-directly /etc/headscale/seed-policy.json || exit 1
+        touch /var/lib/headscale/.policy-seeded
+    networks: [internal]
 
 configs:
   frps:
@@ -141,6 +190,60 @@ configs:
       addr = "nginx:80"
       path = "/_preview/frps/${PREVIEW_PLUGIN_SECRET:-}"
       ops = ["Login", "NewProxy", "CloseProxy"]
+  headscale:
+    content: |
+      server_url: https://${VPN_DOMAIN:-}
+      listen_addr: 0.0.0.0:8080
+      metrics_listen_addr: 127.0.0.1:9090
+      noise:
+        private_key_path: /var/lib/headscale/noise_private.key
+      prefixes:
+        v4: 100.64.0.0/10
+        v6: fd7a:115c:a1e0::/48
+        allocation: sequential
+      # Relays stay in the stack: the embedded DERP only, no public Tailscale relays.
+      derp:
+        server:
+          enabled: true
+          region_id: 999
+          region_code: bakers
+          region_name: bakers
+          stun_listen_addr: 0.0.0.0:3478
+          private_key_path: /var/lib/headscale/derp_server_private.key
+          add_region_to_map: true
+        urls: []
+        paths: []
+      check_updates: false
+      database:
+        type: sqlite
+        sqlite:
+          path: /var/lib/headscale/db.sqlite
+          write_ahead_log: true
+      # The policy sync writes the policy through the API; the seed service sets the first one.
+      policy:
+        mode: database
+      dns:
+        magic_dns: true
+        base_domain: ${VPN_BASE_DOMAIN:-bakers.internal}
+        override_local_dns: false
+      unix_socket: /var/lib/headscale/headscale.sock
+      unix_socket_permission: "0770"
+      # The secret comes from HEADSCALE_OIDC_CLIENT_SECRET, never from this file. The issuer
+      # keeps its trailing slash: bakers announces it so, and Headscale compares verbatim.
+      oidc:
+        require_provider_at_startup: true
+        issuer: https://${DOMAIN}/
+        client_id: headscale
+        scope: [openid, profile, email]
+        pkce:
+          enabled: true
+          method: S256
+      logtail:
+        enabled: false
+  # Deny by default: no rule, and no person owns a tag; only the runners' OAuth client gives it.
+  headscale-policy:
+    content: |
+      {"tagOwners": {"tag:bb-machine": []}, "acls": []}
 
 volumes:
   db:
@@ -148,6 +251,7 @@ volumes:
   private_files:
   tmp_files:
   oauth_keys:
+  headscale:
 
 networks:
   internal:

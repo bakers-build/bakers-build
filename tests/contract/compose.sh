@@ -225,10 +225,10 @@ case "$1" in
 esac
 """)
 os.chmod(stub, 0o755)
-def run(db_up, tables, has_config, admin="admin@example.test", fail_on=""):
+def run(db_up, tables, has_config, admin="admin@example.test", fail_on="", vpn=""):
     open(log, "w").close()
     env = {"PATH": os.environ["PATH"], "DRUSH": stub, "LOG": log, "OAUTH_KEYS": f"{work}/keys",
-           "DB_UP": db_up, "TABLES": tables, "HAS_CONFIG": has_config, "ADMIN_EMAIL": admin, "DOMAIN": "app.example.test", "FAIL_ON": fail_on}
+           "DB_UP": db_up, "TABLES": tables, "HAS_CONFIG": has_config, "ADMIN_EMAIL": admin, "DOMAIN": "app.example.test", "FAIL_ON": fail_on, "VPN_DOMAIN": vpn}
     r = subprocess.run(["sh", "scripts/deploy/site-deploy.sh"], env=env, capture_output=True, text=True)
     if r.returncode == 0:
         out = r.stdout + r.stderr
@@ -262,15 +262,23 @@ r, calls = run("1", "57", "1")
 assert "pm:uninstall" not in calls, calls
 r, calls = run("1", "3", "0")
 assert r.returncode != 0 and "site:install" not in calls and "-y deploy" not in calls, calls
+# The Headscale login client is written only on a stack that runs the vpn profile.
+for args in (("1", "57", "1"), ("1", "0", "0")):
+    r, calls = run(*args)
+    assert r.returncode == 0 and "bb:vpn-client" not in calls, calls
+    r, calls = run(*args, vpn="vpn.example.test")
+    assert r.returncode == 0 and calls.splitlines()[-1] == "bb:vpn-client", calls
+r, calls = run("1", "57", "1", vpn="vpn.example.test", fail_on="bb:vpn-client")
+assert r.returncode != 0, calls
 PYTEST
 pass "site-deploy.sh installs only an empty database and updates only an installed site"
 
 # Every stack uses the same Traefik overlay; a second ingress overlay is drift. The preview
 # overlay only adds the preview routes on top of it.
 overlays="$(ls docker-compose.*.yml | tr '\n' ' ')"
-[ "$overlays" = "docker-compose.previews.yml docker-compose.traefik.yml " ] \
-  || fail "expected docker-compose.traefik.yml as the only ingress overlay (plus the preview routes), found: $overlays"
-[ "$(grep -oE 'docker-compose\.[a-z]+\.yml' komodo/bakers.toml | grep -v '^docker-compose.previews.yml$' | sort -u)" = "docker-compose.traefik.yml" ] \
+[ "$overlays" = "docker-compose.previews.yml docker-compose.traefik.yml docker-compose.vpn.yml " ] \
+  || fail "expected docker-compose.traefik.yml as the only ingress overlay (plus the preview and vpn routes), found: $overlays"
+[ "$(grep -oE 'docker-compose\.[a-z]+\.yml' komodo/bakers.toml | grep -vE '^docker-compose.(previews|vpn).yml$' | sort -u)" = "docker-compose.traefik.yml" ] \
   || fail "komodo/bakers.toml must name docker-compose.traefik.yml as its only ingress overlay"
 grep -oE '"docker-compose\.traefik\.yml", "docker-compose\.previews\.yml"' komodo/bakers.toml >/dev/null \
   || fail "komodo/bakers.toml layers the preview routes without the Traefik overlay beneath them"
@@ -323,9 +331,9 @@ done
 for stack in bakers-develop bakers-prod; do
   # grep without -q reads to the end: under pipefail, an early exit can SIGPIPE sed and fail.
   sed -n "/^name = \"$stack\"\$/,/^\[\[stack/p" komodo/bakers.toml \
-    | grep -E '^COMPOSE_PROFILES=docs(,previews)?$' >/dev/null || fail "komodo/bakers.toml: $stack does not enable the docs profile"
+    | grep -E '^COMPOSE_PROFILES=docs(,previews(,vpn)?)?$' >/dev/null || fail "komodo/bakers.toml: $stack does not enable the docs profile"
 done
-[ "$(grep -cE '^COMPOSE_PROFILES=docs(,previews)?$' komodo/bakers.toml)" = 2 ] \
+[ "$(grep -cE '^COMPOSE_PROFILES=docs(,previews(,vpn)?)?$' komodo/bakers.toml)" = 2 ] \
   || fail "komodo/bakers.toml: a stack other than develop and prod enables the docs profile"
 pass "komodo/bakers.toml enables the docs host on develop and prod only"
 
@@ -442,6 +450,148 @@ shutil.rmtree(work)
 PYTEST
 pass "previews profile: frps http-only behind the nginx gate, wildcard routes, prod on its own zone"
 
+# Headscale (the private network) under the `vpn` profile: its own Traefik overlay, bakers as
+# its OIDC login, a deny-all policy seeded once, and no trace of it while the profile is off.
+(
+  export VPN_DOMAIN=vpn.example.test VPN_OIDC_CLIENT_SECRET=dummy-oidc-secret
+  export PREVIEW_DOMAIN=preview.example.test PREVIEW_PLUGIN_SECRET=dummy-plugin-secret RENDER_FORMAT=json
+  # The vpn variables set, profile and overlay off: nothing of the vpn renders.
+  render docker-compose.traefik.yml -f docker-compose.previews.yml --profile docs --profile previews > "${TMPDIR:-/tmp}/bakers-novpn.json"
+  # The profile alone, without its overlay: it may add the headscale parts and nothing else.
+  render docker-compose.traefik.yml -f docker-compose.previews.yml --profile docs --profile previews --profile vpn > "${TMPDIR:-/tmp}/bakers-vpnprofile.json"
+  render docker-compose.traefik.yml -f docker-compose.previews.yml -f docker-compose.vpn.yml --profile previews --profile vpn \
+    > "${TMPDIR:-/tmp}/bakers-vpn.json"
+)
+NOVPN_JSON="${TMPDIR:-/tmp}/bakers-novpn.json" VPN_JSON="${TMPDIR:-/tmp}/bakers-vpn.json" \
+  VPNPROFILE_JSON="${TMPDIR:-/tmp}/bakers-vpnprofile.json" python3 <<'PYTEST'
+import json, os, re, shutil, subprocess, tempfile
+plain = open(os.environ["NOVPN_JSON"]).read()
+for needle in ("headscale", "VPN_", "3478"):
+    assert needle not in plain, f"{needle} renders while the vpn profile is off"
+
+def without_vpn(c):
+    for key in ("services", "configs", "volumes"):
+        for name in [n for n in c.get(key, {}) if n.startswith("headscale")]:
+            del c[key][name]
+    return c
+assert without_vpn(json.load(open(os.environ["VPNPROFILE_JSON"]))) == json.loads(plain), "the vpn profile changes more than its own services"
+c = json.load(open(os.environ["VPN_JSON"]))
+
+def check_vpn(c, where, router, resolver):
+    s = c["services"]
+    hs, seed = s["headscale"], s["headscale-policy"]
+    assert hs["image"] == "headscale/headscale:v0.30.0-alpha.1", where
+    assert seed["image"] == "headscale/headscale:v0.30.0-alpha.1-debug", where
+    assert hs["profiles"] == ["vpn"] and seed["profiles"] == ["vpn"], where
+    assert hs["depends_on"]["headscale-policy"]["condition"] == "service_completed_successfully", where
+    assert [(p["protocol"], str(p["published"]), p["target"]) for p in hs["ports"]] == [("udp", "3478", 3478)], f"{where}: {hs['ports']}"
+    assert not seed.get("ports"), where
+    for svc in (hs, seed):
+        assert [v["target"] for v in svc["volumes"]] == ["/var/lib/headscale"], where
+        assert svc["volumes"][0]["source"] == "headscale", where
+        assert svc["environment"]["HEADSCALE_OIDC_CLIENT_SECRET"] == "dummy-oidc-secret", where
+    conf = c["configs"]["headscale"]["content"]
+    for line in ("server_url: https://vpn.example.test", "listen_addr: 0.0.0.0:8080",
+                 "metrics_listen_addr: 127.0.0.1:9090",
+                 "mode: database", "magic_dns: true", "base_domain: bakers.internal",
+                 "stun_listen_addr: 0.0.0.0:3478", "method: S256", "issuer: https://" + where_domain[where] + "/\n",
+                 "client_id: headscale", "require_provider_at_startup: true", "urls: []"):
+        assert line in conf, f"{where}: headscale config misses {line}"
+    assert "dummy-oidc-secret" not in conf and "client_secret" not in conf, f"{where}: the OIDC secret is in the config file"
+    # Keys 0.30 removed make `serve` exit 78.
+    for gone in ("grpc_", "auto_update_enabled", "disable_check_updates", "automatically_add_embedded_derp_region", "only_start_if_oidc"):
+        assert gone not in conf, f"{where}: headscale config keeps {gone}, removed in 0.30"
+    policy = json.loads(c["configs"]["headscale-policy"]["content"])
+    assert policy == {"tagOwners": {"tag:bb-machine": []}, "acls": []}, f"{where}: seed {policy}"
+    cmd = seed["command"][0].replace("$$", "$")
+    # After the first success the seed never opens the live database again (an upgrade migrates it).
+    assert cmd.startswith("[ -e /var/lib/headscale/.policy-seeded ] && exit 0\n"), f"{where}: seed command {cmd}"
+    assert cmd.rstrip().endswith("touch /var/lib/headscale/.policy-seeded"), f"{where}: seed command {cmd}"
+    for part in ("HEADSCALE_LISTEN_ADDR=127.0.0.1:8080 HEADSCALE_OIDC_REQUIRE_PROVIDER_AT_STARTUP=false headscale serve &",
+                 "out=$(headscale policy get --force --bypass-server-and-access-database-directly) || exit 1",
+                 '[ -n "$out" ] || headscale policy set --force --bypass-server-and-access-database-directly /etc/headscale/seed-policy.json || exit 1'):
+        assert part in cmd, f"{where}: seed command misses {part}: {cmd}"
+    # Only deploy writes the login client; no Headscale key reaches any bakers service.
+    e = s["deploy"]["environment"]
+    assert (e["VPN_DOMAIN"], e["VPN_OIDC_CLIENT_SECRET"]) == ("vpn.example.test", "dummy-oidc-secret"), f"{where}: deploy"
+    for name in ("php", "cron"):
+        assert not any(k.startswith("VPN_") for k in s[name].get("environment") or {}), f"{where}: {name} gets VPN env"
+    assert "VPN_API_KEY" not in json.dumps(c), f"{where}: a Headscale API key reaches the stack"
+    labels = hs["labels"]
+    assert labels[f"traefik.http.routers.{router}-vpn.rule"] == "Host(`vpn.example.test`)", where
+    assert labels[f"traefik.http.routers.{router}-vpn.tls.certresolver"] == resolver, where
+    assert labels[f"traefik.http.services.{router}-vpn.loadbalancer.server.port"] == "8080", where
+    previews = s["nginx"]["labels"].get(f"traefik.http.routers.{router}-previews.rule", "")
+    assert int(labels[f"traefik.http.routers.{router}-vpn.priority"]) > len(previews), f"{where}: the vpn host loses to the preview wildcard"
+    # The hosted Traefik reaches it on traefik_proxy; the self-hosted one sits on internal.
+    assert {"internal", *(["traefik_proxy"] if where == "hosted" else [])} == set(hs["networks"]), where
+
+where_domain = {"hosted": "dummy.example.test", "self-hosted": "app.example.test"}
+check_vpn(c, "hosted", "dummy-stack", "letsencrypt")
+
+# DDEV's Headscale (.ddev/docker-compose.headscale.yaml) runs the profile's config and seed.
+with tempfile.TemporaryDirectory() as d:
+    open(f"{d}/web.yaml", "w").write("services:\n  web:\n    image: busybox\n")
+    open(f"{d}/vol.yaml", "w").write("volumes:\n  ddev-global-cache:\n    external: false\n")
+    r = subprocess.run(["docker", "compose", "-p", "ddevcheck", "-f", ".ddev/docker-compose.headscale.yaml", "-f", f"{d}/web.yaml",
+                        "config", "--format", "json"], env=dict(os.environ, DDEV_SITENAME="dummy", DDEV_TLD="example.test", DDEV_APPROOT="/x"),
+                       capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+dd = json.loads(r.stdout)
+ddev_conf = dd["configs"]["headscale"]["content"].replace("https://vpn.dummy.example.test", "https://vpn.example.test")
+assert ddev_conf == c["configs"]["headscale"]["content"], "DDEV's Headscale config differs from the vpn profile's"
+assert dd["configs"]["headscale-policy"]["content"] == c["configs"]["headscale-policy"]["content"], "DDEV's seed policy differs"
+dhs = dd["services"]["headscale"]
+assert dhs["image"] == c["services"]["headscale-policy"]["image"], dhs["image"]
+seed_lines = [l.strip() for l in c["services"]["headscale-policy"]["command"][0].splitlines()[1:-1]]
+ddev_cmd = dhs["command"][0]
+assert all(l in ddev_cmd for l in seed_lines) and ddev_cmd.rstrip().endswith("exec headscale serve"), ddev_cmd
+web_env = dd["services"]["web"]["environment"]
+assert web_env["VPN_DOMAIN"] == "vpn.dummy.example.test" and web_env["VPN_OIDC_CLIENT_SECRET"] == dhs["environment"]["HEADSCALE_OIDC_CLIENT_SECRET"], web_env
+
+toml = open("komodo/bakers.toml").read()
+stacks = {m.group(1): m.group(0) for m in re.finditer(r'name = "([^"]+)".*?(?=\n\[\[stack|\Z)', toml, re.S)}
+for name, stack in stacks.items():
+    if name != "bakers-develop":
+        assert "vpn" not in stack.lower(), f"{name} runs the vpn profile"
+        continue
+    assert re.search(r"^COMPOSE_PROFILES=docs,previews,vpn$", stack, re.M), name
+    assert '"docker-compose.previews.yml", "docker-compose.vpn.yml"]' in stack, name
+    assert re.search(r"^VPN_DOMAIN=vpn\.dev\.bakers\.run$", stack, re.M), name
+    assert "VPN_OIDC_CLIENT_SECRET=[[" in stack, f"{name}: the vpn secret is not a Komodo variable"
+    assert "VPN_API_KEY" not in stack, f"{name}: a Headscale API key reaches bakers"
+    # The one-shot seed exits after its run; Komodo must not count it as a stopped service.
+    assert re.search(r'^ignore_services\s*=\s*\[.*"headscale-policy".*\]$', stack, re.M), f"{name}: Komodo watches the exited policy seed"
+
+# Self-hosted: the same profile and an overlay of its own, shown verbatim in the docs.
+src = "docker/compose"
+work = tempfile.mkdtemp()
+for f in ("docker-compose.yml", "traefik.yml", "vpn.yml", ".env.example"):
+    shutil.copy(f"{src}/{f}", work)
+example = open(f"{work}/.env.example").read()
+for key in ("VPN_DOMAIN", "VPN_BASE_DOMAIN", "VPN_OIDC_CLIENT_SECRET"):
+    assert re.search(rf"^#? ?{key}=", example, re.M), f".env.example does not name {key}"
+assert "VPN_API_KEY" not in example, ".env.example hands bakers a Headscale API key"
+values = dict(BAKERS_VERSION="1.2.3", DOMAIN="app.example.test", ADMIN_EMAIL="admin@example.test",
+    DB_PASSWORD="dummy-pw", DB_ROOT_PASSWORD="dummy-root-pw", HASH_SALT="dummy-salt",
+    MAIL_SMTP_DSN="smtp://smtp.example.test:587", MAIL_FROM_ADDRESS="sender@example.test",
+    VPN_DOMAIN="vpn.example.test", VPN_OIDC_CLIENT_SECRET="dummy-oidc-secret")
+lines = [l for l in example.splitlines() if not re.match(r"^[A-Z_][A-Z0-9_]*=", l) or l.split("=")[0] not in values]
+open(f"{work}/.env", "w").write("\n".join(lines + [f"{k}={v}" for k, v in values.items()]) + "\n")
+env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", work)}
+cmd = ["docker", "compose", "--project-name", "bakers-operator", "-f", "docker-compose.yml", "-f", "traefik.yml"]
+r = subprocess.run(cmd + ["-f", "vpn.yml", "--profile", "vpn", "config", "--format", "json"], cwd=work, env=env, capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+check_vpn(json.loads(r.stdout), "self-hosted", "bakers", "le")
+r = subprocess.run(cmd + ["config", "--format", "json"], cwd=work, env=env, capture_output=True, text=True)
+assert r.returncode == 0, r.stderr
+for needle in ("headscale", "VPN_", "3478"):
+    assert needle not in r.stdout, f"self-hosted: {needle} renders while the vpn profile is off"
+assert open(f"{src}/vpn.yml").read() in open("docs/self-hosting/vpn.md").read(), "docs/self-hosting/vpn.md does not show vpn.yml verbatim"
+shutil.rmtree(work)
+PYTEST
+pass "vpn profile: Headscale behind Traefik with the bakers login, deny-all seed, absent while off"
+
 # The merge gate's e2e overlay: no host port anywhere, the recipe world never runs
 # `drush deploy` (it imports config/sync), and the runner is opt-in by profile.
 out="$(render docker/e2e/compose.yml --profile e2e)"
@@ -505,6 +655,10 @@ if [ -n "$nginx_image" ] && command -v docker >/dev/null \
     [ "$code" = 404 ] || fail "$path answered ${code:-nothing}, want 404"
   done
   pass "the web installer answers 404 in the baked nginx config"
+  # OIDC clients (Headscale) read the discovery document from Drupal, not a static file.
+  code="$(status_of /.well-known/openid-configuration)"
+  [ "$code" = 502 ] || fail "/.well-known/openid-configuration answered ${code:-nothing}, want 502 (handed to PHP)"
+  pass "the OIDC discovery document reaches Drupal"
 else
   echo "SKIP: nginx request check (no docker/image)"
 fi

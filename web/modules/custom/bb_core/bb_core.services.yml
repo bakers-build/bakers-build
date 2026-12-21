@@ -668,3 +668,7 @@ services:
     tags:
       # Above serializer.normalizer.timestamp, which handles the parent class.
       - { name: normalizer, priority: 21 }
+  Drupal\bb_core\OpenIdConnect\OidcNonce:
+    arguments: ['@keyvalue.expirable', '@current_user']
+    tags:
+      - { name: event_subscriber }

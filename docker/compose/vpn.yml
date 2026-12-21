@@ -1,0 +1,18 @@
+# The private network (Headscale) behind Traefik: `docker compose -f docker-compose.yml
+# -f traefik.yml -f vpn.yml --profile vpn up -d`. VPN_DOMAIN carries the Tailscale control and
+# relay traffic; STUN needs UDP 3478 open. bakers gets the login secret from here, only in deploy,
+# which writes the login client; no Headscale key reaches bakers.
+services:
+  deploy:
+    environment:
+      VPN_DOMAIN: ${VPN_DOMAIN:?Set VPN_DOMAIN}
+      VPN_OIDC_CLIENT_SECRET: ${VPN_OIDC_CLIENT_SECRET:?Set VPN_OIDC_CLIENT_SECRET}
+  headscale:
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.bakers-vpn.rule: Host(`${VPN_DOMAIN}`)
+      traefik.http.routers.bakers-vpn.priority: "1000"
+      traefik.http.routers.bakers-vpn.entrypoints: websecure
+      traefik.http.routers.bakers-vpn.service: bakers-vpn
+      traefik.http.routers.bakers-vpn.tls.certresolver: le
+      traefik.http.services.bakers-vpn.loadbalancer.server.port: "8080"
