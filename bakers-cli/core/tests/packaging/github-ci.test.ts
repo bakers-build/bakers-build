@@ -17,11 +17,21 @@ const read = (path: string) =>
 
 // Jobs that run after the merge (push) and before main, not on PRs into next.
 const AFTER_MERGE = ['image_gate', 'tui_musl', 'release_rehearsal'];
+// Run on every PR, whatever `changes` decides.
+const ALWAYS = ['branch_policy', 'mr_title', 'docs_pages'];
+// Only an explicit `false` skips; an empty output runs (and requires) everything.
+const TESTS = "needs.changes.outputs.tests != 'false'";
 
 // WarpBuild tiers; a repository variable set to '["self-hosted","github-runner-1"]' sends a tier back.
 const CHECKS_RUNNER = `\${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}`;
 const AFTER_MERGE_RUNNER = `\${{ fromJSON(vars.RUNNER_AFTER_MERGE || '"warp-ubuntu-latest-x64-4x"') }}`;
 const IMAGE_GATE_RUNNER = `\${{ fromJSON(vars.RUNNER_IMAGE_GATE || '"warp-ubuntu-latest-x64-16x"') }}`;
+
+const PUSH_SKIPS = {
+  branch_policy: 'skipped',
+  mr_title: 'skipped',
+  docs_pages: 'skipped',
+};
 
 describe('GitHub migration checks', () => {
   it('publishes only successful same-repository branch pushes after exclusive handover', () => {
@@ -44,8 +54,10 @@ describe('GitHub migration checks', () => {
         step.uses?.startsWith('actions/download-artifact@') &&
         step.with?.['run-id'],
     );
-    expect(imported.with['run-id']).toBe('${{ github.event.workflow_run.id }}');
-    expect(imported.with.name).toContain('workflow_run.run_attempt');
+    expect(imported.with['run-id']).toBe('${{ env.SOURCE_RUN_ID }}');
+    expect(imported.with.name).toBe(
+      'verified-images-${{ env.SOURCE_RUN_ATTEMPT }}',
+    );
     const releaseCommands = job.steps
       .map((step: { run?: string }) => step.run ?? '')
       .join('\n');
@@ -162,6 +174,7 @@ describe('GitHub migration checks', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' });
     expect(workflow.on.push.branches).toEqual(['next', 'main']);
     const required = [
+      'changes',
       'branch_policy',
       'phpcs',
       'phpmd',
@@ -194,14 +207,20 @@ describe('GitHub migration checks', () => {
       );
     for (const name of required) {
       const job = workflow.jobs[name];
+      expect(job.steps[0].with['persist-credentials']).toBe(false);
+      if (name === 'changes') continue;
       expect(job.permissions).toBeUndefined();
       // After-merge jobs run on push, dispatch and PRs into main; the rest already ran in the PR.
       expect(job.if, name).toBe(
         AFTER_MERGE.includes(name)
-          ? "github.event_name != 'pull_request' || github.base_ref == 'main'"
-          : "github.event_name != 'push'",
+          ? `(github.event_name != 'pull_request' || github.base_ref == 'main') && ${TESTS}`
+          : ALWAYS.includes(name)
+            ? "github.event_name != 'push'"
+            : `github.event_name != 'push' && ${TESTS}`,
       );
-      expect(job.steps[0].with['persist-credentials']).toBe(false);
+      expect(job.needs, name).toBe(
+        ALWAYS.includes(name) ? undefined : 'changes',
+      );
     }
     const source = read('.github/workflows/checks.yml');
     expect(source).not.toMatch(
@@ -212,6 +231,23 @@ describe('GitHub migration checks', () => {
     expect(report_failure).toBeDefined();
     expect(workflow.jobs.required.if).toBe('always()');
     expect(workflow.jobs.required.steps[0].run).toContain('success');
+  });
+
+  it('decides in a first job, with the run token only, whether the test jobs run', () => {
+    const { changes } = parse(read('.github/workflows/checks.yml')).jobs;
+    // Without an `if` it runs on every event, so its failure always reaches `required`.
+    expect(changes.if).toBeUndefined();
+    expect(changes.permissions).toEqual({ contents: 'read', actions: 'read' });
+    expect(changes.outputs.tests).toBe('${{ steps.changes.outputs.tests }}');
+    // HEAD^1 and HEAD^2 must be in the checkout.
+    expect(changes.steps[0].with['fetch-depth']).toBe(2);
+    const step = changes.steps[1];
+    expect(step.id).toBe('changes');
+    expect(step.env).toEqual({ GH_TOKEN: '${{ github.token }}' });
+    // No pipe: it would hide a crashed script.
+    expect(step.run).toBe(
+      'bash scripts/ci/github-changes.sh >> "$GITHUB_OUTPUT"',
+    );
   });
 
   it('requires a real Bubblewrap lifecycle probe outside the unit-test container', () => {
@@ -287,7 +323,7 @@ describe('GitHub migration checks', () => {
     const workflow = parse(read('.github/workflows/checks.yml'));
     const gate = workflow.jobs.image_gate.if;
     expect(gate).toBe(
-      "github.event_name != 'pull_request' || github.base_ref == 'main'",
+      `(github.event_name != 'pull_request' || github.base_ref == 'main') && ${TESTS}`,
     );
     // The push run's tested images are what release.yml deploys (develop from next, app from main).
     expect(
@@ -308,6 +344,9 @@ describe('GitHub migration checks', () => {
     expect(env.AFTER_MERGE_REQUIRED).toBe(`\${{ ${gate} }}`);
     for (const name of AFTER_MERGE) expect(workflow.jobs[name].if).toBe(gate);
     expect(env.CHECKS_REQUIRED).toBe(`\${{ ${workflow.jobs.phpcs.if} }}`);
+    expect(env.ALWAYS_REQUIRED).toBe(
+      `\${{ ${workflow.jobs.branch_policy.if} }}`,
+    );
   });
 
   it.each([
@@ -354,9 +393,140 @@ describe('GitHub migration checks', () => {
         }),
         CHECKS_REQUIRED: checks,
         AFTER_MERGE_REQUIRED: gateRequired,
+        ALWAYS_REQUIRED: checks,
       },
     });
     expect(result.status).toBe(status);
+  });
+
+  // `changes` said tests=false: the test jobs are skipped.
+  it.each([
+    ['PR without test jobs passes', {}, 'true', 0],
+    ['push to main without test jobs passes', PUSH_SKIPS, 'false', 0],
+    ['a failed changes job fails', { changes: 'failure' }, 'true', 1],
+    ['a skipped changes job fails', { changes: 'skipped' }, 'false', 1],
+    ['a skipped docs_pages fails', { docs_pages: 'skipped' }, 'true', 1],
+    ['a skipped mr_title fails', { mr_title: 'skipped' }, 'true', 1],
+    ['a skipped branch_policy fails', { branch_policy: 'skipped' }, 'true', 1],
+    ['a failed test job fails', { phpcs: 'failure' }, 'true', 1],
+  ])('required: %s', (_case, results, always, status) => {
+    const step = parse(read('.github/workflows/checks.yml')).jobs.required
+      .steps[0];
+    const jobs = {
+      changes: 'success',
+      branch_policy: 'success',
+      mr_title: 'success',
+      docs_pages: 'success',
+      phpcs: 'skipped',
+      image_gate: 'skipped',
+      ...results,
+    };
+    const result = spawnSync('sh', ['-c', step.run], {
+      env: {
+        ...process.env,
+        RESULTS: JSON.stringify(
+          Object.fromEntries(
+            Object.entries(jobs).map(([name, result]) => [name, { result }]),
+          ),
+        ),
+        CHECKS_REQUIRED: 'false',
+        AFTER_MERGE_REQUIRED: 'false',
+        ALWAYS_REQUIRED: always,
+      },
+    });
+    expect(result.status).toBe(status);
+  });
+
+  describe('the images a release deploys', () => {
+    const step = () =>
+      parse(read('.github/workflows/release.yml')).jobs.release.steps.find(
+        (s: { name?: string }) => s.name === 'Resolve image source',
+      );
+    // Stub gh answers the jobs of the source run and the lookup of the next run for `candidate`.
+    const resolve = (
+      branch: string,
+      imageGate: string,
+      nextRuns: unknown[],
+    ) => {
+      const dir = mkdtempSync(join(tmpdir(), 'image-source-'));
+      try {
+        writeFileSync(join(dir, 'git'), '#!/bin/sh\necho candidate\n', {
+          mode: 0o755,
+        });
+        writeFileSync(
+          join(dir, 'gh'),
+          `#!/bin/bash
+case "$2" in
+  */runs/50/jobs*) body='${JSON.stringify({
+    jobs: [
+      { name: 'phpcs', conclusion: 'skipped' },
+      { name: 'image_gate', conclusion: imageGate },
+    ],
+  })}' ;;
+  *head_sha=candidate*) body='${JSON.stringify({ workflow_runs: nextRuns })}' ;;
+  */runs/7/artifacts*) body='{"artifacts":[{"name":"verified-images-2","expired":false}]}' ;;
+  *) exit 1 ;;
+esac
+jq -r "$4" <<<"$body"
+`,
+          { mode: 0o755 },
+        );
+        const githubEnv = join(dir, 'github_env');
+        writeFileSync(githubEnv, '');
+        const { status } = spawnSync(
+          'bash',
+          ['-e', '-o', 'pipefail', '-c', step().run],
+          {
+            cwd: new URL('../../../../', import.meta.url).pathname,
+            env: {
+              ...process.env,
+              PATH: `${dir}:${process.env.PATH}`,
+              GITHUB_ENV: githubEnv,
+              GITHUB_REPOSITORY: 'o/r',
+              RELEASE_BRANCH: branch,
+              RELEASE_HEAD: 'head',
+              RUN_ID: '50',
+              RUN_ATTEMPT: '1',
+            },
+          },
+        );
+        return {
+          status,
+          env: readFileSync(githubEnv, 'utf8').trim().split('\n'),
+        };
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+
+    it.each([
+      ['next', 'success'],
+      ['main', 'success'],
+    ])('are those of the %s run that tested them', (branch, gate) => {
+      expect(resolve(branch, gate, [])).toEqual({
+        status: 0,
+        env: ['SOURCE_RUN_ID=50', 'SOURCE_RUN_ATTEMPT=1', 'IMAGE_COMMIT=head'],
+      });
+    });
+
+    it('are those of the next run when the main run skipped its image gate', () => {
+      expect(resolve('main', 'skipped', [{ id: 7 }])).toEqual({
+        status: 0,
+        env: [
+          'SOURCE_RUN_ID=7',
+          'SOURCE_RUN_ATTEMPT=2',
+          'IMAGE_COMMIT=candidate',
+        ],
+      });
+    });
+
+    it.each([
+      ['main skipped its gate and next has no green run', 'main', 'skipped'],
+      ['a next run skipped its gate', 'next', 'skipped'],
+      ['the gate has no result', 'main', ''],
+    ])('fail the release when %s', (_case, branch, gate) => {
+      expect(resolve(branch, gate, []).status).not.toBe(0);
+    });
   });
 
   it('files failures of next pushes and dispatches as a bakers.build ticket', () => {
@@ -550,6 +720,11 @@ describe('GitHub migration checks', () => {
     docs_pages: [
       'node docs/scripts/check-pages.mjs',
       'node --test docs/scripts/manual.test.mjs docs/scripts/marketplace.test.mjs docs/scripts/third-party.test.mjs docs/scripts/config-fields.test.mjs',
+      // The contracts that read docs/ and need no install; a docs-only PR skips the conductor job.
+      'bash tests/contract/commit-convention.sh',
+      'bash tests/contract/merge-request-options.sh',
+      'bash tests/contract/test-users.sh',
+      'python3 tests/contract/skill-references.py',
     ],
     config_sync: [
       'bash tests/config-sync/check-config-sync.sh',

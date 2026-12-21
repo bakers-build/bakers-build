@@ -5,9 +5,24 @@ required-check and history-protection rules.
 
 ## Checks
 
-`.github/workflows/checks.yml` runs on `next`/`main` pushes, pull requests and manual dispatch. All validation
-jobs run without path filtering. The `required` aggregate fails if any prerequisite fails,
-is cancelled or is skipped. It must be configured as a required check with strict
+`.github/workflows/checks.yml` runs on `next`/`main` pushes, pull requests and manual dispatch. Its first job,
+`changes`, runs `scripts/ci/github-changes.sh` and decides whether the test jobs run. They are
+skipped in two cases:
+
+- **Docs only.** A pull request that changes nothing outside `docs/`. `branch_policy`, `mr_title`
+  and `docs_pages` still run; `docs_pages` includes the repository contracts that read `docs/`
+  and need no install.
+- **Release to `main` with a tested tree.** A pull request into `main`, or the push that merges it,
+  whose tree equals the tree of its `next` commit, when that commit has a green `GitHub checks`
+  push run on `next` whose tested images are still stored (30 days). `release.yml` then deploys
+  the images of that `next` run.
+
+In every other case, a failed lookup included, the test jobs run. The lookup uses the run's own
+token and the Actions API. `next` itself is never skipped: its push run builds and tests the images
+that both releases deploy.
+
+The `required` aggregate fails if any prerequisite fails or is cancelled, or is skipped for any
+other reason than these two or the event rules under [Runner selection](#runner-selection). It must be configured as a required check with strict
 up-to-date branch protection before GitHub becomes authoritative. Repository policy must
 also require a merge commit for `main`, preserving the frozen release second parent.
 These rules are active on both GitHub branches.
@@ -85,10 +100,11 @@ PHPUnit, browser/integration tests and config import continue using the images b
 once by `scripts/ci/github-image-gate.sh` in `image_gate`. `image_gate`, `tui_musl` (musl
 compatibility) and `release_rehearsal` (package and release notes) are after-merge jobs. They run:
 
-- on every push to `next` and `main` and on manual dispatch. A push runs only these: the other
+- on every push to `next` and `main` and on manual dispatch, except a push to `main` whose tree
+  already passed on `next` ([Checks](#checks)). A push runs only these: the other
   checks already passed in the PR on the same tree. The push run exports the tested images that
   `release.yml` deploys (`next` to develop, `main` to app);
-- on every PR into `main`. There, the aggregate `required` check fails when one of them fails or
+- on every PR into `main` whose tree has not passed on `next`. There, the aggregate `required` check fails when one of them fails or
   is skipped;
 - not on PRs into `next`. There, `required` passes with them skipped, so their failures show up on
   the push to `next` and block that deployment.
@@ -126,8 +142,9 @@ It accepts successful same-repository branch push checks only, serializes each b
 cancelling an active deployment, and uses the `release` environment. Its immutable plan artifact
 binds the version allocation to the candidate and is reused on retries. npm publication verifies
 existing package integrity and advances channel tags only after the complete package set exists.
-The release imports the successful source run’s image archive and checks its commit, tree, run,
-attempt, checksum and image IDs. Version/revision labels are reproducible and may change the image
+The release imports the image archive of the successful source run, or of the `next` run whose tree
+a `main` push reused, and checks its commit, tree, run, attempt, checksum and image IDs. Without
+such an archive it fails; it never builds images itself. Version/revision labels are reproducible and may change the image
 config; the tested filesystem layers must remain identical. It publishes candidate digests, promotes branch image tags,
 deploys through Komodo, smoke-checks, then publishes npm. Stable releases tag the frozen second
 parent and publish GitHub release notes and versioned/latest images.

@@ -11,6 +11,7 @@ const CONTRACTS: Array<[string, string]> = [
   ['node', 'deploy-report-docs.mjs'],
   ['node', 'runner-wording.mjs'],
   ['bash', 'clean-install-acceptance.sh'],
+  ['bash', 'github-changes.test.sh'],
   ['bash', 'pathshim-resolution.sh'],
   ['bash', 'skill-command-forms.sh'],
   ['bash', 'phpunit-shard.sh'],
