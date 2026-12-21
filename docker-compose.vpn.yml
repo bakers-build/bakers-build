@@ -2,20 +2,13 @@
 # by stacks that run the `vpn` profile (komodo/bakers.toml: develop):
 #   file_paths = [..., "docker-compose.traefik.yml", "docker-compose.vpn.yml"]
 # VPN_DOMAIN carries the Tailscale control and DERP traffic; its priority beats the preview
-# wildcard when VPN_DOMAIN lies inside PREVIEW_DOMAIN. bakers gets the login client secret and
-# its Headscale API key only from here.
-x-vpn-env: &vpn-env
-  VPN_DOMAIN: ${VPN_DOMAIN:?Set VPN_DOMAIN}
-  VPN_OIDC_CLIENT_SECRET: ${VPN_OIDC_CLIENT_SECRET:?Set VPN_OIDC_CLIENT_SECRET}
-  VPN_API_KEY: ${VPN_API_KEY:-}
-
+# wildcard when VPN_DOMAIN lies inside PREVIEW_DOMAIN. bakers gets the login client secret only
+# from here, and only deploy writes the client (drush bb:vpn-client); no Headscale key reaches it.
 services:
   deploy:
-    environment: *vpn-env
-  php:
-    environment: *vpn-env
-  cron:
-    environment: *vpn-env
+    environment:
+      VPN_DOMAIN: ${VPN_DOMAIN:?Set VPN_DOMAIN}
+      VPN_OIDC_CLIENT_SECRET: ${VPN_OIDC_CLIENT_SECRET:?Set VPN_OIDC_CLIENT_SECRET}
 
   headscale:
     labels:

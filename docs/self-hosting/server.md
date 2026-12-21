@@ -144,7 +144,7 @@ services:
   # The private network to machines (Headscale), bakers as its login. Profile-gated: only
   # stacks that set COMPOSE_PROFILES=...,vpn and layer vpn.yml run it.
   headscale:
-    image: headscale/headscale:0.29.8
+    image: headscale/headscale:v0.30.0-alpha.1
     profiles: [vpn]
     restart: unless-stopped
     command: ["serve"]
@@ -165,25 +165,29 @@ services:
       - "3478:3478/udp"
     networks: [internal]
 
-  # One-shot: a fresh database gets the deny-all policy; an existing policy (bakers writes
+  # One-shot: a fresh database gets the deny-all policy; an existing policy (the policy sync writes
   # it later) is never replaced. The server image has no shell, its debug twin has.
   headscale-policy:
-    image: headscale/headscale:0.29.8-debug
+    image: headscale/headscale:v0.30.0-alpha.1-debug
     profiles: [vpn]
     restart: "no"
     environment: *headscale-env
     configs: *headscale-configs
     volumes: *headscale-volumes
-    # Only "not found" seeds; any other error fails here, so Headscale never starts policy-less.
-    # The marker keeps later runs out of the live database (a new image would migrate it).
+    # The marker keeps later runs out of the live database (the bypass refuses a database of another version).
     entrypoint: ["/busybox/sh", "-c"]
     command:
       - |
         [ -e /var/lib/headscale/.policy-seeded ] && exit 0
-        if ! out=$$(headscale policy get --force --bypass-grpc-and-access-database-directly 2>&1); then
-          case "$$out" in *"acl policy not found"*) ;; *) echo "$$out" >&2; exit 1 ;; esac
-          headscale policy set --force --bypass-grpc-and-access-database-directly -f /etc/headscale/seed-policy.json || exit 1
+        # Only serve creates the database: run it once on localhost, out of every node's reach.
+        if [ ! -e /var/lib/headscale/db.sqlite ]; then
+          HEADSCALE_LISTEN_ADDR=127.0.0.1:8080 HEADSCALE_OIDC_REQUIRE_PROVIDER_AT_STARTUP=false headscale serve &
+          i=0; until [ -S /var/lib/headscale/headscale.sock ]; do i=$$((i+1)); [ $$i -gt 60 ] && exit 1; sleep 1; done
+          kill $$!; wait
         fi
+        # An empty answer means no policy; a failing read stops here, so Headscale never starts policy-less.
+        out=$$(headscale policy get --force --bypass-server-and-access-database-directly) || exit 1
+        [ -n "$$out" ] || headscale policy set --force --bypass-server-and-access-database-directly /etc/headscale/seed-policy.json || exit 1
         touch /var/lib/headscale/.policy-seeded
     networks: [internal]
 
@@ -208,8 +212,6 @@ configs:
       server_url: https://${VPN_DOMAIN:-}
       listen_addr: 0.0.0.0:8080
       metrics_listen_addr: 127.0.0.1:9090
-      grpc_listen_addr: 127.0.0.1:50443
-      grpc_allow_insecure: false
       noise:
         private_key_path: /var/lib/headscale/noise_private.key
       prefixes:
@@ -225,17 +227,16 @@ configs:
           region_name: bakers
           stun_listen_addr: 0.0.0.0:3478
           private_key_path: /var/lib/headscale/derp_server_private.key
-          automatically_add_embedded_derp_region: true
+          add_region_to_map: true
         urls: []
         paths: []
-        auto_update_enabled: false
-      disable_check_updates: true
+      check_updates: false
       database:
         type: sqlite
         sqlite:
           path: /var/lib/headscale/db.sqlite
           write_ahead_log: true
-      # bakers writes the policy through the API; the seed service sets the first one.
+      # The policy sync writes the policy through the API; the seed service sets the first one.
       policy:
         mode: database
       dns:
@@ -247,7 +248,7 @@ configs:
       # The secret comes from HEADSCALE_OIDC_CLIENT_SECRET, never from this file. The issuer
       # keeps its trailing slash: bakers announces it so, and Headscale compares verbatim.
       oidc:
-        only_start_if_oidc_is_available: true
+        require_provider_at_startup: true
         issuer: https://${DOMAIN}/
         client_id: headscale
         scope: [openid, profile, email]
@@ -256,7 +257,7 @@ configs:
           method: S256
       logtail:
         enabled: false
-  # Deny by default: no rule, and no person owns a tag; only bakers' API key tags nodes.
+  # Deny by default: no rule, and no person owns a tag; only the runners' OAuth client gives it.
   headscale-policy:
     content: |
       {"tagOwners": {"tag:bb-machine": []}, "acls": []}
@@ -317,8 +318,6 @@ PREVIEW_DNS_PROVIDER=
 VPN_DOMAIN=
 # One more random value (openssl rand -hex 32); the private network's login client secret.
 VPN_OIDC_CLIENT_SECRET=
-# Created after the first start: docker compose exec headscale headscale apikeys create --expiration 365d
-VPN_API_KEY=
 # Optional: the machines' name zone (default bakers.internal).
 # VPN_BASE_DOMAIN=
 ```

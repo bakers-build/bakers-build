@@ -89,8 +89,8 @@ if (getenv('DB_HOST') && file_exists(__DIR__ . '/settings.container.php')) {
 }
 
 // The private network (compose profile `vpn`, or DDEV's Headscale):
-// Headscale signs people in through this site. Its client secret and API key
-// come from the environment only.
+// Headscale signs people in through this site. Its client secret comes from the
+// environment only; no Headscale key reaches this site.
 if (getenv('VPN_DOMAIN')) {
   $vpn_domain = strtolower(getenv('VPN_DOMAIN'));
   if (!filter_var($vpn_domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
@@ -99,6 +99,5 @@ if (getenv('VPN_DOMAIN')) {
   $settings['bb_vpn'] = [
     'domain' => $vpn_domain,
     'oidc_client_secret' => getenv('VPN_OIDC_CLIENT_SECRET') ?: NULL,
-    'api_key' => getenv('VPN_API_KEY') ?: NULL,
   ];
 }

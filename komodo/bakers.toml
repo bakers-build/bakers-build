@@ -46,12 +46,10 @@ PREVIEW_DOMAIN=dev.bakers.run
 PREVIEW_PLUGIN_SECRET=[[BB_DEVELOP_PREVIEW_PLUGIN_SECRET]]
 PREVIEW_APP_URL=https://develop.dev.bakers.build
 # The private network (profile vpn): Headscale on vpn.dev.bakers.run (a host its router takes
-# from the preview wildcard), bakers as its login. The OIDC client secret is any random value;
-# the API key is created on the host after the first start:
-#   docker compose exec headscale headscale apikeys create --expiration 365d
+# from the preview wildcard), bakers as its login. The OIDC client secret is any random value.
+# No Headscale API key belongs here: it goes to the policy sync, the runners' OAuth client to the runners.
 VPN_DOMAIN=vpn.dev.bakers.run
 VPN_OIDC_CLIENT_SECRET=[[BB_DEVELOP_VPN_OIDC_CLIENT_SECRET]]
-VPN_API_KEY=[[BB_DEVELOP_VPN_API_KEY]]
 # Auto-deploy runs scripts/deploy/site-deploy.sh: on an installed site drush deploy (Komodo
 # dumps beforehand); it installs only a reachable database without any table. The explicit
 # first install stays available on the host:

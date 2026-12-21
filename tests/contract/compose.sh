@@ -453,7 +453,7 @@ pass "previews profile: frps http-only behind the nginx gate, wildcard routes, p
 # Headscale (the private network) under the `vpn` profile: its own Traefik overlay, bakers as
 # its OIDC login, a deny-all policy seeded once, and no trace of it while the profile is off.
 (
-  export VPN_DOMAIN=vpn.example.test VPN_OIDC_CLIENT_SECRET=dummy-oidc-secret VPN_API_KEY=dummy-api-key
+  export VPN_DOMAIN=vpn.example.test VPN_OIDC_CLIENT_SECRET=dummy-oidc-secret
   export PREVIEW_DOMAIN=preview.example.test PREVIEW_PLUGIN_SECRET=dummy-plugin-secret RENDER_FORMAT=json
   # The vpn variables set, profile and overlay off: nothing of the vpn renders.
   render docker-compose.traefik.yml -f docker-compose.previews.yml --profile docs --profile previews > "${TMPDIR:-/tmp}/bakers-novpn.json"
@@ -480,8 +480,8 @@ c = json.load(open(os.environ["VPN_JSON"]))
 def check_vpn(c, where, router, resolver):
     s = c["services"]
     hs, seed = s["headscale"], s["headscale-policy"]
-    assert hs["image"] == "headscale/headscale:0.29.8", where
-    assert seed["image"] == "headscale/headscale:0.29.8-debug", where
+    assert hs["image"] == "headscale/headscale:v0.30.0-alpha.1", where
+    assert seed["image"] == "headscale/headscale:v0.30.0-alpha.1-debug", where
     assert hs["profiles"] == ["vpn"] and seed["profiles"] == ["vpn"], where
     assert hs["depends_on"]["headscale-policy"]["condition"] == "service_completed_successfully", where
     assert [(p["protocol"], str(p["published"]), p["target"]) for p in hs["ports"]] == [("udp", "3478", 3478)], f"{where}: {hs['ports']}"
@@ -492,25 +492,31 @@ def check_vpn(c, where, router, resolver):
         assert svc["environment"]["HEADSCALE_OIDC_CLIENT_SECRET"] == "dummy-oidc-secret", where
     conf = c["configs"]["headscale"]["content"]
     for line in ("server_url: https://vpn.example.test", "listen_addr: 0.0.0.0:8080",
-                 "metrics_listen_addr: 127.0.0.1:9090", "grpc_listen_addr: 127.0.0.1:50443",
+                 "metrics_listen_addr: 127.0.0.1:9090",
                  "mode: database", "magic_dns: true", "base_domain: bakers.internal",
                  "stun_listen_addr: 0.0.0.0:3478", "method: S256", "issuer: https://" + where_domain[where] + "/\n",
-                 "client_id: headscale", "only_start_if_oidc_is_available: true", "urls: []"):
+                 "client_id: headscale", "require_provider_at_startup: true", "urls: []"):
         assert line in conf, f"{where}: headscale config misses {line}"
     assert "dummy-oidc-secret" not in conf and "client_secret" not in conf, f"{where}: the OIDC secret is in the config file"
+    # Keys 0.30 removed make `serve` exit 78.
+    for gone in ("grpc_", "auto_update_enabled", "disable_check_updates", "automatically_add_embedded_derp_region", "only_start_if_oidc"):
+        assert gone not in conf, f"{where}: headscale config keeps {gone}, removed in 0.30"
     policy = json.loads(c["configs"]["headscale-policy"]["content"])
     assert policy == {"tagOwners": {"tag:bb-machine": []}, "acls": []}, f"{where}: seed {policy}"
     cmd = seed["command"][0].replace("$$", "$")
     # After the first success the seed never opens the live database again (an upgrade migrates it).
     assert cmd.startswith("[ -e /var/lib/headscale/.policy-seeded ] && exit 0\n"), f"{where}: seed command {cmd}"
     assert cmd.rstrip().endswith("touch /var/lib/headscale/.policy-seeded"), f"{where}: seed command {cmd}"
-    for part in ("if ! out=$(headscale policy get --force --bypass-grpc-and-access-database-directly 2>&1); then",
-                 '*"acl policy not found"*) ;; *) echo "$out" >&2; exit 1 ;; esac',
-                 "policy set --force --bypass-grpc-and-access-database-directly -f /etc/headscale/seed-policy.json || exit 1"):
+    for part in ("HEADSCALE_LISTEN_ADDR=127.0.0.1:8080 HEADSCALE_OIDC_REQUIRE_PROVIDER_AT_STARTUP=false headscale serve &",
+                 "out=$(headscale policy get --force --bypass-server-and-access-database-directly) || exit 1",
+                 '[ -n "$out" ] || headscale policy set --force --bypass-server-and-access-database-directly /etc/headscale/seed-policy.json || exit 1'):
         assert part in cmd, f"{where}: seed command misses {part}: {cmd}"
-    for name in ("deploy", "php", "cron"):
-        e = s[name]["environment"]
-        assert (e["VPN_DOMAIN"], e["VPN_OIDC_CLIENT_SECRET"], e["VPN_API_KEY"]) == ("vpn.example.test", "dummy-oidc-secret", "dummy-api-key"), f"{where}: {name}"
+    # Only deploy writes the login client; no Headscale key reaches any bakers service.
+    e = s["deploy"]["environment"]
+    assert (e["VPN_DOMAIN"], e["VPN_OIDC_CLIENT_SECRET"]) == ("vpn.example.test", "dummy-oidc-secret"), f"{where}: deploy"
+    for name in ("php", "cron"):
+        assert not any(k.startswith("VPN_") for k in s[name].get("environment") or {}), f"{where}: {name} gets VPN env"
+    assert "VPN_API_KEY" not in json.dumps(c), f"{where}: a Headscale API key reaches the stack"
     labels = hs["labels"]
     assert labels[f"traefik.http.routers.{router}-vpn.rule"] == "Host(`vpn.example.test`)", where
     assert labels[f"traefik.http.routers.{router}-vpn.tls.certresolver"] == resolver, where
@@ -552,7 +558,8 @@ for name, stack in stacks.items():
     assert re.search(r"^COMPOSE_PROFILES=docs,previews,vpn$", stack, re.M), name
     assert '"docker-compose.previews.yml", "docker-compose.vpn.yml"]' in stack, name
     assert re.search(r"^VPN_DOMAIN=vpn\.dev\.bakers\.run$", stack, re.M), name
-    assert "VPN_OIDC_CLIENT_SECRET=[[" in stack and "VPN_API_KEY=[[" in stack, f"{name}: a vpn secret is not a Komodo variable"
+    assert "VPN_OIDC_CLIENT_SECRET=[[" in stack, f"{name}: the vpn secret is not a Komodo variable"
+    assert "VPN_API_KEY" not in stack, f"{name}: a Headscale API key reaches bakers"
     # The one-shot seed exits after its run; Komodo must not count it as a stopped service.
     assert re.search(r'^ignore_services\s*=\s*\[.*"headscale-policy".*\]$', stack, re.M), f"{name}: Komodo watches the exited policy seed"
 
@@ -562,12 +569,13 @@ work = tempfile.mkdtemp()
 for f in ("docker-compose.yml", "traefik.yml", "vpn.yml", ".env.example"):
     shutil.copy(f"{src}/{f}", work)
 example = open(f"{work}/.env.example").read()
-for key in ("VPN_DOMAIN", "VPN_BASE_DOMAIN", "VPN_OIDC_CLIENT_SECRET", "VPN_API_KEY"):
+for key in ("VPN_DOMAIN", "VPN_BASE_DOMAIN", "VPN_OIDC_CLIENT_SECRET"):
     assert re.search(rf"^#? ?{key}=", example, re.M), f".env.example does not name {key}"
+assert "VPN_API_KEY" not in example, ".env.example hands bakers a Headscale API key"
 values = dict(BAKERS_VERSION="1.2.3", DOMAIN="app.example.test", ADMIN_EMAIL="admin@example.test",
     DB_PASSWORD="dummy-pw", DB_ROOT_PASSWORD="dummy-root-pw", HASH_SALT="dummy-salt",
     MAIL_SMTP_DSN="smtp://smtp.example.test:587", MAIL_FROM_ADDRESS="sender@example.test",
-    VPN_DOMAIN="vpn.example.test", VPN_OIDC_CLIENT_SECRET="dummy-oidc-secret", VPN_API_KEY="dummy-api-key")
+    VPN_DOMAIN="vpn.example.test", VPN_OIDC_CLIENT_SECRET="dummy-oidc-secret")
 lines = [l for l in example.splitlines() if not re.match(r"^[A-Z_][A-Z0-9_]*=", l) or l.split("=")[0] not in values]
 open(f"{work}/.env", "w").write("\n".join(lines + [f"{k}={v}" for k, v in values.items()]) + "\n")
 env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", work)}

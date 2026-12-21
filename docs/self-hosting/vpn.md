@@ -16,8 +16,8 @@ account.
   bakers.build sign-in; afterwards the device belongs to that person's account (matched by email).
 - A fresh network allows **nothing** between devices. The server writes the rules; nobody can open
   traffic from their own device.
-- Machine tags (`tag:bb-…`) are assigned by the server only. A device that asks for a tag stays
-  untagged.
+- Machines carry the tag `tag:bb-machine`, and only the runners' OAuth client gives it. A person's
+  device that asks for the tag is refused and does not join.
 - Devices find each other by name: a machine with the hostname `bb-build` resolves as `bb-build`.
 - Traffic is relayed, when a direct path fails, through the relay inside Headscale only, never
   through public relays.
@@ -49,19 +49,13 @@ differ from `VPN_DOMAIN`.
 ```yaml
 # The private network (Headscale) behind Traefik: `docker compose -f docker-compose.yml
 # -f traefik.yml -f vpn.yml --profile vpn up -d`. VPN_DOMAIN carries the Tailscale control and
-# relay traffic; STUN needs UDP 3478 open. bakers gets the login secret and its API key from here.
-x-vpn-env: &vpn-env
-  VPN_DOMAIN: ${VPN_DOMAIN:?Set VPN_DOMAIN}
-  VPN_OIDC_CLIENT_SECRET: ${VPN_OIDC_CLIENT_SECRET:?Set VPN_OIDC_CLIENT_SECRET}
-  VPN_API_KEY: ${VPN_API_KEY:-}
-
+# relay traffic; STUN needs UDP 3478 open. bakers gets the login secret from here, only in deploy,
+# which writes the login client; no Headscale key reaches bakers.
 services:
   deploy:
-    environment: *vpn-env
-  php:
-    environment: *vpn-env
-  cron:
-    environment: *vpn-env
+    environment:
+      VPN_DOMAIN: ${VPN_DOMAIN:?Set VPN_DOMAIN}
+      VPN_OIDC_CLIENT_SECRET: ${VPN_OIDC_CLIENT_SECRET:?Set VPN_OIDC_CLIENT_SECRET}
   headscale:
     labels:
       traefik.enable: "true"
@@ -83,11 +77,20 @@ docker compose -f docker-compose.yml -f traefik.yml -f vpn.yml --profile vpn up 
    redirect `https://VPN_DOMAIN/oidc/callback`, access tokens of five minutes. Headscale waits
    for the server's sign-in to answer, so it restarts until the server is up.
 
-4. Create the server's API key and put it in `.env` as `VPN_API_KEY`, then start once more:
+4. Create the runners' OAuth client. It may only create join keys for `tag:bb-machine`; any other
+   tag is refused. The secret is shown once:
 
 ```sh
-docker compose exec headscale headscale apikeys create --expiration 365d
-docker compose -f docker-compose.yml -f traefik.yml -f vpn.yml --profile vpn up -d
+docker compose exec headscale headscale api oauth-clients create auth_keys --tags tag:bb-machine -d runners
+```
+
+   It belongs to the runners only, in their environment, never in the server's `.env`.
+
+5. The policy sync, which writes the rules from who may see which machine, uses an API key. It
+   belongs in the sync's environment only; bakers.build itself never holds a Headscale key:
+
+```sh
+docker compose exec headscale headscale api keys create --expiry 365d
 ```
 
    Renew the key before it expires.
