@@ -242,7 +242,8 @@ export async function warmUp(
     await sbx(['exec', w.sandbox, 'sh', '-c', STOP_SCRIPT]);
     rmSync(src, { recursive: true, force: true });
     const saving = Date.now();
-    // unverified (sbx 0.51): `template save <sandbox> <name>` of a running sandbox.
+    // sbx 0.51 refuses to save a running sandbox (it prompts, and fails without a terminal).
+    await sbx(['stop', w.sandbox]);
     await sbx(['template', 'save', w.sandbox, template]);
     writeWarm(w.cachePath, w.name, { template, created: Date.now() });
     let bytes = 0;

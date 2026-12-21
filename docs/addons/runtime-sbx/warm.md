@@ -9,7 +9,7 @@ with: { warm: { profile: 'recipe-test', maxAgeDays: 7 } }
 
 - **Build:** a clean sandbox (never a ticket's) mounts only its warm directory (a shallow clone of the project), runs the
   `warm.profile` of `provision_up` and nothing else, writes every Docker image into one archive,
-  then `sbx template save` keeps it as `bakers-warm/<project>-<hash>`. The hash covers the project
+  then stops the sandbox and `sbx template save` keeps it as `bakers-warm/<project>-<hash>`. The hash covers the project
   name and its Git root (the main clone, also from a linked worktree), `image`, `kits` and
   `warm.profile`, so projects never share a template, even two with the same name in different
   workspaces.
@@ -32,11 +32,14 @@ A profile that needs more than the project's files and secret placeholders fails
 
 ## Verification
 
-Unverified on sbx 0.51; to be checked on a host with `sbx`, the results replacing this list:
+Checked on a host with sbx 0.51 (2026-12-21):
 
-1. **Template save of a running sandbox:** `sbx create --name w claude <dir> && sbx template save w
-   bakers-warm/probe` succeeds without `sbx stop w` first.
-2. **`--kit` on a saved template:** `sbx create --pull never -t bakers-warm/probe --kit <kit dir>
-   --name w2 claude <dir>`, then `sbx exec w2 ddev --version` shows the kit's tool.
-3. **Docker images in the template:** after `docker pull alpine` in `w` and the save,
-   `sbx exec w2 docker image ls` lists `alpine`; if so, the image archive goes.
+1. **Template save of a running sandbox:** refused. sbx asks to stop the sandbox first and fails
+   without a terminal, so the warm-up runs `sbx stop` before `sbx template save`.
+2. **`--kit` on a saved template:** works. `sbx create --pull never -t bakers-warm/<name> --kit
+   <kit dir> …` starts the sandbox with the kit's tools (`ddev --version` shows the kit's version).
+3. **Docker images in the template:** not kept. An image pulled before the save is missing in a
+   sandbox created from the template, so the image archive stays.
+
+`sbx template ls` lists a template as `docker.io/bakers-warm/<name>`, its tag in a column of its
+own; the runner matches both forms.

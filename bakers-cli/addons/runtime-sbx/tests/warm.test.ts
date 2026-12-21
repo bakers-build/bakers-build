@@ -229,6 +229,7 @@ it('runs only the configured provision_up profile, then saves images and templat
     'exec -w',
     `exec ${sandbox}`,
     `exec ${sandbox}`,
+    `stop ${sandbox}`,
     'template save',
     'rm -f',
   ]);
@@ -257,7 +258,9 @@ it('runs only the configured provision_up profile, then saves images and templat
   expect(calls[6]?.args.at(-1)).toBe(archiveOf(cachePath, name));
   expect(calls[6]?.args.join(' ')).toMatch(/docker save -o "\$1.tmp".*mv/);
   expect(calls[7]?.args.join(' ')).toMatch(/docker stop/);
-  expect(calls[8]?.args).toEqual([
+  // sbx 0.51 refuses to save a running sandbox and prompts for the stop.
+  expect(calls[8]?.args).toEqual(['stop', sandbox]);
+  expect(calls[9]?.args).toEqual([
     'template',
     'save',
     sandbox,
