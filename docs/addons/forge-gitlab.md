@@ -52,7 +52,7 @@ With `fork`, a run works in its origin issue's fork: [setup](/addons/forge-gitla
 
 ## Check it works
 
-Start the runner and let a run call `forge_checks` with `ref` set to the default branch: it lists the newest pipeline's jobs without writing anything. `run_id` is the pipeline, `job_id` the job, and `forge_job_log` reads that job's trace.
+Start the runner and let a run call `forge_checks` with `ref` set to the default branch: it lists the newest pipeline's jobs without writing anything. `run_id` is the pipeline, `forge_rerun_failed` retries it; `job_id` the job, `forge_job_log` reads its trace.
 
 ## Good to know
 
