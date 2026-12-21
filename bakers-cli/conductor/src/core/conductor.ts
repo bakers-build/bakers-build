@@ -557,7 +557,7 @@ export class Conductor {
       placing = true;
       try {
         // Throws while the runtime has no environment for this worktree.
-        runtime.envCommand(worktreePath, 'true', []);
+        await runtime.envCommand(worktreePath, 'true', []);
       } catch {
         continue;
       }

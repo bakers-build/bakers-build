@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -14,31 +14,34 @@ const GIB = 1024 ** 3;
 const DEAD_PID = 2 ** 22 + 1;
 
 let dir: string;
-let listed: Set<string>;
+/** The running sandboxes; true while a host process works in one. */
+let running: Map<string, boolean>;
 let stopped: string[];
 let clock: number;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'bb-slots-'));
-  listed = new Set();
+  running = new Map();
   stopped = [];
   clock = 1000;
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const deps = (pid = process.pid): SlotDeps => ({
-  listed: async () => [...listed],
+const deps = (pid?: number): SlotDeps => ({
+  running: async () => running,
   stop: async (name) => {
     stopped.push(name);
+    running.delete(name);
   },
   pid,
   now: () => clock++,
 });
 
-/** A sandbox that exists and holds a slot, busy with `pid`. */
+/** A sandbox that runs and holds a slot, busy with `pid`. */
 const take = async (name: string, pid = process.pid, limit = 2) => {
-  listed.add(name);
-  return ensureSlot(dir, name, limit, deps(pid));
+  const result = await ensureSlot(dir, name, limit, deps(pid));
+  if (result !== 'full') running.set(name, false);
+  return result;
 };
 
 it('fits as many sandboxes as the host has RAM beyond 8 GiB for, at least one', () => {
@@ -65,22 +68,23 @@ it('stops the least recently used idle sandbox and takes its slot', async () => 
   await releaseSlot(dir, 'b', false, clock++);
   await releaseSlot(dir, 'a', false, clock++);
   // b was released first: least recently used.
-  expect(await take('c')).toEqual({ evicted: 'b' });
+  expect(await take('c')).toEqual({ evicted: ['b'] });
   expect(stopped).toEqual(['b']);
   expect(await take('a')).toBe('kept');
+  expect(await take('b')).toBe('full');
 });
 
 it('counts a sandbox whose busy process died as idle', async () => {
   await take('a');
   await take('b', DEAD_PID);
-  expect(await take('c')).toEqual({ evicted: 'b' });
+  expect(await take('c')).toEqual({ evicted: ['b'] });
 });
 
-it('drops the slot of an idle sandbox sbx no longer lists', async () => {
+it('drops the slot of an idle sandbox that no longer runs', async () => {
   await take('a');
   await take('b');
   await releaseSlot(dir, 'a');
-  listed.delete('a');
+  running.delete('a');
   expect(await take('c')).toBe('added');
   expect(stopped).toEqual([]);
 });
@@ -89,21 +93,90 @@ it('drops a released sandbox for good when asked', async () => {
   await take('a');
   await take('b');
   await releaseSlot(dir, 'a', true);
+  running.delete('a');
   expect(await take('c')).toBe('added');
 });
 
 it('gives the last slot to one of two concurrent claims', async () => {
   await take('a');
-  listed.add('b').add('c');
   const results = await Promise.all([
-    ensureSlot(dir, 'b', 2, deps()),
-    ensureSlot(dir, 'c', 2, deps()),
+    ensureSlot(dir, 'b', 2, deps(process.pid)),
+    ensureSlot(dir, 'c', 2, deps(process.pid)),
   ]);
   expect(results.sort()).toEqual(['added', 'full']);
 });
 
-it('keeps the busy slot of a sandbox still being created, which sbx does not list yet', async () => {
-  await ensureSlot(dir, 'a', 2, deps());
+it('keeps the busy slot of a sandbox still being created, which does not run yet', async () => {
+  await ensureSlot(dir, 'a', 2, deps(process.pid));
   await take('b');
   expect(await take('c')).toBe('full');
+});
+
+it('keeps a sandbox a process still works in after its runner died', async () => {
+  await take('a', DEAD_PID, 1);
+  running.set('a', true);
+  expect(await take('b', process.pid, 1)).toBe('full');
+  expect(stopped).toEqual([]);
+});
+
+it('counts running sandboxes that hold no slot, and stops as many idle ones as needed', async () => {
+  running.set('x', false).set('y', true).set('z', false);
+  expect(await take('a', process.pid, 2)).toEqual({ evicted: ['x', 'z'] });
+  expect(stopped).toEqual(['x', 'z']);
+});
+
+it('stops nothing when stopping every idle sandbox would not make room', async () => {
+  running.set('x', false).set('y', true);
+  expect(await take('a', process.pid, 1)).toBe('full');
+  expect(stopped).toEqual([]);
+});
+
+it('gives a claim without a process a slot others may take once its command had time to start', async () => {
+  await ensureSlot(dir, 'a', 1, deps());
+  expect(await take('b', process.pid, 1)).toBe('full');
+  clock += 60_000;
+  expect(await take('b', process.pid, 1)).toBe('added');
+});
+
+it("leaves a run's mark in place when a command claims the same sandbox", async () => {
+  await take('a', process.pid, 1);
+  expect(await ensureSlot(dir, 'a', 1, deps())).toBe('kept');
+  clock += 60_000;
+  expect(await take('b', process.pid, 1)).toBe('full');
+});
+
+it('never takes the lock of a live claim, however long its stop runs', async () => {
+  await take('a', DEAD_PID, 1);
+  let finish = () => {};
+  const slow = ensureSlot(dir, 'b', 1, {
+    ...deps(process.pid),
+    stop: () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  });
+  await new Promise((r) => setTimeout(r, 50));
+  const past = new Date(Date.now() - 10 * 60_000);
+  utimesSync(join(dir, 'slots.lock'), past, past);
+  let entered = false;
+  const second = ensureSlot(dir, 'c', 1, deps(process.pid)).then((r) => {
+    entered = true;
+    return r;
+  });
+  await new Promise((r) => setTimeout(r, 100));
+  expect(entered).toBe(false);
+  finish();
+  await slow;
+  expect(await second).toBe('full');
+});
+
+it('takes the lock a dead process left', async () => {
+  writeFileSync(join(dir, 'slots.lock'), String(DEAD_PID));
+  expect(await take('a')).toBe('added');
+});
+
+it('holds the slot for a command whose sandbox still names a dead runner', async () => {
+  await take('a', DEAD_PID, 1);
+  await ensureSlot(dir, 'a', 1, deps());
+  expect(await take('b', process.pid, 1)).toBe('full');
 });

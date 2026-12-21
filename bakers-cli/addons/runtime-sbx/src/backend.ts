@@ -314,24 +314,39 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   const limit =
     options.maxSandboxes ??
     defaultMaxSandboxes(totalmem(), options.memory ?? DEFAULT_MEMORY);
-  /** Marks `name` busy in a host-wide slot; false when every slot is busy. */
-  const claim = async (name: string) => {
+  /** Every running bakers sandbox of the host, other runners' included; true while an `sbx exec` works in it. */
+  const running = async () => {
+    const { stdout } = await sbx(['ls', '--json']);
+    const execs = (await deps.exec('ps', ['-Awwo', 'args='])).stdout
+      .split('\n')
+      .map((line) => line.trim().split(/\s+/))
+      .filter(
+        ([file, verb]) => basename(file ?? '') === 'sbx' && verb === 'exec',
+      );
+    return new Map(
+      (JSON.parse(stdout) as Array<{ name: string; status: string }>)
+        .filter((s) => s.name.startsWith('bb-') && s.status !== 'stopped')
+        .map((s) => [s.name, execs.some((args) => args.includes(s.name))]),
+    );
+  };
+  /** Claims a host-wide slot for `name`, busy with this runner for a run; false when every slot is busy. */
+  const claim = async (name: string, pid?: number) => {
     const result = await ensureSlot(deps.cachePath, name, limit, {
-      // sbx 0.51 prints a sandbox's name first in its row (checked on the host).
-      listed: async () => (await sbx(['ls'])).stdout.split(/\s+/),
+      running,
       stop: async (other) => {
         await sbx(['stop', other]);
       },
-      pid: process.pid,
+      pid,
       now: Date.now,
     });
     if (typeof result === 'object')
       deps.logger.info(
         { sandbox: name, stopped: result.evicted },
-        `runtime-sbx: stopped the idle sandbox ${result.evicted} to stay within maxSandboxes (${limit})`,
+        `runtime-sbx: stopped the idle ${result.evicted.join(', ')} to stay within maxSandboxes (${limit})`,
       );
     return result !== 'full';
   };
+  const noRoom = `runtime-sbx: ${limit} of ${limit} sandboxes run on this host (maxSandboxes)`;
   const release = (name: string, drop = false) =>
     releaseSlot(deps.cachePath, name, drop).catch((err: unknown) =>
       deps.logger.warn(
@@ -369,7 +384,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     if (warming || Date.now() - warmFailedAt < WARM_RETRY_MS) return;
     const sandbox = `${prefix}warm-${name}`;
     // No room on the host: skipped like a locked warm-up, tried again with the next cold create.
-    warming = claim(sandbox)
+    warming = claim(sandbox, process.pid)
       .then(async (room) => {
         if (!room) return 'locked';
         try {
@@ -646,13 +661,10 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         synced = undefined; // the claim after the hold syncs again
         throw held(err);
       }
-      const room = await claim(name).catch((err) => {
+      const room = await claim(name, process.pid).catch((err) => {
         throw held(err);
       });
-      if (!room)
-        throw held(
-          `runtime-sbx: ${limit} of ${limit} sandboxes run on this host (maxSandboxes); held`,
-        );
+      if (!room) throw held(`${noRoom}; held`);
       try {
         // Every run: the sandbox may have been removed since the last one.
         const state = await ensureSandbox(name, launch, workload).catch(
@@ -894,12 +906,14 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         rmSync(stateFile(state.name), { force: true });
       }
     },
-    envCommand(worktreePath, command, envNames, key) {
+    async envCommand(worktreePath, command, envNames, key) {
       const state = states().find((s) => s.worktreePath === worktreePath);
       // Never a silent host fallback: the sandbox comes with the first dispatch's wrap.
-      // shortcut: claims no slot (this hook is synchronous); a stopped sandbox restarts outside maxSandboxes until its next run claims one. Upgrade if envCommand turns async.
       if (!state)
         throw new Error(`runtime-sbx: no sandbox for ${worktreePath} yet`);
+      // `sbx exec` starts a stopped sandbox; a probe (no key) runs nothing.
+      if (key !== undefined && !(await claim(state.name)))
+        throw new Error(`${noRoom}, all busy; try again when a run has ended`);
       // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
       const names = [
         ...envNames.filter((name) => !secretNames.includes(name)),

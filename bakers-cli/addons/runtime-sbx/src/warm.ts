@@ -102,10 +102,7 @@ export function warmState(
   return now - record.created > maxAgeDays * DAY_MS ? 'stale' : 'fresh';
 }
 
-/** Whether the process that wrote `lock` still runs; unreadable counts as running. */
-const holderRuns = (lock: string) => {
-  const pid = Number(readFileSync(lock, 'utf8'));
-  if (!Number.isInteger(pid) || pid <= 0) return true;
+export const pidRuns = (pid: number) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -114,7 +111,13 @@ const holderRuns = (lock: string) => {
   }
 };
 
-/** One warm-up per template on the host; false when another holds it. */
+/** Whether the process that wrote `lock` still runs; unreadable counts as running. */
+const holderRuns = (lock: string) => {
+  const pid = Number(readFileSync(lock, 'utf8'));
+  return !Number.isInteger(pid) || pid <= 0 || pidRuns(pid);
+};
+
+/** `<dir>.lock` for this process: a template's warm-up, or the sandbox slots; false when another holds it. */
 export function lockWarm(dir: string): boolean {
   const lock = `${dir}.lock`;
   try {
