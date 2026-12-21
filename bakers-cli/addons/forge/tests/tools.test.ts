@@ -124,6 +124,10 @@ function fakeBackend(options: {
       calls.push(`log:${jobId}:${maxBytes}${fork ? `@${fork.path}` : ''}`);
       return tail(options.log ?? '', maxBytes);
     },
+    rerunFailed: async (runId, fork) => {
+      calls.push(`rerun:${runId}${fork ? `@${fork.path}` : ''}`);
+      return runId;
+    },
     issueLabels: async (issueUrl) => {
       calls.push(`labels:${issueUrl}`);
       if (options.issueFail) throw new Error(options.issueFail);
@@ -209,7 +213,7 @@ const green: ForgeCheck[] = [
 ];
 
 describe('forge tools', () => {
-  it('serves the eight tools through the preset', () => {
+  it('serves the nine tools through the preset', () => {
     expect(Object.keys(presetTools!.tools).sort()).toEqual([
       'forge_checks',
       'forge_fetch',
@@ -218,6 +222,7 @@ describe('forge tools', () => {
       'forge_merge',
       'forge_pr_upsert',
       'forge_push',
+      'forge_rerun_failed',
       'forge_update_branch',
     ]);
   });
@@ -1142,6 +1147,171 @@ describe('forge_job_log', () => {
     const text = (await tools.forge_job_log!(request({ job_id: 9 }))).text;
     expect(text).toContain('[redacted]');
     expect(text).not.toContain(SECRET);
+  });
+});
+
+describe('forge_rerun_failed', () => {
+  /** A job row of CI run `run`, started at `started`. */
+  const job = (
+    name: string,
+    status: ForgeCheck['status'],
+    run: number,
+    conclusion: string | null,
+    started = '2026-01-01T00:00:00Z',
+  ) =>
+    row(name, status, true, {
+      conclusion,
+      run_id: run,
+      job_id: run * 10,
+      run_started_at: started,
+    });
+  const FAILED = [
+    job('conductor', 'failure', 11, 'failure'),
+    job('lint', 'success', 11, 'success'),
+  ];
+  const GREEN_NEWER = job(
+    'docs',
+    'success',
+    12,
+    'success',
+    '2026-01-02T00:00:00Z',
+  );
+
+  /** The ticket branch on the forge at `next`'s commit, which is its head. */
+  function setup(checks: ForgeCheck[], pushed = true) {
+    const f = gitFixture();
+    const head = f.remoteSha('next')!;
+    if (pushed)
+      git(
+        f.root,
+        '--git-dir',
+        f.remote,
+        'update-ref',
+        `refs/heads/${RUN.branchName}`,
+        head,
+      );
+    const { backend, calls } = fakeBackend({ remote: f.remote, checks });
+    const tools = forgeTools({ backend: async () => backend, settings: {} });
+    const rerun = (args: Record<string, unknown> = {}) =>
+      tools.forge_rerun_failed!(request(args, f.clone));
+    const reruns = () => calls.filter((c) => c.startsWith('rerun:'));
+    return { head, calls, rerun, reruns };
+  }
+
+  it("reruns the newest run on the branch's current head and returns its run_id", async () => {
+    const { head, calls, rerun } = setup(FAILED);
+    expect(JSON.parse((await rerun()).text)).toEqual({
+      branch: RUN.branchName,
+      head_sha: head,
+      run_id: 11,
+      rerun: true,
+    });
+    expect(calls).toContain(`checks:${head}:next`);
+    expect(calls.at(-1)).toBe('rerun:11');
+  });
+
+  it('reruns a run_id from forge_checks when the newest run is green, and the default refusal says to pass it', async () => {
+    const { rerun, reruns } = setup([...FAILED, GREEN_NEWER]);
+    await expect(rerun()).rejects.toThrow(
+      /run 12 .*no failed or cancelled job \(docs: success\).*run_id/,
+    );
+    expect(JSON.parse((await rerun({ run_id: 11 })).text).run_id).toBe(11);
+    expect(reruns()).toEqual(['rerun:11']);
+  });
+
+  it('counts a cancelled job as failed', async () => {
+    const { rerun, reruns } = setup([
+      job('pipeline', 'failure', 5, 'canceled'),
+    ]);
+    await rerun();
+    expect(reruns()).toEqual(['rerun:5']);
+  });
+
+  it('refuses, sending no rerun, a branch it does not own', async () => {
+    const { rerun, calls } = setup(FAILED);
+    await expect(rerun({ branch: 'main' })).rejects.toThrow(
+      "only 'feat/bb-7-work' and 'feat/bb-7-work-<suffix>' may be used",
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses a run_id that is not a current run on the head', async () => {
+    const { head, rerun, reruns } = setup(FAILED);
+    await expect(rerun({ run_id: 99 })).rejects.toThrow(
+      `run 99 is not a current run on 'feat/bb-7-work' at ${head}`,
+    );
+    await expect(rerun({ run_id: 1.5 })).rejects.toThrow(/run_id/);
+    expect(reruns()).toEqual([]);
+  });
+
+  it('refuses a run still queued or in progress, naming its status', async () => {
+    const { rerun, reruns } = setup([
+      job('conductor', 'failure', 11, 'failure'),
+      job('build', 'pending', 11, null),
+    ]);
+    await expect(rerun()).rejects.toThrow(
+      /run 11 .*still queued or in progress \(conductor: failure, build: pending\)/,
+    );
+    expect(reruns()).toEqual([]);
+  });
+
+  it('judges a GitLab pipeline by its own row, so a waiting manual job does not block the rerun', async () => {
+    const { rerun, reruns } = setup([
+      { ...job('pipeline', 'failure', 5, 'failed'), job_id: null },
+      job('test', 'failure', 5, 'failed'),
+      job('deploy', 'pending', 5, 'manual'),
+    ]);
+    await rerun();
+    expect(reruns()).toEqual(['rerun:5']);
+  });
+
+  it('refuses a head without a CI run; a commit status alone is none', async () => {
+    const { head, rerun, reruns } = setup([row('ci/legacy', 'failure', true)]);
+    await expect(rerun()).rejects.toThrow(
+      `no CI run on 'feat/bb-7-work' at ${head}`,
+    );
+    expect(reruns()).toEqual([]);
+  });
+
+  it('refuses a branch that is not on the forge', async () => {
+    const { rerun, calls } = setup(FAILED, false);
+    await expect(rerun()).rejects.toThrow(
+      /'feat\/bb-7-work' is not on the forge/,
+    );
+    expect(calls.some((c) => /^(checks|rerun):/.test(c))).toBe(false);
+  });
+
+  it("reruns an issue fork's run in the fork, reading the fork branch's head", async () => {
+    const f = gitFixture();
+    const fork = join(f.root, 'fork.git');
+    git(f.root, 'init', '--bare', '-q', '-b', 'main', fork);
+    git(
+      f.clone,
+      'push',
+      '-q',
+      `file://${fork}`,
+      'origin/next:refs/heads/123-fix-it',
+    );
+    const { backend, calls } = fakeBackend({
+      remote: f.remote,
+      fork: { remote: fork, branch: '123-fix-it' },
+      checks: FAILED,
+    });
+    const tools = forgeTools({ backend: async () => backend, settings: {} });
+    const out = JSON.parse(
+      (
+        await tools.forge_rerun_failed!(
+          request({}, f.clone, {
+            ...RUN,
+            issueUrl: 'https://forge/issue/123',
+            title: 'Fix it',
+          }),
+        )
+      ).text,
+    );
+    expect(out.head_sha).toBe(f.remoteSha('next'));
+    expect(calls).toContain(`checks:${out.head_sha}:next@issue/x-123`);
+    expect(calls.at(-1)).toBe('rerun:11@issue/x-123');
   });
 });
 

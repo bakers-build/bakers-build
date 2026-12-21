@@ -89,6 +89,21 @@ export function siteToolProxy(
       }
     },
     async call(name, args, binding) {
+      const added =
+        name === 'bakers_ticket_update'
+          ? args.links_add
+          : name === 'bakers_ticket_transition'
+            ? args.links
+            : undefined;
+      if (
+        Array.isArray(added) &&
+        added.some((l) =>
+          ENTRY_LINK.test(String((l as { uri?: unknown })?.uri)),
+        )
+      )
+        throw new Error(
+          `${name}: an entry point (…/ticket/<id>/link/<key>) reaches a ticket only through link(<key>, {…}, save: true); call that instead`,
+        );
       const ticket = binding.ticket;
       const project = ticket?.projectId;
       if (!ticket || !project)
@@ -178,6 +193,9 @@ export function siteToolProxy(
     },
   };
 }
+
+/** A ticket's entry point, as the server's `LinkKind::fromUri` classifies it `entry`. */
+const ENTRY_LINK = /\/ticket\/[^/?#]+\/link\/[a-z]/i;
 
 /** Reads and lookups that may name any project or workspace. */
 const READS = [

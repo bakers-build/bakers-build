@@ -84,6 +84,8 @@ export interface ToolBinding {
   ticket?: RunTicket;
   /** Reads the run's ticket from the server at call time; never persisted. */
   currentTicket?: () => Promise<RunTicket>;
+  /** Adds links to the run's own ticket with the conductor's credentials; per call, never persisted. */
+  addTicketLinks?: (links: { uri: string; title: string }[]) => Promise<void>;
 }
 
 export interface ToolRequest extends ToolBinding {

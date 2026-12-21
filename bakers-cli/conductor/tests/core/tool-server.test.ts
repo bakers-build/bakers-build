@@ -1079,3 +1079,88 @@ describe('site tools on the bakers server', () => {
     await client.close();
   });
 });
+
+describe('entry links on the bakers server', () => {
+  const ENTRY = 'https://app.example/bb/ticket/bb-1/link/login?user=lead';
+
+  it('refuses an agent write that adds an entry link and forwards other links and removals', async () => {
+    const site = fakeSite();
+    server = await startToolServer({
+      registry: await registry(),
+      siteTools: site,
+    });
+    const client = await connect(
+      server.url,
+      server.issueRunToken('run-1', runBinding(PROJECT_A)),
+    );
+    for (const [name, args] of [
+      ['bakers_ticket_update', { ticket: 'BB-1', links_add: [{ uri: ENTRY }] }],
+      [
+        'bakers_ticket_transition',
+        {
+          ticket: 'BB-1',
+          links: [{ uri: 'https://x.test/a' }, { uri: ENTRY }],
+        },
+      ],
+    ] as const) {
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toContain('save: true');
+    }
+    expect(site.calls.filter((c) => /update|transition/.test(c.name))).toEqual(
+      [],
+    );
+    for (const args of [
+      { ticket: 'BB-1', links_add: [{ uri: 'https://github.test/pr/1' }] },
+      { ticket: 'BB-1', links_remove: [ENTRY] },
+    ]) {
+      const result = await client.callTool({
+        name: 'bakers_ticket_update',
+        arguments: args,
+      });
+      expect(result.isError).toBeFalsy();
+    }
+    await client.close();
+  });
+
+  it("gives a run tool a per-call hook that adds links to the run's own ticket and signals the write", async () => {
+    const site = fakeSite();
+    const writes: unknown[] = [];
+    const binding = runBinding(PROJECT_A);
+    const tools = await loadTools([
+      {
+        name: 'demo',
+        version: '1.0.0',
+        tools: {
+          contract: 1,
+          tools: { store: { description: 'Stores' } },
+          handlers: async () => ({
+            store: async (req) => {
+              await req.addTicketLinks?.([{ uri: ENTRY, title: 'Log in' }]);
+              return { text: req.addTicketLinks ? 'stored' : 'no hook' };
+            },
+          }),
+        },
+      },
+    ]);
+    server = await startToolServer({
+      registry: tools,
+      siteTools: site,
+      onSiteWrite: (b) => writes.push(b),
+    });
+    const client = await connect(
+      server.url,
+      server.issueRunToken('run-1', binding),
+    );
+    const result = await client.callTool({ name: 'store', arguments: {} });
+    expect(result.content).toEqual([{ type: 'text', text: 'stored' }]);
+    expect(site.calls).toEqual([
+      {
+        name: 'tool_api__bakers_ticket_update',
+        args: { ticket: 't-1', links_add: [{ uri: ENTRY, title: 'Log in' }] },
+      },
+    ]);
+    expect(writes).toEqual([binding]);
+    await client.close();
+  });
+});

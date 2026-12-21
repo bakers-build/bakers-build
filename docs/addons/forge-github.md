@@ -12,7 +12,7 @@ Create a GitHub App in the organization or account that owns the repository and 
 |---|---|
 | Contents | Read and write |
 | Pull requests | Read and write |
-| Actions | Read |
+| Actions | Read and write |
 | Checks | Read |
 | Commit statuses | Read |
 | Metadata | Read |
@@ -57,6 +57,7 @@ Start the runner and let a run call `forge_checks` with `ref: 'main'`: it lists 
 ## Good to know
 
 - `run_id`, `job_id` and `run_started_at` come from the workflow runs of the commit (Actions: Read); a check outside GitHub Actions and a commit status carry `null`. `forge_job_log` reads a job's log the same way.
+- `forge_rerun_failed` reruns a workflow run's failed jobs, which needs Actions: Read and write. An App installed with Actions: Read keeps working for everything else; the rerun is refused with a message naming the missing permission until you raise it.
 - Required checks come from the base branch's rulesets and its branch protection; a required check that has not reported yet counts as `missing`, which blocks the merge.
 - The source branch is deleted after a verified merge, and only when the merge rule asks for it and no open PR targets it.
 

@@ -254,13 +254,14 @@ export function linkTools(
         contract: 1,
         tools: {
           link: {
-            description: `Get the ticket's entry point for people (comments, outtakes, questions and testing instructions) to one of the project's configured links (${keys.join(', ')}): it opens the link for whoever follows it, running its command then, so this call runs nothing and the result is safe to share; without a ticket URL it says no entry point exists. A [secret] link mints its secret only when a person opens the entry point.${listed}${accountList ? `\nTest accounts (test_as):${accountList}` : ''}`,
+            description: `Get the ticket's entry point for people (comments, outtakes, questions and testing instructions) to one of the project's configured links (${keys.join(', ')}): it opens the link for whoever follows it, running its command then, so this call runs nothing and the result is safe to share; without a ticket URL it says no entry point exists. With save: true it also stores the entry point under the ticket's Test links (for a testing instruction's logins and preview); leave save off for your own checks. A [secret] link mints its secret only when a person opens the entry point.${listed}${accountList ? `\nTest accounts (test_as):${accountList}` : ''}`,
             input: {
               type: 'object',
               required: ['key'],
               properties: {
                 key: { type: 'string', enum: keys },
                 args: { type: 'object' },
+                save: { type: 'boolean' },
               },
             },
           },
@@ -280,10 +281,36 @@ export function linkTools(
             const ticketUrl =
               req.ticket?.url ??
               (await req.currentTicket?.().catch(() => undefined))?.url;
+            if (!ticketUrl)
+              return {
+                text: 'Entry point: none — this call knows no ticket URL; do not build one by hand.',
+              };
+            const uri = entryPoint(ticketUrl, key, def, args);
+            if (req.args.save === true) {
+              const account = Object.entries(def.args ?? {}).find(
+                ([, a]) => a.test_account,
+              )?.[0];
+              const label = account && accounts?.[String(args[account])]?.label;
+              const title = label
+                ? `Log in as ${label}`
+                : `${key.charAt(0).toUpperCase()}${key.slice(1)}`;
+              try {
+                if (!req.addTicketLinks)
+                  throw new Error('no ticket write here');
+                await req.addTicketLinks([{ uri, title }]);
+              } catch (err) {
+                req.logger.warn(
+                  {
+                    err: redacted(
+                      err instanceof Error ? err.message : String(err),
+                    ),
+                  },
+                  `link ${key}: storing the entry point failed`,
+                );
+              }
+            }
             return {
-              text: ticketUrl
-                ? `Entry point (for people: comments, outtakes, questions and testing instructions): ${entryPoint(ticketUrl, key, def, args)}`
-                : 'Entry point: none — this call knows no ticket URL; do not build one by hand.',
+              text: `Entry point (for people: comments, outtakes, questions and testing instructions): ${uri}`,
             };
           },
         }),
