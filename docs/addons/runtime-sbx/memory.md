@@ -23,7 +23,9 @@ sandboxes then push the host into swap and OOM kills.
   runner holds a run in it or an `sbx exec` process works in it, so an agent that outlives its
   runner keeps its sandbox. With too few idle, a run is held for five minutes:
   `runtime-sbx: <n> of <n> sandboxes run on this host (maxSandboxes); held`; a command or link fails
-  with the same count, and a warm-up is skipped until the next cold create. The runners of a user
+  with the same count, and a warm-up is skipped until the next cold create. Nothing else starts a
+  stopped sandbox: `bakers runner check` probes and the trim after a run reach only running ones, and
+  `ports_up` refuses a stopped one until its site is started again. The runners of a user
   share the record of last use in `~/.cache/bakers/runtime-sbx/slots.json`.
 - **Rule of thumb:** `max_parallel` ≈ usable RAM / 8 GiB, usable RAM being the host's RAM minus
   what the host itself needs: about 6 tickets on a 60 GiB host with an 8 GiB reserve.

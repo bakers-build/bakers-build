@@ -701,6 +701,7 @@ it('registers the tool server per run through the gateway and keeps the run toke
   // The running gateway keeps a removed server loaded, so it is unloaded first.
   expect(calls.map((c) => c.args)).toEqual([
     ...cleanup(server),
+    ['ls', '--json'],
     trimArgs(name),
   ]);
   expect(warnings).toHaveLength(0);
@@ -711,6 +712,7 @@ it('registers the tool server per run through the gateway and keeps the run toke
   await rt.cleanup({ uuid: 'run-2', id: 2 });
   expect(calls.map((c) => c.args)).toEqual([
     ...cleanup(server.replace('run-1', 'run-2')),
+    ['ls', '--json'],
     trimArgs(name),
   ]);
   expect(warnings).toHaveLength(3);
@@ -754,6 +756,16 @@ it('only warns when the trim fails at run end', async () => {
   expect(JSON.stringify(warnings[0])).toContain(
     `page cache trim failed in ${name}`,
   );
+});
+
+it('trims no stopped sandbox at run end: that would start it outside maxSandboxes', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  stoppedNames.add([...sandboxes][0] as string);
+  calls = [];
+  await rt.cleanup({ uuid: 'run-1', id: 1 });
+  expect(sbx('exec')).toEqual([]);
+  expect(warnings).toEqual([]);
 });
 
 it('trims nothing when trimPageCache is false', async () => {

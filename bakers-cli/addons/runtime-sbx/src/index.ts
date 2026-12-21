@@ -18,6 +18,7 @@ import { cliRootOf } from '@bakers-build/core';
 import {
   nodeProbe,
   noNodeCause,
+  runningIn,
   type SbxDeps,
   type SbxOptions,
   sbxRuntime,
@@ -34,7 +35,7 @@ export interface PreflightDeps {
   kvmAccess(): boolean;
   /** Runs `sbx <args>` and returns its output; throws when it fails. */
   sbx(args: string[]): string;
-  /** Recorded sandboxes whose agent launch runs `node` (its `launchRequires`). */
+  /** Recorded sandboxes whose agent launch runs `node` (its `launchRequires`); only running ones are probed, `wrap` probes the others. */
   sandboxes?: () => string[];
 }
 
@@ -62,9 +63,9 @@ export function preflight(deps: PreflightDeps): SandboxPreflight {
       fix: 'install sbx (Docker Sandboxes)',
     };
   }
-  let listed: string[];
+  let running: string[];
   try {
-    listed = deps.sbx(['ls']).split(/\s+/);
+    running = runningIn(deps.sbx(['ls', '--json']));
   } catch (err) {
     return {
       ok: false,
@@ -73,7 +74,7 @@ export function preflight(deps: PreflightDeps): SandboxPreflight {
     };
   }
   for (const name of deps.sandboxes?.() ?? []) {
-    if (!listed.includes(name)) continue;
+    if (!running.includes(name)) continue;
     try {
       deps.sbx(nodeProbe(name));
     } catch {

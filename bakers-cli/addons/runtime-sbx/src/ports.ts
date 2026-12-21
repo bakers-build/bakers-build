@@ -6,7 +6,7 @@
 // way, so the tunnel can dial it without the router's Host rewrite.
 
 import type { HookListener } from '@bakers-build/conductor/contract';
-import { type SbxDeps, sandboxFor } from './backend.js';
+import { runningIn, type SbxDeps, sandboxFor } from './backend.js';
 
 export type SbxPortDeps = Pick<SbxDeps, 'exec' | 'cachePath'>;
 
@@ -141,6 +141,12 @@ export function sbxPortHooks(deps: SbxPortDeps): HookListener {
       const found = resolve(worktreePath, service);
       if (!found) return undefined;
       const { name, scheme, port } = found;
+      // Publishing would start it outside `maxSandboxes`; the command that starts the site claims a slot.
+      const { stdout } = await deps.exec('sbx', ['ls', '--json']);
+      if (!runningIn(stdout).includes(name))
+        throw new Error(
+          `sandbox ${name} is not running; start its site first (provision_up)`,
+        );
       const host = await published(name, port);
       if (host === undefined)
         throw new Error(`sbx reports no host port for ${name} port ${port}`);

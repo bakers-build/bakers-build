@@ -113,12 +113,13 @@ it('offers that check to `bakers runner check`', () => {
 
 it('fails the check for a listed agent sandbox without node, naming it', () => {
   const probed: string[] = [];
+  const ls = JSON.stringify([{ name: 'bb-1-yf-6', status: 'running' }]);
   const host = {
     platform: 'linux' as NodeJS.Platform,
     kvmAccess: () => true,
     sandboxes: () => ['bb-1-yf-6', 'bb-1-gone'],
     sbx: (args: string[]) => {
-      if (args[0] === 'ls') return 'NAME\nbb-1-yf-6\n';
+      if (args[0] === 'ls') return ls;
       if (args[0] === 'exec') {
         probed.push(args[1] as string);
         throw new Error('exit status 1');
@@ -137,9 +138,28 @@ it('fails the check for a listed agent sandbox without node, naming it', () => {
   expect(
     preflight({
       ...host,
-      sbx: (args) => (args[0] === 'ls' ? 'bb-1-yf-6' : ''),
+      sbx: (args) => (args[0] === 'ls' ? ls : ''),
     }),
   ).toEqual({ ok: true });
+});
+
+it('leaves a stopped sandbox alone: probing it would start it outside maxSandboxes', () => {
+  const calls: string[][] = [];
+  expect(
+    preflight({
+      platform: 'linux',
+      kvmAccess: () => true,
+      sandboxes: () => ['bb-1-yf-6'],
+      sbx: (args) => {
+        calls.push(args);
+        if (args[0] !== 'ls') return '';
+        return args.includes('--json')
+          ? JSON.stringify([{ name: 'bb-1-yf-6', status: 'stopped' }])
+          : 'bb-1-yf-6   claude   stopped';
+      },
+    }),
+  ).toEqual({ ok: true });
+  expect(calls.filter(([verb]) => verb === 'exec')).toEqual([]);
 });
 
 it('contributes the port exposure listeners', () => {

@@ -205,6 +205,17 @@ const shortHash = (text: string) =>
 const within = (path: string, root: string) =>
   path === root || path.startsWith(root + sep);
 
+/** The sandboxes `sbx ls --json` (`stdout`) reports as running; `sbx exec` and `sbx ports --publish` would start any other. */
+export const runningIn = (stdout: string): string[] =>
+  (
+    (JSON.parse(stdout || '[]') ?? []) as Array<{
+      name: string;
+      status: string;
+    }>
+  )
+    .filter((s) => s.status !== 'stopped')
+    .map((s) => s.name);
+
 /** One sbx daemon can serve several conductors: names carry this conductor's scope. */
 export const sandboxPrefix = (cachePath: string) =>
   `bb-${shortHash(resolve(cachePath))}-`;
@@ -324,9 +335,9 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         ([file, verb]) => basename(file ?? '') === 'sbx' && verb === 'exec',
       );
     return new Map(
-      (JSON.parse(stdout) as Array<{ name: string; status: string }>)
-        .filter((s) => s.name.startsWith('bb-') && s.status !== 'stopped')
-        .map((s) => [s.name, execs.some((args) => args.includes(s.name))]),
+      runningIn(stdout)
+        .filter((name) => name.startsWith('bb-'))
+        .map((name) => [name, execs.some((args) => args.includes(name))]),
     );
   };
   /** Claims a host-wide slot for `name`, busy with this runner for a run; false when every slot is busy. */
@@ -885,13 +896,18 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       for (const { name } of states()) {
         const runDir = join(ticketDir(name), 'runs', run.uuid);
         if (options.trimPageCache !== false && existsSync(runDir))
-          await sbx(['exec', name, 'sh', '-c', TRIM_SCRIPT]).catch(
-            (err: unknown) =>
+          await sbx(['ls', '--json'])
+            .then(async ({ stdout }) => {
+              // A stopped sandbox has no page cache, and the trim would start it.
+              if (runningIn(stdout).includes(name))
+                await sbx(['exec', name, 'sh', '-c', TRIM_SCRIPT]);
+            })
+            .catch((err: unknown) =>
               deps.logger.warn(
                 { sandbox: name, err: String(err) },
                 trimFailed(name),
               ),
-          );
+            );
         // It keeps running, so its links stay up until another sandbox needs the room.
         if (existsSync(runDir)) await release(name);
         rmSync(runDir, { recursive: true, force: true });

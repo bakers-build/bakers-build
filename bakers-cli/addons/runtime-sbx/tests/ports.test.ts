@@ -11,6 +11,7 @@ let calls: string[][];
 let published: Map<number, number>;
 /** What `docker inspect` prints inside the sandbox; `undefined` fails the command. */
 let inspect: string | undefined;
+let status: string;
 const worktree = '/work/bb-7';
 const signal = new AbortController().signal;
 
@@ -22,6 +23,8 @@ const exec: SbxDeps['exec'] = async (file, args) => {
     if (inspect === undefined) throw new Error('docker: no containers');
     return { stdout: inspect };
   }
+  if (verb === 'ls')
+    return { stdout: JSON.stringify([{ name: name(), status }]) };
   if (verb !== 'ports') return { stdout: '' };
   const port = Number(spec?.split('/')[0]);
   if (flag === '--publish') {
@@ -60,6 +63,7 @@ beforeEach(() => {
   calls = [];
   published = new Map();
   inspect = undefined;
+  status = 'running';
 });
 
 /** `docker inspect` of DDEV's web container at 172.18.0.4, its :80 bound on `hostIp`:`vmPort` in the VM. */
@@ -108,6 +112,14 @@ it('publishes the sandbox port and returns the host port sbx bound, the scheme k
     '--publish',
     '443/tcp4',
   ]);
+});
+
+it('refuses a stopped sandbox: publishing would start it outside maxSandboxes', async () => {
+  status = 'stopped';
+  await expect(hooks().expose_port?.(web)).rejects.toThrow(
+    `sandbox ${name()} is not running`,
+  );
+  expect(calls.filter((c) => c[1] !== 'ls')).toEqual([]);
 });
 
 it('reuses an existing publication of the same port', async () => {
