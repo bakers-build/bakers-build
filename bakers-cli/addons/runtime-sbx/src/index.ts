@@ -132,6 +132,27 @@ const hostPreflight = (withSandboxes: boolean) =>
     },
   });
 
+/** The main clone holding the config, linked worktrees included (as core's deriveCheckoutRoot); undefined outside Git (the warm-up then stays off). */
+export const projectRootOf = (configPath: string) => {
+  try {
+    return dirname(
+      execFileSync(
+        'git',
+        [
+          '-C',
+          dirname(configPath),
+          'rev-parse',
+          '--path-format=absolute',
+          '--git-common-dir',
+        ],
+        { stdio: 'pipe', encoding: 'utf8' },
+      ).trim(),
+    );
+  } catch {
+    return undefined;
+  }
+};
+
 /** Ticket directories and host-only sandbox records. */
 const cachePath = () =>
   join(
@@ -177,7 +198,7 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],
     preflight: async () => hostPreflight(true),
-    createRuntime: async (_config, { logger }) => {
+    createRuntime: async (config, { logger }) => {
       const checked = hostPreflight(false);
       if (!checked.ok)
         throw new Error(`runtime-sbx: ${checked.cause} — ${checked.fix}`);
@@ -185,6 +206,11 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
         exec,
         logger,
         cachePath: cachePath(),
+        project: config.project,
+        provisionUp: config.hooks?.provision_up,
+        projectRoot: options.warm
+          ? projectRootOf(config.config_path)
+          : undefined,
         cliRoot: cliRootOf(
           packageOf(fileURLToPath(import.meta.url)),
           packageOf(
