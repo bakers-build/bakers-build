@@ -53,19 +53,34 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 const DAY = 86_400_000;
 
 it('names a different template per project', () => {
-  const a = warmName('Bakers Build', undefined, []);
-  const b = warmName('Kontor', undefined, []);
+  const a = warmName('Bakers Build', undefined, [], '/srv/p');
+  const b = warmName('Kontor', undefined, [], '/srv/p');
   expect(a).toMatch(/^bakers-build-[0-9a-f]{8}$/);
   expect(b).toMatch(/^kontor-[0-9a-f]{8}$/);
   expect(templateOf(a)).toBe(`bakers-warm/${a}`);
   // A slug alone could collide: the hash covers the full name.
-  expect(warmName('bakers build', undefined, [])).not.toBe(a);
+  expect(warmName('bakers build', undefined, [], '/srv/p')).not.toBe(a);
 });
 
 it('names another template when image or kits differ', () => {
-  const base = warmName('bakers', undefined, []);
-  expect(warmName('bakers', 'my/image:1', [])).not.toBe(base);
-  expect(warmName('bakers', undefined, ['docker.io/sbx/node'])).not.toBe(base);
+  const base = warmName('bakers', undefined, [], '/srv/p');
+  expect(warmName('bakers', 'my/image:1', [], '/srv/p')).not.toBe(base);
+  expect(
+    warmName('bakers', undefined, ['docker.io/sbx/node'], '/srv/p'),
+  ).not.toBe(base);
+});
+
+it('names a different template for two projects with the same name', () => {
+  // Project names are unique per workspace only; the host's cache and template store are shared.
+  const a = warmName('Website', undefined, [], '/srv/a/website');
+  expect(warmName('Website', undefined, [], '/srv/b/website')).not.toBe(a);
+});
+
+it('names another template when the warm profile differs', () => {
+  const base = warmName('bakers', undefined, [], '/srv/bakers', 'recipe-test');
+  expect(warmName('bakers', undefined, [], '/srv/bakers', 'deps')).not.toBe(
+    base,
+  );
 });
 
 it('tells a fresh, stale and absent template apart', () => {

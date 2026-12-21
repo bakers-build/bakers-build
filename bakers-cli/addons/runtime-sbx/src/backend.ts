@@ -310,7 +310,13 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   /** The project's template name, when `warm` is configured and usable. */
   const warm =
     warmCommand && deps.project && deps.projectRoot
-      ? warmName(deps.project, options.image, options.kits ?? [])
+      ? warmName(
+          deps.project,
+          options.image,
+          options.kits ?? [],
+          deps.projectRoot,
+          options.warm?.profile,
+        )
       : undefined;
   if (options.warm && !warm)
     deps.logger.warn(

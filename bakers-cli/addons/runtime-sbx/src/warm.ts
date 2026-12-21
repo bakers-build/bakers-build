@@ -34,11 +34,17 @@ const DAY_MS = 86_400_000;
 /** A lock this old belongs to a warm-up that died with its process. */
 const LOCK_MS = 3 * 3_600_000;
 
-/** `<slug>-<hash8>`; the hash covers project, image and kits, so neither projects nor variants share one. */
+/**
+ * `<slug>-<hash8>`; the hash covers project name and Git root (names are unique per workspace
+ * only, the host's template store is shared), image, kits and profile, so neither projects nor
+ * variants share one.
+ */
 export function warmName(
   project: string,
   image: string | undefined,
   kits: string[],
+  root: string,
+  profile?: string,
 ): string {
   const slug =
     project
@@ -47,7 +53,7 @@ export function warmName(
       .replace(/^-+|-+$/g, '')
       .slice(0, 40) || 'project';
   const hash = createHash('sha256')
-    .update(JSON.stringify([project, image ?? '', kits]))
+    .update(JSON.stringify([project, image ?? '', kits, root, profile ?? '']))
     .digest('hex')
     .slice(0, 8);
   return `${slug}-${hash}`;

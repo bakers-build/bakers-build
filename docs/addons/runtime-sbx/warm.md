@@ -7,10 +7,11 @@ so their `provision_up` only catches up. Off without it:
 with: { warm: { profile: 'recipe-test', maxAgeDays: 7 } }
 ```
 
-- **Build:** a clean sandbox (never a ticket's) mounts only a shallow clone of the project, runs the
+- **Build:** a clean sandbox (never a ticket's) mounts only its warm directory (a shallow clone of the project), runs the
   `warm.profile` of `provision_up` and nothing else, writes every Docker image into one archive,
   then `sbx template save` keeps it as `bakers-warm/<project>-<hash>`. The hash covers the project
-  name, `image` and `kits`, so projects never share a template.
+  name and its Git root, `image`, `kits` and `warm.profile`, so projects never share a template, even
+  two with the same name in different workspaces.
 - **Use:** a new `claude` ticket sandbox is created with `--pull never -t <template>`, mounts the
   archive's directory read-only and `docker load`s it; `memory`, `cpus`, `kits` and `kitArgs` apply
   as before. Its `provision_up` still runs.

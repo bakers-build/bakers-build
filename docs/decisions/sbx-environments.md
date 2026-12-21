@@ -65,7 +65,8 @@ sandbox run could read or change them.
 A template per stack would still pull and build each project's own images. A template per
 project, built from its own `provision_up` profile, holds them, and stays generic: the addon runs
 the profile, never a stack command. Projects never share one (customers), so its name hashes the
-project name, `image` and `kits`.
+project name with its Git root (a name is unique only per workspace, the host's template store is
+shared), `image`, `kits` and the profile.
 
 Docker's [template docs](https://docs.docker.com/ai/sandboxes/customize/templates/) exclude mounted
 paths from a saved template, the Docker store `/var/lib/docker` included. So the addon saves the

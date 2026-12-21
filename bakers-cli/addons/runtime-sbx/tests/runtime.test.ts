@@ -1269,7 +1269,7 @@ const warmRuntime = (options = {}) =>
     { project: PROJECT, provisionUp: PROVISION, projectRoot: parent },
   );
 const warmNameOf = (o: { image?: string; kits?: string[] } = {}) =>
-  warmName(PROJECT, o.image, o.kits ?? []);
+  warmName(PROJECT, o.image, o.kits ?? [], parent, 'recipe-test');
 /** A template sbx lists and the host recorded, `ageDays` old, with an image archive. */
 const seedTemplate = (
   ageDays = 1,
