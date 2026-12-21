@@ -767,7 +767,7 @@ describe('issue fork (drupal.org)', () => {
     expect((await b.jobLog(9, 100, fork)).text).toBe('log\n');
   });
 
-  it("retries a fork pipeline in the fork project", async () => {
+  it('retries a fork pipeline in the fork project', async () => {
     const { b, calls } = await make({
       [`POST ${FK}/pipelines/5/retry`]: () => ({ id: 5 }),
     });
