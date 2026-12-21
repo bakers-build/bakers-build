@@ -13,11 +13,13 @@ start:
 2. With the OAuth client secret in `BAKERS_VPN_CLIENT_SECRET`
    ([step 4](../self-hosting/vpn.md#set-it-up)), it mints a single-use key for
    `tag:bb-machine` that expires after five minutes.
-3. It runs `tailscale up --login-server <server> --advertise-tags tag:bb-machine
-   --ssh --hostname bb-<machine_id>`.
+3. It runs `tailscale up --reset --login-server <server> --advertise-tags
+   tag:bb-machine --ssh --hostname bb-<machine_id>`. `--reset` drops the
+   machine's earlier local Tailscale settings, which `tailscale up` would
+   otherwise refuse to change.
 
-A machine already joined there joins nothing again; one signed in to another
-control server is reported and left unchanged. Once joined, the next runner
+A machine already joined there joins nothing again. A machine still signed in
+to another control server, even while stopped, is reported and left unchanged. Once joined, the next runner
 start publishes `ssh://bakers@bb-<machine_id>` (`ssh_user` names another local
 user). A manual `connection_url` takes precedence.
 

@@ -4,6 +4,10 @@ import type { RunnerContext } from '../../../conductor/src/plugins/executor.js';
 import { tailscaleHook } from '../src/index.js';
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
+vi.mock('node:os', async (original) => ({
+  ...(await original<typeof import('node:os')>()),
+  userInfo: () => ({ username: 'runner' }),
+}));
 
 const LOGIN = 'https://vpn.example.org';
 const SECRET = 'hskey-client-80e2ff517e73-0123456789abcdef';
@@ -45,8 +49,12 @@ function tailscale(answers: Record<string, string | Error>) {
 
 const status = (state: string, host = 'other', tags: string[] = []) =>
   JSON.stringify({ BackendState: state, Self: { HostName: host, Tags: tags } });
-const prefs = (controlURL: string, operator = 'runner') =>
-  JSON.stringify({ ControlURL: controlURL, OperatorUser: operator });
+const prefs = (controlURL: string, operator = 'runner', loggedOut = true) =>
+  JSON.stringify({
+    ControlURL: controlURL,
+    OperatorUser: operator,
+    LoggedOut: loggedOut,
+  });
 
 /** A healthy machine, not joined yet. */
 const ready = {
@@ -64,7 +72,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
   vi.stubEnv('BAKERS_VPN_CLIENT_SECRET', SECRET);
-  vi.stubEnv('USER', 'runner');
+  vi.stubEnv('USER', undefined);
   vi.spyOn(process, 'getuid').mockReturnValue(1000);
 });
 afterEach(() => {
@@ -162,8 +170,20 @@ describe('VPN join', () => {
     ]);
   });
 
-  it('signed in to another control server: reports it, changes nothing', async () => {
-    tailscale({ ...ready, 'status --json': status('Running') });
+  it.each([
+    'Running',
+    'Stopped',
+    'Starting',
+  ])('signed in to another control server (%s): reports it, changes nothing', async (state) => {
+    tailscale({
+      ...ready,
+      'debug prefs': prefs(
+        'https://controlplane.tailscale.com',
+        'runner',
+        false,
+      ),
+      'status --json': status(state),
+    });
     await hook().runner_started?.(context(LOGIN));
     expect(fetchMock).not.toHaveBeenCalled();
     expect(vi.mocked(execFile).mock.calls.map((c) => c[1]?.[0])).not.toContain(
@@ -187,7 +207,7 @@ describe('VPN prerequisites', () => {
     [
       'operator rights',
       { 'debug prefs': prefs('', 'someone') },
-      'tailscale set --operator=$USER',
+      'tailscale set --operator=runner',
     ],
     [
       'the user bakers',

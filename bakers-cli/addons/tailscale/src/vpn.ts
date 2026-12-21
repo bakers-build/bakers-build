@@ -3,6 +3,7 @@
 // changes nothing on the machine: a missing piece is reported with its fix.
 
 import { execFile } from 'node:child_process';
+import { userInfo } from 'node:os';
 import type {
   RunnerCheckRow,
   RunnerContext,
@@ -129,7 +130,9 @@ async function vpnState(
   const control = String(prefs.ControlURL ?? '').replace(/\/+$/, '');
   const self = (status.Self ?? {}) as { HostName?: unknown };
   const running = status.BackendState === 'Running';
-  if (running && control.toLowerCase() !== login.toLowerCase())
+  // Stopped or Starting keeps the sign-in; only a logged-out machine is free to join.
+  const signedIn = running || prefs.LoggedOut === false;
+  if (signedIn && control.toLowerCase() !== login.toLowerCase())
     return missing(
       `this machine is signed in to ${control}, not ${login}`,
       'run `tailscale logout` to let the runner join',
@@ -142,15 +145,12 @@ async function vpnState(
         : `create it: sudo useradd --create-home ${sshUser}`,
     );
   if (running && self.HostName === host) return { kind: 'joined', host };
-  const user = process.env.USER ?? '';
-  if (
-    !darwin &&
-    process.getuid?.() !== 0 &&
-    (prefs.OperatorUser ?? '') !== user
-  )
+  // Not $USER: a service manager may leave it unset.
+  const user = userInfo().username;
+  if (!darwin && process.getuid?.() !== 0 && prefs.OperatorUser !== user)
     return missing(
-      `tailscaled does not let ${user || 'this user'} run tailscale up`,
-      'allow it: sudo tailscale set --operator=$USER',
+      `tailscaled does not let ${user} run tailscale up`,
+      `allow it: sudo tailscale set --operator=${user}`,
     );
   const secret = process.env[SECRET_ENV];
   if (!secret)

@@ -726,15 +726,6 @@ function identityOf(
   };
 }
 
-/**
- * Load the ENGINE half of a conductor config (BB-201 split model). Reads
- * remote/executor/agent/workspace + project/states/prompt/
- * scheduler/hooks — and deliberately NOT `site` or the auth `plugins`, which now
- * live in a connection file connection config. The conductor command composes
- * the two via `composeConductorConfig`. A legacy `project.config.js` still
- * carrying `site`/`plugins` loads fine — those two keys are simply ignored here
- * (the connection loader reads them, back-compat).
- */
 const TAILSCALE_ADDON = '@bakers-build/addon-tailscale';
 
 /**
@@ -756,6 +747,15 @@ function withImplicitTailscale(
   return [...entries, TAILSCALE_ADDON];
 }
 
+/**
+ * Load the ENGINE half of a conductor config (BB-201 split model). Reads
+ * remote/executor/agent/workspace + project/states/prompt/
+ * scheduler/hooks — and deliberately NOT `site` or the auth `plugins`, which now
+ * live in a connection file connection config. The conductor command composes
+ * the two via `composeConductorConfig`. A legacy `project.config.js` still
+ * carrying `site`/`plugins` loads fine — those two keys are simply ignored here
+ * (the connection loader reads them, back-compat).
+ */
 export async function loadConductorConfig(
   configFile: string,
 ): Promise<ConductorEngineConfig> {
