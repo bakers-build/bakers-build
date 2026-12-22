@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ensureSlot } from '@bakers-build/addon-runtime-vm';
+import { ensureSlot, sandboxPrefix } from '@bakers-build/addon-runtime-vm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type SbxDeps, sandboxPrefix } from '../src/backend.js';
+import type { SbxDeps } from '../src/backend.js';
 import { hostPortIn, sbxPortHooks, vmPortOf } from '../src/ports.js';
 
 let cachePath: string;

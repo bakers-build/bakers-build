@@ -5,8 +5,9 @@
 // The service container's own origin (DDEV web :80) is published the same
 // way, so the tunnel can dial it without the router's Host rewrite.
 
+import { holdRunning, sandboxFor } from '@bakers-build/addon-runtime-vm';
 import type { HookListener } from '@bakers-build/conductor/contract';
-import { holdRunning, type SbxDeps, sandboxFor } from './backend.js';
+import { type SbxDeps, sbxList } from './backend.js';
 
 export type SbxPortDeps = Pick<SbxDeps, 'exec' | 'cachePath'>;
 
@@ -112,7 +113,7 @@ export function sbxPortHooks(deps: SbxPortDeps): HookListener {
   };
   /** Publishing would start a stopped sandbox outside `maxSandboxes`; the command that starts the site claims a slot. */
   const hold = async (name: string) => {
-    if (!(await holdRunning(deps, name)))
+    if (!(await holdRunning(deps.cachePath, sbxList(deps.exec), name)))
       throw new Error(
         `sandbox ${name} is not running; start its site first (provision_up)`,
       );

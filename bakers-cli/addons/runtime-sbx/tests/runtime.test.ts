@@ -12,6 +12,8 @@ import { join } from 'node:path';
 import {
   ensureSlot,
   lockWarm,
+  sandboxFor,
+  sandboxPrefix,
   warmDir,
   warmName,
   writeWarm,
@@ -29,12 +31,7 @@ import {
   transferIsolatedCommit,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import {
-  type SbxDeps,
-  sandboxFor,
-  sandboxPrefix,
-  sbxRuntime,
-} from '../src/backend.js';
+import { type SbxDeps, sbxRuntime } from '../src/backend.js';
 import {
   DDEV_PROXY_SCRIPT,
   DDEV_ROUTER_BIND_SCRIPT,
