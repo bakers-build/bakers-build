@@ -44,7 +44,7 @@ import {
   validateSharedSecurity,
 } from './plugins/agent-args.js';
 import { validateMarketplaces } from './plugins/agent-home.js';
-import { commandRunner } from './plugins/commands.js';
+import { type CommandRunner, commandRunner } from './plugins/commands.js';
 import type { HookListener, HookName } from './plugins/executor.js';
 import { exposePortWith, unexposePortWith } from './plugins/expose.js';
 import { assertProtectedEntryPoints } from './plugins/host-commands.js';
@@ -91,10 +91,7 @@ import type {
 // (`resolveConfigPath` / `resolveBbConfigPath` / `findBbDir`). Re-export the
 // engine resolver here so existing conductor callers/tests keep importing it
 // from `../config.js`.
-export {
-  findBbDir,
-  resolveConfigPath,
-} from '@bakers-build/core';
+export { resolveConfigPath } from '@bakers-build/core';
 
 /**
  * Default agent prompt - the project instruction contract. One run works EXACTLY one state;
@@ -780,18 +777,19 @@ export async function loadConductorConfig(
   });
 }
 
-async function loadEngineConfig(
-  configFile: string,
-): Promise<ConductorEngineConfig> {
-  const configPath = resolve(configFile);
-  const bakers = readBbProjectSelection(configPath);
+type SlotKeyOptions = ReturnType<typeof slotKeysOf>;
+
+/** The default export of the project config file, checked against its schema. */
+async function readProjectConfig(
+  configPath: string,
+  project: string,
+  envRead: Set<string>,
+): Promise<RawConfig> {
   const module = (await import(pathToFileURL(configPath).href)) as {
     default?: unknown;
   };
-  // Names read through env() in the machine or this config, for addon_env.
-  const envRead = new Set<string>();
   const raw = await configExport(module.default, {
-    project: bakers.project,
+    project,
     read: envRead,
   });
   if (!isRecord(raw)) {
@@ -800,27 +798,18 @@ async function loadEngineConfig(
   assertSchemaVersion(configPath, raw);
   // The same schema config check applies.
   assertValidConfig('project', raw, configPath);
-  const config = raw as RawConfig;
+  return raw as RawConfig;
+}
 
-  const project = bakers.project;
-  // An empty (or absent) states list serves every claimable state (BB-207).
-  const states = config.states ?? [];
-  const restartOnChange = config.restart_on_change ?? true;
-  // The schema checks the shape; the Git URL rule is the marketplace loader's.
-  const marketplaces = (() => {
-    try {
-      return validateMarketplaces(config.marketplaces);
-    } catch (error) {
-      throw new Error(`${configPath}: ${(error as Error).message}`);
-    }
-  })();
-  const machineCtx = await readMachineContext(undefined, {
-    project,
-    read: envRead,
-  });
-  const tunnel = machineCtx.tunnel === true;
-  const variant = stemForConfigFile(basename(configPath)) ?? 'conductor';
-
+/** Load the machine's and the project's `addons[]` with their slot keys. */
+async function discoverConfiguredAddons(
+  config: RawConfig,
+  configPath: string,
+  machineCtx: Partial<MachineContext>,
+  machineBases: string[],
+  slotKeyOptions: SlotKeyOptions,
+  agentGlobals: Record<string, unknown>,
+) {
   // BB-215: discover the conductor `addons: []` surface (last-wins singletons,
   // agent candidate list). A pre-existing per-slot descriptor still loads and
   // WINS over a discovered contributor of the same kind (back-compat additive).
@@ -832,9 +821,6 @@ async function loadEngineConfig(
   // The machine and this project config each carry one `addons[]`, read the
   // same way: each addon declares the scopes it may be listed in, and the
   // machine entry wins (`scopeAddons`). Agents come from this list too.
-  // readMachineContext checked the machine file against machine.schema.json.
-  const policy = machineCtx.agents;
-  const machineAddons = machineCtx.addons ?? [];
   const addonEntries = Array.isArray(config.addons)
     ? (config.addons as AddonEntry[])
     : [];
@@ -843,32 +829,12 @@ async function loadEngineConfig(
     pathToFileURL(`${process.cwd()}/`).href,
     import.meta.url,
   ];
-  const machineBases = [
-    pathToFileURL(machineContextPath()).href,
-    pathToFileURL(`${process.cwd()}/`).href,
-    import.meta.url,
-  ];
-  const sharedSecurity: {
-    project: SharedSecurity | undefined;
-    machine: SharedSecurity | undefined;
-  } = {
-    project: sharedSecurityOf(config, 'project', configPath),
-    machine: sharedSecurityOf(machineCtx, 'machine', machineContextPath()),
-  };
-  warnProjectLoosening(configPath, sharedSecurity.project);
-  warnPermissionsDeprecated(configPath, config.permissions);
-  warnPermissionsDeprecated(machineContextPath(), machineCtx.permissions);
-  const slotKeyOptions = slotKeysOf(machineCtx, config, {
-    machine: machineContextPath(),
-    project: configPath,
-  });
-  const agentGlobals = { [SHARED_SECURITY_KEY]: sharedSecurity };
   const { addons: effectiveAddons } = await scopeAddons([
     {
       scope: 'machine',
       path: machineContextPath(),
       entries: withImplicitTailscale(
-        machineAddons as AddonEntry[],
+        (machineCtx.addons ?? []) as AddonEntry[],
         machineBases,
       ),
       bases: machineBases,
@@ -904,6 +870,18 @@ async function loadEngineConfig(
     await discoverScoped(slotted, 'conductor', { agentGlobals }),
   );
   const wired = resolveConductorSlots(discovered);
+  return { effectiveAddons, discovered, wired };
+}
+
+/** The runtime catalog, the hooks its entries bring and the project's locked paths. */
+async function loadRuntimes(
+  config: RawConfig,
+  configPath: string,
+  machineCtx: Partial<MachineContext>,
+  preset: RuntimePlugin | undefined,
+  machineBases: string[],
+  slotKeyOptions: SlotKeyOptions,
+) {
   // The schema has checked the shape; the lists are the project's alone.
   const projectRuntime = config.runtime as
     | (Record<string, unknown> & {
@@ -913,7 +891,7 @@ async function loadEngineConfig(
     | undefined;
   const catalogHooks: unknown[] = [];
   const runtimes = await loadRuntimeCatalog(
-    wired.runtime,
+    preset,
     machineCtx.runtime,
     projectRuntime,
     machineBases,
@@ -923,7 +901,6 @@ async function loadEngineConfig(
   ).catch((error: Error) => {
     throw new Error(`${configPath}: ${error.message}`);
   });
-  const defaultRuntime = runtimes.entries[runtimes.default] as RuntimePlugin;
   const locked = lockedByRuntime(projectRuntime, runtimes.entries, configPath);
   if (machineCtx.runtime?.placement !== undefined)
     console.warn(
@@ -947,17 +924,16 @@ async function loadEngineConfig(
       throw new Error(`${configPath}: ${(error as Error).message}`);
     }
   }
-  const hookListeners = validateHookListeners([
-    ...discovered.hooks,
-    ...catalogHooks,
-  ]);
-  // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
-  // Tools load first so inbox bindings can be checked against them.
+  return { runtimes, projectRuntime, catalogHooks, locked };
+}
+
+/** The runner for commands in a run's worktree and the per-run runtime state it reads. */
+function runtimeCommands(entries: Record<string, RuntimePlugin>) {
   const runtimeIsolation = new Map<string, RuntimeTraits>();
   // A run dispatched before a restart is not in the map: its run clone tells.
   const runtimeAt = (worktreePath: string) =>
     runtimeIsolation.get(worktreePath) ??
-    recordedTraits(loadRunClone(worktreePath), runtimes.entries);
+    recordedTraits(loadRunClone(worktreePath), entries);
   const runtimeEnvCommand: NonNullable<
     ConductorFileConfig['runtime_env_command']
   > = new Map();
@@ -971,6 +947,19 @@ async function loadEngineConfig(
         : runtimeEnvProbe.find?.(worktreePath),
     runtime: runtimeAt,
   });
+  return { runtimeIsolation, runtimeEnvCommand, runtimeEnvProbe, commands };
+}
+
+/** The tools and inbox messages of the addons, provision hooks and links. */
+async function loadToolsAndInbox(
+  config: RawConfig,
+  project: string,
+  discovered: ConductorContributions,
+  hookListeners: HookListener[],
+  commands: CommandRunner,
+  agentCatalog: () => AgentCatalog,
+  envRead: ReadonlySet<string>,
+) {
   const exposeHooks = {
     exposePort: exposePortWith(hookListeners, undefined, (worktreePath) =>
       commands.wraps('ports', worktreePath),
@@ -1007,17 +996,14 @@ async function loadEngineConfig(
     ),
     ...linkTools(config.hooks?.links ?? {}, config.test_accounts),
   ];
-  let agentCatalog: AgentCatalog | undefined;
+  // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
+  // Tools load first so inbox bindings can be checked against them.
   const tools =
     toolSets.length > 0
       ? await loadTools(
           toolSets,
           {
-            agentCatalog: () => {
-              if (!agentCatalog)
-                throw new Error('agent catalog is not resolved yet');
-              return agentCatalog;
-            },
+            agentCatalog,
             // Read at call time: a bad env file fails the call, not every config load.
             addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
           },
@@ -1058,7 +1044,20 @@ async function loadEngineConfig(
       : discovered.addonInbox,
     new Set(tools?.list().map((t) => t.name)),
   );
+  return { tools, addonEnvNames, inboxAddons };
+}
 
+/** The server, executor and worktree plugins, and where each came from. */
+async function resolvePluginSlots(
+  config: RawConfig,
+  configPath: string,
+  machineCtx: Partial<MachineContext>,
+  wired: {
+    remote?: RemotePlugin;
+    executor?: ExecutorPlugin;
+    workspace?: WorkspacePlugin;
+  },
+) {
   // No server here is fine: composeConductorConfig takes the connection's or the default.
   const remote =
     config.server !== undefined
@@ -1115,8 +1114,19 @@ async function loadEngineConfig(
       'project config resolves no worktree — name a worktree addon in addons[] or set the worktree slot',
     );
   }
+  return { remote, slotSources, slotPackages, executor, workspace };
+}
+
+/** The addons' agents overlaid with the machine's `agents.catalog`, each with an alias. */
+async function loadAgentCandidates(
+  machineCtx: Partial<MachineContext>,
+  discovered: AgentCandidate[],
+  machineBases: string[],
+  slotKeyOptions: SlotKeyOptions,
+  agentGlobals: Record<string, unknown>,
+): Promise<AgentCandidate[]> {
   const installedHarnesses = new Set(
-    machineAddons.flatMap((entry) => {
+    (machineCtx.addons ?? []).flatMap((entry) => {
       if (typeof entry === 'string') return [entry];
       if (!isRecord(entry)) return [];
       const packageName = entry.use;
@@ -1132,8 +1142,8 @@ async function loadEngineConfig(
         candidate.alias === undefined || last.get(candidate.alias) === index,
     );
   };
-  let candidates = dedupeCandidates(wired.agents);
-  const catalog = policy?.catalog;
+  let candidates = dedupeCandidates(discovered);
+  const catalog = machineCtx.agents?.catalog;
   if (catalog !== undefined && !Array.isArray(catalog))
     throw new Error('agents.catalog must be an array');
   for (const [index, entry] of (catalog ?? []).entries()) {
@@ -1204,7 +1214,15 @@ async function loadEngineConfig(
     throw new Error(
       'machine.config.js addons[] must resolve a non-empty catalog of aliased agents',
     );
-  const declaredAliases = candidates.map(
+  return candidates;
+}
+
+/** The agents the machine's `agents` lists leave enabled, with their routes. */
+function agentCatalogOf(
+  policy: MachineContext['agents'],
+  declared: AgentCandidate[],
+): AgentCatalog {
+  const declaredAliases = declared.map(
     (candidate) => candidate.alias as string,
   );
   const readAliasList = (key: 'enabled' | 'disabled'): string[] => {
@@ -1225,7 +1243,7 @@ async function loadEngineConfig(
   const disabled = readAliasList('disabled');
   const allowed = policy?.enabled === undefined ? null : new Set(enabled);
   const denied = new Set(disabled);
-  candidates = candidates.filter(
+  const candidates = declared.filter(
     (candidate) =>
       (!allowed || allowed.has(candidate.alias as string)) &&
       !denied.has(candidate.alias as string),
@@ -1263,13 +1281,113 @@ async function loadEngineConfig(
       `agents.routes.default names unavailable alias '${defaultAgent}'`,
     );
   if (!routes.default) routes.default = { '*': defaultAgent };
-  agentCatalog = {
+  return {
     agents: candidates,
     enabled_agents: enabledAgents,
     disabled_agents: disabled,
     default_agent: defaultAgent,
     routes,
   };
+}
+
+async function loadEngineConfig(
+  configFile: string,
+): Promise<ConductorEngineConfig> {
+  const configPath = resolve(configFile);
+  const bakers = readBbProjectSelection(configPath);
+  // Names read through env() in the machine or this config, for addon_env.
+  const envRead = new Set<string>();
+  const config = await readProjectConfig(configPath, bakers.project, envRead);
+
+  const project = bakers.project;
+  // An empty (or absent) states list serves every claimable state (BB-207).
+  const states = config.states ?? [];
+  const restartOnChange = config.restart_on_change ?? true;
+  // The schema checks the shape; the Git URL rule is the marketplace loader's.
+  const marketplaces = (() => {
+    try {
+      return validateMarketplaces(config.marketplaces);
+    } catch (error) {
+      throw new Error(`${configPath}: ${(error as Error).message}`);
+    }
+  })();
+  const machineCtx = await readMachineContext(undefined, {
+    project,
+    read: envRead,
+  });
+  const tunnel = machineCtx.tunnel === true;
+  const variant = stemForConfigFile(basename(configPath)) ?? 'conductor';
+
+  // readMachineContext checked the machine file against machine.schema.json.
+  const policy = machineCtx.agents;
+  const machineBases = [
+    pathToFileURL(machineContextPath()).href,
+    pathToFileURL(`${process.cwd()}/`).href,
+    import.meta.url,
+  ];
+  const sharedSecurity: {
+    project: SharedSecurity | undefined;
+    machine: SharedSecurity | undefined;
+  } = {
+    project: sharedSecurityOf(config, 'project', configPath),
+    machine: sharedSecurityOf(machineCtx, 'machine', machineContextPath()),
+  };
+  warnProjectLoosening(configPath, sharedSecurity.project);
+  warnPermissionsDeprecated(configPath, config.permissions);
+  warnPermissionsDeprecated(machineContextPath(), machineCtx.permissions);
+  const slotKeyOptions = slotKeysOf(machineCtx, config, {
+    machine: machineContextPath(),
+    project: configPath,
+  });
+  const agentGlobals = { [SHARED_SECURITY_KEY]: sharedSecurity };
+  const { effectiveAddons, discovered, wired } = await discoverConfiguredAddons(
+    config,
+    configPath,
+    machineCtx,
+    machineBases,
+    slotKeyOptions,
+    agentGlobals,
+  );
+  const { runtimes, projectRuntime, catalogHooks, locked } = await loadRuntimes(
+    config,
+    configPath,
+    machineCtx,
+    wired.runtime,
+    machineBases,
+    slotKeyOptions,
+  );
+  const defaultRuntime = runtimes.entries[runtimes.default] as RuntimePlugin;
+  const hookListeners = validateHookListeners([
+    ...discovered.hooks,
+    ...catalogHooks,
+  ]);
+  const { runtimeIsolation, runtimeEnvCommand, runtimeEnvProbe, commands } =
+    runtimeCommands(runtimes.entries);
+  let agentCatalog: AgentCatalog | undefined;
+  const { tools, addonEnvNames, inboxAddons } = await loadToolsAndInbox(
+    config,
+    project,
+    discovered,
+    hookListeners,
+    commands,
+    () => {
+      if (!agentCatalog) throw new Error('agent catalog is not resolved yet');
+      return agentCatalog;
+    },
+    envRead,
+  );
+  const { remote, slotSources, slotPackages, executor, workspace } =
+    await resolvePluginSlots(config, configPath, machineCtx, wired);
+  agentCatalog = agentCatalogOf(
+    policy,
+    await loadAgentCandidates(
+      machineCtx,
+      wired.agents,
+      machineBases,
+      slotKeyOptions,
+      agentGlobals,
+    ),
+  );
   if (typeof config.select_agent === 'function')
     console.warn(
       "select_agent in the project config is deprecated; the machine config's select replaces it.",
@@ -1285,19 +1403,18 @@ async function loadEngineConfig(
       ? { slot_options_rejected: slotReport.rejected }
       : {}),
     executor,
-    agents: candidates,
-    enabled_agents: enabledAgents,
-    disabled_agents: disabled,
-    default_agent: defaultAgent,
-    routes,
+    ...agentCatalog,
     catalogs: {
       agent: {
         slot: 'agent',
         entries: Object.fromEntries(
-          candidates.map((candidate) => [candidate.alias as string, candidate]),
+          agentCatalog.agents.map((candidate) => [
+            candidate.alias as string,
+            candidate,
+          ]),
         ),
-        default: defaultAgent,
-        routes,
+        default: agentCatalog.default_agent,
+        routes: agentCatalog.routes,
         ...(policy?.select ? { select: policy.select } : {}),
       },
       runtime: runtimes,
@@ -1422,7 +1539,7 @@ export function configStems(bakersDir: string): string[] {
 }
 
 /** Map a conductor variant back to its file name. */
-export function fileForStem(stem: string): string {
+function fileForStem(stem: string): string {
   return stem === 'conductor'
     ? 'project.config.js'
     : `project.${stem}.config.js`;

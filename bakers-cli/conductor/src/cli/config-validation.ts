@@ -10,6 +10,34 @@ import {
 } from '@bakers-build/core';
 import { ConfigSourceEditor } from './config-source-edit.js';
 
+/** The slots the listed addons fill; opaque when an entry's slots cannot be known. */
+function readAddonSlots(
+  editor: ConfigSourceEditor,
+  capabilities: AddonCapabilities,
+) {
+  const slots = new Set<string>();
+  const origins: Record<string, string> = {};
+  const addon = editor.property('addons');
+  let opaque = Boolean(addon && addon.nodeType !== 'ArrayExpression');
+  const length = opaque ? 0 : (addon?.arrayLength ?? 0);
+  for (let index = 0; index < length; index++) {
+    const entry = `addons[${index}]`;
+    const specifier =
+      editor.property(entry)?.value ?? editor.property(`${entry}.use`)?.value;
+    const capability =
+      typeof specifier === 'string' ? capabilities[specifier] : undefined;
+    if (!capability?.slots) {
+      opaque = true;
+      continue;
+    }
+    for (const slot of capability.slots) slots.add(slot);
+    for (const contribution of capability.contributions ?? [])
+      origins[contribution.slot] =
+        `${contribution.spec}${contribution.via ? ` (via ${contribution.via})` : ''}`;
+  }
+  return { slots, origins, opaque };
+}
+
 function validateConductorSources(
   options: ConfigInventoryOptions,
   editors: Map<string, ConfigSourceEditor>,
@@ -51,41 +79,16 @@ function validateConductorSources(
         ...(property ? { line: property.line, column: property.column } : {}),
       });
     };
-    const addon = editor.property('addons');
-    const addonSlots = new Set<string>();
-    const origins: Record<string, string> = {};
-    let addonsAreOpaque = false;
-    if (addon) {
-      if (addon.nodeType !== 'ArrayExpression') addonsAreOpaque = true;
-      else
-        for (let index = 0; index < (addon.arrayLength ?? 0); index++) {
-          const entry = `addons[${index}]`;
-          const specifier =
-            editor.property(entry)?.value ??
-            editor.property(`${entry}.use`)?.value;
-          if (typeof specifier !== 'string') addonsAreOpaque = true;
-          else {
-            const contributions = capabilities[specifier]?.slots;
-            if (!contributions) addonsAreOpaque = true;
-            else {
-              for (const slot of contributions) addonSlots.add(slot);
-              for (const contribution of capabilities[specifier]
-                ?.contributions ?? [])
-                origins[contribution.slot] =
-                  `${contribution.spec}${contribution.via ? ` (via ${contribution.via})` : ''}`;
-            }
-          }
-        }
-    }
+    const { slots, origins, opaque } = readAddonSlots(editor, capabilities);
     report.slot_sources = origins;
     for (const slot of ['server', 'executor', 'worktree']) {
       const explicit = editor.property(`${slot}.use`)?.value;
       if (typeof explicit === 'string') origins[slot] = explicit;
       // Without one here, the conductor takes the connection's server or the default.
       if (slot === 'server') continue;
-      if (editor.property(slot) || addonSlots.has(slot)) continue;
+      if (editor.property(slot) || slots.has(slot)) continue;
       add(
-        addon && addonsAreOpaque ? 'unknown_value' : 'missing_required_key',
+        opaque ? 'unknown_value' : 'missing_required_key',
         slot,
         `A ${slot} supplied by an explicit slot or a listed addon.`,
       );
@@ -95,6 +98,121 @@ function validateConductorSources(
       file.state = 'partial';
     else if (findings.some((finding) => finding.code === 'unknown_value'))
       file.state = 'computed';
+  }
+}
+
+export function oauthPrefix(e: ConfigSourceEditor): string | undefined {
+  return [...e.source.properties]
+    .find(
+      ([key, p]) =>
+        /^plugins\[\d+\]\.plugin$/.test(key) &&
+        p.value === '@dropsh/plugin-oauth2',
+    )?.[0]
+    .replace(/\.plugin$/, '');
+}
+
+function primitive(
+  e: ConfigSourceEditor | undefined,
+  key: string,
+): string | undefined {
+  const p = e?.property(key);
+  return p?.staticallyDetermined && p.value !== undefined
+    ? JSON.stringify(p.value)
+    : undefined;
+}
+
+/** The generated wiring's `const` bindings that hold a primitive literal. */
+function primitiveDeclarations(text: string): Map<string, string> {
+  const declarations = new Map<string, string>();
+  for (const name of ['baseUrl', 'clientId', 'clientSecret', 'workspaceId']) {
+    const match = new RegExp(`const ${name} = ([^;]+);`).exec(text);
+    if (!match) continue;
+    const value = primitive(
+      new ConfigSourceEditor(`export default {value:${match[1]}};`),
+      'value',
+    );
+    if (value !== undefined) declarations.set(name, value);
+  }
+  return declarations;
+}
+
+function inheritsConnection(file: ConfigFileReport, text: string): boolean {
+  return (
+    file.kind === 'project-connection' &&
+    (text.includes('const connection = (await import(') ||
+      text.includes('const connection = await loadConnection();'))
+  );
+}
+
+/** Replaces generated references to the global connection with its values. */
+function resolveInheritedConnection(
+  e: ConfigSourceEditor,
+  globalEditor: ConfigSourceEditor | undefined,
+  declarations: Map<string, string>,
+  markResolved: (key: string) => void,
+) {
+  const auth = globalEditor && oauthPrefix(globalEditor);
+  const values: Record<string, string | undefined> = {
+    baseUrl: primitive(globalEditor, 'site.base_url'),
+    workspaceId: primitive(globalEditor, 'workspace_id'),
+    clientId: auth
+      ? primitive(globalEditor, `${auth}.with.client_id`)
+      : undefined,
+    clientSecret: auth
+      ? primitive(globalEditor, `${auth}.with.client_secret`)
+      : undefined,
+  };
+  for (const [name, value] of Object.entries(values))
+    if (value !== undefined) declarations.set(name, value);
+  for (const [key, name, inherited] of [
+    ['site.base_url', 'baseUrl', 'local.base_url ?? connection.site.base_url'],
+    [
+      'workspace_id',
+      'workspaceId',
+      'local.workspace_id ?? connection.workspace_id',
+    ],
+  ] as const) {
+    const expr = e.expression(key);
+    const value = values[name];
+    if ((expr === name || expr === inherited) && value !== undefined) {
+      e.set(key, value);
+      markResolved(key);
+    }
+  }
+  if (
+    !e.expression('plugins')?.includes('connection.plugins.map(') ||
+    globalEditor?.property('plugins')?.nodeType !== 'ArrayExpression'
+  )
+    return;
+  e.set('plugins', globalEditor.expression('plugins') as string);
+  markResolved('plugins');
+  if (!auth) return;
+  for (const [name, value] of [
+    ['client_id', values.clientId],
+    ['client_secret', values.clientSecret],
+  ] as const) {
+    const key = `${auth}.with.${name}`;
+    e.set(key, value ?? 'unknownLocalValue');
+    markResolved(key);
+  }
+}
+
+/** Preserve real locations; offsets in the validation-only rendering are not source locations. */
+function restoreSourceLocations(
+  findings: ConfigFinding[],
+  texts: Map<string, string | null>,
+) {
+  for (const f of findings) {
+    const raw = texts.get(f.path);
+    const p =
+      raw && f.key ? new ConfigSourceEditor(raw).property(f.key) : undefined;
+    if (p) {
+      f.line = p.line;
+      f.column = p.column;
+    } else {
+      delete f.line;
+      delete f.column;
+    }
   }
 }
 
@@ -113,95 +231,22 @@ export function validateConfigSources(
   const resolved = new Set<string>();
   const global = files.find((f) => f.kind === 'connection');
   const globalEditor = global ? editors.get(global.path) : undefined;
-  const primitive = (
-    e: ConfigSourceEditor | undefined,
-    key: string,
-  ): string | undefined => {
-    const p = e?.property(key);
-    return p?.staticallyDetermined && p.value !== undefined
-      ? JSON.stringify(p.value)
-      : undefined;
-  };
   let inherits = false;
   for (const file of files) {
     const e = editors.get(file.path);
     if (!e) continue;
-    const declarations = new Map<string, string>();
-    for (const name of ['baseUrl', 'clientId', 'clientSecret', 'workspaceId']) {
-      const match = new RegExp(`const ${name} = ([^;]+);`).exec(e.text);
-      if (!match) continue;
-      const value = primitive(
-        new ConfigSourceEditor(`export default {value:${match[1]}};`),
-        'value',
-      );
-      if (value !== undefined) declarations.set(name, value);
-    }
-    const isProject = file.kind === 'project-connection';
-    const generated =
-      isProject &&
-      (e.text.includes('const connection = (await import(') ||
-        e.text.includes('const connection = await loadConnection();'));
-    if (generated) {
+    const markResolved = (key: string) => resolved.add(`${file.path}:${key}`);
+    const declarations = primitiveDeclarations(e.text);
+    if (inheritsConnection(file, e.text)) {
       inherits ||= file.selected;
-      const auth = [...(globalEditor?.source.properties ?? [])]
-        .find(
-          ([key, p]) =>
-            /^plugins\[\d+\]\.plugin$/.test(key) &&
-            p.value === '@dropsh/plugin-oauth2',
-        )?.[0]
-        .replace(/\.plugin$/, '');
-      const values: Record<string, string | undefined> = {
-        baseUrl: primitive(globalEditor, 'site.base_url'),
-        workspaceId: primitive(globalEditor, 'workspace_id'),
-        clientId: auth
-          ? primitive(globalEditor, `${auth}.with.client_id`)
-          : undefined,
-        clientSecret: auth
-          ? primitive(globalEditor, `${auth}.with.client_secret`)
-          : undefined,
-      };
-      for (const [name, value] of Object.entries(values))
-        if (value !== undefined) declarations.set(name, value);
-      for (const [key, name] of [
-        ['site.base_url', 'baseUrl'],
-        ['workspace_id', 'workspaceId'],
-      ] as const) {
-        const expr = e.expression(key);
-        if (
-          expr === name ||
-          expr ===
-            `local.${name === 'baseUrl' ? 'base_url' : 'workspace_id'} ?? connection.${name === 'baseUrl' ? 'site.base_url' : 'workspace_id'}`
-        ) {
-          const value = values[name];
-          if (value !== undefined) {
-            e.set(key, value);
-            resolved.add(`${file.path}:${key}`);
-          }
-        }
-      }
-      if (
-        e.expression('plugins')?.includes('connection.plugins.map(') &&
-        globalEditor?.property('plugins')?.nodeType === 'ArrayExpression'
-      ) {
-        e.set('plugins', globalEditor.expression('plugins') as string);
-        resolved.add(`${file.path}:plugins`);
-        if (auth)
-          for (const [name, value] of [
-            ['client_id', values.clientId],
-            ['client_secret', values.clientSecret],
-          ] as const) {
-            const key = `${auth}.with.${name}`;
-            e.set(key, value ?? 'unknownLocalValue');
-            resolved.add(`${file.path}:${key}`);
-          }
-      }
+      resolveInheritedConnection(e, globalEditor, declarations, markResolved);
     }
     for (const key of [...e.source.properties.keys()]) {
       const expression = e.expression(key);
       const value = expression ? declarations.get(expression) : undefined;
       if (value !== undefined) {
         e.set(key, value);
-        resolved.add(`${file.path}:${key}`);
+        markResolved(key);
       }
     }
   }
@@ -240,18 +285,6 @@ export function validateConfigSources(
       );
     }
   }
-  // Preserve real locations; offsets in the validation-only rendering are not source locations.
-  for (const f of report.findings) {
-    const raw = texts.get(f.path);
-    const p =
-      raw && f.key ? new ConfigSourceEditor(raw).property(f.key) : undefined;
-    if (p) {
-      f.line = p.line;
-      f.column = p.column;
-    } else {
-      delete f.line;
-      delete f.column;
-    }
-  }
+  restoreSourceLocations(report.findings, texts);
   return report;
 }

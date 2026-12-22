@@ -8,7 +8,7 @@ export const DEFAULT_SERVER_ADDON = '@bakers-build/addon-remote-drupal';
 const EXAMPLE_EXECUTOR_ADDON = '@bakers-build/addon-herdr-core';
 // biome-ignore lint/plugin: every generated connection loads it
 export const ESSENTIALS_ADDON = '@bakers-build/addon-essentials';
-export const DEFAULT_CONDUCTOR_AGENT_ADDONS = `['${DEFAULT_SLOT_ADDON}']`;
+const DEFAULT_CONDUCTOR_AGENT_ADDONS = `['${DEFAULT_SLOT_ADDON}']`;
 
 export type ConnectionAuthType =
   | 'oauth2_client_credentials'
