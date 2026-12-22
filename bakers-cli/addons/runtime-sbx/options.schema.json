@@ -100,7 +100,7 @@
           "description": "A template older than this many days is rebuilt in the background; tickets keep using it meanwhile."
         }
       },
-      "description": "Start new ticket sandboxes from a warm per-project template (sbx create --pull never -t, one template per project named bakers-warm/ plus the project and a hash) plus an archive of the Docker images: a clean warm-up sandbox runs only the provision_up profile the project names in runtime.<alias>.warm (none needed when provision_up is one command) and is saved. {} turns it on. Absent, or a project that names no profile: every sandbox starts cold. A missing or old template is built in the background, the ticket meanwhile starts cold. Refresh on demand by removing it with sbx template rm; the next new ticket sandbox rebuilds it."
+      "description": "Start new ticket sandboxes from a warm per-project template (sbx create --pull never -t, one template per project named bakers-warm/ plus the project and a hash) plus an archive of the Docker images: a clean warm-up sandbox runs only the provision_up profile the project names in runtime.sbx.warm (none needed when provision_up is one command) and is saved. {} turns it on. Absent, or a project that names no profile: every sandbox starts cold. A missing or old template is built in the background, the ticket meanwhile starts cold. Refresh on demand by removing it with sbx template rm; the next new ticket sandbox rebuilds it."
     },
     "prompt": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/prompt"
