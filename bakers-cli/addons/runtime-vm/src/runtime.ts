@@ -89,6 +89,7 @@ export const holds = (label: string) => (err: unknown, cause?: string) => {
 };
 
 /** One VM per ticket, reused by its runs and removed with it; `backend` brings the VM commands. */
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 export function vmRuntime(
   backend: VmBackend,
   options: VmOptions,

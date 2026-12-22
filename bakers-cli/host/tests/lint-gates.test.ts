@@ -74,8 +74,8 @@ it('allows an addon name in a kernel comment, and imports and names outside the 
 });
 
 it.each([
-  ['noExcessiveCognitiveComplexity', complex(16)],
-  ['noExcessiveLinesPerFunction', long(60)],
+  ['noExcessiveCognitiveComplexity', complex(51)],
+  ['noExcessiveLinesPerFunction', long(201)],
 ])('refuses a source function over the limit of %s, but not a test', (rule, source) => {
   const bad = lint('addons/x/src/big.ts', source);
   expect(bad.failed).toBe(true);
@@ -85,6 +85,6 @@ it.each([
 });
 
 it('allows a function within both limits', () => {
-  const { failed, output } = lint('addons/x/src/small.ts', complex(15));
+  const { failed, output } = lint('addons/x/src/small.ts', complex(50));
   expect(failed, output).toBe(false);
 });

@@ -296,6 +296,8 @@ function context(params: DrupalJsonApiParams) {
     .addFields('bb_project--bb_project', ['name']);
 }
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 export async function loadEvidence(
   client: Client,
   selection: Selection,

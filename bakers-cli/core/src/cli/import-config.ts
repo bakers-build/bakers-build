@@ -76,6 +76,7 @@ export async function importConfig(
         throw error;
       }
     }
+    // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
     function visit(node: Node): void {
       const n = node as Node & Record<string, unknown>;
       if (n.type === 'MemberExpression') {

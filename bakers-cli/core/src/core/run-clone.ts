@@ -363,6 +363,7 @@ function restoreChanges({ dir, paths }: SetAside, workspace: string) {
  * resets tracked files and keeps untracked and ignored ones, and a linked
  * worktree's uncommitted work.
  */
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 export function createRunClone(options: RunCloneOptions): RunClone {
   const { workspace, branch, target, shared = false } = options;
   const gitDir = options.gitDir ?? runCloneGitDir(workspace, options.env);

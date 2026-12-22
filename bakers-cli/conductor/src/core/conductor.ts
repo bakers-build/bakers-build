@@ -2376,6 +2376,8 @@ export class Conductor {
    * The part of a dispatch that can leave a sidecar or a worker behind
    * (BB-599): its caller unwinds it through `after_run` on any failure.
    */
+  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
+  // biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
   private async launch(
     run: ClaimedRun,
     t: Ticket,

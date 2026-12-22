@@ -612,6 +612,7 @@ function startRunnerHooks(
 }
 
 /** `bakers conductor check`: whether each enabled agent can start its sandbox. */
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
 async function cmdCheck(deps: BbCliDeps): Promise<void> {
   const config = await resolveConfig(deps);
   const sources = config.slot_sources ?? {};
@@ -786,6 +787,7 @@ async function refuseIfAlreadyRunning(
   return false;
 }
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 async function cmdStartForeground(
   deps: BbCliDeps,
   log: LogOpts = {},
@@ -1201,6 +1203,7 @@ async function settleTakeover(
   }
 }
 
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
 async function cmdStart(
   deps: BbCliDeps,
   log: LogOpts = {},

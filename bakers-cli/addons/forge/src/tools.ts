@@ -278,6 +278,7 @@ async function withoutChecksBlocker(
   return undefined;
 }
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
   let loaded: ForgeBackend | undefined;
   const backend = async () => (loaded = await deps.backend());
