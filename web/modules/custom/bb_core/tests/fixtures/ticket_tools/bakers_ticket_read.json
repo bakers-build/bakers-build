@@ -1,0 +1,776 @@
+{
+    "assignee": {
+        "type": "map",
+        "label": "Assignee",
+        "description": "The saved account.",
+        "required": true,
+        "nullable": true,
+        "constraints": [],
+        "properties": {
+            "mail": {
+                "type": "string",
+                "label": "Mail",
+                "description": "The e-mail address, null without mail view access.",
+                "required": true,
+                "nullable": true,
+                "constraints": []
+            },
+            "name": {
+                "type": "string",
+                "label": "Name",
+                "description": "The display name.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "service_account": {
+                "type": "boolean",
+                "label": "Service account",
+                "description": "Whether the account is a workspace service account, not a person.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "uuid": {
+                "type": "string",
+                "label": "UUID",
+                "description": "The user UUID.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            }
+        }
+    },
+    "base_branch": {
+        "type": "string",
+        "label": "Base branch",
+        "description": "The branch the ticket’s work is based on.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "blocked_by": {
+        "type": "list",
+        "label": "Blocked by",
+        "description": "The readable tickets this one waits for; unreadable blockers are omitted.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Blocker",
+            "description": "One blocking ticket.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "identifier": {
+                    "type": "string",
+                    "label": "Identifier",
+                    "description": "The ticket identifier, e.g. BAKERS-15.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "state": {
+                    "type": "string",
+                    "label": "State",
+                    "description": "The ticket’s workflow state id.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "title": {
+                    "type": "string",
+                    "label": "Title",
+                    "description": "The ticket title.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "blocks": {
+        "type": "list",
+        "label": "Blocks",
+        "description": "The readable tickets waiting for this one, oldest first.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Blocked ticket",
+            "description": "One ticket this one blocks.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "identifier": {
+                    "type": "string",
+                    "label": "Identifier",
+                    "description": "The ticket identifier, e.g. BAKERS-15.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "state": {
+                    "type": "string",
+                    "label": "State",
+                    "description": "The ticket’s workflow state id.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "title": {
+                    "type": "string",
+                    "label": "Title",
+                    "description": "The ticket title.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "branch_name": {
+        "type": "string",
+        "label": "Branch name",
+        "description": "The ticket’s git branch.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "changed": {
+        "type": "string",
+        "label": "Changed",
+        "description": "When the ticket last changed, ISO 8601.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "children": {
+        "type": "list",
+        "label": "Children",
+        "description": "The readable sub-tickets, by priority then age.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Child",
+            "description": "One sub-ticket.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "identifier": {
+                    "type": "string",
+                    "label": "Identifier",
+                    "description": "The ticket identifier, e.g. BAKERS-15.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "state": {
+                    "type": "string",
+                    "label": "State",
+                    "description": "The ticket’s workflow state id.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "title": {
+                    "type": "string",
+                    "label": "Title",
+                    "description": "The ticket title.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "comment_facets": {
+        "type": "map",
+        "label": "Comment facets",
+        "description": "Counts over all readable comments, per type and per author.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "properties": {
+            "author": {
+                "type": "list",
+                "label": "Author",
+                "description": "One row per comment author, sorted by value.",
+                "required": true,
+                "nullable": false,
+                "constraints": [],
+                "item": {
+                    "type": "map",
+                    "label": "Author facet",
+                    "description": "The readable comments of one author.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": [],
+                    "properties": {
+                        "count": {
+                            "type": "integer",
+                            "label": "Count",
+                            "description": "How many readable comments have it.",
+                            "required": true,
+                            "nullable": false,
+                            "constraints": []
+                        },
+                        "newest": {
+                            "type": "string",
+                            "label": "Newest",
+                            "description": "ISO 8601 creation time of the newest of them.",
+                            "required": true,
+                            "nullable": false,
+                            "constraints": []
+                        },
+                        "value": {
+                            "type": "string",
+                            "label": "Value",
+                            "description": "The comment author.",
+                            "required": true,
+                            "nullable": false,
+                            "constraints": []
+                        }
+                    }
+                }
+            },
+            "type": {
+                "type": "list",
+                "label": "Type",
+                "description": "One row per comment type, sorted by value.",
+                "required": true,
+                "nullable": false,
+                "constraints": [],
+                "item": {
+                    "type": "map",
+                    "label": "Type facet",
+                    "description": "The readable comments of one type.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": [],
+                    "properties": {
+                        "count": {
+                            "type": "integer",
+                            "label": "Count",
+                            "description": "How many readable comments have it.",
+                            "required": true,
+                            "nullable": false,
+                            "constraints": []
+                        },
+                        "newest": {
+                            "type": "string",
+                            "label": "Newest",
+                            "description": "ISO 8601 creation time of the newest of them.",
+                            "required": true,
+                            "nullable": false,
+                            "constraints": []
+                        },
+                        "value": {
+                            "type": "string",
+                            "label": "Value",
+                            "description": "The comment type.",
+                            "required": true,
+                            "nullable": false,
+                            "constraints": []
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "comments": {
+        "type": "list",
+        "label": "Comments",
+        "description": "The newest readable comments, per type when types is given, oldest first.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Comment",
+            "description": "One comment.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "author": {
+                    "type": "string",
+                    "label": "Author",
+                    "description": "The author’s display name.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "body": {
+                    "type": "string",
+                    "label": "Body",
+                    "description": "The Markdown body.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": {
+                        "MediaType": {
+                            "type": "text/markdown"
+                        }
+                    }
+                },
+                "created": {
+                    "type": "string",
+                    "label": "Created",
+                    "description": "ISO 8601 creation time.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "id": {
+                    "type": "string",
+                    "label": "UUID",
+                    "description": "The comment UUID.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "type": {
+                    "type": "string",
+                    "label": "Type",
+                    "description": "The comment type, e.g. plan or spec.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "conductor": {
+        "type": "string",
+        "label": "Conductor",
+        "description": "The assigned conductor UUID.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "created": {
+        "type": "string",
+        "label": "Created",
+        "description": "When the ticket was created, ISO 8601; for an import, the source time.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "deployments": {
+        "type": "list",
+        "label": "Deployments",
+        "description": "The viewable ship tickets whose referenced tickets contain this ticket, oldest first; empty when none does.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Deployment",
+            "description": "One ship ticket.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "environments": {
+                    "type": "list",
+                    "label": "Environments",
+                    "description": "The environment names the deployment targets.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": [],
+                    "item": {
+                        "type": "string",
+                        "label": "Environment",
+                        "description": "An environment name.",
+                        "required": true,
+                        "nullable": false,
+                        "constraints": []
+                    }
+                },
+                "identifier": {
+                    "type": "string",
+                    "label": "Identifier",
+                    "description": "The ship ticket identifier.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "description": {
+        "type": "string",
+        "label": "Description",
+        "description": "The Markdown description.",
+        "required": true,
+        "nullable": true,
+        "constraints": {
+            "MediaType": {
+                "type": "text/markdown"
+            }
+        }
+    },
+    "frozen": {
+        "type": "boolean",
+        "label": "Frozen",
+        "description": "Whether the ticket is frozen for a release batch.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "id": {
+        "type": "string",
+        "label": "UUID",
+        "description": "The ticket UUID.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "identifier": {
+        "type": "string",
+        "label": "Identifier",
+        "description": "The ticket identifier, e.g. BAKERS-15.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "import": {
+        "type": "map",
+        "label": "Import",
+        "description": "Who imported the ticket and when, null when it was not imported.",
+        "required": true,
+        "nullable": true,
+        "constraints": [],
+        "properties": {
+            "at": {
+                "type": "string",
+                "label": "At",
+                "description": "When it was imported, ISO 8601.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "author": {
+                "type": "string",
+                "label": "Author",
+                "description": "The original author kept as text when not a workspace member, else null.",
+                "required": true,
+                "nullable": true,
+                "constraints": []
+            },
+            "by": {
+                "type": "map",
+                "label": "By",
+                "description": "The importing account.",
+                "required": true,
+                "nullable": true,
+                "constraints": [],
+                "properties": {
+                    "mail": {
+                        "type": "string",
+                        "label": "Mail",
+                        "description": "The e-mail address, null without mail view access.",
+                        "required": true,
+                        "nullable": true,
+                        "constraints": []
+                    },
+                    "name": {
+                        "type": "string",
+                        "label": "Name",
+                        "description": "The display name.",
+                        "required": true,
+                        "nullable": false,
+                        "constraints": []
+                    },
+                    "service_account": {
+                        "type": "boolean",
+                        "label": "Service account",
+                        "description": "Whether the account is a workspace service account, not a person.",
+                        "required": true,
+                        "nullable": false,
+                        "constraints": []
+                    },
+                    "uuid": {
+                        "type": "string",
+                        "label": "UUID",
+                        "description": "The user UUID.",
+                        "required": true,
+                        "nullable": false,
+                        "constraints": []
+                    }
+                }
+            }
+        }
+    },
+    "labels": {
+        "type": "list",
+        "label": "Labels",
+        "description": "The label names.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "string",
+            "label": "Label",
+            "description": "A label name.",
+            "required": true,
+            "nullable": false,
+            "constraints": []
+        }
+    },
+    "links": {
+        "type": "list",
+        "label": "Links",
+        "description": "The ticket links.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Link",
+            "description": "One link.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "label": "Title",
+                    "description": "The link text.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "uri": {
+                    "type": "string",
+                    "label": "URI",
+                    "description": "The link target.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "metrics": {
+        "type": "list",
+        "label": "Metrics",
+        "description": "The ticket’s metric rows; null when not readable.",
+        "required": true,
+        "nullable": true,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Metric",
+            "description": "One metric row.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "label": "Name",
+                    "description": "The metric name.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "unit": {
+                    "type": "string",
+                    "label": "Unit",
+                    "description": "The unit.",
+                    "required": false,
+                    "nullable": true,
+                    "constraints": []
+                },
+                "value": {
+                    "type": "float",
+                    "label": "Value",
+                    "description": "The numeric value.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "origin": {
+        "type": "string",
+        "label": "Origin",
+        "description": "The stored origin, null when absent or unreadable.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "parent": {
+        "type": "map",
+        "label": "Parent",
+        "description": "The readable parent ticket, null when none.",
+        "required": true,
+        "nullable": true,
+        "constraints": [],
+        "properties": {
+            "identifier": {
+                "type": "string",
+                "label": "Identifier",
+                "description": "The ticket identifier, e.g. BAKERS-15.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "state": {
+                "type": "string",
+                "label": "State",
+                "description": "The ticket’s workflow state id.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "title": {
+                "type": "string",
+                "label": "Title",
+                "description": "The ticket title.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            }
+        }
+    },
+    "priority": {
+        "type": "integer",
+        "label": "Priority",
+        "description": "1 High, 2 Medium, 3 Low; null for none.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "project": {
+        "type": "string",
+        "label": "Project",
+        "description": "The project UUID.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "recipe": {
+        "type": "string",
+        "label": "Recipe",
+        "description": "The recipe name.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "reviewers": {
+        "type": "list",
+        "label": "Reviewers",
+        "description": "The readable reviewers.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Reviewer",
+            "description": "The saved account.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "mail": {
+                    "type": "string",
+                    "label": "Mail",
+                    "description": "The e-mail address, null without mail view access.",
+                    "required": true,
+                    "nullable": true,
+                    "constraints": []
+                },
+                "name": {
+                    "type": "string",
+                    "label": "Name",
+                    "description": "The display name.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "service_account": {
+                    "type": "boolean",
+                    "label": "Service account",
+                    "description": "Whether the account is a workspace service account, not a person.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "uuid": {
+                    "type": "string",
+                    "label": "UUID",
+                    "description": "The user UUID.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "state": {
+        "type": "string",
+        "label": "State",
+        "description": "The workflow state id.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "target_branch": {
+        "type": "string",
+        "label": "Target branch",
+        "description": "The branch the ticket’s work merges into: a deployment’s environment branch, else the base branch.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "time_estimate": {
+        "type": "integer",
+        "label": "Time estimate",
+        "description": "Estimated effort in seconds; null for none.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "title": {
+        "type": "string",
+        "label": "Title",
+        "description": "The ticket title.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "type": {
+        "type": "string",
+        "label": "Type",
+        "description": "The ticket type name.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "url": {
+        "type": "string",
+        "label": "Url",
+        "description": "The absolute canonical ticket URL.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "workflow": {
+        "type": "string",
+        "label": "Workflow",
+        "description": "The workflow id.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    }
+}

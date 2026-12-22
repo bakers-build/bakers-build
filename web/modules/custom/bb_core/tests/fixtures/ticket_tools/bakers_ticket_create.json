@@ -1,0 +1,192 @@
+{
+    "assignee": {
+        "type": "map",
+        "label": "Assignee",
+        "description": "The saved account.",
+        "required": true,
+        "nullable": true,
+        "constraints": [],
+        "properties": {
+            "mail": {
+                "type": "string",
+                "label": "Mail",
+                "description": "The e-mail address, null without mail view access.",
+                "required": true,
+                "nullable": true,
+                "constraints": []
+            },
+            "name": {
+                "type": "string",
+                "label": "Name",
+                "description": "The display name.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "service_account": {
+                "type": "boolean",
+                "label": "Service account",
+                "description": "Whether the account is a workspace service account, not a person.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "uuid": {
+                "type": "string",
+                "label": "UUID",
+                "description": "The user UUID.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            }
+        }
+    },
+    "base_branch": {
+        "type": "string",
+        "label": "Base branch",
+        "description": "The branch the ticket’s work is based on.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "branch_name": {
+        "type": "string",
+        "label": "Branch name",
+        "description": "The ticket’s git branch.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "id": {
+        "type": "string",
+        "label": "UUID",
+        "description": "The new ticket.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "identifier": {
+        "type": "string",
+        "label": "Identifier",
+        "description": "The ticket identifier, e.g. BAKERS-15.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "origin": {
+        "type": "string",
+        "label": "Origin",
+        "description": "The stored origin, null when absent or not readable.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "parent": {
+        "type": "map",
+        "label": "Parent",
+        "description": "The readable parent ticket, null when none.",
+        "required": true,
+        "nullable": true,
+        "constraints": [],
+        "properties": {
+            "identifier": {
+                "type": "string",
+                "label": "Identifier",
+                "description": "The ticket identifier, e.g. BAKERS-15.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "state": {
+                "type": "string",
+                "label": "State",
+                "description": "The ticket’s workflow state id.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "title": {
+                "type": "string",
+                "label": "Title",
+                "description": "The ticket title.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            }
+        }
+    },
+    "reviewers": {
+        "type": "list",
+        "label": "Reviewers",
+        "description": "The readable reviewers added.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Reviewer",
+            "description": "The saved account.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "mail": {
+                    "type": "string",
+                    "label": "Mail",
+                    "description": "The e-mail address, null without mail view access.",
+                    "required": true,
+                    "nullable": true,
+                    "constraints": []
+                },
+                "name": {
+                    "type": "string",
+                    "label": "Name",
+                    "description": "The display name.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "service_account": {
+                    "type": "boolean",
+                    "label": "Service account",
+                    "description": "Whether the account is a workspace service account, not a person.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "uuid": {
+                    "type": "string",
+                    "label": "UUID",
+                    "description": "The user UUID.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "state": {
+        "type": "string",
+        "label": "State",
+        "description": "The initial state id.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "title": {
+        "type": "string",
+        "label": "Title",
+        "description": "The saved ticket title.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    },
+    "url": {
+        "type": "string",
+        "label": "URL",
+        "description": "The ticket’s absolute URL, to link it.",
+        "required": true,
+        "nullable": false,
+        "constraints": []
+    }
+}
