@@ -111,6 +111,42 @@ it('takes over the lock of a process that no longer runs', () => {
   expect(lockWarm(dir)).toBe(true);
 });
 
+it("gives a dead process's lock to one of two claims that both saw it dead", () => {
+  const dir = join(root, 'warm-x');
+  const DEAD_PID = 2147483646;
+  const kill = process.kill.bind(process);
+  // The other claim runs in full at the outer one's nth check of the dead holder.
+  for (const nth of [1, 2]) {
+    writeFileSync(`${dir}.lock`, String(DEAD_PID));
+    let checks = 0;
+    let other: boolean | undefined;
+    const spy = vi.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+      if (pid === DEAD_PID && ++checks === nth) other = lockWarm(dir);
+      return kill(pid, signal);
+    });
+    try {
+      const outer = lockWarm(dir);
+      // Undefined: the outer claim checked fewer than nth times.
+      expect([outer, other]).toEqual(nth === 1 ? [false, true] : [true, false]);
+    } finally {
+      spy.mockRestore();
+    }
+    unlockWarm(dir);
+  }
+});
+
+it('takes the lock although a claim died while taking it over', () => {
+  const dir = join(root, 'warm-x');
+  writeFileSync(`${dir}.lock`, '2147483646');
+  writeFileSync(`${dir}.lock.takeover`, '');
+  expect(lockWarm(dir)).toBe(false);
+  const old = (Date.now() - 2 * 60_000) / 1000;
+  utimesSync(`${dir}.lock.takeover`, old, old);
+  // The first try clears the leftover, the next takes the lock.
+  expect([lockWarm(dir), lockWarm(dir)]).toEqual([false, true]);
+  expect(existsSync(`${dir}.lock.takeover`)).toBe(false);
+});
+
 it('skips a warm-up another process holds the lock for, and takes over a lock older than 3 h', () => {
   const dir = join(root, 'warm-x');
   expect(lockWarm(dir)).toBe(true);
@@ -144,8 +180,11 @@ type Call = { file: string; args: string[]; env?: Record<string, string> };
 async function warmUpWith(
   fail?: (call: Call) => boolean,
   afterClone?: (src: string) => void,
+  room = true,
 ) {
   const calls: Call[] = [];
+  /** Slot steps, each with whether the template's lock was held and the calls made before. */
+  const slot: Array<{ step: string; locked: boolean; after: number }> = [];
   const warnings: unknown[][] = [];
   const cachePath = join(root, 'cache');
   const exec: SbxDeps['exec'] = async (file, args, opts) => {
@@ -161,8 +200,21 @@ async function warmUpWith(
       writeFileSync(args.at(-1) as string, 'images');
     return { stdout: '' };
   };
+  const mark = (step: string) =>
+    slot.push({
+      step,
+      locked: existsSync(`${warmDir(cachePath, 'bakers-1234abcd')}.lock`),
+      after: calls.length,
+    });
   const result = await warmUp({
     exec,
+    claim: async () => {
+      mark('claim');
+      return room;
+    },
+    release: async () => {
+      mark('release');
+    },
     logger: {
       debug() {},
       info() {},
@@ -180,7 +232,7 @@ async function warmUpWith(
     allowHosts: ['ftp.drupal.org', 'api.example.com'],
     secretNames: ['API_TOKEN'],
   });
-  return { result, calls, warnings, cachePath };
+  return { result, calls, warnings, cachePath, slot };
 }
 
 it('warms up in a fresh sandbox that mounts only the warm directory', async () => {
@@ -229,6 +281,7 @@ it('runs only the configured provision_up profile, then saves images and templat
     'exec -w',
     `exec ${sandbox}`,
     `exec ${sandbox}`,
+    `stop ${sandbox}`,
     'template save',
     'rm -f',
   ]);
@@ -257,7 +310,9 @@ it('runs only the configured provision_up profile, then saves images and templat
   expect(calls[6]?.args.at(-1)).toBe(archiveOf(cachePath, name));
   expect(calls[6]?.args.join(' ')).toMatch(/docker save -o "\$1.tmp".*mv/);
   expect(calls[7]?.args.join(' ')).toMatch(/docker stop/);
-  expect(calls[8]?.args).toEqual([
+  // sbx 0.51 refuses to save a running sandbox and prompts for the stop.
+  expect(calls[8]?.args).toEqual(['stop', sandbox]);
+  expect(calls[9]?.args).toEqual([
     'template',
     'save',
     sandbox,
@@ -296,9 +351,35 @@ it('does nothing while another process holds the warm-up lock', async () => {
   const cachePath = join(root, 'cache');
   mkdirSync(cachePath, { recursive: true });
   lockWarm(warmDir(cachePath, 'bakers-1234abcd'));
-  const { result, calls } = await warmUpWith();
+  const { result, calls, slot } = await warmUpWith();
   expect(result).toBe('locked');
   expect(calls).toEqual([]);
+  // The slot is the holder's too: both warm-ups use the same sandbox name.
+  expect(slot).toEqual([]);
+});
+
+it('holds its sandbox slot only while it holds the lock, from before the create until after the removal', async () => {
+  const { calls, slot } = await warmUpWith();
+  const created = calls.findIndex((c) => c.args[0] === 'create');
+  expect(slot.map(({ step, locked }) => [step, locked])).toEqual([
+    ['claim', true],
+    ['release', true],
+  ]);
+  expect(slot[0]?.after).toBeLessThanOrEqual(created);
+  expect(slot[1]?.after).toBe(calls.length);
+});
+
+it('creates no sandbox without a free slot and leaves the lock free', async () => {
+  const { result, calls, cachePath } = await warmUpWith(
+    undefined,
+    undefined,
+    false,
+  );
+  expect(result).toBe('full');
+  expect(calls).toEqual([]);
+  expect(existsSync(`${warmDir(cachePath, 'bakers-1234abcd')}.lock`)).toBe(
+    false,
+  );
 });
 
 it('reports a failed warm-up, never rejects, when its clone cannot be removed', async () => {

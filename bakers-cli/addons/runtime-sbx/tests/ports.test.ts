@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type SbxDeps, sandboxPrefix } from '../src/backend.js';
 import { hostPortIn, sbxPortHooks, vmPortOf } from '../src/ports.js';
+import { ensureSlot } from '../src/slots.js';
 
 let cachePath: string;
 let calls: string[][];
@@ -11,6 +12,7 @@ let calls: string[][];
 let published: Map<number, number>;
 /** What `docker inspect` prints inside the sandbox; `undefined` fails the command. */
 let inspect: string | undefined;
+let status: string;
 const worktree = '/work/bb-7';
 const signal = new AbortController().signal;
 
@@ -22,6 +24,8 @@ const exec: SbxDeps['exec'] = async (file, args) => {
     if (inspect === undefined) throw new Error('docker: no containers');
     return { stdout: inspect };
   }
+  if (verb === 'ls')
+    return { stdout: JSON.stringify([{ name: name(), status }]) };
   if (verb !== 'ports') return { stdout: '' };
   const port = Number(spec?.split('/')[0]);
   if (flag === '--publish') {
@@ -60,6 +64,7 @@ beforeEach(() => {
   calls = [];
   published = new Map();
   inspect = undefined;
+  status = 'running';
 });
 
 /** `docker inspect` of DDEV's web container at 172.18.0.4, its :80 bound on `hostIp`:`vmPort` in the VM. */
@@ -108,6 +113,36 @@ it('publishes the sandbox port and returns the host port sbx bound, the scheme k
     '--publish',
     '443/tcp4',
   ]);
+});
+
+it('refuses a stopped sandbox: publishing would start it outside maxSandboxes', async () => {
+  status = 'stopped';
+  await expect(hooks().expose_port?.(web)).rejects.toThrow(
+    `sandbox ${name()} is not running`,
+  );
+  expect(calls.filter((c) => c[1] !== 'ls')).toEqual([]);
+});
+
+it('lets no claim stop the sandbox while its port is published', async () => {
+  const results: unknown[] = [];
+  const { expose_port } = sbxPortHooks({
+    cachePath,
+    exec: async (file, args) => {
+      if (args.includes('--publish') || args[0] === 'exec')
+        results.push(
+          await ensureSlot(cachePath, 'bb-rival', 1, {
+            running: async () => new Map([[name(), false]]),
+            stop: async () => {},
+            pid: process.pid,
+            now: () => Date.now(),
+          }),
+        );
+      return exec(file, args);
+    },
+  });
+  inspect = webContainer(25213);
+  await expose_port?.({ ...web, direct: 'http://172.18.0.4:80' });
+  expect(results).toEqual(['full', 'full', 'full']);
 });
 
 it('reuses an existing publication of the same port', async () => {

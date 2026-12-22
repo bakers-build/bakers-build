@@ -209,6 +209,18 @@ function lockedByRuntime(
   return locked;
 }
 
+/** The project's warm profile per runtime alias (`runtime.<alias>.warm`). */
+const warmByRuntime = (
+  project: Record<string, unknown> | undefined,
+): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(project ?? {}).flatMap(([alias, block]) =>
+      isRecord(block) && typeof block.warm === 'string'
+        ? [[alias, block.warm]]
+        : [],
+    ),
+  );
+
 /** One deprecation warning per config file with a top-level `permissions` block. */
 function warnPermissionsDeprecated(path: string, block: unknown): void {
   if (block !== undefined)
@@ -1282,6 +1294,7 @@ async function loadEngineConfig(
     // The host may be a copy carrying the machine's prompt, so compare the alias.
     ...(runtimes.default !== 'system' ? { runtime: defaultRuntime } : {}),
     locked,
+    warm: warmByRuntime(projectRuntime),
     marketplaces,
     hookListeners,
     ...(inboxAddons.length > 0 ? { inboxAddons } : {}),

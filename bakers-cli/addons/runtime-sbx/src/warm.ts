@@ -10,10 +10,8 @@ import { join } from 'node:path';
 import type { SbxDeps } from './backend.js';
 import { placeholderOf } from './secrets.js';
 
-/** The `warm` option: build a per-project template from one `provision_up` profile. */
+/** The machine's `warm` option: build a template per project from the `provision_up` profile it names (`runtime.<alias>.warm`). */
 export interface WarmOptions {
-  /** The `provision_up` profile the warm-up runs; omitted only when it is a single command. */
-  profile?: string;
   /** A template older than this many days is rebuilt in the background; default 7. */
   maxAgeDays?: number;
 }
@@ -33,6 +31,8 @@ export type ProvisionUp =
 const DAY_MS = 86_400_000;
 /** A lock this old belongs to a warm-up that died with its process. */
 const LOCK_MS = 3 * 3_600_000;
+/** A takeover takes milliseconds; a marker this old belongs to a process that died in it. */
+const TAKEOVER_MS = 60_000;
 
 /**
  * `<slug>-<hash8>`; the hash covers project name and Git root (names are unique per workspace
@@ -102,10 +102,7 @@ export function warmState(
   return now - record.created > maxAgeDays * DAY_MS ? 'stale' : 'fresh';
 }
 
-/** Whether the process that wrote `lock` still runs; unreadable counts as running. */
-const holderRuns = (lock: string) => {
-  const pid = Number(readFileSync(lock, 'utf8'));
-  if (!Number.isInteger(pid) || pid <= 0) return true;
+export const pidRuns = (pid: number) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -114,23 +111,47 @@ const holderRuns = (lock: string) => {
   }
 };
 
-/** One warm-up per template on the host; false when another holds it. */
+/** Whether the process that wrote `lock` still runs; unreadable counts as running. */
+const holderRuns = (lock: string) => {
+  const pid = Number(readFileSync(lock, 'utf8'));
+  return !Number.isInteger(pid) || pid <= 0 || pidRuns(pid);
+};
+
+/** Whether `lock` was left behind: its process is gone, or its age says so (the backstop for reused pids). */
+const abandoned = (lock: string) =>
+  Date.now() - statSync(lock).mtimeMs > LOCK_MS || !holderRuns(lock);
+
+/** `<dir>.lock` for this process: a template's warm-up, or the sandbox slots; false when another holds it. */
 export function lockWarm(dir: string): boolean {
   const lock = `${dir}.lock`;
+  const takeover = `${lock}.takeover`;
   try {
     writeFileSync(lock, String(process.pid), { flag: 'wx' });
     return true;
   } catch {
+    // Held, or left by a runner that died holding it.
+  }
+  try {
+    if (!abandoned(lock)) return false;
     try {
-      // A runner restarted mid-warm-up leaves its lock; the age is the backstop for reused pids.
-      if (Date.now() - statSync(lock).mtimeMs <= LOCK_MS && holderRuns(lock))
-        return false;
+      writeFileSync(takeover, '', { flag: 'wx' });
+    } catch {
+      // shortcut: two claims clearing a leftover marker at once can still both take over; use flock if Node gets it.
+      if (Date.now() - statSync(takeover).mtimeMs > TAKEOVER_MS)
+        rmSync(takeover, { force: true });
+      return false;
+    }
+    try {
+      // Again, now alone: another claim may have taken the lock over since the first look.
+      if (!abandoned(lock)) return false;
       rmSync(lock, { force: true });
       writeFileSync(lock, String(process.pid), { flag: 'wx' });
       return true;
-    } catch {
-      return false;
+    } finally {
+      rmSync(takeover, { force: true });
     }
+  } catch {
+    return false;
   }
 }
 
@@ -174,6 +195,10 @@ export interface WarmUp extends Pick<SbxDeps, 'exec' | 'logger' | 'cachePath'> {
   allowHosts: string[];
   /** Secret names; the warm-up gets their placeholders and nothing else of the host's env. */
   secretNames: string[];
+  /** Claims the host-wide slot of `sandbox`; false when every slot is busy. */
+  claim(): Promise<boolean>;
+  /** Frees that slot; never rejects. */
+  release(): Promise<void>;
 }
 
 /**
@@ -182,7 +207,7 @@ export interface WarmUp extends Pick<SbxDeps, 'exec' | 'logger' | 'cachePath'> {
  */
 export async function warmUp(
   w: WarmUp,
-): Promise<'saved' | 'locked' | 'failed'> {
+): Promise<'saved' | 'locked' | 'full' | 'failed'> {
   const dir = warmDir(w.cachePath, w.name);
   const src = join(dir, 'src');
   const template = templateOf(w.name);
@@ -199,7 +224,11 @@ export async function warmUp(
   }
   if (!lockWarm(dir)) return 'locked';
   const started = Date.now();
+  let claimed = false;
   try {
+    // Under the lock: another runner's warm-up of this template uses the same sandbox name, so the same slot.
+    claimed = await w.claim();
+    if (!claimed) return 'full';
     // A warm sandbox left by a runner that died mid-warm-up.
     await sbx(['rm', '-f', w.sandbox]).catch(() => {});
     rmSync(src, { recursive: true, force: true });
@@ -242,7 +271,8 @@ export async function warmUp(
     await sbx(['exec', w.sandbox, 'sh', '-c', STOP_SCRIPT]);
     rmSync(src, { recursive: true, force: true });
     const saving = Date.now();
-    // unverified (sbx 0.51): `template save <sandbox> <name>` of a running sandbox.
+    // sbx 0.51 refuses to save a running sandbox (it prompts, and fails without a terminal).
+    await sbx(['stop', w.sandbox]);
     await sbx(['template', 'save', w.sandbox, template]);
     writeWarm(w.cachePath, w.name, { template, created: Date.now() });
     let bytes = 0;
@@ -269,14 +299,17 @@ export async function warmUp(
     return 'failed';
   } finally {
     // Cleanup never rejects: this runs in the background, where a rejection would end the runner.
-    await sbx(['rm', '-f', w.sandbox]).catch(() => {});
-    try {
-      rmSync(src, { recursive: true, force: true });
-    } catch (err) {
-      w.logger.warn(
-        { template, err: String(err) },
-        `runtime-sbx: could not remove the warm-up clone ${src}`,
-      );
+    if (claimed) {
+      await sbx(['rm', '-f', w.sandbox]).catch(() => {});
+      try {
+        rmSync(src, { recursive: true, force: true });
+      } catch (err) {
+        w.logger.warn(
+          { template, err: String(err) },
+          `runtime-sbx: could not remove the warm-up clone ${src}`,
+        );
+      }
+      await w.release();
     }
     unlockWarm(dir);
   }

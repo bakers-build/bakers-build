@@ -12,7 +12,7 @@
   // A Drupal setup needs these hosts beyond the sbx policy preset.
   with: { allowHosts: ['ftp.drupal.org', 'packages.drupal.org', 'git.drupalcode.org', 'registry.npmjs.org'] },
   // Optional: sbx mixin kits instead of, or on top of, a template image; see Kits.
-  // with: { kits: ['/srv/bakers/bakers-cli/addons/runtime-sbx/kits/ddev', '/srv/bakers/bakers-cli/addons/runtime-sbx/kits/node'] },
+  // with: { kits: ['ddev', 'node'] },
   // Optional: other limits than 8 GiB and 4 CPUs per sandbox; see Memory.
   // with: { memory: '12g', cpus: 6 },
 }
@@ -30,7 +30,7 @@
 - A workspace with run clones: [Git workspace](/addons/workspace-git#isolated-runs) or
   [herdr](/addons/herdr#isolated-runs).
 
-`bakers runner check` probes sbx and each sandbox's `node`, naming fixes.
+`bakers runner check` probes the host and sbx, naming fixes.
 
 ## Options
 

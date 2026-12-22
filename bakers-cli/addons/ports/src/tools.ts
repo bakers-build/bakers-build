@@ -9,7 +9,7 @@ import type {
   ToolHandler,
   ToolRequest,
 } from '@bakers-build/conductor/contract';
-import { homeBbDir } from '@bakers-build/core';
+import { homeBbDir, isDispatchBlocked } from '@bakers-build/core';
 import { servicesToShare, shareAll } from './claim-share.js';
 import type { ClaimedDiscovery, TunnelRule } from './claims.js';
 import { discoverClaimedServices } from './claims.js';
@@ -222,15 +222,13 @@ async function reapAll(
   const liveness = async (record: TunnelDesiredRecord) => {
     if (!existsSync(record.worktree)) return { live: false };
     const at = placedAt(hooks.run, record.worktree);
-    // A worktree no runtime can place any more (its sandbox removed) is gone like a vanished one.
-    if (
-      at &&
-      !(await at('true', { timeoutMs: 30_000 }).then(
-        () => true,
-        () => false,
-      ))
-    )
-      return { live: false };
+    try {
+      await at?.('true', { timeoutMs: 30_000 });
+    } catch (err) {
+      // A worktree no runtime can place any more (its sandbox removed) is gone like a vanished one;
+      // a runtime that could not tell is no evidence.
+      return { live: isDispatchBlocked(err) };
+    }
     let found: ReturnType<typeof liveTunnel>;
     try {
       found = liveTunnel(

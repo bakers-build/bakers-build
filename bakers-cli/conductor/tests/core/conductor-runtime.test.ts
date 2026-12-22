@@ -836,7 +836,7 @@ describe('runtime slot — launch wrapping', () => {
           [],
           { wraps: [], cleanups: [] },
           {
-            envCommand: (wt, command) => {
+            envCommand: async (wt, command) => {
               if (wt !== worktree) throw new Error(`no sandbox for ${wt}`);
               return `inside ${command}`;
             },
@@ -846,7 +846,7 @@ describe('runtime slot — launch wrapping', () => {
       const commands = new Map<string, EnvCommand | null>();
       s.config.runtime_env_command = commands;
       const found = await s.conductor.findEnvCommand(worktree);
-      expect(found?.(worktree, 'up', [])).toBe('inside up');
+      expect(await found?.(worktree, 'up', [])).toBe('inside up');
       expect(commands.get(worktree)).toBe(found);
       expect(await s.conductor.findEnvCommand('/elsewhere')).toBeUndefined();
     });

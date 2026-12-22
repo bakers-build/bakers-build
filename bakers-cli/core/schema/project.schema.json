@@ -425,7 +425,7 @@
         "network": true
       },
       "unevaluatedProperties": false,
-      "description": "The project's runtime restrictions, locked paths per runtime alias and runtime slot keys; a slot key applies only when the machine's runtime.allow lists it.",
+      "description": "The project's runtime restrictions, locked paths and warm profile per runtime alias, and runtime slot keys; a slot key applies only when the machine's runtime.allow lists it.",
       "additionalProperties": {
         "type": "object",
         "description": "Keyed by runtime alias: what that runtime's runs see.",
@@ -436,6 +436,10 @@
             "items": {
               "$ref": "#/$defs/relativePath"
             }
+          },
+          "warm": {
+            "$ref": "#/$defs/nonempty",
+            "description": "The provision_up profile that prepares this project's warm template, on machines whose runtime addon turns warm on (runtime-sbx). Absent: ticket sandboxes start cold."
           }
         },
         "additionalProperties": false
