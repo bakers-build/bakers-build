@@ -255,6 +255,7 @@ it('DEFAULT_COMMANDS names the split command packages', () => {
     '@bakers-build/addon-daemon',
     '@bakers-build/addon-ports',
     '@bakers-build/addon-track',
+    '@bakers-build/addon-tailnet-sync',
   ]);
   // sanity: a file URL is a valid base
   expect(pathToFileURL(join(process.cwd(), 'x')).href).toMatch(/^file:/);

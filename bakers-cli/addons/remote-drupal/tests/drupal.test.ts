@@ -2273,6 +2273,17 @@ describe('preview session and host (zero-config previews)', () => {
     );
   });
 
+  it('vpnJoin POSTs the waiting login to bakers/vpn/join', async () => {
+    const post = vi.fn(async () => ({ data: { attributes: {} } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    await remote.vpnJoin('runner-1', 'hskey-authreq-1');
+    expect(post).toHaveBeenCalledWith('bakers/vpn/join', {
+      data: {
+        attributes: { conductor_id: 'runner-1', login_id: 'hskey-authreq-1' },
+      },
+    });
+  });
+
   it('previewHost POSTs bakers/preview/host and returns the host', async () => {
     const post = vi.fn(async () => ({
       data: { attributes: { host: 'bakers-1-web-abcdefgh.preview.test' } },

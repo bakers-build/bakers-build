@@ -395,6 +395,8 @@ export interface BbRemote {
   previewSession?(conductorId: string, issue: boolean): Promise<PreviewSession>;
   /** The workspace's VPN login server; absent: no VPN. */
   vpnSession?(conductorId: string): Promise<{ login_server: string | null }>;
+  /** Asks for this conductor's machine to be admitted to the VPN; absent: not offered. */
+  vpnJoin?(conductorId: string, loginId: string): Promise<void>;
   /** The host the server assigns to a ticket's service on this conductor. */
   previewHost?(
     conductorId: string,

@@ -1,5 +1,6 @@
-// Joins the workspace's VPN login server with a single-use key the runner
-// mints itself from the operator's OAuth client secret. bakers installs and
+// Joins the workspace's VPN login server: with the operator's OAuth client secret
+// through a single-use key the runner mints itself, without it by asking the
+// workspace's `bakers vpn-sync` to admit the waiting login. bakers installs and
 // changes nothing on the machine: a missing piece is reported with its fix.
 
 import { execFile } from 'node:child_process';
@@ -9,15 +10,18 @@ import type {
   RunnerContext,
 } from '@bakers-build/conductor/contract';
 
+/** How long a machine waits to be admitted. */
+const JOIN_MS = 180_000;
 const TAG = 'tag:bb-machine';
 const SECRET_ENV = 'BAKERS_VPN_CLIENT_SECRET';
+const ADMISSION = `the workspace's \`bakers vpn-sync\` must be running to admit it, or ${SECRET_ENV} set`;
 const RERUN = 'then rerun `bakers runner check`';
 
 type VpnState =
   | { kind: 'off' }
   | { kind: 'joined'; host: string }
   | { kind: 'missing'; text: string }
-  | { kind: 'join'; login: string; host: string; secret: string };
+  | { kind: 'join'; login: string; host: string; secret?: string };
 
 /** `runner_check`: the VPN row. */
 export async function checkVpn(
@@ -34,23 +38,43 @@ export async function checkVpn(
       return { text: state.text, ok: false };
     case 'join':
       return {
-        text: `vpn: not joined yet — the runner joins ${state.login} as ${state.host} when it starts`,
+        text:
+          `vpn: not joined yet — the runner joins ${state.login} as ${state.host} when it starts` +
+          (state.secret ? '' : `; ${ADMISSION}`),
         ok: true,
       };
   }
 }
 
-/** `runner_started`: joins once; never throws, never logs the secret or the key. */
+/**
+ * `runner_started`: joins once; never throws, never logs the secret, the key or
+ * the login ID. Waiting to be admitted goes on in the background until stopped.
+ */
 export async function joinVpn(
   ctx: RunnerContext,
   sshUser: string,
-): Promise<void> {
-  let secrets: string[] = [];
+): Promise<{ stop(): Promise<void> } | undefined> {
+  const secrets: string[] = [];
+  const joinFailed = (err: unknown) => {
+    const reason = err instanceof Error ? err.message : String(err);
+    ctx.logger.warn({}, redact(`vpn: join failed — ${reason}`, secrets));
+  };
   try {
     const state = await vpnState(ctx, sshUser);
     if (state.kind === 'missing') ctx.logger.warn({}, state.text);
-    if (state.kind !== 'join') return;
-    secrets = [state.secret];
+    if (state.kind !== 'join') return undefined;
+    if (!state.secret) {
+      const { login, host } = state;
+      const end = new AbortController();
+      void askToJoin(ctx, login, host, secrets, end.signal).then(
+        () => ctx.logger.info({}, `vpn: joined ${login} as ${host}`),
+        (err: unknown) => {
+          if (!end.signal.aborted) joinFailed(err);
+        },
+      );
+      return { stop: async () => end.abort() };
+    }
+    secrets.push(state.secret);
     const key = await mintKey(state.login, state.secret, secrets);
     secrets.push(key);
     const up = await tailscale(
@@ -72,9 +96,51 @@ export async function joinVpn(
     if (!up.ok) throw new Error(`tailscale up failed: ${up.stderr.trim()}`);
     ctx.logger.info({}, `vpn: joined ${state.login} as ${state.host}`);
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
-    ctx.logger.warn({}, redact(`vpn: join failed — ${reason}`, secrets));
+    joinFailed(err);
   }
+  return undefined;
+}
+
+/**
+ * Starts a login, hands its ID to bakers and waits until the VPN sync has
+ * admitted and tagged this machine. bakers keeps a request for 2 minutes, so it
+ * is repeated. The login ID goes into `secrets`: whoever has it could admit it.
+ */
+async function askToJoin(
+  ctx: RunnerContext,
+  login: string,
+  host: string,
+  secrets: string[],
+  signal: AbortSignal,
+): Promise<void> {
+  const args = ['up', '--reset', '--login-server', login, '--ssh'];
+  let failed: string | undefined;
+  // Ends only once the machine is admitted, so it is not awaited.
+  void tailscale([...args, '--hostname', host], JOIN_MS, signal).then((up) => {
+    if (!up.ok) failed = `tailscale up failed: ${up.stderr.trim()}`;
+  });
+  const waiting = `${login}/register/`.toLowerCase();
+  const deadline = Date.now() + JOIN_MS;
+  let asked = { id: '', at: 0 };
+  let refused = '';
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    signal.throwIfAborted();
+    if ((await joinedHost()) === host) return;
+    if (failed !== undefined) throw new Error(failed);
+    const status = json(await tailscale(['status', '--json']));
+    const url = String(status?.AuthURL ?? '');
+    if (!url.toLowerCase().startsWith(waiting)) continue;
+    const id = url.slice(waiting.length);
+    if (id === asked.id && Date.now() - asked.at < 60000) continue;
+    asked = { id, at: Date.now() };
+    secrets.push(id);
+    refused = await (ctx.vpn?.join?.(id) ?? Promise.resolve()).then(
+      () => '',
+      (err: unknown) => ` (${err instanceof Error ? err.message : err})`,
+    );
+  }
+  throw new Error(`not admitted within 3 minutes${refused}: ${ADMISSION}`);
 }
 
 /**
@@ -153,12 +219,12 @@ async function vpnState(
       `allow it: sudo tailscale set --operator=${user}`,
     );
   const secret = process.env[SECRET_ENV];
-  if (!secret)
+  if (!secret && !ctx.vpn.join)
     return missing(
       `${SECRET_ENV} is not set`,
       "set it to the runners' OAuth client secret from your VPN operator",
     );
-  return { kind: 'join', login, host, secret };
+  return { kind: 'join', login, host, ...(secret ? { secret } : {}) };
 }
 
 /** A single-use key for {@link TAG} that expires after 300 s. */
@@ -225,17 +291,26 @@ interface Ran {
   stderr: string;
 }
 
-function tailscale(args: string[], timeout = 3000): Promise<Ran> {
-  return run('tailscale', args, timeout);
+function tailscale(
+  args: string[],
+  timeout = 3000,
+  signal?: AbortSignal,
+): Promise<Ran> {
+  return run('tailscale', args, timeout, signal);
 }
 
 /** Runs without a shell; the error message (it names the arguments) is never passed on. */
-function run(file: string, args: string[], timeout = 3000): Promise<Ran> {
+function run(
+  file: string,
+  args: string[],
+  timeout = 3000,
+  signal?: AbortSignal,
+): Promise<Ran> {
   return new Promise((resolve) => {
     execFile(
       file,
       args,
-      { encoding: 'utf8', timeout, maxBuffer: 1 << 20 },
+      { encoding: 'utf8', timeout, maxBuffer: 1 << 20, signal },
       (error, stdout, stderr) =>
         resolve({ ok: !error, stdout: String(stdout), stderr: String(stderr) }),
     );

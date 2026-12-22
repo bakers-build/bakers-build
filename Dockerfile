@@ -127,7 +127,8 @@ WORKDIR /repo/bakers-cli
 RUN npm install --no-save --no-audit --no-fund typescript@5.9.3 @types/node@22
 COPY bakers-cli/tsconfig.base.json ./
 COPY bakers-cli/addons/tailnet-sync/package.json bakers-cli/addons/tailnet-sync/tsconfig.json addons/tailnet-sync/
-COPY bakers-cli/addons/tailnet-sync/src addons/tailnet-sync/src
+# Only the file mode; the rest is the CLI's `bakers vpn-sync`.
+COPY bakers-cli/addons/tailnet-sync/src/main.ts bakers-cli/addons/tailnet-sync/src/policy.ts bakers-cli/addons/tailnet-sync/src/sync.ts addons/tailnet-sync/src/
 RUN npx tsc -p addons/tailnet-sync
 
 FROM node:22-bookworm-slim AS tailnet-sync

@@ -549,6 +549,12 @@ export class DrupalBbRemote implements BbRemote {
     return { login_server: login };
   }
 
+  async vpnJoin(conductorId: string, loginId: string): Promise<void> {
+    await this.api.post('bakers/vpn/join', {
+      data: { attributes: { conductor_id: conductorId, login_id: loginId } },
+    });
+  }
+
   async previewHost(
     conductorId: string,
     ticket: string,

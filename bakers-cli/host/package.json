@@ -59,6 +59,7 @@
     "@bakers-build/addon-runtime-bwrap": "workspace:^",
     "@bakers-build/addon-runtime-microsandbox": "workspace:^",
     "@bakers-build/addon-runtime-sbx": "workspace:^",
+    "@bakers-build/addon-tailnet-sync": "workspace:^",
     "@bakers-build/addon-tailscale": "workspace:^",
     "@bakers-build/addon-track": "workspace:^",
     "@bakers-build/addon-workspace": "workspace:^",

@@ -95,10 +95,12 @@ export interface PreviewAccess {
   host(ticket: string, key: string): Promise<string>;
 }
 
-/** The runner's VPN call on its bakers server, as this conductor. */
+/** The runner's VPN calls on its bakers server, as this conductor. */
 export interface VpnAccess {
   /** The workspace's VPN login server; null: the workspace names none. */
   session(): Promise<{ login_server: string | null }>;
+  /** Asks the workspace's VPN sync to admit this machine's waiting login; absent: not offered. */
+  join?(loginId: string): Promise<void>;
 }
 
 /** What `runner_started` and `runner_check` listeners get. */

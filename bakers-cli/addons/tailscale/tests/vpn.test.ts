@@ -196,6 +196,118 @@ describe('VPN join', () => {
   });
 });
 
+describe('VPN join without a client secret', () => {
+  const LOGIN_ID = 'hskey-authreq-9cfd90ecde1b1965d2174e7e';
+  const waiting = JSON.stringify({
+    BackendState: 'NeedsLogin',
+    AuthURL: `${LOGIN}/register/${LOGIN_ID}`,
+  });
+  const asking = (join: (id: string) => Promise<void>): RunnerContext => ({
+    ...context(LOGIN),
+    vpn: { session: async () => ({ login_server: LOGIN }), join },
+  });
+  beforeEach(() => {
+    vi.stubEnv('BAKERS_VPN_CLIENT_SECRET', undefined);
+    vi.useFakeTimers();
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  it('sends its waiting login to bakers and is joined once it carries the tag', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const join = vi.fn(async () => {
+      answers['status --json'] = status('Running', 'bb-box-1');
+      setTimeout(() => {
+        answers['status --json'] = status('Running', 'bb-box-1', [
+          'tag:bb-machine',
+        ]);
+      }, 10_000);
+    });
+    const started = hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(3_000);
+    answers['status --json'] = waiting;
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(logs).toEqual([]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await started;
+
+    expect(join.mock.calls).toEqual([[LOGIN_ID]]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(execFile).toHaveBeenCalledWith(
+      'tailscale',
+      [
+        'up',
+        '--reset',
+        '--login-server',
+        LOGIN,
+        '--ssh',
+        '--hostname',
+        'bb-box-1',
+      ],
+      expect.anything(),
+      expect.any(Function),
+    );
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain(`joined ${LOGIN} as bb-box-1`);
+  });
+
+  it('repeats the request, gives up after 3 minutes, and never logs the login ID', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const join = vi.fn(async (id: string) => {
+      throw new Error(`refused ${id}`);
+    });
+    const started = hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(1_000);
+    answers['status --json'] = waiting;
+    await vi.advanceTimersByTimeAsync(185_000);
+    await started;
+    expect(join.mock.calls.length).toBeGreaterThan(2);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('refused [redacted]');
+    expect(logs[0]).toContain('bakers vpn-sync');
+    expect(logs.join()).not.toContain(LOGIN_ID);
+  });
+
+  it('waits in the background and ends when the runner stops', async () => {
+    tailscale({ ...ready, 'status --json': waiting });
+    const join = vi.fn(async () => {});
+    const started = await hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(join).toHaveBeenCalledTimes(1);
+    const up = vi
+      .mocked(execFile)
+      .mock.calls.find((c) => c[1]?.[0] === 'up')?.[2] as {
+      signal: AbortSignal;
+    };
+    await started?.stop();
+    expect(up.signal.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(185_000);
+    expect(join).toHaveBeenCalledTimes(1);
+    expect(logs).toEqual([]);
+  });
+
+  it('never sends a login of another server', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const join = vi.fn(async () => {});
+    const started = hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(1_000);
+    answers['status --json'] = waiting.replace(LOGIN, 'https://other.test');
+    await vi.advanceTimersByTimeAsync(185_000);
+    await started;
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it('runner check explains who admits the machine, and names the secret as the other way', async () => {
+    tailscale(ready);
+    const rows = await hook().runner_check?.(asking(async () => {}));
+    expect(rows?.[0]?.ok).toBe(true);
+    expect(rows?.[0]?.text).toContain('bakers vpn-sync');
+    expect(rows?.[0]?.text).toContain('BAKERS_VPN_CLIENT_SECRET');
+  });
+});
+
 describe('VPN prerequisites', () => {
   it.each([
     ['the tailscale client', { version: undefined }, 'tailscale.com/download'],

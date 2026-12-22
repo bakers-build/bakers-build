@@ -31,10 +31,7 @@ export function tailscaleHook(
   const user = encodeURIComponent(sshUser);
   return {
     id: 'tailscale',
-    runner_started: async (ctx) => {
-      await joinVpn(ctx, sshUser);
-      return undefined;
-    },
+    runner_started: (ctx) => joinVpn(ctx, sshUser),
     runner_check: async (ctx) => [await checkVpn(ctx, sshUser)],
     async before_conductor_start(machine) {
       if (machine.connection_url !== undefined) return;
