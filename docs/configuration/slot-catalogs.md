@@ -106,7 +106,7 @@ rejected: project agents.permissions = "yolo" (not in agents.allow)
 
 ### Runtime prompt {#runtime-prompt}
 
-After the instructions, every run's prompt carries its runtime's rules: what a run may do there beyond the ticket's step. The host adds `Not isolated: install nothing and touch no file outside the worktree.` The isolating runtimes add nothing, so a run may install software inside them. `runtime.prompt` replaces the text for every runtime that reads it, a catalog entry's `with.prompt` for that entry alone, and `''` removes it. A project may set it only where the machine lists `prompt` in `runtime.allow`, because it can loosen the host's rule.
+After the instructions, every run's prompt carries its runtime's rules: what a run may do there beyond the ticket's step. The host adds `Not isolated: touch no file outside the worktree. Install only the project's own dependencies, inside the worktree or its containers.` The isolating runtimes add nothing, so a run may install software inside them. `runtime.prompt` replaces the text for every runtime that reads it, a catalog entry's `with.prompt` for that entry alone, and `''` removes it. A project may set it only where the machine lists `prompt` in `runtime.allow`, because it can loosen the host's rule.
 
 ```js
 // ~/.bakers/machine.config.js
