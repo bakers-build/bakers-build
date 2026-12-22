@@ -58,6 +58,7 @@ export function vmContract(id: string, makeHost: () => VmHost) {
       root = mkdtempSync(join(tmpdir(), 'bb-vm-contract-'));
       parent = join(root, 'parent');
       mkdirSync(parent);
+      mkdirSync(join(root, 'cli'));
       const git = (...args: string[]) =>
         execFileSync(
           'git',
@@ -101,6 +102,7 @@ export function vmContract(id: string, makeHost: () => VmHost) {
     });
     const nameOf = (key: string) => `${sandboxPrefix(cache())}${key}`;
     const agent = {
+      installCommand: 'npm i -g claude',
       secrets: { CLAUDE_CODE_OAUTH_TOKEN: OAUTH },
       modelApi: {
         target: 'https://api.anthropic.com',

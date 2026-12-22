@@ -4,6 +4,7 @@ import { connect, createServer } from 'node:net';
 
 const planPath = process.argv[2];
 const plan = JSON.parse(readFileSync(planPath, 'utf8'));
+rmSync(planPath, { force: true });
 // The pane's terminal and locale variables: no secrets, needed for colour and redraw.
 const TERMINAL =
   /^(TERM|COLORTERM|TERM_PROGRAM|TERM_PROGRAM_VERSION|LANG|LANGUAGE|LC_[A-Z_]+|NO_COLOR|FORCE_COLOR)$/;
@@ -17,25 +18,32 @@ const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 
 // The guest's run env: a 0600 file in the run home that the VM's start script sources and removes.
 const guest = pick((key) => plan.guestKeys.includes(key) || TERMINAL.test(key));
+// `wx`: the VM can write to this directory, so never through a link it left there.
+rmSync(plan.envFile, { force: true });
 writeFileSync(
   plan.envFile,
   Object.entries(guest)
     .map(([key, value]) => `${key}=${quote(value)}\n`)
     .join(''),
-  { mode: 0o600 },
+  { mode: 0o600, flag: 'wx' },
 );
-// The msb client: its own keys (MSB_HOME, the credentials msb holds back as secrets) and the terminal.
+// The msb client needs the terminal and its state directory; a running VM already has its secrets.
 const client = {
-  ...pick((key) => plan.clientKeys.includes(key) || TERMINAL.test(key)),
+  ...pick((key) => TERMINAL.test(key)),
+  MSB_HOME: plan.msbHome,
   PATH: plan.hostPath,
 };
 
-// The VM reaches the tool server only through this socket (`msb run --vsock`).
+// The VM reaches the tool server only through this socket (`msb create --vsock`). The port is read
+// per connection, so a restarted runner is found again.
 let relay;
 if (plan.tools) {
   rmSync(plan.tools.socket, { force: true });
   relay = createServer((socket) => {
-    const upstream = connect(plan.tools.port, '127.0.0.1');
+    const upstream = connect(
+      Number(readFileSync(plan.tools.portFile, 'utf8')),
+      '127.0.0.1',
+    );
     socket.pipe(upstream).pipe(socket);
     for (const end of [socket, upstream])
       end.on('error', () => {
@@ -46,10 +54,9 @@ if (plan.tools) {
   await new Promise((done) => relay.listen(plan.tools.socket, done));
 }
 
-writeFileSync(`${planPath}.pid`, String(process.pid), { mode: 0o600 });
 const done = () => {
   relay?.close();
-  for (const path of [`${planPath}.pid`, plan.envFile, plan.tools?.socket])
+  for (const path of [plan.envFile, plan.tools?.socket])
     if (path) rmSync(path, { force: true });
 };
 const child = spawn('msb', plan.argv, { env: client, stdio: 'inherit' });

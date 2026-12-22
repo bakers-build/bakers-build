@@ -145,6 +145,9 @@ const PERMITTED_SIBLINGS = {
   '@bakers-build/addon-ports-frp': ['@bakers-build/addon-ports'],
   // The VM runtimes are backends of `addon-runtime-vm`; it never edges one.
   '@bakers-build/addon-runtime-sbx': ['@bakers-build/addon-runtime-vm'],
+  '@bakers-build/addon-runtime-microsandbox': [
+    '@bakers-build/addon-runtime-vm',
+  ],
   // The forge backends implement `@bakers-build/addon-forge`'s ForgeBackend
   // contract (its `./backend` export); the host depends on them, never forge.
   '@bakers-build/addon-forge-github': ['@bakers-build/addon-forge'],

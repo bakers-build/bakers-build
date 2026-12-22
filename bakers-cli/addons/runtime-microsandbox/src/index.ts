@@ -9,10 +9,11 @@ import {
   statSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
+import { type AddressInfo, createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { projectRootOf } from '@bakers-build/addon-runtime-vm';
 import type { RuntimePlugin } from '@bakers-build/conductor/contract';
 import { cliRootOf } from '@bakers-build/core';
 import {
@@ -68,9 +69,33 @@ function dockerPackageDir(): string {
   }
 }
 
-const run = promisify(execFile);
 const exec: MicrosandboxDeps['exec'] = (file, args, opts) =>
-  run(file, args, opts?.env ? { env: { ...process.env, ...opts.env } } : {});
+  new Promise((done, fail) => {
+    const child = execFile(
+      file,
+      args,
+      {
+        maxBuffer: 16 * 1024 * 1024,
+        ...(opts?.env ? { env: { ...process.env, ...opts.env } } : {}),
+      },
+      (err, stdout, stderr) =>
+        err
+          ? fail(new Error(`${file} ${args[0]} failed: ${stderr || err}`))
+          : done({ stdout }),
+    );
+    child.stdin?.end(opts?.input);
+  });
+
+/** Port 0 asks for any free loopback port; the port listened on, or undefined when it is taken. */
+const listenOnce = (port: number) =>
+  new Promise<number | undefined>((done) => {
+    const server = createServer();
+    server.once('error', () => done(undefined));
+    server.listen(port, '127.0.0.1', () => {
+      const { port: got } = server.address() as AddressInfo;
+      server.close(() => done(got));
+    });
+  });
 
 export function runtimeMicrosandbox(
   options: MicrosandboxOptions = {},
@@ -88,7 +113,7 @@ export function runtimeMicrosandbox(
       agent.installCommand
         ? undefined
         : `runtime-microsandbox: agent ${agent.id} has no installCommand`,
-    createRuntime: async (_config, { logger }) => {
+    createRuntime: async (config, { logger, warmProfile }) => {
       const msbHome = options.msbHome || process.env.MSB_HOME || undefined;
       preflight({
         platform: process.platform,
@@ -130,8 +155,17 @@ export function runtimeMicrosandbox(
       );
       return microsandboxRuntime(options, {
         exec,
-        env: process.env,
         logger,
+        hostPath: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+        home,
+        freePort: async () => (await listenOnce(0)) as number,
+        portIsFree: async (port) => (await listenOnce(port)) !== undefined,
+        project: config.project,
+        provisionUp: config.hooks?.provision_up,
+        warmProfile,
+        projectRoot: options.warm
+          ? projectRootOf(config.config_path)
+          : undefined,
         cachePath: join(
           process.env.XDG_CACHE_HOME || join(home, '.cache'),
           'bakers/runtime-microsandbox',

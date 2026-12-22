@@ -1,6 +1,7 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { VmBackend } from './backend.js';
 import { holdSlot } from './slots.js';
 
@@ -47,3 +48,24 @@ export const holdRunning = (
     pid,
     now: Date.now,
   });
+
+/** The main clone holding the config, linked worktrees included (as core's deriveCheckoutRoot); undefined outside Git (the warm-up then stays off). */
+export const projectRootOf = (configPath: string) => {
+  try {
+    return dirname(
+      execFileSync(
+        'git',
+        [
+          '-C',
+          dirname(configPath),
+          'rev-parse',
+          '--path-format=absolute',
+          '--git-common-dir',
+        ],
+        { stdio: 'pipe', encoding: 'utf8' },
+      ).trim(),
+    );
+  } catch {
+    return undefined;
+  }
+};

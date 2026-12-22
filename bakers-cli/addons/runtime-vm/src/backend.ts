@@ -71,6 +71,13 @@ export interface VmInfo {
   mounts?: string[] | undefined;
 }
 
+/** The agent a sandbox is made or started for. */
+export interface VmAgent
+  extends Pick<AgentRuntimeInfo, 'installCommand' | 'modelApi'> {
+  /** The model credentials by variable name; the values never go into argv or a record. */
+  credentials: Record<string, string>;
+}
+
 /** The whole wanted sandbox, so a backend may fix all of it at create. */
 export interface VmSpec {
   name: string;
@@ -80,6 +87,7 @@ export interface VmSpec {
   mounts: string[];
   /** Every host it may reach beyond the backend's own base. */
   hosts: string[];
+  agent: VmAgent;
   /** Start from this warm template (its `warmName`); absent: cold. */
   warm?: string | undefined;
 }
@@ -91,6 +99,8 @@ export interface WarmBuild {
   projectRoot: string;
   command: string;
   hosts: string[];
+  /** The agent of the run that asked for it. */
+  agent: VmAgent;
   claim(): Promise<boolean>;
   release(): Promise<void>;
 }
@@ -110,6 +120,11 @@ export interface VmBackend {
   list(): Promise<VmInfo[]>;
   exists(name: string): Promise<boolean>;
   create(spec: VmSpec): Promise<void>;
+  /**
+   * Readies a sandbox for the run of `agent`, or for a command (no `agent`), when `exec` alone
+   * cannot: what a stop ended, a changed credential.
+   */
+  start?(name: string, agent?: VmAgent): Promise<void>;
   stop(name: string): Promise<void>;
   /** Also when it does not exist. */
   remove(name: string): Promise<void>;

@@ -3,6 +3,7 @@ import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { projectRootOf } from '@bakers-build/addon-runtime-vm';
 import type {
   RuntimePlugin,
   SandboxPreflight,
@@ -87,27 +88,6 @@ const hostPreflight = () =>
       }
     },
   });
-
-/** The main clone holding the config, linked worktrees included (as core's deriveCheckoutRoot); undefined outside Git (the warm-up then stays off). */
-export const projectRootOf = (configPath: string) => {
-  try {
-    return dirname(
-      execFileSync(
-        'git',
-        [
-          '-C',
-          dirname(configPath),
-          'rev-parse',
-          '--path-format=absolute',
-          '--git-common-dir',
-        ],
-        { stdio: 'pipe', encoding: 'utf8' },
-      ).trim(),
-    );
-  } catch {
-    return undefined;
-  }
-};
 
 /** Ticket directories and host-only sandbox records. */
 const cachePath = () =>

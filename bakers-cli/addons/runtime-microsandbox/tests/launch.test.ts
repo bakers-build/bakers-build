@@ -31,14 +31,14 @@ beforeEach(async () => {
     `#!${process.execPath}
 const fs = require('node:fs');
 const http = require('node:http');
-const plan = JSON.parse(fs.readFileSync(process.env.PLAN, 'utf8'));
+const plan = { envFile: process.argv[2], tools: { socket: process.argv[3] } };
 const out = { argv: process.argv.slice(2), env: process.env, envFile: fs.readFileSync(plan.envFile, 'utf8'), envFileMode: fs.statSync(plan.envFile).mode & 0o777 };
 http.get({ socketPath: plan.tools.socket, path: '/mcp' }, (res) => {
   let body = '';
   res.on('data', (c) => (body += c));
   res.on('end', () => {
     out.tools = body;
-    fs.writeFileSync(process.env.OUT, JSON.stringify(out));
+    fs.writeFileSync(process.argv[4], JSON.stringify(out));
     process.exit(7);
   });
 });
@@ -53,16 +53,23 @@ afterEach(() => {
 
 it('hands the guest its env in a private file, msb only its own keys, and relays the tool port', async () => {
   const planPath = join(root, 'home.launch.json');
+  // Looked up per connection: a restarted runner has another port.
+  const portFile = join(root, 'tools.port');
+  writeFileSync(portFile, String(port));
   const out = join(root, 'out.json');
   writeFileSync(
     planPath,
     JSON.stringify({
-      argv: ['run', '--name', 'bb-run-x'],
+      argv: [
+        join(root, 'home/.bb-run.env'),
+        join(root, 'home.tools.sock'),
+        out,
+      ],
+      msbHome: '/srv/msb',
       hostPath: join(root, 'bin'),
       envFile: join(root, 'home/.bb-run.env'),
       guestKeys: ['BAKERS_RUN_TOKEN', 'ODD'],
-      clientKeys: ['MSB_HOME', 'ANTHROPIC_API_KEY', 'PLAN', 'OUT'],
-      tools: { socket: join(root, 'home.tools.sock'), port },
+      tools: { socket: join(root, 'home.tools.sock'), portFile },
     }),
   );
   const child = spawn(process.execPath, [launcher, planPath], {
@@ -72,20 +79,16 @@ it('hands the guest its env in a private file, msb only its own keys, and relays
       BAKERS_RUN_TOKEN: 'run-token',
       ODD: "it's $HOME",
       ANTHROPIC_API_KEY: 'sk-test-secret',
-      MSB_HOME: '/srv/msb',
       UNRELATED_SECRET: 'nope',
-      PLAN: planPath,
-      OUT: out,
     },
     stdio: 'pipe',
   });
   const code = await new Promise((done) => child.on('exit', done));
   expect(code).toBe(7);
   const seen = JSON.parse(readFileSync(out, 'utf8'));
-  expect(seen.argv).toEqual(['run', '--name', 'bb-run-x']);
   expect(seen.tools).toBe('tools-ok');
-  // msb itself: its keys, the terminal, the host PATH; never the guest's run env.
-  expect(seen.env.ANTHROPIC_API_KEY).toBe('sk-test-secret');
+  // msb itself: its state directory, the terminal, the host PATH; never the guest's run env.
+  expect(seen.env.ANTHROPIC_API_KEY).toBeUndefined();
   expect(seen.env.MSB_HOME).toBe('/srv/msb');
   expect(seen.env.TERM).toBe('xterm-256color');
   expect(seen.env.PATH).toBe(join(root, 'bin'));
@@ -101,5 +104,5 @@ it('hands the guest its env in a private file, msb only its own keys, and relays
   // Nothing is left behind once msb exits.
   expect(existsSync(join(root, 'home/.bb-run.env'))).toBe(false);
   expect(existsSync(join(root, 'home.tools.sock'))).toBe(false);
-  expect(existsSync(`${planPath}.pid`)).toBe(false);
+  expect(existsSync(planPath)).toBe(false);
 });

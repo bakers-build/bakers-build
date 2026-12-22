@@ -25,6 +25,7 @@ import {
 import {
   DEFAULT_MEMORY,
   type TicketState,
+  type VmAgent,
   type VmBackend,
   type VmDeps,
   type VmOptions,
@@ -222,7 +223,7 @@ export function vmRuntime(
   /** After a failed warm create, tickets start cold for an hour instead of failing and rebuilding each time. */
   let warmCreateFailedAt = Number.NEGATIVE_INFINITY;
   /** At most one warm-up per runtime (and per host, by its lock); never awaited by a run. */
-  const startWarmUp = (name: string) => {
+  const startWarmUp = (name: string, agent: VmAgent) => {
     if (warming || Date.now() - warmFailedAt < WARM_RETRY_MS) return;
     const sandbox = `${prefix}warm-${name}`;
     // No room on the host: skipped like a locked warm-up, tried again with the next cold create.
@@ -233,6 +234,7 @@ export function vmRuntime(
         projectRoot: deps.projectRoot as string,
         command: warmCommand as string,
         hosts,
+        agent,
         claim: () => claim(sandbox, process.pid),
         release: () => release(sandbox, true),
       })
@@ -291,6 +293,7 @@ export function vmRuntime(
     name: string,
     launch: RuntimeLaunch,
     workload: string,
+    agent: VmAgent,
   ): Promise<TicketState> => {
     const ws = launch.workspacePath;
     const clone = loadRunClone(ws);
@@ -308,7 +311,7 @@ export function vmRuntime(
         .filter((path) => !within(resolve(path), resolve(ws)))
         .map((path) => `${path}:ro`),
     ];
-    const spec: VmSpec = { name, workload, mounts, hosts };
+    const spec: VmSpec = { name, workload, mounts, hosts, agent };
     const recreate = `remove it with \`${backend.removeCommand(name)}\` to recreate it`;
     const listed = await backend.exists(name);
     const known = readState(name);
@@ -368,7 +371,7 @@ export function vmRuntime(
     }
     if (!warmed) await backend.create(spec);
     if (fromWarm && (fromWarm.state !== 'fresh' || !warmed))
-      startWarmUp(fromWarm.name);
+      startWarmUp(fromWarm.name, agent);
     await backend.allow?.(name, hosts);
     if (warmed && fromWarm) {
       await backend.warm?.restored?.(name, fromWarm.name);
@@ -442,6 +445,7 @@ export function vmRuntime(
           () => false,
         );
       const credentials = credentialsFor(launch);
+      const agent: VmAgent = { ...launch, credentials };
       try {
         ready ??= backend.ready?.();
         await ready;
@@ -455,7 +459,7 @@ export function vmRuntime(
       if (!room) throw held(`${noRoom}; held`);
       try {
         // Every run: the sandbox may have been removed since the last one.
-        const state = await ensureSandbox(name, launch, workload).catch(
+        const state = await ensureSandbox(name, launch, workload, agent).catch(
           (err) => {
             throw held(err);
           },
@@ -480,6 +484,9 @@ export function vmRuntime(
             () => Date.now() >= until,
           );
         }
+        await backend.start?.(name, agent).catch((err) => {
+          throw held(err);
+        });
         // The image brings the tools; an agent declares what its launch runs besides itself.
         // The declaration gates the regex, which also matches a prompt that names node.
         if (
@@ -651,6 +658,7 @@ export function vmRuntime(
           );
       } else if (key !== undefined && !(await claim(state.name)))
         throw new Error(`${noRoom}, all busy; try again when a run has ended`);
+      else if (key !== undefined) await backend.start?.(state.name);
       const wrapped = backend.toolLine(
         state.name,
         worktreePath,
