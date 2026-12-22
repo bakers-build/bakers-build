@@ -15,3 +15,7 @@ it('starts an agent with an installCommand or under a configured image', () => {
     runtimeDocker({ image: 'mine' }).agentFailure?.({ id: 'codex' }),
   ).toBeUndefined();
 });
+
+it('declares that it probes the agent before the first launch', () => {
+  expect(runtimeDocker().probesAgent).toBe(true);
+});

@@ -641,7 +641,7 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
       ),
     );
   const runtime = config.runtime;
-  const warning = runtimeSandboxWarning(runtime?.id, !!runtime?.preflight);
+  const warning = runtimeSandboxWarning(runtime);
   if (warning) console.warn(`warning: ${warning}`);
   const checked = runtime && (await runtime.preflight?.());
   if (checked) {
@@ -1467,10 +1467,7 @@ async function cmdStartBody(
   if (!(await ensureAuthenticated(config, logger))) return;
   // The loop withholds claims while this fails; say so before it starts.
   // Best-effort: an agent config the loop cannot load fails there, as before.
-  const warning = runtimeSandboxWarning(
-    config.runtime?.id,
-    !!config.runtime?.preflight,
-  );
+  const warning = runtimeSandboxWarning(config.runtime);
   if (warning) console.warn(`warning: ${warning}`);
   try {
     for (const line of await sandboxFailures(

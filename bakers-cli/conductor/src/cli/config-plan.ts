@@ -33,6 +33,7 @@ import {
 import {
   type ConnectionAuthType,
   DEFAULT_SLOT_ADDON,
+  ESSENTIALS_ADDON,
   renderCommittedConfig,
   renderGlobalConnection,
   renderHostMachine,
@@ -933,7 +934,7 @@ export function planConfig(options: ConfigPlanOptions = {}): ConfigPlan {
         )
           e.set(
             'plugins',
-            "[{ plugin: '@bakers-build/addon-essentials' }, { plugin: '@dropsh/plugin-oauth2', export: 'oauth2Plugin', with: { id: 'bakers', default: true, type: 'oauth2_client_credentials', scope: 'bb:session' } }]",
+            `[{ plugin: '${ESSENTIALS_ADDON}' }, { plugin: '@dropsh/plugin-oauth2', export: 'oauth2Plugin', with: { id: 'bakers', default: true, type: 'oauth2_client_credentials', scope: 'bb:session' } }]`,
           );
         const prefix = oauthPrefix(e);
         if (prefix) {

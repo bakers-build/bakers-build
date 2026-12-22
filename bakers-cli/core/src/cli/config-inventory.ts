@@ -511,7 +511,9 @@ export function inventoryConfig(
         add(
           'retired_key',
           'ports',
+          // biome-ignore lint/plugin: tells the user where a retired key moved
           'The ports transport is set in the @bakers-build/addon-ports addons[] entry.',
+          // biome-ignore lint/plugin: tells the user where a retired key moved
           `Move ports into the addons[] of ${shellQuote(path)}: addons: [{ use: '@bakers-build/addon-ports', with: ${fragmentOf(ports)} }].`,
           'schema',
           'error',

@@ -35,6 +35,7 @@ import {
   stemForConfigFile,
   type TestAccount,
 } from '@bakers-build/core';
+import { DEFAULT_SERVER_ADDON } from './cli/config-templates.js';
 import { readBbProjectSelection } from './cli/project-context.js';
 import {
   SHARED_SECURITY_KEY,
@@ -739,6 +740,7 @@ function identityOf(
   };
 }
 
+// biome-ignore lint/plugin: every runner carries it to join its workspace's VPN
 const TAILSCALE_ADDON = '@bakers-build/addon-tailscale';
 
 /**
@@ -1407,9 +1409,6 @@ export async function composeConductorConfig(
     ...(connection.plugins.length > 0 ? { plugins: connection.plugins } : {}),
   };
 }
-
-/** The server a connection gets when neither it nor the project names one. */
-export const DEFAULT_SERVER_ADDON = '@bakers-build/addon-remote-drupal';
 
 /**
  * The conductor variants in a `.bakers/` dir (`conductor` for

@@ -4,7 +4,8 @@ import {
   loadBbConnectionBootstrap,
 } from '@bakers-build/core';
 import { authStatus } from 'dropsh';
-import { DEFAULT_SERVER_ADDON, resolveSlot } from '../config.js';
+import { DEFAULT_SERVER_ADDON } from '../cli/config-templates.js';
+import { resolveSlot } from '../config.js';
 import type { RemotePlugin } from '../plugins/plugins.js';
 import type { BbRemote } from '../plugins/remote.js';
 import type { ConductorFileConfig } from '../types.js';
