@@ -44,6 +44,7 @@ export async function openConductor(
     readMachine:
       overrides.readMachine ??
       (() => readMachineContext(undefined, { project: config.project })),
+    ...(overrides.envRoot ? { envRoot: overrides.envRoot } : {}),
     ...(overrides.runHook ? { runHook: overrides.runHook } : {}),
   });
 }
