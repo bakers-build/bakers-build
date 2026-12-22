@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import {
+  backupRunClone,
   type ConductorLogger,
   DispatchBlocked,
   type EnvFiles,
@@ -37,7 +38,6 @@ import type {
   HookListenerContext,
   HookName,
   HookResult,
-  WorktreeTeardown,
 } from '../plugins/executor.js';
 import {
   agentReason,
@@ -50,6 +50,7 @@ import type {
   ConductorRegistration,
   FinalizableRun,
   FrozenTicket,
+  LeftoverTicket,
   RunMetrics,
   Ticket,
   UncleanTicket,
@@ -58,6 +59,7 @@ import {
   type BbRuntime,
   blockedHostMessage,
   hostRuntime,
+  type RuntimeLeftover,
   type RuntimePlugin,
   type RuntimeRun,
   type RuntimeTraits,
@@ -300,6 +302,50 @@ export function registrationOf(
   };
 }
 
+/** The first wait after a failed teardown attempt; it doubles up to {@link MAX_TEARDOWN_WAIT_MS}. */
+const TEARDOWN_WAIT_MS = 60_000;
+const MAX_TEARDOWN_WAIT_MS = 3_600_000;
+/** A step's failure is warned about this often; the last warning also goes on the run. */
+const TEARDOWN_REPORTS = 3;
+/** How often the runtimes are asked for leftovers of closed tickets. */
+const LEFTOVER_SWEEP_MS = 3_600_000;
+
+/** An unfinished teardown, in memory: a restart starts over and may report again. */
+interface Teardown {
+  attempts: number;
+  /** No attempt before this epoch ms. */
+  nextAt: number;
+  /** Finished steps; a retry skips them. */
+  done: Set<string>;
+  /** Failed attempts by step. */
+  failed: Map<string, number>;
+}
+
+const BACKUP_FAILED =
+  'backup of unpushed commits failed, keeping worktree and sandbox';
+
+const runtimeTicket = (
+  t: Pick<UncleanTicket, 'ticketUuid' | 'identifier' | 'worktreePath'>,
+) => ({
+  uuid: t.ticketUuid,
+  identifier: t.identifier,
+  worktreePath: t.worktreePath,
+});
+
+const newTeardown = (): Teardown => ({
+  attempts: 0,
+  nextAt: 0,
+  done: new Set(),
+  failed: new Map(),
+});
+
+const retryLater = (s: Teardown) => {
+  s.nextAt =
+    Date.now() +
+    Math.min(TEARDOWN_WAIT_MS * 2 ** s.attempts, MAX_TEARDOWN_WAIT_MS);
+  s.attempts++;
+};
+
 /** A started run whose runtime reports blocked hosts, and what failing it needs. */
 interface BlockWatch {
   runtime: BbRuntime;
@@ -333,6 +379,13 @@ export class Conductor {
 
   /** Whether the executor's leftover-workspace sweep has finished this process. */
   private workspaceSweepDone = false;
+
+  /** Unfinished teardowns of closed tickets, by ticket uuid. */
+  private readonly teardowns = new Map<string, Teardown>();
+  /** Unfinished removals of runtime leftovers, by runtime alias and ticket uuid. */
+  private readonly leftovers = new Map<string, Teardown>();
+  /** The next leftover sweep, epoch ms; 0: with the first reap. */
+  private nextLeftoverSweep = 0;
 
   /** The local MCP server for addon tools; only the serve process runs one. */
   private toolServer: ToolServer | undefined;
@@ -613,23 +666,6 @@ export class Conductor {
         this.logger.warn(
           { run: runUuid, runtime: alias, err: String(err) },
           'runtime cleanup failed',
-        );
-      }
-    }
-  }
-
-  /** Best-effort per-ticket runtime teardown in every entry, like {@link cleanupRuntime}. */
-  private async removeRuntimeTicket(t: UncleanTicket): Promise<void> {
-    for (const alias of Object.keys(this.runtimes.entries)) {
-      try {
-        await (await this.runtimeFor(alias)).removeTicket?.({
-          uuid: t.ticketUuid,
-          worktreePath: t.worktreePath,
-        });
-      } catch (err) {
-        this.logger.warn(
-          { ticket: t.ticketUuid, runtime: alias, err: String(err) },
-          'runtime ticket cleanup failed',
         );
       }
     }
@@ -1526,8 +1562,9 @@ export class Conductor {
    *     leaving `cleaned_up=0` is what made every later reap repeat the same
    *     failing teardown;
    *   - `unverified` — it could not be resolved and may still be on disk (e.g.
-   *     its `worktree_path` was never persisted). Like a THROW, it logs loudly
-   *     and leaves `cleaned_up=0` so the next reconciliation retries.
+   *     its `worktree_path` was never persisted). Like a THROW, it leaves
+   *     `cleaned_up=0`, so a later reconciliation retries: after a minute,
+   *     doubling up to an hour, reported on the first three attempts only.
    * Flagging cleaned on an unverified teardown was the root cause of the ~28
    * never-touched leftovers, because the ticket then dropped off the
    * (cleaned_up=0) work list forever.
@@ -1546,13 +1583,25 @@ export class Conductor {
 
   private async enqueueReap(): Promise<void> {
     const tickets = await this.remote.fetchUncleanedTickets(this.id);
+    // Off the list: cleaned or reopened. A later close starts over.
+    for (const uuid of this.teardowns.keys())
+      if (!tickets.some((t) => t.ticketUuid === uuid))
+        this.teardowns.delete(uuid);
     for (const t of tickets) {
+      if (Date.now() < (this.teardowns.get(t.ticketUuid)?.nextAt ?? 0))
+        continue;
       this.queue.enqueue({
         key: `reap:${t.ticketUuid}`,
         lane: t.ticketUuid,
         run: () => this.reapOne(t),
       });
     }
+    if (Date.now() >= this.nextLeftoverSweep)
+      this.queue.enqueue({
+        key: 'reap:leftovers',
+        lane: 'reap:leftovers',
+        run: () => this.sweepLeftovers(),
+      });
     const sweep = this.executor.sweepWorkspaces?.bind(this.executor);
     if (
       sweep &&
@@ -1578,8 +1627,7 @@ export class Conductor {
   /**
    * Record the merge request's size on a done ticket while its worktree still
    * exists. The server keeps `metrics` writable until `cleaned_up`; a failure
-   * is logged and never holds up the teardown. A teardown that keeps failing
-   * re-measures on every reap; the rows are replaced, so they stay correct.
+   * is logged and never holds up the teardown.
    */
   private async recordMrChanges(t: UncleanTicket): Promise<void> {
     if (t.state !== 'done' || !t.hasMr) return;
@@ -1605,213 +1653,364 @@ export class Conductor {
     }
   }
 
-  /** Reaps one ticket; isolated, so one failure never aborts the rest. */
+  /**
+   * One teardown attempt of a closed ticket. Its steps fail on their own: a
+   * worktree that cannot be removed never keeps the runtime's sandbox. Only a
+   * failed commit backup holds up both, since each could take the commits along.
+   */
   private async reapOne(t: UncleanTicket): Promise<void> {
-    try {
-      // Infra teardown. The `after_done` hook runs in the worktree, then the
-      // workspace removes it — for every executor kind: a non-persistent
-      // executor still leaves an on-disk worktree behind. Pass the stable
-      // worktreePath so the workspace resolves the worktree by path, not by
-      // the mutable checked-out branch (the coding agent may rename it).
-      // Teardown is idempotent: a worktree no longer tracked is a no-op /
-      // on-disk reclaim, not a failure.
-      //
-      // The hook needs the DIRECTORY, not just a recorded path (BB-293): a
-      // hook is a shell spawned with the worktree as its `cwd`, so against an
-      // absent one the spawn fails with ENOENT and the shared exec helper logs
-      // `ERROR: exec failed` — for the very condition this ticket declares
-      // normal. There is no useful work such a hook could do either: a command
-      // that must run inside the worktree cannot run anywhere else.
-      //
-      // The absence is logged rather than passed over in silence, because an
-      // `after_done` can reach beyond the directory it runs in — deleting a
-      // container runtime's project also drops its registration and database — and
-      // that leftover is then an operator's to clear by hand.
-      //
-      // But the line states the CONDITION, not a decision about a hook: an
-      // `after_done` may be a listener, a shell command or nothing at all.
-      // Saying a hook was "skipped" would be false wherever none exists (the
-      // generated playground config is exactly such a case). What the core
-      // does know is that the directory is gone and that no `after_done` ran —
-      // both true in every configuration.
-      //
-      // `existsSync` here is a plain filesystem question, not worktree
-      // knowledge: the core stays executor-agnostic and asks nothing about
-      // git. The check is deliberately reap-local — at dispatch a worktree the
-      // workspace just created MUST exist, and silencing a hook there would
-      // hide a real provisioning failure.
-      if (t.worktreePath) {
-        // A provisioning outlives its run, never its ticket: end it before teardown.
-        await this.config.commands?.stop(t.worktreePath);
-        if (existsSync(t.worktreePath)) {
-          await this.recordMrChanges(t);
-          // BB-599: listeners get the ticket's current context; the shell
-          // hook keeps its inherited env, exactly as before.
-          const ctx =
-            this.listeners.length === 0
-              ? undefined
-              : await this.listenerContext(t.ticketUuid, t.worktreePath, {
-                  hook: 'after_done',
-                  ...(t.runUuid ? { run: { uuid: t.runUuid } } : {}),
-                });
-          await this.runSlot(
-            'after_done',
-            t.worktreePath,
-            t.ticketUuid,
-            ctx,
-            undefined,
-          );
-          // BB-663 review F2: a torn-down environment invalidates any
-          // recorded `after_create` success — otherwise a worktree that
-          // survives teardown (non-persistent executor, unverified reap)
-          // looks bootstrapped forever and a reopened ticket dispatches
-          // straight into a worktree with no provisioned environment.
-          recordAfterCreateOutcome(
-            bootstrapStateFileOf(this.config),
-            t.worktreePath,
-            false,
-          );
-        } else {
-          this.logger.info(
-            {
-              ticket: t.ticketUuid,
-              hook: 'after_done',
-              worktreePath: t.worktreePath,
-            },
-            'worktree directory absent — after_done not run',
-          );
-        }
-      }
-      let outcome: WorktreeTeardown;
+    const s = this.teardowns.get(t.ticketUuid) ?? newTeardown();
+    this.teardowns.set(t.ticketUuid, s);
+    if (await this.tearDown(t, s)) this.teardowns.delete(t.ticketUuid);
+    else retryLater(s);
+  }
+
+  /** Whether every step is accounted for and the ticket flagged cleaned. */
+  private async tearDown(t: UncleanTicket, s: Teardown): Promise<boolean> {
+    /** Once done, a step never runs again; a rejection leaves it for the next attempt. */
+    const step = async (
+      name: string,
+      msg: string,
+      run: () => Promise<void>,
+    ) => {
+      if (s.done.has(name)) return true;
       try {
-        // workspace.remove reports what the teardown DID (BB-293):
-        // `removed` = the worktree is gone because this host removed it;
-        // `already_absent` = there was nothing to tear down; `unverified` =
-        // it could NOT be resolved and may still be on disk (BB-141 RC-2
-        // — e.g. worktree_path was never persisted and herdr lost track of
-        // the branch). A THROW is a hard failure.
-        outcome = await this.serialGit(() =>
-          this.workspace.remove(t.branchName, t.worktreePath || undefined),
-        );
+        await run();
+        s.done.add(name);
+        return true;
       } catch (err) {
-        this.logger.warn(
-          {
-            ticket: t.ticketUuid,
-            branch: t.branchName,
-            worktreePath: t.worktreePath,
-            err: String(err),
-          },
-          'worktree teardown failed',
-        );
-        return; // leave cleaned_up=0 → the next reconciliation retries.
+        await this.teardownFailed(t, s, name, msg, err);
+        return false;
       }
-      if (outcome === 'unverified') {
-        // BB-468 — an unverified teardown with NO run and NO recorded
-        // path has nothing left for a later reap to resolve: no run will
-        // appear on a terminal ticket, and no branch will appear for work
-        // that never started (`reap()` passes `t.worktreePath ||
-        // undefined`, so a never-ran ticket and a lost-path ticket reach
-        // the executor byte-identically — only the reaper, which alone
-        // knows `runUuid === ''`, can tell them apart). That retry is not
-        // deferred, it is unreachable, so it is logged ONCE at info and
-        // accounted for below rather than retried forever. BB-141 RC-2
-        // is unchanged for every ticket that DOES carry a run or a
-        // recorded path: those keep retrying below, unaffected.
-        if (!t.runUuid && !t.worktreePath) {
-          this.logger.info(
-            { ticket: t.ticketUuid, branch: t.branchName },
-            'no run and no recorded path — nothing to tear down',
-          );
-        } else {
-          // Unverified teardown (BB-141 RC-2): do NOT flag cleaned_up, or
-          // the ticket drops off fetchUncleanedTickets (which filters
-          // cleaned_up=0) and the orphan is never retried. Leave it on the
-          // work list so a later reap — with a persisted path, or once the
-          // executor resolves it via the parent-repo git worktree list —
-          // can finish the job.
-          this.logger.warn(
-            {
-              ticket: t.ticketUuid,
-              branch: t.branchName,
-              worktreePath: t.worktreePath,
-            },
-            'worktree teardown unverified — retrying next reap',
-          );
-          return; // leave cleaned_up=0 → the next reconciliation retries.
-        }
-      }
-      // The worktree is gone; close the branch workspace the executor opened
-      // for it, which another workspace addon's teardown leaves behind.
+    };
+    const failed = 'ticket cleanup failed';
+    if (!(await step('after_done', failed, () => this.windUp(t)))) return false;
+    try {
+      // On each attempt: the clone goes with the worktree, and may get commits until then.
+      await this.backupCommits(t);
+    } catch (err) {
+      await this.teardownFailed(t, s, 'backup', BACKUP_FAILED, err);
+      return false;
+    }
+    let complete = await step('worktree', 'worktree teardown failed', () =>
+      this.removeWorktree(t, s),
+    );
+    if (complete)
+      complete = await step('workspace', 'branch workspace not closed', () =>
+        this.closeBranchWorkspace(t),
+      );
+    for (const alias of Object.keys(this.runtimes.entries))
       if (
-        outcome !== 'unverified' &&
-        this.executor.closeWorkspace &&
-        this.executor.capabilities().persistent
-      ) {
-        try {
-          const closed = await this.executor.closeWorkspace(
-            t.branchName,
-            t.worktreePath || undefined,
-          );
-          if (!closed) {
-            this.logger.warn(
-              { ticket: t.ticketUuid, branch: t.branchName },
-              'branch workspace not safe to close — retrying next reap',
-            );
-            return; // leave cleaned_up=0 → the next reconciliation retries.
-          }
-        } catch (err) {
-          this.logger.warn(
-            { ticket: t.ticketUuid, branch: t.branchName, err: String(err) },
-            'branch workspace close failed',
-          );
-        }
-      }
-      if (outcome === 'already_absent') {
-        // BB-293: the worktree was gone before we got here. That is a
-        // FINISHED teardown, so it is recorded rather than swallowed and
-        // the ticket is flagged cleaned below — the next reap will not
-        // retry it.
-        this.logger.info(
-          {
-            ticket: t.ticketUuid,
-            branch: t.branchName,
-            worktreePath: t.worktreePath,
-          },
-          'worktree already absent — teardown complete',
-        );
-        // A ticket with no run has no record to write to — the conductor
-        // log above is then the whole account.
-        if (t.runUuid) {
-          try {
-            await this.remote.appendRunNote(
-              t.runUuid,
-              `worktree already absent at teardown: ${
-                t.worktreePath || '(path unknown)'
-              }`,
-            );
-          } catch (err) {
-            // Best-effort: an unreachable control plane must not keep a
-            // finished teardown from being flagged.
-            this.logger.warn(
-              { ticket: t.ticketUuid, run: t.runUuid, err: String(err) },
-              'run note write failed',
-            );
-          }
-        }
-      }
-      if (t.worktreePath) {
-        await this.removeRuntimeTicket(t);
-        this.config.runtime_env_command?.delete(t.worktreePath);
-      }
-      // Teardown verified locally or the worktree was already absent: flag it
-      // cleaned so it drops off the work list.
-      await this.remote.markTicketCleanedUp(t.ticketUuid);
-      this.logger.info({ ticket: t.ticketUuid }, 'ticket cleaned up');
+        !(await step(
+          `runtime:${alias}`,
+          'runtime ticket cleanup failed',
+          async () =>
+            (await this.runtimeFor(alias)).removeTicket?.(runtimeTicket(t)),
+        ))
+      )
+        complete = false;
+    if (!complete) return false;
+    if (t.worktreePath) this.config.runtime_env_command?.delete(t.worktreePath);
+    if (
+      !(await step('flag', failed, () =>
+        this.remote.markTicketCleanedUp(t.ticketUuid),
+      ))
+    )
+      return false;
+    this.logger.info({ ticket: t.ticketUuid }, 'ticket cleaned up');
+    return true;
+  }
+
+  /**
+   * Reports a failed teardown step: a warning for the first attempts, the last
+   * of them also as a note on the ticket's run, then only at debug.
+   */
+  private async teardownFailed(
+    t: Pick<UncleanTicket, 'ticketUuid' | 'runUuid' | 'worktreePath'> & {
+      branchName?: string;
+    },
+    s: Teardown,
+    step: string,
+    msg: string,
+    err: unknown,
+  ): Promise<void> {
+    const attempt = (s.failed.get(step) ?? 0) + 1;
+    s.failed.set(step, attempt);
+    this.logger[attempt <= TEARDOWN_REPORTS ? 'warn' : 'debug'](
+      {
+        ticket: t.ticketUuid,
+        branch: t.branchName,
+        worktreePath: t.worktreePath,
+        attempt,
+        err: String(err),
+      },
+      msg,
+    );
+    // A workspace that waits for its focus to move is no failure to put on record.
+    if (attempt === TEARDOWN_REPORTS && step !== 'workspace')
+      await this.noteOnRun(
+        t,
+        `${msg} ${attempt} times, still retrying: ${String(err)}`,
+      );
+  }
+
+  /** Best-effort: an unreachable control plane must not fail a teardown. */
+  private async noteOnRun(
+    t: Pick<UncleanTicket, 'ticketUuid' | 'runUuid'>,
+    note: string,
+  ): Promise<void> {
+    // Without a run the runner log is the whole account.
+    if (!t.runUuid) return;
+    try {
+      await this.remote.appendRunNote(t.runUuid, note);
     } catch (err) {
       this.logger.warn(
-        { ticket: t.ticketUuid, err: String(err) },
-        'ticket cleanup failed',
+        { ticket: t.ticketUuid, run: t.runUuid, err: String(err) },
+        'run note write failed',
       );
+    }
+  }
+
+  /** Keeps commits of the ticket's run clone that no remote has as local branches of the checkout. */
+  private async backupCommits(
+    t: Pick<UncleanTicket, 'ticketUuid' | 'identifier' | 'worktreePath'>,
+  ): Promise<void> {
+    const record = t.worktreePath ? loadRunClone(t.worktreePath) : undefined;
+    if (!record) return;
+    const branches = await this.serialGit(async () =>
+      backupRunClone(record, t.identifier),
+    );
+    if (branches.length)
+      this.logger.info(
+        { ticket: t.ticketUuid, branches },
+        `kept unpushed commits of ${t.identifier} on ${branches.join(', ')}`,
+      );
+  }
+
+  /** Ends the ticket's provisioning and runs `after_done` in its worktree. */
+  private async windUp(t: UncleanTicket): Promise<void> {
+    // Infra teardown. The `after_done` hook runs in the worktree, then the
+    // workspace removes it — for every executor kind: a non-persistent
+    // executor still leaves an on-disk worktree behind. Pass the stable
+    // worktreePath so the workspace resolves the worktree by path, not by
+    // the mutable checked-out branch (the coding agent may rename it).
+    // Teardown is idempotent: a worktree no longer tracked is a no-op /
+    // on-disk reclaim, not a failure.
+    //
+    // The hook needs the DIRECTORY, not just a recorded path (BB-293): a
+    // hook is a shell spawned with the worktree as its `cwd`, so against an
+    // absent one the spawn fails with ENOENT and the shared exec helper logs
+    // `ERROR: exec failed` — for the very condition this ticket declares
+    // normal. There is no useful work such a hook could do either: a command
+    // that must run inside the worktree cannot run anywhere else.
+    //
+    // The absence is logged rather than passed over in silence, because an
+    // `after_done` can reach beyond the directory it runs in — deleting a
+    // container runtime's project also drops its registration and database — and
+    // that leftover is then an operator's to clear by hand.
+    //
+    // But the line states the CONDITION, not a decision about a hook: an
+    // `after_done` may be a listener, a shell command or nothing at all.
+    // Saying a hook was "skipped" would be false wherever none exists (the
+    // generated playground config is exactly such a case). What the core
+    // does know is that the directory is gone and that no `after_done` ran —
+    // both true in every configuration.
+    //
+    // `existsSync` here is a plain filesystem question, not worktree
+    // knowledge: the core stays executor-agnostic and asks nothing about
+    // git. The check is deliberately reap-local — at dispatch a worktree the
+    // workspace just created MUST exist, and silencing a hook there would
+    // hide a real provisioning failure.
+    if (!t.worktreePath) return;
+    // A provisioning outlives its run, never its ticket: end it before teardown.
+    await this.config.commands?.stop(t.worktreePath);
+    if (existsSync(t.worktreePath)) {
+      await this.recordMrChanges(t);
+      // BB-599: listeners get the ticket's current context; the shell
+      // hook keeps its inherited env, exactly as before.
+      const ctx =
+        this.listeners.length === 0
+          ? undefined
+          : await this.listenerContext(t.ticketUuid, t.worktreePath, {
+              hook: 'after_done',
+              ...(t.runUuid ? { run: { uuid: t.runUuid } } : {}),
+            });
+      await this.runSlot(
+        'after_done',
+        t.worktreePath,
+        t.ticketUuid,
+        ctx,
+        undefined,
+      );
+      // BB-663 review F2: a torn-down environment invalidates any
+      // recorded `after_create` success — otherwise a worktree that
+      // survives teardown (non-persistent executor, unverified reap)
+      // looks bootstrapped forever and a reopened ticket dispatches
+      // straight into a worktree with no provisioned environment.
+      recordAfterCreateOutcome(
+        bootstrapStateFileOf(this.config),
+        t.worktreePath,
+        false,
+      );
+    } else {
+      this.logger.info(
+        {
+          ticket: t.ticketUuid,
+          hook: 'after_done',
+          worktreePath: t.worktreePath,
+        },
+        'worktree directory absent — after_done not run',
+      );
+    }
+  }
+
+  private async removeWorktree(t: UncleanTicket, s: Teardown): Promise<void> {
+    // workspace.remove reports what the teardown DID (BB-293):
+    // `removed` = the worktree is gone because this host removed it;
+    // `already_absent` = there was nothing to tear down; `unverified` =
+    // it could NOT be resolved and may still be on disk (BB-141 RC-2
+    // — e.g. worktree_path was never persisted and herdr lost track of
+    // the branch). A THROW is a hard failure.
+    const outcome = await this.serialGit(() =>
+      this.workspace.remove(t.branchName, t.worktreePath || undefined),
+    );
+    if (outcome === 'unverified') {
+      // BB-468: with NO run and NO recorded path nothing is left for a retry
+      // to resolve (no run will appear on a terminal ticket), so it counts as
+      // done. Every other ticket stays on the work list: a later attempt may
+      // resolve it through a persisted path or the repository's worktree list.
+      if (t.runUuid || t.worktreePath)
+        throw new Error('unverified: the worktree may still be on disk');
+      this.logger.info(
+        { ticket: t.ticketUuid, branch: t.branchName },
+        'no run and no recorded path — nothing to tear down',
+      );
+      s.done.add('workspace');
+    }
+    if (outcome === 'already_absent') {
+      // A FINISHED teardown, so it is recorded rather than swallowed (BB-293).
+      this.logger.info(
+        {
+          ticket: t.ticketUuid,
+          branch: t.branchName,
+          worktreePath: t.worktreePath,
+        },
+        'worktree already absent — teardown complete',
+      );
+      await this.noteOnRun(
+        t,
+        `worktree already absent at teardown: ${t.worktreePath || '(path unknown)'}`,
+      );
+    }
+  }
+
+  /** Closes the branch workspace the executor opened, which another workspace addon's teardown leaves behind. */
+  private async closeBranchWorkspace(t: UncleanTicket): Promise<void> {
+    if (
+      !this.executor.closeWorkspace ||
+      !this.executor.capabilities().persistent
+    )
+      return;
+    let closed = true;
+    try {
+      closed = await this.executor.closeWorkspace(
+        t.branchName,
+        t.worktreePath || undefined,
+      );
+    } catch (err) {
+      this.logger.warn(
+        { ticket: t.ticketUuid, branch: t.branchName, err: String(err) },
+        'branch workspace close failed',
+      );
+    }
+    if (!closed) throw new Error('not safe to close yet');
+  }
+
+  /**
+   * Removes what the runtimes still keep for closed tickets, such as a sandbox
+   * whose teardown an older version gave up on.
+   */
+  private async sweepLeftovers(): Promise<void> {
+    this.nextLeftoverSweep = Date.now() + LEFTOVER_SWEEP_MS;
+    for (const alias of Object.keys(this.runtimes.entries)) {
+      try {
+        const runtime = await this.runtimeFor(alias);
+        for (const left of (await runtime.sweepLeftovers?.()) ?? []) {
+          const t = await this.closedTicketOf(left);
+          if (t)
+            this.queue.enqueue({
+              key: `leftover:${alias}:${t.ticketUuid}`,
+              lane: t.ticketUuid,
+              run: () => this.removeLeftover(alias, runtime, left),
+            });
+        }
+      } catch (err) {
+        this.logger.warn(
+          { runtime: alias, err: String(err) },
+          'runtime leftover sweep failed',
+        );
+      }
+    }
+  }
+
+  /**
+   * The ticket whose leftover may go: read as closed in this runner's project,
+   * without an active run, and not on this runner's own teardown list. Runners
+   * of one host share their sandboxes' prefix, so anything else is kept.
+   */
+  private async closedTicketOf(
+    left: RuntimeLeftover,
+  ): Promise<LeftoverTicket | undefined> {
+    try {
+      const t = await this.remote.findLeftoverTicket(
+        this.config.project,
+        left.identifier,
+      );
+      if (!t?.closed || t.active) return undefined;
+      if (left.worktreePath && left.worktreePath !== t.worktreePath)
+        return undefined;
+      const own = await this.remote.fetchUncleanedTickets(this.id);
+      return own.some((u) => u.ticketUuid === t.ticketUuid) ? undefined : t;
+    } catch (err) {
+      this.logger.debug(
+        { ticket: left.identifier, err: String(err) },
+        'ticket of a runtime leftover unreadable, keeping it',
+      );
+      return undefined;
+    }
+  }
+
+  private async removeLeftover(
+    alias: string,
+    runtime: BbRuntime,
+    left: RuntimeLeftover,
+  ): Promise<void> {
+    // Again, now in the ticket's lane: it may have been reopened meanwhile.
+    const t = await this.closedTicketOf(left);
+    if (!t) return;
+    const key = `${alias}:${t.ticketUuid}`;
+    const s = this.leftovers.get(key) ?? newTeardown();
+    const sweepBy = () => {
+      this.nextLeftoverSweep = Math.min(this.nextLeftoverSweep, s.nextAt);
+    };
+    if (Date.now() < s.nextAt) return sweepBy();
+    let step = 'backup';
+    try {
+      await this.backupCommits(t);
+      step = 'runtime';
+      await runtime.removeTicket?.(runtimeTicket(t));
+      this.leftovers.delete(key);
+      this.logger.info(
+        { ticket: t.ticketUuid, runtime: alias },
+        `removed what the runtime kept for the closed ${t.identifier}`,
+      );
+    } catch (err) {
+      const msg =
+        step === 'backup' ? BACKUP_FAILED : 'runtime ticket cleanup failed';
+      await this.teardownFailed(t, s, step, msg, err);
+      retryLater(s);
+      this.leftovers.set(key, s);
+      sweepBy();
     }
   }
 

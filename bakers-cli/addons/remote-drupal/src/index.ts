@@ -21,6 +21,7 @@ import type {
   FinalizableRun,
   FrozenTicket,
   InboxSnapshot,
+  LeftoverTicket,
   PreviewSession,
   RemotePlugin,
   RunMetrics,
@@ -920,7 +921,13 @@ export class DrupalBbRemote implements BbRemote {
     // relationship carries the assigned conductor's `machine_id` — the same
     // nested filter the sibling reaper queries (`fetchFinalizableRuns` etc.)
     // use.
-    const fields = ['branch_name', 'state', 'base_branch', 'links'];
+    const fields = [
+      'identifier',
+      'branch_name',
+      'state',
+      'base_branch',
+      'links',
+    ];
     const uncleaned = await this.api
       .collection('bb_ticket')
       .where('conductor_id.conductor_id', '=', id)
@@ -944,6 +951,7 @@ export class DrupalBbRemote implements BbRemote {
     return Promise.all(
       [...byUuid.values()].map(async (r) => ({
         ticketUuid: r.id,
+        identifier: r.attr<string>('identifier') ?? '',
         branchName: r.attr<string>('branch_name') ?? '',
         state: r.attr<string>('state') ?? '',
         baseBranch: r.attr<string>('base_branch') ?? '',
@@ -1088,6 +1096,33 @@ export class DrupalBbRemote implements BbRemote {
       return null;
     }
     return { uuid: t.id, title: t.attr<string>('title') ?? '' };
+  }
+
+  async findLeftoverTicket(
+    project: string,
+    identifier: string,
+  ): Promise<LeftoverTicket | null> {
+    const t = await this.api
+      .collection('bb_ticket')
+      .where('identifier', '=', identifier)
+      .where('project_id.id', '=', await this.projectUuid(project))
+      .fields(['identifier', 'closed'])
+      .first();
+    if (!t) return null;
+    const active = await this.api
+      .collection('bb_run')
+      .where('ticket_id.id', '=', t.id)
+      .whereIn('state', ACTIVE)
+      .fields(['drupal_internal__id'])
+      .page(100)
+      .count();
+    return {
+      ticketUuid: t.id,
+      identifier: t.attr<string>('identifier') ?? '',
+      closed: t.attr<unknown>('closed') === true,
+      active: active > 0,
+      ...(await this.latestRun(t.id)),
+    };
   }
 
   private readonly projectUuidCache = new Map<string, string>();

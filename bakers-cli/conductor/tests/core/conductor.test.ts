@@ -56,7 +56,15 @@ import {
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { HttpError } from 'dropsh/plugin';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
 import { attemptFamily, attemptSessionId } from '../../src/core/attempt.js';
 import type { Conductor } from '../../src/core/conductor.js';
@@ -2689,9 +2697,18 @@ describe('Conductor', () => {
     ).toEqual(['t-1']);
   });
 
+  /** Freezes `Date` for one test, so a retry waits for `vi.setSystemTime`. */
+  const fakeClock = () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+  };
+
   // Scenario 2 — a later reconciliation retries the removal until the workspace
   // is gone, only then marking cleaned_up.
   it('a later tick retries teardown and marks cleaned_up once the workspace is gone', async () => {
+    fakeClock();
     const remote = new FakeBbRemote(doneTicketSeed());
     const executor = new RecordingExecutor();
     executor.persistent = true;
@@ -2702,12 +2719,72 @@ describe('Conductor', () => {
     await conductor.tick();
     expect(remote.calls.markCleanedUp).toEqual([]);
 
-    // The hiccup clears; the next tick retries and succeeds.
+    // The hiccup clears; a tick after the wait retries and succeeds.
     executor.removeWorktreeError = null;
+    vi.setSystemTime(Date.now() + 60_000);
     await conductor.tick();
 
     expect(executor.removed).toEqual(['bakers/bb-1']);
     expect(remote.calls.markCleanedUp).toEqual(['t-1']);
+  });
+
+  it('retries a failing worktree removal after 1, 2, 4 … 60 minutes and reports it once', async () => {
+    fakeClock();
+    const remote = new FakeBbRemote(doneTicketSeed());
+    const executor = new RecordingExecutor();
+    executor.removeWorktreeError = new Error('herdr worktree remove failed');
+    const { log, calls } = spyLogger();
+    const conductor = await cleanupConductor(
+      remote,
+      executor,
+      new FakeWorkspace(),
+      log,
+    );
+    const attempts = vi.spyOn(executor, 'removeWorktree');
+    const at: number[] = [];
+    for (let minute = 0; minute <= 247; minute++) {
+      const before = attempts.mock.calls.length;
+      await conductor.reap();
+      if (attempts.mock.calls.length > before) at.push(minute);
+      vi.setSystemTime(Date.now() + 60_000);
+    }
+
+    expect(at).toEqual([0, 1, 3, 7, 15, 31, 63, 123, 183, 243]);
+    expect(remote.calls.appendRunNote).toEqual([
+      {
+        runUuid: 'r-1',
+        note: expect.stringContaining('herdr worktree remove failed'),
+      },
+    ]);
+    expect(calls.filter((c) => c.level === 'warn')).toHaveLength(3);
+    expect(afterDoneCwds(executor)).toHaveLength(1);
+    expect(remote.calls.markCleanedUp).toEqual([]);
+
+    executor.removeWorktreeError = null;
+    vi.setSystemTime(Date.now() + 3_600_000);
+    await conductor.reap();
+    expect(remote.calls.markCleanedUp).toEqual(['t-1']);
+  });
+
+  it('reports a failing teardown of a ticket without a run in the runner log only', async () => {
+    fakeClock();
+    const seed = doneTicketSeed();
+    const remote = new FakeBbRemote({ ...seed, runs: [] });
+    const executor = new RecordingExecutor();
+    executor.removeWorktreeError = new Error('herdr worktree remove failed');
+    const { log, calls } = spyLogger();
+    const conductor = await cleanupConductor(
+      remote,
+      executor,
+      new FakeWorkspace(),
+      log,
+    );
+    for (let i = 0; i < 6; i++) {
+      await conductor.reap();
+      vi.setSystemTime(Date.now() + 3_600_000);
+    }
+    expect(remote.calls.appendRunNote).toEqual([]);
+    expect(calls.filter((c) => c.level === 'warn')).toHaveLength(3);
   });
 
   it('tick marks cleaned_up only AFTER a successful teardown (order)', async () => {
@@ -2788,6 +2865,7 @@ describe('Conductor', () => {
   });
 
   it('a waiting workspace close writes no run note on its retries', async () => {
+    fakeClock();
     const remote = new FakeBbRemote(doneTicketSeed(ABSENT_WORKTREE));
     const executor = new RecordingExecutor();
     executor.persistent = true;
@@ -2796,8 +2874,10 @@ describe('Conductor', () => {
     const conductor = await cleanupConductor(remote, executor);
 
     await conductor.tick();
+    vi.setSystemTime(Date.now() + 3_600_000);
     await conductor.tick();
     executor.closeWorkspaceResult = true;
+    vi.setSystemTime(Date.now() + 3_600_000);
     await conductor.tick();
 
     expect(executor.closeWorkspaceArgs).toHaveLength(3);
@@ -3172,7 +3252,8 @@ describe('Conductor', () => {
       calls.some(
         (c) =>
           c.level === 'warn' &&
-          c.msg === 'worktree teardown unverified — retrying next reap',
+          c.msg === 'worktree teardown failed' &&
+          String((c.obj as { err?: unknown }).err).includes('unverified'),
       ),
     ).toBe(true);
   });
@@ -3216,7 +3297,8 @@ describe('Conductor', () => {
       logCalls.some(
         (c) =>
           c.level === 'warn' &&
-          c.msg === 'worktree teardown unverified — retrying next reap',
+          c.msg === 'worktree teardown failed' &&
+          String((c.obj as { err?: unknown }).err).includes('unverified'),
       ),
     ).toBe(false);
   });
@@ -3645,7 +3727,8 @@ describe('Conductor', () => {
       calls.some(
         (c) =>
           c.level === 'warn' &&
-          c.msg === 'worktree teardown unverified — retrying next reap',
+          c.msg === 'worktree teardown failed' &&
+          String((c.obj as { err?: unknown }).err).includes('unverified'),
       ),
     ).toBe(true);
   });
@@ -3692,7 +3775,7 @@ describe('Conductor', () => {
     // AC-2: two consecutive passes produce at most ONE log line for the ticket.
     expect(
       calls.filter(
-        (c) => c.msg === 'worktree teardown unverified — retrying next reap',
+        (c) => c.msg === 'worktree teardown unverified — retrying later',
       ).length,
     ).toBeLessThanOrEqual(1);
     // The teardown is accounted for, so the ticket leaves the work list.

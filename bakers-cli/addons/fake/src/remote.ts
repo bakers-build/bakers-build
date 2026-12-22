@@ -17,6 +17,7 @@ import type {
   FrozenTicket,
   InboxMessage,
   InboxSnapshot,
+  LeftoverTicket,
   RemotePlugin,
   RunMetrics,
   RunWriteAttributes,
@@ -531,6 +532,7 @@ export class FakeBbRemote implements BbRemote {
       )
       .map(([ticketUuid, t]) => ({
         ticketUuid,
+        identifier: t.identifier,
         branchName: t.branchName ?? `bakers/${t.identifier.toLowerCase()}`,
         state: t.state,
         baseBranch: t.baseBranch ?? '',
@@ -595,6 +597,26 @@ export class FakeBbRemote implements BbRemote {
         (typeof project === 'string' || t.projectId === project.uuid),
     );
     return hit ? { uuid: hit[0], title: hit[1].title ?? '' } : null;
+  }
+
+  async findLeftoverTicket(
+    _project: string,
+    identifier: string,
+  ): Promise<LeftoverTicket | null> {
+    const hit = Object.entries(this.tickets).find(
+      ([, t]) => t.identifier.toLowerCase() === identifier.toLowerCase(),
+    );
+    if (!hit) return null;
+    const [ticketUuid, t] = hit;
+    return {
+      ticketUuid,
+      identifier: t.identifier,
+      closed: t.closed === true,
+      active: [...this.runs.values()].some(
+        (r) => r.ticketUuid === ticketUuid && ACTIVE.includes(r.state),
+      ),
+      ...this.latestRun(ticketUuid),
+    };
   }
 
   /**
