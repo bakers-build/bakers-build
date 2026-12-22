@@ -227,6 +227,9 @@ async function start(
   id = 'BB-63',
   over: Partial<RuntimeLaunch> = {},
 ) {
+  // What the launch reads.
+  for (const path of [join(workspaceOf(id), '.bakers'), join(root, 'docs-ro')])
+    mkdirSync(path, { recursive: true });
   const run = runOf(uuid, id);
   const agent = {
     installCommand: 'npm i -g claude',
@@ -646,7 +649,7 @@ it('refuses broad and protected paths before any VM starts', async () => {
   for (const [over, why] of [
     [{ readPaths: ['/'] }, /broad/],
     [{ readPaths: [operator] }, /broad/],
-    [{ readPaths: [join(root, 'missing')] }, /invalid path/],
+    [{ readPaths: [join(root, 'missing')] }, /not an existing absolute path/],
     [{ writePaths: [join(root, 'cli')] }, /protected write path/],
     [{ writePaths: [cloneOf('BB-63').gitDir] }, /protected write path/],
   ] as const)

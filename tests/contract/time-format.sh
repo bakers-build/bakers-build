@@ -34,7 +34,7 @@ php_allow=(
   # Machine-readable stamps for the API and stored figures, not display.
   'web/modules/custom/bb_core/src/Plugin/tool/Tool/TicketRead.php'
   'web/modules/custom/bb_core/src/Plugin/tool/Tool/TicketInputTrait.php'
-  'web/modules/custom/bb_core/src/Plugin/tool/Tool/TicketList.php'
+  'web/modules/custom/bb_core/src/Ticket/TicketPayload.php'
   # A key's last valid UTC day as YYYY-MM-DD, the form its `expires` input takes.
   'web/modules/custom/bb_core/modules/bb_api_key/src/Plugin/tool/Tool/ServiceAccountList.php'
   'web/modules/custom/bb_core/src/Statistics/Figure/FigureEvaluator.php'

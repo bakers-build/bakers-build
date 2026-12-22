@@ -8,8 +8,8 @@ description: "Use when a ticket labelled `human-review` runs, in any state: carr
 Apply the [label rules](../bb-workflow/references/gates.md#label-rules) first.
 
 The label `human-review` passes every [gate](../bb-workflow/references/gates.md) on its own except
-`verdict`, `merge`, `criterion` and recipe gates (`<recipe>:<gate>`): the [confirming person](../bb-workflow/references/gates.md#label-rules) passes
-`verdict` and `merge`, a person passes the recipe gates. It authorizes the transitions up to `review` and their origin
+`verdict`, `merge`, `criterion`, `no-checks` and recipe gates (`<recipe>:<gate>`): the [confirming person](../bb-workflow/references/gates.md#label-rules) passes
+`verdict` and `merge`, a person passes `no-checks` and the recipe gates. It authorizes the transitions up to `review` and their origin
 status. Decide technical questions yourself and record each decision with its reason under
 `Decisions` in the handoff.
 

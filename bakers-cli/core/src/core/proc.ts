@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 /**
  * The platform-facing half of pid verification, injected so tests never touch a
@@ -348,4 +349,134 @@ export async function killRunProcesses(
   if (graceMs > 0) await new Promise((r) => setTimeout(r, graceMs));
   pids.filter(ofRun).forEach(signal('SIGKILL'));
   return { supported: true, pids };
+}
+
+/** What tells one process from another that later gets the same pid. */
+export interface ProcessIdentity {
+  /** Empty for a process that ended and was not reaped yet. */
+  argv: string[];
+  /** The executable's path; empty when only its owner may read it. */
+  exe: string;
+  uid: number;
+  /** Clock ticks since boot; `null` when the platform's line has none. */
+  startTime: number | null;
+  /** The boot's time, which `startTime` counts from. */
+  bootId: string;
+}
+
+/** What the functions below need from the platform, injected for tests. */
+export interface ProcessProbe {
+  /** `undefined` when the process is gone; throws when it cannot be read. */
+  identityOf(pid: number): ProcessIdentity | undefined;
+  /** Signal 0 only asks. Throws what the platform throws. */
+  send(pid: number, signal: NodeJS.Signals | 0): void;
+}
+
+const codeOf = (err: unknown) => (err as NodeJS.ErrnoException).code;
+
+/** The 22nd field of `/proc/<pid>/stat`; the 2nd, `(comm)`, may hold spaces and parentheses. */
+export function startTimeOf(stat: string): number | null {
+  const startTime = Number(
+    stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19],
+  );
+  return Number.isFinite(startTime) ? startTime : null;
+}
+
+let bootId: string | undefined;
+const readBootId = () => {
+  try {
+    bootId ??= /^btime (\d+)/m.exec(readFileSync('/proc/stat', 'utf8'))?.[1];
+  } catch {
+    // No boot time: every process of this host reports the same unknown.
+  }
+  return bootId ?? 'unknown';
+};
+
+// shortcut: Linux only, elsewhere every process reads as gone; read `ps` when a caller must stop processes on macOS.
+const procfs: ProcessProbe = {
+  identityOf(pid) {
+    const read = (name: string) => readFileSync(`/proc/${pid}/${name}`, 'utf8');
+    try {
+      const argv = read('cmdline').split('\0').filter(Boolean);
+      const uid = /^Uid:\s+(\d+)/m.exec(read('status'))?.[1];
+      const startTime = startTimeOf(read('stat'));
+      let exe = '';
+      try {
+        exe = readlinkSync(`/proc/${pid}/exe`).replace(/ \(deleted\)$/, '');
+      } catch {
+        // Another user's process.
+      }
+      return {
+        argv,
+        exe,
+        uid: uid === undefined ? -1 : Number(uid),
+        startTime,
+        bootId: readBootId(),
+      };
+    } catch (err) {
+      if (codeOf(err) === 'ENOENT' || codeOf(err) === 'ESRCH') return undefined;
+      throw err;
+    }
+  },
+  send(pid, signal) {
+    process.kill(pid, signal);
+  },
+};
+
+/** `undefined` when the process is gone; throws when it runs but cannot be read. */
+export const processIdentity = (
+  pid: number,
+  probe: ProcessProbe = procfs,
+): ProcessIdentity | undefined => probe.identityOf(pid);
+
+/** Whether a process with this pid runs, another user's included. */
+export function alive(pid: number, probe: ProcessProbe = procfs): boolean {
+  // 0 and negative numbers address process groups.
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    probe.send(pid, 0);
+    return true;
+  } catch (err) {
+    return codeOf(err) === 'EPERM';
+  }
+}
+
+const POLL_MS = 50;
+
+/**
+ * Stops the process only while `isOwned` recognises it: SIGTERM, then SIGKILL
+ * after `graceMs`. The identity is read again before each signal, so a
+ * recycled pid is never hit. `running`: it outlived SIGKILL by `killMs`.
+ * Throws when the identity cannot be read or a signal is refused.
+ */
+export async function stopOwned(
+  pid: number,
+  isOwned: (identity: ProcessIdentity) => boolean,
+  { graceMs, killMs }: { graceMs: number; killMs: number },
+  probe: ProcessProbe = procfs,
+): Promise<'gone' | 'stopped' | 'not-owned' | 'running'> {
+  const ours = () => {
+    const identity = probe.identityOf(pid);
+    return identity !== undefined && isOwned(identity);
+  };
+  const first = probe.identityOf(pid);
+  if (!first) return 'gone';
+  if (!isOwned(first)) return 'not-owned';
+  for (const [signal, waitMs] of [
+    ['SIGTERM', graceMs],
+    ['SIGKILL', killMs],
+  ] as const) {
+    try {
+      probe.send(pid, signal);
+    } catch (err) {
+      if (codeOf(err) !== 'ESRCH') throw err;
+    }
+    const until = Date.now() + waitMs;
+    while (ours()) {
+      if (Date.now() >= until) break;
+      await sleep(POLL_MS);
+    }
+    if (!ours()) return 'stopped';
+  }
+  return 'running';
 }

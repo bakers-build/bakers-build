@@ -18,7 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import type { BbCommandHost, BbCommandPlugin } from '@bakers-build/core';
-import { homeBbDir, loadRunClone } from '@bakers-build/core';
+import { alive, homeBbDir, loadRunClone } from '@bakers-build/core';
 import type { Command } from 'commander';
 import type { ClaimedDiscovery, ClaimedService, TunnelRule } from './claims.js';
 import { readPortsSettings } from './core.js';
@@ -311,14 +311,6 @@ function conductorEndpoint(
   } catch {
     return undefined;
   }
-  const alive = (pid: unknown) => {
-    try {
-      process.kill(pid as number, 0);
-      return true;
-    } catch (err) {
-      return (err as NodeJS.ErrnoException).code === 'EPERM';
-    }
-  };
   const holds = (root: string) => {
     const rel = relative(resolve(root), resolve(worktree));
     return !rel.startsWith('..') && !isAbsolute(rel);

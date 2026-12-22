@@ -4,11 +4,10 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, isAbsolute, join, resolve, sep } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   buildWarm,
@@ -95,10 +94,6 @@ const launcher = fileURLToPath(
     import.meta.url,
   ),
 );
-const within = (path: string, root: string) =>
-  path === root || path.startsWith(root + sep);
-const canonical = (path: string) =>
-  existsSync(path) ? realpathSync(path) : resolve(path);
 const modelOf = ({ modelApi, credentials }: VmAgent) =>
   modelApi
     ? {
@@ -156,31 +151,6 @@ export function microsandboxBackend(
   const booted = new Set<string>();
 
   const list = msbList(msb);
-
-  const checkMounts = (mounts: string[]) => {
-    const parsed = mounts.map((mount) => ({
-      path: mount.replace(/:ro$/, ''),
-      ro: mount.endsWith(':ro'),
-    }));
-    for (const { path } of parsed) {
-      if (!isAbsolute(path) || path.includes(':') || !existsSync(path))
-        throw new Error(`${label}: invalid path ${path}`);
-      const actual = realpathSync(path);
-      if (actual === '/' || within(canonical(deps.home), actual))
-        throw new Error(`${label}: refusing broad path ${path}`);
-    }
-    // The core lists its own two first: the ticket directory and the Git directory.
-    const extra = parsed.slice(2).filter(({ ro }) => !ro);
-    const own = [
-      deps.cachePath,
-      ...parsed.filter((m) => !extra.includes(m)).map(({ path }) => path),
-    ].map(canonical);
-    for (const { path } of extra) {
-      const actual = realpathSync(path);
-      if (own.some((root) => within(actual, root) || within(root, actual)))
-        throw new Error(`${label}: protected write path ${path}`);
-    }
-  };
 
   const images = new Map<string, Promise<string>>();
   const loadImage = async (image: string) => {
@@ -424,7 +394,6 @@ export function microsandboxBackend(
     list,
     exists: async (name) => (await list()).some((vm) => vm.name === name),
     async create({ name, mounts, agent, warm }: VmSpec) {
-      checkMounts(mounts);
       booted.delete(name);
       credentialsOf.set(name, agent.credentials);
       const ports: Record<string, number> = {};

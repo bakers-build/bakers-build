@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core;
 
+use Drupal\bb_core\Ticket\TicketInputException;
+
 /**
  * Byte limits for Markdown written through ticket tools.
  */
@@ -30,7 +32,7 @@ final class TicketWriteBudget {
     $bytes = strlen($body);
     $limit = $type === NULL ? 6144 : (self::LIMITS[$type] ?? self::LIMITS['comment']);
     if ($bytes > $limit) {
-      throw new \InvalidArgumentException(sprintf('%s is %d UTF-8 bytes; limit %d. Nothing stored. Shorten to bb-workflow/references/ticket-writes.md; keep reproducible evidence as command and commit.', $type ?? 'description', $bytes, $limit));
+      throw new TicketInputException(sprintf('%s is %d UTF-8 bytes; limit %d. Nothing stored. Shorten to bb-workflow/references/ticket-writes.md; keep reproducible evidence as command and commit.', $type ?? 'description', $bytes, $limit));
     }
   }
 

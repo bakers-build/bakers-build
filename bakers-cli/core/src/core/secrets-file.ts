@@ -147,6 +147,71 @@ export function layeredEnv(
   return { values, sources };
 }
 
+/** What decides a run's env layers; `own` is the run's env so far. */
+export interface RunEnvInput {
+  key: EnvKey;
+  files: EnvFiles;
+  shell: Readonly<Record<string, string | undefined>>;
+  /** The names the agent declares; they go through `secrets`. */
+  declared: readonly string[];
+  /** The runtime's env file then yields only `modelAuthNames`. */
+  runtimeOptsOutOfEnvFile: boolean;
+  modelAuthNames: readonly string[];
+  /** The run does not inherit the shell. */
+  isolated?: boolean;
+  own?: Readonly<Record<string, string>>;
+}
+
+/**
+ * A run's env layers: the declared `secrets`, the additions to its `env`, and
+ * per name its source (`shell`, a file path or `unset`), never a value.
+ * Undeclared machine-file names never reach a run.
+ */
+export function resolveRunEnv({
+  key,
+  files,
+  shell,
+  declared,
+  runtimeOptsOutOfEnvFile,
+  modelAuthNames,
+  isolated = false,
+  own = {},
+}: RunEnvInput): {
+  secrets: Record<string, string>;
+  env: Record<string, string>;
+  sources: Record<string, string>;
+} {
+  const full = layeredEnv(key, files);
+  const layered = runtimeOptsOutOfEnvFile
+    ? layeredEnv({ ...key, runtime: '' }, files)
+    : full;
+  if (runtimeOptsOutOfEnvFile)
+    for (const name of modelAuthNames)
+      if (full.values[name] !== undefined) {
+        layered.values[name] = full.values[name];
+        layered.sources[name] = full.sources[name] as string;
+      }
+  const secrets = pickSecrets(declared, layered.values, shell);
+  const env: Record<string, string> = {};
+  const sources: Record<string, string> = {};
+  for (const name of declared)
+    sources[name] = shell[name] ? 'shell' : (layered.sources[name] ?? 'unset');
+  // A host run inherits the shell's values; it lacks only the files'.
+  if (!isolated)
+    for (const [name, value] of Object.entries(secrets))
+      if (!shell[name]) env[name] = value;
+  const machineFile = secretsFilePath();
+  for (const [name, source] of Object.entries(layered.sources)) {
+    if (source === machineFile || declared.includes(name) || name in own)
+      continue;
+    const fromShell = shell[name];
+    sources[name] = fromShell ? 'shell' : source;
+    if (!fromShell) env[name] = layered.values[name] as string;
+    else if (isolated) env[name] = fromShell;
+  }
+  return { secrets, env, sources };
+}
+
 /** The sorted, unique non-empty string values of `*_env` keys at any depth of an addon's options. */
 export function envOptionNames(options: unknown): string[] {
   const names = new Set<string>();

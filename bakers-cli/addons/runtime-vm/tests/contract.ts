@@ -169,10 +169,12 @@ export function vmContract(id: string, makeHost: () => VmHost) {
     it('holds a run whose sandbox lacks a mount and names the command that removes it', async () => {
       const rt = runtime();
       await start(rt, 'run-1');
-      const again = start(rt, 'run-2', 'bb-7', { readPaths: ['/opt/new'] });
+      const added = join(root, 'cli/new');
+      mkdirSync(added);
+      const again = start(rt, 'run-2', 'bb-7', { readPaths: [added] });
       await expect(again).rejects.toThrow(DispatchBlocked);
       await expect(again).rejects.toThrow(
-        /lacks \/opt\/new:ro; remove it with `.*bb-7` to recreate it/,
+        /lacks \S+\/cli\/new:ro; remove it with `.*bb-7` to recreate it/,
       );
     });
 

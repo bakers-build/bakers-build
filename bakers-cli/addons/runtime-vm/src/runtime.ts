@@ -21,6 +21,7 @@ import {
   matchesHost,
   saveRunClone,
   shellQuote,
+  validateMountPlan,
 } from '@bakers-build/core';
 import {
   DEFAULT_MEMORY,
@@ -446,6 +447,18 @@ export function vmRuntime(
           `${label}: the run needs ${launch.bindPaths.map((b) => b.target).join(', ')} bound from the host; a sandbox takes its credential from the env, so set the agent's API key in the runner environment`,
           () => false,
         );
+      // Before a slot is claimed or a sandbox made or reused.
+      validateMountPlan({
+        workspace: launch.workspacePath,
+        home,
+        privateState: deps.cachePath,
+        cliRoot: deps.cliRoot,
+        gitDir: loadRunClone(launch.workspacePath)?.gitDir,
+        sharedObjects: launch.sharedObjects,
+        readPaths: launch.readPaths,
+        writePaths: launch.writePaths,
+        hostHome: deps.home,
+      });
       const credentials = credentialsFor(launch);
       const agent: VmAgent = { ...launch, credentials };
       try {

@@ -51,6 +51,8 @@ export interface VmDeps {
   warmProfile?: string | undefined;
   /** The project's Git work tree on the host; the warm-up clones it. */
   projectRoot?: string | undefined;
+  /** The operator's home, which no mount may hold; default: this process's. */
+  home?: string;
 }
 
 /** What the host keeps per ticket, outside the directory its sandbox mounts. */

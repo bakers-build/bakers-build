@@ -2,9 +2,10 @@
 // stopped with it. No user service is installed; `bakers daemon` starts the
 // runner at login, and so frpc.
 
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { defaultProcProbe } from '@bakers-build/core';
 
 interface Child {
   readonly pid?: number | undefined;
@@ -46,20 +47,7 @@ const nodeDeps: SuperviseDeps = {
   },
   writeFile: (path, data) => writeFileSync(path, data, { mode: 0o600 }),
   removeFile: (path) => rmSync(path, { force: true }),
-  cmdline: (pid) => {
-    try {
-      return readFileSync(`/proc/${pid}/cmdline`, 'utf8');
-    } catch {
-      // macOS has no /proc.
-      try {
-        return execFileSync('ps', ['-o', 'command=', '-p', String(pid)], {
-          encoding: 'utf8',
-        });
-      } catch {
-        return undefined;
-      }
-    }
-  },
+  cmdline: (pid) => defaultProcProbe().cmdlineOf(pid),
   kill: (pid, signal) => {
     try {
       process.kill(pid, signal);

@@ -96,6 +96,13 @@ beforeEach(() => {
   git(parent, 'branch', 'bakers/bb-7');
   workspace = join(parent, '.bakers-worktrees/bakers/bb-7');
   ({ gitDir } = refresh());
+  // The CLI build and what the launches read and write.
+  for (const path of [
+    join(root, 'cli'),
+    join(root, 'codex-home/sessions'),
+    join(workspace, '.bakers'),
+  ])
+    mkdirSync(path, { recursive: true });
   vm = join(root, 'vm');
   staleMount = undefined;
   calls = [];
@@ -961,6 +968,14 @@ it('holds a run whose login must be bound from the host, never releasing it', as
     /\/run\/auth\.json bound from the host/,
   );
   expect(sbx('create')).toHaveLength(0);
+});
+
+it('refuses a write path the shared mount rules protect, before it makes a sandbox', async () => {
+  await expect(
+    start(runtime(), 'run-1', 'claude', { writePaths: [gitDir] }),
+  ).rejects.toMatchObject({ name: 'ProtectedPath' });
+  expect(sbx('create')).toHaveLength(0);
+  expect(existsSync(join(root, 'cache/slots.json'))).toBe(false);
 });
 
 it('holds a ticket whose sandbox runs another workload, naming sbx rm', async () => {

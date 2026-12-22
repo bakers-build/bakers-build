@@ -1,14 +1,8 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  existsSync,
-  mkdirSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type {
   AgentModelApi,
@@ -21,6 +15,7 @@ import {
   DispatchBlocked,
   matchesHost,
   shellQuote,
+  validateMountPlan,
 } from '@bakers-build/core';
 import {
   API_KEY_PLACEHOLDER,
@@ -260,6 +255,20 @@ export function dockerRuntime(
       const runHome = runHomeOf(launch.run.uuid);
       if (launch.homePath !== runHome)
         throw new Error('runtime-docker: private run home was not prepared');
+      // First: docker creates a missing mount source on the host, also for the image probe.
+      validateMountPlan({
+        workspace: launch.workspacePath,
+        home: runHome,
+        privateState: dirname(runHome),
+        cliRoot: deps.cliRoot,
+        gitDir: launch.gitDir,
+        sharedObjects: launch.sharedObjects,
+        mounts: opts.mounts,
+        readPaths: launch.readPaths,
+        writePaths: launch.writePaths,
+        binds: launch.bindPaths,
+        hostHome: deps.env.HOME,
+      });
       const api = launch.modelApi;
       const credentials = credentialsFor(launch);
       if (!options.image && !launch.installCommand)
@@ -318,60 +327,6 @@ export function dockerRuntime(
         launch.run.uuid,
         new Date(Math.floor(Date.now() / 1000) * 1000).toISOString(),
       );
-      const ws = launch.workspacePath;
-      const runGitDir = launch.gitDir;
-      const within = (path: string, root: string) =>
-        path === root || path.startsWith(root + sep);
-      if (within(realpathSync(dirname(runHome)), realpathSync(ws)))
-        throw new Error(
-          'runtime-docker: private state must stay outside the worktree',
-        );
-      if (runGitDir && within(realpathSync(runGitDir), realpathSync(ws)))
-        throw new Error(
-          'runtime-docker: the run Git directory must stay outside the workspace',
-        );
-      const canonical = (path: string) =>
-        existsSync(path) ? realpathSync(path) : resolve(path);
-      const binds = launch.bindPaths ?? [];
-      for (const { target } of binds)
-        if (target.includes(':') || !within(resolve(target), resolve(runHome)))
-          throw new Error(
-            `runtime-docker: shared file target outside the run home ${target}`,
-          );
-      for (const [paths, write] of [
-        [launch.readPaths ?? [], false],
-        [launch.writePaths ?? [], true],
-        [binds.map(({ source }) => source), true],
-      ] as const) {
-        for (const path of paths) {
-          if (!isAbsolute(path) || path.includes(':') || !existsSync(path))
-            throw new Error(`runtime-docker: invalid prepared path ${path}`);
-          const actual = canonical(path);
-          if (
-            actual === '/' ||
-            (deps.env.HOME && within(canonical(deps.env.HOME), actual))
-          )
-            throw new Error(`runtime-docker: refusing broad path ${path}`);
-          if (
-            write &&
-            [
-              ...(runGitDir ? [runGitDir] : []),
-              ...(launch.sharedObjects ? [launch.sharedObjects] : []),
-              dirname(runHome),
-              join(ws, '.git'),
-              deps.cliRoot,
-              ...(launch.readPaths ?? []),
-              ...opts.mounts,
-            ].some(
-              (root) =>
-                within(actual, canonical(root)) ||
-                within(canonical(root), actual),
-            )
-          )
-            throw new Error(`runtime-docker: protected write path ${path}`);
-        }
-      }
-
       // The CLI build is mounted read-only; this puts the conductor's own CLI on PATH.
       if (deps.bakersEntry) {
         mkdirSync(join(runHome, 'bin'), { recursive: true });
@@ -388,7 +343,7 @@ export function dockerRuntime(
         { ...launch, env },
         { ...opts, image },
         {
-          ...(runGitDir ? { runGitDir } : {}),
+          ...(launch.gitDir ? { runGitDir: launch.gitDir } : {}),
           ...(launch.sharedObjects
             ? { sharedObjects: launch.sharedObjects }
             : {}),

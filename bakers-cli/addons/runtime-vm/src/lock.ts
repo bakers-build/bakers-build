@@ -1,23 +1,15 @@
 import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { alive } from '@bakers-build/core';
 
 /** A lock this old belongs to a warm-up that died with its process. */
 const LOCK_MS = 3 * 3_600_000;
 /** A takeover takes milliseconds; a marker this old belongs to a process that died in it. */
 const TAKEOVER_MS = 60_000;
 
-export const pidRuns = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code !== 'ESRCH';
-  }
-};
-
 /** Whether the process that wrote `lock` still runs; unreadable counts as running. */
 const holderRuns = (lock: string) => {
   const pid = Number(readFileSync(lock, 'utf8'));
-  return !Number.isInteger(pid) || pid <= 0 || pidRuns(pid);
+  return !Number.isInteger(pid) || pid <= 0 || alive(pid);
 };
 
 /** Whether `lock` was left behind: its process is gone, or its age says so (the backstop for reused pids). */

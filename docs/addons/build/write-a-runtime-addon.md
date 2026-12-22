@@ -48,7 +48,7 @@ The runtime does not own project lifecycle hooks or worktree creation. Those rem
 
 The interface is launch plumbing, not a sandbox implementation. Decide and implement:
 
-- **Filesystem:** expose the workspace, `gitDir`, temporary/home paths and declared agent paths explicitly; never mount the parent repository. Mount every `readPaths` entry read-only, including the protected project paths. Validate canonical paths and symlinks. Read/write declarations do not mount themselves.
+- **Filesystem:** expose the workspace, `gitDir`, temporary/home paths and declared agent paths explicitly; never mount the parent repository. Mount every `readPaths` entry read-only, including the protected project paths. Pass every path to `validateMountPlan` from `@bakers-build/core` before you create anything: it applies the shared mount rules to real paths, throws a `MountPlanError` named after the broken rule, and returns the paths to mount. Read/write declarations do not mount themselves.
 - **Processes:** contain and stop children as well as the launcher before removing resources. Preserve transcripts for collection; scope resource names and cleanup to the run identity.
 - **Credentials/environment:** pass only required variables. Keep tokens out of command arguments and logs; private credential files need restrictive permissions. Model metadata is not permission to expose the runner's secrets.
 - **Network/tools:** define egress and runner connectivity separately. Keep the run-bound tool token, URL and authorization intact. Additional listening addresses expose the server to another network and require deliberate review.

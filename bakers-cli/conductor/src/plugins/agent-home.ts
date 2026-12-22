@@ -14,6 +14,7 @@ import {
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { alive } from '@bakers-build/core';
 
 /** One Git marketplace at a branch or tag, and the plugins to install from it. */
 export interface MarketplaceDeclaration {
@@ -75,15 +76,6 @@ export function homePath(harness: string, key: string): string {
 }
 
 const READY = '.bakers-ready';
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
 
 /** Take `<home>.lock`; a lock whose owner process is gone is taken over. */
 export async function lock(path: string): Promise<() => void> {

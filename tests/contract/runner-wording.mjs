@@ -161,6 +161,8 @@ const EXCLUDE = [
   /CHANGELOG/,
   /designbook\/(plans|references)\//,
   /src\/Plugin\/tool\//,
+  // The ticket tools' output descriptions and input errors, read by agents.
+  /bb_core\/src\/Ticket\/Ticket(OutputFields|References|Writer)\.php$/,
   /mcp_server_tool_bridge\./,
   /tool-definitions\.ts$/,
   /\.install$/,

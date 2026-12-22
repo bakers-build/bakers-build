@@ -9,6 +9,7 @@ use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Conductor\ConductorRegistrar;
 use Drupal\jsonapi\JsonApiResource\JsonApiDocumentTopLevel;
 use Drupal\jsonapi\JsonApiResource\LinkCollection;
 use Drupal\jsonapi\JsonApiResource\NullIncludedData;
@@ -24,25 +25,27 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  */
 final class ClaimNextResource extends EntityResourceBase implements ContainerInjectionInterface {
 
-  use ConductorResolverTrait;
+  use ConductorRequestTrait;
 
   /**
    * Constructs a ClaimNextResource.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
    *   The entity type manager.
-   * @param \Drupal\Core\Session\AccountInterface $current_user
+   * @param \Drupal\Core\Session\AccountInterface $currentUser
    *   The current user account.
    * @param \Drupal\bb_core\Claim\TicketClaimService $ticketClaim
    *   The ticket claim service used to select and claim the next ticket.
+   * @param \Drupal\bb_core\Conductor\ConductorRegistrar $registrar
+   *   Resolves the caller's runner; the claim answers an inactive one itself.
    */
   public function __construct(
     EntityTypeManagerInterface $entity_type_manager,
-    AccountInterface $current_user,
+    private readonly AccountInterface $currentUser,
     private readonly TicketClaimService $ticketClaim,
+    private readonly ConductorRegistrar $registrar,
   ) {
     $this->entityTypeManager = $entity_type_manager;
-    $this->currentUser = $current_user;
   }
 
   /**
@@ -53,6 +56,7 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
       $container->get('entity_type.manager'),
       $container->get('current_user'),
       $container->get('bb_core.ticket_claim'),
+      $container->get('bb_core.conductor_registrar'),
     );
   }
 
@@ -70,7 +74,7 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    */
   public function process(Request $request): ResourceResponse {
     $result = $this->ticketClaim->claimNextResult(
-      $this->resolveConductor($request),
+      $this->registrar->callerConductor($this->registrationId($request), $this->currentUser, FALSE),
       $this->leaseSeconds($request),
       $this->excludeTickets($request),
     );

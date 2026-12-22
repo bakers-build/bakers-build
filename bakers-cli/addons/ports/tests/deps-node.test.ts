@@ -5,30 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   isPluggableTransportManaged,
   nodeDiscoveryDeps,
-  parseProcStatStartTime,
 } from '../src/deps-node.js';
-
-describe('parseProcStatStartTime (AC6)', () => {
-  it('reads the 22nd field as the start time', () => {
-    // A real /proc/<pid>/stat line (fields truncated after what's needed);
-    // starttime here is 123456.
-    const stat =
-      '1234 (cloudflared) S 1 1234 1234 0 -1 4194560 100 0 0 0 1 2 0 0 20 0 1 0 123456 ' +
-      '0 0 18446744073709551615 0 0 0 0 0 0 0 0 0 0 0 0 17 2 0 0 0 0 0';
-    expect(parseProcStatStartTime(stat)).toBe(123456);
-  });
-
-  it('handles a comm field containing spaces and parens', () => {
-    const stat =
-      '1234 (my (weird) cmd) S 1 1234 1234 0 -1 4194560 100 0 0 0 1 2 0 0 20 0 1 0 999 ' +
-      '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 17 2 0 0 0 0 0';
-    expect(parseProcStatStartTime(stat)).toBe(999);
-  });
-
-  it('returns null for unparseable input', () => {
-    expect(parseProcStatStartTime('garbage')).toBeNull();
-  });
-});
 
 describe('isPluggableTransportManaged (BB-681 Task 4)', () => {
   it('recognizes an addon-ports-cloudflare-quick managed process (private route-dir --config marker)', () => {

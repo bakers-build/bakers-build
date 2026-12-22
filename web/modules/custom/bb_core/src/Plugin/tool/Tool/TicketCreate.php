@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
-use Drupal\bb_core\Entity\BbProjectInterface;
-use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\TicketWriteBudget;
-use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -18,9 +14,6 @@ use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
-use Drupal\tool\TypedData\ListOutputDefinition;
-use Drupal\tool\TypedData\MapOutputDefinition;
-use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * Creates a ticket with a Markdown description and its terms by name.
@@ -135,132 +128,7 @@ use Drupal\tool\TypedData\OutputDefinition;
       required: FALSE,
     ),
   ],
-  output_definitions: [
-    'id' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('UUID'),
-      description: new TranslatableMarkup('The new ticket.'),
-    ),
-    'identifier' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Identifier'),
-      description: new TranslatableMarkup('The ticket identifier, e.g. BAKERS-15.'),
-      nullable: TRUE,
-    ),
-    'title' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Title'),
-      description: new TranslatableMarkup('The saved ticket title.'),
-    ),
-    'origin' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Origin'),
-      description: new TranslatableMarkup('The stored origin, null when absent or not readable.'),
-      nullable: TRUE,
-    ),
-    'state' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('State'),
-      description: new TranslatableMarkup('The initial state id.'),
-    ),
-    'branch_name' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Branch name'),
-      description: new TranslatableMarkup('The ticket’s git branch.'),
-      nullable: TRUE,
-    ),
-    'base_branch' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Base branch'),
-      description: new TranslatableMarkup('The branch the ticket’s work is based on.'),
-    ),
-    'parent' => new MapOutputDefinition(
-      label: new TranslatableMarkup('Parent'),
-      description: new TranslatableMarkup('The readable parent ticket, null when none.'),
-      nullable: TRUE,
-      property_definitions: [
-        'identifier' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Identifier'),
-          description: new TranslatableMarkup('The ticket identifier, e.g. BAKERS-15.'),
-        ),
-        'title' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Title'),
-          description: new TranslatableMarkup('The ticket title.'),
-        ),
-        'state' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('State'),
-          description: new TranslatableMarkup('The ticket’s workflow state id.'),
-        ),
-      ],
-    ),
-    'assignee' => new MapOutputDefinition(
-      label: new TranslatableMarkup('Assignee'),
-      description: new TranslatableMarkup('The saved account.'),
-      nullable: TRUE,
-      property_definitions: [
-        'uuid' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('UUID'),
-          description: new TranslatableMarkup('The user UUID.'),
-        ),
-        'name' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Name'),
-          description: new TranslatableMarkup('The display name.'),
-        ),
-        'mail' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Mail'),
-          description: new TranslatableMarkup('The e-mail address, null without mail view access.'),
-          nullable: TRUE,
-        ),
-        'service_account' => new OutputDefinition(
-          data_type: 'boolean',
-          label: new TranslatableMarkup('Service account'),
-          description: new TranslatableMarkup('Whether the account is a workspace service account, not a person.'),
-        ),
-      ],
-    ),
-    'reviewers' => new ListOutputDefinition(
-      label: new TranslatableMarkup('Reviewers'),
-      description: new TranslatableMarkup('The readable reviewers added.'),
-      item_definition: new MapOutputDefinition(
-        label: new TranslatableMarkup('Reviewer'),
-        description: new TranslatableMarkup('The saved account.'),
-        property_definitions: [
-          'uuid' => new OutputDefinition(
-            data_type: 'string',
-            label: new TranslatableMarkup('UUID'),
-            description: new TranslatableMarkup('The user UUID.'),
-          ),
-          'name' => new OutputDefinition(
-            data_type: 'string',
-            label: new TranslatableMarkup('Name'),
-            description: new TranslatableMarkup('The display name.'),
-          ),
-          'mail' => new OutputDefinition(
-            data_type: 'string',
-            label: new TranslatableMarkup('Mail'),
-            description: new TranslatableMarkup('The e-mail address, null without mail view access.'),
-            nullable: TRUE,
-          ),
-          'service_account' => new OutputDefinition(
-            data_type: 'boolean',
-            label: new TranslatableMarkup('Service account'),
-            description: new TranslatableMarkup('Whether the account is a workspace service account, not a person.'),
-          ),
-        ],
-      ),
-    ),
-    'url' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('URL'),
-      description: new TranslatableMarkup('The ticket’s absolute URL, to link it.'),
-    ),
-  ],
+  // The outputs come from TicketOutputFields.
 )]
 final class TicketCreate extends ToolBase {
 
@@ -268,99 +136,20 @@ final class TicketCreate extends ToolBase {
 
   /**
    * {@inheritdoc}
-   */
-  protected function doExecute(array $values): ExecutableResult {
-    if (!$this->entities()->getAccessControlHandler('bb_ticket')->createAccess('bb_ticket', $this->currentUser)) {
-      throw new \InvalidArgumentException('You may not create tickets.');
-    }
-    $project = $this->creatableProject($values['project']);
-    TicketWriteBudget::check($values['description'] ?? '');
-    $fields = [
-      'title' => $values['title'],
-      'workflow' => $values['workflow'],
-      'project_id' => $project->id(),
-      'description' => ['value' => $values['description'] ?? NULL, 'format' => 'bb_rich'],
-      'parent_id' => empty($values['parent']) ? NULL : $this->readableTicket($values['parent'])->id(),
-      'priority' => $this->priority($values['priority'] ?? NULL, FALSE),
-      'time_estimate' => $this->timeEstimate($values['time_estimate'] ?? NULL, FALSE),
-      'origin' => $this->origin($values['origin'] ?? NULL),
-      'base_branch_override' => $this->baseBranchOverride($values['base_branch'] ?? NULL),
-    ];
-    foreach (array_intersect_key(['type' => 'ticket_type', 'recipe' => 'recipe'], array_filter($values)) as $vid => $field) {
-      $fields[$field] = $this->term($project->getGroup()?->getWorkspace(), $vid, $values[$vid])->id();
-    }
-    if (!empty($values['branch_name'])) {
-      $fields['branch_name'] = $values['branch_name'];
-    }
-    $ticket = $this->entities()->getStorage('bb_ticket')->create($fields);
-    assert($ticket instanceof BbTicketInterface);
-    if (isset($fields['branch_name']) && !$ticket->get('branch_name')->access('edit', $this->currentUser)) {
-      throw new \InvalidArgumentException('You may not set branch_name.');
-    }
-    $unassigned = !empty($values['assignee']) && !$this->assign($ticket, $values['assignee']);
-    $unreviewed = FALSE;
-    foreach ($values['reviewers'] ?? [] as $uuid) {
-      $unreviewed = !$this->addReviewer($ticket, $uuid) || $unreviewed;
-    }
-    $this->addBlockers($ticket, $values['blocked_by'] ?? []);
-    $this->assertValid($ticket);
-    $ticket->save();
-    return $this->created($ticket, $unassigned, $unreviewed);
-  }
-
-  /**
-   * The result for a created ticket.
    *
    * One message for an unknown and an unacceptable user, so the response
    * reveals no account.
    */
-  private function created(BbTicketInterface $ticket, bool $unassigned, bool $unreviewed): ExecutableResult {
+  protected function doExecute(array $values): ExecutableResult {
+    $ticket = $this->writer()->create($values, $this->currentUser);
+    [$unassigned, $unreviewed] = $this->leftOut($ticket, $values);
     $message = $unassigned
       ? new TranslatableMarkup('Ticket created without an assignee: no such user can be assigned in this workspace.')
       : new TranslatableMarkup('Ticket created.');
     if ($unreviewed) {
       $message = new TranslatableMarkup('@created Not every reviewer was added: no such user can be a reviewer in this workspace.', ['@created' => $message]);
     }
-    return ExecutableResult::success($message, [
-      'id' => $ticket->uuid(),
-      'identifier' => $ticket->getIdentifier() ?: NULL,
-      'title' => $ticket->label(),
-      'origin' => $this->originOf($ticket),
-      'state' => $ticket->get('state')->value,
-      'branch_name' => $ticket->get('branch_name')->value,
-      'base_branch' => $ticket->get('base_branch')->value,
-      'parent' => $this->parentRow($ticket),
-      ...$this->ticketPeople($ticket),
-      'url' => $ticket->toUrl()->setAbsolute()->toString(),
-    ]);
-  }
-
-  /**
-   * The readable project of this key or UUID the caller may create in.
-   *
-   * @throws \InvalidArgumentException
-   */
-  private function creatableProject(string $project): BbProjectInterface {
-    $found = $this->readableProject($project);
-    if (!$this->fence()->mayCreateIn($this->currentUser, 'bb_ticket', $found)) {
-      throw new \InvalidArgumentException(sprintf('You may not create tickets in project %s: you lack the create-ticket right there.', $found->getKey()));
-    }
-    return $found;
-  }
-
-  /**
-   * The readable project of this key or UUID.
-   *
-   * @throws \InvalidArgumentException
-   */
-  private function readableProject(string $project): BbProjectInterface {
-    $field = Uuid::isValid($project) ? 'uuid' : 'key';
-    $found = $this->entities()->getStorage('bb_project')->loadByProperties([$field => $project]);
-    $found = reset($found);
-    if (!$found instanceof BbProjectInterface || !$found->access('view', $this->currentUser)) {
-      throw new \InvalidArgumentException(sprintf('Project %s does not exist or is not readable.', $project));
-    }
-    return $found;
+    return ExecutableResult::success($message, $this->ticketOutput($ticket));
   }
 
   /**
@@ -369,7 +158,7 @@ final class TicketCreate extends ToolBase {
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
   protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
-    // Access depends on the values; doExecute() checks it.
+    // Access depends on the values; the writer checks it.
     return $return_as_object ? AccessResult::allowed() : TRUE;
   }
 

@@ -99,7 +99,7 @@ final class PreviewGateTest extends KernelTestBase {
    * A runner cannot send its ticket's visitors to another ticket's preview.
    */
   public function testFollowLeavesForeignPreviewHostsAlone(): void {
-    $foreign = $this->container->get(PreviewNames::class)->label('OTHER-1', (string) $this->conductor->uuid(), 'f0f0f0f0-0000-4000-8000-000000000000', 'web') . '.preview.test';
+    $foreign = PreviewNames::label('OTHER-1', (string) $this->conductor->uuid(), 'f0f0f0f0-0000-4000-8000-000000000000', 'web') . '.preview.test';
     $location = $this->follow($this->answered("https://$foreign/x"))->headers->get('Location');
     self::assertSame("https://$foreign/x", $location, 'No entry token for a host this link was not assigned.');
     self::assertNull($this->container->get(PreviewHosts::class)->entry($foreign), 'The foreign host keeps its own entry point.');
