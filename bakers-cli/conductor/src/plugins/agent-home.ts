@@ -9,6 +9,7 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -77,8 +78,15 @@ export function homePath(harness: string, key: string): string {
 
 const READY = '.bakers-ready';
 
-/** Take `<home>.lock`; a lock whose owner process is gone is taken over. */
-export async function lock(path: string): Promise<() => void> {
+/**
+ * Take `<path>.lock`; a lock whose owner process is gone, or that is older than
+ * `maxAgeMs`, is taken over. An aborted `signal` ends the wait.
+ */
+export async function lock(
+  path: string,
+  maxAgeMs = Number.POSITIVE_INFINITY,
+  signal?: AbortSignal,
+): Promise<() => void> {
   const file = `${path}.lock`;
   const owner = `${process.pid}:${Math.random()}`;
   for (;;) {
@@ -89,13 +97,16 @@ export async function lock(path: string): Promise<() => void> {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     }
     let held = '';
+    let age = 0;
     try {
       held = readFileSync(file, 'utf8');
+      age = Date.now() - statSync(file).mtimeMs;
     } catch {}
     // shortcut: two waiters reaping the same stale lock at once can both win; upgrade to an fcntl lock if that is ever seen.
     const pid = Number.parseInt(held, 10);
-    if (Number.isInteger(pid) && !alive(pid)) rmSync(file, { force: true });
-    else await sleep(100);
+    if ((Number.isInteger(pid) && !alive(pid)) || age > maxAgeMs)
+      rmSync(file, { force: true });
+    else await sleep(100, undefined, signal ? { signal } : {});
   }
 }
 
