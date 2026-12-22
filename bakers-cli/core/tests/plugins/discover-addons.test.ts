@@ -129,6 +129,24 @@ describe('discoverAddons — singleton resolution (last wins + warn + guard)', (
   });
 });
 
+describe('discoverAddons — kits', () => {
+  it('collects the kits in order, each with the addon that brought it', async () => {
+    const kits = (alias: string) =>
+      `export const kits = (acc, opts) => [...acc, { alias: opts?.alias ?? '${alias}', kit: '/k/${alias}' }];`;
+    fixture('one.js', kits('one'));
+    fixture('two.js', kits('two'));
+    const out = await discoverAddons(
+      ['./one.js', { use: './two.js', with: { alias: 'named' } }],
+      'conductor',
+      bases,
+    );
+    expect(out.kits).toEqual([
+      { alias: 'one', kit: '/k/one', addon: './one.js' },
+      { alias: 'named', kit: '/k/two', addon: './two.js' },
+    ]);
+  });
+});
+
 describe('discoverAddons — agents (candidate list + priority)', () => {
   it('collects agent candidates and attaches the entry priority', async () => {
     fixture('codex.js', AGENT_PRESET('codex'));

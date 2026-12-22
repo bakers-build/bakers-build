@@ -65,6 +65,7 @@ import type {
 } from './plugins/plugins.js';
 import {
   type ConductorContributions,
+  type KitCandidate,
   narrowConductorContributions,
 } from './plugins/preset.js';
 import type { Ticket } from './plugins/remote.js';
@@ -874,6 +875,19 @@ async function discoverConfiguredAddons(
   return { effectiveAddons, discovered, wired };
 }
 
+/** Warns once per pair of addons that offer a kit under one alias. */
+function warnKitClashes(kits: KitCandidate[]): void {
+  const last = new Map<string, string | undefined>();
+  for (const { alias, addon } of kits) {
+    const before = last.get(alias);
+    if (before !== undefined && before !== addon)
+      console.warn(
+        `warning: kit '${alias}' comes from the addons ${before} and ${addon}; ${addon} wins`,
+      );
+    last.set(alias, addon);
+  }
+}
+
 /** The runtime catalog, the hooks its entries bring and the project's locked paths. */
 async function loadRuntimes(
   config: RawConfig,
@@ -1359,6 +1373,7 @@ async function loadEngineConfig(
     slotKeyOptions,
   );
   const kits = projectRuntime?.kits;
+  warnKitClashes(discovered.kits);
   const usesKits =
     kits ||
     [...(machineCtx.runtime?.catalog ?? []), ...(machineCtx.addons ?? [])].some(
@@ -1450,6 +1465,7 @@ async function loadEngineConfig(
     locked,
     warm: warmByRuntime(projectRuntime),
     ...(kits ? { kits } : {}),
+    ...(discovered.kits.length > 0 ? { addon_kits: discovered.kits } : {}),
     marketplaces,
     hookListeners,
     ...(inboxAddons.length > 0 ? { inboxAddons } : {}),
@@ -1496,7 +1512,15 @@ async function loadEngineConfig(
             .filter((a) => isAbsolute(a.key))
             .map((a) => dirname(a.key)),
         ),
-        ...(usesKits ? [join(dirname(configPath), 'kits')] : []),
+        ...(usesKits
+          ? [
+              join(dirname(configPath), 'kits'),
+              // A path that is not absolute is refused once its kit is chosen.
+              ...discovered.kits
+                .map(({ kit }) => kit)
+                .filter((kit) => typeof kit === 'string' && isAbsolute(kit)),
+            ]
+          : []),
       ],
     },
   };

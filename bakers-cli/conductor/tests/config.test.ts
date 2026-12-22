@@ -2421,6 +2421,22 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       );
     });
 
+    it('watches the kit folders of addons once a kit is named', async () => {
+      const addon = (body: string) => {
+        const file = join(mkdtempSync(join(tmpdir(), 'bakers-kits-')), 'a.js');
+        writeFileSync(
+          file,
+          `export const kits = acc => [...acc, { alias: 'tool', kit: '/srv/tool' }, { alias: 'odd', kit: 'relative' }];`,
+        );
+        return `${body} addons: ['${file}'],`;
+      };
+      const named = await project(addon('runtime: { kits: { tool: {} } },'));
+      expect(named.watch_paths?.dirs).toContain('/srv/tool');
+      expect(named.watch_paths?.dirs).not.toContain('relative');
+      const unnamed = await project(addon(''));
+      expect(unnamed.watch_paths?.dirs).not.toContain('/srv/tool');
+    });
+
     it('watches the DDEV config and the kit folder when only the machine names kits', async () => {
       const cfg = await project('', true, '', `, with: { kits: ['ddev'] }`);
       expect(cfg.kits).toBeUndefined();

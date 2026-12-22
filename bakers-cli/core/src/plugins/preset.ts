@@ -106,6 +106,8 @@ export interface DiscoveredContributions {
   hooks: unknown[];
   /** Opaque: `RuntimePlugin[]` on the conductor surface — where runs execute. */
   runtimes: unknown[];
+  /** Opaque: `KitCandidate[]` on the conductor surface; discovery sets each entry's `addon`. */
+  kits: unknown[];
   connectionPlugins: DropSHPlugin[];
   /**
    * BB-373: UI extension entry MODULES — specifiers, never constructed
@@ -170,6 +172,7 @@ export const SURFACE_KEYS: Record<
     'agents',
     'hooks',
     'runtimes',
+    'kits',
   ],
   connection: ['connectionPlugins', 'uiEntries'],
 };
@@ -209,6 +212,7 @@ export interface BbPreset<O = unknown> {
   agents?: OpaqueAccumulator<O>;
   hooks?: OpaqueAccumulator<O>;
   runtimes?: OpaqueAccumulator<O>;
+  kits?: OpaqueAccumulator<O>;
 
   // ── connection surface (dropsh) ──
   connectionPlugins?: (
@@ -239,6 +243,7 @@ export const PRESET_FUNCTION_KEYS: Array<keyof DiscoveredContributions> = [
   'agents',
   'hooks',
   'runtimes',
+  'kits',
   'connectionPlugins',
   'uiEntries',
 ];
@@ -253,6 +258,7 @@ export function emptyContributions(): DiscoveredContributions {
     agents: [],
     hooks: [],
     runtimes: [],
+    kits: [],
     connectionPlugins: [],
     uiEntries: [],
     addonInbox: [],
