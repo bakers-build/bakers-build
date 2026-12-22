@@ -1,0 +1,27 @@
+{
+    "advisories": {
+        "league/commonmark": [
+            {
+                "advisoryId": "PKSA-pfdn-kcbw-n4m7",
+                "packageName": "league/commonmark",
+                "affectedVersions": ">=2.6.0,<2.11.1",
+                "title": "max_autocompleted_cells and max_placeholder_entries can be sidestepped: ~32 KB of Markdown exhausts a 128M memory_limit",
+                "cve": null,
+                "link": "https://github.com/thephpleague/commonmark/security/advisories/GHSA-3jp3-hwvj-8g9p",
+                "reportedAt": "2026-12-22T01:50:11+00:00",
+                "sources": [
+                    {
+                        "name": "GitHubRepository",
+                        "remoteId": "GHSA-3jp3-hwvj-8g9p"
+                    }
+                ],
+                "severity": "medium"
+            }
+        ]
+    },
+    "abandoned": {
+        "doctrine/common": null
+    },
+    "filter": [],
+    "cooldown": []
+}

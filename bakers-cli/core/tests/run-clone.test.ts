@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -119,6 +119,43 @@ it('clones the ticket branch with its Git directory outside the workspace, a hos
   // Host tools in the workspace see the ticket branch, not the parent checkout above.
   expect(git(workspace, 'branch', '--show-current')).toBe('ticket');
   expect(git(workspace, 'rev-parse', '--show-toplevel')).toBe(workspace);
+});
+
+it('keeps the forge URL out of the clone, so fetch, push and ls-remote on origin fail without a transport', () => {
+  const { root, parent, workspace, gitDir, create, run } = fixture();
+  const url = 'git@forge.invalid:team/project.git';
+  git(parent, 'remote', 'add', 'origin', url);
+  create();
+  create();
+
+  expect(run('config', '--list')).not.toContain('forge.invalid');
+  expect(run('rev-parse', 'origin/next')).toBe(
+    git(parent, 'rev-parse', 'origin/next'),
+  );
+  const marker = join(root, 'ssh-ran');
+  for (const args of [
+    ['fetch', 'origin'],
+    ['push', 'origin', 'ticket'],
+    ['ls-remote', 'origin'],
+  ]) {
+    const result = spawnSync(
+      'git',
+      [`--git-dir=${gitDir}`, `--work-tree=${workspace}`, ...args],
+      {
+        cwd: workspace,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GIT_SSH_COMMAND: `touch '${marker}'; false`,
+        },
+      },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('/use-the-forge-tools');
+  }
+  expect(existsSync(marker)).toBe(false);
+  // Host tools still read the real origin from the stub.
+  expect(git(workspace, 'config', 'remote.origin.url')).toBe(url);
 });
 
 it('copies objects into independent inodes without alternates by default', () => {

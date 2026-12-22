@@ -473,7 +473,9 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   mkdirSync(join(fresh, 'info'), { recursive: true });
   writeFileSync(join(fresh, 'info/exclude'), `/.bakers/${UI_REFRESH_FILE}\n`);
   run('config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*');
-  // The parent path means nothing inside the run; forge tools do the real fetch and push.
+  // Fails locally at once: only the forge tools reach the forge. Without a URL, `git fetch` would exit 0.
+  run('config', 'remote.origin.url', '/use-the-forge-tools');
+  // Host tools read the real origin from the stub below.
   const url = tryGit([
     '--git-dir',
     parentGitDir,
@@ -481,8 +483,6 @@ export function createRunClone(options: RunCloneOptions): RunClone {
     '--get',
     'remote.origin.url',
   ]);
-  if (url) run('config', 'remote.origin.url', url);
-  else run('config', '--unset', 'remote.origin.url');
   if (target) {
     const source = [
       `refs/remotes/origin/${target}`,

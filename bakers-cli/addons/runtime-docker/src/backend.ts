@@ -41,7 +41,7 @@ export interface RuntimeDockerOptions {
   mounts?: string[];
   /** `allowlist` routes the run through the proxy sidecar. Default `host`. */
   egress?: 'host' | 'allowlist';
-  /** Runtime slot key: allowlist mode passes `allow`; a refused host outside `ignore` fails the run. */
+  /** Runtime slot key: allowlist mode passes `allow`; a refused host outside `ignore` is logged once per run. */
   network?: { allow?: string[]; ignore?: string[] };
   /** Run clones borrow the parent's objects (`git clone --shared`). */
   shared?: boolean;
