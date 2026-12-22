@@ -14,6 +14,10 @@ services:
     entrypoint: ["/busybox/sh", "-c"]
     command:
       - |
+        # Both serves below read the site's login. During an install that request leaves a broken
+        # Drupal container in the cache, so wait for `ddev init` to finish.
+        trap exit TERM
+        until [ -e /mnt/ddev_config/.bakers-test/installed ]; do sleep 3 & wait $$!; done
         if [ ! -e /var/lib/headscale/.policy-seeded ]; then
           # Only serve creates the database: run it once on localhost, out of every node's reach.
           if [ ! -e /var/lib/headscale/db.sqlite ]; then
@@ -43,6 +47,7 @@ services:
     volumes:
       - headscale:/var/lib/headscale
       - ddev-global-cache:/mnt/ddev-global-cache:ro
+      - .:/mnt/ddev_config:ro
     depends_on: [web]
   web:
     environment:
