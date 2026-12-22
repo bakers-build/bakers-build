@@ -19,7 +19,7 @@ use Drupal\og\OgMembershipInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Ticket\TicketHealth;
-use Drupal\bb_core\Derive\TicketRunDeriver;
+use Drupal\bb_core\Run\ActiveRuns;
 
 /**
  * Maintains stored health at entity write boundaries.
@@ -31,7 +31,7 @@ final class TicketHealthHooks {
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly TimeInterface $time,
     private readonly StateInterface $state,
-    private readonly TicketRunDeriver $runs,
+    private readonly ActiveRuns $activeRuns,
     #[Autowire(service: 'entity.last_installed_schema.repository')]
     private readonly EntityLastInstalledSchemaRepositoryInterface $installedSchema,
   ) {}
@@ -191,7 +191,7 @@ final class TicketHealthHooks {
       ->notExists('health')
       ->condition('health_reason', 'run_stalled');
     /** @var array<int, array<string, int|string>> $rows */
-    $rows = $this->runs->live($this->entityTypeManager->getStorage('bb_run')->getAggregateQuery()->accessCheck(FALSE)
+    $rows = $this->activeRuns->narrow($this->entityTypeManager->getStorage('bb_run')->getAggregateQuery()->accessCheck(FALSE)
       ->condition('changed', $now - TicketHealth::STALL_AFTER, '<'))->groupBy('ticket_id')->execute();
     if ($rows !== []) {
       $due->condition('id', array_column($rows, 'ticket_id'), 'IN');

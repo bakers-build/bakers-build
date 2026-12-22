@@ -31,7 +31,7 @@ flowchart LR
 - **A shared or remote worker:** `sandbox`, after its [prerequisites](/provision/security/execution#sandbox-prerequisites).
 - **Stronger isolation:** the [Bubblewrap or Docker runtime](/agents/isolation-models). Both are **experimental** and run each agent in a fresh clone.
 
-The run prompt follows the runtime: on the host it tells the agent to install nothing and touch no file outside the worktree; an isolating runtime adds no such rule. Change it with the [runtime prompt](/configuration/slot-catalogs#runtime-prompt).
+The run prompt follows the runtime: on the host it tells the agent to touch no file outside the worktree and to install only the project's own dependencies, inside the worktree or its containers; an isolating runtime adds no such rule. Change it with the [runtime prompt](/configuration/slot-catalogs#runtime-prompt).
 
 <span id="configure-and-verify"></span>
 

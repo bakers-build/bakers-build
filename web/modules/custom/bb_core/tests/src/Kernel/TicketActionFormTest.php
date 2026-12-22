@@ -96,7 +96,7 @@ final class TicketActionFormTest extends KernelTestBase {
   #[DataProvider('everyState')]
   public function testTheDetailOffersOnlyCancelWhileTheTicketIsOpen(string $workflow, string $state, bool $open): void {
     $ticket = $this->ticket($workflow, $state);
-    self::assertSame($open, TicketInterventions::mayCancelTicket($ticket));
+    self::assertSame($open, $this->interventions()->mayCancelTicket($ticket));
     $form = $this->actionForm($ticket);
     self::assertSame($open ? ['cancel'] : [], $this->transitionsOn($form['actions']));
   }
@@ -136,7 +136,7 @@ final class TicketActionFormTest extends KernelTestBase {
     $ticket = $this->ticket('bb_work', 'working');
     $this->container->get('state')->set('bb_property_access_test.denied', ['edit' => ['state']]);
 
-    self::assertFalse(TicketInterventions::mayCancelTicket($ticket));
+    self::assertFalse($this->interventions()->mayCancelTicket($ticket));
     self::assertSame([], $this->transitionsOn($this->actionForm($ticket)['actions']));
   }
 
@@ -277,7 +277,7 @@ final class TicketActionFormTest extends KernelTestBase {
     $viewer = $this->createUser();
     $this->setCurrentUser($viewer);
 
-    self::assertFalse(TicketInterventions::mayCancelTicket($this->reload($ticket)));
+    self::assertFalse($this->interventions()->mayCancelTicket($this->reload($ticket)));
     self::assertFalse($this->container->get('bb_core.run_interventions')->allowed(RunInterventions::CANCEL, $this->reloadRun($run)));
     $this->askAboutRun($run);
     $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL));
@@ -445,8 +445,8 @@ final class TicketActionFormTest extends KernelTestBase {
    */
   public function testOpenTicketOffersFreeze(): void {
     $ticket = $this->ticket('bb_work', 'working');
-    self::assertTrue(TicketInterventions::mayFreeze($ticket));
-    self::assertFalse(TicketInterventions::mayUnfreeze($ticket));
+    self::assertTrue($this->interventions()->mayFreeze($ticket));
+    self::assertFalse($this->interventions()->mayUnfreeze($ticket));
   }
 
   /**
@@ -456,8 +456,8 @@ final class TicketActionFormTest extends KernelTestBase {
     $ticket = $this->ticket('bb_work', 'working');
     $ticket->setFrozen(TRUE)->save();
     $ticket = $this->reload($ticket);
-    self::assertFalse(TicketInterventions::mayFreeze($ticket));
-    self::assertTrue(TicketInterventions::mayUnfreeze($ticket));
+    self::assertFalse($this->interventions()->mayFreeze($ticket));
+    self::assertTrue($this->interventions()->mayUnfreeze($ticket));
   }
 
   /**
@@ -504,7 +504,7 @@ final class TicketActionFormTest extends KernelTestBase {
     $viewer = $this->createUser();
     $this->setCurrentUser($viewer);
 
-    self::assertFalse(TicketInterventions::mayFreeze($this->reload($ticket)));
+    self::assertFalse($this->interventions()->mayFreeze($this->reload($ticket)));
     $this->askFreeze(TRUE);
     $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL));
     self::assertFalse($this->reload($ticket)->isFrozen());
@@ -564,6 +564,13 @@ final class TicketActionFormTest extends KernelTestBase {
     $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL)->setValue('conductor', (string) key($others)));
     self::assertNull($this->container->get('bb_core.ticket_retry')->requestedAt($ticket));
     self::assertSame($conductor, (int) $this->reload($ticket)->get('conductor_id')->target_id);
+  }
+
+  /**
+   * Says what the current user may do to a ticket.
+   */
+  private function interventions(): TicketInterventions {
+    return $this->container->get('bb_core.ticket_interventions');
   }
 
   /**

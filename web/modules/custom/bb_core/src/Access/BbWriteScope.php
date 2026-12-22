@@ -7,6 +7,7 @@ namespace Drupal\bb_core\Access;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Run\ActiveRuns;
 
 /**
  * Resolves the write scope of an agent or human-assist session.
@@ -18,9 +19,12 @@ final class BbWriteScope {
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager.
+   * @param \Drupal\bb_core\Run\ActiveRuns $activeRuns
+   *   Says which runs are active.
    */
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly ActiveRuns $activeRuns,
   ) {
   }
 
@@ -29,7 +33,7 @@ final class BbWriteScope {
    *
    * Includes the directly claimed ticket and all its descendants (breadth-first
    * traversal of the parent_id hierarchy), as long as at least one active run
-   * exists for the session (state in {claimed, running}).
+   * exists for the session, as ActiveRuns decides it.
    *
    * @param \Drupal\Core\Session\AccountInterface $account
    *   The account whose active runs determine the scope.
@@ -39,10 +43,9 @@ final class BbWriteScope {
    */
   public function allowedTicketIds(AccountInterface $account): array {
     $run_storage = $this->entityTypeManager->getStorage('bb_run');
-    $run_ids = $run_storage->getQuery()
+    $run_ids = $this->activeRuns->narrow($run_storage->getQuery()
       ->accessCheck(FALSE)
-      ->condition('conductor_id.entity.owner_user_id', $account->id())
-      ->condition('state', BbRunInterface::ACTIVE_STATES, 'IN')
+      ->condition('conductor_id.entity.owner_user_id', $account->id()))
       ->execute();
     if ($run_ids === []) {
       return [];

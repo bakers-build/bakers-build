@@ -608,7 +608,7 @@ export const runtimes = (acc, options) => [...acc, {
     writeMachine("export default { addons: ['@bakers-build/addon-codex'] };");
     const plain = await loadConductorConfig(projectWith());
     expect(plain.catalogs.runtime?.entries.system?.prompt).toBe(
-      'Not isolated: install nothing and touch no file outside the worktree.',
+      "Not isolated: touch no file outside the worktree. Install only the project's own dependencies, inside the worktree or its containers.",
     );
     expect(plain.runtime).toBeUndefined();
 
@@ -638,7 +638,7 @@ export const runtimes = (acc, options) => [...acc, {
       ),
     );
     expect(result.catalogs.runtime?.entries.system?.prompt).toBe(
-      'Not isolated: install nothing and touch no file outside the worktree.',
+      "Not isolated: touch no file outside the worktree. Install only the project's own dependencies, inside the worktree or its containers.",
     );
     expect(warnings.filter((w) => w.includes('runtime.prompt'))).toHaveLength(
       1,

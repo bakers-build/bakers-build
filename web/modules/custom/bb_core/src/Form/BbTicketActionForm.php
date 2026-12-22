@@ -45,11 +45,17 @@ final class BbTicketActionForm extends EntityForm {
   protected RunInterventions $interventions;
 
   /**
+   * Freezes and cancels the ticket and says whether that is allowed.
+   */
+  protected TicketInterventions $ticketInterventions;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static {
     $instance = parent::create($container);
     $instance->interventions = $container->get('bb_core.run_interventions');
+    $instance->ticketInterventions = $container->get('bb_core.ticket_interventions');
     return $instance;
   }
 
@@ -116,7 +122,7 @@ final class BbTicketActionForm extends EntityForm {
       return $this->runConfirmation($run);
     }
     $asks_for_run = $this->getRequest()->query->get(InterventionLinks::RUN_PARAMETER) !== NULL;
-    if ($asks_for_run || !TicketInterventions::mayCancelTicket($ticket)) {
+    if ($asks_for_run || !$this->ticketInterventions->mayCancelTicket($ticket)) {
       return [$this->t('This action is no longer available. The ticket shows its current state.'), NULL];
     }
     $action = [
@@ -186,7 +192,7 @@ final class BbTicketActionForm extends EntityForm {
    *   The question, and the button or NULL.
    */
   private function freezeConfirmation(BbTicketInterface $ticket): array {
-    if (!TicketInterventions::mayFreeze($ticket) && !TicketInterventions::mayUnfreeze($ticket)) {
+    if (!$this->ticketInterventions->mayFreeze($ticket) && !$this->ticketInterventions->mayUnfreeze($ticket)) {
       return [$this->t('This action is no longer available. The ticket shows its current state.'), NULL];
     }
     $frozen = $this->getRequest()->query->get(InterventionLinks::FREEZE_PARAMETER) === '1';
@@ -258,7 +264,7 @@ final class BbTicketActionForm extends EntityForm {
   }
 
   /**
-   * Re-reads the target, re-checks it and writes only that target.
+   * Hands the action to its service, which re-checks the stored target.
    *
    * @param array<string, string> $action
    *   The posted action.
@@ -271,42 +277,22 @@ final class BbTicketActionForm extends EntityForm {
       $this->rejectAction($form_state);
       return;
     }
-    $changed = isset($action['run'])
-      ? $this->changeRun($action, $ticket, $form_state)
-      : $this->saveTicket($action['kind'] === 'freeze' ? $this->freezeTarget($action, $ticket) : $this->transitionTarget($action, $ticket));
+    try {
+      $changed = match ($action['kind']) {
+        'freeze' => $this->ticketInterventions->setFrozen($ticket, $action['frozen'] === '1', $this->currentUser()),
+        'ticket' => $this->ticketInterventions->cancel($ticket, $action['from'], $this->currentUser()),
+        default => $this->changeRun($action, $ticket, $form_state),
+      };
+    }
+    catch (\InvalidArgumentException) {
+      $changed = NULL;
+    }
     if ($changed === NULL) {
       $this->rejectAction($form_state);
       return;
     }
     $this->messenger()->addStatus($this->statusMessage($action, $changed));
     $this->respondAtReturnUrl($form_state);
-  }
-
-  /**
-   * The ticket with the posted freeze target applied, or NULL.
-   *
-   * @param array<string, string> $action
-   *   The posted freeze action.
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The freshly loaded ticket.
-   */
-  private function freezeTarget(array $action, BbTicketInterface $ticket): ?BbTicketInterface {
-    if (!TicketInterventions::mayFreeze($ticket) && !TicketInterventions::mayUnfreeze($ticket)) {
-      return NULL;
-    }
-    $ticket->setFrozen($action['frozen'] === '1');
-    return $ticket;
-  }
-
-  /**
-   * Saves a valid ticket; NULL when there is none to save.
-   */
-  private function saveTicket(?BbTicketInterface $ticket): ?BbTicketInterface {
-    if ($ticket === NULL || count($ticket->validate()) > 0) {
-      return NULL;
-    }
-    $ticket->save();
-    return $ticket;
   }
 
   /**
@@ -320,30 +306,28 @@ final class BbTicketActionForm extends EntityForm {
    *   The submitted form state, whose input names the chosen conductor.
    *
    * @return \Drupal\bb_core\Entity\BbTicketInterface|null
-   *   The run's ticket as it is now, or NULL when refused.
+   *   The run's ticket as it is now, or NULL when the run is not its own.
+   *
+   * @throws \InvalidArgumentException
+   *   When the change is refused.
    */
   private function changeRun(array $action, BbTicketInterface $ticket, FormStateInterface $form_state): ?BbTicketInterface {
     $run = $this->interventions->runByUuid($action['run']);
     if ($run === NULL || $run->getTicketId() !== (int) $ticket->id()) {
       return NULL;
     }
-    try {
-      switch ($action['kind']) {
-        case RunInterventions::RETRY:
-          $this->interventions->retry($run, $this->currentUser());
-          return $ticket;
+    switch ($action['kind']) {
+      case RunInterventions::RETRY:
+        $this->interventions->retry($run, $this->currentUser());
+        return $ticket;
 
-        case RunInterventions::REDISPATCH:
-          $chosen = $form_state->getUserInput()['conductor'] ?? NULL;
-          return $this->interventions->redispatch($run, is_string($chosen) ? (int) $chosen : 0, $this->currentUser());
+      case RunInterventions::REDISPATCH:
+        $chosen = $form_state->getUserInput()['conductor'] ?? NULL;
+        return $this->interventions->redispatch($run, is_string($chosen) ? (int) $chosen : 0, $this->currentUser());
 
-        default:
-          $this->interventions->cancel([$run], $this->currentUser(), sprintf('Cancel run (ticket %s)', $ticket->getIdentifier()));
-          return $ticket;
-      }
-    }
-    catch (\InvalidArgumentException) {
-      return NULL;
+      default:
+        $this->interventions->cancel([$run], $this->currentUser(), sprintf('Cancel run (ticket %s)', $ticket->getIdentifier()));
+        return $ticket;
     }
   }
 
@@ -379,26 +363,6 @@ final class BbTicketActionForm extends EntityForm {
         '@state' => (string) $ticket->getState()->getLabel(),
       ]),
     };
-  }
-
-  /**
-   * The ticket with the transition applied, or NULL when it is not valid now.
-   *
-   * @param array<string, string> $action
-   *   The posted ticket action.
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The freshly loaded ticket.
-   */
-  private function transitionTarget(array $action, BbTicketInterface $ticket): ?BbTicketInterface {
-    if (!TicketInterventions::maySetState($ticket) || $action['transition'] !== TicketInterventions::CANCEL) {
-      return NULL;
-    }
-    $state = $ticket->getState();
-    if ((string) $state->getId() !== $action['from'] || !$state->isTransitionAllowed($action['transition'])) {
-      return NULL;
-    }
-    $state->applyTransitionById($action['transition']);
-    return $ticket;
   }
 
   /**

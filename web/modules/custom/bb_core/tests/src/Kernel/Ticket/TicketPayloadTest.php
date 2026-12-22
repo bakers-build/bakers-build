@@ -185,10 +185,9 @@ final class TicketPayloadTest extends BakersToolTestBase {
   }
 
   /**
-   * Field and mail access are asked for the viewer.
+   * Mail access is asked for the viewer.
    */
-  public function testFieldAccessFollowsTheViewer(): void {
-    $this->enableModules(['bb_property_access_test']);
+  public function testMailAccessFollowsTheViewer(): void {
     $ticket = $this->related([
       'origin' => 'private origin',
       'metrics' => [['name' => 'stars', 'value' => '4', 'unit' => NULL]],
@@ -205,20 +204,154 @@ final class TicketPayloadTest extends BakersToolTestBase {
     self::assertSame($person($member, 'member@example.test'), $out['assignee'], 'An account sees its own mail.');
     self::assertSame('private origin', $out['origin']);
     self::assertSame([['name' => 'stars', 'value' => 4.0, 'unit' => NULL]], $out['metrics']);
+  }
 
-    $this->container->get('state')->set('bb_property_access_test.denied', [
-      'view' => ['origin', 'reviewers', 'assignee_user_id', 'links', 'metrics', 'blocked_by'],
+  /**
+   * A denied field is left out of both profiles; every other value stays.
+   *
+   * @param string $field
+   *   The denied field, on every ticket.
+   * @param array<string, mixed> $expected
+   *   The outputs of the full profile it changes.
+   * @param array<string, mixed> $summary
+   *   The outputs of the summary it changes.
+   */
+  #[DataProvider('providerDeniedFields')]
+  public function testDeniedFieldIsLeftOut(string $field, array $expected, array $summary): void {
+    $this->enableModules(['bb_property_access_test']);
+    Role::load('skill_user')->grantPermissions(['view bb_environment'])->save();
+    $ticket = $this->filled();
+    $full = $this->payload()->project($ticket, $this->actor);
+    $row = $this->payload()->project($ticket, $this->actor, 'summary');
+    foreach ([[$full, $expected], [$row, $summary]] as [$values, $changes]) {
+      foreach (array_keys($changes) as $name) {
+        self::assertNotEmpty($values[$name], "$name has a value to deny.");
+      }
+    }
+
+    $this->container->get('state')->set('bb_property_access_test.denied', ['view' => [$field]]);
+    self::assertSame(self::changed($full, $expected), $this->payload()->project($ticket, $this->actor));
+    self::assertSame(self::changed($row, $summary), $this->payload()->project($ticket, $this->actor, 'summary'));
+  }
+
+  /**
+   * Replaces outputs; an array of string keys changes each related ticket.
+   *
+   * @param array<string, mixed> $values
+   *   A projection.
+   * @param array<string, mixed> $changes
+   *   The new values by output name.
+   *
+   * @return array<string, mixed>
+   *   The changed projection.
+   */
+  private static function changed(array $values, array $changes): array {
+    foreach ($changes as $name => $change) {
+      if (!is_array($change) || $change === []) {
+        $values[$name] = $change;
+        continue;
+      }
+      $values[$name] = array_is_list($values[$name])
+        ? array_map(static fn (array $row): array => array_replace($row, $change), $values[$name])
+        : array_replace($values[$name], $change);
+    }
+    return $values;
+  }
+
+  /**
+   * Every projected field and what its denial changes.
+   *
+   * @return array<string, array{string, array<string, mixed>, array<string, mixed>}>
+   *   Field, changed full outputs and changed summary outputs.
+   */
+  public static function providerDeniedFields(): array {
+    $related = static fn (string $name): array => array_fill_keys(['parent', 'blocked_by', 'children', 'blocks'], [$name => NULL]);
+    $cases = [
+      'uuid' => [['id' => NULL], ['id' => NULL, 'parent' => NULL]],
+      'identifier' => [
+        ['identifier' => NULL, 'referenced_tickets' => [], 'deployments' => ['identifier' => NULL]] + $related('identifier'),
+        ['identifier' => NULL],
+      ],
+      'title' => [['title' => NULL] + $related('title'), ['title' => NULL]],
+      'state' => [['state' => NULL] + $related('state'), ['state' => NULL]],
+      'origin' => [['origin' => NULL], ['origin' => NULL]],
+      'links' => [['links' => []], ['links' => []]],
+      'labels' => [['labels' => []], ['labels' => []]],
+      'frozen' => [['frozen' => NULL], ['frozen' => NULL]],
+      'frozen_at' => [[], ['frozen_at' => NULL]],
+      'closed' => [[], ['closed' => NULL]],
+      'changed' => [['changed' => NULL], ['changed' => NULL]],
+      'ticket_type' => [['type' => NULL], ['ticket_type' => NULL]],
+      'parent_id' => [['parent' => NULL], ['parent' => NULL]],
+      'reviewers' => [['reviewers' => []], []],
+      'assignee_user_id' => [['assignee' => NULL], []],
+      'number' => [['number' => NULL], []],
+      'created' => [['created' => NULL], []],
+      'imported_at' => [['import' => NULL], []],
+      'imported_by' => [['import' => ['by' => NULL]], []],
+      'imported_author' => [['import' => ['author' => NULL]], []],
+      'workflow' => [['workflow' => NULL], []],
+      'description' => [['description' => NULL], []],
+      'recipe' => [['recipe' => NULL], []],
+      'project_id' => [['project' => NULL], []],
+      'branch_name' => [['branch_name' => NULL], []],
+      'base_branch' => [['base_branch' => NULL], []],
+      'target_branch' => [['target_branch' => NULL], []],
+      'conductor_id' => [['conductor' => NULL], []],
+      'priority' => [['priority' => NULL], []],
+      'time_estimate' => [['time_estimate' => NULL], []],
+      'environments' => [['environments' => [], 'deployments' => ['environments' => []]], []],
+      'referenced_tickets' => [['referenced_tickets' => []], []],
+      'metrics' => [['metrics' => NULL], []],
+      'blocked_by' => [['blocked_by' => [], 'blocks' => []], []],
+      'sub_tickets' => [['children' => []], []],
+      'deployments' => [['deployments' => []], []],
+    ];
+    $rows = [];
+    foreach ($cases as $field => [$full, $summary]) {
+      $rows[$field] = [$field, $full, $summary];
+    }
+    return $rows;
+  }
+
+  /**
+   * A closed ticket with a value in every projected field.
+   */
+  private function filled(): BbTicketInterface {
+    $this->project->set('key', 'K')->save();
+    $production = $this->entity('bb_environment', ['name' => 'production', 'project_id' => $this->project->id()])->id();
+    $near = [$this->ticket('blocker-near')->id()];
+    $ticket = $this->ticket('Filled', [
+      'description' => ['value' => 'Goal', 'format' => 'bb_rich'],
+      'ticket_type' => $this->term('type', 'feature')->id(),
+      'recipe' => $this->term('recipe', 'matt')->id(),
+      'labels' => [$this->term('label', 'ui')->id()],
+      'links' => [['uri' => 'https://example.test/mr/1', 'title' => 'MR']],
+      'origin' => 'https://issues.test/1',
+      'imported_by' => $this->actor->id(),
+      'imported_at' => 1700000000,
+      'imported_author' => 'Jane Former',
+      'conductor_id' => $this->conductor->id(),
+      'assignee_user_id' => $this->actor->id(),
+      'reviewers' => [$this->actor->id()],
+      'priority' => 2,
+      'time_estimate' => 3600,
+      'frozen' => TRUE,
+      'closed' => TRUE,
+      'metrics' => [['name' => 'stars', 'value' => '4', 'unit' => NULL]],
+      'environments' => [$production],
+      'referenced_tickets' => $near,
+      'blocked_by' => $near,
+      'parent_id' => $this->ticket('parent-near')->id(),
     ]);
-    $out = $this->payload()->project($ticket, $member);
-    foreach (['origin', 'assignee', 'metrics'] as $field) {
-      self::assertNull($out[$field], $field);
-    }
-    foreach (['reviewers', 'links', 'blocked_by'] as $field) {
-      self::assertSame([], $out[$field], $field);
-    }
-    $row = $this->payload()->project($ticket, $member, 'summary');
-    self::assertNull($row['origin']);
-    self::assertSame([], $row['links']);
+    $this->ticket('child-near', ['parent_id' => $ticket->id()]);
+    $this->ticket('waiting-near', ['blocked_by' => [$ticket->id()]]);
+    $this->ticket('ship-near', [
+      'ticket_type' => $this->term('type', 'ship')->id(),
+      'referenced_tickets' => [$ticket->id()],
+      'environments' => [$production],
+    ]);
+    return $this->reload($ticket);
   }
 
   /**

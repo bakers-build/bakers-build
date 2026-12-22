@@ -254,6 +254,29 @@ step 2
   }
 
   /**
+   * A lease that ends exactly now has not lapsed yet.
+   */
+  public function testClaimEndingNowHasNotLapsed(): void {
+    self::assertStringStartsWith(
+      'Claimed by Atlas ',
+      (string) $this->container->get(RunExplanation::class)->forRun($this->claimRun('claimed', 120, 0)),
+    );
+  }
+
+  /**
+   * A claim without a lease, zero included, names no date.
+   */
+  public function testClaimWithoutLeaseLapsesSoon(): void {
+    $run = $this->claimRun('claimed', 120, 600);
+    $explanation = $this->container->get(RunExplanation::class);
+    foreach ([0, NULL] as $lease) {
+      $run->set('claim_expires_at', $lease)->save();
+      $run = $this->reload($run);
+      self::assertStringContainsString('The claim lapses soon;', (string) $explanation->forRun($run));
+    }
+  }
+
+  /**
    * An expired run explains the lapse; other states have no explanation.
    */
   public function testExpiredRunExplainsTheLapse(): void {
@@ -263,6 +286,7 @@ step 2
       $explanation->forRun($this->claimRun('expired', 1200, -600)),
     );
     self::assertNull($explanation->forRun($this->claimRun('running', 60, 600)));
+    self::assertNull($explanation->forRun($this->claimRun('running', 60, -600)), 'A running run past its lease is no lapsed claim.');
   }
 
 }
