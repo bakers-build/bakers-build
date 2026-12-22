@@ -8,7 +8,7 @@ description: "Use when a ticket labelled `human-accept` runs, in any state: carr
 Apply the [label rules](../bb-workflow/references/gates.md#label-rules) first.
 
 The label `human-accept` passes every [gate](../bb-workflow/references/gates.md) on its own except
-`result`, `criterion`, recipe gates (`<recipe>:<gate>`) and, when a planned change touches the
+`result`, `criterion`, `no-checks`, recipe gates (`<recipe>:<gate>`) and, when a planned change touches the
 [risk list](../bb-workflow/references/gates.md#risk-list), `verdict`. It authorizes every
 transition, its origin status and, once `result` and any due `verdict` are passed, the merge.
 Decide technical questions yourself and record each decision with its reason under `Decisions` in

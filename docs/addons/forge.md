@@ -2,7 +2,7 @@
 
 **Runner tools for a sandboxed run's branch, PR/MR and origin issue; the token stays with the runner.**
 
-For operators who run agents in `sandbox` permissions without trusting `git`, `gh` or `glab`. Background: decision record `docs/decisions/sandbox-forge-tools.md`.
+For agents in `sandbox` permissions without trusted `git`, `gh` or `glab`. See `docs/decisions/sandbox-forge-tools.md`.
 
 ## Enable it
 
@@ -29,7 +29,7 @@ Without a `forge` entry no tool is served; without `backend.use` the runner won'
 
 <!-- @options @bakers-build/addon-forge -->
 
-`bakers config check` validates these options; the backend checks its own at runner start. Keep `token` and `private_key` in `~/.bakers/machine.config.js`, or use the `*_env` keys. The committed `.bakers/project.config.js` reaches every clone, run worktrees included.
+`bakers config check` validates these options; the backend checks its own at runner start. Keep `token` and `private_key` in `~/.bakers/machine.config.js`, or use the `*_env` keys. The committed `.bakers/project.config.js` reaches every clone.
 
 ## Tools
 
@@ -47,15 +47,17 @@ Without a `forge` entry no tool is served; without `backend.use` the runner won'
 
 Required checks, also one named `required`, must all be green for `overall` `success`; none gives `no_required_checks`.
 
-Human approval stays the merge gate.
+Without branch rules in the plan, `rules` says so and every check counts; skipped ones pass unless named `required` or all are skipped.
+
+A head with zero checks merges only with its SHA in `approved_without_checks`, which [only a person approves](/skills-and-workflows/decide-when-people-approve).
 
 ## Ownership and merge
 
-Tools take the ticket, `branch_name` and `base_branch` from the calling run, else refuse. A run owns `<branch_name>` and variants `<branch_name>-<suffix>`. The ticket branch merges into the server's current `target_branch`, a variant into the ticket branch, a ship's variant into `base_branch`. The merge sends method and source deletion explicitly, ends the body with `Merged-by: bakers.build` and `ref:<identifier>`, and keeps a source another open PR/MR targets.
+Tools act only for a run's ticket. A run owns `<branch_name>` and variants `<branch_name>-<suffix>`. The ticket branch merges into the server's current `target_branch`, a variant into the ticket branch, a ship's variant into `base_branch`. The merge body ends with `Merged-by: bakers.build` and `ref:<identifier>`; a source another open PR/MR targets stays.
 
 ## Isolation
 
-Network git runs in a throwaway repository on the clone's object store against the configured URL, so config and hooks planted in the clone have no effect; a clone whose `objects/info/alternates` lists another object store is refused. The token travels as an environment header, redacted from every result.
+Network git runs in a throwaway repository against the configured URL, so planted config and hooks have no effect; a clone whose `objects/info/alternates` lists another object store is refused. The token is redacted from every result.
 
 ## Good to know
 

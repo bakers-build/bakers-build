@@ -370,6 +370,62 @@ describe('forge-github', () => {
     ).toEqual([]);
   });
 
+  const PLAN_403 =
+    'Upgrade to GitHub Pro or make this repository public to enable this feature.';
+  /** One green, one skipped check on `ref`; the branch rules answer as given. */
+  const withRules = async (ref: string, rules?: Route) => {
+    const f = fakeFetch({
+      [`GET /repos/acme/shop/commits/${encodeURIComponent(ref)}/check-runs`]:
+        () => ({
+          check_runs: [
+            cr(11, 'build', 'completed', 'success'),
+            cr(12, 'deploy', 'completed', 'skipped'),
+          ],
+        }),
+      [`GET /repos/acme/shop/commits/${encodeURIComponent(ref)}/status`]:
+        () => ({ statuses: [{ context: 'ci/legacy', state: 'pending' }] }),
+      'GET /repos/acme/shop/actions/runs': () => ({
+        workflow_runs: [run(900, 1, 100, '2026-11-14T10:00:00Z')],
+      }),
+      ...(rules ? { 'GET /repos/acme/shop/rules/branches/next': rules } : {}),
+    });
+    const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
+    return b.checks(ref, 'next');
+  };
+  const forbidden = (message: string) => () =>
+    Response.json({ message }, { status: 403 });
+
+  it.each([
+    'abc',
+    'feat/bb-7-work',
+  ])('counts every check on %s as required when the plan has no branch rules', async (ref) => {
+    const checks = await withRules(ref, forbidden(PLAN_403));
+    expect(checks.map((c) => [c.name, c.required])).toEqual([
+      ['build', true],
+      ['deploy', true],
+      ['ci/legacy', true],
+    ]);
+    expect(checks.rulesUnavailable).toBe(`unavailable (403): ${PLAN_403}`);
+  });
+
+  it.each([
+    'Resource not accessible by integration',
+    'API rate limit exceeded for installation ID 456.',
+  ])('still fails when the branch rules answer 403 "%s"', async (message) => {
+    await expect(withRules('abc', forbidden(message))).rejects.toThrow(
+      `answered 403: {"message":"${message}"}`,
+    );
+  });
+
+  it.each([
+    ['readable', () => []],
+    ['missing (404)', undefined],
+  ])('requires no check on its own with %s branch rules', async (_, rules) => {
+    const checks = await withRules('abc', rules);
+    expect(checks.some((c) => c.required)).toBe(false);
+    expect(checks.rulesUnavailable).toBeUndefined();
+  });
+
   it('keeps only the newest run per workflow and the newest attempt per job, unless all runs are asked for', async () => {
     const f = fakeFetch({
       'GET /repos/acme/shop/commits/feat%2Fbb-7-work/check-runs': () => ({
