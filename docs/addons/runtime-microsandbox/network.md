@@ -17,7 +17,8 @@ A DDEV project that builds a Playwright image also needs `mcr.microsoft.com`,
 
 The model credential and `secrets` stay on the host: the VM sees the placeholder `$MSB_<NAME>`, and
 msb puts the value into request headers to that secret's hosts. A changed model credential restarts
-the VM. DDEV's containers do not get the placeholders.
+the VM; a run whose agent takes it from another variable replaces the VM, with its database. DDEV's
+containers do not get the placeholders.
 
 The run token stays on the host too: the VM sees `msb-relay`, and the launcher puts the real token
 into each request to the runner tools. While the run lasts, any process in the VM can call those

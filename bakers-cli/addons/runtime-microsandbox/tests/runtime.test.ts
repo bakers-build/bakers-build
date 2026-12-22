@@ -680,6 +680,30 @@ it.each(
   expect(msb('create')).toHaveLength(1);
 });
 
+it('keeps a VM when the same hosts and secrets are listed in another order', async () => {
+  const listed = (order: (list: string[]) => string[]) =>
+    runtime({
+      allowHosts: order(['a.example.com', 'b.example.com:8443']),
+      network: { allow: order(['c.example.com', 'd.example.com']) },
+      secrets: Object.fromEntries(
+        order(['ONE', 'TWO']).map((name) => [
+          name,
+          { value: name, hosts: order(['e.example.com', 'f.example.com']) },
+        ]),
+      ),
+    });
+  await start(
+    listed((list) => list),
+    'run-1',
+  );
+  await start(
+    listed((list) => list.toReversed()),
+    'run-2',
+  );
+  expect(msb('rm')).toHaveLength(0);
+  expect(msb('create')).toHaveLength(1);
+});
+
 it('replaces a crashed VM that fits, and starts a stopped one with its data', async () => {
   const rt = runtime();
   await start(rt, 'run-1');
@@ -825,6 +849,59 @@ it('ends an in-use hold once the VM is free, or gone', () =>
     vms.delete(name);
     expect(await err.recheck()).toBe(true);
   }));
+
+it('keeps the hold, and the runner going, while msb does not answer a recheck', async () => {
+  await start(runtime(), 'run-1');
+  locked.add(nameOf());
+  let answer: (() => void) | undefined;
+  let hangs = false;
+  const slow: MicrosandboxDeps['exec'] = async (file, args, opts) => {
+    if (hangs)
+      await new Promise<void>((done) => {
+        answer = done;
+      });
+    return exec(file, args, opts);
+  };
+  const err = await heldBy(start(runtime(changed, { exec: slow }), 'run-2'));
+  locked.clear();
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  try {
+    hangs = true;
+    const first = err.recheck();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await first).toBe(false);
+    // The next cycle neither waits again nor starts another msb.
+    calls = [];
+    expect(await err.recheck()).toBe(false);
+    expect(calls).toEqual([]);
+    hangs = false;
+    answer?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await err.recheck()).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.skipIf(spawnSync('flock', ['--version']).error)(
+  'reads the command lock from a real lock file',
+  async () => {
+    await start(runtime(), 'run-1');
+    await start(runtime(changed), 'run-2');
+    const script = msb('exec')
+      .map((c) => c.args.at(-1) as string)
+      .find((text) => text.includes('flock -xn')) as string;
+    const lock = join(root, 'lock');
+    const ask = script.replace(/\/tmp\/\S+/, lock);
+    expect(ask).toContain(lock);
+    const sh = (...command: string[]) =>
+      execFileSync(command[0] as string, command.slice(1), {
+        encoding: 'utf8',
+      }).trim();
+    expect(sh('sh', '-c', ask)).toBe('');
+    expect(sh('flock', '-s', '-o', lock, 'sh', '-c', ask)).toBe('held');
+  },
+);
 
 it('ends the hold for a credential restart once the command has ended', () =>
   withClock(async () => {

@@ -2,6 +2,26 @@ import type { DispatchBlocked } from '@bakers-build/core';
 import { SandboxInUse, type VmBackend, type VmDeps } from './backend.js';
 import { commandStarts } from './slots.js';
 
+/** How long the runner's claim loop waits for a recheck. */
+const RECHECK_MS = 10_000;
+
+/** `ask`, false when it takes too long and until that call has settled: each would leave a hanging client behind. */
+const bounded = (ask: () => Promise<boolean>) => {
+  let asking = false;
+  return async () => {
+    if (asking) return false;
+    asking = true;
+    const answer = ask().finally(() => {
+      asking = false;
+    });
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<boolean>((done) => {
+      timer = setTimeout(done, RECHECK_MS, false);
+    });
+    return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+  };
+};
+
 /** Replacing a ticket's sandbox that crashed or no longer fits, and holds that end with their sandbox. */
 export function replacing(
   backend: VmBackend,
@@ -31,13 +51,15 @@ export function replacing(
       err,
       cause,
       backend.commandRuns &&
-        (async () =>
-          !(await backend.list()).some((vm) => vm.name === name) ||
-          (err instanceof SandboxInUse && !(await inUse(name)))),
+        bounded(
+          async () =>
+            !(await backend.list()).some((vm) => vm.name === name) ||
+            (err instanceof SandboxInUse && !(await inUse(name))),
+        ),
     );
   /** Removes an unused sandbox that no longer serves its ticket; the caller creates the next one. */
   const discard = async (name: string, reason: string) => {
-    // shortcut: a command let in between this check and the removal fails with its sandbox; claim the slot exclusively once that happens.
+    // shortcut: a command let in between this check and the removal, or whose sandbox takes over 10 s to start, fails with its sandbox; claim the slot exclusively once that happens.
     const used = await inUse(name).catch((err: unknown) => {
       throw heldBy(
         name,

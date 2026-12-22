@@ -79,3 +79,17 @@ export function netArgs(
     ...bypass.flatMap((host) => ['--tls-bypass', host]),
   ];
 }
+
+/** Whether two {@link netArgs} say the same: msb gives the order of hosts and secrets no meaning. */
+export const sameNet = (a: string[] = [], b: string[] = []) => {
+  const flags = (net: string[]) =>
+    net
+      .join(' ')
+      .split(/ (?=--)/)
+      .map((flag) =>
+        flag.replace(/@(.+)/, (_, hosts) => `@${hosts.split(',').sort()}`),
+      )
+      .sort()
+      .join(' ');
+  return flags(a) === flags(b);
+};

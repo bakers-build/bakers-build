@@ -23,7 +23,7 @@ import {
 } from '@bakers-build/addon-runtime-vm';
 import type { BbRuntime } from '@bakers-build/conductor/contract';
 import { shellQuote } from '@bakers-build/core';
-import { netArgs } from './network.js';
+import { netArgs, sameNet } from './network.js';
 
 export interface MicrosandboxOptions extends VmOptions {
   /** Extra absolute host paths mounted read-only at the same path. */
@@ -492,7 +492,7 @@ function microsandboxBackend(
     // This runtime changes no network rule or secret of an existing VM.
     record: ({ agent }) => ({ net: netOf(agent) }),
     mismatch: (state, { agent }) =>
-      JSON.stringify(state.net) === JSON.stringify(netOf(agent))
+      sameNet(state.net as string[] | undefined, netOf(agent))
         ? undefined
         : 'was created for other hosts or secrets',
 
