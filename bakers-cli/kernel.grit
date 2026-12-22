@@ -6,7 +6,10 @@ or {
   JsStringLiteralExpression(),
   JsTemplateChunkElement(),
   JsLiteralMemberName(),
-  TsImportType()
+  TsImportType(),
+  TsStringLiteralType(),
+  TsTemplateChunkElement(),
+  JsModuleSource()
 } as $name where {
   $name <: r"(?s).*addon-[a-z].*",
   register_diagnostic(

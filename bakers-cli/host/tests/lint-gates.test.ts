@@ -51,6 +51,15 @@ it.each([
     'an import type',
     "export type A = import('@bakers-build/addon-new').Options;\n",
   ],
+  ['a literal type', "export type A = 'x' | '@bakers-build/addon-new';\n"],
+  [
+    'a template literal type',
+    'export type A = `@bakers-build/addon-new/${string}`;\n',
+  ],
+  [
+    'a module declaration',
+    "declare module '@bakers-build/addon-new' {\n  export const a: 1;\n}\n",
+  ],
   ['an object key', "export const a = { '@bakers-build/addon-new': 1 };\n"],
   ['a name prefix', "export const a = ['x'].includes('addon-runtime-');\n"],
 ])('refuses an addon name in %s of the kernel', (_, source) => {

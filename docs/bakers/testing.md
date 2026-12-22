@@ -83,8 +83,8 @@ and `.ddev/.env.web` private; project setup no longer generates or reads them. D
 writes only `DOCKER_SOCK_GID` into `.ddev/.env`, keeps its other lines and makes it readable by its
 owner alone. Mixed local settings are never deleted automatically.
 
-The three retained QA commands (`phpcs`, `phpmd`, `phpstan`) use Composer's binaries and the
-project rulesets. Other addon QA commands and generic snapshot, multisite and config-feed
+The QA commands `phpcs`, `phpmd` and `phpstan` use Composer's binaries and the project rulesets;
+`jscpd` and `knip` run `pnpm duplication` and `pnpm unused` of `bakers-cli`. Other addon QA commands and generic snapshot, multisite and config-feed
 machinery have been removed. The standalone playground uses its own `ddev init` for a minimal
 Drupal installation; it is not a full recipe-test control plane.
 
