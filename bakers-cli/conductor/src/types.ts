@@ -178,6 +178,8 @@ export interface ConductorFileConfig extends ConductorSettings {
   locked?: Record<string, string[]>;
   /** The project's `runtime.<alias>.warm`: the `provision_up` profile of its warm template. */
   warm?: Record<string, string>;
+  /** The project's `runtime.kits`: argument values by kit, for every VM runtime. */
+  kits?: Record<string, Record<string, string>>;
   /** The project's agent plugin marketplaces; empty when it declares none. */
   marketplaces: MarketplaceDeclaration[];
   /**

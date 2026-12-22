@@ -36,6 +36,8 @@ it('declares its options, the slot keys by reference', () => {
     'allowHosts',
     'cpus',
     'image',
+    'kitArgs',
+    'kits',
     'maxSandboxes',
     'memory',
     'msbHome',

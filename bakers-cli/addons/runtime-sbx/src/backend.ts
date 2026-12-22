@@ -4,6 +4,10 @@ import {
   DEFAULT_CPUS,
   DEFAULT_MEMORY,
   holds,
+  kitArgFlags,
+  kitIds,
+  resolveKits,
+  sameKits,
   sandboxPrefix,
   type VmBackend,
   type VmDeps,
@@ -20,15 +24,10 @@ import {
   DDEV_WEB_BIND_SCRIPT,
   ddevProxyArgs,
 } from './ddev-proxy.js';
-import { kitIds, sameKits } from './kits.js';
 import { placeholderOf, syncSecrets } from './secrets.js';
 import { archiveOf, templateOf, warmUp } from './warm.js';
 
 export interface SbxOptions extends VmOptions {
-  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference; index.ts links bundled names). */
-  kits?: string[];
-  /** `sbx create --kit-arg name=value`, one per entry. */
-  kitArgs?: Record<string, string>;
   /** Run clones borrow the parent's objects (`git clone --shared`). */
   shared?: boolean;
   /** Appended to every run's prompt on this runtime (runtime slot key). */
@@ -96,6 +95,11 @@ export const sbxList = (exec: SbxDeps['exec']) => async (): Promise<VmInfo[]> =>
     }),
   );
 
+/** sbx's record of the kits' startup commands at each boot. */
+export const STARTUP_LOG = '/var/log/sbx-kit-startup.log';
+/** The failed command of the last boot and what it said last; sbx 0.51 itself only warns. */
+export const STARTUP_FAILURE_SCRIPT = `[ -f ${STARTUP_LOG} ] || exit 0; awk '/^=== dispatcher run/ { failed = "" } /^fail / { failed = $0 ": " last } { last = $0 } END { print failed }' ${STARTUP_LOG}`;
+
 function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
   const label = 'runtime-sbx';
   const held = holds(label);
@@ -108,6 +112,16 @@ function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
     join(deps.cachePath, `${server}.loaded`);
   let tools: URL | undefined;
   const secretNames = Object.keys(options.secrets ?? {});
+  const resolved = resolveKits({
+    label,
+    kits: options.kits,
+    kitArgs: options.kitArgs,
+    ...deps.projectKits,
+    linkRoot: join(deps.cachePath, 'kits'),
+    // The claude kit brings Docker.
+    base: ['docker'],
+  });
+  const kitArgs = kitArgFlags(options.kitArgs, deps.projectKits?.project);
   /** `sbx create` flags; from a warm template its image replaces `image`. */
   const createFlags = (template?: string | false) => [
     '-m',
@@ -119,14 +133,11 @@ function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
       : options.image
         ? ['-t', options.image]
         : []),
-    ...(options.kits ?? []).flatMap((kit) => ['--kit', kit]),
-    ...Object.entries(options.kitArgs ?? {}).flatMap(([n, v]) => [
-      '--kit-arg',
-      `${n}=${v}`,
-    ]),
+    ...resolved.flatMap(({ ref }) => ['--kit', ref]),
+    ...kitArgs.flatMap((arg) => ['--kit-arg', arg]),
   ];
   /** Recorded per sandbox and hashed into the warm template's name: a changed local kit is noticed. */
-  const kits = kitIds(options.kits ?? []);
+  const kits = kitIds(resolved);
   return {
     id: 'sbx',
     label,
@@ -152,6 +163,23 @@ function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
         ...(warm ? [`${warmDir(deps.cachePath, warm)}:ro`] : []),
       ]);
     },
+    ...(resolved.some(({ descriptor }) => descriptor?.startup.length)
+      ? {
+          async start(name: string) {
+            // Starts a stopped sandbox; its startup commands have ended by then.
+            const failed = (
+              await sbx(['exec', name, 'sh', '-c', STARTUP_FAILURE_SCRIPT])
+            ).stdout.trim();
+            if (!failed) return;
+            // The next start boots it again and so repeats the command.
+            await sbx(['stop', name]).catch(() => {});
+            const kit = /-startup-(.+?)\//.exec(failed)?.[1] ?? 'unknown';
+            throw new Error(
+              `${label}: kit ${kit}: its startup command failed in sandbox ${name} (${STARTUP_LOG}): ${failed}`,
+            );
+          },
+        }
+      : {}),
     async stop(name) {
       await sbx(['stop', name]);
     },
@@ -176,7 +204,7 @@ function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
       for (const host of hosts)
         await sbx(['policy', 'allow', 'network', '--sandbox', name, host]);
     },
-    record: () => ({ kits }),
+    record: () => ({ kits, kitArgs }),
     refuse: ({ name, mounts }, clone) =>
       mounts.includes(clone.gitDir)
         ? undefined
@@ -184,9 +212,13 @@ function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
     mismatch(state) {
       // Absent for sandboxes made before kits were recorded.
       const recorded = (state.kits as string[] | undefined) ?? [];
-      return sameKits(recorded, kits)
+      if (!sameKits(recorded, kits))
+        return `was created with kits ${JSON.stringify(recorded)}, configured ${JSON.stringify(kits)}`;
+      // Absent for sandboxes made before arguments were recorded: those are not held for it.
+      return !state.kitArgs ||
+        JSON.stringify(state.kitArgs) === JSON.stringify(kitArgs)
         ? undefined
-        : `was created with kits ${JSON.stringify(recorded)}, configured ${JSON.stringify(kits)}`;
+        : `was created with kit arguments ${JSON.stringify(state.kitArgs)}, configured ${JSON.stringify(kitArgs)}`;
     },
     keep({ name, mounts }) {
       if (!mounts)
@@ -385,7 +417,7 @@ function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
         ),
     },
     warm: {
-      variant: kits,
+      variant: [...kits, ...kitArgs],
       // shortcut: claude only, the workload the template is saved from; widen once a codex sandbox is shown to start from it.
       supports: (workload) => workload === 'claude',
       templateOf,

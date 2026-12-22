@@ -419,13 +419,30 @@
           "not": {},
           "description": "removed: set runtime.<alias>.locked per runtime"
         },
+        "kits": {
+          "type": "object",
+          "description": "Kits every ticket VM of this project gets beside the machine's (runtime-sbx, runtime-microsandbox): a kit of its own in kits/<name>/ beside this config, else a bundled one (ddev, node). Needs no machine allow.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "description": "Values for the arguments the kit declares, e.g. version; a machine kitArgs value wins. Without ddev.version the kit's default must satisfy ddev_version_constraint of .ddev/config.yaml.",
+            "propertyNames": {
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
         "image": true,
         "shared": true,
         "prompt": true,
         "network": true
       },
       "unevaluatedProperties": false,
-      "description": "The project's runtime restrictions, locked paths and warm profile per runtime alias, and runtime slot keys; a slot key applies only when the machine's runtime.allow lists it.",
+      "description": "The project's runtime restrictions, kits, locked paths and warm profile per runtime alias, and runtime slot keys; a slot key applies only when the machine's runtime.allow lists it.",
       "additionalProperties": {
         "type": "object",
         "description": "Keyed by runtime alias: what that runtime's runs see.",

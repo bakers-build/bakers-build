@@ -2396,6 +2396,32 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       expect(cfg.warm).toEqual({ vm: 'site' });
     });
 
+    it("keeps the project's kits, reads none as a runtime alias and watches what they come from", async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const cfg = await project(
+        `runtime: { kits: { ddev: { version: '1.25.5' }, own: {} } },`,
+        true,
+      );
+      expect(cfg.kits).toEqual({ ddev: { version: '1.25.5' }, own: {} });
+      expect(cfg.locked).toEqual({});
+      expect(cfg.warm).toEqual({});
+      expect(warn.mock.calls.flat().join('\n')).not.toMatch(/kits/);
+      warn.mockRestore();
+      const kits = join(dirname(cfg.config_path), 'kits');
+      expect(cfg.watch_paths?.dirs).toEqual(
+        expect.arrayContaining([join(kits, 'ddev'), join(kits, 'own')]),
+      );
+      expect(cfg.watch_paths?.files).toContainEqual(
+        expect.stringMatching(/\/\.ddev\/config\.yaml$/),
+      );
+    });
+
+    it('watches no DDEV config or kit folder without kits', async () => {
+      const cfg = await project('', true);
+      expect(cfg.kits).toBeUndefined();
+      expect(cfg.watch_paths?.files.join()).not.toMatch(/\.ddev/);
+    });
+
     it('does not accept a command in a locked path of a runtime that runs commands in its environment', async () => {
       await expect(
         project(

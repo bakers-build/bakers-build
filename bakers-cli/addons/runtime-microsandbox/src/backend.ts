@@ -13,6 +13,8 @@ import {
   buildWarm,
   DEFAULT_CPUS,
   DEFAULT_MEMORY,
+  kitIds,
+  resolveKits,
   type VmAgent,
   type VmBackend,
   type VmDeps,
@@ -43,7 +45,7 @@ export interface MicrosandboxDeps extends VmDeps {
   version: string;
   /** runtime-docker's `image/`: the base every VM image is built from. */
   dockerImageDir: string;
-  /** This package's `image/`: adds Docker, DDEV and the relay on top. */
+  /** This package's `image/`: adds Docker and the relay on top. */
   imageDir: string;
   /** Hash of this package's `image/`, so a change builds another image. */
   imageHash: string;
@@ -83,6 +85,8 @@ const DOCKER_SCRIPT =
 const RELAY_SCRIPT = `exec socat TCP-LISTEN:${TOOLS_PORT},bind=127.0.0.1,fork,reuseaddr VSOCK-CONNECT:2:${TOOLS_PORT}`;
 const DOCKER_READY =
   "command -v dockerd >/dev/null && timeout 30 sh -c 'until docker info >/dev/null 2>&1; do sleep .1; done'";
+/** What the image of a VM recorded without kits brought. */
+const BEFORE_KITS = ['ddev', 'node'];
 /** Nothing may write to the disk when it is saved. */
 const QUIET_SCRIPT =
   'docker ps -q | xargs -r docker stop >/dev/null; sudo -n pkill -x dockerd; while pgrep -x dockerd >/dev/null; do sleep .2; done; sync';
@@ -127,6 +131,32 @@ function microsandboxBackend(
       env: { MSB_HOME: deps.msbHome, ...env },
       ...(input === undefined ? {} : { input }),
     });
+  const kits = resolveKits({
+    label,
+    kits: options.kits,
+    kitArgs: options.kitArgs,
+    ...deps.projectKits,
+    linkRoot: join(deps.cachePath, 'kits'),
+    // Of the image: Docker Engine, and Node from runtime-docker's.
+    base: ['docker', 'node'],
+  }).map(({ descriptor, dir, ...kit }) => {
+    if (!descriptor || !dir)
+      throw new Error(
+        `${label}: kit ${kit.ref} is no bundled or project kit and no local directory with a v3 mixin`,
+      );
+    if (descriptor.unsupported.length)
+      throw new Error(
+        `${label}: kit ${kit.name} uses ${descriptor.unsupported.join(', ')}, which only sbx can apply`,
+      );
+    return { ...kit, descriptor, dir };
+  });
+  /** `<name>#<hash>` and its arguments each: what the image, the record and the snapshot depend on. */
+  const kitKeys = kitIds(kits).map((id, i) => {
+    const args = Object.entries(kits[i]?.args ?? {}).map((arg) =>
+      arg.join('='),
+    );
+    return [id, ...args].join(' ');
+  });
   const user = `${deps.uid}:${deps.gid}`;
   const file = (name: string, kind: string) =>
     join(deps.cachePath, `${name}.${kind}`);
@@ -175,14 +205,43 @@ function microsandboxBackend(
       rmSync(tar, { force: true });
     }
   };
-  /** The configured image, or runtime-docker's for this agent plus Docker and DDEV; loaded without a registry. */
+  /** `image`: `base` plus the files of every kit, each built from its own recipe. */
+  const layerKits = async (base: string, image: string) => {
+    deps.logger.info({ image, kits: kitKeys }, `${label}: adding the kits`);
+    // Without it the build would ask a registry for a base this host lacks.
+    await deps.exec('docker', ['image', 'inspect', base]);
+    const tags = await Promise.all(
+      kits.map(async ({ name, dir, args, descriptor }, i) => {
+        const tag = `bakers-kit:${shortHash(kitKeys[i] as string)}`;
+        await deps.exec('docker', [
+          'build',
+          '-t',
+          tag,
+          '-f',
+          join(dir, `${name}.dockerfile`),
+          ...Object.entries(args).flatMap(([arg, value]) => [
+            '--build-arg',
+            `${descriptor.args[arg]?.buildArg}=${value}`,
+          ]),
+          dir,
+        ]);
+        return tag;
+      }),
+    );
+    await deps.exec('docker', ['build', '-t', image, '-'], {
+      input: `FROM ${base}\n${tags.map((tag) => `COPY --from=${tag} / /\n`).join('')}`,
+    });
+  };
+  /** The configured image, or runtime-docker's for this agent plus Docker, with the kits on top; loaded without a registry. */
   const ensureImage = async (install: string | undefined) => {
     if (!options.image && !install)
       throw new Error(`${label}: the agent has no installCommand`);
     const base = `bakers-runtime:${deps.version}-${shortHash(install ?? '')}`;
-    const image =
-      options.image ??
-      `bakers-runtime-msb:${deps.version}-${shortHash(install ?? '')}-${deps.imageHash}-${deps.uid}`;
+    const own = `bakers-runtime-msb:${deps.version}-${shortHash(install ?? '')}-${deps.imageHash}-${deps.uid}`;
+    const plain = options.image ?? own;
+    const image = kits.length
+      ? `${options.image ? `bakers-runtime-msb:${shortHash(options.image)}` : own}-${shortHash(kitKeys.join('\n'))}`
+      : plain;
     const loaded = (
       JSON.parse(
         (await msb(['image', 'ls', '--format', 'json'])).stdout || '[]',
@@ -206,7 +265,7 @@ function microsandboxBackend(
       await deps.exec('docker', [
         'build',
         '-t',
-        image,
+        plain,
         '--build-arg',
         `BASE=${base}`,
         '--build-arg',
@@ -216,6 +275,7 @@ function microsandboxBackend(
         deps.imageDir,
       ]);
     }
+    if (kits.length) await layerKits(plain, image);
     await loadImage(image);
     return image;
   };
@@ -351,6 +411,25 @@ function microsandboxBackend(
         `${label}: Docker does not answer in sandbox ${name}; provision_up will fail there`,
       ),
     );
+    for (const { name: kit, descriptor } of kits)
+      for (const { command, user: as = user } of descriptor.startup)
+        await msb([
+          'exec',
+          '--no-stdin',
+          '-u',
+          as,
+          name,
+          '--',
+          'sh',
+          '-c',
+          `${GUEST_HOME}\nexec "$@"`,
+          'sh',
+          ...command,
+        ]).catch((err: unknown) => {
+          throw new Error(
+            `${label}: kit ${kit}: its startup command failed in sandbox ${name}: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        });
     booted.add(name);
   };
 
@@ -470,11 +549,18 @@ function microsandboxBackend(
       `Run \`MSB_HOME=${deps.msbHome} msb rm -f ${name}\` once nothing uses it`,
 
     // This runtime changes no network rule or secret of an existing VM.
-    record: ({ agent }) => ({ net: netOf(agent) }),
-    mismatch: (state, { agent }) =>
-      JSON.stringify(state.net) === JSON.stringify(netOf(agent))
+    record: ({ agent }) => ({ net: netOf(agent), kits: kitKeys }),
+    mismatch(state, { agent }) {
+      if (JSON.stringify(state.net) !== JSON.stringify(netOf(agent)))
+        return 'was created for other hosts or secrets';
+      const recorded = state.kits as string[] | undefined;
+      const fits = recorded
+        ? JSON.stringify(recorded) === JSON.stringify(kitKeys)
+        : kits.every(({ name }) => BEFORE_KITS.includes(name));
+      return fits
         ? undefined
-        : 'was created for other hosts or secrets',
+        : `was created with kits ${JSON.stringify(recorded ?? [])}, configured ${JSON.stringify(kitKeys)}`;
+    },
 
     toolsUrl(hostUrl) {
       const url = new URL(hostUrl);
@@ -580,6 +666,7 @@ function microsandboxBackend(
         ...(options.image
           ? []
           : [deps.version, deps.imageHash, String(deps.uid)]),
+        ...kitKeys,
       ],
       // shortcut: claude only, and its version is as old as the template; widen with one template per agent.
       supports: (workload) => workload === 'claude',

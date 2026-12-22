@@ -1,0 +1,33 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: DDEV
+description: The ddev CLI with ddev-hostname and mkcert, from the checksummed release tarball
+sourceUrl: https://github.com/ddev/ddev
+licenses: [Apache-2.0]
+args:
+  version:
+    description: DDEV release without the leading v
+    default: "1.25.6"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+    buildArg: DDEV_VERSION
+provides: ["ddev@${{ kit.args.version }}"]
+requires: ["docker"]
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        # A VM start may reset /etc/hosts, and DDEV adds a site's name only at `ddev start`.
+        - description: Resolve the names of the known DDEV sites
+          command:
+            - sh
+            - -c
+            - |
+              home=$(getent passwd "$(id -u)" | cut -d: -f6)
+              list="$home/.ddev/project_list.yaml"
+              [ -f "$list" ] || exit 0
+              sed -n 's/^\([A-Za-z0-9][A-Za-z0-9.-]*\):.*/\1.ddev.site/p' "$list" |
+                while read -r host; do
+                  tr -s ' \t' '\n' < /etc/hosts | grep -qxF "$host" ||
+                    echo "127.0.0.1 $host" | sudo -n tee -a /etc/hosts >/dev/null || exit 1
+                done
