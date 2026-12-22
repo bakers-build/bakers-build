@@ -4,24 +4,18 @@
  * @file
  * Site changes of tests/e2e/vpn/run.sh, in the recipe-test world.
  *
- * `drush php:script tests/e2e/vpn/world.php -- <action> <visibility file>`.
- * `own` takes the workspace's own login server as a third argument and prints
- * the secrets the run needs; `server` only sets it, or clears it without one.
- * The entity hooks rewrite the visibility file, as
- * in a deployed site.
+ * `drush php:script tests/e2e/vpn/world.php -- <action> [<login server>]`.
+ * `own` sets the workspace's own login server and prints the secrets the run
+ * needs; `server` only sets it, or clears it without one.
  */
 
 declare(strict_types=1);
 
-use Drupal\Core\Site\Settings;
 use Drupal\bb_api_key\ServiceAccountManager;
-use Drupal\bb_core\Access\MachineVisibilityExport;
 use Drupal\bb_core\Entity\BbWorkspace;
 use Drupal\bb_core\Install\VpnConsumer;
 
-[$action, $file, $own_server] = $extra + [2 => NULL];
-// DDEV sets no visibility file; a stack does through VPN_VISIBILITY_FILE.
-new Settings(['bb_vpn_visibility_file' => $file] + Settings::getAll());
+[$action, $own_server] = $extra + [1 => NULL];
 
 $entities = \Drupal::service('entity.repository');
 $storage = static fn (string $type) => \Drupal::entityTypeManager()->getStorage($type);
@@ -40,22 +34,15 @@ $seat = static function (string $state) use ($storage, $lead, $team): void {
 $runner = ['conductor_id' => 'vpn-e2e'];
 $bot = $machine->get('owner_user_id')->entity;
 
-$add_runner = static fn () => $storage('bb_conductor')->create($runner + [
-  'label' => 'vpn-e2e',
-  'owner_user_id' => $bot->id(),
-  'machine' => $machine->id(),
-  'project_id' => $entities->loadEntityByUuid('bb_project', '684a0000-0000-4000-8000-000000000003')->id(),
-])->save();
-
 switch ($action) {
-  case 'setup':
-    $workspace->set('vpn_login_server', 'https://' . getenv('VPN_DOMAIN'))->save();
-    $add_runner();
-    break;
-
   case 'own':
     $workspace->set('vpn_login_server', $own_server)->save();
-    $add_runner();
+    $storage('bb_conductor')->create($runner + [
+      'label' => 'vpn-e2e',
+      'owner_user_id' => $bot->id(),
+      'machine' => $machine->id(),
+      'project_id' => $entities->loadEntityByUuid('bb_project', '684a0000-0000-4000-8000-000000000003')->id(),
+    ])->save();
     $login_secret = VpnConsumer::issue($workspace);
     $key = \Drupal::service(ServiceAccountManager::class)->issueKey($bot, date('Y-m-d', time() + 2 * 86400), $lead, 'vpn-e2e');
     print json_encode([
@@ -91,4 +78,3 @@ switch ($action) {
   default:
     throw new \InvalidArgumentException("unknown action '$action'");
 }
-\Drupal::service(MachineVisibilityExport::class)->destruct();

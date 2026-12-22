@@ -6,7 +6,6 @@ import {
   MACHINE_TAG,
   type Policy,
   render,
-  serverHost,
 } from './policy.js';
 import {
   caller,
@@ -304,23 +303,18 @@ function rules(
           .map(({ id, givenName, tags, ipAddresses }) => ({
             id,
             name: givenName,
-            user: '',
             addresses: ipAddresses,
             ...(tags ? { tags } : {}),
           }))
       : [];
   });
   const policy = render(
-    {
-      machines: data.machines.map(({ machine_id, viewers }) => ({
-        machine_id,
-        login_server: data.login_server,
-        viewers: viewers.flatMap((uuid) => mails.get(uuid) ?? []),
-      })),
-    },
+    data.machines.map(({ machine_id, viewers }) => ({
+      machine_id,
+      viewers: viewers.flatMap((uuid) => mails.get(uuid) ?? []),
+    })),
     devices,
     log,
-    serverHost(data.login_server) ?? '',
   );
   for (const { machine_id, uuid } of data.machines) {
     if (HOST_LABEL.test(machine_id.toLowerCase()))
