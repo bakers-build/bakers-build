@@ -48,6 +48,19 @@ The run prompt follows the runtime: on the host it tells the agent to install no
 
 [Bubblewrap](/addons/runtime-bwrap) is a fourth, smaller way for Linux without a container engine: it limits the files the agent sees, but shares the host's kernel and network.
 
+### Why Docker needs more tools
+
+With Docker the project's environment, such as DDEV, stays on the host, and the agent sits in a container that cannot reach it. Everything the agent needs from the environment has to be let through as a [runner tool](/provision/tools-and-integrations) that runs on the host. In a VM the environment is on the agent's side of the boundary.
+
+| The agent wants to | Docker | VM |
+|---|---|---|
+| Set the site up | A `provision_up` profile, run on the host | The same profile, run in the VM |
+| Start DDEV or see its state | `ddev_start`, `ddev_status` | The `ddev` tool |
+| Run tests, `drush` or `composer` in the project's containers | One [`provision_exec`](/configuration/project/hooks#run-a-configured-command) key per command, configured beforehand | Any command through the `ddev` tool |
+| Push, open a pull request, share a preview | Runner tools on the host | The same: the credentials stay outside the VM too |
+
+So a Docker project takes more setup: a command without a key is not available to the agent. These commands also run on the host with code the agent may have changed, so their scripts must start in a [locked path](/provision/add-lifecycle-hooks#when-the-protection-applies). A project that enables only VM runtimes needs neither.
+
 ### Which VM: microsandbox or sbx
 
 | | [microsandbox](/addons/runtime-microsandbox) | [sbx](/addons/runtime-sbx) |
