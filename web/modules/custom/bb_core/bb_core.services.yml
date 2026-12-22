@@ -684,6 +684,8 @@ services:
       - { name: normalizer, priority: 21 }
   Drupal\bb_core\Access\VpnMembers:
     arguments: ['@entity_type.manager']
+  Drupal\bb_core\Access\VpnNetwork:
+    arguments: ['@entity_type.manager', '@bb_core.machine_visibility', '@Drupal\bb_core\Access\VpnMembers', '@keyvalue.expirable']
   Drupal\bb_core\OpenIdConnect\VpnMembersOnly:
     arguments: ['@current_user', '@entity.repository', '@Drupal\bb_core\Access\VpnMembers']
     tags:
