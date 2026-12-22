@@ -28,6 +28,7 @@ import {
   DDEV_ROUTER_BIND_SCRIPT,
   DDEV_WEB_BIND_SCRIPT,
 } from '../src/ddev-proxy.js';
+import { ensureSlot } from '../src/slots.js';
 import { archiveOf, warmDir, warmName, writeWarm } from '../src/warm.js';
 
 const TOKEN = 'run-token-0123456789';
@@ -49,9 +50,14 @@ let calls: Array<{
   input?: string;
 }>;
 let sandboxes: Set<string>;
+/** Those `sbx ls` reports as stopped. */
+let stoppedNames: Set<string>;
+/** The host's command lines, as `ps` prints them. */
+let processes: string[];
 /** What `sbx template ls` lists. */
 let templates: Set<string>;
 let failCreate: boolean;
+let lsFails: boolean;
 let failCleanup: boolean;
 let noNode: boolean;
 let failSetCustom: boolean;
@@ -84,8 +90,11 @@ beforeEach(() => {
   staleMount = undefined;
   calls = [];
   sandboxes = new Set();
+  stoppedNames = new Set();
+  processes = [];
   templates = new Set();
   failCreate = false;
+  lsFails = false;
   failCleanup = false;
   noNode = false;
   failSetCustom = false;
@@ -101,9 +110,30 @@ const refresh = (shared = false) =>
 
 const exec: SbxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...opts });
-  if (args[0] === 'ls') return { stdout: [...sandboxes].join('\n') };
+  if (file === 'ps') return { stdout: processes.join('\n') };
+  if (args[0] === 'ls' && lsFails) throw new Error('sbx ls failed: timeout');
+  if (args[0] === 'ls')
+    return {
+      stdout: args.includes('--json')
+        ? JSON.stringify(
+            [...sandboxes].map((name) => ({
+              name,
+              status: stoppedNames.has(name) ? 'stopped' : 'running',
+            })),
+          )
+        : [...sandboxes].join('\n'),
+    };
+  if (args[0] === 'stop') stoppedNames.add(args[1] as string);
   if (args[0] === 'template' && args[1] === 'ls')
-    return { stdout: [...templates].map((t) => `${t}  latest`).join('\n') };
+    // As sbx 0.51 prints it: a header, the repository with its registry, the tag in its own column.
+    return {
+      stdout: [
+        'REPOSITORY   TAG   IMAGE ID   FLAVOR   CREATED',
+        ...[...templates].map(
+          (t) => `docker.io/${t}   latest   c319af1377c8   claude   1s`,
+        ),
+      ].join('\n'),
+    };
   if (args[0] === 'version') return { stdout: 'sbx version v0.51.0\n' };
   if (args[0] === 'policy' && args[1] === 'log') return { stdout: policyLog };
   if (failOn?.(args)) throw new Error(`sbx ${args[0]} failed: exit status 1`);
@@ -139,7 +169,12 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
 
 const runtime = (options = {}, extra: Partial<SbxDeps> = {}) =>
   sbxRuntime(
-    { allowHosts: ['ftp.drupal.org', 'registry.npmjs.org'], ...options },
+    {
+      allowHosts: ['ftp.drupal.org', 'registry.npmjs.org'],
+      // Independent of the test host's RAM.
+      maxSandboxes: 10,
+      ...options,
+    },
     {
       exec,
       logger: {
@@ -266,7 +301,7 @@ it('removes the sandbox and its ticket files when the ticket is removed', async 
   await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
   expect(sbx('rm').map((c) => c.args)).toEqual([['rm', '-f', name]]);
   expect(existsSync(prepared?.homePath as string)).toBe(false);
-  expect(() => rt.envCommand?.(workspace, 'up', [])).toThrow(
+  await expect(rt.envCommand?.(workspace, 'up', [])).rejects.toThrow(
     `runtime-sbx: no sandbox for ${workspace} yet`,
   );
 });
@@ -385,19 +420,19 @@ it('runs command tools inside the ticket sandbox, env forwarded by name', async 
   const name = [...sandboxes][0] as string;
   const base = ['BAKERS_WORKTREE_PATH', 'BAKERS_RUNTIME_ISOLATES'];
   // ddev_start, an addon command tool
-  expect(rt.envCommand?.(workspace, 'ddev start', base)).toBe(
+  expect(await rt.envCommand?.(workspace, 'ddev start', base)).toBe(
     `sbx exec -w '${workspace}' -e BAKERS_WORKTREE_PATH -e BAKERS_RUNTIME_ISOLATES '${name}' sh -c 'ddev start' sh "$@"`,
   );
   // an after_create hook with the run env's DB_URL
   expect(
-    rt.envCommand?.(workspace, 'bash .bakers/after-create.sh', [
+    await rt.envCommand?.(workspace, 'bash .bakers/after-create.sh', [
       ...base,
       'DB_URL',
     ]),
   ).toBe(
     `sbx exec -w '${workspace}' -e BAKERS_WORKTREE_PATH -e BAKERS_RUNTIME_ISOLATES -e DB_URL '${name}' sh -c 'bash .bakers/after-create.sh' sh "$@"`,
   );
-  expect(() => rt.envCommand?.(join(root, 'other'), 'up', [])).toThrow(
+  await expect(rt.envCommand?.(join(root, 'other'), 'up', [])).rejects.toThrow(
     'runtime-sbx: no sandbox for',
   );
 });
@@ -412,9 +447,9 @@ it('hands sbx exec the command and each argument as separate words', async () =>
     mode: 0o755,
   });
   const command = `bash .bakers/provision.sh 'recipe-test' -- "$@"`;
-  const wrapped = rt.envCommand?.(workspace, command, [
+  const wrapped = (await rt.envCommand?.(workspace, command, [
     'BAKERS_WORKTREE_PATH',
-  ]) as string;
+  ])) as string;
   const argv = execFileSync('sh', ['-c', wrapped, 'sh', 'a b', "it's"], {
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
     encoding: 'utf8',
@@ -450,7 +485,7 @@ it('drops the page cache after provision_up only', async () => {
   await start(rt, 'run-1');
   const name = [...sandboxes][0] as string;
   const up = runWrapped(
-    rt.envCommand?.(workspace, 'up', [], 'provision_up') as string,
+    (await rt.envCommand?.(workspace, 'up', [], 'provision_up')) as string,
     0,
     0,
   );
@@ -460,8 +495,11 @@ it('drops the page cache after provision_up only', async () => {
   expect(up.calls[1]).toBe(`exec ${name} sh -c sudo -n sh -c '${TRIM}'`);
   for (const key of ['provision_exec.phpunit', undefined])
     expect(
-      runWrapped(rt.envCommand?.(workspace, 'up', [], key) as string, 0, 0)
-        .calls,
+      runWrapped(
+        (await rt.envCommand?.(workspace, 'up', [], key)) as string,
+        0,
+        0,
+      ).calls,
     ).toHaveLength(1);
 });
 
@@ -470,7 +508,7 @@ it("keeps provision_up's exit code and output when the trim fails", async () => 
   await start(rt, 'run-1');
   const name = [...sandboxes][0] as string;
   const up = runWrapped(
-    rt.envCommand?.(workspace, 'up', [], 'provision_up') as string,
+    (await rt.envCommand?.(workspace, 'up', [], 'provision_up')) as string,
     3,
     1,
   );
@@ -589,8 +627,12 @@ it.each([
   expect((err as Error).message).toContain(
     `sbx exec ${name} true && git --git-dir '${join(parent, '.git')}' fetch --update-head-ok sandbox-${name} 'bakers/bb-7:bakers/bb-7' && sbx rm ${name}`,
   );
-  // Nothing that could change the sandbox.
-  expect(calls.map((c) => c.args)).toEqual([['ls']]);
+  // Nothing that could change the sandbox: the slot claim and the sandbox check only list.
+  expect(calls.map((c) => [c.file, ...c.args])).toEqual([
+    ['sbx', 'ls', '--json'],
+    ['ps', '-Awwo', 'args='],
+    ['sbx', 'ls'],
+  ]);
 });
 
 it('restarts a sandbox once when its mount of the Git directory is stale', async () => {
@@ -662,6 +704,7 @@ it('registers the tool server per run through the gateway and keeps the run toke
   // The running gateway keeps a removed server loaded, so it is unloaded first.
   expect(calls.map((c) => c.args)).toEqual([
     ...cleanup(server),
+    ['ls', '--json'],
     trimArgs(name),
   ]);
   expect(warnings).toHaveLength(0);
@@ -672,6 +715,7 @@ it('registers the tool server per run through the gateway and keeps the run toke
   await rt.cleanup({ uuid: 'run-2', id: 2 });
   expect(calls.map((c) => c.args)).toEqual([
     ...cleanup(server.replace('run-1', 'run-2')),
+    ['ls', '--json'],
     trimArgs(name),
   ]);
   expect(warnings).toHaveLength(3);
@@ -717,14 +761,24 @@ it('only warns when the trim fails at run end', async () => {
   );
 });
 
+it('trims no stopped sandbox at run end: that would start it outside maxSandboxes', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  stoppedNames.add([...sandboxes][0] as string);
+  calls = [];
+  await rt.cleanup({ uuid: 'run-1', id: 1 });
+  expect(sbx('exec')).toEqual([]);
+  expect(warnings).toEqual([]);
+});
+
 it('trims nothing when trimPageCache is false', async () => {
   const rt = runtime({ trimPageCache: false });
   await start(rt, 'run-1');
   await rt.cleanup({ uuid: 'run-1', id: 1 });
   expect(trims()).toHaveLength(0);
-  expect(rt.envCommand?.(workspace, 'up', [], 'provision_up')).not.toContain(
-    'drop_caches',
-  );
+  expect(
+    await rt.envCommand?.(workspace, 'up', [], 'provision_up'),
+  ).not.toContain('drop_caches');
 });
 
 it('passes the model credential by name into the agent exec only', async () => {
@@ -859,6 +913,36 @@ it('refuses a recorded sandbox without kits once kits are configured', async () 
   );
   expect(isDispatchBlocked(err)).toBe(true);
   expect((err as Error).message).toMatch(/kits .*sbx rm/);
+});
+
+it('refuses a sandbox whose local kit changed under the same path, as after a CLI update', async () => {
+  const kit = join(root, 'kits', 'ddev');
+  mkdirSync(kit, { recursive: true });
+  writeFileSync(join(kit, 'ddev.yaml'), 'v1');
+  await start(runtime({ kits: [kit] }), 'run-1');
+  // sbx gets the directory itself.
+  expect(sbx('create')[0]?.args).toContain(kit);
+  writeFileSync(join(kit, 'ddev.yaml'), 'v2');
+  const err = await start(runtime({ kits: [kit] }), 'run-2').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(/kits .*sbx rm/);
+});
+
+it('reuses a sandbox recorded with a local kit before kits carried their hash', async () => {
+  const kit = join(root, 'kits', 'ddev');
+  mkdirSync(kit, { recursive: true });
+  writeFileSync(join(kit, 'ddev.yaml'), 'v1');
+  await start(runtime({ kits: [kit] }), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const file = join(root, 'cache', `${name}.json`);
+  writeFileSync(
+    file,
+    JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), kits: [kit] }),
+  );
+  await start(runtime({ kits: [kit] }), 'run-2');
+  expect(sbx('create')).toHaveLength(1);
 });
 
 /** addon-claude's launch: claude-trust.mjs through the sandbox's `node`. */
@@ -1046,9 +1130,9 @@ it('runs command tools with each secret as its placeholder', async () => {
   const rt = runtime({ secrets });
   await start(rt, 'run-1');
   const name = [...sandboxes][0] as string;
-  const wrapped = rt.envCommand?.(workspace, 'printenv TOKEN', [
+  const wrapped = (await rt.envCommand?.(workspace, 'printenv TOKEN', [
     'BAKERS_WORKTREE_PATH',
-  ]) as string;
+  ])) as string;
   expect(wrapped).toBe(
     `TOKEN='bakers-sbx-TOKEN' sbx exec -w '${workspace}' -e BAKERS_WORKTREE_PATH -e TOKEN '${name}' sh -c 'printenv TOKEN' sh "$@"`,
   );
@@ -1265,8 +1349,13 @@ const PROJECT = 'Bakers Build';
 /** A runtime of a project with a `recipe-test` warm profile. */
 const warmRuntime = (options = {}) =>
   runtime(
-    { warm: { profile: 'recipe-test' }, ...options },
-    { project: PROJECT, provisionUp: PROVISION, projectRoot: parent },
+    { warm: {}, ...options },
+    {
+      project: PROJECT,
+      provisionUp: PROVISION,
+      projectRoot: parent,
+      warmProfile: 'recipe-test',
+    },
   );
 const warmNameOf = (o: { image?: string; kits?: string[] } = {}) =>
   warmName(PROJECT, o.image, o.kits ?? [], parent, 'recipe-test');
@@ -1404,10 +1493,7 @@ it('loads the image archive but drops no page cache with trimPageCache false', a
 
 it('uses a template older than maxAgeDays and rebuilds it in the background', async () => {
   const name = seedTemplate(3);
-  await start(
-    warmRuntime({ warm: { profile: 'recipe-test', maxAgeDays: 2 } }),
-    'run-1',
-  );
+  await start(warmRuntime({ warm: { maxAgeDays: 2 } }), 'run-1');
   expect(ticketCreates()[0]?.args).toContain(`bakers-warm/${name}`);
   await warmUpDone();
   expect(warmCreates()).toHaveLength(1);
@@ -1470,17 +1556,33 @@ it('creates a codex ticket sandbox cold while a template exists', async () => {
   expect(warmCreates()).toEqual([]);
 });
 
-it('warns once and never warms when provision_up has several profiles and warm names none', async () => {
+/** Two new sandboxes of a project that names `warmProfile`. */
+const startTwice = async (warmProfile?: string) => {
   const rt = runtime(
     { warm: {} },
-    { project: PROJECT, provisionUp: PROVISION, projectRoot: parent },
+    {
+      project: PROJECT,
+      provisionUp: PROVISION,
+      projectRoot: parent,
+      warmProfile,
+    },
   );
   await start(rt, 'run-1');
   await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
   await start(rt, 'run-2');
   expect(sbx('template')).toEqual([]);
   expect(warmCreates()).toEqual([]);
-  expect(warnings.filter((w) => String(w[1]).includes('warm'))).toHaveLength(1);
+  return warnings.filter((w) => String(w[1]).includes('warm'));
+};
+
+it('starts cold without a warning in a project that names no warm profile', async () => {
+  expect(await startTwice()).toEqual([]);
+});
+
+it('warns once and never warms when provision_up lacks the project’s warm profile', async () => {
+  const [warning, ...more] = await startTwice('gone');
+  expect(String(warning?.[1])).toContain('gone');
+  expect(more).toEqual([]);
 });
 
 it('warns on a failed warm-up and retries no sooner than an hour later', async () => {
@@ -1518,4 +1620,187 @@ it('creates cold without another rebuild within an hour of a failed warm create'
     1,
   );
   expect(warmCreates()).toHaveLength(1);
+});
+
+/** Another conductor's sandbox holding a slot, busy with `pid`. */
+const otherSandbox = async (pid: number) => {
+  sandboxes.add('bb-other-bb-1');
+  await ensureSlot(join(root, 'cache'), 'bb-other-bb-1', 1, {
+    running: async () => new Map([...sandboxes].map((n) => [n, false])),
+    stop: async () => {},
+    pid,
+    now: () => 0,
+  });
+};
+
+it('holds a run while maxSandboxes sandboxes run busy on the host', async () => {
+  await otherSandbox(process.pid);
+  const err = await start(runtime({ maxSandboxes: 1 }), 'run-1').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect(String((err as Error).message)).toContain(
+    'runtime-sbx: 1 of 1 sandboxes run on this host (maxSandboxes); held',
+  );
+  expect(sbx('create')).toEqual([]);
+});
+
+it('stops the idle sandbox of another ticket to make room', async () => {
+  // A pid no process has: its runner is gone.
+  await otherSandbox(2 ** 22 + 1);
+  await start(runtime({ maxSandboxes: 1 }), 'run-1');
+  expect(sbx('stop').map((c) => c.args)).toEqual([['stop', 'bb-other-bb-1']]);
+  expect(sbx('create')).toHaveLength(1);
+});
+
+it('keeps the sandbox running after its run, idle for the next claim', async () => {
+  const rt = runtime({ maxSandboxes: 1 });
+  await start(rt, 'run-1');
+  await rt.cleanup?.(runOf('run-1'));
+  expect(sbx('stop')).toEqual([]);
+  expect(sbx('rm')).toEqual([]);
+  const own = [...sandboxes][0] as string;
+  await expect(
+    ensureSlot(join(root, 'cache'), 'bb-other-bb-1', 1, {
+      running: async () => new Map([...sandboxes].map((n) => [n, false])),
+      stop: async () => {},
+      pid: process.pid,
+      now: () => Date.now(),
+    }),
+  ).resolves.toEqual({ evicted: [own] });
+});
+
+it('frees the slot of a run whose sandbox could not be set up', async () => {
+  failCreate = true;
+  const err = await start(runtime({ maxSandboxes: 1 }), 'run-1').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  await expect(
+    ensureSlot(join(root, 'cache'), 'bb-other-bb-1', 1, {
+      running: async () => new Map([...sandboxes].map((n) => [n, false])),
+      stop: async () => {},
+      pid: process.pid,
+      now: () => Date.now(),
+    }),
+  ).resolves.toBe('added');
+});
+
+/** The ticket's sandbox after its run, stopped while another ticket's works. */
+const stoppedOwn = async (rt: BbRuntime) => {
+  await start(rt, 'run-1');
+  await rt.cleanup?.(runOf('run-1'));
+  const own = [...sandboxes][0] as string;
+  stoppedNames.add(own);
+  sandboxes.add('bb-other-bb-1');
+  calls = [];
+  return own;
+};
+
+it('makes room before a command restarts a stopped sandbox', async () => {
+  const rt = runtime({ maxSandboxes: 1 });
+  const own = await stoppedOwn(rt);
+  expect(await rt.envCommand?.(workspace, 'uli', [], 'link.login')).toContain(
+    own,
+  );
+  expect(sbx('stop').map((c) => c.args)).toEqual([['stop', 'bb-other-bb-1']]);
+});
+
+it('refuses a command that would restart a stopped sandbox beyond the limit', async () => {
+  const rt = runtime({ maxSandboxes: 1 });
+  await stoppedOwn(rt);
+  // Its runner is gone; the agent is not.
+  processes = ['sbx exec -it -w /w -e HOME=/h bb-other-bb-1 sh -c claude'];
+  await expect(
+    rt.envCommand?.(workspace, 'uli', [], 'link.login'),
+  ).rejects.toThrow('1 of 1 sandboxes run on this host (maxSandboxes)');
+  expect(sbx('stop')).toEqual([]);
+});
+
+it('counts a sandbox that is still booting for a command, which sbx ls calls stopped', async () => {
+  sandboxes.add('bb-other-bb-1');
+  stoppedNames.add('bb-other-bb-1');
+  processes = ['sbx exec -w /w bb-other-bb-1 sh -c ddev'];
+  const err = await start(runtime({ maxSandboxes: 1 }), 'run-1').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect(sbx('create')).toEqual([]);
+});
+
+it('claims nothing for a probe', async () => {
+  const rt = runtime({ maxSandboxes: 1 });
+  await stoppedOwn(rt);
+  await rt.envCommand?.(workspace, 'true', []);
+  expect(calls).toEqual([]);
+});
+
+it('starts no stopped sandbox for a ports command and stops no other for it', async () => {
+  const rt = runtime({ maxSandboxes: 1 });
+  const own = await stoppedOwn(rt);
+  await expect(rt.envCommand?.(workspace, 'true', [], 'ports')).rejects.toThrow(
+    `sandbox ${own} is not running`,
+  );
+  expect(sbx('stop')).toEqual([]);
+});
+
+/** What a run of another ticket gets at limit 1 while no process works in any sandbox. */
+const rivalClaim = () =>
+  ensureSlot(join(root, 'cache'), 'bb-rival', 1, {
+    running: async () => new Map([...sandboxes].map((n) => [n, false])),
+    stop: async () => {},
+    pid: process.pid,
+    now: () => Date.now(),
+  });
+
+it('lets no claim stop the sandbox a ports command is about to run in', async () => {
+  const rt = runtime({ maxSandboxes: 1 });
+  await start(rt, 'run-1');
+  await rt.cleanup?.(runOf('run-1'));
+  const own = [...sandboxes][0] as string;
+  const used = () =>
+    JSON.parse(readFileSync(join(root, 'cache', 'slots.json'), 'utf8')).find(
+      (s: { sandbox: string }) => s.sandbox === own,
+    ).used;
+  const before = used();
+  expect(await rt.envCommand?.(workspace, 'true', [], 'ports')).toContain(own);
+  expect(await rivalClaim()).toBe('full');
+  // A recheck of every tunnel is no use of its sandbox.
+  expect(used()).toBe(before);
+});
+
+it('reports a ports command as blocked, not refused, when sbx ls fails', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  lsFails = true;
+  const err = await Promise.resolve(
+    rt.envCommand?.(workspace, 'true', [], 'ports'),
+  ).catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect(String((err as Error).message)).toContain('sbx ls failed');
+});
+
+it('lets no claim stop a sandbox between the check and the trim after a restart', async () => {
+  const name = await (async () => {
+    await start(runtime({ maxSandboxes: 1 }), 'run-1');
+    return [...sandboxes][0] as string;
+  })();
+  // The runner that held the run is gone.
+  writeFileSync(
+    join(root, 'cache', 'slots.json'),
+    JSON.stringify([{ sandbox: name, busyPid: 2 ** 22 + 1, used: 1 }]),
+  );
+  let rival: unknown;
+  const rt = runtime(
+    { maxSandboxes: 1 },
+    {
+      exec: async (file, args, opts) => {
+        if (args.at(-1)?.includes('drop_caches')) rival = await rivalClaim();
+        return exec(file, args, opts);
+      },
+    },
+  );
+  await rt.cleanup({ uuid: 'run-1', id: 1 });
+  expect(rival).toBe('full');
+  expect(await rivalClaim()).toEqual({ evicted: [name] });
 });

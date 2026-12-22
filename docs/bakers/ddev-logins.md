@@ -33,6 +33,6 @@ Hand over one entry point per persona and page, with persona and environment, an
 when the page changes; request the ones in the testing instruction with `save: true`, which stores them
 under the ticket's *Test links*; one-time URLs expire and stay out of comments and evidence.
 
-Without the `link` tool, `ddev(['drush', 'uli', '--name=north-lead', '--uri=<url>'])` when the `ddev` tool is
-offered, otherwise `provision_exec('uli', ['north-lead', '<url>'])`, issues the one-time link against a base URL
+Without the `link` tool, `ddev(['drush', 'uli', '--name=north-lead', '--uri=<url>'])` issues the
+one-time link against a base URL
 the reviewer can reach, the tunnel from `ports_status` when one runs.

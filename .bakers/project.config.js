@@ -52,8 +52,8 @@ export default {
     after_done:
       'bash .bakers/scripts/docs-preview.sh stop; bash .bakers/scripts/conductor-e2e.sh teardown; bash .bakers/scripts/ddev-own-project.sh && ddev delete -Oy',
     // The `provision_up(profile)` agent tool, so a sandboxed run needs neither
-    // a trusted `ddev` nor `pnpm install`. Setup profiles install the
-    // bakers-cli and docs dependencies first; `deps` does only that. Under an
+    // a trusted `ddev` nor `pnpm install`. `before_run` installs the
+    // bakers-cli dependencies; `deps` adds docs. Under an
     // isolating runtime the host installs nothing: the run installs in its
     // own container (.bakers/scripts/worktree-deps.sh).
     // bb_theme is installed and built by `ddev init` inside DDEV.
@@ -72,31 +72,11 @@ export default {
       'conductor-e2e': 'bash .bakers/provision.sh conductor-e2e',
       'conductor-e2e-stop': 'bash .bakers/provision.sh conductor-e2e-stop',
       'conductor-e2e-start': 'bash .bakers/provision.sh conductor-e2e-start',
-      'recipe-test': 'bash .bakers/provision.sh recipe-test',
-      'existing-config': 'bash .bakers/provision.sh existing-config',
-      'existing-config-fresh': 'bash .bakers/provision.sh existing-config-fresh',
-    },
-    // The `provision_exec(key, args?)` agent tool: each key is one fixed
-    // command in the DDEV web container, except `down`, which stops this
-    // worktree's site on the host and drops its reuse marker. Only keys with `args: true` take
-    // arguments, which .bakers/provision.sh validates; none reaches a shell.
-    provision_exec: {
-      phpcs: 'bash .bakers/provision.sh exec phpcs',
-      phpmd: 'bash .bakers/provision.sh exec phpmd',
-      phpstan: 'bash .bakers/provision.sh exec phpstan',
-      phpunit: { command: 'bash .bakers/provision.sh exec phpunit', args: true },
-      'phpunit-mariadb': { command: 'bash .bakers/provision.sh exec phpunit-mariadb', args: true },
-      paratest: { command: 'bash .bakers/provision.sh exec paratest', args: true },
-      uli: { command: 'bash .bakers/provision.sh exec uli', args: true },
-      playwright: { command: 'bash .bakers/provision.sh exec playwright', args: true },
-      'playwright-cli': { command: 'bash .bakers/provision.sh exec playwright-cli', args: true },
-      designbook: { command: 'bash .bakers/provision.sh exec designbook', args: true },
-      'playground-ticket': { command: 'bash .bakers/provision.sh exec playground-ticket', args: true },
-      down: {
-        command: 'bash .bakers/provision.sh exec down',
-        description:
-          'Stops this worktree site and drops its reuse marker; the next provision_up reinstalls. Use when the database is behind the code.',
-      },
+      // Site profiles: DDEV only, after the check that DDEV resolves this
+      // worktree's own project, never the parent checkout's.
+      'recipe-test': 'bash .bakers/scripts/ddev-own-project.sh && ddev provision --provider recipe-test',
+      'existing-config': 'bash .bakers/scripts/ddev-own-project.sh && ddev provision --provider existing-config',
+      'existing-config-fresh': 'bash .bakers/scripts/ddev-own-project.sh && ddev init --provider existing-config',
     },
     // The `link(key, args?)` agent tool, the ticket's Links form and its
     // `<ticket url>/link/<key>?<args>` entry point: each key prints a fresh URL
@@ -104,7 +84,9 @@ export default {
     // `login` link's `user` is one of `test_accounts` (docs/bakers/testing.md › Test users, without `site-admin`).
     links: {
       login: {
-        command: 'bash .bakers/provision.sh link login',
+        // The runner validates both args; drush takes the URI from web's DRUSH_OPTIONS_URI.
+        command:
+          'bash .bakers/scripts/ddev-own-project.sh && ddev start >&2 && ddev drush uli --name "$BAKERS_LINK_USER" ${BAKERS_LINK_PATH:+"$BAKERS_LINK_PATH"}',
         description: 'Log in as a test account',
         secret: true,
         args: {
@@ -113,7 +95,8 @@ export default {
         },
       },
       preview: {
-        command: 'bash .bakers/provision.sh link preview',
+        command:
+          'bash .bakers/scripts/ddev-own-project.sh && ddev start >&2 && ddev exec printenv DDEV_PRIMARY_URL',
         description: 'Open the site',
       },
       docs: {
@@ -132,7 +115,8 @@ export default {
     docker: { locked: ['.ddev', '.github'] },
     bwrap: { locked: ['.ddev', '.github'] },
     microsandbox: { locked: ['.ddev', '.github'] },
-    sbx: { locked: ['.github'] },
+    // warm: the provision_up profile a machine with `warm` on builds the sandbox template from.
+    sbx: { locked: ['.github'], warm: 'recipe-test' },
   },
   // The agent plugins every run of this project gets, installed into a
   // per-declaration agent home (~/.cache/bakers/agent-homes/<harness>/<hash>):
@@ -163,9 +147,10 @@ export default {
       plugins: ['superpowers'],
     },
   ],
-  // addon-ddev serves the `ddev_status` and `ddev_start` agent tools, so runs
-  // reach DDEV only through the conductor, never directly; commands in the
-  // web container run through `provision_exec('web', …)`.
+  // addon-ddev serves the `ddev` agent tool on an sbx runtime, where the site
+  // runs inside the run: phpcs, PHPUnit, Playwright, Designbook and drush go
+  // through it (WORKFLOW.md › bb-phase-provision). Host runtimes get no tool
+  // and read those results from CI.
   // Preview links: the project names its services; each machine adds the
   // transport in its own ~/.bakers/machine.config.js ports entry, e.g.
   // { use: '@bakers-build/addon-ports', with: { transport: { use:

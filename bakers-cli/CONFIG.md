@@ -22,8 +22,8 @@ Docker `image` for every addon of that slot that reads them. A project's blocks 
 apply only for keys in the machine's `agents.allow` or `runtime.allow`. The top-level `permissions`
 block and a preset `mergeWith` are deprecated. See
 [Slot keys](../docs/configuration/slot-catalogs.md#slot-keys). The `runtime.network` lists (`allow`,
-`ignore`) union machine and project instead of replacing them; a blocked host outside `ignore` fails
-the run ([Network](../docs/configuration/slot-catalogs.md#network)).
+`ignore`) union machine and project instead of replacing them; a blocked host outside `ignore` is
+logged once per run ([Network](../docs/configuration/slot-catalogs.md#network)).
 
 A project declares the agent plugins every run installs in `marketplaces`; see
 [Agent plugins](../docs/configuration/project.md#agent-plugins).

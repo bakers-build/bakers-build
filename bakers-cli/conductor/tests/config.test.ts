@@ -2388,6 +2388,14 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       expect(cfg.locked).toEqual({ preset: ['.ddev'] });
     });
 
+    it("keeps the project's warm profile per runtime alias", async () => {
+      const cfg = await project(
+        `runtime: { vm: { warm: 'site' }, preset: { locked: ['.ddev'] } },`,
+        true,
+      );
+      expect(cfg.warm).toEqual({ vm: 'site' });
+    });
+
     it('does not accept a command in a locked path of a runtime that runs commands in its environment', async () => {
       await expect(
         project(

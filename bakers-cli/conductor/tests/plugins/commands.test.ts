@@ -175,6 +175,18 @@ describe('commandRunner wraps', () => {
     ).toBe(true);
   });
 
+  it('asks as a probe, without the command key', async () => {
+    const keys: Array<string | undefined> = [];
+    const runner = commandRunner({
+      envCommand: () => (wt, command, names, key) => {
+        keys.push(key);
+        return marking(wt, command, names);
+      },
+    });
+    await runner.wraps('ports', await tempDir());
+    expect(keys).toEqual([undefined]);
+  });
+
   it('refuses an isolating worktree whose runtime is unknown', async () => {
     const runner = commandRunner({
       envCommand: () => undefined,

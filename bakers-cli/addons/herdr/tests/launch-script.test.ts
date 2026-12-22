@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { shellQuote } from '@bakers-build/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HerdrExecutor } from '../src/index.js';
 import { watchLaunch, writeLaunchScript } from '../src/launch-script.js';
 import { INSTANT_WATCH, plantStarted } from './plant-started.js';
@@ -525,13 +525,15 @@ describe('writeLaunchScript named after the agent', () => {
     'a/b',
     'run.sh',
   ])('refuses the agent name %j before writing anything', (agent) => {
-    const before = new Set(
-      readdirSync(tmpdir()).filter((n) => n.startsWith('bakers-run-')),
-    );
-    expect(() => writeLaunchScript('true', agent)).toThrow(/agent name/);
-    const after = readdirSync(tmpdir()).filter(
-      (n) => n.startsWith('bakers-run-') && !before.has(n),
-    );
-    expect(after).toEqual([]);
+    // Its own temp dir: parallel test files write launch scripts to the shared one.
+    const dir = mkdtempSync(join(tmpdir(), 'launch-refused-'));
+    leftoverDirs.push(dir);
+    vi.stubEnv('TMPDIR', dir);
+    try {
+      expect(() => writeLaunchScript('true', agent)).toThrow(/agent name/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(readdirSync(dir)).toEqual([]);
   });
 });

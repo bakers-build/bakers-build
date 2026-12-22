@@ -299,6 +299,8 @@ final class TeamStatsRouteTest extends KernelTestBase {
    */
   private function request(string $path, array $query): Request {
     $request = Request::create($path, 'GET', $query);
+    // One clock for all renders: figures print the request time by the minute.
+    $request->server->set('REQUEST_TIME', $this->container->get('datetime.time')->getRequestTime());
     $request->setSession($this->container->get('request_stack')->getCurrentRequest()->getSession());
     $this->container->get('request_stack')->push($request);
     return $request;

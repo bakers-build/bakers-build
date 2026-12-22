@@ -69,7 +69,7 @@ Here the project's image runs, without the project listing the Docker addon. The
 
 `network: { allow, ignore }` lists hosts, exact or `*.suffix`. `allow` opens them to every run of a runtime that reads the key: [Docker](/addons/runtime-docker#allowlist-mode) in allowlist mode and [sbx](/addons/runtime-sbx). Unlike other lists, the machine's and the project's lists are **unioned**: a project adds hosts and never removes the machine's, such as a local mirror. A project's `network` applies only where the machine's `runtime.allow` lists `network`; the runner then warns at start that the project opens these hosts on every machine that runs it.
 
-A run that reaches a blocked host outside `ignore` fails at once. The run ends as `failed`, and its error log and the runner log name the host and the fix:
+A blocked host outside `ignore` never fails the run; only the command that needed it fails. After a runner restart, runs that were already going are no longer checked. The runner log warns once per host and run, with the fix:
 
 ```text
 Network access to `getcomposer.org` blocked. Add it to `.bakers/project.config.js` under `runtime.network.allow` (or `runtime.network.ignore` if it is not needed), commit, and restart the runner.
@@ -77,7 +77,7 @@ Network access to `getcomposer.org` blocked. Add it to `.bakers/project.config.j
 
 Docker reads refusals from its proxy's log. sbx reads them from `sbx policy log --json` and counts only hosts blocked since the run started; its JSON fields are undocumented, so this is unverified on a live sbx. Docker's former `with.network` and `with.allow` are now `with.egress` and `network.allow`; the old keys fail to load.
 
-Put harmless denials in `ignore`, such as DDEV's internet check `one.one.one.one`; they stay blocked. The runner reads both lists at start only.
+Put harmless denials in `ignore`, such as DDEV's internet check `one.one.one.one`; they stay blocked, without a warning. The runner reads both lists at start only.
 
 ```js
 // ~/.bakers/machine.config.js

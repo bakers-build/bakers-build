@@ -17,7 +17,7 @@ web_environment:
   - KEYTEC_REGISTRY_WRITE_TOKEN=
 omit_containers: [ddev-ssh-agent]
 corepack_enable: true
-# Storybook (`provision_exec designbook start`) at https://<project>.ddev.site:6007.
+# Storybook (designbook-cli.sh storybook start, WORKFLOW.md) at https://<project>.ddev.site:6007.
 web_extra_exposed_ports:
   - name: storybook
     container_port: 6006
@@ -316,3 +316,7 @@ disable_settings_management: true
 #   - exec: drush sql:sanitize
 #   - exec: drush updatedb
 #   - exec: drush cache:rebuild
+hooks:
+  pre-start:
+    # docker-compose.playwright.yaml adds the Docker socket's group (DOCKER_SOCK_GID in .ddev/.env).
+    - exec-host: bash .bakers/scripts/docker-sock-gid.sh

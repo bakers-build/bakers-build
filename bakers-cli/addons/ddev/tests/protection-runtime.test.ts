@@ -84,6 +84,12 @@ it.skipIf(!available)(
             ],
             working_dir: '/var/www/html',
           },
+          playwright: {
+            image,
+            command: ['sleep', 'infinity'],
+            volumes: [{ type: 'bind', source: root, target: '/var/www/html' }],
+            working_dir: '/var/www/html',
+          },
           db: {
             image,
             command: ['sleep', 'infinity'],
@@ -124,6 +130,10 @@ it.skipIf(!available)(
         ])
           expect(command('web', script).code, script).not.toBe(0);
       }
+      for (const path of ['.bakers', '.ddev'])
+        expect(command('playwright', `touch ${path}/new`).code, path).not.toBe(
+          0,
+        );
       for (const script of [
         'echo changed >> .bakers/provision.sh',
         'rm .bakers/provision.sh',
@@ -132,7 +142,11 @@ it.skipIf(!available)(
         'rm .git',
         'mv .git .git-renamed',
       ])
-        expect(command('web', script).code, script).not.toBe(0);
+        for (const service of ['web', 'playwright'])
+          expect(
+            command(service, script).code,
+            `${service}: ${script}`,
+          ).not.toBe(0);
       for (const path of ['/mnt/ddev_config', '/mnt/snapshots'])
         expect(command('db', `touch ${path}/new`).code, path).not.toBe(0);
       const install = command(

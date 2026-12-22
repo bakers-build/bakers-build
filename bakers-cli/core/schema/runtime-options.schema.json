@@ -22,7 +22,7 @@
     "network": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore fails the run with the fix in its error log.",
+      "description": "Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore is logged once per run with the fix; the run goes on.",
       "properties": {
         "allow": {
           "type": "array",

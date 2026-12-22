@@ -283,6 +283,29 @@ function setup(
   };
 }
 
+it("hands each runtime the project's warm profile for its alias", async () => {
+  const profiles: Record<string, string | undefined> = {};
+  const recording = (alias: string): RuntimePlugin => ({
+    ...boxRuntime([]),
+    createRuntime: async (config, deps) => {
+      profiles[alias] = deps.warmProfile;
+      return boxRuntime([]).createRuntime(config, deps);
+    },
+  });
+  const s = setup(
+    {
+      preset: 'box',
+      entries: { box: recording('box'), other: recording('other') },
+    },
+    [{ identifier: 'BB-1' }, { identifier: 'BB-2', labels: ['runtime:other'] }],
+  );
+  (s.conductor as unknown as { config: ConductorFileConfig }).config.warm = {
+    box: 'recipe-test',
+  };
+  await s.run();
+  expect(profiles).toEqual({ box: 'recipe-test', other: undefined });
+});
+
 describe('runtime chosen per ticket', () => {
   it('follows the machine route for the ticket state', async () => {
     const s = setup(

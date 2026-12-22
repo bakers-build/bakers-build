@@ -19,8 +19,8 @@ function has(tool: string): boolean {
 
 /** An agent like a bwrap `--new-session` one: no controlling terminal. */
 const AGENT = `
-d=$1; n=0
-trap 'n=$((n+1)); echo $n > "$d/winch"' WINCH
+d=$1
+trap 'stty size > "$d/winch"' WINCH
 [ -t 0 ] && echo yes > "$d/tty"
 tty > "$d/pts"
 i=0; while [ ! -e "$d/stop" ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done
@@ -66,12 +66,15 @@ describe.skipIf(
       // `tty > pts` creates the file before tty writes to it.
       expect(pts).not.toBe('');
     });
-    for (const [n, size] of [
-      [1, ['cols', '100', 'rows', '30']],
-      [2, ['cols', '90', 'rows', '25']],
+    // The size, not a count: a foreground child may hear one resize twice.
+    for (const [rows, cols] of [
+      ['30', '100'],
+      ['25', '90'],
     ] as const) {
-      execFileSync('stty', ['-F', pts, ...size]);
-      await vi.waitFor(() => expect(read(join(dir, 'winch'))).toBe(String(n)));
+      execFileSync('stty', ['-F', pts, 'cols', cols, 'rows', rows]);
+      await vi.waitFor(() =>
+        expect(read(join(dir, 'winch'))).toBe(`${rows} ${cols}`),
+      );
     }
     writeFileSync(join(dir, 'stop'), '');
     return exited;

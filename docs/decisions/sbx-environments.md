@@ -15,7 +15,7 @@ Tools come from **kits**, never from an image per project; memory behaviour belo
 | `runtime-sbx` addon | defaults `memory: '8g'`, `cpus: 4` (overridable); drops the guest page cache after each run and after `provision_up` (`trimPageCache`, on by default) | bakers |
 | Kits | tools: `ddev`, `node` in `bakers-cli/addons/runtime-sbx/kits/`, versioned with the repository | bakers |
 | Project | `.ddev/` and the `provision_up` profiles, as before | project |
-| Warm template | per project, built by the addon from the project's `provision_up` profile; opt-in `warm` | bakers |
+| Warm template | per project, built by the addon from the `provision_up` profile the project names (`runtime.sbx.warm`); the machine opts in with `warm` | bakers |
 
 ## Why
 

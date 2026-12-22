@@ -31,6 +31,6 @@ designbook/verify-diffs/
 # deleted when it finishes; two of them reached a commit before this line did.
 designbook/plans/.ephemeral/
 # Signed-in browser states (session cookies) and long command output from the
-# `provision_exec designbook` wrapper: per-site runtime, never committed.
+# Designbook commands (WORKFLOW.md › bb-phase-provision): per-site runtime, never committed.
 designbook/sessions/
 designbook/out/
