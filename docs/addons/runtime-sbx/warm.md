@@ -15,7 +15,8 @@ The project names the `provision_up` profile that prepares its template, by runt
 runtime: { sbx: { warm: 'recipe-test' } },
 ```
 
-Without either, sandboxes start cold. A `provision_up` that is one command needs no name. A profile
+Without either, sandboxes start cold. `warm` takes one profile; for several steps, add a
+profile that runs them in order. A `provision_up` that is one command needs no name. A profile
 `provision_up` does not have warns and starts cold. A CLI older than this key refuses the project
 config, so update every runner of the project first.
 
