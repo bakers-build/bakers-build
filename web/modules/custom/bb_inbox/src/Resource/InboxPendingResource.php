@@ -17,8 +17,6 @@ use Drupal\user\UserInterface;
 use Drupal\jsonapi_resources\Resource\ResourceBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Route;
 
 /**
@@ -78,7 +76,7 @@ final class InboxPendingResource extends ResourceBase implements ContainerInject
    *   200 with `messages`.
    */
   public function process(Request $request, string $conductor_id): ResourceResponse {
-    $conductor = $this->ownConductor($conductor_id);
+    $conductor = $this->registrar->callerConductor($conductor_id, $this->currentUser, FALSE);
     $this->failStaleRunning($conductor);
     $paths = [];
     $messages = [];
@@ -100,22 +98,6 @@ final class InboxPendingResource extends ResourceBase implements ContainerInject
     return $this->plainResponse($request, self::plainResourceType(self::TYPE, ['messages']), $conductor->uuid(), [
       'messages' => $messages,
     ]);
-  }
-
-  /**
-   * The conductor with that registration id, owned by the current user.
-   */
-  private function ownConductor(string $conductor_id): BbConductorInterface {
-    $conductors = $this->entityTypeManager->getStorage('bb_conductor')
-      ->loadByProperties(['conductor_id' => $conductor_id]);
-    $conductor = reset($conductors);
-    if (!$conductor instanceof BbConductorInterface) {
-      throw new NotFoundHttpException('No such runner.');
-    }
-    if (!$this->registrar->serves($conductor, $this->currentUser)) {
-      throw new AccessDeniedHttpException('Only the runner owner reads its inbox.');
-    }
-    return $conductor;
   }
 
   /**
