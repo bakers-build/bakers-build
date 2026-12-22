@@ -44,7 +44,7 @@ final class ClaimExcludeTicketsTest extends ClaimKernelTestBase {
     $held = $this->seedAssignedTicket('working', 'HELD-2');
     $owner = $this->conductor->get('owner_user_id')->entity;
     $this->assertInstanceOf(AccountInterface::class, $owner);
-    $resource = new ClaimNextResource($this->container->get('entity_type.manager'), $owner, $this->claimService);
+    $resource = new ClaimNextResource($this->container->get('entity_type.manager'), $owner, $this->claimService, $this->container->get('bb_core.conductor_registrar'));
     $request = static fn (mixed $exclude): Request => Request::create('/jsonapi/bakers/claim-next', 'POST', [], [], [], [],
       json_encode(['data' => ['attributes' => ['conductor_id' => 'node-base', 'exclude_tickets' => $exclude]]], JSON_THROW_ON_ERROR));
 
