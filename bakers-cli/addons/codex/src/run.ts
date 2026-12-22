@@ -38,8 +38,11 @@ export function prepareCodexRun(
     // write path inside a read path. A symlinked one is left out.
     // shortcut: files such as the state DB and history start empty in the
     // private home and are discarded with it; link one if it must persist.
-    share: SHARED.filter((name) =>
-      lstatSync(join(source, name), { throwIfNoEntry: false })?.isDirectory(),
+    share: SHARED.filter(
+      (name) =>
+        // lstat alone throws when a parent such as .tmp is no folder.
+        existsSync(join(source, name)) &&
+        lstatSync(join(source, name)).isDirectory(),
     ),
     // Transcripts land in the source home, where the conductor reads them.
     persist: ['sessions'],

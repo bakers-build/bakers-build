@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CodexAgent } from '../src/index.js';
 import { prepareCodexRun } from '../src/run.js';
 
@@ -45,7 +45,10 @@ beforeEach(() => {
   // An agent home links the operator's login, as installPlugins does.
   symlinkSync(hostLogin, join(source, 'auth.json'));
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
 
 const prepare = (
   env: Record<string, string> = {},
@@ -140,9 +143,22 @@ it('forwards one key when the secrets hold both', () => {
   expect(out.env.OPENAI_API_KEY).toBeUndefined();
 });
 
+it('ignores a key in the runner shell and keeps the login', () => {
+  vi.stubEnv('CODEX_API_KEY', 'shell');
+  vi.stubEnv('OPENAI_API_KEY', 'shell');
+  const out = prepare();
+  expect(out.env).toEqual({ CODEX_HOME: join(homePath, '.codex') });
+  expect(existsSync(join(homePath, '.codex', 'auth.json'))).toBe(true);
+});
+
 it('leaves out a shared directory that is a symlink', () => {
   mkdirSync(join(root, 'dotfiles'));
   symlinkSync(join(root, 'dotfiles'), join(source, 'skills'));
+  expect(prepare().readPaths).toEqual([join(source, 'plugins')]);
+});
+
+it('leaves out the marketplaces when .tmp is a regular file', () => {
+  writeFileSync(join(source, '.tmp'), '');
   expect(prepare().readPaths).toEqual([join(source, 'plugins')]);
 });
 

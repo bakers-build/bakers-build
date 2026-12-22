@@ -31,6 +31,7 @@ export function prepareKimiRun(
   if (!keyed && existsSync(credentials)) {
     const home = join(context.homePath, '.kimi-code');
     mkdirSync(home, { recursive: true });
+    // Before stageHome, which would create the folder without the 0700 mode.
     mkdirSync(join(home, 'credentials'), { mode: 0o700 });
     // shortcut: MCP OAuth logins in credentials/mcp/ stay out; bind them when a run needs one.
     logins = readdirSync(credentials)

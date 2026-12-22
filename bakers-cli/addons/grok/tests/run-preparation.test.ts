@@ -8,7 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { encodeGrokSessionCwd, GrokAgent } from '../src/index.js';
 import { prepareGrokRun } from '../src/run.js';
 
@@ -27,7 +27,10 @@ beforeEach(() => {
     mode: 0o600,
   });
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
 
 const prepare = (
   env: Record<string, string> = {},
@@ -67,6 +70,13 @@ it('lets a run or host XAI_API_KEY win over the stored login', () => {
   const host = prepare({}, { XAI_API_KEY: 'host-key' });
   expect(host.bindPaths).toBeUndefined();
   expect(host.env.XAI_API_KEY).toBe('host-key');
+});
+
+it('ignores a key in the runner shell and keeps the login', () => {
+  vi.stubEnv('XAI_API_KEY', 'shell');
+  const out = prepare();
+  expect(out.env).toEqual({ GROK_HOME: join(homePath, '.grok') });
+  expect(out.bindPaths).toHaveLength(1);
 });
 
 it('GrokAgent.prepareRun prepares from the user Grok home', () => {

@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type DispatchBlocked, isDispatchBlocked } from '@bakers-build/core';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { prepareClaudeRun } from '../src/run.js';
 
 let root: string;
@@ -28,7 +28,10 @@ beforeEach(() => {
     mode: 0o600,
   });
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
 
 it('prepares a private home and exposes only plugins and this worktree transcript', () => {
   const out = prepareClaudeRun(
@@ -90,6 +93,17 @@ it('uses explicit run credentials without copying the host login or OAuth token'
     readFileSync(join(homePath, '.claude/.claude.json'), 'utf8'),
   );
   expect(state.customApiKeyResponses.approved).toEqual(['placeholder']);
+});
+
+it('ignores a key in the runner shell and keeps the login', () => {
+  vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'shell');
+  vi.stubEnv('ANTHROPIC_API_KEY', 'shell');
+  const out = prepareClaudeRun(
+    { homePath, workspacePath: '/w/tree', env: {} },
+    source,
+  );
+  expect(out.env).toEqual({ CLAUDE_CONFIG_DIR: join(homePath, '.claude') });
+  expect(out.bindPaths).toHaveLength(1);
 });
 
 it('forwards one of the secrets the conductor hands out, in place of the login', async () => {
