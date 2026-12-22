@@ -6,7 +6,10 @@
   "properties": {
     "readPaths": {
       "type": "array",
-      "items": { "type": "string", "pattern": "^/" },
+      "items": {
+        "type": "string",
+        "pattern": "^/"
+      },
       "default": [],
       "description": "Additional absolute host paths mounted read-only in the VM. Never grant the host root or the operator home."
     },
@@ -21,6 +24,16 @@
       "minimum": 1,
       "default": 4,
       "description": "Virtual CPUs of each new ticket VM (msb create -c). An existing VM keeps its count until msb rm."
+    },
+    "maxSandboxes": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Ticket VMs running at once on this host, warm-ups included, over every runner that shares this cache directory. Default: floor((host RAM - 8 GiB) / memory), at least 1. At the limit a new VM stops the least recently used idle one; with none idle the run is held for five minutes. VMs keep running after their run, so their links stay up until the room is needed."
+    },
+    "trimPageCache": {
+      "type": "boolean",
+      "default": true,
+      "description": "Drop the guest page cache (sync; echo 3 > /proc/sys/vm/drop_caches, as root) in the ticket's VM after each run and each provision_up, so the host gets the memory back. A failed trim only warns. false turns both off."
     },
     "rootDisk": {
       "type": "string",

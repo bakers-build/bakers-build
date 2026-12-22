@@ -9,7 +9,7 @@ A site whose database is behind the code (for example after a merge that brings 
 first drops its reuse marker (delete `.ddev/.bakers-test/profile` in the worktree) and stops
 (`ddev(['stop'])`), so the next `provision_up('recipe-test')` installs afresh. `config/sync`
 validation uses `provision_up('existing-config-fresh')` afterwards, a fresh `existing-config` install
-at the same revision. On sbx the site runs inside the run and the `ddev` tool runs every command in
+at the same revision. On sbx and microsandbox the site runs inside the run and the `ddev` tool runs every command in
 it; its `exec` takes `--raw` and `--` before the command, so each argument reaches it unchanged.
 PHPUnit takes explicit test paths, never `--filter` or `--group`:
 
@@ -34,9 +34,9 @@ Storybook itself runs in web, the same command without `'-s', 'playwright'`:
 and result files live under `web/themes/custom/bb_theme/designbook/`, paths relative to the theme.
 Captures of Drupal (`sync-verify`'s actual side) sign a persona in first with
 `ddev(['exec', '--raw', '-s', 'playwright', '-d', '/var/www/html/web/themes/custom/bb_theme', '--', 'bash', '-c', 'node /var/www/html/.bakers/scripts/designbook-session.mjs "$(drush uli --name "$1" --uri http://web --no-browser)" "designbook/sessions/$1.json"', 'session', <persona>])`
-and name `--session <persona>` with `--url http://web/<path>`. A host runtime (docker, bwrap,
-microsandbox) gets no `ddev` tool: its PHPCS, PHPMD, PHPStan, PHPUnit and Playwright results come
-from CI through `forge_checks`, and Designbook and `playwright-cli` work needs sbx.
+and name `--session <persona>` with `--url http://web/<path>`. A host runtime (docker, bwrap)
+gets no `ddev` tool: its PHPCS, PHPMD, PHPStan, PHPUnit and Playwright results come from CI through
+`forge_checks`, and Designbook and `playwright-cli` work needs sbx or microsandbox.
 The site profiles (`recipe-test`, `existing-config`, `existing-config-fresh`) and the `login` and
 `preview` links are `ddev` commands in `.bakers/project.config.js`, each after
 `.bakers/scripts/ddev-own-project.sh`; the host-side profiles (`deps`, `docs-preview`,

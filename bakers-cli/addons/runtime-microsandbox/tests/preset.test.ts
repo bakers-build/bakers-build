@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runtimeMicrosandbox } from '../src/index.js';
-import { runtimes, scopes } from '../src/preset.js';
+import { hooks, runtimes, scopes } from '../src/preset.js';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -22,6 +22,10 @@ it('contributes an isolating runtime only at machine scope', () => {
   expect(runtimes!([], {})[0]?.prompt).toBeUndefined();
 });
 
+it('answers the port hooks', () => {
+  expect(hooks!([], {}).map(({ id }) => id)).toEqual(['runtime-microsandbox']);
+});
+
 it('declares its options, the slot keys by reference', () => {
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
@@ -30,6 +34,7 @@ it('declares its options, the slot keys by reference', () => {
     'allowHosts',
     'cpus',
     'image',
+    'maxSandboxes',
     'memory',
     'msbHome',
     'network',
@@ -38,6 +43,7 @@ it('declares its options, the slot keys by reference', () => {
     'rootDisk',
     'secrets',
     'shared',
+    'trimPageCache',
     'warm',
   ]);
   for (const key of ['image', 'network', 'prompt', 'shared'])
