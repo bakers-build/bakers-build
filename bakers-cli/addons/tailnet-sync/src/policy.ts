@@ -35,7 +35,7 @@ export interface Policy {
 }
 
 export const MACHINE_TAG = 'tag:bb-machine';
-const HOST_LABEL = /^[a-z0-9]([a-z0-9-]{0,57}[a-z0-9])?$/;
+export const HOST_LABEL = /^[a-z0-9]([a-z0-9-]{0,57}[a-z0-9])?$/;
 const EMAIL = /^[^\s@*:,]+@[^\s@*:,]+\.[^\s@*:,]+$/;
 
 /** The node name of a machine. */
@@ -134,7 +134,7 @@ export function render(
 }
 
 /** The host a login server URL names; null when it is missing or unreadable. */
-function serverHost(url: string | null): string | null {
+export function serverHost(url: string | null): string | null {
   return url !== null && URL.canParse(url) ? new URL(url).host || null : null;
 }
 

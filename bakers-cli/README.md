@@ -91,8 +91,8 @@ reads those accumulator exports to decide which peer dependencies the addon owes
 name-pattern-free ratchet), so a runner-surface addon that forgets the
 `@bakers-build/conductor` peer fails the guard.
 
-A package under `addons/*` that no host mounts, such as `addons/tailnet-sync`, runs as a container
-of its own: it is listed in `STANDALONE` in that script and has no `@bakers-build/*` dependency.
+`addons/tailnet-sync` is mounted as `bakers vpn-sync` and also runs as a container of its own. The
+container builds only `main.ts`, `policy.ts` and `sync.ts`, so these three import no package.
 
 ## What `setup.sh` does
 

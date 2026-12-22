@@ -54,8 +54,6 @@
 //            contract (the contribution types and `register`), which is what
 //            makes it the UI surface's contract owner and not merely its first
 //            implementation;
-//       A STANDALONE package under `addons/*` is exempt from (d1)–(d5) and must
-//       have no `@bakers-build/*` edge at all;
 //   (e) the layer-1 packages (`@bakers-build/conductor`, `@bakers-build/addon-dropsh`)
 //       edge nothing but `@bakers-build/core`.
 // Exits non-zero with the offending edge on failure.
@@ -153,11 +151,6 @@ const PERMITTED_SIBLINGS = {
   // built from the connection alone, so it runs on a machine with no conductor.
   '@bakers-build/addon-deployment': ['@bakers-build/addon-remote-drupal'],
 };
-/**
- * Packages under `addons/*` that no host mounts: they run as a container of their
- * own, extend no surface and so have no contract to peer-depend on.
- */
-const STANDALONE = new Set(['@bakers-build/addon-tailnet-sync']);
 /** The conductor-surface preset accumulator names (see core's `SURFACE_KEYS`). */
 const CONDUCTOR_PRESET_KEYS = [
   'remotes',
@@ -328,14 +321,6 @@ let uiSurfaceAddons = 0;
 for (const [name, info] of pkgs) {
   if (info.group !== 'addons') continue;
   const all = new Set([...info.deps, ...info.peers]);
-  if (STANDALONE.has(name)) {
-    if (all.size > 0) {
-      fail(
-        `${name} (standalone) must have zero @bakers-build/* deps, found: ${[...all].join(', ')}`,
-      );
-    }
-    continue;
-  }
   const allowed = new Set([
     KERNEL,
     CONDUCTOR,

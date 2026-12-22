@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { createBdd } from 'playwright-bdd';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../bdd.fixtures';
+import { commandText } from '../../support/command-text';
 import { php } from '../../support/drush';
 import { removeWorkspace } from '../../support/disposable-workspace';
 
@@ -163,17 +164,6 @@ async function createThroughDialog(page: Page, label: string, days: number): Pro
     clientId: await commandText(result, 'Copy the client ID'),
     secret: await commandText(result, 'Copy the secret'),
   };
-}
-
-/**
- * Reads the command text out of a `setup_command` copy item, located by its
- * Copy control's accessible label — same shape as personal API keys'
- * ApiKeyCreateForm::buildResult().
- */
-async function commandText(scope: Page | ReturnType<Page['locator']>, label: string): Promise<string> {
-  return scope
-    .locator(`xpath=.//div[@x-data][.//button[@aria-label="${label}"]]//code`)
-    .innerText();
 }
 
 When(

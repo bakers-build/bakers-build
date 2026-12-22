@@ -2265,12 +2265,30 @@ describe('preview session and host (zero-config previews)', () => {
     });
   });
 
+  it('vpnSession returns the UUID of the machine', async () => {
+    const attributes = { login_server: null, machine_uuid: 'uuid-1' };
+    const post = vi.fn(async () => ({ data: { attributes } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    expect(await remote.vpnSession('runner-1')).toEqual(attributes);
+  });
+
   it('vpnSession refuses an answer without a login server field', async () => {
     const post = vi.fn(async () => ({ data: { attributes: {} } }));
     const remote = new DrupalBbRemote(fakeClient({ post }));
     await expect(remote.vpnSession('runner-1')).rejects.toThrow(
       'answered no login server',
     );
+  });
+
+  it('vpnJoin POSTs the waiting login to bakers/vpn/join', async () => {
+    const post = vi.fn(async () => ({ data: { attributes: {} } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    await remote.vpnJoin('runner-1', 'hskey-authreq-1');
+    expect(post).toHaveBeenCalledWith('bakers/vpn/join', {
+      data: {
+        attributes: { conductor_id: 'runner-1', login_id: 'hskey-authreq-1' },
+      },
+    });
   });
 
   it('previewHost POSTs bakers/preview/host and returns the host', async () => {

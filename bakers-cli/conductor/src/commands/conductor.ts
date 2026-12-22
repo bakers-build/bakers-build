@@ -545,14 +545,23 @@ function runnerContext(
   logger: RunnerContext['logger'],
 ): RunnerContext {
   const id = conductorIdOf(config);
-  const { previewSession, previewHost, vpnSession } = remote;
+  const { previewSession, previewHost, vpnSession, vpnJoin } = remote;
   return {
     conductorId: id,
     home: homeBbDir(),
     logger,
     ...(config.host_key ? { machineId: config.host_key } : {}),
     ...(vpnSession
-      ? { vpn: { session: () => vpnSession.call(remote, id) } }
+      ? {
+          vpn: {
+            session: () => vpnSession.call(remote, id),
+            ...(vpnJoin
+              ? {
+                  join: (loginId: string) => vpnJoin.call(remote, id, loginId),
+                }
+              : {}),
+          },
+        }
       : {}),
     ...(previewSession && previewHost
       ? {

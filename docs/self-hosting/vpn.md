@@ -132,7 +132,85 @@ This Headscale belongs to you as its operator; bakers.build runs no network of i
 key for it. A workspace admin enters its address once, in the workspace settings under *VPN login
 server*, as `https://VPN_DOMAIN` (https, host and optional port only). Every runner of the
 workspace then joins it when it starts, provided its environment holds the secret from step 4. A
-workspace may name any Headscale or Tailscale login server the same way.
+workspace may name any Headscale or Tailscale login server the same way; a Headscale that does not
+run beside the server needs the steps of the next section.
+
+## A workspace's own Headscale
+
+A workspace can run its own Headscale anywhere, for example with a hosted bakers.build. Members sign
+in to it with their bakers.build account, and one command, `bakers vpn-sync`, running on your side,
+writes the access rules, admits machines and removes the devices of people who leave. bakers.build
+gets no key to your Headscale and never connects to it.
+
+You need Headscale 0.30, reachable over https with a certificate that devices trust, with
+`policy.mode: database`.
+
+### 1. Create the sign-in client
+
+As a workspace admin, save the address as *VPN login server* in the workspace settings. Then open
+*VPN sign-in client* below that field and create the client. The dialog shows the client ID and
+the secret once. Put both into the Headscale config:
+
+```yaml
+oidc:
+  issuer: https://bakers.example.org/   # your bakers.build address, with the trailing slash
+  client_id: headscale-<workspace id>
+  client_secret: <the secret>
+  scope: [openid, profile, email]
+  pkce:
+    enabled: true
+    method: S256
+```
+
+Restart Headscale. Every active member of the workspace can now sign in, whatever their rank; anyone
+else is refused. Being signed in opens no machine. The same dialog replaces a lost secret or revokes
+the client. Changing or clearing the login server also removes the client, so create it again
+afterwards.
+
+### 2. Run the sync
+
+Choose the bakers.build account it runs as. The sync gets only the machines this account sees, and
+only those with a runner in the workspace, so a
+[service account](/provision/security/api-keys-and-service-accounts) that is in every team whose
+machines belong to the network fits best. **A machine the account does not see gets no rule and cannot join.**
+
+On a host that is always on, install the CLI, [connect it](/configuration/connection) as that
+account, and create an API key in your Headscale with `headscale api keys create --expiry 365d`. Then start the
+sync with the workspace's short name from its address in bakers.build:
+
+```sh
+export VPN_API_URL=https://vpn.example.org
+export VPN_API_KEY='<the API key>'
+bakers vpn-sync <workspace>
+```
+
+It runs until you stop it, so run it under a service manager that restarts it, and renew the API key
+before it expires. The key stays in the environment of this one command; give it to no runner.
+
+- **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
+  hand. Two syncs, or two workspaces that name the same Headscale, would overwrite each other's rules
+  and remove each other's devices.
+- A cycle runs every 15 seconds. Someone who loses sight of a machine loses access within a minute.
+- When bakers.build does not answer, or answers something unexpected, the rules stay as they are
+  and the sync logs every failed cycle. **While the sync is stopped or failing, nobody loses access
+  either.**
+- Devices that belong to someone who left the workspace, or whose account is blocked, are deleted.
+  Local Headscale users and their devices stay.
+- A person gets their rules in the first cycle after they sign in to the network.
+
+### 3. Let the machines join
+
+A runner without `BAKERS_VPN_CLIENT_SECRET` asks bakers.build to be admitted, and the sync admits
+its machine within seconds as `bb-<machine>`. Nothing has to be set on the machine
+([Tailscale addon](../addons/tailscale.md#private-network)).
+
+A machine that joined earlier with a client secret carries no tag of its own, so it gets no rule.
+Remove `BAKERS_VPN_CLIENT_SECRET` from its environment, run `tailscale logout`, and restart the runner.
+
+Each admitted machine carries `tag:bb-m-<uuid>`, with the UUID of its machine in bakers.build, which
+only the sync can give. A rule follows that tag, so a new machine that takes the name of a removed one
+gets no rule to the old device. When the new machine joins, the sync renames the old device to `old-<id>`.
+The [known limit](#known-limit-a-runner-chooses-its-hostname) below does not apply here.
 
 ## Reach a machine
 

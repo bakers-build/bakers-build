@@ -17,12 +17,12 @@ export interface Env {
   VPN_DOMAIN: string;
 }
 
-type Log = (line: string) => void;
+export type Log = (line: string) => void;
 
-const TIMEOUT_MS = 10_000;
+export const TIMEOUT_MS = 10_000;
 
 /** The API answered 4xx, so it did not apply the request. */
-class Refused extends Error {}
+export class Refused extends Error {}
 
 /**
  * Syncs forever. A cycle starts only after the previous one ended, so a stalled
@@ -53,22 +53,7 @@ export async function syncOnce(
   fetch: typeof globalThis.fetch,
   log: Log,
 ): Promise<void> {
-  const call = async (path: string, init?: RequestInit): Promise<Response> => {
-    const response = await fetch(`${env.VPN_API_URL}/api/v2${path}`, {
-      ...init,
-      headers: {
-        authorization: `Bearer ${env.VPN_API_KEY}`,
-        accept: 'application/json',
-        'content-type': 'application/json',
-      },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      const answer = `${path} answered ${response.status} ${await response.text()}`;
-      throw response.status < 500 ? new Refused(answer) : new Error(answer);
-    }
-    return response;
-  };
+  const call = caller(`${env.VPN_API_URL}/api/v2`, env.VPN_API_KEY, fetch);
   let visibility: Visibility;
   let devices: Device[];
   let live: Partial<Policy>;
@@ -88,24 +73,9 @@ export async function syncOnce(
     return;
   }
 
-  if (canonical(live) !== canonical(next)) {
-    const before = grants(live);
-    try {
-      await call('/tailnet/-/acl', {
-        method: 'POST',
-        body: JSON.stringify(next),
-      });
-      audit(before, grants(next), log);
-    } catch (error) {
-      if (error instanceof Refused) {
-        log(`policy write rejected: ${message(error)}`);
-      } else {
-        // It may be applied; the next cycle would then see no change to log.
-        log(`policy write unconfirmed: ${message(error)}`);
-        audit(before, grants(next), log, { unconfirmed: true });
-      }
-    }
-  }
+  await writePolicy(live, next, log, () =>
+    call('/tailnet/-/acl', { method: 'POST', body: JSON.stringify(next) }),
+  );
 
   const blocked = new Set(visibility.blocked.map((mail) => mail.toLowerCase()));
   for (const device of devices) {
@@ -121,6 +91,55 @@ export async function syncOnce(
         `node delete failed for ${device.user} (${device.id}): ${message(error)}`,
       ),
     );
+  }
+}
+
+/** A client of the Headscale API; an answer other than 2xx throws. */
+export function caller(
+  base: string,
+  key: string,
+  fetch: typeof globalThis.fetch,
+): (path: string, init?: RequestInit) => Promise<Response> {
+  return async (path, init) => {
+    const response = await fetch(`${base}${path}`, {
+      ...init,
+      headers: {
+        authorization: `Bearer ${key}`,
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      const answer = `${path} answered ${response.status} ${await response.text()}`;
+      throw response.status < 500 ? new Refused(answer) : new Error(answer);
+    }
+    return response;
+  };
+}
+
+/** Writes and audits a changed policy; false when the write is not confirmed. */
+export async function writePolicy(
+  live: Partial<Policy>,
+  next: Policy,
+  log: Log,
+  write: () => Promise<unknown>,
+): Promise<boolean> {
+  if (canonical(live) === canonical(next)) return true;
+  const before = grants(live);
+  try {
+    await write();
+    audit(before, grants(next), log);
+    return true;
+  } catch (error) {
+    if (error instanceof Refused) {
+      log(`policy write rejected: ${message(error)}`);
+    } else {
+      // It may be applied; the next cycle would then see no change to log.
+      log(`policy write unconfirmed: ${message(error)}`);
+      audit(before, grants(next), log, { unconfirmed: true });
+    }
+    return false;
   }
 }
 
@@ -172,5 +191,5 @@ function audit(
   for (const pair of before) if (!after.has(pair)) line('grant_removed', pair);
 }
 
-const message = (error: unknown): string =>
+export const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);

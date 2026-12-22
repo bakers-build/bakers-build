@@ -1,16 +1,32 @@
 {
   "name": "@bakers-build/addon-tailnet-sync",
   "version": "0.1.0",
-  "private": true,
-  "description": "Writes the Headscale policy from bakers.build machine visibility, every 30 seconds; runs as its own container.",
+  "description": "Writes a Headscale's access rules from bakers.build machine visibility: `bakers vpn-sync` for a workspace's own network, or a container beside a self-hosted bakers.build.",
   "type": "module",
   "license": "MIT",
+  "exports": {
+    ".": "./dist/src/index.js",
+    "./preset": "./dist/src/preset.js"
+  },
+  "files": [
+    "dist/src"
+  ],
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --root ../.. addons/tailnet-sync/tests"
   },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@bakers-build/core": "workspace:^"
+  },
+  "dependencies": {
+    "commander": "^12.1.0"
+  },
   "devDependencies": {
+    "@bakers-build/core": "workspace:^",
     "typescript": "^5.9.0",
     "vitest": "^4.1.0"
   },

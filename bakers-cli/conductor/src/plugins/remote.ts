@@ -1,5 +1,5 @@
 import type { MessageDefinition, MessageResult } from '@bakers-build/message';
-import type { PreviewSession } from './executor.js';
+import type { PreviewSession, VpnSession } from './executor.js';
 import type { AddonSlotEntry } from './message.js';
 
 /** A contract-2 addon's wire registration shape (BB-661). */
@@ -393,8 +393,10 @@ export interface BbRemote {
   siteTools?: SiteToolClient;
   /** The preview transport settings, and with `issue` a new token; absent: no previews. */
   previewSession?(conductorId: string, issue: boolean): Promise<PreviewSession>;
-  /** The workspace's VPN login server; absent: no VPN. */
-  vpnSession?(conductorId: string): Promise<{ login_server: string | null }>;
+  /** The workspace's VPN login server and this machine's UUID; absent: no VPN. */
+  vpnSession?(conductorId: string): Promise<VpnSession>;
+  /** Asks for this conductor's machine to be admitted to the VPN; absent: not offered. */
+  vpnJoin?(conductorId: string, loginId: string): Promise<void>;
   /** The host the server assigns to a ticket's service on this conductor. */
   previewHost?(
     conductorId: string,

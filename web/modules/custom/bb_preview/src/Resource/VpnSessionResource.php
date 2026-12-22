@@ -18,9 +18,10 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Route;
 
 /**
- * A runner's VPN login server: its workspace's, or NULL.
+ * A runner's VPN login server (its workspace's, or NULL) and machine UUID.
  *
- * Only the address: the runner joins with its operator's own secret.
+ * The UUID is what the machine's own network tag carries. No secret: bakers
+ * holds no key to that network.
  */
 final class VpnSessionResource extends ResourceBase implements ContainerInjectionInterface {
 
@@ -29,7 +30,7 @@ final class VpnSessionResource extends ResourceBase implements ContainerInjectio
 
   private const TYPE = 'bb_vpn_session';
 
-  private const FIELDS = ['login_server'];
+  private const FIELDS = ['login_server', 'machine_uuid'];
 
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -66,7 +67,10 @@ final class VpnSessionResource extends ResourceBase implements ContainerInjectio
     $id = $this->workspaceResolver->resolve($conductor)?->id();
     $workspace = $id === NULL ? NULL : $this->entityTypeManager->getStorage('bb_workspace')->load($id);
     $login = $workspace instanceof BbWorkspaceInterface ? $workspace->get('vpn_login_server')->value : NULL;
-    $values = ['login_server' => is_string($login) && $login !== '' ? $login : NULL];
+    $values = [
+      'login_server' => is_string($login) && $login !== '' ? $login : NULL,
+      'machine_uuid' => $conductor->getMachine()?->uuid(),
+    ];
     return $this->plainResponse($request, self::plainResourceType(self::TYPE, self::FIELDS), (string) $conductor->uuid(), $values);
   }
 

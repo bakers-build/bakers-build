@@ -56,6 +56,7 @@ describe('resolveCommands (registry + $BAKERS_COMMANDS override, AC-2)', () => {
       'daemon',
       'ports',
       'track',
+      'vpn-sync',
     ]);
   });
   it('honours a $BAKERS_COMMANDS JSON override', () => {
@@ -255,6 +256,7 @@ it('DEFAULT_COMMANDS names the split command packages', () => {
     '@bakers-build/addon-daemon',
     '@bakers-build/addon-ports',
     '@bakers-build/addon-track',
+    '@bakers-build/addon-tailnet-sync',
   ]);
   // sanity: a file URL is a valid base
   expect(pathToFileURL(join(process.cwd(), 'x')).href).toMatch(/^file:/);

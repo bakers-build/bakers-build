@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 # The private network end to end, on this worktree's running recipe-test site and its Headscale:
 # north-lead reaches north-bot-runner over SSH, south-lead does not, and access ends within 60 s.
-#   bash tests/e2e/vpn/run.sh
+# Then the same with a workspace's own Headscale, which only `bakers vpn-sync` connects to bakers.
+#   bash tests/e2e/vpn/run.sh [site|own]    one half only
 # Needs a built bakers-cli (`pnpm -r run build`) and tailscale and tailscaled on this host, whose
 # binaries the test nodes run in containers; the host's own Tailscale is never touched.
-# Restores the site and the network when it ends. Takes about two minutes: the sync's real 30 s cadence.
+# Restores the site and the network when it ends. Takes about four minutes: the syncs' real cadence.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
+half=${1:-all}
 bash .bakers/scripts/ddev-own-project.sh
 site=$(ddev exec printenv DDEV_SITENAME)
 web=ddev-$site-web
-hs() { docker exec "ddev-$site-headscale" headscale "$@"; }
+headscale=ddev-$site-headscale
+hs() { docker exec "$headscale" headscale "$@"; }
 domain=vpn.$site.ddev.site
 image=$(docker inspect -f '{{.Config.Image}}' "$web")
 state=tests/artifacts/bakers/vpn
@@ -23,10 +26,11 @@ prefix=vpn-e2e-$site
 rm -rf "$state"; mkdir -p "$state"
 work=$(mktemp -d)
 
-world() { docker exec -u "$(id -u)" -w /var/www/html "$web" vendor/bin/drush php:script tests/e2e/vpn/world.php -- "$1" "$visibility"; }
+world() { docker exec -u "$(id -u)" -w /var/www/html "$web" vendor/bin/drush php:script tests/e2e/vpn/world.php -- "$1" "$visibility" "${@:2}"; }
 cleanup() {
   local rc=$?
   set +e
+  headscale=ddev-$site-headscale
   [ "$rc" = 0 ] || tail -n 20 "$work"/*.log >&2
   docker ps -aq --filter "name=^$prefix-" | xargs -r docker rm -f >/dev/null
   world restore
@@ -73,6 +77,7 @@ port80() { on "$1" bash -c "timeout 5 tailscale nc bb-$machine 80 < <(printf 'GE
 synced() { docker logs "$prefix-sync" 2>&1; }
 logged() { synced | grep -q "$1"; }
 
+site_network() {
 # --- AC2: the runner joins by itself, through the runner's own join code.
 world setup
 secret=$(hs api oauth-clients create auth_keys --tags tag:bb-machine -d vpn-e2e 2>"$work/client.log")
@@ -93,8 +98,9 @@ pass "AC2 the runner joined as bb-$machine with tag:bb-machine"
 # --- AC1: people sign in with bakers; AC2: a person cannot take the machine tag.
 login north north-lead & north=$!
 login south south-lead & south=$!
-login claimer north-lead --advertise-tags=tag:bb-machine & claimer=$!
-wait $north || fail "north login"; wait $south || fail "south login"; wait $claimer || true
+wait $north || fail "north login"; wait $south || fail "south login"
+# After north: a sign-in voids the same account's other one-time login links.
+login claimer north-lead --advertise-tags=tag:bb-machine || true
 wait_for 20 on north tailscale status --peers=false || fail "AC1 north is not connected"
 wait_for 20 on south tailscale status --peers=false || fail "AC1 south is not connected"
 for persona in north south; do
@@ -150,3 +156,129 @@ for event in grant_added grant_removed; do
 done
 logged south-lead@ && fail "AC7 a grant for south-lead"
 pass "AC7 the change log names account, machine and time"
+world restore
+}
+
+# A Headscale of the workspace's own: bakers gives it a sign-in client and knows nothing else of it.
+own_network() {
+domain=own-vpn.$site.ddev.site
+headscale=$prefix-own-headscale
+own=$(world own "https://$domain")
+of() { jq -r ".$1" <<<"$own"; }
+docker exec -w "/var/www/html/$state" "$web" mkcert -cert-file own.pem -key-file own-key.pem "$domain" 2>/dev/null
+docker exec "$web" chmod 644 "/var/www/html/$state/own-key.pem"
+docker cp "ddev-$site-headscale:/etc/headscale/config.yaml" - | tar -xO | sed \
+  -e "s|^server_url:.*|server_url: https://$domain|" -e 's|^listen_addr:.*|listen_addr: 0.0.0.0:443|' \
+  -e "s|client_id: .*|client_id: $(of login_id)|" \
+  -e '$a tls: {cert_path: /state/own.pem, key_path: /state/own-key.pem}' >"$state/own.yaml"
+docker run -d --name "$headscale" --network ddev_default --network-alias "$domain" --user root --tmpfs /var/lib/headscale \
+  -v ddev-global-cache:/mnt/ddev-global-cache:ro -v "$PWD/$state:/state:ro" -v "$PWD/$state/own.yaml:/etc/headscale/config.yaml:ro" \
+  -e SSL_CERT_FILE=$ca -e HEADSCALE_OIDC_CLIENT_SECRET="$(of login_secret)" \
+  "$(docker inspect -f '{{.Config.Image}}' "ddev-$site-headscale")" serve >/dev/null
+wait_for 20 hs users list || { docker logs --tail 5 "$headscale" >&2; fail "the workspace's Headscale does not start"; }
+own_key=$(hs api keys create --expiry 1h 2>/dev/null | tail -n 1)
+cat >"$state/connection.config.js" <<JS
+// @bakers-schema-version 1
+export default {
+  schema_version: 1,
+  site: { base_url: 'https://$site.ddev.site', jsonapi_prefix: '/jsonapi' },
+  plugins: [
+    { plugin: '@bakers-build/addon-essentials' },
+    { plugin: '@dropsh/plugin-oauth2', export: 'oauth2Plugin', with: {
+      id: 'bakers', default: true, type: 'oauth2_client_credentials', scope: 'bb:session',
+      client_id: '$(of key_id)', client_secret: '$(of key_secret)', token_url: 'https://$site.ddev.site/oauth/token',
+    } },
+  ],
+};
+JS
+chmod 600 "$state/connection.config.js"
+connection=/var/www/html/$state/connection.config.js
+sign_in="node bakers-cli/bin/bakers auth login --config '$connection' --provider bakers"
+node_ box & node_ lead & node_ mate & node_ stranger & wait
+on box useradd --create-home bakers
+
+# --- Members of any rank sign in; an account of another workspace does not.
+login lead north-lead & lead=$!
+login mate north-contributor & mate=$!
+login stranger south-lead & stranger=$!
+wait $lead || fail "own: north-lead login"; wait $mate || fail "own: north-contributor login"; wait $stranger || true
+wait_for 20 on lead tailscale status --peers=false || fail "own: north-lead is not connected"
+wait_for 20 on mate tailscale status --peers=false || fail "own: north-contributor is not connected"
+nodes | jq -e '[.[].name] | sort == ["lead", "mate"]' >/dev/null || fail "own: not exactly the two members' devices"
+pass "own: members sign in, an account of another workspace gets no device"
+
+# --- The machine asks through its runner; the sync admits it. No key on either side.
+join() {
+  docker exec -i "$prefix-box" node --input-type=module - >"$work/own-join.log" 2>&1 <<JS
+import { createBbConnectionClient, loadBbConfig } from '/var/www/html/bakers-cli/core/dist/src/index.js';
+import { DrupalBbRemote } from '/var/www/html/bakers-cli/addons/remote-drupal/dist/src/index.js';
+import { checkVpn, joinVpn } from '/var/www/html/bakers-cli/addons/tailscale/dist/src/vpn.js';
+const connection = await loadBbConfig({ resolveBases: ['/var/www/html/bakers-cli/host/'] }, { explicit: '$connection' });
+const remote = new DrupalBbRemote(await createBbConnectionClient(connection));
+const log = (_, text) => console.log(text);
+const context = {
+  vpn: { session: () => remote.vpnSession('vpn-e2e'), join: (id) => remote.vpnJoin('vpn-e2e', id) },
+  machineId: '$machine', logger: { info: log, warn: log },
+};
+await joinVpn(context, 'bakers');
+// The runner waits in the background; this process ends once it has joined or given up.
+process.once('beforeExit', async () => log({}, (await checkVpn(context, 'bakers')).text));
+JS
+  grep -q "joined https://$domain as bb-$machine" "$work/own-join.log" && grep -q "vpn: ok — joined as bb-$machine" "$work/own-join.log"
+}
+container sync -e VPN_API_URL="https://$domain" -e VPN_API_KEY="$own_key" \
+  -- bash -c "$sign_in && exec node bakers-cli/bin/bakers vpn-sync '$(of workspace)' --config '$connection'"
+on box bash -c "$sign_in" >"$work/own-auth.log" 2>&1 || fail "own: the runner cannot sign in to bakers"
+join || fail "own: the machine did not join"
+machine_node() { nodes | jq -c --arg host "bb-$machine" '[.[] | select((.owner.tags // []) | index("tag:bb-machine"))] | if length == 1 and .[0].name == $host then .[0] else empty end'; }
+machine_node | jq -e --arg tag "tag:bb-m-$(of machine_uuid)" '.owner.tags | index($tag)' >/dev/null || fail "own: no single node with the machine's tags"
+pass "own: the machine joined as bb-$machine with its tags, without a client secret; runner check: vpn: ok"
+
+# --- Only who sees the machine, only port 22.
+on box bash -c "node -e 'require(\"http\").createServer((q, r) => r.end(\"reached\")).listen(80)' >/dev/null 2>&1 &"
+wait_for 45 ssh_ lead bakers || fail "own: north-lead cannot ssh"
+on box curl -s localhost | grep -q reached || fail "own: port 80 has no listener"
+if ssh_ lead root || port80 lead; then fail "own: north-lead reaches more than ssh as bakers"; fi
+if ssh_ mate bakers || port80 mate; then fail "own: a member who does not see the machine reaches it"; fi
+pass "own: north-lead gets ssh as bakers only, a member who does not see the machine gets nothing"
+
+# --- A runner that takes another name gets its own back, and access follows the machine's tag.
+on box tailscale set --hostname bb-other-machine
+renamed() { nodes | jq -e 'any(.[]; .name == "bb-other-machine")'; }
+wait_for 10 renamed || fail "own: the machine did not take the other name"
+restored() { [ -n "$(machine_node)" ]; }
+wait_for 45 restored || fail "own: the machine keeps another name"
+hs policy get | grep -q other-machine && fail "own: the policy names the other machine"
+wait_for 45 ssh_ lead bakers || fail "own: no ssh after the name was corrected"
+pass "own: a renamed machine gets its own name back and no rule under the other"
+
+# --- Joining again replaces the machine's node.
+before=$(machine_node | jq -r .id)
+on box tailscale logout
+join || fail "own: the machine did not join again"
+wait_for 45 ssh_ lead bakers || fail "own: no ssh after joining again"
+[ -n "$(machine_node)" ] || fail "own: joining again left two nodes or a wrong name"
+pass "own: joining again leaves one node (was $before, is $(machine_node | jq -r .id))"
+
+# --- Losing sight ends access within 60 s, a block removes the device.
+start=$SECONDS
+world leave
+gone() { ! ssh_ lead bakers; }
+wait_for 60 gone || fail "own: north-lead still gets in after 60 s"
+took=$((SECONDS - start)); [ $took -lt 60 ] || fail "own: revocation took $took s"
+pass "own: leaving the team ended access after $took s"
+world block
+no_lead() { nodes | jq -e 'all(.[]; .name != "lead")'; }
+wait_for 60 no_lead || fail "own: the blocked account keeps its device"
+nodes | jq -e 'length == 2' >/dev/null || fail "own: more than the blocked account's device is gone"
+pass "own: the blocked account's device is deleted, the others stay"
+
+# --- Nothing secret in the logs.
+synced >"$work/own-sync.log"
+if grep -hE 'hskey-(authreq|api|client)' "$work/own-sync.log" "$work/own-join.log"; then fail "own: a key or login ID is logged"; fi
+pass "own: no login ID or key in the logs of the sync and the runner"
+}
+
+[ "$half" = own ] || site_network
+docker ps -aq --filter "name=^$prefix-" | xargs -r docker rm -f >/dev/null
+[ "$half" = site ] || own_network

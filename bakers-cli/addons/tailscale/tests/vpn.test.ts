@@ -196,6 +196,235 @@ describe('VPN join', () => {
   });
 });
 
+describe('VPN join without a client secret', () => {
+  const LOGIN_ID = 'hskey-authreq-9cfd90ecde1b1965d2174e7e';
+  const waiting = JSON.stringify({
+    BackendState: 'NeedsLogin',
+    AuthURL: `${LOGIN}/register/${LOGIN_ID}`,
+  });
+  const asking = (join: (id: string) => Promise<void>): RunnerContext => ({
+    ...context(LOGIN),
+    vpn: { session: async () => ({ login_server: LOGIN }), join },
+  });
+  beforeEach(() => {
+    vi.stubEnv('BAKERS_VPN_CLIENT_SECRET', undefined);
+    vi.useFakeTimers();
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  it('sends its waiting login to bakers and is joined once it carries the tag', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const join = vi.fn(async () => {
+      answers['status --json'] = status('Running', 'bb-box-1');
+      setTimeout(() => {
+        answers['status --json'] = status('Running', 'bb-box-1', [
+          'tag:bb-machine',
+        ]);
+      }, 10_000);
+    });
+    const started = hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(3_000);
+    answers['status --json'] = waiting;
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(logs).toEqual([]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await started;
+
+    expect(join.mock.calls).toEqual([[LOGIN_ID]]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(execFile).toHaveBeenCalledWith(
+      'tailscale',
+      [
+        'up',
+        '--reset',
+        '--login-server',
+        LOGIN,
+        '--ssh',
+        '--hostname',
+        'bb-box-1',
+      ],
+      expect.anything(),
+      expect.any(Function),
+    );
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain(`joined ${LOGIN} as bb-box-1`);
+  });
+
+  it('repeats the request, gives up after 3 minutes, and never logs the login ID', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const join = vi.fn(async (id: string) => {
+      throw new Error(`refused ${id}`);
+    });
+    const started = hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(1_000);
+    answers['status --json'] = waiting;
+    await vi.advanceTimersByTimeAsync(185_000);
+    await started;
+    expect(join.mock.calls.length).toBeGreaterThan(2);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('refused [redacted]');
+    expect(logs[0]).toContain('bakers vpn-sync');
+    expect(logs.join()).not.toContain(LOGIN_ID);
+  });
+
+  it('waits in the background and ends when the runner stops', async () => {
+    tailscale({ ...ready, 'status --json': waiting });
+    const join = vi.fn(async () => {});
+    const started = await hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(join).toHaveBeenCalledTimes(1);
+    const up = vi
+      .mocked(execFile)
+      .mock.calls.find((c) => c[1]?.[0] === 'up')?.[2] as {
+      signal: AbortSignal;
+    };
+    await started?.stop();
+    expect(up.signal.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(185_000);
+    expect(join).toHaveBeenCalledTimes(1);
+    expect(logs).toEqual([]);
+  });
+
+  it('a waiting `tailscale up` ends only after the 3 minutes, so the hint is logged', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const answer = vi.mocked(execFile).getMockImplementation() as any;
+    vi.mocked(execFile).mockImplementation(((
+      file: any,
+      args: any,
+      options: any,
+      callback: any,
+    ) => {
+      if (args[0] !== 'up') return answer(file, args, options, callback);
+      setTimeout(
+        () => callback(new Error('killed'), '', 'raw output'),
+        options.timeout,
+      );
+      return {};
+    }) as any);
+    await hook().runner_started?.(asking(async () => {}));
+    answers['status --json'] = waiting;
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('not admitted within 3 minutes');
+    expect(logs[0]).toContain('bakers vpn-sync');
+  });
+
+  it('never logs the login ID of an unexpected server', async () => {
+    tailscale(ready);
+    const answer = vi.mocked(execFile).getMockImplementation() as any;
+    vi.mocked(execFile).mockImplementation(((
+      file: any,
+      args: any,
+      options: any,
+      callback: any,
+    ) => {
+      if (args[0] !== 'up') return answer(file, args, options, callback);
+      callback(
+        new Error('failed'),
+        '',
+        `To authenticate, visit:\n\n\thttps://other.test/register/${LOGIN_ID}\n\nno route`,
+      );
+      return {};
+    }) as any);
+    await hook().runner_started?.(asking(async () => {}));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('no route');
+    expect(logs[0]).toContain('https://other.test/register/[redacted]');
+    expect(logs[0]).not.toContain(LOGIN_ID);
+  });
+
+  it('a machine signed in there under its name but not admitted is not ok', async () => {
+    tailscale({
+      ...ready,
+      'debug prefs': prefs(LOGIN, 'runner', false),
+      'status --json': status('Running', 'bb-box-1'),
+    });
+    const [row] = (await hook().runner_check?.(asking(async () => {}))) ?? [];
+    expect(row?.ok).toBe(false);
+    expect(row?.text).toContain('tag:bb-machine');
+    expect(row?.text).toContain('tailscale logout');
+  });
+
+  describe('on a server that names the machine by UUID', () => {
+    const TAGS = ['tag:bb-machine', 'tag:bb-m-uuid-new'];
+    const named = (join = async () => {}): RunnerContext => ({
+      ...context(LOGIN),
+      vpn: {
+        session: async () => ({
+          login_server: LOGIN,
+          machine_uuid: 'uuid-new',
+        }),
+        join,
+      },
+    });
+    const node = (tags: string[]) => ({
+      ...ready,
+      'debug prefs': prefs(LOGIN, 'runner', false),
+      'status --json': status('Running', 'bb-box-1', tags),
+    });
+
+    it('a node admitted for a removed machine of this name is not ok', async () => {
+      tailscale(node(['tag:bb-machine', 'tag:bb-m-uuid-old']));
+      const [row] = (await hook().runner_check?.(named())) ?? [];
+      expect(row?.ok).toBe(false);
+      expect(row?.text).toContain('tailscale logout');
+      await hook().runner_started?.(named());
+      expect(logs.join()).toContain('tailscale logout');
+    });
+
+    it.each([
+      ['admitted as this machine', TAGS],
+      ['joined with the client secret', ['tag:bb-machine']],
+    ])('a node %s is ok', async (_name, tags) => {
+      tailscale(node(tags));
+      expect(await hook().runner_check?.(named())).toEqual([
+        { text: 'vpn: ok — joined as bb-box-1', ok: true },
+      ]);
+    });
+
+    it('is not joined while its node still carries the old tag', async () => {
+      const answers: Record<string, string | Error> = { ...ready };
+      tailscale(answers);
+      const started = hook().runner_started?.(named());
+      await vi.advanceTimersByTimeAsync(1_000);
+      answers['status --json'] = status('Running', 'bb-box-1', [
+        'tag:bb-machine',
+        'tag:bb-m-uuid-old',
+      ]);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(logs).toEqual([]);
+      answers['status --json'] = status('Running', 'bb-box-1', TAGS);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await started;
+      expect(logs.join()).toContain(`joined ${LOGIN} as bb-box-1`);
+    });
+  });
+
+  it('never sends a login of another server', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const join = vi.fn(async () => {});
+    const started = hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(1_000);
+    answers['status --json'] = waiting.replace(LOGIN, 'https://other.test');
+    await vi.advanceTimersByTimeAsync(185_000);
+    await started;
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it('runner check explains who admits the machine, and names the secret as the other way', async () => {
+    tailscale(ready);
+    const rows = await hook().runner_check?.(asking(async () => {}));
+    expect(rows?.[0]?.ok).toBe(true);
+    expect(rows?.[0]?.text).toContain('bakers vpn-sync');
+    expect(rows?.[0]?.text).toContain('BAKERS_VPN_CLIENT_SECRET');
+  });
+});
+
 describe('VPN prerequisites', () => {
   it.each([
     ['the tailscale client', { version: undefined }, 'tailscale.com/download'],
