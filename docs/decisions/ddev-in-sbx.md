@@ -2,7 +2,8 @@
 
 - **Status:** Accepted (cw, 2026-12-07) after a spike. A ticket's agent, worktree and DDEV move into
   one `sbx` microVM per ticket. It supersedes both earlier decisions this record reopened
-  ([Reopened decisions](#reopened-decisions)). Building it is follow-up work.
+  ([Reopened decisions](#reopened-decisions)). Building it is follow-up work. Which product runs the VM is
+  compared in [microsandbox or sbx for ticket VMs](microsandbox-vs-sbx.md).
 - **Scope:** whether a ticket's whole environment (agent, worktree and DDEV) moves into one `sbx`
   microVM per ticket, so that no code of a run executes on the host. No product code changed.
 - **Checked revision:** `8041da2cde2c978e5f2f8e5bcfbd24a83b20295c`. Every `path:line` below resolves

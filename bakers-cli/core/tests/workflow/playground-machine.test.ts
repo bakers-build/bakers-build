@@ -98,12 +98,17 @@ it('gives the playground its own machine and home, nothing taken from the host m
   }
 });
 
-/** Runs `conductor-e2e.sh teardown` in a scratch checkout with a stub `sbx` that lists `names`. */
+/** Runs `conductor-e2e.sh teardown` in a scratch checkout with a stub sandbox CLI that lists `names`. */
 function teardownWith(
   names: (prefix: string) => string[],
-  options: { sbx?: boolean; playground?: boolean; rmFails?: boolean } = {},
+  options: {
+    cli?: 'sbx' | 'msb' | undefined;
+    playground?: boolean;
+    rmFails?: boolean;
+  } = {},
 ) {
-  const { sbx = true, playground = true, rmFails = false } = options;
+  const { playground = true, rmFails = false } = options;
+  const cli = 'cli' in options ? options.cli : 'sbx';
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'playground-sbx-')));
   try {
     const scripts = join(root, '.bakers/scripts');
@@ -129,14 +134,16 @@ function teardownWith(
       join(scripts, 'teardown-test-project.sh'),
       `echo teardown >> '${log}'\n`,
     );
-    // As runtime-sbx names them (its sandboxPrefix).
+    // As addon-runtime-vm names them (its sandboxPrefix).
     const cache = join(
       root,
-      'workspaces/.bakers-playground-home/cache/bakers/runtime-sbx',
+      'workspaces/.bakers-playground-home/cache/bakers',
+      cli === 'msb' ? 'runtime-microsandbox' : 'runtime-sbx',
     );
+    if (cli === 'msb') mkdirSync(cache, { recursive: true });
     const prefix = `bb-${createHash('sha256').update(cache).digest('hex').slice(0, 8)}-`;
     const list = JSON.stringify(names(prefix).map((name) => ({ name })));
-    // Only what the script needs: a host's own sbx must stay out of reach.
+    // Only what the script needs: a host's own sandbox CLI must stay out of reach.
     for (const tool of [
       'bash',
       'dirname',
@@ -152,9 +159,9 @@ function teardownWith(
         }).trim(),
         join(bin, tool),
       );
-    if (sbx)
+    if (cli)
       writeFileSync(
-        join(bin, 'sbx'),
+        join(bin, cli),
         `#!/bin/bash\nif [ "$1" = ls ]; then echo '${list}'; else echo "$*" >> '${log}'; ${rmFails ? 'exit 1' : ''}\nfi\n`,
         { mode: 0o755 },
       );
@@ -181,6 +188,16 @@ const mixed = (prefix: string) => [
   `${prefix}warm-shop-0123abcd`,
 ];
 
+it('teardown removes the msb VMs of the playground as well', () => {
+  const run = teardownWith(mixed, { cli: 'msb' });
+  expect(run.status, run.stderr).toBe(0);
+  expect(run.log).toEqual([
+    'teardown',
+    `rm -f ${run.prefix}gle2e-1`,
+    `rm -f ${run.prefix}warm-shop-0123abcd`,
+  ]);
+});
+
 it.each([
   true,
   false,
@@ -195,7 +212,7 @@ it.each([
 });
 
 it('teardown succeeds without sbx, and only warns when a sandbox cannot be removed', () => {
-  const without = teardownWith(mixed, { sbx: false });
+  const without = teardownWith(mixed, { cli: undefined });
   expect(without.status, without.stderr).toBe(0);
   expect(without.log).toEqual(['teardown']);
 

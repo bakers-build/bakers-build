@@ -5,7 +5,7 @@
 #   conductor-e2e.sh            reset the playground, set it up, lower the version gate, start
 #   conductor-e2e.sh start      start the playground conductor again, keeping the playground
 #   conductor-e2e.sh stop       stop it (`bakers conductor stop`)
-#   conductor-e2e.sh teardown   release conductor, playground and its sbx sandboxes (after_done)
+#   conductor-e2e.sh teardown   release conductor, playground and its sandboxes (after_done)
 #
 # The playground lives in the worktree (workspaces/bakers-playground), so the run reads its log and
 # edits its config directly. Every ticket the conductor claims starts a paid agent run.
@@ -24,7 +24,7 @@ export BAKERS_HOME="$playground_home"
 playground() {
   local drop=()
   while IFS= read -r name; do [ "$name" = BAKERS_HOME ] || drop+=(-u "$name"); done < <(compgen -e | grep '^BAKERS_' || true)
-  # runtime-sbx keeps sandbox prefix, state and its secret record under XDG_CACHE_HOME, not BAKERS_HOME.
+  # The VM runtimes keep sandbox prefix, state and secret records under XDG_CACHE_HOME, not BAKERS_HOME.
   env "${drop[@]}" XDG_CACHE_HOME="$playground_home/cache" "$@"
 }
 mkdir -p "$playground_home"
@@ -46,21 +46,23 @@ JS
   )
 fi
 
-# The sandboxes runtime-sbx made for the playground: their prefix hashes the playground's own cache
-# directory (sandboxPrefix in bakers-cli/addons/runtime-sbx/src/backend.ts), so no other runner has it.
+# The sandboxes a VM runtime made for the playground: their prefix hashes the playground's own cache
+# directory (sandboxPrefix in bakers-cli/addons/runtime-vm/src/sandboxes.ts), so no other runner has it.
+# remove_sandboxes <cli> <addon> <argument for a JSON listing…>
 remove_sandboxes() {
-  local names name
-  command -v sbx >/dev/null || return 0
-  names="$(sbx ls --json | node -e '
+  local names name cli="$1" cache="$playground_home/cache/bakers/$2"
+  shift 2
+  command -v "$cli" >/dev/null || return 0
+  names="$("$cli" ls "$@" | node -e '
     const prefix = "bb-" + require("node:crypto").createHash("sha256").update(process.argv[1]).digest("hex").slice(0, 8) + "-";
     const list = JSON.parse(require("node:fs").readFileSync(0, "utf8") || "[]") ?? [];
     for (const { name } of list) if (name.startsWith(prefix)) console.log(name);
-  ' "$playground_home/cache/bakers/runtime-sbx")" ||
-    { echo 'conductor-e2e: could not list the sbx sandboxes; the playground'"'"'s may remain' >&2; return 0; }
+  ' "$cache")" ||
+    { echo "conductor-e2e: could not list the $cli sandboxes; the playground's may remain" >&2; return 0; }
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    sbx rm -f "$name" </dev/null ||
-      echo "conductor-e2e: could not remove a playground sandbox; run: sbx rm -f $name" >&2
+    "$cli" rm -f "$name" </dev/null ||
+      echo "conductor-e2e: could not remove a playground sandbox; run: $cli rm -f $name" >&2
   done <<<"$names"
 }
 
@@ -70,7 +72,10 @@ teardown() {
     playground bash "$root/.bakers/scripts/teardown-test-project.sh" || status=$?
   fi
   # Last: the runner has stopped, so it makes no new one.
-  remove_sandboxes
+  remove_sandboxes sbx runtime-sbx --json
+  # Its VMs are in MSB_HOME; a playground that never used it has none.
+  [ ! -d "$playground_home/cache/bakers/runtime-microsandbox" ] ||
+    remove_sandboxes msb runtime-microsandbox --format json
   return "$status"
 }
 
@@ -88,7 +93,7 @@ Playground conductor: $id
   log      $workspace/.bakers/log.txt
   config   $workspace/.bakers/project.config.js, $workspace/.bakers/connection.config.js
   ticket   ddev(['drush', 'php:script', 'scripts/e2e/playground-ticket.php', '--', '$id', '<title>', '<state>'])
-           (the ddev tool needs an sbx run; on a host runtime a person runs the same argv with ddev in this worktree)
+           (the ddev tool needs an sbx or microsandbox run; on a host runtime a person runs the same argv with ddev in this worktree)
   stop     provision_up('conductor-e2e-stop'); start again: provision_up('conductor-e2e-start')
 EOF
 }

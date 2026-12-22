@@ -67,10 +67,10 @@ permissions; an unavailable sandbox can still cause a run to fail and consume re
 
 ## Host-executed paths
 
-When a project enables a host runtime ([Docker](/addons/runtime-docker),
-[Bubblewrap](/addons/runtime-bwrap), microsandbox), one principle holds: on the host, only code
-from locked paths runs; everything else runs in a container. An [sbx](/addons/runtime-sbx) or
-`system`-only project has no entry-point rule
+When a project enables a host runtime ([Docker](/addons/runtime-docker) or
+[Bubblewrap](/addons/runtime-bwrap)), one principle holds: on the host, only code
+from locked paths runs; everything else runs in a container. An [sbx](/addons/runtime-sbx),
+[microsandbox](/addons/runtime-microsandbox) or `system`-only project has no entry-point rule
 ([rules, examples and risks](/provision/add-lifecycle-hooks#when-the-protection-applies)).
 
 Locked paths are set per runtime alias, in `.bakers/project.config.js` alone:

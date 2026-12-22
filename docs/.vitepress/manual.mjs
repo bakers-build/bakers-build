@@ -138,6 +138,8 @@ export const SIDEBAR = {
       ["Docker runtime", "/addons/runtime-docker"],
       ["Bubblewrap runtime", "/addons/runtime-bwrap"],
       ["microsandbox runtime", "/addons/runtime-microsandbox"],
+      ["microsandbox network", "/addons/runtime-microsandbox/network"],
+      ["microsandbox warm start", "/addons/runtime-microsandbox/warm"],
       ["sbx runtime", "/addons/runtime-sbx"],
       ["sbx secrets", "/addons/runtime-sbx/secrets"],
       ["sbx kits", "/addons/runtime-sbx/kits"],

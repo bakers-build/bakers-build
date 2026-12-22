@@ -55,6 +55,19 @@ it('refuses an msb other than the pinned version', () => {
   );
 });
 
+it.each([
+  '0.8.4',
+  '0.8.70',
+  '10.8.7',
+])('accepts msb 0.8.7 and refuses %s by name', (found) => {
+  expect(() =>
+    preflight(setup({ msbVersion: () => 'msb 0.8.7' })),
+  ).not.toThrow();
+  expect(() => preflight(setup({ msbVersion: () => `msb ${found}` }))).toThrow(
+    `msb is pinned 0.8.7; found msb ${found}`,
+  );
+});
+
 it('refuses when msb is not installed', () => {
   expect(() =>
     preflight(
@@ -77,5 +90,11 @@ it('refuses macOS and every other non-Linux platform', () => {
   );
   expect(() => preflight(setup({ platform: 'win32' }))).toThrow(
     /Linux with KVM/,
+  );
+});
+
+it('refuses Linux on arm64, whose VM image does not exist', () => {
+  expect(() => preflight(setup({ arch: 'arm64' }))).toThrow(
+    /requires .*x64.*linux-arm64/,
   );
 });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runtimeMicrosandbox } from '../src/index.js';
-import { runtimes, scopes } from '../src/preset.js';
+import { hooks, runtimes, scopes } from '../src/preset.js';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -14,7 +14,9 @@ it('contributes an isolating runtime only at machine scope', () => {
     id: 'microsandbox',
     isolates: true,
     boundary: 'microvm',
-    environment: 'host',
+    environment: 'run',
+    // Its env file would hand undeclared values to the VM in plain text.
+    runtimeEnvFile: false,
   });
   expect(runtimes!([], { shared: true })[0]?.shared).toBe(true);
   expect(runtimes!([], {})[0]?.shared).toBeUndefined();
@@ -22,19 +24,34 @@ it('contributes an isolating runtime only at machine scope', () => {
   expect(runtimes!([], {})[0]?.prompt).toBeUndefined();
 });
 
-it('declares readPaths, shared, prompt and msbHome as its only options', () => {
+it('answers the port hooks', () => {
+  expect(hooks!([], {}).map(({ id }) => id)).toEqual(['runtime-microsandbox']);
+});
+
+it('declares its options, the slot keys by reference', () => {
   const schema = JSON.parse(
     readFileSync(new URL('../options.schema.json', import.meta.url), 'utf8'),
   );
   expect(Object.keys(schema.properties).sort()).toEqual([
+    'allowHosts',
+    'cpus',
+    'image',
+    'maxSandboxes',
+    'memory',
     'msbHome',
+    'network',
     'prompt',
     'readPaths',
+    'rootDisk',
+    'secrets',
     'shared',
+    'trimPageCache',
+    'warm',
   ]);
-  expect(schema.properties.shared.$ref).toBe(
-    'https://bakers.build/schema/runtime-options.schema.json#/properties/shared',
-  );
+  for (const key of ['image', 'network', 'prompt', 'shared'])
+    expect(schema.properties[key].$ref).toBe(
+      `https://bakers.build/schema/runtime-options.schema.json#/properties/${key}`,
+    );
 });
 
 it('runs the preflight before any run starts', async () => {
