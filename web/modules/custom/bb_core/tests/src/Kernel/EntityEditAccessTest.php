@@ -334,7 +334,7 @@ final class EntityEditAccessTest extends KernelTestBase {
       [
         $home['workspace'],
         $lead,
-        ['name', 'description', 'image', 'billing_profile'],
+        ['name', 'description', 'image', 'billing_profile', 'vpn_login_server'],
         ['slug', 'owner_user_id', 'created', 'changed'],
       ],
       [

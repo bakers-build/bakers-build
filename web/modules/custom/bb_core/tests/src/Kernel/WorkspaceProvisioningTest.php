@@ -13,6 +13,7 @@ use Drupal\bb_core\Entity\BbInvite;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Form\BbWorkspaceCreateForm;
 use Drupal\bb_core\Plugin\Validation\Constraint\BbWorkspaceSlugConstraint;
+use Drupal\bb_core\RunLog\RunLogPolicy;
 use Drupal\bb_core\Workspace\InviteMatcher;
 use Drupal\bb_core\Workspace\WorkspaceProvisioner;
 use Drupal\bb_core\Workspace\WorkspaceSlugDeriver;
@@ -403,13 +404,15 @@ final class WorkspaceProvisioningTest extends KernelTestBase {
   }
 
   /**
-   * The create form provisions the description and image it was given.
+   * The create form provisions every settings field it was given.
    *
    * The form renders the shared settings display, so whatever that display
    * offers must reach the provisioned workspace rather than the discarded
    * draft entity.
    */
-  public function testCreateFormKeepsDescriptionAndImage(): void {
+  public function testCreateFormKeepsWhatItsDisplayOffers(): void {
+    // Without the flag the run-log checkbox is not offered.
+    $this->setSetting('feature_flags', [RunLogPolicy::FLAG => TRUE]);
     $this->prepareCreateForm();
     $entity_type_manager = $this->container->get('entity_type.manager');
 
@@ -427,6 +430,8 @@ final class WorkspaceProvisioningTest extends KernelTestBase {
       'team_name' => 'Core Team',
       'description' => [['value' => 'A workspace, described on creation.']],
       'image' => [['fids' => (string) $upload->id()]],
+      RunLogPolicy::WORKSPACE_FIELD => ['value' => TRUE],
+      'vpn_login_server' => [['value' => 'https://vpn.example.org']],
       'op' => 'Create workspace',
     ]);
     $this->container->get('form_builder')->submitForm(BbWorkspaceCreateForm::class, $form_state);
@@ -441,6 +446,13 @@ final class WorkspaceProvisioningTest extends KernelTestBase {
     $saved = File::load($upload->id());
     self::assertNotNull($saved);
     self::assertTrue($saved->isPermanent(), 'The attached upload must become a permanent file.');
+    self::assertSame(
+      ['vpn_login_server' => 'https://vpn.example.org', RunLogPolicy::WORKSPACE_FIELD => TRUE],
+      [
+        'vpn_login_server' => $workspace->get('vpn_login_server')->value,
+        RunLogPolicy::WORKSPACE_FIELD => (bool) $workspace->get(RunLogPolicy::WORKSPACE_FIELD)->value,
+      ],
+    );
   }
 
   /**
