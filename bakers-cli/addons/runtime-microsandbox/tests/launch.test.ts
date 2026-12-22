@@ -15,6 +15,7 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +25,8 @@ const launcher = fileURLToPath(new URL('../launch.mjs', import.meta.url));
 let root: string;
 let server: Server;
 let port: number;
+/** The launcher `running` started, a process group of its own with its msb. */
+let group: number | undefined;
 /** What the tool server answers; a test replaces it. */
 let answer: (req: IncomingMessage, res: ServerResponse) => void;
 beforeEach(async () => {
@@ -62,6 +65,13 @@ process.argv[6] ? setTimeout(ask, 700) : ask();
   chmodSync(join(root, 'bin/msb'), 0o755);
 });
 afterEach(() => {
+  // A failed test leaves them running.
+  try {
+    if (group) process.kill(-group, 'SIGKILL');
+  } catch {
+    // Already ended.
+  }
+  group = undefined;
   server.closeAllConnections();
   server.close();
   rmSync(root, { recursive: true, force: true });
@@ -183,13 +193,16 @@ setInterval(() => {}, 1000);
   const child = spawn(process.execPath, [launcher, planPath], {
     env: { BAKERS_CONDUCTOR_TOKEN: TOKEN },
     stdio: 'pipe',
+    detached: true,
   });
+  group = child.pid;
   const ended = new Promise((done) => child.on('exit', done));
   await vi.waitFor(() => JSON.parse(readFileSync(seen, 'utf8')));
   return {
     plan,
     guestEnv: readFileSync(envFile, 'utf8'),
     msb: readFileSync(seen, 'utf8'),
+    socket,
     call: (headers: Record<string, string> = {}, body = '') => {
       const req = request({
         socketPath: socket,
@@ -275,18 +288,69 @@ it('passes a streamed answer on in pieces', async () => {
   await run.stop();
 });
 
-it('ends the tool call when the guest hangs up', async () => {
+it('passes the headers of a silent answer on at once', async () => {
+  answer = (_req, res) => res.writeHead(202).flushHeaders();
+  const run = await running();
+  const res = await run.call().res;
+  expect(res.statusCode).toBe(202);
+  res.on('error', () => {});
+  await run.stop();
+});
+
+it.each([
+  ['before the answer', false],
+  ['during the answer', true],
+])('ends the tool call when the guest hangs up %s', async (_case, begun) => {
+  let arrived = () => {};
+  const asked = new Promise<void>((done) => {
+    arrived = done;
+  });
   const closed = new Promise<void>((done) => {
     answer = (_req, res) => {
       res.on('close', done);
-      res.write('first');
+      if (begun) res.write('first');
+      arrived();
     };
   });
   const run = await running();
   const { req, res } = run.call();
-  (await res).on('error', () => {});
+  const answered = res.then(
+    (r) => r.on('error', () => {}),
+    () => {},
+  );
+  await asked;
+  if (begun) await answered;
   req.destroy();
   await closed;
+  await run.stop();
+});
+
+it('ends with msb while a tool call is still open', async () => {
+  const asked = new Promise<void>((done) => {
+    answer = () => done();
+  });
+  const run = await running();
+  const failed = run.call().res.catch((err: Error) => err);
+  await asked;
+  await run.stop();
+  expect(await failed).toBeInstanceOf(Error);
+});
+
+it('survives a request that announces a trailer without a body', async () => {
+  const run = await running();
+  // By hand: Node's own client refuses to send this.
+  const raw = connect(run.socket);
+  raw.on('error', () => {});
+  raw.write(
+    'GET /mcp HTTP/1.1\r\nHost: guest\r\nTrailer: x-sum\r\nConnection: close\r\n\r\n',
+  );
+  let text = '';
+  raw.on('data', (chunk) => {
+    text += chunk;
+  });
+  await new Promise((done) => raw.on('close', done));
+  expect(text).toContain('200 OK');
+  expect(await textOf(await run.call().res)).toBe('tools-ok');
   await run.stop();
 });
 

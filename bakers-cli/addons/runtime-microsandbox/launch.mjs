@@ -51,13 +51,15 @@ const inode = () => statSync(plan.tools.socket, { throwIfNoEntry: false })?.ino;
 if (plan.tools) {
   const authorization = `Bearer ${process.env.BAKERS_CONDUCTOR_TOKEN}`;
   relay = createServer((req, res) => {
+    // Node throws on a request that announces a trailer without a chunked body.
+    const { trailer: _trailer, ...headers } = req.headers;
     const upstream = request(
       {
         host: '127.0.0.1',
         port: plan.tools.port,
         method: req.method,
         path: req.url,
-        headers: { ...req.headers, authorization },
+        headers: { ...headers, authorization },
         // A connection per request: a kept one may be closed just as the next request starts.
         agent: false,
       },
