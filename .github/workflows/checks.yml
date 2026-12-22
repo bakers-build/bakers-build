@@ -223,8 +223,9 @@ jobs:
           bash tests/config-sync/check-config-sync.sh
           bash tests/config-sync/check-ci-wiring.sh
     container: php:8.4
-  # An advisory in a locked dependency, or an audit that cannot finish, never fails the run:
+  # An advisory in a locked dependency, or an audit step that cannot finish, never fails the run:
   # report_failure files it from a run on next. Abandoned packages are only reported.
+  # A failure before that step (runner, container, checkout) fails the run like any job.
   composer_audit:
     runs-on: ${{ fromJSON(vars.RUNNER_AFTER_MERGE || '"warp-ubuntu-latest-x64-4x"') }}
     needs: changes

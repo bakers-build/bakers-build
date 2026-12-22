@@ -111,10 +111,11 @@ for locked Composer packages) are after-merge jobs. They run:
 - on every PR into `main` whose tree has not passed on `next`. There, the aggregate `required` check fails when one of them
   except `composer_audit` fails or is skipped;
 - not on PRs into `next`. There, `required` passes with them skipped, so their failures show up on
-  the push to `next` and block that deployment.
+  the push to `next` and, except for `composer_audit` findings, block that deployment.
 
-`composer_audit` blocks nothing: when the audit finds an advisory or cannot finish, its job and the
-run stay green, so `release.yml` still starts. `required` ignores its result. On `next` the finding
+An audit finding blocks nothing: when the audit step finds an advisory or cannot finish, its job and the
+run stay green, so `release.yml` still starts. A failure before that step (runner, container, checkout)
+fails the run like any other job. `required` ignores the job's result either way. On `next` the finding
 is filed as a ticket (below); on `main` and in PRs into `main` it is only in the job log. Abandoned
 packages are reported in the log and file nothing.
 
