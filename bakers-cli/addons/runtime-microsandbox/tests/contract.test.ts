@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { type VmHost, vmContract } from '../../runtime-vm/tests/contract.js';
 import { microsandboxRuntime } from '../src/backend.js';
 
@@ -13,7 +14,7 @@ vmContract('microsandbox', () => {
     runtime: (options, deps) =>
       microsandboxRuntime(options, {
         ...deps,
-        msbHome: '/srv/msb',
+        msbHome: join(deps.cachePath, '../msb'),
         version: '1',
         dockerImageDir: '/docker',
         imageDir: '/image',

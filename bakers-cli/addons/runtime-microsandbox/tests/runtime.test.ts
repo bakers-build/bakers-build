@@ -187,7 +187,7 @@ const deps = (over: Partial<MicrosandboxDeps> = {}): MicrosandboxDeps => ({
   } as unknown as MicrosandboxDeps['logger'],
   cachePath: join(root, 'cache'),
   cliRoot: join(root, 'cli'),
-  msbHome: '/srv/msb',
+  msbHome: join(root, 'msb'),
   version: '0.0.1-abc',
   dockerImageDir: '/pkg/runtime-docker/image',
   imageDir: '/pkg/runtime-microsandbox/image',
@@ -306,7 +306,7 @@ it('creates it with an ext4 root disk, default sizes and its mounts owned by the
       `${join(root, 'docs-ro')}:${join(root, 'docs-ro')}:ro,${own}`,
     ].sort(),
   );
-  expect(msb('create')[0]?.env?.MSB_HOME).toBe('/srv/msb');
+  expect(msb('create')[0]?.env?.MSB_HOME).toBe(join(root, 'msb'));
 });
 
 it('passes memory, cpus, rootDisk and image to new VMs', async () => {
@@ -381,7 +381,7 @@ it('starts a stopped VM with its secrets and brings dockerd and the tool relay u
   expect(msb('create')).toHaveLength(1);
   // msb reads a secret's value from the client's env at every start.
   expect(msb('start')[0]?.env).toEqual({
-    MSB_HOME: '/srv/msb',
+    MSB_HOME: join(root, 'msb'),
     CLAUDE_CODE_OAUTH_TOKEN: OAUTH,
     TOKEN: 'real-value',
   });
@@ -562,6 +562,8 @@ it('runs the agent as the run user in the VM, with tools over vsock', async () =
   const vsock = values(msb('create')[0]?.args, '--vsock')[0] as string;
   const [socket, port] = vsock.split(':');
   expect(plan.tools.socket).toBe(socket);
+  // A socket path has room for 108 bytes; the cache may lie deep inside a checkout.
+  expect(socket).toBe(join(root, 'msb/bakers', `${nameOf()}.sock`));
   // The guest's URL never changes, whatever port the runner's tool server has.
   expect(url).toBe(`http://127.0.0.1:${port}/mcp?x=1`);
   // Another runner on this host must not take over this run's tools.
@@ -599,7 +601,9 @@ it.each<[string, MicrosandboxOptions, Partial<RuntimeLaunch>]>([
     (e) => e,
   );
   expect(isDispatchBlocked(err)).toBe(true);
-  expect(err.message).toContain(`MSB_HOME=/srv/msb msb rm -f ${nameOf()}`);
+  expect(err.message).toContain(
+    `MSB_HOME=${join(root, 'msb')} msb rm -f ${nameOf()}`,
+  );
   expect(vms.has(nameOf())).toBe(true);
 });
 

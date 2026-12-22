@@ -50,24 +50,25 @@ const dirHash = (dir: string) =>
   );
 
 /**
- * runtime-docker's package, found through the installed CLI that ships both runtimes:
- * addons may not depend on each other, and the run image starts from its image.
+ * runtime-docker's package, found through the CLI that ships both runtimes: addons may not depend
+ * on each other, and the run image starts from its image. `from`: files of that CLI, the first
+ * that knows the package counts.
  */
-function dockerPackageDir(): string {
-  const from = process.argv[1]
-    ? realpathSync(process.argv[1])
-    : fileURLToPath(import.meta.url);
-  try {
-    return dirname(
-      createRequire(from).resolve(
-        '@bakers-build/addon-runtime-docker/options.schema.json',
-      ),
-    );
-  } catch (err) {
-    throw new Error(
-      `runtime-microsandbox: the run image is built from @bakers-build/addon-runtime-docker, which this CLI does not provide (${String(err)})`,
-    );
-  }
+export function dockerPackageDir(from: string[]): string {
+  let cause: unknown;
+  for (const file of from)
+    try {
+      return dirname(
+        createRequire(file).resolve(
+          '@bakers-build/addon-runtime-docker/options.schema.json',
+        ),
+      );
+    } catch (err) {
+      cause = err;
+    }
+  throw new Error(
+    `runtime-microsandbox: the run image is built from @bakers-build/addon-runtime-docker, which this CLI does not provide (${String(cause)})`,
+  );
 }
 
 const exec: MicrosandboxDeps['exec'] = (file, args, opts) =>
@@ -154,10 +155,6 @@ export function runtimeMicrosandbox(
         msbHome,
         mode: (path) => statSync(path).mode,
       });
-      const dockerDir = dockerPackageDir();
-      const { version } = JSON.parse(
-        readFileSync(join(dockerDir, 'package.json'), 'utf8'),
-      ) as { version: string };
       const home = realpathSync(homedir());
       const cliRoot = cliRootOf(
         packageOf(fileURLToPath(import.meta.url)),
@@ -168,6 +165,14 @@ export function runtimeMicrosandbox(
         ),
         home,
       );
+      const dockerDir = dockerPackageDir([
+        realpathSync(process.argv[1] ?? fileURLToPath(import.meta.url)),
+        // A source checkout starts from `bin/`; only the host package depends on the runtimes.
+        join(cliRoot, 'host/package.json'),
+      ]);
+      const { version } = JSON.parse(
+        readFileSync(join(dockerDir, 'package.json'), 'utf8'),
+      ) as { version: string };
       const imageDir = join(
         dirname(fileURLToPath(import.meta.url)),
         import.meta.url.includes('/dist/') ? '../../image' : '../image',

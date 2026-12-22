@@ -133,6 +133,9 @@ export function microsandboxBackend(
   const user = `${deps.uid}:${deps.gid}`;
   const file = (name: string, kind: string) =>
     join(deps.cachePath, `${name}.${kind}`);
+  // In msb's own directory: a socket path has room for 108 bytes, and the cache may lie deep.
+  const socketDir = join(deps.msbHome, 'bakers');
+  const socketOf = (name: string) => join(socketDir, `${name}.sock`);
   const readRecord = <T>(path: string): T | undefined => {
     try {
       return JSON.parse(readFileSync(path, 'utf8'));
@@ -387,6 +390,7 @@ export function microsandboxBackend(
     booted.delete(name);
     await msb(['rm', '-f', name]);
     credentialsOf.delete(name);
+    rmSync(socketOf(name), { force: true });
     if (!existsSync(deps.cachePath)) return;
     // The state file and the ticket directory are the core's.
     for (const left of readdirSync(deps.cachePath))
@@ -431,6 +435,7 @@ export function microsandboxBackend(
           port = await deps.freePort();
         ports[slot] = port;
       }
+      mkdirSync(socketDir, { recursive: true, mode: 0o700 });
       await createVm(
         name,
         mounts,
@@ -438,7 +443,7 @@ export function microsandboxBackend(
         netOf(agent),
         [
           '--vsock',
-          `${file(name, 'sock')}:${TOOLS_PORT}`,
+          `${socketOf(name)}:${TOOLS_PORT}`,
           ...Object.entries(ports).flatMap(([guest, host]) => [
             '-p',
             `127.0.0.1:${host}:${guest}`,
@@ -548,7 +553,7 @@ export function microsandboxBackend(
         // Names only: values travel in the launcher's env.
         guestKeys: Object.keys(env),
         ...(toolsPort
-          ? { tools: { socket: file(name, 'sock'), port: toolsPort } }
+          ? { tools: { socket: socketOf(name), port: toolsPort } }
           : {}),
       });
       return [process.execPath, launcher, plan].map(shellQuote).join(' ');
