@@ -116,7 +116,8 @@ Feature: Settings tabs edit their entity
     Given I lead a disposable workspace world
     When I open the workspace Settings
     Then no VPN sign-in client is offered
-    When I save the VPN login server "https://vpn.example.test"
+    When I set "VPN login server" to "https://vpn.example.test" on the Settings
+    And I save the Settings
     And I press "Create sign-in client" in the VPN sign-in client dialog
     Then the VPN client ID and a new secret are shown
     When I close the VPN sign-in client dialog
