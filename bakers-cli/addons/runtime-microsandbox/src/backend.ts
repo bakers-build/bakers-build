@@ -102,6 +102,15 @@ const modelOf = ({ modelApi, credentials }: VmAgent) =>
       }
     : undefined;
 
+export const msbList =
+  (msb: (args: string[]) => Promise<{ stdout: string }>): VmBackend['list'] =>
+  async () =>
+    (
+      JSON.parse(
+        (await msb(['ls', '--format', 'json'])).stdout || '[]',
+      ) as Array<{ name: string; status: string }>
+    ).map(({ name, status }) => ({ name, running: status === 'Running' }));
+
 export function microsandboxBackend(
   options: MicrosandboxOptions,
   deps: MicrosandboxDeps,
@@ -138,12 +147,7 @@ export function microsandboxBackend(
   /** VMs whose dockerd and tool relay this runner brought up. */
   const booted = new Set<string>();
 
-  const list: VmBackend['list'] = async () =>
-    (
-      JSON.parse(
-        (await msb(['ls', '--format', 'json'])).stdout || '[]',
-      ) as Array<{ name: string; status: string }>
-    ).map(({ name, status }) => ({ name, running: status === 'Running' }));
+  const list = msbList(msb);
 
   const checkMounts = (mounts: string[]) => {
     const parsed = mounts.map((mount) => ({

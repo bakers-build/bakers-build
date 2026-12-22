@@ -22,6 +22,7 @@ import {
   microsandboxRuntime,
   shortHash,
 } from './backend.js';
+import { msbPortHooks } from './ports.js';
 import { preflight } from './preflight.js';
 
 export {
@@ -97,6 +98,22 @@ const listenOnce = (port: number) =>
     });
   });
 
+/** Ticket directories and host-only VM records. */
+const cachePath = () =>
+  join(
+    process.env.XDG_CACHE_HOME || join(realpathSync(homedir()), '.cache'),
+    'bakers/runtime-microsandbox',
+  );
+const msbHomeOf = (options: MicrosandboxOptions) =>
+  options.msbHome || process.env.MSB_HOME || undefined;
+
+export const msbPortListener = (options: MicrosandboxOptions = {}) =>
+  msbPortHooks({
+    exec,
+    cachePath: cachePath(),
+    msbHome: msbHomeOf(options) ?? '',
+  });
+
 export function runtimeMicrosandbox(
   options: MicrosandboxOptions = {},
 ): RuntimePlugin {
@@ -114,7 +131,7 @@ export function runtimeMicrosandbox(
         ? undefined
         : `runtime-microsandbox: agent ${agent.id} has no installCommand`,
     createRuntime: async (config, { logger, warmProfile }) => {
-      const msbHome = options.msbHome || process.env.MSB_HOME || undefined;
+      const msbHome = msbHomeOf(options);
       preflight({
         platform: process.platform,
         arch: process.arch,
@@ -166,10 +183,7 @@ export function runtimeMicrosandbox(
         projectRoot: options.warm
           ? projectRootOf(config.config_path)
           : undefined,
-        cachePath: join(
-          process.env.XDG_CACHE_HOME || join(home, '.cache'),
-          'bakers/runtime-microsandbox',
-        ),
+        cachePath: cachePath(),
         cliRoot,
         msbHome: msbHome as string,
         // runtime-docker's own tag formula: its version plus a hash of its image/.
