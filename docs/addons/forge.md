@@ -49,7 +49,7 @@ Required checks, also one named `required`, must all be green for `overall` `suc
 
 Without branch rules in the plan, `rules` says so and every check counts; skipped ones pass unless named `required` or all are skipped.
 
-A head with zero checks merges only with its SHA in `approved_without_checks`, which [only a person approves](/skills-and-workflows/decide-when-people-approve).
+On GitHub, a head with zero checks merges only with its SHA in `approved_without_checks`, which [only a person approves](/skills-and-workflows/decide-when-people-approve).
 
 ## Ownership and merge
 
