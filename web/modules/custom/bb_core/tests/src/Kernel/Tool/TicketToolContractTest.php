@@ -265,6 +265,37 @@ final class TicketToolContractTest extends BakersToolTestBase {
   }
 
   /**
+   * A refused create or import leaves neither a ticket nor a new term.
+   */
+  #[DataProvider('providerCreatingTools')]
+  public function testRefusedCreateLeavesNoTerm(string $tool): void {
+    $this->addMembership($this->workspace, $this->actor, ['lead']);
+    Role::load('skill_user')->grantPermissions(['create terms in recipe'])->save();
+    $result = $this->runTool($tool, array_filter([
+      'title' => str_repeat('x', 300),
+      'workflow' => 'bb_work',
+      'project' => 'K',
+      'recipe' => 'brand-new',
+      'origin' => 'https://issues.test/1',
+      'created' => $tool === 'bakers_ticket_import' ? date('c', self::CREATED) : NULL,
+    ]));
+    $this->assertFailure($result, 'title');
+    foreach (['bb_ticket', 'bb_term'] as $type) {
+      self::assertSame([], $this->container->get('entity_type.manager')->getStorage($type)->loadMultiple(), $type);
+    }
+  }
+
+  /**
+   * The tools that create a ticket.
+   *
+   * @return array<string, array{string}>
+   *   One tool id per row.
+   */
+  public static function providerCreatingTools(): array {
+    return ['create' => ['bakers_ticket_create'], 'import' => ['bakers_ticket_import']];
+  }
+
+  /**
    * A ticket with every output field filled.
    *
    * @return array{0: \Drupal\bb_core\Entity\BbTicketInterface, 1: \Drupal\bb_core\Entity\BbTicketInterface, 2: \Drupal\bb_core\Entity\BbTicketInterface, 3: string|null}
@@ -370,7 +401,12 @@ final class TicketToolContractTest extends BakersToolTestBase {
    *   The person.
    */
   private function person(UserInterface $account): array {
-    return ['uuid' => $account->uuid(), 'name' => $account->getDisplayName(), 'mail' => NULL, 'service_account' => FALSE];
+    return [
+      'uuid' => $account->uuid(),
+      'name' => $account->getDisplayName(),
+      'mail' => NULL,
+      'service_account' => FALSE,
+    ];
   }
 
   /**

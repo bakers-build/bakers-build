@@ -35,7 +35,7 @@ final class TicketPayload {
    * @param \Drupal\Core\Session\AccountInterface $viewer
    *   Whose access decides, whoever is logged in.
    * @param string $profile
-   *   `full` for every field, `summary` for a list row.
+   *   Either `full` for every field or `summary` for a list row.
    *
    * @return array<string, mixed>
    *   Values keyed by output name.
@@ -54,7 +54,7 @@ final class TicketPayload {
    * @param \Drupal\Core\Session\AccountInterface $viewer
    *   Whose access decides, whoever is logged in.
    * @param string $profile
-   *   `full` or `summary`.
+   *   Either `full` or `summary`.
    *
    * @return array<array<string, mixed>>
    *   One projection per ticket, under the given keys.

@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
-use Drupal\bb_core\Entity\BbProjectInterface;
-use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\TicketWriteBudget;
-use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -140,53 +136,13 @@ final class TicketCreate extends ToolBase {
 
   /**
    * {@inheritdoc}
-   */
-  protected function doExecute(array $values): ExecutableResult {
-    if (!$this->entities()->getAccessControlHandler('bb_ticket')->createAccess('bb_ticket', $this->currentUser)) {
-      throw new \InvalidArgumentException('You may not create tickets.');
-    }
-    $project = $this->creatableProject($values['project']);
-    TicketWriteBudget::check($values['description'] ?? '');
-    $fields = [
-      'title' => $values['title'],
-      'workflow' => $values['workflow'],
-      'project_id' => $project->id(),
-      'description' => ['value' => $values['description'] ?? NULL, 'format' => 'bb_rich'],
-      'parent_id' => empty($values['parent']) ? NULL : $this->readableTicket($values['parent'])->id(),
-      'priority' => $this->priority($values['priority'] ?? NULL, FALSE),
-      'time_estimate' => $this->timeEstimate($values['time_estimate'] ?? NULL, FALSE),
-      'origin' => $this->origin($values['origin'] ?? NULL),
-      'base_branch_override' => $this->baseBranchOverride($values['base_branch'] ?? NULL),
-    ];
-    foreach (array_intersect_key(['type' => 'ticket_type', 'recipe' => 'recipe'], array_filter($values)) as $vid => $field) {
-      $fields[$field] = $this->term($project->getGroup()?->getWorkspace(), $vid, $values[$vid])->id();
-    }
-    if (!empty($values['branch_name'])) {
-      $fields['branch_name'] = $values['branch_name'];
-    }
-    $ticket = $this->entities()->getStorage('bb_ticket')->create($fields);
-    assert($ticket instanceof BbTicketInterface);
-    if (isset($fields['branch_name']) && !$ticket->get('branch_name')->access('edit', $this->currentUser)) {
-      throw new \InvalidArgumentException('You may not set branch_name.');
-    }
-    $unassigned = !empty($values['assignee']) && !$this->assign($ticket, $values['assignee']);
-    $unreviewed = FALSE;
-    foreach ($values['reviewers'] ?? [] as $uuid) {
-      $unreviewed = !$this->addReviewer($ticket, $uuid) || $unreviewed;
-    }
-    $this->addBlockers($ticket, $values['blocked_by'] ?? []);
-    $this->assertValid($ticket);
-    $ticket->save();
-    return $this->created($ticket, $unassigned, $unreviewed);
-  }
-
-  /**
-   * The result for a created ticket.
    *
    * One message for an unknown and an unacceptable user, so the response
    * reveals no account.
    */
-  private function created(BbTicketInterface $ticket, bool $unassigned, bool $unreviewed): ExecutableResult {
+  protected function doExecute(array $values): ExecutableResult {
+    $ticket = $this->writer()->create($values, $this->currentUser);
+    [$unassigned, $unreviewed] = $this->leftOut($ticket, $values);
     $message = $unassigned
       ? new TranslatableMarkup('Ticket created without an assignee: no such user can be assigned in this workspace.')
       : new TranslatableMarkup('Ticket created.');
@@ -197,40 +153,12 @@ final class TicketCreate extends ToolBase {
   }
 
   /**
-   * The readable project of this key or UUID the caller may create in.
-   *
-   * @throws \InvalidArgumentException
-   */
-  private function creatableProject(string $project): BbProjectInterface {
-    $found = $this->readableProject($project);
-    if (!$this->fence()->mayCreateIn($this->currentUser, 'bb_ticket', $found)) {
-      throw new \InvalidArgumentException(sprintf('You may not create tickets in project %s: you lack the create-ticket right there.', $found->getKey()));
-    }
-    return $found;
-  }
-
-  /**
-   * The readable project of this key or UUID.
-   *
-   * @throws \InvalidArgumentException
-   */
-  private function readableProject(string $project): BbProjectInterface {
-    $field = Uuid::isValid($project) ? 'uuid' : 'key';
-    $found = $this->entities()->getStorage('bb_project')->loadByProperties([$field => $project]);
-    $found = reset($found);
-    if (!$found instanceof BbProjectInterface || !$found->access('view', $this->currentUser)) {
-      throw new \InvalidArgumentException(sprintf('Project %s does not exist or is not readable.', $project));
-    }
-    return $found;
-  }
-
-  /**
    * {@inheritdoc}
    *
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
   protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
-    // Access depends on the values; doExecute() checks it.
+    // Access depends on the values; the writer checks it.
     return $return_as_object ? AccessResult::allowed() : TRUE;
   }
 

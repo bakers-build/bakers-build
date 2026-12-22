@@ -8,7 +8,6 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
-use Drupal\tool\TypedData\OutputDefinitionInterface;
 
 /**
  * The ticket fields the ticket tools return: which, in what order, described.
@@ -82,8 +81,12 @@ final class TicketOutputFields {
     if (!isset(self::TOOLS[$tool])) {
       return [];
     }
-    $names = array_flip(self::TOOLS[$tool]);
-    return array_replace($names, array_intersect_key(self::ownWording($tool) + self::table(), $names));
+    $table = self::ownWording($tool) + self::table();
+    $definitions = [];
+    foreach (self::TOOLS[$tool] as $name) {
+      $definitions[$name] = $table[$name];
+    }
+    return $definitions;
   }
 
   /**

@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Hook;
 
 use Drupal\bb_core\Ticket\TicketOutputFields;
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 
 /**
@@ -25,9 +26,10 @@ final class TicketToolHooks {
   public function toolInfoAlter(array &$definitions): void {
     foreach ($definitions as $id => $definition) {
       $fields = TicketOutputFields::definitions($id);
-      if ($id === 'bakers_ticket_list') {
+      $list = $id === 'bakers_ticket_list' ? $definition->getOutputDefinition('tickets') : NULL;
+      if ($list instanceof ListOutputDefinition) {
         // Its ticket fields belong to a row, not to the result.
-        $row = $definition->getOutputDefinition('tickets')->getItemDefinition();
+        $row = $list->getItemDefinition();
         assert($row instanceof MapOutputDefinition);
         $row->setPropertyDefinitions($fields + $row->getPropertyDefinitions());
         continue;

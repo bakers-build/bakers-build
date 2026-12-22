@@ -9,6 +9,7 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -120,7 +121,7 @@ final class TicketList extends ToolBase {
       $query->sort('changed', 'DESC');
     }
     [$ids, $next] = $this->page($query->sort('id'), $values);
-    $page = $storage->loadMultiple($ids);
+    $page = array_filter($storage->loadMultiple($ids), static fn ($ticket): bool => $ticket instanceof BbTicketInterface);
     $activeRuns = $this->activeRuns($ids);
     $tickets = [];
     foreach ($this->payload()->projectMultiple($page, $this->currentUser, 'summary') as $id => $row) {

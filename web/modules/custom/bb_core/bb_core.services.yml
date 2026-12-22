@@ -585,6 +585,15 @@ services:
     class: Drupal\bb_core\Ticket\TicketPayload
     arguments: ['@entity_type.manager', '@plugin.manager.field.field_type', '@account_switcher']
 
+  bb_core.ticket_writer:
+    class: Drupal\bb_core\Ticket\TicketWriter
+    arguments:
+      - '@entity_type.manager'
+      - '@entity_field.manager'
+      - '@database'
+      - '@account_switcher'
+      - '@bb_core.rank_entity_fence'
+
   # Per-type block, cascade and detach rules of an entity delete.
   bb_core.entity_delete_rules:
     class: Drupal\bb_core\Entity\EntityDeleteRules

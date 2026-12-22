@@ -6,7 +6,8 @@ namespace Drupal\bb_core\Plugin\tool\Tool;
 
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\TicketWriteBudget;
+use Drupal\bb_core\Ticket\OriginUrl;
+use Drupal\bb_core\Ticket\TicketInputException;
 use Drupal\bb_core\Workflow\TypeWorkflows;
 use Drupal\bb_core\Workspace\WorkspaceProvisioner;
 use Drupal\Core\Access\AccessResult;
@@ -183,84 +184,19 @@ final class TicketImport extends ToolBase {
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
-    if (!$this->entities()->getAccessControlHandler('bb_ticket')->createAccess('bb_ticket', $this->currentUser)) {
-      throw new \InvalidArgumentException('You may not create tickets.');
-    }
     $project = $this->leadProject($values['project']);
-    TicketWriteBudget::check($values['description'] ?? '');
     $ignored = [];
-    $fields = $this->importFields($project, $values) + $this->createFields($project, $values, $ignored);
-    $ticket = $this->entities()->getStorage('bb_ticket')->create($fields);
-    assert($ticket instanceof BbTicketInterface);
-    if (isset($fields['branch_name']) && !$ticket->get('branch_name')->access('edit', $this->currentUser)) {
-      throw new \InvalidArgumentException('You may not set branch_name.');
-    }
-    $unassigned = !empty($values['assignee']) && !$this->assign($ticket, $values['assignee']);
-    $unreviewed = FALSE;
-    foreach ($values['reviewers'] ?? [] as $uuid) {
-      $unreviewed = !$this->addReviewer($ticket, $uuid) || $unreviewed;
-    }
-    $this->linkBlockers($project, $ticket, $values['blocked_by'] ?? [], $ignored);
-    if (TypeWorkflows::isTerminal($values['workflow'], (string) $ticket->get('state')->value)) {
-      // Closed back then, with no worktree here to clean up.
-      $ticket->markClosed($fields['changed'])->markCleanedUp();
-    }
-    $this->assertValid($ticket);
-    $ticket->save();
-    return $this->imported($ticket, $unassigned, $unreviewed, $ignored);
-  }
-
-  /**
-   * Appends the project's tickets among the references as blockers, any state.
-   *
-   * @param \Drupal\bb_core\Entity\BbProjectInterface $project
-   *   The project.
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The ticket being imported.
-   * @param array<string> $references
-   *   Identifiers or UUIDs.
-   * @param array<string> $ignored
-   *   Collects references that matched no ticket of the project.
-   */
-  private function linkBlockers(BbProjectInterface $project, BbTicketInterface $ticket, array $references, array &$ignored): void {
-    foreach (array_unique($references) as $reference) {
-      $blocker = $this->projectTicket($project, $reference, $ignored);
-      if ($blocker && !in_array($blocker->id(), $ticket->getBlockedByIds())) {
-        $ticket->get('blocked_by')->appendItem($blocker->id());
-      }
-    }
-  }
-
-  /**
-   * The fields the create tool sets too, under its rules.
-   *
-   * @param \Drupal\bb_core\Entity\BbProjectInterface $project
-   *   The project.
-   * @param array<string, mixed> $values
-   *   The tool inputs.
-   * @param array<string> $ignored
-   *   Collects references that matched no ticket of the project.
-   *
-   * @return array<string, mixed>
-   *   Field values.
-   */
-  private function createFields(BbProjectInterface $project, array $values, array &$ignored): array {
-    $fields = [
-      'title' => $values['title'],
-      'workflow' => $values['workflow'],
-      'project_id' => $project->id(),
-      'description' => ['value' => $values['description'] ?? NULL, 'format' => 'bb_rich'],
-      'parent_id' => empty($values['parent']) ? NULL : $this->projectTicket($project, $values['parent'], $ignored)?->id(),
-      'priority' => $this->priority($values['priority'] ?? NULL, FALSE),
-      'time_estimate' => $this->timeEstimate($values['time_estimate'] ?? NULL, FALSE),
-    ];
-    foreach (array_intersect_key(['type' => 'ticket_type', 'recipe' => 'recipe'], array_filter($values)) as $vid => $field) {
-      $fields[$field] = $this->term($project->getGroup()?->getWorkspace(), $vid, $values[$vid])->id();
-    }
-    if (!empty($values['branch_name'])) {
-      $fields['branch_name'] = $values['branch_name'];
-    }
-    return $fields;
+    $fields = $this->importFields($project, $values);
+    $references = array_filter([$values['parent'] ?? NULL]);
+    $fields['parent_id'] = $this->projectTickets($project, $references, $ignored)[0] ?? NULL;
+    $fields['blocked_by'] = $this->projectTickets($project, array_unique($values['blocked_by'] ?? []), $ignored);
+    $ticket = $this->writer()->create([
+      'project' => $project->uuid(),
+      'parent' => NULL,
+      'blocked_by' => [],
+      'import' => $fields,
+    ] + $values, $this->currentUser);
+    return $this->imported($ticket, $values, $ignored);
   }
 
   /**
@@ -274,21 +210,19 @@ final class TicketImport extends ToolBase {
    * @return array<string, mixed>
    *   Field values.
    *
-   * @throws \InvalidArgumentException
+   * @throws \Drupal\bb_core\Ticket\TicketInputException
    */
   private function importFields(BbProjectInterface $project, array $values): array {
     $now = $this->requestTime();
     $created = $this->pastTime('created', $values['created'], $now);
     $changed = empty($values['changed']) ? $created : $this->pastTime('changed', $values['changed'], $now);
     if ($changed < $created) {
-      throw new \InvalidArgumentException('changed must not be before created.');
+      throw new TicketInputException('changed must not be before created.');
     }
-    $origin = $this->origin($values['origin']);
-    if ($origin === NULL) {
-      throw new \InvalidArgumentException('origin is required: the absolute http(s) URL of the source ticket.');
+    if (OriginUrl::clean($values['origin']) === '') {
+      throw new TicketInputException('origin is required: the absolute http(s) URL of the source ticket.');
     }
     $fields = [
-      'origin' => $origin,
       'created' => $created,
       'changed' => $changed,
       'imported_by' => $this->currentUser->id(),
@@ -308,14 +242,14 @@ final class TicketImport extends ToolBase {
    * @return array<string, string>
    *   The state field, or nothing.
    *
-   * @throws \InvalidArgumentException
+   * @throws \Drupal\bb_core\Ticket\TicketInputException
    */
   private function stateField(string $workflow, ?string $state): array {
     if ($state === NULL || $state === '') {
       return [];
     }
     if (TypeWorkflows::stateMetadata($workflow, $state) === []) {
-      throw new \InvalidArgumentException(sprintf('state %s is not a state of workflow %s.', $state, $workflow));
+      throw new TicketInputException(sprintf('state %s is not a state of workflow %s.', $state, $workflow));
     }
     return ['state' => $state];
   }
@@ -339,16 +273,13 @@ final class TicketImport extends ToolBase {
    *
    * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
    *   The saved ticket.
-   * @param bool $unassigned
-   *   Whether the assignee was dropped.
-   * @param bool $unreviewed
-   *   Whether a reviewer was dropped.
+   * @param array<string, mixed> $values
+   *   The tool inputs.
    * @param array<string> $ignored
    *   References that matched no ticket of the project.
-   *
-   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function imported(BbTicketInterface $ticket, bool $unassigned, bool $unreviewed, array $ignored): ExecutableResult {
+  private function imported(BbTicketInterface $ticket, array $values, array $ignored): ExecutableResult {
+    [$unassigned, $unreviewed] = $this->leftOut($ticket, $values);
     $message = $unassigned
       ? new TranslatableMarkup('Ticket imported without an assignee: no such user can be assigned in this workspace.')
       : new TranslatableMarkup('Ticket imported.');
@@ -359,20 +290,17 @@ final class TicketImport extends ToolBase {
   }
 
   /**
-   * The readable project the caller may create in and leads the workspace of.
+   * The readable project whose workspace the caller leads.
    *
-   * @throws \InvalidArgumentException
+   * @throws \Drupal\bb_core\Ticket\TicketInputException
    */
   private function leadProject(string $project): BbProjectInterface {
     $found = $this->readableProject($project);
-    if (!$this->fence()->mayCreateIn($this->currentUser, 'bb_ticket', $found)) {
-      throw new \InvalidArgumentException(sprintf('You may not create tickets in project %s: you lack the create-ticket right there.', $found->getKey()));
-    }
     $workspace = $found->getGroup()?->getWorkspace();
     $account = $this->entities()->getStorage('user')->load($this->currentUser->id());
     $membership = $workspace && $account instanceof UserInterface ? Og::getMembership($workspace, $account) : NULL;
     if (!$membership?->hasRole(WorkspaceProvisioner::WORKSPACE_LEAD_ROLE)) {
-      throw new \InvalidArgumentException(sprintf('Only a lead of workspace %s may import tickets.', $workspace?->label() ?? '-'));
+      throw new TicketInputException(sprintf('Only a lead of workspace %s may import tickets.', $workspace?->label() ?? '-'));
     }
     return $found;
   }
@@ -380,17 +308,17 @@ final class TicketImport extends ToolBase {
   /**
    * A past ISO 8601 date-time with offset as a timestamp.
    *
-   * @throws \InvalidArgumentException
+   * @throws \Drupal\bb_core\Ticket\TicketInputException
    */
   private function pastTime(string $name, string $value, int $now): int {
     // Source systems often export fractional seconds (GitLab, Jira).
     $time = \DateTimeImmutable::createFromFormat(\DATE_ATOM, $value) ?: \DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s.uP', $value);
     // Overflowing parts such as month 13 parse, with a warning.
     if ($time === FALSE || \DateTimeImmutable::getLastErrors()) {
-      throw new \InvalidArgumentException(sprintf('%s must be an ISO 8601 date-time with offset, e.g. 2024-03-01T09:30:00+01:00.', $name));
+      throw new TicketInputException(sprintf('%s must be an ISO 8601 date-time with offset, e.g. 2024-03-01T09:30:00+01:00.', $name));
     }
     if ($time->getTimestamp() > $now) {
-      throw new \InvalidArgumentException(sprintf('%s must not be in the future.', $name));
+      throw new TicketInputException(sprintf('%s must not be in the future.', $name));
     }
     return $time->getTimestamp();
   }
@@ -400,11 +328,11 @@ final class TicketImport extends ToolBase {
    *
    * The save claims it again under the row lock; this names the holder first.
    *
-   * @throws \InvalidArgumentException
+   * @throws \Drupal\bb_core\Ticket\TicketInputException
    */
   private function freeNumber(BbProjectInterface $project, int $number): int {
     if ($number < 1) {
-      throw new \InvalidArgumentException('number must be 1 or more.');
+      throw new TicketInputException('number must be 1 or more.');
     }
     $holder = $this->entities()->getStorage('bb_ticket')->loadByProperties([
       'project_id' => $project->id(),
@@ -412,7 +340,7 @@ final class TicketImport extends ToolBase {
     ]);
     $holder = reset($holder);
     if ($holder instanceof BbTicketInterface) {
-      throw new \InvalidArgumentException(sprintf('number %d is taken in project %s by %s; nothing was imported.', $number, $project->getKey(), $holder->getIdentifier()));
+      throw new TicketInputException(sprintf('number %d is taken in project %s by %s; nothing was imported.', $number, $project->getKey(), $holder->getIdentifier()));
     }
     return $number;
   }
@@ -430,27 +358,34 @@ final class TicketImport extends ToolBase {
   }
 
   /**
-   * The readable ticket of this project, any state; else listed as ignored.
+   * The ids of the readable tickets of this project, in any state.
    *
    * @param \Drupal\bb_core\Entity\BbProjectInterface $project
    *   The project.
-   * @param string $reference
-   *   Identifier or UUID.
+   * @param array<string> $references
+   *   Identifiers or UUIDs.
    * @param array<string> $ignored
    *   Collects references that matched no ticket of the project.
+   *
+   * @return array<int|string|null>
+   *   Ticket ids, each once.
    */
-  private function projectTicket(BbProjectInterface $project, string $reference, array &$ignored): ?BbTicketInterface {
-    try {
-      $ticket = $this->readableTicket($reference);
+  private function projectTickets(BbProjectInterface $project, array $references, array &$ignored): array {
+    $ids = [];
+    foreach ($references as $reference) {
+      try {
+        $ticket = $this->readableTicket($reference);
+      }
+      catch (TicketInputException) {
+        $ticket = NULL;
+      }
+      if ($ticket && (int) $ticket->get('project_id')->target_id === (int) $project->id()) {
+        $ids[] = $ticket->id();
+        continue;
+      }
+      $ignored[] = $reference;
     }
-    catch (\InvalidArgumentException) {
-      $ticket = NULL;
-    }
-    if ($ticket && (int) $ticket->get('project_id')->target_id === (int) $project->id()) {
-      return $ticket;
-    }
-    $ignored[] = $reference;
-    return NULL;
+    return array_values(array_unique($ids));
   }
 
   /**

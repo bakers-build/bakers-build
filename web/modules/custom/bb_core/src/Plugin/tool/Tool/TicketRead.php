@@ -168,8 +168,7 @@ final class TicketRead extends ToolBase {
       assert($comment instanceof ContentEntityInterface);
       $comments[] = $this->commentItem($comment);
     }
-    return ExecutableResult::success(new TranslatableMarkup('Ticket read.'), [
-      ...$this->ticketOutput($ticket),
+    return ExecutableResult::success(new TranslatableMarkup('Ticket read.'), $this->ticketOutput($ticket) + [
       'comments' => $comments,
       'comment_facets' => [
         'type' => $this->facet($ticket, 'type', static fn (array $values): array => array_combine($values, array_map(strval(...), $values))),

@@ -115,7 +115,11 @@ final class TicketPayloadTest extends BakersToolTestBase {
    */
   private function titles(array $identifiers): array {
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
-    return array_map(static fn (string $identifier): string => (string) current($storage->loadByProperties(['identifier' => $identifier]))->label(), $identifiers);
+    return array_map(static function (string $identifier) use ($storage): string {
+      $found = current($storage->loadByProperties(['identifier' => $identifier]));
+      self::assertInstanceOf(BbTicketInterface::class, $found);
+      return $found->getTitle();
+    }, $identifiers);
   }
 
   /**
@@ -205,8 +209,11 @@ final class TicketPayloadTest extends BakersToolTestBase {
       'view' => ['origin', 'reviewers', 'assignee_user_id', 'links', 'metrics', 'blocked_by'],
     ]);
     $out = $this->payload()->project($ticket, $member);
-    foreach (['origin' => NULL, 'reviewers' => [], 'assignee' => NULL, 'links' => [], 'metrics' => NULL, 'blocked_by' => []] as $field => $hidden) {
-      self::assertSame($hidden, $out[$field], $field);
+    foreach (['origin', 'assignee', 'metrics'] as $field) {
+      self::assertNull($out[$field], $field);
+    }
+    foreach (['reviewers', 'links', 'blocked_by'] as $field) {
+      self::assertSame([], $out[$field], $field);
     }
     $row = $this->payload()->project($ticket, $member, 'summary');
     self::assertNull($row['origin']);
@@ -242,7 +249,7 @@ final class TicketPayloadTest extends BakersToolTestBase {
   private function countQueries(array $ids): int {
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
     $storage->resetCache();
-    $page = $storage->loadMultiple($ids);
+    $page = array_filter($storage->loadMultiple($ids), static fn ($ticket): bool => $ticket instanceof BbTicketInterface);
     Database::startLog('payload');
     $rows = $this->payload()->projectMultiple($page, $this->viewers['member'], 'summary');
     $count = count(Database::getLog('payload'));
