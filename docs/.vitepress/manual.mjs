@@ -118,6 +118,7 @@ export const SIDEBAR = {
       ["Addon API reference", "/addons/build/addon-api-reference"],
       ["Executor and workspace API", "/addons/build/executor-and-workspace-api"],
       ["Write a runtime addon", "/addons/build/write-a-runtime-addon"],
+      ["Kits", "/addons/build/kits"],
     ]),
     group("Agents", [
       ["Claude", "/addons/claude"],

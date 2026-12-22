@@ -39,16 +39,17 @@ The runner refuses to start, naming the reason, when one is missing.
 ## How it works
 
 - **Per ticket:** the first run creates the VM; later runs reuse it, and start it when it is stopped.
-- **Image:** the [Docker runtime](/addons/runtime-docker)'s image for the agent plus Docker Engine
-  and DDEV, built on the host and loaded without a registry. An `image` of your own replaces it.
+- **Image:** the [Docker runtime](/addons/runtime-docker)'s image for the agent plus Docker Engine,
+  built on the host, no registry. Your own `image` replaces it.
+- **Tools:** [kits](/addons/build/kits), such as `ddev`; without it there is no DDEV.
 - **Runs:** the agent starts in a work tree on the VM's own disk, at the host's branch tip;
   uncommitted work does not carry over. It has `sudo`: the boundary is the VM, not the user.
-- **Provisioning:** `provision_up` and the `ddev` tool run inside the VM.
+- **Provisioning:** `provision_up` and `ddev` run inside.
 - **Tunnels:** `bakers ports` shares DDEV through ports published on the host's loopback, at most
   eight at once per VM.
 - **Commits:** kept in the host's Git directory, with the host's Git `user.name` and `user.email`.
 - **Holds:** a failed setup holds the ticket 5 minutes with msb's error; so does a VM made for
-  another agent, other mounts, hosts or secrets, naming the `msb rm` that lets the next run
+  another agent, other mounts, hosts, secrets or kits, naming the `msb rm` that lets the next run
   recreate it.
 - **Removal:** with the ticket, after `after_done`; an hourly sweep takes what was missed.
 
