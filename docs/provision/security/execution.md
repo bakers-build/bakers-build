@@ -34,7 +34,7 @@ A sandbox here is a runtime around the whole agent process. Go through the rows 
 | [sbx](/addons/runtime-sbx): one VM per ticket | Only on request, for a machine that already uses it | `sbx version`; `sbx ls`; `test -r /dev/kvm -a -w /dev/kvm` | Name the check, then start again from the top | `{ use: '@bakers-build/addon-runtime-sbx' }` | [`ddev` tool](/addons/ddev) inside the VM; no `provision_exec` |
 
 - All four are [experimental](/agents/isolation-models#experimental-runtimes-known-limits).
-- With microsandbox or Docker keep the permission mode `system`: their images have no `bwrap`, so Claude's `sandbox` mode does not start there.
+- With every sandbox keep the permission mode `system`: the runtime is the boundary. Claude's `sandbox` mode does not start in the microsandbox and Docker images, which have no `bwrap`.
 - microsandbox and Docker with the allowlist need the agent's credential in the [secrets file](/configuration/machine#secrets-file); the run sees only a placeholder.
 - Hosts the project needs beyond the defaults go in [`network.allow`](/configuration/slot-catalogs#network).
 

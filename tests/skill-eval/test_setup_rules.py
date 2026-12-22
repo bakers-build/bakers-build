@@ -153,6 +153,9 @@ class SetupRulesTest(unittest.TestCase):
         project = next(row for row in blocks(MATRICES[1])['Environment'] if '`provision_exec`' in row['Decide'])
         for row in [machine, project]:
             self.assertIn('https://bakers.build/provision/security/execution.md#choose-a-sandbox', ' '.join(row.values()))
+        # Setup writes the sandbox to the machine's `addons`, so that is where the project setup finds it.
+        self.assertIn('`addons` of `~/.bakers/machine.config.js`', project['Derive from'])
+        self.assertNotIn("machine's `runtime`", project['Derive from'])
         prerequisites = SKILLS / 'bb-init/references/sandbox-prerequisites.md'
         for text in [*machine.values(), *project.values(), CONVERSATION.read_text(), prerequisites.read_text()]:
             self.assertNotRegex(text, r'(?i)microsandbox|\bmsb\b|\bsbx\b|runtime-|docker|bubblewrap|bwrap')
@@ -178,6 +181,7 @@ class SetupRulesTest(unittest.TestCase):
                 self.assertTrue(row['Configuration'].startswith("`{ use: '@bakers-build/addon-runtime-"), row['Configuration'])
         self.assertIn("egress: 'allowlist'", rows[1]['Configuration'])
         self.assertIn('Only on request', rows[3]['Choose it when'])
+        self.assertIn('With every sandbox keep the permission mode `system`', section)
 
     def test_setup_cases_stay_few(self):
         quick = list(TAKE_ALL.parent.glob('get-started-*.json'))

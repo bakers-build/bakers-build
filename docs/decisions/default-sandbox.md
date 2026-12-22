@@ -24,7 +24,8 @@
 - It is [faster and smaller than sbx](microsandbox-vs-sbx.md).
 - The safe settings are the default ones: only listed hosts are reachable, and the model credential and
   the run token stay on the host.
-- `runtime-docker` runs where there is no KVM, and its allowlist mode has the same two properties.
+- `runtime-docker` runs where there is no KVM. Its allowlist mode also limits the hosts and keeps the model
+  credential on the host, but the run token is in the container.
 
 ## Consequences
 
