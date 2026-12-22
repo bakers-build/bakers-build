@@ -588,7 +588,7 @@ final class TicketUpdate extends ToolBase {
       'time_estimate' => $this->timeEstimateOf($saved),
       'origin' => $this->originOf($saved),
       'environments' => array_map(static fn ($env) => (string) $env->label(), $saved->get('environments')->referencedEntities()),
-      'referenced_tickets' => array_map(static fn (BbTicketInterface $ref) => $ref->getIdentifier(), $saved->getReferencedTickets()),
+      'referenced_tickets' => array_column($this->ticketRows(array_column($saved->get('referenced_tickets')->getValue(), 'target_id')), 'identifier'),
       'blocked_by' => $this->blockers($saved),
       'base_branch' => $saved->get('base_branch')->value,
       'parent' => $this->parentRow($saved),
