@@ -11,6 +11,7 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\TicketWriteBudget;
 use Drupal\bb_core\Workflow\TypeWorkflows;
+use Drupal\Core\Cache\MemoryCache\MemoryCacheInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
@@ -42,6 +43,7 @@ final class TicketWriter {
     private readonly Connection $database,
     private readonly AccountSwitcherInterface $accountSwitcher,
     BbRankEntityFence $fence,
+    private readonly MemoryCacheInterface $memoryCache,
   ) {
     $this->references = new TicketReferences($entityTypeManager, $fence);
     $this->changes = new TicketChanges($this->references, $entityFieldManager);
@@ -215,9 +217,9 @@ final class TicketWriter {
       }
       catch (\Throwable $e) {
         $transaction->rollBack();
-        // Loaded objects still carry the refused values.
-        $this->entityTypeManager->getStorage('bb_ticket')->resetCache();
-        $this->entityTypeManager->getStorage('bb_term')->resetCache();
+        // Loaded objects still carry the refused values. Not resetCache():
+        // that clears the cache_entity bin all requests share.
+        $this->memoryCache->deleteAll();
         throw $e;
       }
       // Leaving the scope commits.

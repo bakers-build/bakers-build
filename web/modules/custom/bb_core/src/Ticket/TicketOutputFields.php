@@ -67,8 +67,11 @@ final class TicketOutputFields {
    *   Values keyed by output name.
    */
   public static function pick(string $tool, array $payload): array {
-    $names = array_flip(self::TOOLS[$tool]);
-    return array_replace($names, array_intersect_key($payload, $names));
+    $values = [];
+    foreach (self::TOOLS[$tool] as $name) {
+      $values[$name] = $payload[$name];
+    }
+    return $values;
   }
 
   /**

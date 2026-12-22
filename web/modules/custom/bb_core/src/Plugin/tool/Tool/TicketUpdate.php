@@ -18,10 +18,6 @@ use Drupal\tool\TypedData\MapInputDefinition;
 
 /**
  * Changes a ticket's fields, labels and freeze in one save.
- *
- * One small handler per input keeps each method simple; their sum is high.
- *
- * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 #[Tool(
   id: 'bakers_ticket_update',
