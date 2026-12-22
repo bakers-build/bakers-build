@@ -8,6 +8,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\KeyValueStore\KeyValueExpirableFactoryInterface;
 use Drupal\Core\KeyValueStore\KeyValueStoreExpirableInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 
@@ -86,7 +87,8 @@ final class VpnNetwork {
       ->execute();
     $by_name = [];
     foreach ($runners->loadMultiple($ids) as $runner) {
-      $machine = $runner->get('machine')->entity;
+      assert($runner instanceof BbConductorInterface);
+      $machine = $runner->getMachine();
       if ($machine instanceof BbMachineInterface) {
         $by_name[strtolower((string) $machine->get('host_key')->value)][(int) $machine->id()] = $machine;
       }

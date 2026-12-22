@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_api_key\Kernel;
 
 use Drupal\Core\Form\FormState;
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
@@ -120,7 +121,7 @@ final class VpnClientFormTest extends KernelTestBase {
   /**
    * Presses a button of the form, as posted from a state of the client.
    */
-  private function submit(string $button, ?string $seen = NULL): FormState {
+  private function submit(string $button, ?string $seen = NULL): FormStateInterface {
     $builder = $this->container->get('form_builder');
     $state = (new FormState())->addBuildInfo('args', [$this->workspace]);
     $seen ??= $builder->buildForm(VpnClientForm::class, $state)['seen']['#value'];

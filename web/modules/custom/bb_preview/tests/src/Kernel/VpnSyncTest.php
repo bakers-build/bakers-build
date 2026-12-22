@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_preview\Kernel;
 
-use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\KernelTests\KernelTestBase;
@@ -14,6 +13,7 @@ use Drupal\bb_preview\Resource\VpnJoinResource;
 use Drupal\bb_preview\Resource\VpnSyncResource;
 use Drupal\jsonapi\JsonApiResource\ResourceObject;
 use Drupal\og\Og;
+use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -53,11 +53,6 @@ final class VpnSyncTest extends KernelTestBase {
   private UserInterface $bot;
 
   /**
-   * The bot's machine.
-   */
-  private ContentEntityInterface $machine;
-
-  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
@@ -70,7 +65,7 @@ final class VpnSyncTest extends KernelTestBase {
       ->set('slug', 'side-a')
       ->set('vpn_login_server', 'https://vpn.example.org')
       ->save();
-    user_role_grant_permissions('authenticated', ['register bakers conductor']);
+    Role::load('authenticated')?->grantPermission('register bakers conductor')->save();
     // The binding makes it a service account; it is fixed at creation.
     $this->bot = User::create([
       'name' => 'bot',
@@ -79,7 +74,7 @@ final class VpnSyncTest extends KernelTestBase {
     ]);
     $this->bot->save();
     $this->workspaceMember('a', $this->bot, 'contributor');
-    $this->machine = $this->runner('bot-box', $this->bot);
+    $this->runner('bot-box', $this->bot);
   }
 
   /**
@@ -255,7 +250,7 @@ final class VpnSyncTest extends KernelTestBase {
   /**
    * Posts attributes to a resource.
    *
-   * @param class-string<\Drupal\Core\DependencyInjection\ContainerInjectionInterface> $class
+   * @param class-string<\Drupal\bb_preview\Resource\VpnSyncResource|\Drupal\bb_preview\Resource\VpnJoinResource> $class
    *   The resource class.
    * @param \Drupal\Core\Session\AccountInterface $account
    *   The account.
@@ -265,7 +260,6 @@ final class VpnSyncTest extends KernelTestBase {
   private function post(string $class, AccountInterface $account, array $attributes): ResourceObject {
     $this->container->get('current_user')->setAccount($account);
     $resource = $class::create($this->container);
-    self::assertInstanceOf(ContainerInjectionInterface::class, $resource);
     $resource->setResourceResponseFactory($this->container->get('jsonapi_resources.resource_response_factory'));
     $resource->setDocumentExtractor($this->container->get('jsonapi_resources.document_extractor'));
     $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/vnd.api+json'], (string) json_encode(['data' => ['attributes' => $attributes]]));
