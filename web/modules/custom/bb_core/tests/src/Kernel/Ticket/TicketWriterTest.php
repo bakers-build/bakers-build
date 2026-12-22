@@ -117,6 +117,17 @@ final class TicketWriterTest extends BakersToolTestBase {
   }
 
   /**
+   * A refusal keeps the entity cache all requests share.
+   */
+  public function testRefusalKeepsTheSharedEntityCache(): void {
+    $ticket = $this->ticket('Kept');
+    $cache = $this->container->get('cache.entity');
+    $cache->set('other', 'cached');
+    $this->assertRefused(fn () => $this->writer()->update($ticket->getIdentifier(), [], $this->actor), 'Give a title');
+    self::assertSame('cached', $cache->get('other')->data ?? NULL);
+  }
+
+  /**
    * Refused changes, each after a valid one where one is possible.
    *
    * @return array<string, array{array<string, mixed>, string}>
