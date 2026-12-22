@@ -126,3 +126,19 @@ it('binds nothing when the host has no login file', () => {
   expect(out).not.toHaveProperty('bindPaths');
   expect(existsSync(join(home, 'auth.json'))).toBe(false);
 });
+
+it('creates a folder with its stated mode before anything is put in it', () => {
+  mkdirSync(join(source, 'credentials'));
+  writeFileSync(join(source, 'credentials', 'auth.json'), '{}');
+  mkdirSync(join(source, 'rules'));
+  writeFileSync(join(source, 'rules', 'a.md'), 'rule');
+  stage({
+    dirs: { credentials: 0o700, rules: 0o700, 'empty/inner': 0o700 },
+    copy: ['rules/a.md'],
+    sharedLogins: ['credentials/auth.json'],
+  });
+  for (const name of ['credentials', 'rules', 'empty/inner'])
+    expect(lstatSync(join(home, name)).mode & 0o777).toBe(0o700);
+  expect(existsSync(join(home, 'credentials', 'auth.json'))).toBe(true);
+  expect(readFileSync(join(home, 'rules', 'a.md'), 'utf8')).toBe('rule');
+});
