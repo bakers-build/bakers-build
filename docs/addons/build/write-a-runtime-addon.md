@@ -24,7 +24,7 @@ Declare two traits. `boundary` is the boundary between the agent and the host: `
 | host (no runtime) | `none` | `host` |
 | [Docker](/addons/runtime-docker) | `container` | `host` |
 | [Bubblewrap](/addons/runtime-bwrap) | `container` | `host` |
-| [microsandbox](/addons/runtime-microsandbox) | `microvm` | `host` |
+| [microsandbox](/addons/runtime-microsandbox) | `microvm` | `run` |
 | [sbx](/addons/runtime-sbx) | `microvm` | `run` |
 
 | Member | Your responsibility |
@@ -55,6 +55,26 @@ The interface is launch plumbing, not a sandbox implementation. Decide and imple
 - **Native policy:** preserve the configured agent permission mode. Inner sandbox tools and namespace support must exist inside your environment. Host-only preflight does not establish that they work there.
 
 [Command tools](/provision/tools-and-integrations#where-tools-run) (hooks, `provision_up`, `provision_exec`, links, addon command tools) run where your runtime places them; code tools stay on the host. Implement `envCommand(worktreePath, command, envNames, key)`: return, or resolve to, a command that `sh -c` runs on the host to run `command` in the run's environment, forwarding `"$@"` and each named environment variable by name, never its value. Throw while that environment does not exist. Without `key` the call is a probe that runs nothing, so start and reserve nothing for it. Never return the command unchanged. Without `envCommand` every command tool runs on the host. Under a runtime with `envCommand` the shell part of `after_create` and `before_run` runs after `wrap`, so `wrap` creates the environment. With `isolates: true` and `environment` `host` the runner accepts only project commands that start in a locked path, but it checks only that entry point, not what the script calls; containers those commands reach, such as DDEV's web container, are as untrusted as the run. [Tools across boundaries](/provision/tools-and-integrations#work-across-permissions-and-isolation) explains the separate authority.
+
+## One VM per ticket: write a backend instead
+
+For a VM or sandbox that holds the whole ticket environment, do not implement `BbRuntime` yourself.
+`@bakers-build/addon-runtime-vm` is the base of the sbx and microsandbox runtimes and knows neither.
+It owns the ticket's lifecycle: reuse, the work tree on the VM's disk, holds, `maxSandboxes`, the
+removal and sweep, the schedule of warm starts and the `expose_port` rules.
+
+- Implement `VmBackend` (`bakers-cli/addons/runtime-vm/src/backend.ts`): list, create, stop, remove
+  and run a script in a sandbox, and the host command line that starts the agent or a command tool
+  in it. Return `vmRuntime(backend, options, deps)` from `createRuntime`, with `environment: 'run'`.
+- Add the optional parts your VM can honour: `warm`, `blocked`, `start`, `mismatch`. List an option
+  you cannot honour in `unsupported`; the runner then refuses to start with it, by name.
+- For preview links pass a `VmPorts` to `vmPortHooks` and contribute the result as a `hooks` listener.
+- Run the shared contract against a stand-in for your client:
+  `vmContract('<id>', makeHost)` from `bakers-cli/addons/runtime-vm/tests/contract.ts`.
+
+The sandbox's user needs passwordless `sudo`, `git`, `node` and, for site work, Docker and DDEV.
+A backend package in this repository also needs its entry in `PERMITTED_SIBLINGS`
+(`bakers-cli/scripts/assert-acyclic.mjs`).
 
 ## Package and register it
 

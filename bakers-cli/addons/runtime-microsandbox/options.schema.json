@@ -39,7 +39,7 @@
       "type": "string",
       "pattern": "^[0-9]+[gG]$",
       "default": "30g",
-      "description": "Size of each new ticket VM's ext4 root disk (msb create --root-disk flat:<size>). It holds the work tree and the Docker images and volumes. An existing VM keeps its size until msb rm."
+      "description": "Size of each new ticket VM's ext4 root disk (msb create --root-disk). It holds the work tree and the Docker images and volumes. An existing VM keeps its size until msb rm."
     },
     "image": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/image",
@@ -94,7 +94,7 @@
           "description": "A warm source older than this many days is rebuilt in the background; tickets keep using it meanwhile."
         }
       },
-      "description": "Start new ticket VMs from a warm source per project, made by a clean VM that runs only the provision_up profile the project names in runtime.<alias>.warm. {} turns it on. Absent, or a project that names no profile: every VM starts cold."
+      "description": "Start new ticket VMs from a warm source per project, made by a clean VM that runs only the provision_up profile the project names in runtime.microsandbox.warm. {} turns it on. Absent, or a project that names no profile: every VM starts cold."
     },
     "network": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/network",
