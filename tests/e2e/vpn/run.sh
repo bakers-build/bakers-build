@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The private network end to end, on this worktree's running recipe-test site and its Headscale:
 # north-lead reaches north-bot-runner over SSH, south-lead does not, and access ends within 60 s.
-# Then the same with a workspace's own Headscale, which only `bakers vpn-sync` connects to bakers.
+# Then the same with a workspace's own Headscale, which only the sync in `bakers daemon` connects to bakers.
 #   bash tests/e2e/vpn/run.sh [site|own]    one half only
 # Needs a built bakers-cli (`pnpm -r run build`) and tailscale and tailscaled on this host, whose
 # binaries the test nodes run in containers; the host's own Tailscale is never touched.
@@ -31,7 +31,7 @@ cleanup() {
   local rc=$?
   set +e
   headscale=ddev-$site-headscale
-  [ "$rc" = 0 ] || tail -n 20 "$work"/*.log >&2
+  [ "$rc" = 0 ] || { synced >"$work/sync.log"; tail -n 20 "$work"/*.log >&2; }
   docker ps -aq --filter "name=^$prefix-" | xargs -r docker rm -f >/dev/null
   world restore
   hs nodes list -o json | jq -r '.[].id' | while read -r id; do hs nodes delete "$id" --force; done
@@ -87,10 +87,10 @@ key_id=$(sed -n 's/^API key \([0-9]*\) .*/\1/p' "$work/key.log")
 node_ runner & node_ north & node_ south & node_ claimer & wait
 on runner useradd --create-home bakers
 on runner bash -c "node -e 'require(\"http\").createServer((q, r) => r.end(\"reached\")).listen(80)' >/dev/null 2>&1 &"
-docker exec -e BAKERS_VPN_CLIENT_SECRET="$secret" "$prefix-runner" node --input-type=module -e "
+docker exec -e CLIENT_SECRET="$secret" "$prefix-runner" node --input-type=module -e "
 import { joinVpn } from '/var/www/html/bakers-cli/addons/tailscale/dist/src/vpn.js';
 const log = (_, text) => console.log(text);
-await joinVpn({ vpn: { session: async () => ({ login_server: 'https://$domain' }) }, machineId: '$machine', logger: { info: log, warn: log } }, 'bakers');
+await joinVpn({ vpn: { session: async () => ({ login_server: 'https://$domain' }) }, machineId: '$machine', logger: { info: log, warn: log } }, 'bakers', process.env.CLIENT_SECRET);
 " >"$work/join.log" 2>&1
 nodes | jq -e --arg host "bb-$machine" 'length == 1 and .[0].name == $host and .[0].owner.tags == ["tag:bb-machine"]' >/dev/null || fail "AC2 runner join"
 pass "AC2 the runner joined as bb-$machine with tag:bb-machine"
@@ -115,7 +115,7 @@ pass "AC2 a person's claim of tag:bb-machine is refused, no node"
 # --- AC3, AC5: before any policy nobody gets in; then only who sees the machine, only port 22, only as bakers.
 if ssh_ north bakers; then fail "AC3 reach without a policy"; fi
 container sync -e VISIBILITY_FILE=$visibility -e VPN_API_URL="https://$domain" -e VPN_API_KEY="$api_key" -e VPN_DOMAIN="$domain" \
-  -- node bakers-cli/addons/tailnet-sync/dist/src/main.js
+  -- node bakers-cli/addons/tailscale/dist/src/main.js
 wait_for 15 logged grant_added || fail "the sync wrote no grant"
 wait_for 20 ssh_ north bakers || fail "AC5 north-lead cannot ssh"
 pass "AC3 AC5 north-lead: ssh bakers@bb-$machine, no key"
@@ -226,8 +226,15 @@ process.once('beforeExit', async () => log({}, (await checkVpn(context, 'bakers'
 JS
   grep -q "joined https://$domain as bb-$machine" "$work/own-join.log" && grep -q "vpn: ok — joined as bb-$machine" "$work/own-join.log"
 }
-container sync -e VPN_API_URL="https://$domain" -e VPN_API_KEY="$own_key" \
-  -- bash -c "$sign_in && exec node bakers-cli/bin/bakers vpn-sync '$(of workspace)' --config '$connection'"
+mkdir -m 700 "$work/bakers"
+(umask 077; echo "VPN_API_KEY=$own_key" >"$work/bakers/.bakers.env")
+cat >"$work/bakers/machine.config.js" <<JS
+export default ({ env }) => ({ schema_version: 1, machine_id: 'vpn-e2e-sync', label: 'vpn-e2e-sync', addons: [{ use: '@bakers-build/addon-tailscale', with: {
+  sync: { workspace: '$(of workspace)', url: 'https://$domain', api_key: env('VPN_API_KEY') },
+} }] });
+JS
+container sync -v "$work/bakers:/bakers-home:ro" \
+  -- bash -c "cp -r /bakers-home /root/.bakers && install -D -m 600 '$connection' /root/.bakers/connections/default.js && $sign_in && exec node bakers-cli/bin/bakers daemon run"
 on box bash -c "$sign_in" >"$work/own-auth.log" 2>&1 || fail "own: the runner cannot sign in to bakers"
 join || fail "own: the machine did not join"
 machine_node() { nodes | jq -c --arg host "bb-$machine" '[.[] | select((.owner.tags // []) | index("tag:bb-machine"))] | if length == 1 and .[0].name == $host then .[0] else empty end'; }

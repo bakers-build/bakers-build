@@ -126,15 +126,15 @@ FROM node:22-bookworm-slim AS tailnet-sync-build
 WORKDIR /repo/bakers-cli
 RUN npm install --no-save --no-audit --no-fund typescript@5.9.3 @types/node@22
 COPY bakers-cli/tsconfig.base.json ./
-COPY bakers-cli/addons/tailnet-sync/package.json bakers-cli/addons/tailnet-sync/tsconfig.json addons/tailnet-sync/
-# Only the file mode; the rest is the CLI's `bakers vpn-sync`.
-COPY bakers-cli/addons/tailnet-sync/src/main.ts bakers-cli/addons/tailnet-sync/src/policy.ts bakers-cli/addons/tailnet-sync/src/sync.ts addons/tailnet-sync/src/
-RUN npx tsc -p addons/tailnet-sync
+COPY bakers-cli/addons/tailscale/package.json bakers-cli/addons/tailscale/tsconfig.json addons/tailscale/
+# Only the file mode; the rest is the CLI's `bakers tailscale sync`.
+COPY bakers-cli/addons/tailscale/src/main.ts bakers-cli/addons/tailscale/src/policy.ts bakers-cli/addons/tailscale/src/sync.ts addons/tailscale/src/
+RUN npx tsc -p addons/tailscale
 
 FROM node:22-bookworm-slim AS tailnet-sync
 WORKDIR /app
-COPY bakers-cli/addons/tailnet-sync/package.json ./
-COPY --from=tailnet-sync-build /repo/bakers-cli/addons/tailnet-sync/dist/src dist/src
+COPY bakers-cli/addons/tailscale/package.json ./
+COPY --from=tailnet-sync-build /repo/bakers-cli/addons/tailscale/dist/src dist/src
 USER node
 CMD ["node", "dist/src/main.js"]
 

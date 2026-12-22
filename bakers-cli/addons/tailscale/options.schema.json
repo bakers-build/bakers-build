@@ -16,6 +16,38 @@
       "maximum": 65535,
       "default": 22,
       "description": "Port in the published SSH connection URL, from 1 through 65535."
+    },
+    "client_secret": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The runners' OAuth client secret of the Headscale, as env('BAKERS_VPN_CLIENT_SECRET'). Without it the machine asks to be admitted."
+    },
+    "sync": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace",
+        "url",
+        "api_key"
+      ],
+      "description": "The workspace's own Headscale that `bakers tailscale sync` serves; only on the one machine that runs it.",
+      "properties": {
+        "workspace": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Short name of the workspace, from its address in bakers.build."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Address of the Headscale, such as https://vpn.example.org."
+        },
+        "api_key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "API key of the Headscale, as env('VPN_API_KEY')."
+        }
+      }
     }
   }
 }

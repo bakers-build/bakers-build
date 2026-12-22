@@ -440,6 +440,7 @@ function validateHookListeners(value: unknown): HookListener[] {
       'resolve_link',
       'expose_port',
       'unexpose_port',
+      'daemon_started',
       'runner_started',
       'runner_check',
     ]) {

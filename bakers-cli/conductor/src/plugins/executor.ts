@@ -124,6 +124,13 @@ export interface RunnerContext {
   logger: Pick<ConductorLogger, 'info' | 'warn' | 'error'>;
 }
 
+/** What `daemon_started` listeners get. */
+export interface DaemonContext {
+  /** Where the running CLI resolves packages, for `loadBbConfig`. */
+  resolveBases: string[];
+  log: (line: string) => void;
+}
+
 /** One `runner check` row; `ok: false` fails the check. */
 export interface RunnerCheckRow {
   text: string;
@@ -146,6 +153,12 @@ export type HookListener = { [K in HookName]?: HookListenerFn } & {
   expose_port?: ExposePort;
   /** Ends what `expose_port` started, once the service's tunnel is down. */
   unexpose_port?: UnexposePort;
+  /**
+   * Background work of `bakers daemon`, once per machine and only for addons in
+   * the machine config. It may run until the daemon's process ends; a rejection
+   * is logged and not retried.
+   */
+  daemon_started?: (ctx: DaemonContext) => void | Promise<void>;
   /** Starts what lives as long as the serving runner; `stop` runs on its way out. A failure is logged, never fatal. */
   runner_started?: (
     ctx: RunnerContext,

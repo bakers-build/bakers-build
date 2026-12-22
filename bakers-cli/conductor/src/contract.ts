@@ -70,6 +70,7 @@ export type { CommandRunOptions, EnvCommand } from './plugins/commands.js';
 export type {
   BbExecutor,
   ConductorStartContext,
+  DaemonContext,
   ExecutorCapabilities,
   HookContext,
   HookListener,

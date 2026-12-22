@@ -111,8 +111,8 @@ docker compose -f docker-compose.yml -f traefik.yml -f vpn.yml --profile vpn up 
 docker compose exec headscale headscale api oauth-clients create auth_keys --tags tag:bb-machine -d runners
 ```
 
-   It belongs to the runners only, as `BAKERS_VPN_CLIENT_SECRET` in their environment, never in
-   the server's `.env`. With it, each runner mints its own single-use join key
+   It belongs to the runners only, as `client_secret` of the
+   [Tailscale addon](../addons/tailscale.md#options), never in the server's `.env`. With it, each runner mints its own single-use join key
    ([Tailscale addon](../addons/tailscale.md#private-network)).
 
 5. Create the API key of the policy sync, which writes the rules from who may see which machine:
@@ -131,14 +131,14 @@ docker compose exec headscale headscale api keys create --expiry 365d
 This Headscale belongs to you as its operator; bakers.build runs no network of its own and holds no
 key for it. A workspace admin enters its address once, in the workspace settings under *VPN login
 server*, as `https://VPN_DOMAIN` (https, host and optional port only). Every runner of the
-workspace then joins it when it starts, provided its environment holds the secret from step 4. A
+workspace then joins it when it starts, provided its machine config holds the secret from step 4. A
 workspace may name any Headscale or Tailscale login server the same way; a Headscale that does not
 run beside the server needs the steps of the next section.
 
 ## A workspace's own Headscale
 
 A workspace can run its own Headscale anywhere, for example with a hosted bakers.build. Members sign
-in to it with their bakers.build account, and one command, `bakers vpn-sync`, running on your side,
+in to it with their bakers.build account, and a sync that the CLI runs on your side
 writes the access rules, admits machines and removes the devices of people who leave. bakers.build
 gets no key to your Headscale and never connects to it.
 
@@ -175,17 +175,43 @@ only those with a runner in the workspace, so a
 machines belong to the network fits best. **A machine the account does not see gets no rule and cannot join.**
 
 On a host that is always on, install the CLI, [connect it](/configuration/connection) as that
-account, and create an API key in your Headscale with `headscale api keys create --expiry 365d`. Then start the
-sync with the workspace's short name from its address in bakers.build:
+account, and create an API key in your Headscale with `headscale api keys create --expiry 365d`. Put
+the key into the [secrets file](/configuration/machine#secrets-file) `~/.bakers/.bakers.env`:
 
 ```sh
-export VPN_API_URL=https://vpn.example.org
-export VPN_API_KEY='<the API key>'
-bakers vpn-sync <workspace>
+VPN_API_KEY=<the API key>
 ```
 
-It runs until you stop it, so run it under a service manager that restarts it, and renew the API key
-before it expires. The key stays in the environment of this one command; give it to no runner.
+Add the Tailscale addon to `~/.bakers/machine.config.js`, with the workspace's short name from its
+address in bakers.build:
+
+```js
+export default ({ env }) => ({
+  // … your settings
+  addons: [
+    {
+      use: '@bakers-build/addon-tailscale',
+      with: {
+        sync: { workspace: 'acme', url: 'https://vpn.example.org', api_key: env('VPN_API_KEY') },
+      },
+    },
+  ],
+});
+```
+
+Then install the [bakers daemon](../addons/daemon.md). It runs the sync in the background and starts it
+again after a reboot; on Linux without a login too, after `loginctl enable-linger $USER`:
+
+```sh
+bakers daemon install
+```
+
+Run it again after you change the entry or the key. To watch the sync, read the daemon's log
+(`journalctl --user -u bakers-daemon -f`). `bakers tailscale sync` runs the same sync in the foreground,
+for a first try or your own service manager; never run both.
+
+Renew the API key before it expires. The key can change every rule: keep it on this one host, and run
+no agents there, because a run without isolation can read the file.
 
 - **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
   hand. Two syncs, or two workspaces that name the same Headscale, would overwrite each other's rules
@@ -200,12 +226,12 @@ before it expires. The key stays in the environment of this one command; give it
 
 ### 3. Let the machines join
 
-A runner without `BAKERS_VPN_CLIENT_SECRET` asks bakers.build to be admitted, and the sync admits
+A runner without `client_secret` asks bakers.build to be admitted, and the sync admits
 its machine within seconds as `bb-<machine>`. Nothing has to be set on the machine
 ([Tailscale addon](../addons/tailscale.md#private-network)).
 
 A machine that joined earlier with a client secret carries no tag of its own, so it gets no rule.
-Remove `BAKERS_VPN_CLIENT_SECRET` from its environment, run `tailscale logout`, and restart the runner.
+Remove `client_secret` from its machine config, run `tailscale logout`, and restart the runner.
 
 Each admitted machine carries `tag:bb-m-<uuid>`, with the UUID of its machine in bakers.build, which
 only the sync can give. A rule follows that tag, so a new machine that takes the name of a removed one

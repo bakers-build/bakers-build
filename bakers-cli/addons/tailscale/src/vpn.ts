@@ -1,6 +1,6 @@
 // Joins the workspace's VPN login server: with the operator's OAuth client secret
 // through a single-use key the runner mints itself, without it by asking the
-// workspace's `bakers vpn-sync` to admit the waiting login. bakers installs and
+// workspace's `bakers tailscale sync` to admit the waiting login. bakers installs and
 // changes nothing on the machine: a missing piece is reported with its fix.
 
 import { execFile } from 'node:child_process';
@@ -15,8 +15,8 @@ const JOIN_MS = 180_000;
 const TAG = 'tag:bb-machine';
 /** The VPN sync adds this with the machine's UUID, and access follows it. */
 const OWN_TAG = 'tag:bb-m-';
-const SECRET_ENV = 'BAKERS_VPN_CLIENT_SECRET';
-const ADMISSION = `the workspace's \`bakers vpn-sync\` must be running to admit it, or ${SECRET_ENV} set`;
+const ADMISSION =
+  "the workspace's `bakers tailscale sync` must be running to admit it, or the addon's client_secret set";
 const RERUN = 'then rerun `bakers runner check`';
 
 type VpnState =
@@ -35,8 +35,9 @@ type VpnState =
 export async function checkVpn(
   ctx: RunnerContext,
   sshUser: string,
+  secret?: string,
 ): Promise<RunnerCheckRow> {
-  const state = await vpnState(ctx, sshUser);
+  const state = await vpnState(ctx, sshUser, secret);
   switch (state.kind) {
     case 'off':
       return { text: 'vpn: off', ok: true };
@@ -61,6 +62,7 @@ export async function checkVpn(
 export async function joinVpn(
   ctx: RunnerContext,
   sshUser: string,
+  secret?: string,
 ): Promise<{ stop(): Promise<void> } | undefined> {
   const secrets: string[] = [];
   const joinFailed = (err: unknown) => {
@@ -68,7 +70,7 @@ export async function joinVpn(
     ctx.logger.warn({}, redact(`vpn: join failed — ${reason}`, secrets));
   };
   try {
-    const state = await vpnState(ctx, sshUser);
+    const state = await vpnState(ctx, sshUser, secret);
     if (state.kind === 'missing') ctx.logger.warn({}, state.text);
     if (state.kind !== 'join') return undefined;
     if (!state.secret) {
@@ -191,6 +193,7 @@ function ofOtherMachine(
 async function vpnState(
   ctx: RunnerContext,
   sshUser: string,
+  secret?: string,
 ): Promise<VpnState> {
   if (!ctx.vpn || !ctx.machineId) return { kind: 'off' };
   const { login_server: login, machine_uuid: uuid } = await ctx.vpn.session();
@@ -259,11 +262,10 @@ async function vpnState(
       `tailscaled does not let ${user} run tailscale up`,
       `allow it: sudo tailscale set --operator=${user}`,
     );
-  const secret = process.env[SECRET_ENV];
   if (!secret && !ctx.vpn.join)
     return missing(
-      `${SECRET_ENV} is not set`,
-      "set it to the runners' OAuth client secret from your VPN operator",
+      'client_secret of the Tailscale addon is not set',
+      "set it in ~/.bakers/machine.config.js to the runners' OAuth client secret from your VPN operator",
     );
   return { kind: 'join', login, host, uuid, ...(secret ? { secret } : {}) };
 }

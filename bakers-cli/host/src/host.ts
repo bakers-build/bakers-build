@@ -5,7 +5,7 @@ import { commands as deploymentCommands } from '@bakers-build/addon-deployment/p
 import { commands as dropshCommands } from '@bakers-build/addon-dropsh/preset';
 import { commands as infoCommands } from '@bakers-build/addon-info/preset';
 import { commands as portsCommands } from '@bakers-build/addon-ports/preset';
-import { commands as vpnSyncCommands } from '@bakers-build/addon-tailnet-sync/preset';
+import { commands as tailscaleCommands } from '@bakers-build/addon-tailscale/preset';
 import { commands as trackCommands } from '@bakers-build/addon-track/preset';
 import { commands as conductorCommands } from '@bakers-build/conductor/preset';
 import {
@@ -51,7 +51,7 @@ function composeCommandSurface(): CommandDescriptor[] {
     daemonCommands,
     portsCommands,
     trackCommands,
-    vpnSyncCommands,
+    tailscaleCommands,
   ];
   let acc: CommandDescriptor[] = [];
   for (const fn of accumulators) {

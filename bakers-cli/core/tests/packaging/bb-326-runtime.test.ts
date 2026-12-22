@@ -103,9 +103,7 @@ describe('BB-326 runtime packaging', () => {
     // 42 since `@bakers-build/addon-daemon`; it sets no `engines`.
     // 43 since `@bakers-build/addon-runtime-sbx` (one sbx microVM per
     // ticket); it sets no `engines`.
-    // 44 since `@bakers-build/addon-tailnet-sync` ships with the CLI; it
-    // sets no `engines`.
-    expect(dirs).toHaveLength(44);
+    expect(dirs).toHaveLength(43);
     for (const dir of dirs) {
       const engines = manifestOf(dir).engines?.node;
       if (engines !== undefined)

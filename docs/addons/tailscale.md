@@ -10,7 +10,7 @@ When the workspace settings name a *VPN login server*, the runner joins it at
 start:
 
 1. It asks the bakers.build server for that address; bakers.build stores no VPN key.
-2. With the OAuth client secret in `BAKERS_VPN_CLIENT_SECRET`
+2. With the OAuth client secret in the option `client_secret`
    ([step 4](../self-hosting/vpn.md#set-it-up)), it mints a single-use key for
    `tag:bb-machine` that expires after five minutes. Without the secret it
    [asks to be admitted](#join-without-a-client-secret).
@@ -28,13 +28,12 @@ user). A manual `connection_url` takes precedence.
 In a [workspace's own Headscale](../self-hosting/vpn.md#a-workspace-s-own-headscale)
 the machine needs no secret. The runner runs `tailscale up` without tags and
 sends the ID of the waiting login to bakers.build, which keeps it for two
-minutes. The workspace's `bakers vpn-sync` admits the machine and tags it. The
+minutes. The workspace's `bakers tailscale sync` admits the machine and tags it. The
 runner waits up to three minutes in the background, else asks again at its next start.
 
 ### Prerequisites
 
-bakers installs and changes nothing. `bakers runner check` and the runner start
-name a missing piece with its fix, and the runner still starts:
+`bakers runner check` and the runner start name a missing piece with its fix:
 
 | Missing | Fix |
 |---|---|
@@ -46,8 +45,7 @@ name a missing piece with its fix, and the runner still starts:
 | `tag:bb-machine`, or the tag of this machine | `tailscale logout`, restart the runner |
 
 `bakers runner check` then prints `vpn: ok — joined as
-bb-<machine_id>`, or `vpn: off` without a login server. Before the machine has
-joined, it says what the join needs. The secret, the key and the login ID
+bb-<machine_id>`, or `vpn: off` without a login server. The secret, the key and the login ID
 appear in no log, check output or registration.
 
 ## Tailscale address
@@ -63,6 +61,23 @@ server yourself:
 `tailscale ip -4` runs without a shell, with a three-second limit. Anything
 other than one IPv4 address leaves registration unchanged. Restart the runner
 after address or user changes.
+
+## Secrets
+
+Pass secrets with `env()` from
+[`~/.bakers/.bakers.env`](/configuration/machine#secrets-file). `sync` is for
+[one host](../self-hosting/vpn.md#_2-run-the-sync) only.
+
+```js
+export default ({ env }) => ({
+  addons: [
+    {
+      use: '@bakers-build/addon-tailscale',
+      with: { client_secret: env('BAKERS_VPN_CLIENT_SECRET') },
+    },
+  ],
+});
+```
 
 ## Options
 

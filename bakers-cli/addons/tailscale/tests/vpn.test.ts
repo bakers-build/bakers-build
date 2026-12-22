@@ -71,7 +71,7 @@ beforeEach(() => {
   vi.mocked(execFile).mockReset();
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubEnv('BAKERS_VPN_CLIENT_SECRET', SECRET);
+  clientSecret = SECRET;
   vi.stubEnv('USER', undefined);
   vi.spyOn(process, 'getuid').mockReturnValue(1000);
 });
@@ -81,7 +81,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const hook = () => tailscaleHook(undefined);
+let clientSecret: string | undefined;
+const hook = () =>
+  tailscaleHook(clientSecret ? { client_secret: clientSecret } : undefined);
 const check = async (login: string | null | undefined) =>
   (await hook().runner_check?.(context(login))) ?? [];
 
@@ -207,7 +209,7 @@ describe('VPN join without a client secret', () => {
     vpn: { session: async () => ({ login_server: LOGIN }), join },
   });
   beforeEach(() => {
-    vi.stubEnv('BAKERS_VPN_CLIENT_SECRET', undefined);
+    clientSecret = undefined;
     vi.useFakeTimers();
   });
   afterEach(() => void vi.useRealTimers());
@@ -265,7 +267,7 @@ describe('VPN join without a client secret', () => {
     expect(join.mock.calls.length).toBeGreaterThan(2);
     expect(logs).toHaveLength(1);
     expect(logs[0]).toContain('refused [redacted]');
-    expect(logs[0]).toContain('bakers vpn-sync');
+    expect(logs[0]).toContain('bakers tailscale sync');
     expect(logs.join()).not.toContain(LOGIN_ID);
   });
 
@@ -309,7 +311,7 @@ describe('VPN join without a client secret', () => {
     await vi.advanceTimersByTimeAsync(200_000);
     expect(logs).toHaveLength(1);
     expect(logs[0]).toContain('not admitted within 3 minutes');
-    expect(logs[0]).toContain('bakers vpn-sync');
+    expect(logs[0]).toContain('bakers tailscale sync');
   });
 
   it('never logs the login ID of an unexpected server', async () => {
@@ -420,8 +422,8 @@ describe('VPN join without a client secret', () => {
     tailscale(ready);
     const rows = await hook().runner_check?.(asking(async () => {}));
     expect(rows?.[0]?.ok).toBe(true);
-    expect(rows?.[0]?.text).toContain('bakers vpn-sync');
-    expect(rows?.[0]?.text).toContain('BAKERS_VPN_CLIENT_SECRET');
+    expect(rows?.[0]?.text).toContain('bakers tailscale sync');
+    expect(rows?.[0]?.text).toContain('client_secret');
   });
 });
 
