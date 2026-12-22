@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
-use Drupal\bb_core\Access\BbRankEntityFence;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Ticket\TicketOutputFields;
@@ -54,13 +53,6 @@ trait TicketInputTrait {
    */
   protected function writer(): TicketWriter {
     return \Drupal::service('bb_core.ticket_writer');
-  }
-
-  /**
-   * The fence that decides where the caller may create.
-   */
-  protected function fence(): BbRankEntityFence {
-    return \Drupal::service('bb_core.rank_entity_fence');
   }
 
   /**
