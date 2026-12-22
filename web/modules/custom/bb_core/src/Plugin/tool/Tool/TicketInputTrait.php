@@ -9,10 +9,11 @@ use Drupal\bb_core\Entity\BbTerm;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Ticket\OriginUrl;
+use Drupal\bb_core\Ticket\TicketOutputFields;
+use Drupal\bb_core\Ticket\TicketPayload;
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Entity\EntityInterface;
 use Drupal\user\UserInterface;
 
 /**
@@ -35,10 +36,20 @@ trait TicketInputTrait {
   }
 
   /**
-   * A timestamp as the tools return it: ISO 8601, machine-readable.
+   * The projection of tickets the tools return.
    */
-  protected function isoTime(int $timestamp): string {
-    return date('c', $timestamp);
+  protected function payload(): TicketPayload {
+    return \Drupal::service('bb_core.ticket_payload');
+  }
+
+  /**
+   * The ticket fields this tool returns, as the caller may see them.
+   *
+   * @return array<string, mixed>
+   *   Values keyed by output name.
+   */
+  protected function ticketOutput(BbTicketInterface $ticket): array {
+    return TicketOutputFields::pick($this->getPluginId(), $this->payload()->project($ticket, $this->currentUser));
   }
 
   /**
@@ -94,19 +105,6 @@ trait TicketInputTrait {
   }
 
   /**
-   * The readable blockers as the read and update tools return them.
-   *
-   * @return array<array{identifier: string, title: string, state: string}>
-   *   Each blocker's identifier, title and state, in stored order.
-   */
-  protected function blockers(BbTicketInterface $ticket): array {
-    if (!$ticket->get('blocked_by')->access('view', $this->currentUser)) {
-      return [];
-    }
-    return $this->ticketRows($ticket->getBlockedByIds());
-  }
-
-  /**
    * The base_branch_override to store for a base_branch input.
    *
    * @return string|null
@@ -114,46 +112,6 @@ trait TicketInputTrait {
    */
   protected function baseBranchOverride(?string $value): ?string {
     return $value === '' ? NULL : $value;
-  }
-
-  /**
-   * The readable parent as the ticket tools return it.
-   *
-   * @return array{identifier: string, title: string, state: string}|null
-   *   The parent's identifier, title and state; NULL when unset or unreadable.
-   */
-  protected function parentRow(BbTicketInterface $ticket): ?array {
-    $id = $ticket->get('parent_id')->target_id;
-    return $id === NULL ? NULL : ($this->ticketRows([$id])[0] ?? NULL);
-  }
-
-  /**
-   * The readable tickets of these ids, as identifier, title and state rows.
-   *
-   * @param array<int|string> $ids
-   *   Ticket ids, in the order to return.
-   *
-   * @return array<array{identifier: string, title: string, state: string}>
-   *   One row per readable ticket; unreadable ones are omitted.
-   */
-  protected function ticketRows(array $ids): array {
-    if (!$ids) {
-      return [];
-    }
-    $storage = $this->entities()->getStorage('bb_ticket');
-    // Entity access alone admits other workspaces; the scoped query does not.
-    $readable = array_map('intval', $storage->getQuery()->accessCheck(TRUE)->condition('id', $ids, 'IN')->execute());
-    $rows = [];
-    foreach ($storage->loadMultiple(array_intersect($ids, $readable)) as $found) {
-      if ($found instanceof BbTicketInterface && $found->access('view', $this->currentUser)) {
-        $rows[] = [
-          'identifier' => $found->getIdentifier(),
-          'title' => $found->getTitle(),
-          'state' => (string) $found->get('state')->value,
-        ];
-      }
-    }
-    return $rows;
   }
 
   /**
@@ -237,14 +195,6 @@ trait TicketInputTrait {
   }
 
   /**
-   * The stored priority as the read and update tools return it.
-   */
-  protected function priorityOf(BbTicketInterface $ticket): ?int {
-    $value = $ticket->get('priority')->value;
-    return $value === NULL ? NULL : (int) $value;
-  }
-
-  /**
    * A time estimate input in seconds; 0 and NULL mean none.
    *
    * @param int|null $value
@@ -266,27 +216,12 @@ trait TicketInputTrait {
   }
 
   /**
-   * The stored origin, NULL when absent or not readable.
-   */
-  protected function originOf(BbTicketInterface $ticket): ?string {
-    return $ticket->get('origin')->access('view', $this->currentUser) ? $ticket->get('origin')->value : NULL;
-  }
-
-  /**
    * An origin input as stored: a checked URL, NULL for none.
    *
    * @throws \InvalidArgumentException
    */
   protected function origin(?string $value): ?string {
     return OriginUrl::clean($value ?? '') ?: NULL;
-  }
-
-  /**
-   * The stored time estimate in seconds as the read and update tools return it.
-   */
-  protected function timeEstimateOf(BbTicketInterface $ticket): ?int {
-    $value = $ticket->get('time_estimate')->value;
-    return $value === NULL ? NULL : (int) $value;
   }
 
   /**
@@ -344,39 +279,6 @@ trait TicketInputTrait {
       ->condition('name', $names, 'IN')
       ->condition('workspace_id', $workspace->id())
       ->execute();
-  }
-
-  /**
-   * An account as the ticket tools return people, mail only when viewable.
-   *
-   * @return array<string, mixed>
-   *   The person: uuid, name, mail and service_account.
-   */
-  protected function person(EntityInterface $account): array {
-    assert($account instanceof UserInterface);
-    return [
-      'uuid' => $account->uuid(),
-      'name' => $account->getDisplayName(),
-      'mail' => $account->get('mail')->access('view', $this->currentUser) ? $account->get('mail')->value : NULL,
-      // Marker read by name: bb_api_key declares it and depends on bb_core.
-      'service_account' => $account->hasField('bb_service_workspace') && !$account->get('bb_service_workspace')->isEmpty(),
-    ];
-  }
-
-  /**
-   * Readable reviewers and assignee, with mail checked on each user field.
-   *
-   * @return array<string, mixed>
-   *   People in the read/update contract.
-   */
-  protected function ticketPeople(BbTicketInterface $ticket): array {
-    $person = $this->person(...);
-    $reviewers = $ticket->get('reviewers');
-    $assignee = $ticket->get('assignee_user_id');
-    return [
-      'reviewers' => $reviewers->access('view', $this->currentUser) ? array_map($person, $reviewers->referencedEntities()) : [],
-      'assignee' => $assignee->access('view', $this->currentUser) && $assignee->entity ? $person($assignee->entity) : NULL,
-    ];
   }
 
   /**

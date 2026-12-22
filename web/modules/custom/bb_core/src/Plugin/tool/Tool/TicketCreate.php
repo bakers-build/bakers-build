@@ -18,9 +18,6 @@ use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
-use Drupal\tool\TypedData\ListOutputDefinition;
-use Drupal\tool\TypedData\MapOutputDefinition;
-use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * Creates a ticket with a Markdown description and its terms by name.
@@ -135,132 +132,7 @@ use Drupal\tool\TypedData\OutputDefinition;
       required: FALSE,
     ),
   ],
-  output_definitions: [
-    'id' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('UUID'),
-      description: new TranslatableMarkup('The new ticket.'),
-    ),
-    'identifier' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Identifier'),
-      description: new TranslatableMarkup('The ticket identifier, e.g. BAKERS-15.'),
-      nullable: TRUE,
-    ),
-    'title' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Title'),
-      description: new TranslatableMarkup('The saved ticket title.'),
-    ),
-    'origin' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Origin'),
-      description: new TranslatableMarkup('The stored origin, null when absent or not readable.'),
-      nullable: TRUE,
-    ),
-    'state' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('State'),
-      description: new TranslatableMarkup('The initial state id.'),
-    ),
-    'branch_name' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Branch name'),
-      description: new TranslatableMarkup('The ticket’s git branch.'),
-      nullable: TRUE,
-    ),
-    'base_branch' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Base branch'),
-      description: new TranslatableMarkup('The branch the ticket’s work is based on.'),
-    ),
-    'parent' => new MapOutputDefinition(
-      label: new TranslatableMarkup('Parent'),
-      description: new TranslatableMarkup('The readable parent ticket, null when none.'),
-      nullable: TRUE,
-      property_definitions: [
-        'identifier' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Identifier'),
-          description: new TranslatableMarkup('The ticket identifier, e.g. BAKERS-15.'),
-        ),
-        'title' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Title'),
-          description: new TranslatableMarkup('The ticket title.'),
-        ),
-        'state' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('State'),
-          description: new TranslatableMarkup('The ticket’s workflow state id.'),
-        ),
-      ],
-    ),
-    'assignee' => new MapOutputDefinition(
-      label: new TranslatableMarkup('Assignee'),
-      description: new TranslatableMarkup('The saved account.'),
-      nullable: TRUE,
-      property_definitions: [
-        'uuid' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('UUID'),
-          description: new TranslatableMarkup('The user UUID.'),
-        ),
-        'name' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Name'),
-          description: new TranslatableMarkup('The display name.'),
-        ),
-        'mail' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Mail'),
-          description: new TranslatableMarkup('The e-mail address, null without mail view access.'),
-          nullable: TRUE,
-        ),
-        'service_account' => new OutputDefinition(
-          data_type: 'boolean',
-          label: new TranslatableMarkup('Service account'),
-          description: new TranslatableMarkup('Whether the account is a workspace service account, not a person.'),
-        ),
-      ],
-    ),
-    'reviewers' => new ListOutputDefinition(
-      label: new TranslatableMarkup('Reviewers'),
-      description: new TranslatableMarkup('The readable reviewers added.'),
-      item_definition: new MapOutputDefinition(
-        label: new TranslatableMarkup('Reviewer'),
-        description: new TranslatableMarkup('The saved account.'),
-        property_definitions: [
-          'uuid' => new OutputDefinition(
-            data_type: 'string',
-            label: new TranslatableMarkup('UUID'),
-            description: new TranslatableMarkup('The user UUID.'),
-          ),
-          'name' => new OutputDefinition(
-            data_type: 'string',
-            label: new TranslatableMarkup('Name'),
-            description: new TranslatableMarkup('The display name.'),
-          ),
-          'mail' => new OutputDefinition(
-            data_type: 'string',
-            label: new TranslatableMarkup('Mail'),
-            description: new TranslatableMarkup('The e-mail address, null without mail view access.'),
-            nullable: TRUE,
-          ),
-          'service_account' => new OutputDefinition(
-            data_type: 'boolean',
-            label: new TranslatableMarkup('Service account'),
-            description: new TranslatableMarkup('Whether the account is a workspace service account, not a person.'),
-          ),
-        ],
-      ),
-    ),
-    'url' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('URL'),
-      description: new TranslatableMarkup('The ticket’s absolute URL, to link it.'),
-    ),
-  ],
+  // The outputs come from TicketOutputFields.
 )]
 final class TicketCreate extends ToolBase {
 
@@ -321,18 +193,7 @@ final class TicketCreate extends ToolBase {
     if ($unreviewed) {
       $message = new TranslatableMarkup('@created Not every reviewer was added: no such user can be a reviewer in this workspace.', ['@created' => $message]);
     }
-    return ExecutableResult::success($message, [
-      'id' => $ticket->uuid(),
-      'identifier' => $ticket->getIdentifier() ?: NULL,
-      'title' => $ticket->label(),
-      'origin' => $this->originOf($ticket),
-      'state' => $ticket->get('state')->value,
-      'branch_name' => $ticket->get('branch_name')->value,
-      'base_branch' => $ticket->get('base_branch')->value,
-      'parent' => $this->parentRow($ticket),
-      ...$this->ticketPeople($ticket),
-      'url' => $ticket->toUrl()->setAbsolute()->toString(),
-    ]);
+    return ExecutableResult::success($message, $this->ticketOutput($ticket));
   }
 
   /**

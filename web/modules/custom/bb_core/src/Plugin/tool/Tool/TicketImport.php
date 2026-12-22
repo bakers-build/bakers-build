@@ -21,7 +21,6 @@ use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
-use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\user\UserInterface;
 
@@ -162,120 +161,8 @@ use Drupal\user\UserInterface;
       required: FALSE,
     ),
   ],
+  // The ticket fields come from TicketOutputFields.
   output_definitions: [
-    'id' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('UUID'),
-      description: new TranslatableMarkup('The new ticket.'),
-    ),
-    'identifier' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Identifier'),
-      description: new TranslatableMarkup('The ticket identifier, e.g. BAKERS-15.'),
-      nullable: TRUE,
-    ),
-    'title' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Title'),
-      description: new TranslatableMarkup('The saved ticket title.'),
-    ),
-    'origin' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Origin'),
-      description: new TranslatableMarkup('The stored origin, null when absent or not readable.'),
-      nullable: TRUE,
-    ),
-    'state' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('State'),
-      description: new TranslatableMarkup('The stored state id.'),
-    ),
-    'branch_name' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Branch name'),
-      description: new TranslatableMarkup('The ticket’s git branch.'),
-      nullable: TRUE,
-    ),
-    'assignee' => new MapOutputDefinition(
-      label: new TranslatableMarkup('Assignee'),
-      description: new TranslatableMarkup('The saved account.'),
-      nullable: TRUE,
-      property_definitions: [
-        'uuid' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('UUID'),
-          description: new TranslatableMarkup('The user UUID.'),
-        ),
-        'name' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Name'),
-          description: new TranslatableMarkup('The display name.'),
-        ),
-        'mail' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Mail'),
-          description: new TranslatableMarkup('The e-mail address, null without mail view access.'),
-          nullable: TRUE,
-        ),
-        'service_account' => new OutputDefinition(
-          data_type: 'boolean',
-          label: new TranslatableMarkup('Service account'),
-          description: new TranslatableMarkup('Whether the account is a workspace service account, not a person.'),
-        ),
-      ],
-    ),
-    'reviewers' => new ListOutputDefinition(
-      label: new TranslatableMarkup('Reviewers'),
-      description: new TranslatableMarkup('The readable reviewers added.'),
-      item_definition: new MapOutputDefinition(
-        label: new TranslatableMarkup('Reviewer'),
-        description: new TranslatableMarkup('The saved account.'),
-        property_definitions: [
-          'uuid' => new OutputDefinition(
-            data_type: 'string',
-            label: new TranslatableMarkup('UUID'),
-            description: new TranslatableMarkup('The user UUID.'),
-          ),
-          'name' => new OutputDefinition(
-            data_type: 'string',
-            label: new TranslatableMarkup('Name'),
-            description: new TranslatableMarkup('The display name.'),
-          ),
-          'mail' => new OutputDefinition(
-            data_type: 'string',
-            label: new TranslatableMarkup('Mail'),
-            description: new TranslatableMarkup('The e-mail address, null without mail view access.'),
-            nullable: TRUE,
-          ),
-          'service_account' => new OutputDefinition(
-            data_type: 'boolean',
-            label: new TranslatableMarkup('Service account'),
-            description: new TranslatableMarkup('Whether the account is a workspace service account, not a person.'),
-          ),
-        ],
-      ),
-    ),
-    'url' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('URL'),
-      description: new TranslatableMarkup('The ticket’s absolute URL, to link it.'),
-    ),
-    'number' => new OutputDefinition(
-      data_type: 'integer',
-      label: new TranslatableMarkup('Number'),
-      description: new TranslatableMarkup('The ticket number in the project.'),
-      nullable: TRUE,
-    ),
-    'created' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Created'),
-      description: new TranslatableMarkup('The stored creation time, ISO 8601.'),
-    ),
-    'changed' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Changed'),
-      description: new TranslatableMarkup('The stored change time, ISO 8601.'),
-    ),
     'ignored_references' => new ListOutputDefinition(
       label: new TranslatableMarkup('Ignored references'),
       description: new TranslatableMarkup('Parent and blocker values that matched no ticket of the project.'),
@@ -468,21 +355,7 @@ final class TicketImport extends ToolBase {
     if ($unreviewed) {
       $message = new TranslatableMarkup('@imported Not every reviewer was added: no such user can be a reviewer in this workspace.', ['@imported' => $message]);
     }
-    $number = $ticket->get('number')->value;
-    return ExecutableResult::success($message, [
-      'id' => $ticket->uuid(),
-      'identifier' => $ticket->getIdentifier() ?: NULL,
-      'title' => $ticket->label(),
-      'origin' => $this->originOf($ticket),
-      'state' => $ticket->get('state')->value,
-      'branch_name' => $ticket->get('branch_name')->value,
-      ...$this->ticketPeople($ticket),
-      'url' => $ticket->toUrl()->setAbsolute()->toString(),
-      'number' => $number === NULL ? NULL : (int) $number,
-      'created' => $this->isoTime((int) $ticket->get('created')->value),
-      'changed' => $this->isoTime((int) $ticket->get('changed')->value),
-      'ignored_references' => $ignored,
-    ]);
+    return ExecutableResult::success($message, $this->ticketOutput($ticket) + ['ignored_references' => $ignored]);
   }
 
   /**
