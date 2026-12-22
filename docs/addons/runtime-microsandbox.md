@@ -1,7 +1,8 @@
 # microsandbox runtime
 
 **Experimental**, unreleased. Review
-[limits](/agents/isolation-models#experimental-runtimes-known-limits).
+[limits](/agents/isolation-models#experimental-runtimes-known-limits). The
+[recommended sandbox](/provision/security/execution#choose-a-sandbox).
 
 `@bakers-build/addon-runtime-microsandbox` runs a ticket's agent, worktree and DDEV in one
 [microsandbox](https://github.com/superradcompany/microsandbox) (`msb`) microVM per ticket. Unlike
@@ -30,7 +31,7 @@
 - A workspace with run clones: [Git workspace](/addons/workspace-git#isolated-runs) or
   [herdr](/addons/herdr#isolated-runs).
 
-The runner refuses to start, naming the reason, when one is missing.
+Without one the runner refuses to start, naming it.
 
 ## Options
 
@@ -54,9 +55,10 @@ The runner refuses to start, naming the reason, when one is missing.
 
 ## More
 
-- [Network and credentials](/addons/runtime-microsandbox/network): only listed hosts are reachable;
-  the model credential and `secrets` stay on the host.
+- [Network and credentials](/addons/runtime-microsandbox/network): reachable hosts; which secrets
+  stay on the host.
 - [Warm start](/addons/runtime-microsandbox/warm): new VMs from a snapshot of a provisioned one.
+- [In Coder](/addons/runtime-microsandbox/coder).
 
 ## Limits
 
@@ -66,4 +68,4 @@ The runner refuses to start, naming the reason, when one is missing.
   of its memory.
 - The preview ports are fixed when the VM is created.
 
-Unverified: agents other than Claude, and macOS.
+Unverified: agents other than Claude. Not measured, hence refused: macOS.
