@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { lockWarm, pidRuns, unlockWarm } from './warm.js';
+import { alive } from '@bakers-build/core';
+import { lockWarm, unlockWarm } from './warm.js';
 
 /**
  * Host-wide bound on running sandboxes (`maxSandboxes`). A slot belongs to a sandbox, not a
@@ -88,7 +89,7 @@ export const ensureSlot = (
     const running = await deps.running();
     const now = deps.now();
     const busy = (s: Slot) =>
-      (s.busyPid !== undefined && pidRuns(s.busyPid)) ||
+      (s.busyPid !== undefined && alive(s.busyPid)) ||
       (s.held !== undefined && now - s.held < START_MS) ||
       running.get(s.sandbox) === true;
     // A busy record that does not run yet is a sandbox being created or started.

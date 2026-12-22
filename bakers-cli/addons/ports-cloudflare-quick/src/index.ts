@@ -12,10 +12,10 @@ import {
   open as fsOpen,
   readdir as fsReaddir,
   readFile as fsReadFile,
-  readlink as fsReadlink,
 } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import type { PortsTransport } from '@bakers-build/addon-ports/transport';
+import { processIdentity } from '@bakers-build/core';
 import {
   isOwnedArgv,
   type ManagedProcessIdentity,
@@ -86,45 +86,18 @@ function validateData(data: unknown): void {
   }
 }
 
+/** An unreadable process is `null` like a gone one: never proven to be ours. */
 async function readProcIdentity(
   pid: number,
 ): Promise<ManagedProcessIdentity | null> {
   try {
-    const [exeLink, cmdlineRaw, statusRaw, statRaw] = await Promise.all([
-      fsReadlink(`/proc/${pid}/exe`).catch(() => ''),
-      fsReadFile(`/proc/${pid}/cmdline`, 'utf8'),
-      fsReadFile(`/proc/${pid}/status`, 'utf8'),
-      fsReadFile(`/proc/${pid}/stat`, 'utf8'),
-    ]);
-    const argv = cmdlineRaw.split('\0').filter((s) => s.length > 0);
-    const uidMatch = /^Uid:\s+(\d+)/m.exec(statusRaw);
-    const uid = uidMatch?.[1] ? Number(uidMatch[1]) : -1;
-    const afterComm = statRaw.slice(statRaw.lastIndexOf(')') + 2);
-    const startTime = Number(afterComm.split(' ')[19]);
-    return {
-      pid,
-      exe: exeLink.replace(/ \(deleted\)$/, ''),
-      argv,
-      uid,
-      startTime: Number.isFinite(startTime) ? startTime : -1,
-      bootId: await readBootId(),
-    };
+    const identity = processIdentity(pid);
+    return identity
+      ? { ...identity, pid, startTime: identity.startTime ?? -1 }
+      : null;
   } catch {
     return null;
   }
-}
-
-let cachedBootId: string | null = null;
-async function readBootId(): Promise<string> {
-  if (cachedBootId) return cachedBootId;
-  try {
-    const stat = await fsReadFile('/proc/stat', 'utf8');
-    const match = /^btime (\d+)/m.exec(stat);
-    cachedBootId = match?.[1] ?? 'unknown';
-  } catch {
-    cachedBootId = 'unknown';
-  }
-  return cachedBootId;
 }
 
 async function listProcPids(): Promise<number[]> {
@@ -259,7 +232,9 @@ export function createNodeDeps(): QuickDeps {
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
     },
-    bootId: readBootId,
+    // The boot is the host's, so this process names it for every other.
+    bootId: async () =>
+      (await readProcIdentity(process.pid))?.bootId ?? 'unknown',
     env: process.env,
     urlWaitMs: 15_000,
     pollMs: 250,

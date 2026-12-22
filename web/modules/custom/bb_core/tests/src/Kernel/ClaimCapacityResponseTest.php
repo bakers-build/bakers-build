@@ -57,7 +57,7 @@ final class ClaimCapacityResponseTest extends ClaimKernelTestBase {
     }
     $owner = $this->conductor->get('owner_user_id')->entity;
     $this->assertInstanceOf(AccountInterface::class, $owner);
-    $resource = new ClaimNextResource($etm, $owner, $this->claimService);
+    $resource = new ClaimNextResource($etm, $owner, $this->claimService, $this->container->get('bb_core.conductor_registrar'));
     $request = Request::create('/jsonapi/bakers/claim-next', 'POST', [], [], [], [],
       json_encode(['data' => ['attributes' => ['conductor_id' => 'node-base']]], JSON_THROW_ON_ERROR));
     for ($poll = 0; $poll < 2; $poll++) {

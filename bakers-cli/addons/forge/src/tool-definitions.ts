@@ -62,7 +62,7 @@ export const FORGE_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
   },
   forge_checks: {
     description:
-      "Status of each check or pipeline job on the head of an owned branch's PR/MR, or on any `ref` (branch or SHA); read only, one shot. Each row: status, required, the forge's raw conclusion (cancelled, skipped, timed_out, ...), run_id, job_id (for forge_job_log), run_started_at. overall is success only when every required check (flagged, or named required) is green; else failure, pending or no_required_checks.",
+      "Status of each check or pipeline job on the head of an owned branch's PR/MR, or on any `ref` (branch or SHA); read only, one shot. Each row: status, required, the forge's raw conclusion (cancelled, skipped, timed_out, ...), run_id, job_id (for forge_job_log), run_started_at. overall is success only when every required check (flagged, or named required) is green; else failure, pending or no_required_checks. A `rules` field appears only when the forge's plan has no branch rules: every check then counts as required, and a skipped one passes unless it is named required or all are skipped.",
     input: {
       type: 'object',
       properties: {
@@ -126,7 +126,18 @@ export const FORGE_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
   },
   forge_merge: {
     description:
-      "Merge the open PR/MR of an owned branch into its base, once it is conflict free and overall is success. Human approval is the workflow's merge gate, not this tool's.",
-    input: { type: 'object', properties: { branch } },
+      "Merge the open PR/MR of an owned branch into its base, once it is conflict free and overall is success; a head without any check merges only with approved_without_checks. Human approval is the workflow's merge gate, not this tool's.",
+    input: {
+      type: 'object',
+      properties: {
+        branch,
+        approved_without_checks: {
+          type: 'string',
+          pattern: '^[0-9a-f]{40}$',
+          description:
+            "the PR/MR's head SHA, only after a person approved merging exactly that commit without checks; ignored when the head has any check",
+        },
+      },
+    },
   },
 };

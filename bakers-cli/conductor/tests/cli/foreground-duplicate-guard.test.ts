@@ -132,12 +132,18 @@ describe('bakers conductor start --foreground duplicate guard (BB-474)', () => {
 
   it('refuses to start a second --foreground process when one is already live, verified by a real pid probe', async () => {
     const remote = new RunningRemote();
+    // Nothing injected: the start would select these itself, but only after the guard.
+    const config = makeConfig();
+    const agent = claudeAgent();
+    config.agents = [{ agent }];
+    const selections = [
+      vi.spyOn(config.executor, 'createExecutor'),
+      vi.spyOn(config.workspace, 'createWorkspace'),
+      vi.spyOn(agent, 'createAgent'),
+    ];
     const deps: BbCliDeps = {
       remote,
-      config: makeConfig(),
-      executor: new FakeExecutor({ outcome: 'exited' }),
-      workspace: new FakeWorkspace(),
-      agents: [{ id: 'claude', agent: claudeAgent() }],
+      config,
       procProbe: fakeProcProbe(4242),
     };
     const program = buildConductorProgram(deps);
@@ -157,6 +163,7 @@ describe('bakers conductor start --foreground duplicate guard (BB-474)', () => {
     // second registration under the same identity.
     expect(lines.some((l) => l.includes('already running'))).toBe(true);
     expect(remote.registrations).toHaveLength(0);
+    for (const select of selections) expect(select).not.toHaveBeenCalled();
   });
 
   it('--force removes the stopped marker the replaced process writes as it exits', async () => {

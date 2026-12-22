@@ -9,6 +9,7 @@
 import { execFile as execFileCallback } from 'node:child_process';
 import { readFile, readlink, stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
+import { processIdentity } from '@bakers-build/core';
 import type { HttpProbe } from './claims.js';
 import type { HostDiscoveryDeps } from './discovery.js';
 import { nodeLockDeps } from './lock.js';
@@ -99,28 +100,11 @@ export const nodeDiscoveryDeps: HostDiscoveryDeps = {
   },
 };
 
-/**
- * AC6 — `/proc/<pid>/stat`'s 22nd field (start time, in clock ticks since
- * boot): a stronger PID-reuse guard than cmdline/deleted-cwd alone, which
- * could coincidentally match a reused pid running a similar-looking process.
- * Pure and exported so the field-counting (the 2nd field is `(comm)`, which
- * may itself contain spaces/parens) is directly testable without `/proc`.
- */
-export function parseProcStatStartTime(stat: string): number | null {
-  const afterComm = stat.slice(stat.lastIndexOf(')') + 2);
-  const fields = afterComm.split(' ');
-  // Field 3 is state (already consumed above as field 2's successor is index
-  // 0 here); starttime is the 22nd field overall, i.e. index 19 of this
-  // remainder (22 - 3 = 19, since fields 1-2 are `pid`/`comm`).
-  const startTime = Number(fields[19]);
-  return Number.isFinite(startTime) ? startTime : null;
-}
-
-/** `null` when the process is gone or the field cannot be parsed — no
- *  process to compare a start time against either way. */
+/** AC6 — a stronger PID-reuse guard than cmdline/deleted-cwd alone. `null` when
+ *  the process is gone or its start time is unreadable: nothing to compare. */
 export async function processStartTime(pid: number): Promise<number | null> {
   try {
-    return parseProcStatStartTime(await readFile(`/proc/${pid}/stat`, 'utf8'));
+    return processIdentity(pid)?.startTime ?? null;
   } catch {
     return null;
   }
@@ -217,13 +201,8 @@ export async function readLegacyTunnelPids(
  */
 export async function isOwnedByCurrentUser(pid: number): Promise<boolean> {
   try {
-    const status = await readFile(`/proc/${pid}/status`, 'utf8');
-    const match = /^Uid:\s+(\d+)/m.exec(status);
-    return (
-      match !== undefined &&
-      match !== null &&
-      Number(match[1]) === process.getuid?.()
-    );
+    const uid = processIdentity(pid)?.uid;
+    return uid !== undefined && uid === process.getuid?.();
   } catch {
     return false;
   }

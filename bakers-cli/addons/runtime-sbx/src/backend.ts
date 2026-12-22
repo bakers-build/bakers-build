@@ -23,6 +23,7 @@ import {
   matchesHost,
   saveRunClone,
   shellQuote,
+  validateMountPlan,
 } from '@bakers-build/core';
 import {
   DDEV_PROXY_SCRIPT,
@@ -701,6 +702,17 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           `runtime-sbx: the run needs ${launch.bindPaths.map((b) => b.target).join(', ')} bound from the host; a sandbox takes its credential from the env, so set the agent's API key in the runner environment`,
           () => false,
         );
+      // Before a slot is claimed or a sandbox made or reused.
+      validateMountPlan({
+        workspace: launch.workspacePath,
+        home,
+        privateState: deps.cachePath,
+        cliRoot: deps.cliRoot,
+        gitDir: loadRunClone(launch.workspacePath)?.gitDir,
+        sharedObjects: launch.sharedObjects,
+        readPaths: launch.readPaths,
+        writePaths: launch.writePaths,
+      });
       const credentials = credentialsFor(launch);
       try {
         synced ??= syncSecrets(options.secrets, deps);

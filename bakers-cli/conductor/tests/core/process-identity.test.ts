@@ -138,8 +138,8 @@ function makeConductor(
   remote: FakeBbRemote,
   overrides: Record<string, unknown> = {},
 ): Conductor {
-  return new Conductor(
-    {
+  return new Conductor({
+    config: {
       site: { base_url: 'http://web', jsonapi_prefix: '/jsonapi' },
       label: 'identity test',
       project: 'bakers',
@@ -153,12 +153,12 @@ function makeConductor(
       ...overrides,
     } as any,
     remote,
-    new FakeExecutor({ outcome: 'exited' }),
-    new FakeWorkspace(),
-    resolvedAgents(),
-    silentLogger(),
-    CHECKOUT,
-  );
+    executor: new FakeExecutor({ outcome: 'exited' }),
+    workspace: new FakeWorkspace(),
+    agents: resolvedAgents(),
+    logger: silentLogger(),
+    checkoutRoot: CHECKOUT,
+  });
 }
 
 /** The 1-element ResolvedAgent[] the Conductor takes. */
