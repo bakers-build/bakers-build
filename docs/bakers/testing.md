@@ -18,8 +18,13 @@ the run), call the `ddev …` command directly through it, for example
 `WORKFLOW.md` › *bb-phase-provision*); otherwise, on a host runtime, read the CI results through
 `forge_checks`.
 
+The static gates ([rules](conventions.md#bakers-cli)) run in the CI job `conductor`, also for a
+PHP-only pull request.
+
 | When | Command |
 |---|---|
+| CLI source, or PHP in `web/modules/custom` | `cd bakers-cli && pnpm duplication` (or `ddev jscpd`): copy-pasted code; needs only the `bakers-cli` dependencies |
+| CLI source | `cd bakers-cli && pnpm lint && pnpm unused` (or `ddev knip`): lint gates, unused code |
 | PHP implementation | `ddev exec ./vendor/bin/phpunit --configuration=phpunit.xml <path/to/AffectedTest.php> …` |
 | Web UI implementation or Playwright behavior changes | `cd tests/playwright && npm test -- --list <affected-generated-feature-path> … && npm test -- <affected-generated-feature-path> …` |
 

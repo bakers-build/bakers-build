@@ -1,0 +1,16 @@
+{
+  "path": ["bakers-cli", "web/modules/custom"],
+  "format": ["typescript", "php"],
+  "mode": "weak",
+  "minTokens": 70,
+  "threshold": 3,
+  "gitignore": true,
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/tests/**",
+    "**/tests-bun/**",
+    "**/*.generated.ts"
+  ],
+  "reporters": ["console"]
+}

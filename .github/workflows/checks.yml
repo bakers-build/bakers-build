@@ -303,6 +303,8 @@ jobs:
           pnpm run build:all
           pnpm run typecheck
           pnpm run lint
+          pnpm run unused
+          pnpm run duplication
           pnpm run test:vitest
       - uses: actions/upload-artifact@v4
         if: always()

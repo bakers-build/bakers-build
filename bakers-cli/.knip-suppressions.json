@@ -1,0 +1,370 @@
+{
+  "version": 1,
+  "suppressions": {
+    "addons/bakers-ui/src/Component/footer-actions/index.ts": {
+      "exports": {
+        "footerActionChips": {},
+        "footerActionsRow": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/conductor/Data/checkout-runners.ts": {
+      "exports": {
+        "checkoutVariants": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/conductor/Data/process.ts": {
+      "exports": {
+        "defaultThisHostKey": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/conductor/Screen/conductor-overview.ts": {
+      "exports": {
+        "conductorOverviewRows": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/conductor/Screen/machine-overview.ts": {
+      "exports": {
+        "machineTitle": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/run/Data/query.ts": {
+      "exports": {
+        "HELD_RUN_STATES": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/run/Data/runs.ts": {
+      "exports": {
+        "CONDUCTOR_RUN_COLUMNS": {},
+        "RUN_COLUMNS": {},
+        "RUN_LIST_RELATIONSHIPS": {},
+        "compareRunsNewestFirst": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/run/Screen/run-actions.ts": {
+      "exports": {
+        "cancelRun": {},
+        "runNumber": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/run/Screen/user-runs.ts": {
+      "exports": {
+        "MemberRunsScreen": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/ticket/Component/ticket-teaser/index.ts": {
+      "exports": {
+        "ticketTeaserRows": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/ticket/Data/parents-all.ts": {
+      "exports": {
+        "MY_WORK_PARENT_PAGE_SIZE": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/ticket/Data/tickets.ts": {
+      "exports": {
+        "loadAllUserTickets": {},
+        "singleRelId": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/ticket/Data/write.ts": {
+      "exports": {
+        "TICKET_TYPE": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/ticket/Form/edit.ts": {
+      "exports": {
+        "EDIT_FIELDS_CLOSED": {},
+        "EDIT_FORM": {},
+        "TERMINAL_TICKET_STATES": {},
+        "ticketState": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/ticket/Form/parent-source.ts": {
+      "exports": {
+        "parentLabel": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/ticket/Screen/edit-assignment-form.ts": {
+      "exports": {
+        "editAssignmentInputContext": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/ticket/Screen/user-tickets.ts": {
+      "exports": {
+        "MemberTicketsScreen": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/ticket/placement.ts": {
+      "exports": {
+        "TICKET_LIST_FILTERS": {}
+      }
+    },
+    "addons/bakers-ui/src/Entity/user/Data/users.ts": {
+      "exports": {
+        "USER_LIST_PAGE_SIZE": {}
+      }
+    },
+    "addons/bakers-ui/src/Kernel/mount.ts": {
+      "exports": {
+        "BODY_INSET": {}
+      }
+    },
+    "addons/bakers-ui/src/Kernel/splash.ts": {
+      "exports": {
+        "SPLASH_FRAME_PAD_X": {}
+      }
+    },
+    "addons/bakers-ui/src/Routing/context.ts": {
+      "exports": {
+        "workspaceContext": {}
+      }
+    },
+    "addons/bakers-ui/src/Screen/async-screen.ts": {
+      "exports": {
+        "RELOAD_TIMEOUT_MS": {}
+      }
+    },
+    "addons/bakers-ui/src/Widget/index.ts": {
+      "exports": {
+        "BODY_INDENT": {},
+        "BODY_INDENT_COLUMNS": {},
+        "FIELDS_REGION": {},
+        "FieldTextarea": {},
+        "MARK_WIDTH": {},
+        "clip": {},
+        "note": {},
+        "padLabel": {},
+        "renderWidget": {}
+      }
+    },
+    "addons/bakers-ui/src/Widget/render.ts": {
+      "exports": {
+        "renderWidget": {}
+      }
+    },
+    "addons/bakers-ui/src/lib/vnode.ts": {
+      "exports": {
+        "BACKGROUND": {},
+        "SPLASH_MS": {},
+        "THEME_SLOTS": {}
+      }
+    },
+    "addons/bakers-ui/src/lib/width.ts": {
+      "exports": {
+        "clusterWidth": {}
+      }
+    },
+    "addons/bakers-ui/tests/support/eaw-oracle.ts": {
+      "exports": {
+        "eawClass": {}
+      }
+    },
+    "addons/claude/measure/agent-proxy.mjs": {
+      "exports": {
+        "createLogBasename": {}
+      }
+    },
+    "addons/codex/src/models.ts": {
+      "exports": {
+        "CODEX_FAMILIES": {}
+      }
+    },
+    "addons/docker-compose/package.json": {
+      "devDependencies": {
+        "@bakers-build/core": {}
+      }
+    },
+    "addons/docker-compose/src/discovery.ts": {
+      "exports": {
+        "parseProcNetTcp": {}
+      }
+    },
+    "addons/dropsh/package.json": {
+      "dependencies": {
+        "@dropsh/plugin-jsonapi-schema": {},
+        "@dropsh/plugin-oauth2": {}
+      }
+    },
+    "addons/dropsh/src/template.ts": {
+      "exports": {
+        "overrideDocument": {}
+      }
+    },
+    "addons/fake/package.json": {
+      "devDependencies": {
+        "@bakers-build/core": {}
+      }
+    },
+    "addons/forge/src/config.ts": {
+      "exports": {
+        "FORGE_SPEC": {}
+      }
+    },
+    "addons/forge/src/tools.ts": {
+      "exports": {
+        "LOG_DEFAULT_BYTES": {},
+        "LOG_MAX_BYTES": {},
+        "isRequired": {}
+      }
+    },
+    "addons/herdr/src/frozen-marker.ts": {
+      "exports": {
+        "FROZEN_TOKEN": {}
+      }
+    },
+    "addons/herdr/src/open-layout.ts": {
+      "exports": {
+        "DEFAULT_OPEN_PANEL_LABEL": {},
+        "DEFAULT_OPEN_TAB_LABEL": {},
+        "OPEN_TAB_TITLE_MAX": {}
+      }
+    },
+    "addons/herdr/src/pane-layout.ts": {
+      "exports": {
+        "parsePaneSplit": {}
+      }
+    },
+    "addons/herdr/src/root-anchor.ts": {
+      "exports": {
+        "defaultRootGitExec": {}
+      }
+    },
+    "addons/herdr/src/worktrees.ts": {
+      "exports": {
+        "cloneWorkspaceId": {},
+        "parseWorktreeList": {}
+      }
+    },
+    "addons/info/package.json": {
+      "dependencies": {
+        "commander": {}
+      }
+    },
+    "addons/name-refs/package.json": {
+      "devDependencies": {
+        "@bakers-build/core": {}
+      }
+    },
+    "addons/orca/src/config.ts": {
+      "exports": {
+        "DEFAULT_TAB_LABEL": {}
+      }
+    },
+    "addons/orca/src/workspace.ts": {
+      "exports": {
+        "porcelainEntries": {}
+      }
+    },
+    "addons/orca/tests/fakes.ts": {
+      "exports": {
+        "REACHABLE": {}
+      }
+    },
+    "addons/ports-cloudflare-quick/src/quick.ts": {
+      "exports": {
+        "originFromArgv": {}
+      }
+    },
+    "addons/ports/src/claim-share.ts": {
+      "exports": {
+        "eligible": {}
+      }
+    },
+    "addons/ports/src/lock.ts": {
+      "exports": {
+        "UnsupportedPlatformError": {}
+      }
+    },
+    "addons/ports/src/tunnel-ops.ts": {
+      "exports": {
+        "sameOrigin": {}
+      }
+    },
+    "addons/runtime-microsandbox/src/backend.ts": {
+      "exports": {
+        "microsandboxBackend": {}
+      }
+    },
+    "addons/runtime-sbx/src/backend.ts": {
+      "exports": {
+        "blockedCounts": {},
+        "sbxBackend": {}
+      }
+    },
+    "addons/tailscale/package.json": {
+      "dependencies": {
+        "commander": {}
+      }
+    },
+    "conductor/package.json": {
+      "dependencies": {
+        "@dropsh/plugin-jsonapi-schema": {},
+        "@dropsh/plugin-oauth2": {}
+      }
+    },
+    "conductor/src/cli/config-schema.ts": {
+      "exports": {
+        "stripVersionHeader": {}
+      }
+    },
+    "conductor/src/cli/config-source-edit.ts": {
+      "exports": {
+        "sameValue": {}
+      }
+    },
+    "conductor/src/cli/config-templates.ts": {
+      "exports": {
+        "DEFAULT_CONDUCTOR_AGENT_ADDONS": {}
+      }
+    },
+    "conductor/src/commands/oven-tools.ts": {
+      "exports": {
+        "EXIT": {}
+      }
+    },
+    "conductor/src/config.ts": {
+      "exports": {
+        "fileForStem": {},
+        "findBbDir": {}
+      }
+    },
+    "conductor/src/core/attempt.ts": {
+      "exports": {
+        "MAX_ATTEMPTS": {}
+      }
+    },
+    "conductor/src/plugins/commands.ts": {
+      "exports": {
+        "envFor": {},
+        "shell": {}
+      }
+    },
+    "core/package.json": {
+      "dependencies": {
+        "@dropsh/plugin-markdown": {}
+      }
+    },
+    "db60-dropsh.config.js": {
+      "files": {
+        "db60-dropsh.config.js": {}
+      }
+    },
+    "host/src/config.ts": {
+      "exports": {
+        "renderConfigReport": {}
+      }
+    },
+    "package.json": {
+      "devDependencies": {
+        "@dropsh/plugin-jsonapi-schema": {},
+        "@dropsh/plugin-oauth2": {}
+      }
+    },
+    "ui/src/bun-runtime.ts": {
+      "exports": {
+        "nodeLibcFamily": {}
+      }
+    }
+  }
+}
