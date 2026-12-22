@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, renameSync, rmSync, statSync } from 'node:fs';
-import { connect, createServer } from 'node:net';
+import { createServer, request } from 'node:http';
+import { pipeline } from 'node:stream';
 
 const planPath = process.argv[2];
 const plan = JSON.parse(readFileSync(planPath, 'utf8'));
@@ -18,6 +19,9 @@ const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 
 // The guest's run env; the VM's start script sources and removes the file.
 const guest = pick((key) => plan.guestKeys.includes(key) || TERMINAL.test(key));
+// The run token stays here; the relay below puts it into each request.
+if ('BAKERS_CONDUCTOR_TOKEN' in guest)
+  guest.BAKERS_CONDUCTOR_TOKEN = 'msb-relay';
 // The msb client needs the terminal and its state directory; a running VM already has its secrets.
 const client = {
   ...pick((key) => TERMINAL.test(key)),
@@ -45,14 +49,31 @@ let relay;
 let own;
 const inode = () => statSync(plan.tools.socket, { throwIfNoEntry: false })?.ino;
 if (plan.tools) {
-  relay = createServer((socket) => {
-    const upstream = connect(plan.tools.port, '127.0.0.1');
-    socket.pipe(upstream).pipe(socket);
-    for (const end of [socket, upstream])
-      end.on('error', () => {
-        socket.destroy();
-        upstream.destroy();
-      });
+  const authorization = `Bearer ${process.env.BAKERS_CONDUCTOR_TOKEN}`;
+  relay = createServer((req, res) => {
+    const upstream = request(
+      {
+        host: '127.0.0.1',
+        port: plan.tools.port,
+        method: req.method,
+        path: req.url,
+        headers: { ...req.headers, authorization },
+        // A connection per request: a kept one may be closed just as the next request starts.
+        agent: false,
+      },
+      (answer) => {
+        res.writeHead(answer.statusCode, answer.headers);
+        // An answer may stay silent for long; its headers must not wait for the first piece.
+        res.flushHeaders();
+        pipeline(answer, res, () => {});
+      },
+    );
+    upstream.on('error', () => {
+      if (res.headersSent) res.destroy();
+      else res.writeHead(502).end('the runner tool server does not answer');
+    });
+    res.on('close', () => upstream.destroy());
+    req.pipe(upstream);
   });
   // Node removes the path it listened on when it ends. Moved into place, the socket is safe from
   // that: by then it may be the one of the VM's next run.
@@ -66,6 +87,8 @@ if (plan.tools) {
 const done = () => {
   if (!relay) return;
   relay.close();
+  // A process the run left behind must not hold the launcher, nor use the token any longer.
+  relay.closeAllConnections();
   if (inode() === own) rmSync(plan.tools.socket, { force: true });
 };
 const child = spawn('msb', plan.argv, { env: client, stdio: 'inherit' });
