@@ -86,6 +86,7 @@ export type {
   SpawnedSession,
   SpawnRunInput,
   VpnAccess,
+  VpnSession,
   WorktreeTeardown,
 } from './plugins/executor.js';
 export type {

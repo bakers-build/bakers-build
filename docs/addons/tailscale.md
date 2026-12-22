@@ -1,7 +1,7 @@
 # Tailscale
 
 `@bakers-build/addon-tailscale` joins this machine to its workspace's private
-network and publishes an SSH connection URL through the machine registration.
+network and publishes an SSH connection URL at registration.
 It works only in machine scope; every runner loads it without an entry.
 
 ## Private network
@@ -16,8 +16,7 @@ start:
    [asks to be admitted](#join-without-a-client-secret).
 3. It runs `tailscale up --reset --login-server <server> --advertise-tags
    tag:bb-machine --ssh --hostname bb-<machine_id>`. `--reset` drops the
-   machine's earlier local Tailscale settings, which `tailscale up` would
-   otherwise refuse to change.
+   machine's earlier local Tailscale settings, which would block it.
 
 A machine already joined there joins nothing again. A machine still signed in
 to another control server, even while stopped, is reported and left unchanged. Once joined, the next runner
@@ -44,9 +43,9 @@ name a missing piece with its fix, and the runner still starts:
 | the right to run `tailscale up` | `sudo tailscale set --operator=$USER` |
 | the local user `bakers` | `sudo useradd --create-home bakers` |
 | Tailscale SSH | Linux or macOS only |
-| `tag:bb-machine` | `tailscale logout`, restart the runner |
+| `tag:bb-machine`, or the tag of this machine | `tailscale logout`, restart the runner |
 
-Rerun `bakers runner check`. It prints `vpn: ok — joined as
+`bakers runner check` then prints `vpn: ok — joined as
 bb-<machine_id>`, or `vpn: off` without a login server. Before the machine has
 joined, it says what the join needs. The secret, the key and the login ID
 appear in no log, check output or registration.

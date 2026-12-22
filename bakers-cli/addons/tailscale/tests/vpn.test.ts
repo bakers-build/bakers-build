@@ -349,6 +349,61 @@ describe('VPN join without a client secret', () => {
     expect(row?.text).toContain('tailscale logout');
   });
 
+  describe('on a server that names the machine by UUID', () => {
+    const TAGS = ['tag:bb-machine', 'tag:bb-m-uuid-new'];
+    const named = (join = async () => {}): RunnerContext => ({
+      ...context(LOGIN),
+      vpn: {
+        session: async () => ({
+          login_server: LOGIN,
+          machine_uuid: 'uuid-new',
+        }),
+        join,
+      },
+    });
+    const node = (tags: string[]) => ({
+      ...ready,
+      'debug prefs': prefs(LOGIN, 'runner', false),
+      'status --json': status('Running', 'bb-box-1', tags),
+    });
+
+    it('a node admitted for a removed machine of this name is not ok', async () => {
+      tailscale(node(['tag:bb-machine', 'tag:bb-m-uuid-old']));
+      const [row] = (await hook().runner_check?.(named())) ?? [];
+      expect(row?.ok).toBe(false);
+      expect(row?.text).toContain('tailscale logout');
+      await hook().runner_started?.(named());
+      expect(logs.join()).toContain('tailscale logout');
+    });
+
+    it.each([
+      ['admitted as this machine', TAGS],
+      ['joined with the client secret', ['tag:bb-machine']],
+    ])('a node %s is ok', async (_name, tags) => {
+      tailscale(node(tags));
+      expect(await hook().runner_check?.(named())).toEqual([
+        { text: 'vpn: ok — joined as bb-box-1', ok: true },
+      ]);
+    });
+
+    it('is not joined while its node still carries the old tag', async () => {
+      const answers: Record<string, string | Error> = { ...ready };
+      tailscale(answers);
+      const started = hook().runner_started?.(named());
+      await vi.advanceTimersByTimeAsync(1_000);
+      answers['status --json'] = status('Running', 'bb-box-1', [
+        'tag:bb-machine',
+        'tag:bb-m-uuid-old',
+      ]);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(logs).toEqual([]);
+      answers['status --json'] = status('Running', 'bb-box-1', TAGS);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await started;
+      expect(logs.join()).toContain(`joined ${LOGIN} as bb-box-1`);
+    });
+  });
+
   it('never sends a login of another server', async () => {
     const answers: Record<string, string | Error> = { ...ready };
     tailscale(answers);

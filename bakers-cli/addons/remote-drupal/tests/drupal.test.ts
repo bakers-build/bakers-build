@@ -2265,6 +2265,13 @@ describe('preview session and host (zero-config previews)', () => {
     });
   });
 
+  it('vpnSession returns the UUID of the machine', async () => {
+    const attributes = { login_server: null, machine_uuid: 'uuid-1' };
+    const post = vi.fn(async () => ({ data: { attributes } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    expect(await remote.vpnSession('runner-1')).toEqual(attributes);
+  });
+
   it('vpnSession refuses an answer without a login server field', async () => {
     const post = vi.fn(async () => ({ data: { attributes: {} } }));
     const remote = new DrupalBbRemote(fakeClient({ post }));

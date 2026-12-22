@@ -13,6 +13,8 @@ import type {
 /** How long a machine waits to be admitted. */
 const JOIN_MS = 180_000;
 const TAG = 'tag:bb-machine';
+/** The VPN sync adds this with the machine's UUID, and access follows it. */
+const OWN_TAG = 'tag:bb-m-';
 const SECRET_ENV = 'BAKERS_VPN_CLIENT_SECRET';
 const ADMISSION = `the workspace's \`bakers vpn-sync\` must be running to admit it, or ${SECRET_ENV} set`;
 const RERUN = 'then rerun `bakers runner check`';
@@ -21,7 +23,13 @@ type VpnState =
   | { kind: 'off' }
   | { kind: 'joined'; host: string }
   | { kind: 'missing'; text: string }
-  | { kind: 'join'; login: string; host: string; secret?: string };
+  | {
+      kind: 'join';
+      login: string;
+      host: string;
+      uuid: string | null | undefined;
+      secret?: string;
+    };
 
 /** `runner_check`: the VPN row. */
 export async function checkVpn(
@@ -64,9 +72,9 @@ export async function joinVpn(
     if (state.kind === 'missing') ctx.logger.warn({}, state.text);
     if (state.kind !== 'join') return undefined;
     if (!state.secret) {
-      const { login, host } = state;
+      const { login, host, uuid } = state;
       const end = new AbortController();
-      void askToJoin(ctx, login, host, secrets, end.signal).then(
+      void askToJoin(ctx, login, host, uuid, secrets, end.signal).then(
         () => ctx.logger.info({}, `vpn: joined ${login} as ${host}`),
         (err: unknown) => {
           if (!end.signal.aborted) joinFailed(err);
@@ -110,6 +118,7 @@ async function askToJoin(
   ctx: RunnerContext,
   login: string,
   host: string,
+  uuid: string | null | undefined,
   secrets: string[],
   signal: AbortSignal,
 ): Promise<void> {
@@ -129,7 +138,7 @@ async function askToJoin(
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     signal.throwIfAborted();
-    if ((await joinedHost()) === host) return;
+    if ((await joinedHost(uuid)) === host) return;
     if (failed !== undefined) throw new Error(failed);
     const status = json(await tailscale(['status', '--json']));
     const url = String(status?.AuthURL ?? '');
@@ -150,16 +159,33 @@ async function askToJoin(
  * The tailnet name of a VPN join (`bb-…`, tagged {@link TAG}, running), or
  * undefined. Short limit: it runs inside the 5 s start-hook deadline.
  */
-export async function joinedHost(): Promise<string | undefined> {
+export async function joinedHost(
+  uuid?: string | null,
+): Promise<string | undefined> {
   const status = json(await tailscale(['status', '--json'], 1500));
   const self = (status?.Self ?? {}) as { HostName?: unknown; Tags?: unknown };
   return status?.BackendState === 'Running' &&
     typeof self.HostName === 'string' &&
     /^bb-[a-z0-9-]+$/.test(self.HostName) &&
-    Array.isArray(self.Tags) &&
-    self.Tags.includes(TAG)
+    tagged(self.Tags) &&
+    !ofOtherMachine(self.Tags, uuid)
     ? self.HostName
     : undefined;
+}
+
+const tagged = (tags: unknown): tags is unknown[] =>
+  Array.isArray(tags) && tags.includes(TAG);
+
+/** Admitted as another machine. A join with the client secret adds no such tag. */
+function ofOtherMachine(
+  tags: unknown[],
+  uuid: string | null | undefined,
+): boolean {
+  return (
+    !!uuid &&
+    !tags.includes(OWN_TAG + uuid) &&
+    tags.some((tag) => String(tag).startsWith(OWN_TAG))
+  );
 }
 
 async function vpnState(
@@ -167,7 +193,7 @@ async function vpnState(
   sshUser: string,
 ): Promise<VpnState> {
   if (!ctx.vpn || !ctx.machineId) return { kind: 'off' };
-  const login = (await ctx.vpn.session()).login_server;
+  const { login_server: login, machine_uuid: uuid } = await ctx.vpn.session();
   if (login === null) return { kind: 'off' };
   const host = `bb-${ctx.machineId.toLowerCase()}`;
   const darwin = process.platform === 'darwin';
@@ -213,13 +239,19 @@ async function vpnState(
         ? `create it: sudo sysadminctl -addUser ${sshUser}`
         : `create it: sudo useradd --create-home ${sshUser}`,
     );
-  if (running && self.HostName === host)
-    return Array.isArray(self.Tags) && self.Tags.includes(TAG)
+  if (running && self.HostName === host) {
+    const problem = !tagged(self.Tags)
+      ? `without ${TAG}`
+      : ofOtherMachine(self.Tags, uuid)
+        ? 'as an earlier machine of this name'
+        : undefined;
+    return problem === undefined
       ? { kind: 'joined', host }
       : missing(
-          `this machine is signed in to ${login} without ${TAG}, so nobody reaches it`,
+          `this machine is signed in to ${login} ${problem}, so nobody reaches it`,
           'run `tailscale logout` and restart the runner to let it join',
         );
+  }
   // Not $USER: a service manager may leave it unset.
   const user = userInfo().username;
   if (!darwin && process.getuid?.() !== 0 && prefs.OperatorUser !== user)
@@ -233,7 +265,7 @@ async function vpnState(
       `${SECRET_ENV} is not set`,
       "set it to the runners' OAuth client secret from your VPN operator",
     );
-  return { kind: 'join', login, host, ...(secret ? { secret } : {}) };
+  return { kind: 'join', login, host, uuid, ...(secret ? { secret } : {}) };
 }
 
 /** A single-use key for {@link TAG} that expires after 300 s. */

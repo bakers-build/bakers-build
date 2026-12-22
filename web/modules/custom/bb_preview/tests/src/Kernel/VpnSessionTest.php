@@ -60,6 +60,20 @@ final class VpnSessionTest extends KernelTestBase {
   }
 
   /**
+   * The runner learns its machine's UUID, which its network tag carries.
+   */
+  public function testMachineUuid(): void {
+    self::assertNull($this->session($this->conductorOwner)->getField('machine_uuid'));
+    $machine = $this->createEntity('bb_machine', [
+      'name' => 'box',
+      'host_key' => 'box',
+      'owner_user_id' => $this->conductorOwner->id(),
+    ]);
+    $this->conductor->set('machine', $machine->id())->save();
+    self::assertSame($machine->uuid(), $this->session($this->conductorOwner)->getField('machine_uuid'));
+  }
+
+  /**
    * Another user's conductor is refused.
    */
   public function testOtherUsersConductor403(): void {
@@ -97,9 +111,16 @@ final class VpnSessionTest extends KernelTestBase {
   }
 
   /**
-   * Asks for the VPN session as the given account.
+   * The login server the given account is told.
    */
   private function loginServer(AccountInterface $account): ?string {
+    return $this->session($account)->getField('login_server');
+  }
+
+  /**
+   * Asks for the VPN session as the given account.
+   */
+  private function session(AccountInterface $account): ResourceObject {
     $this->container->get('current_user')->setAccount($account);
     $resource = VpnSessionResource::create($this->container);
     $resource->setResourceResponseFactory($this->container->get('jsonapi_resources.resource_response_factory'));
@@ -109,7 +130,7 @@ final class VpnSessionTest extends KernelTestBase {
     self::assertSame(200, $response->getStatusCode());
     $object = $response->getResponseData()->getData()->getIterator()->current();
     self::assertInstanceOf(ResourceObject::class, $object);
-    return $object->getField('login_server');
+    return $object;
   }
 
 }
