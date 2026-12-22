@@ -33,6 +33,7 @@ import {
   type VmOptions,
   type VmSpec,
 } from './backend.js';
+import { KitError } from './kits.js';
 import { lockWarm, unlockWarm } from './lock.js';
 import { replacing } from './replace.js';
 import { holdRunning, sandboxPrefix } from './sandboxes.js';
@@ -92,6 +93,43 @@ export const holds =
       () => Date.now() >= until || (ended?.() ?? false),
     );
   };
+
+/**
+ * `make`s the runtime; when its kits do not work, one that holds its runs with the reason. The
+ * runner and its other runtimes go on, and so do the removal and sweep of this one's VMs.
+ */
+export function kitGuard<O extends VmOptions, D extends VmDeps>(
+  label: string,
+  options: O,
+  deps: D,
+  make: (options: O, deps: D) => BbRuntime,
+): BbRuntime {
+  try {
+    return make(options, deps);
+  } catch (err) {
+    if (!(err instanceof KitError)) throw err;
+    deps.logger.warn({}, `${err.message}; the runs of ${label} are held`);
+    const { kits, kitArgs, warm, ...plain } = options;
+    const { projectKits, ...bare } = deps;
+    const runtime = make(plain as O, bare as D);
+    return {
+      ...runtime,
+      async wrap() {
+        throw holds(label)(err);
+      },
+      async envCommand(worktreePath, command, envNames, key) {
+        // A probe and the tunnels' recheck start nothing.
+        if (key !== undefined && key !== 'ports') throw err;
+        return (runtime.envCommand as NonNullable<BbRuntime['envCommand']>)(
+          worktreePath,
+          command,
+          envNames,
+          key,
+        );
+      },
+    };
+  }
+}
 
 /** One VM per ticket, reused by its runs and removed with it; `backend` brings the VM commands. */
 export function vmRuntime(
@@ -326,7 +364,7 @@ export function vmRuntime(
     if (known && listed) {
       // First: every other hold below advises a bare remove.
       const refused = backend.refuse?.(known, clone);
-      if (refused) throw new Error(`${label}: ${refused}`);
+      if (refused) throw heldBy(name, `${label}: ${refused}`);
       if (!known.workload) {
         // shortcut: a record from before workloads varied adopts the first agent that reuses it; a wrong guess fails at launch, then recreate it.
         known.workload = workload;
@@ -414,7 +452,7 @@ export function vmRuntime(
   };
 
   /** The ticket branch at the host's tip in the sandbox's work tree, as a fresh run clone has it. */
-  const syncBranch = async (name: string, ws: string) => {
+  const syncBranch = async (name: string, ws: string, agent: VmAgent) => {
     const record = loadRunClone(ws);
     if (!record)
       throw new Error(`${label}: the workspace provides no run clone`);
@@ -426,6 +464,7 @@ export function vmRuntime(
     await probe().catch(async () => {
       try {
         await backend.stop(name);
+        await backend.start?.(name, agent);
         await probe();
       } catch (err) {
         throw heldBy(
@@ -534,7 +573,7 @@ export function vmRuntime(
             );
           withNode.add(name);
         }
-        await syncBranch(name, launch.workspacePath);
+        await syncBranch(name, launch.workspacePath, agent);
         const env: Record<string, string> = {};
         for (const [k, value] of Object.entries(launch.env))
           if (!HOST_ONLY(k)) env[k] = value;

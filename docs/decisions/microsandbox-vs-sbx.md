@@ -52,8 +52,9 @@ microsandbox with the image the addon builds by default, both from a warm templa
 Memory is the drop in the host's available memory, so other work on the machine blurs it.
 
 **Setup on a new machine:** microsandbox needs the `msb` binary, KVM access and a root-created `MSB_HOME`;
-Docker on the host builds the image. sbx needs its package, KVM access, a Docker account with `sbx login`,
-and kits for DDEV and Node.
+Docker on the host builds the image. sbx needs its package, KVM access, and a Docker account with
+`sbx login`. A DDEV project needs the `ddev` [kit](../addons/build/kits.md) on both; only sbx also needs
+`node`.
 
 **Likely reasons:** a microsandbox snapshot holds the unpacked images and the build cache. sbx loads
 its images from a 2 GB archive into every new sandbox, and its build cache was empty there, so the project's

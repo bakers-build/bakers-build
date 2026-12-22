@@ -13,7 +13,7 @@ import { type AddressInfo, createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { projectRootOf } from '@bakers-build/addon-runtime-vm';
+import { projectKitsOf, projectRootOf } from '@bakers-build/addon-runtime-vm';
 import type { RuntimePlugin } from '@bakers-build/conductor/contract';
 import { cliRootOf } from '@bakers-build/core';
 import {
@@ -183,6 +183,7 @@ export function runtimeMicrosandbox(
         hostPath: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
         home,
         configDir: dirname(config.config_path),
+        projectKits: await projectKitsOf(config),
         freePort: async () => (await listenOnce(0)) as number,
         portIsFree: async (port) => (await listenOnce(port)) !== undefined,
         project: config.project,

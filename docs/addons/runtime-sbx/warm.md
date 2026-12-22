@@ -23,11 +23,11 @@ config, so update every runner of the project first.
 - **Build:** a clean sandbox (never a ticket's) mounts only its warm directory (a shallow clone of the project), runs the
   project's warm profile and nothing else, writes every Docker image into one archive,
   then stops the sandbox and `sbx template save` keeps it as `bakers-warm/<project>-<hash>`. The hash covers the project
-  name and its Git root (the main clone, also from a linked worktree), `image`, `kits` and
-  the profile, so projects never share a template, even two with the same name in different
+  name and its Git root (the main clone, also from a linked worktree), `image`, the kits with their
+  arguments and the profile, so projects never share a template, even two with the same name in different
   workspaces.
 - **Use:** a new `claude` ticket sandbox is created with `--pull never -t <template>`, mounts the
-  archive's directory read-only and `docker load`s it; `memory`, `cpus`, `kits` and `kitArgs` apply
+  archive's directory read-only and `docker load`s it; `memory`, `cpus`, kits and their arguments apply
   as before. Its `provision_up` still runs.
 - **Rebuild:** a missing template, or one older than `warm.maxAgeDays` (default 7), is rebuilt in
   the background; that ticket starts cold, or from the old template. Refresh on demand with
@@ -38,7 +38,7 @@ config, so update every runner of the project first.
   host files, which a template excludes; the warm-up gets secret placeholders only.
 - **Disk:** the archive (`~/.cache/bakers/runtime-sbx/warm-<name>/images.tar`) is about the size of
   the project's images, plus the template in sbx's store. Nothing prunes a template whose name
-  changed (other `image`, `kits`, profile or root): remove it with `sbx template rm
+  changed (other `image`, kits, arguments, profile or root): remove it with `sbx template rm
   bakers-warm/<old>` and `rm -r ~/.cache/bakers/runtime-sbx/warm-<old>*`.
 
 A profile that needs more than the project's files and secret placeholders fails the warm-up.

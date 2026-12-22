@@ -154,6 +154,12 @@ export interface ProjectConfig {
     default?: string;
     /** removed: set runtime.<alias>.locked per runtime */
     read_only?: unknown;
+    /** Kits every ticket VM of this project gets beside the machine's (runtime-sbx, runtime-microsandbox): a kit of its own in the folder kits/ beside this config, else a bundled one (ddev, node). Needs no machine allow. */
+    kits?: {
+      [key: string]: {
+        [key: string]: string;
+      };
+    };
     [key: string]: unknown;
   };
   /** Agent slot keys for every agent addon; a value applies only for a key in the machine's agents.allow. */

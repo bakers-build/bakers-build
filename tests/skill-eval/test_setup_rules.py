@@ -183,6 +183,19 @@ class SetupRulesTest(unittest.TestCase):
         self.assertIn('Only on request', rows[3]['Choose it when'])
         self.assertIn('With every sandbox keep the permission mode `system`', section)
 
+    def test_a_ddev_project_is_set_up_with_the_ddev_kit(self):
+        # The VM images carry no DDEV: a sandbox that promises the `ddev` tool needs the project's kit.
+        section = EXECUTION.read_text().split('## Choose a sandbox', 1)[1].split('\n## ', 1)[0]
+        for row in table_rows_of(section.splitlines()):
+            if '`ddev` tool' in row['Project commands']:
+                with self.subTest(sandbox=row['Sandbox']):
+                    self.assertIn('[kit](/addons/build/kits)', row['Project commands'])
+        self.assertIn('`runtime.kits: { ddev: {} }`', section)
+        kits = next(row for row in blocks(MATRICES[1])['Environment'] if 'kits' in row['Decide'])
+        self.assertIn('.ddev/', kits['When'])
+        self.assertIn('`runtime.kits: { ddev: {} }`', kits['Writes'])
+        self.assertIn('#choose-a-sandbox', kits['Read'])
+
     def test_setup_cases_stay_few(self):
         quick = list(TAKE_ALL.parent.glob('get-started-*.json'))
         cases = [path for path in TAKE_ALL.parent.glob('*.json') if path.name != 'defaults.json' and path not in quick]

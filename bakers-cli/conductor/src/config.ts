@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs';
-import { basename, dirname, isAbsolute, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   type AddonEntry,
@@ -9,6 +9,7 @@ import {
   assertValidConfig,
   type BbConnectionConfig,
   configExport,
+  deriveCheckoutRoot,
   discoverAddons,
   discoverScoped,
   envOptionNames,
@@ -887,6 +888,7 @@ async function loadRuntimes(
     | (Record<string, unknown> & {
         enabled?: string[];
         default?: string;
+        kits?: Record<string, Record<string, string>>;
       })
     | undefined;
   const catalogHooks: unknown[] = [];
@@ -1356,6 +1358,14 @@ async function loadEngineConfig(
     machineBases,
     slotKeyOptions,
   );
+  const kits = projectRuntime?.kits;
+  const usesKits =
+    kits ||
+    [...(machineCtx.runtime?.catalog ?? []), ...(machineCtx.addons ?? [])].some(
+      (entry) =>
+        typeof entry !== 'string' &&
+        (entry.with as { kits?: string[] } | undefined)?.kits,
+    );
   const defaultRuntime = runtimes.entries[runtimes.default] as RuntimePlugin;
   const hookListeners = validateHookListeners([
     ...discovered.hooks,
@@ -1439,6 +1449,7 @@ async function loadEngineConfig(
     ...(runtimes.default !== 'system' ? { runtime: defaultRuntime } : {}),
     locked,
     warm: warmByRuntime(projectRuntime),
+    ...(kits ? { kits } : {}),
     marketplaces,
     hookListeners,
     ...(inboxAddons.length > 0 ? { inboxAddons } : {}),
@@ -1466,7 +1477,18 @@ async function loadEngineConfig(
     config_path: configPath,
     restart_on_change: restartOnChange,
     watch_paths: {
-      files: [configPath, machineContextPath(), secretsFilePath()],
+      files: [
+        configPath,
+        machineContextPath(),
+        secretsFilePath(),
+        // Its version constraint picks the DDEV kit's version.
+        ...(usesKits
+          ? [
+              join(await deriveCheckoutRoot(configPath), '.ddev/config.yaml'),
+              join(dirname(configPath), 'kits'),
+            ]
+          : []),
+      ],
       // A retired entry keeps its spec as key; only resolved modules have a dir.
       dirs: [
         ...new Set(
@@ -1474,6 +1496,7 @@ async function loadEngineConfig(
             .filter((a) => isAbsolute(a.key))
             .map((a) => dirname(a.key)),
         ),
+        ...(usesKits ? [join(dirname(configPath), 'kits')] : []),
       ],
     },
   };
