@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { ProcessIdentity } from '@bakers-build/core';
 import { Command } from 'commander';
 import { describe, expect, it, vi } from 'vitest';
 import { servicesToShare } from '../src/claim-share.js';
@@ -9,11 +10,12 @@ import type { ClaimedDiscovery, ClaimedService } from '../src/claims.js';
 import { PORTS_NEEDS_ENTRY } from '../src/config.js';
 import {
   isLegacyKillCandidate,
+  killLegacyTunnels,
+  type LegacyTunnelDeps,
   liveTunnel,
   quickTunnelNotice,
   registerPorts,
   resolveTicketIdentifier,
-  revalidatesForKill,
   selectService,
   shouldKeepTunnelRecord,
   staleKeys,
@@ -555,48 +557,92 @@ describe('isLegacyKillCandidate (AC6)', () => {
   });
 });
 
-describe('revalidatesForKill (AC6)', () => {
-  const proc = {
-    cmdline: 'cloudflared tunnel --url http://x',
-    deleted: true,
+describe('killLegacyTunnels (AC6)', () => {
+  const UID = 1000;
+  const argv = ['cloudflared', 'tunnel', '--url', 'http://x'];
+  const identity: ProcessIdentity = {
+    argv,
+    exe: '/usr/bin/cloudflared',
+    uid: UID,
     startTime: 1000,
+    bootId: 'b',
   };
-
-  it('passes when cmdline, deleted and start time all still match', () => {
-    expect(
-      revalidatesForKill({ cmdline: proc.cmdline, deleted: true }, 1000, proc),
-    ).toBe(true);
+  const listed = (pid: number, over: Partial<ProcessIdentity> = {}) => ({
+    pid,
+    cwd: '/gone',
+    deleted: true,
+    cmdline: argv.join(' '),
+    identity: { ...identity, ...over },
   });
 
-  it('fails when the process is gone', () => {
-    expect(revalidatesForKill(null, null, proc)).toBe(false);
+  /** Lists `procs`; `now` is what a pid turned into since the listing. */
+  function sweep(
+    procs: ReturnType<typeof listed>[],
+    now: Record<number, Partial<ProcessIdentity> | undefined> = {},
+    over: Partial<LegacyTunnelDeps> = {},
+  ) {
+    const sent: string[] = [];
+    const result = killLegacyTunnels({
+      list: async () => procs,
+      legacyPids: async () => new Set(),
+      cwdDeleted: () => true,
+      uid: UID,
+      probe: {
+        identityOf: (pid) =>
+          pid in now && !now[pid] ? undefined : { ...identity, ...now[pid] },
+        send: (pid, signal) => {
+          if (pid === 13) throw new Error('EPERM');
+          sent.push(`${pid}:${signal}`);
+        },
+      },
+      ...over,
+    });
+    return result.then((killed) => ({ killed, sent }));
+  }
+
+  it('asks an orphan to end once and does not wait for it', async () => {
+    expect(await sweep([listed(7)])).toEqual({
+      killed: 1,
+      sent: ['7:SIGTERM'],
+    });
   });
 
-  it('fails on a cmdline mismatch (pid reuse)', () => {
-    expect(
-      revalidatesForKill(
-        { cmdline: 'some other process', deleted: true },
-        1000,
-        proc,
-      ),
-    ).toBe(false);
+  it.each<[string, Partial<ProcessIdentity> | undefined]>([
+    ['is gone', undefined],
+    ['runs another command', { argv: ['vim', '--url'] }],
+    ['started at another time', { startTime: 2000 }],
+    ['belongs to another user', { uid: 0 }],
+  ])('sends nothing when the pid now %s', async (_what, now) => {
+    expect(await sweep([listed(7)], { 7: now })).toEqual({
+      killed: 0,
+      sent: [],
+    });
   });
 
-  it('fails on a start-time mismatch even when cmdline/deleted still match (stronger PID-reuse guard)', () => {
-    expect(
-      revalidatesForKill({ cmdline: proc.cmdline, deleted: true }, 2000, proc),
-    ).toBe(false);
+  it('sends nothing when the working directory came back', async () => {
+    expect(await sweep([listed(7)], {}, { cwdDeleted: () => false })).toEqual({
+      killed: 0,
+      sent: [],
+    });
   });
 
-  it('degrades to the cmdline/cwd check when start time could not be read on either side', () => {
-    const noStartTime = { ...proc, startTime: null };
-    expect(
-      revalidatesForKill(
-        { cmdline: proc.cmdline, deleted: true },
-        null,
-        noStartTime,
-      ),
-    ).toBe(true);
+  it("leaves another user's process alone, however unchanged", async () => {
+    expect(await sweep([listed(7, { uid: 0 })], { 7: { uid: 0 } })).toEqual({
+      killed: 0,
+      sent: [],
+    });
+  });
+
+  it('compares the other marks when no start time can be read', async () => {
+    const none = { startTime: null };
+    expect((await sweep([listed(7, none)], { 7: none })).killed).toBe(1);
+  });
+
+  it('goes on after a stop that fails', async () => {
+    expect(await sweep([listed(13), listed(7)])).toEqual({
+      killed: 1,
+      sent: ['7:SIGTERM'],
+    });
   });
 });
 

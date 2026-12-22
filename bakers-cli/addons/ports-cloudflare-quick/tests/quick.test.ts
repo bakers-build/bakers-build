@@ -45,6 +45,7 @@ function makeFakeDeps(
   let clock = 0;
   let findBinaryResult: string | null = '/usr/bin/cloudflared';
   let checkpointHook: (() => void) | undefined;
+  let stopFails: (() => 'running') | undefined;
 
   const deps: QuickDeps = {
     spawn(bin, args, opts) {
@@ -97,16 +98,16 @@ function makeFakeDeps(
       return gens;
     },
     getProcessIdentity: async (pid) => processes.get(pid) ?? null,
-    kill: (pid) => {
+    stop: async ({ pid }) => {
       killed.push(pid);
+      if (stopFails) return stopFails();
       processes.delete(pid);
+      return 'stopped';
     },
-    waitExit: async (pid) => !processes.has(pid),
     bootId: async () => 'boot-1',
     env: { HOME: '/home/op', PATH: '/usr/bin' },
     urlWaitMs: options.urlWaitMs ?? 1_000,
     pollMs: 10,
-    killWaitMs: 100,
   };
 
   return {
@@ -117,6 +118,9 @@ function makeFakeDeps(
     spawnCalls,
     setBinary: (v: string | null) => {
       findBinaryResult = v;
+    },
+    failStop: (fn: () => 'running') => {
+      stopFails = fn;
     },
     setCheckpointHook: (fn: () => void) => {
       checkpointHook = fn;
@@ -305,6 +309,37 @@ describe('reconcileQuick', () => {
     expect(h.killed).toContain(oldPid);
     expect(second.records[0]?.url).not.toBe(first.records[0]?.url);
     expect(second.records[0]?.applied).toBe('applied');
+  });
+
+  it.each([
+    ['is not confirmed', () => 'running' as const],
+    [
+      'fails',
+      () => {
+        throw new Error('EPERM');
+      },
+    ],
+  ])('a stop that %s starts no new generation and keeps the tombstone', async (_how, outcome) => {
+    const h = makeFakeDeps();
+    const run = (record: TunnelDesiredRecord) =>
+      reconcileQuick([record], h.deps, '/home/.bakers', {
+        checkpoint: async () => {},
+      });
+    const live = (await run(baseRecord())).records[0] as TunnelDesiredRecord;
+    h.failStop(outcome);
+
+    const moved = await run({ ...live, service: 'http://127.0.0.1:9999' });
+    expect(h.spawnCalls).toHaveLength(1);
+    expect(moved.ok).toBe(false);
+    expect(moved.records[0]?.error).toMatch(/not yet confirmed/);
+
+    const down = await run({ ...live, desired: 'absent' });
+    expect(down.ok).toBe(false);
+    expect(down.records[0]).toMatchObject({
+      desired: 'absent',
+      applied: 'error',
+      data: live.data,
+    });
   });
 
   it('recreates the route when the owned process is confirmed dead, without killing anything', async () => {

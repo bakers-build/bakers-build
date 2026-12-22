@@ -247,7 +247,12 @@ async function start(
     password: randomBytes(24).toString('base64url'),
   };
   const config = await writeManagedConfig(dir, got.session, got.token, admin);
-  const supervisor = superviseFrpc({ binary, config, dir, logger: ctx.logger });
+  const supervisor = await superviseFrpc({
+    binary,
+    config,
+    dir,
+    logger: ctx.logger,
+  });
   ctx.logger.info(
     { zone: got.session.zone, server: got.session.server_addr },
     `preview tunnel: frpc started for zone ${got.session.zone}`,
