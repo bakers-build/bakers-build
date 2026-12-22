@@ -148,6 +148,11 @@ services:
   logger.channel.bb_core:
     parent: logger.channel_base
     arguments: ['bb_core']
+  bb_core.active_runs:
+    class: Drupal\bb_core\Run\ActiveRuns
+    arguments: ['@entity_type.manager', '@datetime.time']
+  Drupal\bb_core\Run\ActiveRuns:
+    alias: bb_core.active_runs
   bb_core.ticket_retry:
     class: Drupal\bb_core\Run\TicketRetry
     arguments: ['@keyvalue', '@datetime.time', '@cache_tags.invalidator']
@@ -160,6 +165,11 @@ services:
   bb_core.failed_run_circuit_breaker:
     class: Drupal\bb_core\Claim\FailedRunCircuitBreaker
     arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_retry']
+  bb_core.run_interventions:
+    class: Drupal\bb_core\Run\RunInterventions
+    arguments: ['@entity_type.manager', '@bb_core.active_runs', '@bb_core.failed_run_circuit_breaker', '@bb_core.ticket_retry', '@plugin.manager.entity_reference_selection', '@current_user']
+  Drupal\bb_core\Run\RunInterventions:
+    alias: bb_core.run_interventions
   bb_core.ticket_stall_reason:
     class: Drupal\bb_core\Claim\TicketStallReason
     arguments: ['@bb_core.ticket_run_deriver', '@bb_core.failed_run_circuit_breaker', '@bb_core.conductor_owner_access']
@@ -167,15 +177,15 @@ services:
     alias: bb_core.ticket_stall_reason
   bb_core.ticket_claim:
     class: Drupal\bb_core\Claim\TicketClaimService
-    arguments: ['@entity_type.manager', '@datetime.time', '@lock', '@database', '@bb_core.failed_run_circuit_breaker', '@event_dispatcher', '@bb_core.conductor_owner_access']
+    arguments: ['@entity_type.manager', '@datetime.time', '@lock', '@database', '@bb_core.failed_run_circuit_breaker', '@event_dispatcher', '@bb_core.conductor_owner_access', '@bb_core.active_runs']
   bb_core.conductor_deactivation_reassigner:
     class: Drupal\bb_core\Conductor\ConductorDeactivationReassigner
-    arguments: ['@entity_type.manager', '@logger.channel.bb_core', '@datetime.time', '@bb_core.conductor_owner_access']
+    arguments: ['@entity_type.manager', '@logger.channel.bb_core', '@bb_core.active_runs', '@bb_core.conductor_owner_access']
   Drupal\bb_core\Conductor\ConductorDeactivationReassigner:
     alias: bb_core.conductor_deactivation_reassigner
   bb_core.machine_removal_guard:
     class: Drupal\bb_core\Conductor\MachineRemovalGuard
-    arguments: ['@entity_type.manager', '@datetime.time']
+    arguments: ['@entity_type.manager', '@bb_core.active_runs']
   Drupal\bb_core\Conductor\MachineRemovalGuard:
     alias: bb_core.machine_removal_guard
   bb_core.conductor_owner_access:
@@ -476,7 +486,7 @@ services:
   # and bb_conductor. They are JSON:API surface read by bakers-cli.
   bb_core.ticket_run_deriver:
     class: Drupal\bb_core\Derive\TicketRunDeriver
-    arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.date', '@bb_core.workspace_resolver', '@Drupal\bb_core\Profile\Profiles']
+    arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.date', '@bb_core.workspace_resolver', '@Drupal\bb_core\Profile\Profiles', '@bb_core.active_runs']
   Drupal\bb_core\Derive\TicketRunDeriver:
     alias: bb_core.ticket_run_deriver
   bb_core.project_health:
@@ -543,7 +553,7 @@ services:
   # Read-only formatting for the canonical run inspector.
   bb_core.run_inspector_rows:
     class: Drupal\bb_core\Run\BbRunInspectorRows
-    arguments: ['@bb_core.date', '@Drupal\bb_core\Run\RunExplanation']
+    arguments: ['@bb_core.date', '@Drupal\bb_core\Run\RunExplanation', '@bb_core.run_interventions']
   Drupal\bb_core\Run\BbRunInspectorRows:
     alias: bb_core.run_inspector_rows
 
@@ -613,6 +623,7 @@ services:
       - '@account_switcher'
       - '@bb_core.rank_entity_fence'
       - '@entity.memory_cache'
+      - '@bb_core.active_runs'
 
   # Per-type block, cascade and detach rules of an entity delete.
   bb_core.entity_delete_rules:
@@ -650,7 +661,7 @@ services:
     alias: bb_core.workspace_transfer
   bb_core.workspace_transfer.group:
     class: Drupal\bb_core\Workspace\Transfer\Step\GroupStep
-    arguments: ['@database']
+    arguments: ['@database', '@entity_type.manager', '@bb_core.active_runs']
     tags:
       - { name: bb_core.workspace_transfer_step, priority: 100 }
   bb_core.workspace_transfer.team:

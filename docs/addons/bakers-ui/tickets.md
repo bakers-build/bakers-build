@@ -27,7 +27,7 @@ A run is one execution attempt for a ticket state: a claim, a worktree and an ag
 | `done` | the state write retired the run |
 | `expired` | the lease ran out before the agent started; the ticket is claimable again |
 | `failed` | dispatch failed (for example, a worktree or executor error); lifecycle-hook failures alone are logged best-effort; the cause is in the run's error log |
-| `cancelled` | a person cancelled it in the terminal UI or on the ticket page, a person or agent cancelled it with the `bakers_run_cancel` tool, or the ticket's runner changed; the runner stops the agent on its next tick; the tool and a runner change put the cause in the run's error log |
+| `cancelled` | a person cancelled it in the terminal UI or on the ticket page, a person or agent cancelled it with the `bakers_run_cancel` tool, or the ticket's runner changed; the runner stops the agent on its next tick; the ticket page, the tool and a runner change put the cause in the run's error log |
 
 One `bb_activity` row per event: `created`; `status_changed` with the step's summary and any closed run and its runner; `claimed` for the first run outside qualification only; `run_ended` for a `failed`, `expired` or `cancelled` run; `assigned`, `review_requested` and `review_completed` when the assignee changes, a ticket with reviewers becomes ready to test (or gains a reviewer while it is), or a review is submitted (they can also be [mailed to you](/configuration/guides/get-emails-about-ticket-activity)). Later claims, unchanged saves, heartbeats and `done` runs add none. Visibility follows ticket view.
 

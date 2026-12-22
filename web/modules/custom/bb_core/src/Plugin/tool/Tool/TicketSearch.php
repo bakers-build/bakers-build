@@ -202,7 +202,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         ),
         'attention' => new ListInputDefinition(
           label: new TranslatableMarkup('Attention'),
-          description: new TranslatableMarkup('Why a ticket needs a person: review_submitted (a submitted review awaits accept or reject), review (in review), plan_ready (in plan with a plan comment and no claimed or running run), question (frozen with the label Question); any matches. A closed ticket has none.'),
+          description: new TranslatableMarkup('Why a ticket needs a person: review_submitted (a submitted review awaits accept or reject), review (in review), plan_ready (in plan with a plan comment and no active run: running, or claimed within its lease), question (frozen with the label Question); any matches. A closed ticket has none.'),
           required: FALSE,
           item_definition: new InputDefinition(
             data_type: 'string',

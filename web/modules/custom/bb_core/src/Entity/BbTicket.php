@@ -24,7 +24,6 @@ use Drupal\bb_core\Routing\BbTicketRouteProvider;
 use Drupal\bb_core\Run\RunSign;
 use Drupal\bb_core\Ticket\BranchName;
 use Drupal\bb_core\Ticket\TicketClosure;
-use Drupal\bb_core\Ticket\TicketInterventions;
 use Drupal\bb_core\ViewsData\BbTicketViewsData;
 use Drupal\bb_core\Workflow\TypeWorkflows;
 use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
@@ -161,8 +160,8 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
   /**
    * {@inheritdoc}
    *
-   * Freezing cancels every active run, so a frozen ticket has no live agent.
-   * A changed conductor cancels the runs still active on another one, so the
+   * Freezing cancels every open run, so a frozen ticket has no live agent.
+   * A changed conductor cancels the runs still open on another one, so the
    * new conductor can claim the ticket. Server side: the editor's run access
    * plays no part.
    *
@@ -176,17 +175,13 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
     }
     // Before the conductor check, so a save doing both leaves the freeze note.
     if ($this->isFrozen() && !$original->isFrozen()) {
-      foreach (TicketInterventions::activeRuns($this, \Drupal::entityTypeManager()) as $run) {
-        TicketInterventions::cancelRun($run, 'frozen by ' . \Drupal::currentUser()->getAccountName());
-      }
+      \Drupal::service('bb_core.run_interventions')->endOpenRuns($this, 'frozen by ' . \Drupal::currentUser()->getAccountName());
     }
     $conductor = (int) $this->get('conductor_id')->target_id;
     if ($conductor === (int) $original->get('conductor_id')->target_id) {
       return;
     }
-    foreach (TicketInterventions::activeRuns($this, \Drupal::entityTypeManager(), $conductor ?: NULL) as $run) {
-      TicketInterventions::cancelRun($run, 'runner reassigned');
-    }
+    \Drupal::service('bb_core.run_interventions')->endOpenRuns($this, 'runner reassigned', $conductor ?: NULL);
   }
 
   /**

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Conductor;
 
-use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbMachineInterface;
+use Drupal\bb_core\Run\ActiveRuns;
 
 /**
  * Says whether a machine may be deleted or disabled by its owner.
@@ -19,7 +19,7 @@ final class MachineRemovalGuard {
 
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
-    private readonly TimeInterface $time,
+    private readonly ActiveRuns $activeRuns,
   ) {
   }
 
@@ -40,7 +40,7 @@ final class MachineRemovalGuard {
   }
 
   /**
-   * Conductors that are online or have a claimed (in lease) or running run.
+   * Conductors that are online or have an active run.
    *
    * @return array<int|string, \Drupal\bb_core\Entity\BbConductorInterface>
    *   Blocking conductors keyed by id.
@@ -53,13 +53,7 @@ final class MachineRemovalGuard {
     $query = $this->entityTypeManager->getStorage('bb_run')->getAggregateQuery()->accessCheck(FALSE)
       ->condition('conductor_id', array_keys($conductors), 'IN')
       ->groupBy('conductor_id');
-    // A claim past its lease is a dead zombie, as in the claim service.
-    $live = $query->orConditionGroup()
-      ->condition('state', 'running')
-      ->condition($query->andConditionGroup()
-        ->condition('state', 'claimed')
-        ->condition('claim_expires_at', $this->time->getRequestTime(), '>='));
-    $busy = array_column($query->condition($live)->execute(), 'conductor_id', 'conductor_id');
+    $busy = array_column($this->activeRuns->narrow($query)->execute(), 'conductor_id', 'conductor_id');
     return array_filter(
       $conductors,
       static fn ($conductor): bool => $conductor->getStatus() === 'online' || isset($busy[$conductor->id()]),
@@ -84,7 +78,7 @@ final class MachineRemovalGuard {
       '#props' => ['status' => 'warning'],
       '#slots' => [
         'body' => [
-          'sentence' => ['#markup' => new TranslatableMarkup('%label is in use: these runners are online or have a claimed or running run. Stop them first.', ['%label' => $machine->label()])],
+          'sentence' => ['#markup' => new TranslatableMarkup('%label is in use: these runners are online or have an active run. Stop them first.', ['%label' => $machine->label()])],
           'runners' => [
             '#theme' => 'item_list',
             '#items' => array_values(array_map(static fn ($conductor): string => (string) $conductor->label(), $blockers)),

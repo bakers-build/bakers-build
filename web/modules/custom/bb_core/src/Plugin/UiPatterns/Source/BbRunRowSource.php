@@ -13,8 +13,9 @@ use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbRun;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Form\InterventionLinks;
 use Drupal\bb_core\Run\RunExplanation;
-use Drupal\bb_core\Ticket\TicketInterventions;
+use Drupal\bb_core\Run\RunInterventions;
 use Drupal\bb_core\Time\BbDate;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
@@ -76,12 +77,18 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
   protected RunExplanation $explanation;
 
   /**
+   * Says which run actions the reader may take; injected like `$date`.
+   */
+  protected RunInterventions $interventions;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->date = $container->get(BbDate::class);
     $instance->explanation = $container->get(RunExplanation::class);
+    $instance->interventions = $container->get(RunInterventions::class);
     return $instance;
   }
 
@@ -107,7 +114,7 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
       // reach a cached row. The run's own tag does not carry that.
       $cache->addCacheableDependency($conductor);
     }
-    $cache->addCacheableDependency(TicketInterventions::runCacheability($run));
+    $cache->addCacheableDependency(RunInterventions::runCacheability($run));
     $cache->applyTo($element);
     return $element;
   }
@@ -229,23 +236,23 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
     $ticket = $run->getTicket();
     $cells = [];
     if ($ticket instanceof BbTicketInterface) {
-      $stall = TicketInterventions::retryStall($run, $ticket);
+      $stall = $this->interventions->retryStall($run);
       if ($stall !== '') {
         $cells['stall'] = ['kind' => 'badge'] + TicketStallReason::badge($stall, TicketStallReason::stamp($ticket));
       }
-      if (TicketInterventions::mayRetryRun($run, $ticket)) {
-        $cells['retry'] = $this->runAction($ticket, $run, TicketInterventions::RETRY, (string) $this->t('Retry'), 'neutral', 'play');
+      if ($this->interventions->allowed(RunInterventions::RETRY, $run)) {
+        $cells['retry'] = $this->runAction($ticket, $run, RunInterventions::RETRY, (string) $this->t('Retry'), 'neutral', 'play');
       }
-      if (TicketInterventions::mayRedispatchRun($run, $ticket)) {
-        $cells['redispatch'] = $this->runAction($ticket, $run, TicketInterventions::REDISPATCH, (string) $this->t('Re-dispatch'), 'ghost', '');
+      if ($this->interventions->allowed(RunInterventions::REDISPATCH, $run)) {
+        $cells['redispatch'] = $this->runAction($ticket, $run, RunInterventions::REDISPATCH, (string) $this->t('Re-dispatch'), 'ghost', '');
       }
-      if (TicketInterventions::mayCancelActiveRun($run, $ticket)) {
+      if ($this->interventions->allowed(RunInterventions::CANCEL, $run)) {
         $cells['cancel'] = [
           'kind' => 'action',
           'label' => (string) $this->t('Cancel run'),
           'variant' => 'danger',
-          'href' => TicketInterventions::confirmationUrl($ticket, $run, FALSE)->toString(),
-          'hx' => TicketInterventions::dialogHx($ticket, $run),
+          'href' => InterventionLinks::confirmationUrl($ticket, $run, FALSE)->toString(),
+          'hx' => InterventionLinks::dialogHx($ticket, $run),
         ];
       }
     }
@@ -264,8 +271,8 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
       'label' => $label,
       'variant' => $variant,
       'icon' => $icon,
-      'href' => TicketInterventions::runActionUrl($ticket, $run, $action, FALSE)->toString(),
-      'hx' => TicketInterventions::runActionHx($ticket, $run, $action),
+      'href' => InterventionLinks::runActionUrl($ticket, $run, $action, FALSE)->toString(),
+      'hx' => InterventionLinks::runActionHx($ticket, $run, $action),
     ];
   }
 

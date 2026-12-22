@@ -95,7 +95,7 @@ final class StatusChanged extends ActivityKindBase {
     $query = $storage->getQuery()->accessCheck(FALSE);
     $query->condition('ticket_id', $ticket->id())->condition('state_at_start', $previous);
     $query->condition($query->orConditionGroup()
-      ->condition('state', ['claimed', 'running'], 'IN')
+      ->condition('state', BbRunInterface::ACTIVE_STATES, 'IN')
       ->condition($query->andConditionGroup()
         ->condition('state', 'done')
         ->condition('changed', (int) $ticket->get('changed')->value, '>=')));

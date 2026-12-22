@@ -17,13 +17,6 @@ use Symfony\Component\Validator\ConstraintValidator;
  */
 final class RunLeaseGuardConstraintValidator extends ConstraintValidator implements ContainerInjectionInterface {
 
-  private const ACTIVE_STATES = ['claimed', 'running'];
-
-  // A hand-mirrored run-state list, a sibling of `STATE_MARKS`,
-  // `CANCELLABLE_RUN_STATES` and `bb_run.transitions.cancel.from` — widen
-  // all of them together when a state is added.
-  private const TERMINAL_STATES = ['done', 'expired', 'failed', 'cancelled'];
-
   /**
    * Constructs a RunLeaseGuardConstraintValidator.
    *
@@ -65,10 +58,10 @@ final class RunLeaseGuardConstraintValidator extends ConstraintValidator impleme
       return;
     }
     $new_state = $run->getRunState();
-    if (!in_array($new_state, self::ACTIVE_STATES, TRUE)) {
+    if (!in_array($new_state, BbRunInterface::ACTIVE_STATES, TRUE)) {
       return;
     }
-    if (in_array($original->getRunState(), self::TERMINAL_STATES, TRUE)) {
+    if (in_array($original->getRunState(), BbRunInterface::TERMINAL_STATES, TRUE)) {
       $this->context->addViolation($constraint->messageTerminal);
       return;
     }
