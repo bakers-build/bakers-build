@@ -49,8 +49,9 @@ import {
 } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
+import { Conductor } from '../../src/core/conductor.js';
 import { loadTools } from '../../src/plugins/tools.js';
-import { TestConductor } from '../test-conductor.js';
+import { recorded } from '../recorded.js';
 
 const BRANCH = 'bakers/bb-1-one';
 let CHECKOUT: string;
@@ -237,12 +238,14 @@ function setup(
   } as unknown as ConductorFileConfig;
   const seen: { tools?: string; prompt?: string } = {};
   const selectedAgent = agent(seen, extension);
-  const conductor = new TestConductor(
+  const conductor = new Conductor({
     config,
     remote,
-    executor,
-    new Workspace(instructions, clones && (runtime?.isolates ?? false)),
-    [
+    ...recorded(
+      executor,
+      new Workspace(instructions, clones && (runtime?.isolates ?? false)),
+    ),
+    agents: [
       {
         id: 'claude',
         alias: 'opus',
@@ -250,13 +253,10 @@ function setup(
         agent: selectedAgent,
       },
     ],
-    log,
-    CHECKOUT,
-    undefined,
-    undefined,
-    undefined,
-    { [secretsFilePath()]: secrets, ...layers },
-  );
+    logger: log,
+    checkoutRoot: CHECKOUT,
+    envFiles: { [secretsFilePath()]: secrets, ...layers },
+  });
   const run = async (inspect?: () => Promise<void>, endpointFile?: string) => {
     if (withTools) {
       (config as { tools?: unknown }).tools = await loadTools([]);
@@ -1093,8 +1093,8 @@ describe('runtime slot — finalise cleanup', () => {
     const logs: string[] = [];
     const mk = (_obj: object, msg?: string) => logs.push(msg ?? '');
     const log: ConductorLogger = { debug: mk, info: mk, warn: mk, error: mk };
-    const conductor = new TestConductor(
-      {
+    const conductor = new Conductor({
+      config: {
         site: { base_url: 'http://web', jsonapi_prefix: '/jsonapi' },
         conductor_id: 'bakers-test-conductor',
         project: 'bakers',
@@ -1107,9 +1107,8 @@ describe('runtime slot — finalise cleanup', () => {
         runtime,
       } as unknown as ConductorFileConfig,
       remote,
-      new Executor(order),
-      new Workspace(),
-      [
+      ...recorded(new Executor(order), new Workspace()),
+      agents: [
         {
           id: 'claude',
           alias: 'opus',
@@ -1117,9 +1116,9 @@ describe('runtime slot — finalise cleanup', () => {
           agent: agent({}),
         },
       ],
-      log,
-      CHECKOUT,
-    );
+      logger: log,
+      checkoutRoot: CHECKOUT,
+    });
     return { remote, logs, conductor };
   }
 
@@ -1268,8 +1267,8 @@ describe('runtime slot — ticket teardown', () => {
     const mk = (level: string) => (obj: unknown, msg?: string) => {
       logs.push({ level, obj, ...(msg === undefined ? {} : { msg }) });
     };
-    const conductor = new TestConductor(
-      {
+    const conductor = new Conductor({
+      config: {
         site: { base_url: 'http://web', jsonapi_prefix: '/jsonapi' },
         conductor_id: 'bakers-test-conductor',
         project: 'bakers',
@@ -1292,17 +1291,16 @@ describe('runtime slot — ticket teardown', () => {
         ),
       } as unknown as ConductorFileConfig,
       remote,
-      executor,
-      new Workspace(),
-      [],
-      {
+      ...recorded(executor, new Workspace()),
+      agents: [],
+      logger: {
         debug: mk('debug'),
         info: mk('info'),
         warn: mk('warn'),
         error: mk('error'),
       },
-      parent,
-    );
+      checkoutRoot: parent,
+    });
     return { conductor, remote, executor, order, logs };
   };
   const TICKET = () => ({

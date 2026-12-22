@@ -351,6 +351,25 @@ interface BlockWatch {
   warned: Set<string>;
 }
 
+/** What a {@link Conductor} works with, beside its config. */
+export interface ConductorDeps {
+  remote: BbRemote;
+  executor: BbExecutor;
+  workspace: BbWorkspace;
+  agents: ResolvedAgent[];
+  logger: ConductorLogger;
+  /** Default: the working directory. */
+  checkoutRoot?: string;
+  /** Where observed frozen tickets are kept; absent, in memory only. */
+  frozenStateFile?: string;
+  /** Default: the shell commands of `config.hooks`. */
+  runHook?: HookRunner;
+  /** Re-reads machine.config.js per run; absent, `config.tunnel` stays. */
+  readMachine?: () => Promise<Partial<MachineContext>>;
+  /** Every env file, loaded at start; a run gets its layers (`resolveRunEnv`). */
+  envFiles?: EnvFiles;
+}
+
 export class Conductor {
   private uuid: string | null = null;
   /** While the server refuses claims (426): the current backoff, else 0. */
@@ -412,25 +431,42 @@ export class Conductor {
   /** The last good machine `tunnel` policy, re-read for each run's env. */
   private tunnel: boolean;
 
-  constructor(
-    private readonly config: ConductorFileConfig,
-    private readonly remote: BbRemote,
-    private readonly executor: BbExecutor,
-    private readonly workspace: BbWorkspace,
-    private readonly agents: ResolvedAgent[],
-    private readonly logger: ConductorLogger,
-    private readonly checkoutRoot = process.cwd(),
-    private readonly frozenStateFile?: string,
-    private readonly runHook: HookRunner = shellHookRunner(
-      config.hooks,
-      logger,
-      config.commands,
-    ),
-    /** Re-reads machine.config.js per run; absent, `config.tunnel` stays. */
-    private readonly readMachine?: () => Promise<Partial<MachineContext>>,
-    /** Every env file, loaded at start; a run gets its layers (`resolveRunEnv`). */
-    private readonly envFiles: EnvFiles = {},
-  ) {
+  private readonly config: ConductorFileConfig;
+  private readonly remote: BbRemote;
+  private readonly executor: BbExecutor;
+  private readonly workspace: BbWorkspace;
+  private readonly agents: ResolvedAgent[];
+  private readonly logger: ConductorLogger;
+  private readonly checkoutRoot: string;
+  private readonly frozenStateFile: string | undefined;
+  private readonly runHook: HookRunner;
+  private readonly readMachine: ConductorDeps['readMachine'];
+  private readonly envFiles: EnvFiles;
+
+  constructor({
+    config,
+    remote,
+    executor,
+    workspace,
+    agents,
+    logger,
+    checkoutRoot = process.cwd(),
+    frozenStateFile,
+    runHook = shellHookRunner(config.hooks, logger, config.commands),
+    readMachine,
+    envFiles = {},
+  }: { config: ConductorFileConfig } & ConductorDeps) {
+    this.config = config;
+    this.remote = remote;
+    this.executor = executor;
+    this.workspace = workspace;
+    this.agents = agents;
+    this.logger = logger;
+    this.checkoutRoot = checkoutRoot;
+    this.frozenStateFile = frozenStateFile;
+    this.runHook = runHook;
+    this.readMachine = readMachine;
+    this.envFiles = envFiles;
     this.tunnel = config.tunnel === true;
     if (config.runtime_env_probe)
       config.runtime_env_probe.find = (worktreePath) =>
