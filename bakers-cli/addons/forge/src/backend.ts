@@ -35,6 +35,18 @@ export interface ForgeCheck {
   readonly run_started_at: string | null;
 }
 
+/**
+ * An array with a note, so a backend that always reads the rules returns a
+ * plain one.
+ */
+export interface ForgeChecks extends ReadonlyArray<ForgeCheck> {
+  /**
+   * Set when the forge's plan offers no branch rules: what it answered. Every
+   * row is then `required`, since nothing says which ones are.
+   */
+  readonly rulesUnavailable?: string;
+}
+
 export interface ForgeMerge {
   readonly method: 'squash' | 'merge';
   readonly deleteSource: boolean;
@@ -94,7 +106,7 @@ export interface ForgeBackend {
     ref: string,
     base: string,
     opts?: { allRuns?: boolean; fork?: ForkTarget },
-  ): Promise<ForgeCheck[]>;
+  ): Promise<ForgeChecks>;
   /** A conflict or a not yet computed mergeability is a reason. */
   mergeBlocker(pr: ForgePr): Promise<string | undefined>;
   /** Merges with every option sent explicitly; deletes the source when asked. */
