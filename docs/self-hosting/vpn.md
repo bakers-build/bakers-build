@@ -173,8 +173,7 @@ Choose the bakers.build account it runs as. The sync gets only the machines this
 only those with a runner in the workspace, so a
 [service account](/provision/security/api-keys-and-service-accounts) that is in every team whose
 machines belong to the network fits best. **A machine the account does not see gets no rule and cannot join.**
-The sync serves the one workspace of this account that names a *VPN login server*. If several do, or none,
-it stops with a message that says so; restart it after you fixed that.
+Exactly one workspace of the account may name a *VPN login server*, or the sync stops.
 
 On a host that is always on, install the CLI, [connect it](/configuration/connection) as that
 account, and create an API key in your Headscale with `headscale api keys create --expiry 365d`. Put
@@ -184,8 +183,7 @@ the key into the [secrets file](/configuration/machine#secrets-file) `~/.bakers/
 VPN_API_KEY=<the API key>
 ```
 
-Add the Tailscale addon to `~/.bakers/machine.config.js`. The key is all it needs; the address of your
-Headscale comes from the workspace settings:
+Add the Tailscale addon to `~/.bakers/machine.config.js`. The address comes from the workspace settings:
 
 ```js
 export default ({ env }) => ({
@@ -208,29 +206,25 @@ again after a reboot; on Linux without a login too, after `loginctl enable-linge
 bakers daemon install
 ```
 
-Run it again after you change the entry or the key. To watch the sync, read the daemon's log
-(`journalctl --user -u bakers-daemon -f`). `bakers tailscale sync` runs the same sync in the foreground,
-for a first try or your own service manager; never run both.
+Run it again after you change the entry or the key. The daemon's log shows the sync
+(`journalctl --user -u bakers-daemon -f`). `bakers tailscale sync` runs it in the foreground;
+never run both.
 
 Renew the API key before it expires. The key can change every rule: keep it on this one host, and run
 no agents there, because a run without isolation can read the file.
 
-- **The sync remembers the workspace and its login server** in `~/.bakers/vpn-sync.json` when it first
-  runs, and sends the key to that address only. If someone changes the address in the workspace settings, the sync
-  logs the new one in every cycle and does nothing else, so nobody loses access either. If the change is
-  right, set `login_server` in that file to the new address. A new Headscale also needs its own API key.
-- **Clearing the login server ends all access.** The sync then removes every rule and the devices of people
-  who left. Keep it running until its log shows the `grant_removed` lines.
+- **The key goes only to the address the sync first got**, kept in `~/.bakers/vpn-sync.json`. When the
+  workspace settings name another one, the sync logs it and changes nothing. To accept it, set
+  `login_server` in that file, and use an API key of the new Headscale.
+- **Clearing the login server ends all access**, while the sync runs.
 - **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
-  hand. Two syncs, or two workspaces that name the same Headscale, would overwrite each other's rules
-  and remove each other's devices.
-- A cycle runs every 15 seconds. Someone who loses sight of a machine loses access within a minute.
-- When bakers.build does not answer, or answers something unexpected, the rules stay as they are
-  and the sync logs every failed cycle. **While the sync is stopped or failing, nobody loses access
-  either.**
-- Devices that belong to someone who left the workspace, or whose account is blocked, are deleted.
+  hand. Two syncs, or two workspaces with the same Headscale, would undo each other's work.
+- A cycle runs every 15 seconds. A person gets their rules in the first one after signing in, and
+  losing sight of a machine ends access within a minute.
+- When a cycle fails, the rules stay and the sync logs it. **While the sync is stopped or failing,
+  nobody loses access either.**
+- Devices of people who left or are blocked are deleted.
   Local Headscale users and their devices stay.
-- A person gets their rules in the first cycle after they sign in to the network.
 
 ### 3. Let the machines join
 
@@ -261,10 +255,8 @@ without a key:
 ssh bakers@bb-build
 ```
 
-The network checks who you are, so there is no key to create, upload or revoke. Nothing but SSH is
-open. When you lose sight of a machine in bakers.build, the policy sync closes it within a minute,
-and a blocked or deleted account loses its devices. Someone whose email changes in bakers.build loses them
-too, and signs in to the network again.
+Nothing but SSH is open. When you lose sight of a machine in bakers.build, the policy sync closes it within a minute,
+and a blocked or deleted account loses its devices. After a change of email, sign in again.
 
 ## The starting policy
 
@@ -274,8 +266,8 @@ The first start stores this policy in Headscale's database:
 {"tagOwners": {"tag:bb-machine": []}, "acls": []}
 ```
 
-No rule means no traffic between devices, and an empty owner list means no person may tag a
-device. Later starts keep whatever policy is stored; they never reset it. Check it with:
+No rule means no traffic, and an empty owner list means no person may tag a
+device. Later starts keep the stored policy. Check it with:
 
 ```sh
 docker compose exec headscale headscale policy get
@@ -304,5 +296,4 @@ the secret only to runners that you trust equally.
 
 ## Without the profile
 
-Leave out `--profile vpn` and `vpn.yml`, and the stack runs exactly as before: no Headscale, no
-open UDP port, no new variable.
+Leave out `--profile vpn` and `vpn.yml`, and the stack runs without Headscale.
