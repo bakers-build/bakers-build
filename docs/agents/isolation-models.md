@@ -59,10 +59,12 @@ Combine them for a restricted process filesystem plus finer shell policy, given 
 The [`runtime` slot](/addons/slots#runtime-where-a-run-starts) selects execution location (default: host); the executor selects the terminal. Select one runtime in `~/.bakers/machine.config.js`:
 
 ```js
-// Add one runtime to the existing machine configuration.
-runtime: { use: '@bakers-build/addon-runtime-bwrap' },
-// Or: runtime: { use: '@bakers-build/addon-runtime-docker' },
-// Or: runtime: { use: '@bakers-build/addon-runtime-microsandbox', with: { msbHome: '/srv/msb' } },
+addons: [
+  // Add one runtime to the existing entries.
+  { use: '@bakers-build/addon-runtime-microsandbox', with: { msbHome: '/srv/msb' } },
+  // Or: { use: '@bakers-build/addon-runtime-docker', with: { egress: 'allowlist' } },
+  // Or: { use: '@bakers-build/addon-runtime-bwrap' },
+],
 ```
 
 [Bubblewrap options](/addons/runtime-bwrap#options) and [Docker options](/addons/runtime-docker#options) describe explicit path grants and network choices. Neither runtime changes `permissions` or fixes missing native sandbox prerequisites.

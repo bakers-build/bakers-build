@@ -98,7 +98,7 @@ This fragment registers your implementation; it supplies no isolation by itself.
 Make the package resolvable from the machine config or CLI installation, then select it in `~/.bakers/machine.config.js`:
 
 ```js
-runtime: { use: 'my-runtime-addon' },
+addons: ['my-runtime-addon'],
 ```
 
 The package name is your addon's name, not a tool name. Use one selected runtime per machine; `with` passes backend options. The default runtime is the host. See [runtime selection](/addons/slots#runtime-where-a-run-starts).

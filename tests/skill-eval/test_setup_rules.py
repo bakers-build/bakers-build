@@ -174,7 +174,8 @@ class SetupRulesTest(unittest.TestCase):
                     self.assertIn(check, row['Checks'])
                 self.assertIn(commands, row['Project commands'])
                 self.assertNotIn(row['If a check fails'], {'', '—'})
-                self.assertIn('@bakers-build/addon-runtime-', row['Configuration'])
+                # An `addons` entry: the machine schema refuses `use` under `runtime`.
+                self.assertTrue(row['Configuration'].startswith("`{ use: '@bakers-build/addon-runtime-"), row['Configuration'])
         self.assertIn("egress: 'allowlist'", rows[1]['Configuration'])
         self.assertIn('Only on request', rows[3]['Choose it when'])
 

@@ -13,7 +13,7 @@
 4. **msb is pinned to one version, 0.8.7.** An update is a change of its own: raise the pin, then repeat
    the live checks for egress, the run token, commits and DDEV.
 
-"Default" is what setup recommends. A machine with no `runtime` still runs tickets on the host.
+"Default" is what setup recommends. A machine with no runtime addon still runs tickets on the host.
 
 ## Why
 
