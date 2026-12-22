@@ -594,14 +594,24 @@ assert "VPN_API_KEY" not in example, ".env.example hands bakers a Headscale API 
 values = dict(BAKERS_VERSION="1.2.3", DOMAIN="app.example.test", ADMIN_EMAIL="admin@example.test",
     DB_PASSWORD="dummy-pw", DB_ROOT_PASSWORD="dummy-root-pw", HASH_SALT="dummy-salt",
     MAIL_SMTP_DSN="smtp://smtp.example.test:587", MAIL_FROM_ADDRESS="sender@example.test",
-    VPN_DOMAIN="vpn.example.test", VPN_OIDC_CLIENT_SECRET="dummy-oidc-secret")
+    VPN_DOMAIN="vpn.example.test", VPN_OIDC_CLIENT_SECRET="dummy-oidc-secret", VPN_API_KEY="dummy-api-key")
 lines = [l for l in example.splitlines() if not re.match(r"^[A-Z_][A-Z0-9_]*=", l) or l.split("=")[0] not in values]
 open(f"{work}/.env", "w").write("\n".join(lines + [f"{k}={v}" for k, v in values.items()]) + "\n")
 env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", work)}
 cmd = ["docker", "compose", "--project-name", "bakers-operator", "-f", "docker-compose.yml", "-f", "traefik.yml"]
 r = subprocess.run(cmd + ["-f", "vpn.yml", "--profile", "vpn", "config", "--format", "json"], cwd=work, env=env, capture_output=True, text=True)
 assert r.returncode == 0, r.stderr
-check_vpn(json.loads(r.stdout), "self-hosted", "bakers", "le")
+own = json.loads(r.stdout)
+check_vpn(own, "self-hosted", "bakers", "le")
+# Drupal writes the visibility file, the policy sync reads the same one and alone gets the API key.
+sync = own["services"]["tailnet-sync"]
+mount = lambda name: next(v for v in own["services"][name]["volumes"] if v["source"] == "vpn_state")
+for name in ("php", "cron"):
+    assert own["services"][name]["environment"]["VPN_VISIBILITY_FILE"] == mount(name)["target"] + "/machine-visibility.json", name
+assert sync["environment"] == {"VISIBILITY_FILE": mount("tailnet-sync")["target"] + "/machine-visibility.json",
+    "VPN_API_URL": "http://headscale:8080", "VPN_API_KEY": "dummy-api-key", "VPN_DOMAIN": "vpn.example.test"}, sync["environment"]
+assert mount("tailnet-sync")["read_only"] and sync["profiles"] == ["vpn"] and not sync.get("ports"), sync
+assert sync["build"] == {"context": "https://github.com/bakers-build/bakers-build.git#v1.2.3", "dockerfile": "Dockerfile", "target": "tailnet-sync"}, sync["build"]
 r = subprocess.run(cmd + ["config", "--format", "json"], cwd=work, env=env, capture_output=True, text=True)
 assert r.returncode == 0, r.stderr
 for needle in ("headscale", "VPN_", "3478"):

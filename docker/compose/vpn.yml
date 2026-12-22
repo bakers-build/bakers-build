@@ -16,3 +16,30 @@ services:
       traefik.http.routers.bakers-vpn.service: bakers-vpn
       traefik.http.routers.bakers-vpn.tls.certresolver: le
       traefik.http.services.bakers-vpn.loadbalancer.server.port: "8080"
+  # bakers writes who may see which machine to a file; the policy sync turns it into rules.
+  vpn-perms:
+    image: alpine:3.22.2
+    profiles: [vpn]
+    command: chown 1000:1000 /vpn-state
+    volumes: [vpn_state:/vpn-state]
+    restart: "no"
+  php: &visibility
+    environment:
+      VPN_VISIBILITY_FILE: /var/www/vpn-state/machine-visibility.json
+    volumes: [vpn_state:/var/www/vpn-state]
+  cron: *visibility
+  tailnet-sync:
+    build:
+      context: https://github.com/bakers-build/bakers-build.git#v${BAKERS_VERSION}
+      target: tailnet-sync
+    profiles: [vpn]
+    restart: unless-stopped
+    environment:
+      VISIBILITY_FILE: /vpn-state/machine-visibility.json
+      VPN_API_URL: http://headscale:8080
+      VPN_API_KEY: ${VPN_API_KEY:-}
+      VPN_DOMAIN: ${VPN_DOMAIN}
+    volumes: [vpn_state:/vpn-state:ro]
+    networks: [internal]
+volumes:
+  vpn_state:

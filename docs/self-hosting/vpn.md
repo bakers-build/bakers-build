@@ -65,6 +65,33 @@ services:
       traefik.http.routers.bakers-vpn.service: bakers-vpn
       traefik.http.routers.bakers-vpn.tls.certresolver: le
       traefik.http.services.bakers-vpn.loadbalancer.server.port: "8080"
+  # bakers writes who may see which machine to a file; the policy sync turns it into rules.
+  vpn-perms:
+    image: alpine:3.22.2
+    profiles: [vpn]
+    command: chown 1000:1000 /vpn-state
+    volumes: [vpn_state:/vpn-state]
+    restart: "no"
+  php: &visibility
+    environment:
+      VPN_VISIBILITY_FILE: /var/www/vpn-state/machine-visibility.json
+    volumes: [vpn_state:/var/www/vpn-state]
+  cron: *visibility
+  tailnet-sync:
+    build:
+      context: https://github.com/bakers-build/bakers-build.git#v${BAKERS_VERSION}
+      target: tailnet-sync
+    profiles: [vpn]
+    restart: unless-stopped
+    environment:
+      VISIBILITY_FILE: /vpn-state/machine-visibility.json
+      VPN_API_URL: http://headscale:8080
+      VPN_API_KEY: ${VPN_API_KEY:-}
+      VPN_DOMAIN: ${VPN_DOMAIN}
+    volumes: [vpn_state:/vpn-state:ro]
+    networks: [internal]
+volumes:
+  vpn_state:
 ```
 
 3. Start the stack with the profile:
@@ -88,14 +115,16 @@ docker compose exec headscale headscale api oauth-clients create auth_keys --tag
    the server's `.env`. With it, each runner mints its own single-use join key
    ([Tailscale addon](../addons/tailscale.md#private-network)).
 
-5. The policy sync, which writes the rules from who may see which machine, uses an API key. It
-   belongs in the sync's environment only; bakers.build itself never holds a Headscale key:
+5. Create the API key of the policy sync, which writes the rules from who may see which machine:
 
 ```sh
 docker compose exec headscale headscale api keys create --expiry 365d
 ```
 
-   Renew the key before it expires.
+   Add it to `.env` as `VPN_API_KEY` and run the command of step 3 again. Only the `tailnet-sync`
+   container receives it; bakers.build itself never holds a Headscale key. Until it is set, that
+   container restarts with `missing environment variable VPN_API_KEY`, and nobody reaches a
+   machine. Renew the key before it expires.
 
 ## Connect a workspace
 
@@ -104,6 +133,25 @@ key for it. A workspace admin enters its address once, in the workspace settings
 server*, as `https://VPN_DOMAIN` (https, host and optional port only). Every runner of the
 workspace then joins it when it starts, provided its environment holds the secret from step 4. A
 workspace may name any Headscale or Tailscale login server the same way.
+
+## Reach a machine
+
+Install [Tailscale](https://tailscale.com/download) and sign in once:
+
+```sh
+tailscale up --login-server https://VPN_DOMAIN
+```
+
+Then every machine you may see in bakers.build answers on its SSH port, as the user `bakers` and
+without a key:
+
+```sh
+ssh bakers@bb-build
+```
+
+The network checks who you are, so there is no key to create, upload or revoke. Nothing but SSH is
+open. When you lose sight of a machine in bakers.build, the policy sync closes it within a minute,
+and a blocked account loses its devices.
 
 ## The starting policy
 
