@@ -85,6 +85,16 @@ final class VpnConsumer {
   }
 
   /**
+   * The workspace a requested client id signs people in to, or NULL.
+   *
+   * The database may match a client id written another way (case, trailing
+   * spaces), so the stored one decides, as it does for the sign-in itself.
+   */
+  public static function requestedWorkspaceUuid(string $client_id): ?string {
+    return self::workspaceUuid((string) self::load($client_id)?->get('client_id')->value);
+  }
+
+  /**
    * The client id of a workspace's consumer.
    */
   private static function clientId(BbWorkspaceInterface $workspace): string {

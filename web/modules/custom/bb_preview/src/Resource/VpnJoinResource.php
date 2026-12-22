@@ -82,8 +82,14 @@ final class VpnJoinResource extends ResourceBase implements ContainerInjectionIn
       throw new ConflictHttpException('The workspace of this runner names no VPN login server.');
     }
     $machine = $conductor->getMachine();
-    if (!$machine instanceof BbMachineInterface || !$this->network->requestJoin($workspace, $machine, $login_id)) {
-      throw new ConflictHttpException('The machine ID of this runner is registered more than once in the workspace; give one machine another ID.');
+    if (!$machine instanceof BbMachineInterface) {
+      throw new ConflictHttpException('This runner has no machine.');
+    }
+    try {
+      $this->network->requestJoin($workspace, $machine, $login_id);
+    }
+    catch (\DomainException $e) {
+      throw new ConflictHttpException($e->getMessage(), $e);
     }
     return $this->plainResponse($request, self::plainResourceType(self::TYPE, self::FIELDS), (string) $conductor->uuid(), [
       'machine_id' => (string) $machine->get('host_key')->value,

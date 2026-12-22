@@ -78,6 +78,9 @@ bb_preview.vpn_sync:
   defaults:
     _jsonapi_resource: Drupal\bb_preview\Resource\VpnSyncResource
   requirements:
+    # Held by everyone, but not by a token without a bakers scope, such as the
+    # one a Headscale gets at each sign-in.
+    _permission: 'access content'
     _user_is_logged_in: 'TRUE'
     _csrf_request_header_token: 'TRUE'
 

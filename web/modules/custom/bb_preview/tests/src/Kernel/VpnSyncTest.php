@@ -11,8 +11,12 @@ use Drupal\Tests\bb_inbox\Kernel\InboxWorldTrait;
 use Drupal\bb_core\Access\MachineVisibilityInterface;
 use Drupal\bb_preview\Resource\VpnJoinResource;
 use Drupal\bb_preview\Resource\VpnSyncResource;
+use Drupal\consumers\Entity\Consumer;
 use Drupal\jsonapi\JsonApiResource\ResourceObject;
 use Drupal\og\Og;
+use Drupal\simple_oauth\Authentication\TokenAuthUser;
+use Drupal\simple_oauth\Entity\Oauth2Scope;
+use Drupal\simple_oauth\Entity\Oauth2Token;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
@@ -53,6 +57,11 @@ final class VpnSyncTest extends KernelTestBase {
   private UserInterface $bot;
 
   /**
+   * Its machine.
+   */
+  private ContentEntityInterface $botBox;
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
@@ -74,7 +83,7 @@ final class VpnSyncTest extends KernelTestBase {
     ]);
     $this->bot->save();
     $this->workspaceMember('a', $this->bot, 'contributor');
-    $this->runner('bot-box', $this->bot);
+    $this->botBox = $this->runner('bot-box', $this->bot);
   }
 
   /**
@@ -86,6 +95,7 @@ final class VpnSyncTest extends KernelTestBase {
     self::assertSame('https://vpn.example.org', $data['login_server']);
     self::assertSame(['bot-box'], array_column($data['machines'], 'machine_id'));
     self::assertNull($data['machines'][0]['login_id']);
+    self::assertSame($this->botBox->uuid(), $data['machines'][0]['uuid']);
     self::assertEqualsCanonicalizing(
       // The world owner leads the workspace and sits in the team.
       [$this->bot->uuid(), $this->worldOwner->uuid(), $this->conductorOwner->uuid(), $this->contributor->uuid()],
@@ -188,6 +198,47 @@ final class VpnSyncTest extends KernelTestBase {
   }
 
   /**
+   * A login that waits for one machine cannot admit another one.
+   */
+  public function testLoginOfAnotherMachineIsRefused(): void {
+    $this->runner('own-box', $this->conductorOwner);
+    $this->join($this->bot, 'bot-box');
+    // The runner repeats its own request.
+    $this->join($this->bot, 'bot-box');
+    try {
+      $this->join($this->conductorOwner, 'own-box');
+      self::fail('took the login of another machine');
+    }
+    catch (ConflictHttpException $e) {
+      self::assertStringNotContainsString(self::LOGIN, $e->getMessage());
+    }
+    self::assertSame([self::LOGIN, NULL], array_column($this->sync($this->conductorOwner)['machines'], 'login_id'));
+  }
+
+  /**
+   * The token a Headscale gets at a sign-in does not read the data.
+   */
+  public function testOnlySessionTokensReachTheSync(): void {
+    Role::load('authenticated')?->grantPermission('access content')->save();
+    foreach ([['bb_session', NULL], ['bb_session_access_content', 'bb_session']] as [$id, $parent]) {
+      Oauth2Scope::create([
+        'id' => $id,
+        'name' => $id,
+        'description' => $id,
+        'umbrella' => $parent === NULL,
+        'parent' => $parent,
+        'granularity_id' => $parent === NULL ? NULL : 'permission',
+        'granularity_configuration' => $parent === NULL ? NULL : ['permission' => 'access content'],
+      ])->save();
+    }
+    $reaches = fn (AccountInterface $account): bool => $this->container->get('access_manager')->checkNamedRoute('bb_preview.vpn_sync', [], $account);
+
+    self::assertTrue($reaches($this->contributor));
+    self::assertTrue($reaches($this->tokenAccount($this->contributor, ['bb_session'])));
+    self::assertFalse($reaches($this->tokenAccount($this->contributor, [])));
+  }
+
+  /**
    * A login ID is a plain token, never text for a URL.
    */
   public function testMalformedLoginIdIsRefused(): void {
@@ -215,6 +266,36 @@ final class VpnSyncTest extends KernelTestBase {
     ]);
     $this->createConductor($conductor_id ?? $machine_id, $owner)->set('machine', $machine->id())->save();
     return $machine;
+  }
+
+  /**
+   * An account signed in by an access token with these scopes.
+   *
+   * @param \Drupal\user\UserInterface $user
+   *   The person.
+   * @param list<string> $scopes
+   *   The scope ids; Headscale's `openid profile email` are none of them.
+   */
+  private function tokenAccount(UserInterface $user, array $scopes): TokenAuthUser {
+    $name = 'client-' . count($scopes);
+    $consumer = Consumer::create(['client_id' => $name, 'label' => $name]);
+    $consumer->save();
+    $token = Oauth2Token::create([
+      'bundle' => 'access_token',
+      'auth_user_id' => $user->id(),
+      'client' => $consumer->id(),
+      'scopes' => $scopes,
+      'value' => $name,
+      'expire' => time() + 300,
+      'status' => TRUE,
+    ]);
+    $token->save();
+    return new TokenAuthUser(
+      $this->container->get('permission_checker'),
+      $token,
+      $this->container->get('psr7.http_message_factory'),
+      $this->container->get('request_stack'),
+    );
   }
 
   /**

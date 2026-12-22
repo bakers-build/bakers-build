@@ -20,7 +20,7 @@ use Symfony\Component\Routing\Route;
 /**
  * A runner's VPN login server: its workspace's, or NULL.
  *
- * Only the address: the runner joins with its operator's own secret.
+ * Only the address: bakers holds no key to that network.
  */
 final class VpnSessionResource extends ResourceBase implements ContainerInjectionInterface {
 

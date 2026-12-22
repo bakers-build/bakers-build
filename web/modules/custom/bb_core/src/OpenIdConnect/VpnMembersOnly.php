@@ -44,7 +44,7 @@ final class VpnMembersOnly implements EventSubscriberInterface {
     if ($request->attributes->get('_route') !== 'oauth2_token.authorize' || $this->currentUser->isAnonymous()) {
       return;
     }
-    $uuid = VpnConsumer::workspaceUuid((string) $request->query->get('client_id'));
+    $uuid = VpnConsumer::requestedWorkspaceUuid((string) $request->query->get('client_id'));
     if ($uuid === NULL) {
       return;
     }

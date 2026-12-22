@@ -150,6 +150,19 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
   }
 
   /**
+   * A client ID in another case is the same client, so it admits no one more.
+   */
+  public function testChangedCaseIsNoWayAroundTheMembership(): void {
+    VpnConsumer::issue($this->workspace);
+    $client_id = 'Headscale-' . $this->workspace->uuid();
+    $guest = $this->account('guest');
+    $this->addMembership($this->workspace, $guest, ['guest']);
+    self::assertStringContainsString('code=', $this->location($guest, $client_id), 'the lookup ignores case');
+
+    self::assertStringNotContainsString('code=', $this->location($this->account('stranger'), $client_id));
+  }
+
+  /**
    * The workspace's client names the person by UUID, in token and userinfo.
    */
   public function testSubjectIsTheUuid(): void {
