@@ -175,6 +175,7 @@ export {
 } from './core/host-commands.js';
 export { hostExecutes, lockedPaths } from './core/host-executes.js';
 export {
+  backupRunClone,
   refreshRunTarget,
   runCloneTip,
   transferIsolatedCommit,

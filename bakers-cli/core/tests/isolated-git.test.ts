@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import {
+  backupRunClone,
   refreshRunTarget,
   runCloneTip,
   transferIsolatedCommit,
@@ -393,4 +394,75 @@ it('refuses a FIFO planted as an object or as the branch ref instead of waiting 
   rmSync(ref);
   execFileSync('mkfifo', [ref]);
   expect(() => runCloneTip(record)).toThrow(/is not a file/);
+});
+
+const backups = (parent: string) =>
+  git(
+    parent,
+    'for-each-ref',
+    '--format=%(refname:short) %(objectname)',
+    'refs/heads/backup',
+  );
+
+it('keeps the unpushed commits of the ticket branch, a second branch and a detached HEAD', () => {
+  const { root, parent, record, run, commit, plantHostileConfig } = fixture();
+  const ticket = commit();
+  run('checkout', '-q', '-b', 'side/work', record.expected);
+  const side = commit('side');
+  run('pack-refs', '--all');
+  run('checkout', '-q', '--detach', record.expected);
+  const detached = commit('detached');
+  plantHostileConfig();
+
+  const kept = backupRunClone(record, 'BB-7');
+
+  expect(kept).toEqual([
+    'backup/BB-7-run',
+    'backup/BB-7-run-2',
+    'backup/BB-7-run-3',
+  ]);
+  expect(kept.map((branch) => git(parent, 'rev-parse', branch)).sort()).toEqual(
+    [ticket, side, detached].sort(),
+  );
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(record.expected);
+  expect(existsSync(join(root, 'executed'))).toBe(false);
+});
+
+it('makes no backup branch when a remote has every commit', () => {
+  const { parent, record, commit } = fixture();
+  const tip = commit();
+  transferIsolatedCommit(record, tip);
+  git(parent, 'update-ref', 'refs/remotes/origin/ticket', tip);
+
+  expect(backupRunClone(record, 'BB-7')).toEqual([]);
+  expect(backups(parent)).toBe('');
+});
+
+it('does not count the Git daemon of a sandbox as a remote', () => {
+  const { parent, record, commit } = fixture();
+  const tip = commit();
+  transferIsolatedCommit(record, tip);
+  git(parent, 'update-ref', 'refs/remotes/sandbox-bb-1/ticket', tip);
+
+  expect(backupRunClone(record, 'BB-7')).toEqual(['backup/BB-7-run']);
+});
+
+it('never moves an existing backup and adds none for a commit it already holds', () => {
+  const { parent, record, commit } = fixture();
+  const first = commit();
+  expect(backupRunClone(record, 'BB-7')).toEqual(['backup/BB-7-run']);
+  expect(backupRunClone(record, 'BB-7')).toEqual([]);
+  const second = commit('more');
+  expect(backupRunClone(record, 'BB-7')).toEqual(['backup/BB-7-run-2']);
+  expect(backups(parent)).toBe(
+    `backup/BB-7-run ${first}\nbackup/BB-7-run-2 ${second}`,
+  );
+});
+
+it('has nothing to back up without a Git directory, and refuses an unreadable branch tip', () => {
+  const { record } = fixture();
+  symlinkSync('/etc/hostname', join(record.gitDir, 'refs/heads/planted'));
+  expect(() => backupRunClone(record, 'BB-7')).toThrow();
+  rmSync(record.gitDir, { recursive: true });
+  expect(backupRunClone(record, 'BB-7')).toEqual([]);
 });
