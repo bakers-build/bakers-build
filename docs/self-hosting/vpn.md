@@ -207,8 +207,10 @@ its machine within seconds as `bb-<machine>`. Nothing has to be set on the machi
 A machine that joined earlier with a client secret carries no tag of its own, so it gets no rule.
 Remove `BAKERS_VPN_CLIENT_SECRET` from its environment, run `tailscale logout`, and restart the runner.
 
-Each admitted machine carries `tag:bb-m-<machine>`, which only the sync can give. A rule follows that
-tag, so the [known limit](#known-limit-a-runner-chooses-its-hostname) below does not apply here.
+Each admitted machine carries `tag:bb-m-<uuid>`, with the UUID of its machine in bakers.build, which
+only the sync can give. A rule follows that tag, so a new machine that takes the name of a removed one
+gets no rule to the old device. When the new machine joins, the sync renames the old device to `old-<id>`.
+The [known limit](#known-limit-a-runner-chooses-its-hostname) below does not apply here.
 
 ## Reach a machine
 

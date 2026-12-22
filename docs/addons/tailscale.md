@@ -44,8 +44,9 @@ name a missing piece with its fix, and the runner still starts:
 | the right to run `tailscale up` | `sudo tailscale set --operator=$USER` |
 | the local user `bakers` | `sudo useradd --create-home bakers` |
 | Tailscale SSH | Linux or macOS only |
+| `tag:bb-machine` | `tailscale logout`, restart the runner |
 
-Then rerun `bakers runner check`. It prints `vpn: ok — joined as
+Rerun `bakers runner check`. It prints `vpn: ok — joined as
 bb-<machine_id>`, or `vpn: off` without a login server. Before the machine has
 joined, it says what the join needs. The secret, the key and the login ID
 appear in no log, check output or registration.

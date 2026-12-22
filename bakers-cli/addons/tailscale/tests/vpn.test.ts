@@ -287,6 +287,68 @@ describe('VPN join without a client secret', () => {
     expect(logs).toEqual([]);
   });
 
+  it('a waiting `tailscale up` ends only after the 3 minutes, so the hint is logged', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const answer = vi.mocked(execFile).getMockImplementation() as any;
+    vi.mocked(execFile).mockImplementation(((
+      file: any,
+      args: any,
+      options: any,
+      callback: any,
+    ) => {
+      if (args[0] !== 'up') return answer(file, args, options, callback);
+      setTimeout(
+        () => callback(new Error('killed'), '', 'raw output'),
+        options.timeout,
+      );
+      return {};
+    }) as any);
+    await hook().runner_started?.(asking(async () => {}));
+    answers['status --json'] = waiting;
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('not admitted within 3 minutes');
+    expect(logs[0]).toContain('bakers vpn-sync');
+  });
+
+  it('never logs the login ID of an unexpected server', async () => {
+    tailscale(ready);
+    const answer = vi.mocked(execFile).getMockImplementation() as any;
+    vi.mocked(execFile).mockImplementation(((
+      file: any,
+      args: any,
+      options: any,
+      callback: any,
+    ) => {
+      if (args[0] !== 'up') return answer(file, args, options, callback);
+      callback(
+        new Error('failed'),
+        '',
+        `To authenticate, visit:\n\n\thttps://other.test/register/${LOGIN_ID}\n\nno route`,
+      );
+      return {};
+    }) as any);
+    await hook().runner_started?.(asking(async () => {}));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('no route');
+    expect(logs[0]).toContain('https://other.test/register/[redacted]');
+    expect(logs[0]).not.toContain(LOGIN_ID);
+  });
+
+  it('a machine signed in there under its name but not admitted is not ok', async () => {
+    tailscale({
+      ...ready,
+      'debug prefs': prefs(LOGIN, 'runner', false),
+      'status --json': status('Running', 'bb-box-1'),
+    });
+    const [row] = (await hook().runner_check?.(asking(async () => {}))) ?? [];
+    expect(row?.ok).toBe(false);
+    expect(row?.text).toContain('tag:bb-machine');
+    expect(row?.text).toContain('tailscale logout');
+  });
+
   it('never sends a login of another server', async () => {
     const answers: Record<string, string | Error> = { ...ready };
     tailscale(answers);

@@ -59,6 +59,7 @@ switch ($action) {
     $key = \Drupal::service(ServiceAccountManager::class)->issueKey($bot, date('Y-m-d', time() + 2 * 86400), $lead, 'vpn-e2e');
     print json_encode([
       'workspace' => $workspace->getSlug(),
+      'machine_uuid' => $machine->uuid(),
       'login_id' => VpnConsumer::ofWorkspace($workspace)->get('client_id')->value,
       'login_secret' => $login_secret,
       'key_id' => $key['consumer']->get('client_id')->value,

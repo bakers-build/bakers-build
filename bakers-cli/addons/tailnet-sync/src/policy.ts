@@ -36,7 +36,7 @@ export interface Policy {
 
 export const MACHINE_TAG = 'tag:bb-machine';
 export const HOST_LABEL = /^[a-z0-9]([a-z0-9-]{0,57}[a-z0-9])?$/;
-export const EMAIL = /^[^\s@*:,]+@[^\s@*:,]+\.[^\s@*:,]+$/;
+const EMAIL = /^[^\s@*:,]+@[^\s@*:,]+\.[^\s@*:,]+$/;
 
 /** The node name of a machine. */
 export const hostOf = (machineId: string): string =>

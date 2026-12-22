@@ -115,10 +115,13 @@ async function askToJoin(
 ): Promise<void> {
   const args = ['up', '--reset', '--login-server', login, '--ssh'];
   let failed: string | undefined;
-  // Ends only once the machine is admitted, so it is not awaited.
-  void tailscale([...args, '--hostname', host], JOIN_MS, signal).then((up) => {
-    if (!up.ok) failed = `tailscale up failed: ${up.stderr.trim()}`;
-  });
+  // Ends only once the machine is admitted, so it is not awaited. Its limit is
+  // past the deadline below, which gives the better reason.
+  void tailscale([...args, '--hostname', host], JOIN_MS + 15000, signal).then(
+    (up) => {
+      if (!up.ok) failed = `tailscale up failed: ${up.stderr.trim()}`;
+    },
+  );
   const waiting = `${login}/register/`.toLowerCase();
   const deadline = Date.now() + JOIN_MS;
   let asked = { id: '', at: 0 };
@@ -194,7 +197,7 @@ async function vpnState(
         : 'start it: sudo systemctl enable --now tailscaled',
     );
   const control = String(prefs.ControlURL ?? '').replace(/\/+$/, '');
-  const self = (status.Self ?? {}) as { HostName?: unknown };
+  const self = (status.Self ?? {}) as { HostName?: unknown; Tags?: unknown };
   const running = status.BackendState === 'Running';
   // Stopped or Starting keeps the sign-in; only a logged-out machine is free to join.
   const signedIn = running || prefs.LoggedOut === false;
@@ -210,7 +213,13 @@ async function vpnState(
         ? `create it: sudo sysadminctl -addUser ${sshUser}`
         : `create it: sudo useradd --create-home ${sshUser}`,
     );
-  if (running && self.HostName === host) return { kind: 'joined', host };
+  if (running && self.HostName === host)
+    return Array.isArray(self.Tags) && self.Tags.includes(TAG)
+      ? { kind: 'joined', host }
+      : missing(
+          `this machine is signed in to ${login} without ${TAG}, so nobody reaches it`,
+          'run `tailscale logout` and restart the runner to let it join',
+        );
   // Not $USER: a service manager may leave it unset.
   const user = userInfo().username;
   if (!darwin && process.getuid?.() !== 0 && prefs.OperatorUser !== user)
@@ -329,9 +338,10 @@ function json(ran: Ran): Record<string, unknown> | undefined {
   }
 }
 
+/** Hides the secrets, and the login ID in every login URL, whoever's it is. */
 function redact(text: string, secrets: readonly string[]): string {
   return secrets.reduce(
     (out, secret) => (secret ? out.split(secret).join('[redacted]') : out),
-    text,
+    text.replace(/(\/register\/)[^\s"']+/gi, '$1[redacted]'),
   );
 }

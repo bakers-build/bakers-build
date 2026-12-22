@@ -14,6 +14,8 @@ export interface NetworkData {
   login_server: string;
   machines: {
     machine_id: string;
+    /** The machine's own ID; a later machine can take the same `machine_id`. */
+    uuid: string;
     viewers: string[];
     /** The waiting Tailscale login of the machine's runner. */
     login_id: string | null;
@@ -31,6 +33,8 @@ interface User {
 
 interface Node {
   id: string;
+  /** The host name the machine reports. */
+  name: string;
   givenName: string;
   tags?: string[];
   ipAddresses: string[];
@@ -40,8 +44,9 @@ interface Node {
 /** The local Headscale user a machine is registered under before it is tagged. */
 const MACHINE_USER = 'bb-machines';
 
-const tagOf = (machineId: string): string =>
-  `tag:bb-m-${machineId.toLowerCase()}`;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+const tagOf = (uuid: string): string => `tag:bb-m-${uuid}`;
 
 /**
  * One cycle for a workspace's own Headscale: write the access rules, delete the
@@ -126,20 +131,25 @@ export async function syncNetworkOnce(
 
   const offered = new Set(data.machines.map(({ login_id }) => login_id));
   for (const id of handled) if (!offered.has(id)) handled.delete(id);
-  for (const { machine_id, login_id } of data.machines) {
-    const tag = tagOf(machine_id);
+  for (const { machine_id, uuid, login_id } of data.machines) {
+    const tag = tagOf(uuid);
     if (login_id === null || handled.has(login_id) || !(tag in next.tagOwners))
       continue;
     try {
       await ensureMachineUser(users, call);
       const node = await register(login_id, call, handled);
-      const tagged = await attempt(
-        `tagging machine ${machine_id}`,
-        call(`/node/${node.id}/tags`, {
-          method: 'POST',
-          body: JSON.stringify({ tags: [MACHINE_TAG, tag] }),
-        }),
-      );
+      const named = node.name.toLowerCase() === hostOf(machine_id);
+      if (!named)
+        log(`machine ${machine_id} did not join: the login is of ${node.name}`);
+      const tagged =
+        named &&
+        (await attempt(
+          `tagging machine ${machine_id}`,
+          call(`/node/${node.id}/tags`, {
+            method: 'POST',
+            body: JSON.stringify({ tags: [MACHINE_TAG, tag] }),
+          }),
+        ));
       if (tagged) {
         nodes = nodes.filter(({ id }) => id !== node.id);
         nodes.push({ ...node, tags: [MACHINE_TAG, tag] });
@@ -156,9 +166,9 @@ export async function syncNetworkOnce(
     }
   }
 
-  for (const { machine_id } of data.machines) {
+  for (const { machine_id, uuid } of data.machines) {
     // Node IDs count up, so the last one is the machine's latest join.
-    const own = nodesOf(machine_id, nodes).sort(
+    const own = nodesOf(uuid, nodes).sort(
       (a, b) => Number(a.id) - Number(b.id),
     );
     const latest = own.pop();
@@ -169,6 +179,21 @@ export async function syncNetworkOnce(
       );
     }
     if (latest && latest.givenName !== hostOf(machine_id)) {
+      // A removed machine of the same name may still hold it; names are unique.
+      const holder = nodes.find(
+        ({ givenName, tags }) =>
+          givenName === hostOf(machine_id) &&
+          tags?.includes(MACHINE_TAG) &&
+          !tags.includes(tagOf(uuid)),
+      );
+      if (holder) {
+        await attempt(
+          `renaming node ${holder.id} to old-${holder.id}`,
+          call(`/node/${holder.id}/rename/old-${holder.id}`, {
+            method: 'POST',
+          }),
+        );
+      }
       await attempt(
         `renaming node ${latest.id} to ${hostOf(machine_id)}`,
         call(`/node/${latest.id}/rename/${hostOf(machine_id)}`, {
@@ -199,8 +224,8 @@ function rules(
     if (same.length === 1) mails.set(uuid, user.email);
     else log(`skip viewer ${mail}: ${same.length} Headscale users match it`);
   }
-  const devices: Device[] = data.machines.flatMap(({ machine_id }) => {
-    const own = nodesOf(machine_id, nodes);
+  const devices: Device[] = data.machines.flatMap(({ machine_id, uuid }) => {
+    const own = nodesOf(uuid, nodes);
     return own.length === 1
       ? own
           .filter(({ givenName }) => givenName === hostOf(machine_id))
@@ -226,17 +251,16 @@ function rules(
     log,
     serverHost(data.login_server) ?? '',
   );
-  for (const { machine_id } of data.machines) {
+  for (const { machine_id, uuid } of data.machines) {
     if (HOST_LABEL.test(machine_id.toLowerCase()))
-      policy.tagOwners[tagOf(machine_id)] = [];
+      policy.tagOwners[tagOf(uuid)] = [];
   }
   return policy;
 }
 
-const nodesOf = (machineId: string, nodes: Node[]): Node[] =>
+const nodesOf = (uuid: string, nodes: Node[]): Node[] =>
   nodes.filter(
-    ({ tags }) =>
-      tags?.includes(MACHINE_TAG) && tags.includes(tagOf(machineId)),
+    ({ tags }) => tags?.includes(MACHINE_TAG) && tags.includes(tagOf(uuid)),
   );
 
 type Call = ReturnType<typeof caller>;
@@ -306,6 +330,8 @@ function parse(answer: unknown): NetworkData {
     !data.machines.every(
       (machine) =>
         typeof machine?.machine_id === 'string' &&
+        typeof machine.uuid === 'string' &&
+        UUID.test(machine.uuid) &&
         strings(machine.viewers) &&
         (machine.login_id === null || typeof machine.login_id === 'string'),
     )

@@ -231,7 +231,7 @@ container sync -e VPN_API_URL="https://$domain" -e VPN_API_KEY="$own_key" \
 on box bash -c "$sign_in" >"$work/own-auth.log" 2>&1 || fail "own: the runner cannot sign in to bakers"
 join || fail "own: the machine did not join"
 machine_node() { nodes | jq -c --arg host "bb-$machine" '[.[] | select((.owner.tags // []) | index("tag:bb-machine"))] | if length == 1 and .[0].name == $host then .[0] else empty end'; }
-machine_node | jq -e --arg tag "tag:bb-m-$machine" '.owner.tags | index($tag)' >/dev/null || fail "own: no single node with the machine's tags"
+machine_node | jq -e --arg tag "tag:bb-m-$(of machine_uuid)" '.owner.tags | index($tag)' >/dev/null || fail "own: no single node with the machine's tags"
 pass "own: the machine joined as bb-$machine with its tags, without a client secret; runner check: vpn: ok"
 
 # --- Only who sees the machine, only port 22.

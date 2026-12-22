@@ -3,11 +3,15 @@ import { type NetworkData, syncNetworkOnce } from '../src/network.js';
 
 const ANN = '7ec10a10-9703-4f6b-8ae1-7087315d2471';
 const BOB = '0b0b0b0b-9703-4f6b-8ae1-7087315d2471';
+const BOX = 'b0770000-0000-4000-8000-000000000001';
+const BOX_TAG = `tag:bb-m-${BOX}`;
 const LOGIN = 'hskey-authreq-9cfd90ecde1b1965d2174e7e';
 const ISSUER = 'https://bakers.test/';
 
 interface FakeNode {
   id: string;
+  /** The host name the machine itself reports. */
+  name: string;
   givenName: string;
   tags: string[];
   ipAddresses: string[];
@@ -24,15 +28,16 @@ const person = (uuid: string, name: string, issuer = ISSUER) => ({
 const tagged = { provider: '', providerId: '', name: 'tagged-devices' };
 const box = (over: Partial<FakeNode> = {}): FakeNode => ({
   id: '7',
+  name: 'bb-box',
   givenName: 'bb-box',
-  tags: ['tag:bb-m-box', 'tag:bb-machine'],
+  tags: [BOX_TAG, 'tag:bb-machine'],
   ipAddresses: ['100.64.0.7', 'fd7a:115c:a1e0::7'],
   user: tagged,
   ...over,
 });
 const data = (over: Partial<NetworkData> = {}): NetworkData => ({
   login_server: 'https://vpn.example.org',
-  machines: [{ machine_id: 'Box', viewers: [ANN], login_id: null }],
+  machines: [{ machine_id: 'Box', uuid: BOX, viewers: [ANN], login_id: null }],
   members: [ANN, BOB],
   ...over,
 });
@@ -44,6 +49,8 @@ function world(state: {
   users?: ReturnType<typeof person>[];
   policy?: Record<string, unknown> | null;
   waiting?: string[];
+  /** The host name of the machine whose login waits. */
+  waitingName?: string;
   down?: string;
 }) {
   const s = {
@@ -89,6 +96,7 @@ function world(state: {
       const taken = s.nodes.some((n) => n.givenName === 'bb-box');
       const node = box({
         id: '20',
+        name: s.waitingName ?? 'bb-box',
         givenName: taken ? 'bb-box-x1y2' : 'bb-box',
         tags: [],
         ipAddresses: ['100.64.0.20'],
@@ -140,7 +148,7 @@ describe('access rules', () => {
     const w = world({ data: data(), nodes: [box()] });
     await w.sync();
     expect(w.s.policy).toEqual({
-      tagOwners: { 'tag:bb-machine': [], 'tag:bb-m-box': [] },
+      tagOwners: { 'tag:bb-machine': [], [BOX_TAG]: [] },
       hosts: { 'bb-box': '100.64.0.7/32' },
       acls: [
         { action: 'accept', src: ['ann@example.com'], dst: ['bb-box:22'] },
@@ -163,7 +171,7 @@ describe('access rules', () => {
     const w = world({ data: data(), nodes: [box()] });
     await w.sync();
     w.s.data = data({
-      machines: [{ machine_id: 'box', viewers: [], login_id: null }],
+      machines: [{ machine_id: 'box', uuid: BOX, viewers: [], login_id: null }],
     });
     await w.sync();
     expect(rules(w.s.policy)).toEqual([]);
@@ -224,6 +232,13 @@ describe('failed reads', () => {
       'a machine without viewers',
       { ...data(), machines: [{ machine_id: 'box' }] },
     ],
+    [
+      'a machine without its UUID',
+      {
+        ...data(),
+        machines: [{ machine_id: 'box', viewers: [], login_id: null }],
+      },
+    ],
     ['an empty member list', data({ members: [] })],
     ['no login server', data({ login_server: null })],
   ])('changes nothing on %s', async (_name, answer) => {
@@ -252,14 +267,16 @@ describe('failed reads', () => {
 
 describe('joining', () => {
   const asks = data({
-    machines: [{ machine_id: 'box', viewers: [ANN], login_id: LOGIN }],
+    machines: [
+      { machine_id: 'box', uuid: BOX, viewers: [ANN], login_id: LOGIN },
+    ],
   });
 
   it('admits a waiting machine with its tags, and never logs the login ID', async () => {
     const w = world({ data: asks, waiting: [LOGIN] });
     await w.sync();
     expect(w.s.nodes).toMatchObject([
-      { givenName: 'bb-box', tags: ['tag:bb-machine', 'tag:bb-m-box'] },
+      { givenName: 'bb-box', tags: ['tag:bb-machine', BOX_TAG] },
     ]);
     expect(w.writes()).toEqual([
       'PUT /api/v1/policy',
@@ -276,6 +293,37 @@ describe('joining', () => {
     const w = world({ data: asks, nodes: [box()], waiting: [LOGIN] });
     await w.sync();
     expect(w.s.nodes).toMatchObject([{ id: '20', givenName: 'bb-box' }]);
+  });
+
+  it('gives a new machine of the same name no rule to the old node, and frees the name when it joins', async () => {
+    const NEW = 'c0770000-0000-4000-8000-000000000002';
+    const machine = { machine_id: 'box', uuid: NEW, viewers: [BOB] };
+    const w = world({
+      data: data({ machines: [{ ...machine, login_id: null }] }),
+      nodes: [box()],
+    });
+    await w.sync();
+    expect(rules(w.s.policy)).toEqual([]);
+    expect(w.s.nodes).toMatchObject([{ id: '7', givenName: 'bb-box' }]);
+
+    w.s.waiting = [LOGIN];
+    w.s.data = data({ machines: [{ ...machine, login_id: LOGIN }] });
+    await w.sync();
+    await w.sync();
+    expect(w.s.nodes).toMatchObject([
+      { id: '7', givenName: 'old-7', tags: [BOX_TAG, 'tag:bb-machine'] },
+      { id: '20', givenName: 'bb-box' },
+    ]);
+    expect(w.s.policy?.hosts).toEqual({ 'bb-box': '100.64.0.20/32' });
+    expect(rules(w.s.policy)).toEqual(['bob@example.com bb-box:22']);
+  });
+
+  it("admits no machine under another machine's request", async () => {
+    const w = world({ data: asks, waiting: [LOGIN], waitingName: 'bb-other' });
+    await w.sync();
+    expect(w.s.nodes).toEqual([]);
+    expect(w.calls).not.toContain('POST /api/v1/node/20/tags');
+    expect(w.lines.join('\n')).toContain('bb-other');
   });
 
   it('uses a login ID once, although bakers still offers it', async () => {
