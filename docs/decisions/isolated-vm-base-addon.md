@@ -23,6 +23,36 @@ a rule is written and tested once.
 - It is an addon, not part of the runner's core, because its `runtime` contract also serves
   runtimes without a ticket VM (Docker, Bubblewrap).
 
+## Interface
+
+The seam is `VmBackend` in `bakers-cli/addons/runtime-vm/src/backend.ts`. The base decides when
+something happens and what must hold; a backend knows how its product does it.
+
+| Group | Members | What varies |
+|---|---|---|
+| Lifecycle | `list`, `exists`, `create`, `start?`, `stop`, `remove`, `exec` | The product's commands |
+| Command lines | `agentLine`, `toolLine`, `scriptLine` | How a host process attaches to a VM |
+| One run | `toolsUrl?`, `agentEnv?`, `prepareLaunch`, `cleanupRun?` | How tools and credentials get in |
+| Fit | `record?`, `mismatch?`, `allow?`, `ready?`, `unsupported?` | What is fixed at create, what can change later |
+| Operator texts | `removeCommand`, `removeHelp`, `nodeHelp` | What a person types |
+| Abilities | `blocked?`, `warm?` | Whether the product can do it at all |
+
+Limits (`memory`, `cpus`, `maxSandboxes`) are options, not methods: `create` applies the first two,
+the base enforces the last. Preview-port rules have their own small interface, `VmPorts`.
+
+What a caller must know beyond the types: `exec` and `toolLine` start a stopped VM, `remove`
+accepts a missing one, `cleanupRun` and `restored` never reject, and no secret value goes into a
+command line or a record.
+
+Reviewed after the extraction, not before it. The seam is real: two adapters use it, and slots,
+holds and reuse would return in both without the base. Kata fits, as `docker exec` can serve `exec`
+and the command lines; no Kata backend has been built. Known weak spots, left as they are so sbx
+keeps its behaviour:
+
+- `exists` repeats what `list` answers.
+- `refuse`, `keep` and `restored` have one user, sbx. The first two only protect sandboxes made by
+  older versions; drop them when none are left.
+
 ## Consequences
 
 - Runtime addons may depend on this one addon; `assert-acyclic.mjs` lists each permission.
