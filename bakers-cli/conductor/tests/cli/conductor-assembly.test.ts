@@ -1,31 +1,29 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   FakeBbRemote,
   FakeExecutor,
+  type FakeRemoteSeed,
   FakeWorkspace,
   fakeExecutor,
   fakeRemote,
   fakeWorkspace,
 } from '@bakers-build/addon-fake';
-import type { ConductorFileConfig } from '@bakers-build/conductor/contract';
+import type {
+  ConductorFileConfig,
+  SpawnRunInput,
+} from '@bakers-build/conductor/contract';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { buildConductorProgram } from '../../src/commands/conductor.js';
-import type { ConductorDeps } from '../../src/core/conductor.js';
 
-const built = vi.hoisted(() => [] as unknown[]);
-vi.mock('../../src/core/conductor.js', async (orig) => ({
-  ...(await orig<typeof import('../../src/core/conductor.js')>()),
-  Conductor: class {
-    constructor(options: unknown) {
-      built.push(options);
-    }
-    async start() {}
-    async tick() {}
-    async reap() {}
-  },
-}));
 vi.mock('dropsh', async (orig) => {
   const actual = await orig<typeof import('dropsh')>();
   return { ...actual, authStatus: vi.fn(async () => ({ loggedIn: true })) };
@@ -41,57 +39,110 @@ beforeEach(() => {
     join(home, '.bakers', 'machine.config.js'),
     "export default { machine_id: 'assembly', label: 'assembly', tunnel: true };\n",
   );
-  writeFileSync(join(home, '.bakers', '.bakers.env'), 'PROBE=value\n', {
-    mode: 0o600,
-  });
+  mkdirSync(join(home, '.bakers', 'envs', 'project'), { recursive: true });
+  writeFileSync(
+    join(home, '.bakers', 'envs', 'project', '.bakers-bakers.env'),
+    'PROBE=value\n',
+    { mode: 0o600 },
+  );
 });
 afterEach(() => {
   vi.unstubAllEnvs();
   rmSync(home, { recursive: true, force: true });
 });
 
-it('runner once and runner clean build a conductor with the same dependencies', async () => {
-  const remote = new FakeBbRemote();
-  const executor = new FakeExecutor({ outcome: 'exited' });
-  const workspace = new FakeWorkspace();
+/** Runs one `runner` command on the fakes that only the config names. */
+async function runner(command: 'once' | 'clean', seed: FakeRemoteSeed) {
+  const remote = new FakeBbRemote(seed);
+  const started: SpawnRunInput[] = [];
+  const closed: string[] = [];
+  const removed: string[] = [];
+  const executor = Object.assign(new FakeExecutor({ outcome: 'exited' }), {
+    capabilities: () => ({ persistent: true }),
+    startRun: async (input: SpawnRunInput) => {
+      started.push(input);
+      return { sessionRef: input.ticket.branchName };
+    },
+    closeWorkspace: async (branch: string) => {
+      closed.push(branch);
+      return true;
+    },
+  });
+  const workspace = Object.assign(new FakeWorkspace(), {
+    remove: async (branch: string) => {
+      removed.push(branch);
+      return 'removed' as const;
+    },
+  });
+  const agent = {
+    id: 'claude',
+    launchCommand: (prompt: string) => `claude '${prompt}'`,
+    getRunLog: async () => '',
+    parseFootprint: () => ({}),
+  };
   const config = {
     site: { base_url: 'http://web', jsonapi_prefix: '/jsonapi' },
     remote: { ...fakeRemote(), createRemote: async () => remote },
     executor: { ...fakeExecutor(), createExecutor: async () => executor },
     workspace: { ...fakeWorkspace(), createWorkspace: async () => workspace },
-    agents: [],
+    agents: [
+      {
+        agent: { kind: 'agent', id: 'claude', createAgent: async () => agent },
+      },
+    ],
     label: 'assembly test',
     project: 'bakers',
     states: ['working'],
+    prompt: 'work on {identifier}',
+    lease_seconds: 300,
     conductor_id: 'assembly-test',
+    host_key: 'assembly',
     config_path: join(home, 'project.config.js'),
   } as unknown as ConductorFileConfig;
-
-  for (const command of ['once', 'clean']) {
-    await buildConductorProgram({ config }).parseAsync(['runner', command], {
-      from: 'user',
-    });
-  }
-
-  const [once, clean] = await Promise.all(
-    (built as Array<ConductorDeps & { config: unknown }>).map(
-      async ({ logger, readMachine, ...deps }) => ({
-        ...deps,
-        logger: typeof logger.info,
-        tunnel: (await readMachine?.())?.tunnel,
-      }),
-    ),
-  );
-  expect(clean).toEqual(once);
-  expect(once).toMatchObject({
-    config,
-    remote,
-    executor,
-    workspace,
-    agents: [],
-    logger: 'function',
-    tunnel: true,
-    frozenStateFile: join(home, 'project.config.frozen.json'),
-    envFiles: { [join(home, '.bakers', '.bakers.env')]: { PROBE: 'value' } },
+  await buildConductorProgram({ config }).parseAsync(['runner', command], {
+    from: 'user',
   });
+  return { remote, started, closed, removed };
+}
+
+const ticket = { title: 'A ticket', state: 'working' };
+
+it("runner once starts the claimed run with this machine's settings and records frozen tickets", async () => {
+  const { remote, started } = await runner('once', {
+    runs: [{ runUuid: 'r-1', ticketUuid: 't-1', stateAtStart: 'working' }],
+    tickets: {
+      't-1': { ...ticket, identifier: 'BB-1' },
+      't-2': { ...ticket, identifier: 'BB-2', frozen: true },
+    },
+  });
+  expect(remote.calls.markFailed).toEqual([]);
+  expect(remote.calls.markRunning.map((c) => c.runUuid)).toEqual(['r-1']);
+  expect(started).toHaveLength(1);
+  expect(started[0]).toMatchObject({
+    ticket: { identifier: 'BB-1' },
+    workspacePath: '/fake/BB-1',
+    command: expect.stringContaining('work on BB-1'),
+    env: { BAKERS_TUNNEL: '1', PROBE: 'value' },
+  });
+  expect(
+    JSON.parse(readFileSync(join(home, 'project.config.frozen.json'), 'utf8')),
+  ).toEqual({ 't-2': { identifier: 'BB-2', worktreePath: '' } });
+});
+
+it('runner clean tears a closed ticket down and starts nothing', async () => {
+  const { remote, started, closed, removed } = await runner('clean', {
+    tickets: {
+      't-1': {
+        ...ticket,
+        identifier: 'BB-1',
+        state: 'done',
+        closed: true,
+      },
+    },
+  });
+  expect(removed).toEqual(['bakers/bb-1']);
+  expect(closed).toEqual(['bakers/bb-1']);
+  expect(remote.calls.markCleanedUp).toEqual(['t-1']);
+  expect(started).toEqual([]);
+  expect(existsSync(join(home, 'project.config.frozen.json'))).toBe(false);
 });
