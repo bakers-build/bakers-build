@@ -15,7 +15,11 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * Refuses the sign-in to a workspace's own Headscale to non-members.
+ * Limits the sign-in to a private network to the identity, and to members.
+ *
+ * Simple OAuth lets a client request any scope, and these clients skip the
+ * consent screen, so a bakers scope would hand over the person's session. Only
+ * a workspace's own Headscale is limited to members.
  */
 final class VpnMembersOnly implements EventSubscriberInterface {
 
@@ -44,7 +48,14 @@ final class VpnMembersOnly implements EventSubscriberInterface {
     if ($request->attributes->get('_route') !== 'oauth2_token.authorize' || $this->currentUser->isAnonymous()) {
       return;
     }
-    $uuid = VpnConsumer::requestedWorkspaceUuid((string) $request->query->get('client_id'));
+    $client_id = VpnConsumer::requestedClientId((string) $request->query->get('client_id'));
+    if ($client_id === NULL) {
+      return;
+    }
+    if (array_diff(array_filter(explode(' ', (string) $request->query->get('scope'))), VpnConsumer::SCOPES) !== []) {
+      throw new AccessDeniedHttpException('The private network may only ask who signs in.');
+    }
+    $uuid = VpnConsumer::workspaceUuid($client_id);
     if ($uuid === NULL) {
       return;
     }

@@ -15,8 +15,8 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
  * workspace that names its own login server.
  *
  * Headscale is first-party, so it gets no consent screen; it only needs the
- * OpenID identity (`openid profile email`), so it carries no bakers scope,
- * no refresh grant and a short access token.
+ * OpenID identity, so it gets no other scope (VpnMembersOnly refuses it), no
+ * refresh grant and a short access token.
  */
 final class VpnConsumer {
 
@@ -24,6 +24,11 @@ final class VpnConsumer {
    * The consumer's client id, as Headscale's config names it.
    */
   public const CLIENT_ID = 'headscale';
+
+  /**
+   * The only scopes it may ask for.
+   */
+  public const SCOPES = ['openid', 'profile', 'email'];
 
   /**
    * Access-token lifetime in seconds.
@@ -85,13 +90,14 @@ final class VpnConsumer {
   }
 
   /**
-   * The workspace a requested client id signs people in to, or NULL.
+   * The stored id of a requested private network client, or NULL for others.
    *
    * The database may match a client id written another way (case, trailing
    * spaces), so the stored one decides, as it does for the sign-in itself.
    */
-  public static function requestedWorkspaceUuid(string $client_id): ?string {
-    return self::workspaceUuid((string) self::load($client_id)?->get('client_id')->value);
+  public static function requestedClientId(string $client_id): ?string {
+    $stored = (string) self::load($client_id)?->get('client_id')->value;
+    return $stored === self::CLIENT_ID || self::workspaceUuid($stored) !== NULL ? $stored : NULL;
   }
 
   /**

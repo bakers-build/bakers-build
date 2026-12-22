@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Component\Serialization\Json;
+use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_api_key\Traits\RealOAuthTokenTrait;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Install\VpnConsumer;
+use Drupal\simple_oauth\Entity\Oauth2Scope;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
@@ -40,7 +42,7 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
   protected static $modules = [
     'system', 'user', 'serialization', 'options', 'image', 'file',
     'text', 'link', 'filter', 'field', 'state_machine', 'entity', 'og',
-    'consumers', 'simple_oauth',
+    'consumers', 'simple_oauth', 'bb_oauth_device',
     'simple_oauth_21', 'simple_oauth_server_metadata', 'simple_oauth_pkce',
     'bb_core',
   ];
@@ -163,6 +165,31 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
   }
 
   /**
+   * A Headscale learns who signs in; it gets no session to act as them.
+   */
+  public function testNoClientGetsScopeBeyondTheIdentity(): void {
+    $scope = (new FileStorage(dirname($this->root) . '/config/sync'))->read('simple_oauth.oauth2_scope.bb_session');
+    self::assertIsArray($scope);
+    Oauth2Scope::create($scope)->save();
+    $member = $this->account('member');
+    $this->addMembership($this->workspace, $member, ['contributor']);
+    VpnConsumer::issue($this->workspace);
+    VpnConsumer::ensure('vpn.server.test', 'dummy-server-secret');
+
+    $clients = [
+      'headscale-' . $this->workspace->uuid() => self::CALLBACK,
+      'headscale' => 'https://vpn.server.test/oidc/callback',
+      'Headscale' => 'https://vpn.server.test/oidc/callback',
+    ];
+    foreach ($clients as $client_id => $callback) {
+      self::assertStringContainsString('code=', $this->location($member, $client_id, $callback), "$client_id: the identity");
+      foreach (['openid profile email bb:session', 'bb:session'] as $scopes) {
+        self::assertStringNotContainsString('code=', $this->location($member, $client_id, $callback, $scopes), "$client_id: $scopes");
+      }
+    }
+  }
+
+  /**
    * The workspace's client names the person by UUID, in token and userinfo.
    */
   public function testSubjectIsTheUuid(): void {
@@ -221,13 +248,13 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
   /**
    * Where the authorize request sends a signed-in person; '' when refused.
    */
-  private function location(UserInterface $account, ?string $client_id = NULL, string $callback = self::CALLBACK): string {
+  private function location(UserInterface $account, ?string $client_id = NULL, string $callback = self::CALLBACK, string $scope = 'openid profile email'): string {
     $this->container->get('current_user')->setAccount($account);
     $request = Request::create('/oauth/authorize', 'GET', [
       'response_type' => 'code',
       'client_id' => $client_id ?? 'headscale-' . $this->workspace->uuid(),
       'redirect_uri' => $callback,
-      'scope' => 'openid profile email',
+      'scope' => $scope,
       'state' => 'dummy-state',
       'nonce' => 'dummy-nonce',
       'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $this->verifier(), TRUE)), '+/', '-_'), '='),
