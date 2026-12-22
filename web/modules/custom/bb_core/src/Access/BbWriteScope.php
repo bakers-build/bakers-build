@@ -13,8 +13,6 @@ use Drupal\bb_core\Entity\BbRunInterface;
  */
 final class BbWriteScope {
 
-  private const ACTIVE_RUN_STATES = ['claimed', 'running'];
-
   /**
    * Constructs a BbWriteScope.
    *
@@ -44,7 +42,7 @@ final class BbWriteScope {
     $run_ids = $run_storage->getQuery()
       ->accessCheck(FALSE)
       ->condition('conductor_id.entity.owner_user_id', $account->id())
-      ->condition('state', self::ACTIVE_RUN_STATES, 'IN')
+      ->condition('state', BbRunInterface::ACTIVE_STATES, 'IN')
       ->execute();
     if ($run_ids === []) {
       return [];

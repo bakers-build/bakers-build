@@ -9,6 +9,7 @@ use Drupal\bb_core\Access\ClosedTicketFields;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\bb_core\TicketWriteBudget;
 use Drupal\bb_core\Workflow\TypeWorkflows;
 use Drupal\Core\Cache\MemoryCache\MemoryCacheInterface;
@@ -24,6 +25,10 @@ use Drupal\Core\Session\AccountSwitcherInterface;
  *
  * A write is saved whole or not at all: a refused input leaves no ticket, no
  * change and no term created on the way.
+ *
+ * Every rule of a ticket write meets here, hence its many collaborators.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
 final class TicketWriter {
 
@@ -44,6 +49,7 @@ final class TicketWriter {
     private readonly AccountSwitcherInterface $accountSwitcher,
     BbRankEntityFence $fence,
     private readonly MemoryCacheInterface $memoryCache,
+    private readonly ActiveRuns $activeRuns,
   ) {
     $this->references = new TicketReferences($entityTypeManager, $fence);
     $this->changes = new TicketChanges($this->references, $entityFieldManager);
@@ -299,12 +305,7 @@ final class TicketWriter {
     $reason = match (TRUE) {
       !isset($given['base_branch']) && !isset($given['parent']) => NULL,
       $ticket->get('state')->value === 'review' => 'is in review',
-      // The run states BbWriteScope treats as active.
-      (bool) $this->entityTypeManager->getStorage('bb_run')->getQuery()->accessCheck(FALSE)
-        ->condition('ticket_id', $ticket->id())
-        ->condition('state', ['claimed', 'running'], 'IN')
-        ->count()
-        ->execute() => 'has an active run',
+      $this->activeRuns->has($ticket) => 'has an active run',
       default => NULL,
     };
     if ($reason !== NULL) {

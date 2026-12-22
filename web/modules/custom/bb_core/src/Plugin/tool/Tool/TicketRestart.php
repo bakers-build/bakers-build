@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
-use Drupal\bb_core\Ticket\TicketInterventions;
+use Drupal\bb_core\Run\RunInterventions;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -18,6 +18,7 @@ use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Restarts tickets: cancels each one's runs as they are at the call.
@@ -93,6 +94,21 @@ final class TicketRestart extends ToolBase {
   use TicketInputTrait;
 
   /**
+   * Changes the runs and says which may be changed.
+   */
+  protected RunInterventions $interventions;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    // ToolBase's constructor is final, so the service is set here.
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->interventions = $container->get('bb_core.run_interventions');
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
@@ -101,7 +117,7 @@ final class TicketRestart extends ToolBase {
       throw new \InvalidArgumentException('Give at least one ticket.');
     }
     $tickets = array_map(fn (string $input) => $this->readableTicket($input), $inputs);
-    $groups = TicketInterventions::restartTickets($tickets, $this->currentUser, (string) $values['reason']);
+    $groups = $this->interventions->restart($tickets, $this->currentUser, (string) $values['reason']);
     $cancelled = [];
     $restarted = [];
     $skipped = [];

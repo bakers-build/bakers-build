@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Workspace\Transfer\Step;
 
 use Drupal\Core\Database\Connection;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\bb_core\Workspace\Transfer\TransferContext;
 use Drupal\bb_core\Workspace\Transfer\TransferInventory;
 use Drupal\bb_core\Workspace\Transfer\WorkspaceTransferStepInterface;
@@ -23,6 +25,8 @@ final class GroupStep implements WorkspaceTransferStepInterface {
 
   public function __construct(
     private readonly Connection $database,
+    private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly ActiveRuns $activeRuns,
   ) {}
 
   /**
@@ -76,18 +80,12 @@ final class GroupStep implements WorkspaceTransferStepInterface {
   }
 
   /**
-   * How many runs of the workspace's tickets are claimed or running.
+   * How many runs of the workspace's tickets are active.
    */
   private function activeRuns(int $workspaceId): int {
-    $query = $this->database->select('bb_run', 'r');
-    $query->join('bb_ticket', 't', '[t].[id] = [r].[ticket_id]');
-    $query->join('bb_project', 'p', '[p].[id] = [t].[project_id]');
-    $query->join('bb_group', 'g', '[g].[id] = [p].[group_id]');
-    return (int) $query->condition('g.workspace_id', $workspaceId)
-      ->condition('r.state', ['claimed', 'running'], 'IN')
-      ->countQuery()
-      ->execute()
-      ->fetchField();
+    $query = $this->entityTypeManager->getStorage('bb_run')->getQuery()->accessCheck(FALSE)
+      ->condition('ticket_id.entity.project_id.entity.group_id.entity.workspace_id', $workspaceId);
+    return (int) $this->activeRuns->narrow($query)->count()->execute();
   }
 
   /**

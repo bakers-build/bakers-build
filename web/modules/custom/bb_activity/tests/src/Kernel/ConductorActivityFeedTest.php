@@ -299,28 +299,6 @@ final class ConductorActivityFeedTest extends KernelTestBase {
   }
 
   /**
-   * Independent occupancy oracle: request time 2000000000.
-   *
-   * @return array<string, array{0: string, 1: int|null, 2: bool}>
-   *   State, claim_expires_at, expected live.
-   */
-  public static function liveOccupancyCases(): array {
-    return [
-      'running with past lease' => ['running', 1999999999, TRUE],
-      'running with null lease' => ['running', NULL, TRUE],
-      'claimed zero sentinel' => ['claimed', 0, TRUE],
-      'claimed equal to now' => ['claimed', 2000000000, TRUE],
-      'claimed in the future' => ['claimed', 2000000001, TRUE],
-      'claimed already expired' => ['claimed', 1999999999, FALSE],
-      'claimed sql null' => ['claimed', NULL, FALSE],
-      'done with future lease' => ['done', 2000000001, FALSE],
-      'failed with future lease' => ['failed', 2000000001, FALSE],
-      'expired terminal' => ['expired', 2000000001, FALSE],
-      'cancelled terminal' => ['cancelled', 2000000001, FALSE],
-    ];
-  }
-
-  /**
    * Makes an account the current user for the requests that follow.
    */
   private function actAs(UserInterface $account): void {

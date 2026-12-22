@@ -11,7 +11,7 @@ use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Form\BbRestartRunsForm;
-use Drupal\bb_core\Ticket\TicketInterventions;
+use Drupal\bb_core\Run\RunInterventions;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -63,7 +63,7 @@ final class BbConductorListBuilder extends EntityListBuilder {
    */
   protected function getDefaultOperations(EntityInterface $entity, ?CacheableMetadata $cacheability = NULL): array {
     $operations = parent::getDefaultOperations($entity, $cacheability);
-    if ($entity instanceof BbConductorInterface && TicketInterventions::mayRestartRuns($entity, $this->currentUser)) {
+    if ($entity instanceof BbConductorInterface && RunInterventions::mayRestartRuns($entity, $this->currentUser)) {
       $operations['restart'] = [
         'title' => $this->t('Restart runs'),
         'weight' => 50,

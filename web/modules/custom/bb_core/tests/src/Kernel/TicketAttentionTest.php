@@ -14,7 +14,7 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * Rule order: closed gives nothing, then frozen with label Question, then a
  * submitted review awaiting a decision, then a plan ready to read (state plan,
- * a plan comment, no claimed or running run), then review.
+ * a plan comment, no active run), then review.
  */
 #[Group('bb_core')]
 final class TicketAttentionTest extends ClaimKernelTestBase {
@@ -84,6 +84,16 @@ final class TicketAttentionTest extends ClaimKernelTestBase {
    */
   public static function endedRunStates(): array {
     return ['failed' => ['failed'], 'expired' => ['expired']];
+  }
+
+  /**
+   * A claim whose lease is over leaves the plan ready.
+   */
+  public function testLapsedClaimLeavesThePlanReady(): void {
+    $ticket = $this->seedAssignedTicket('plan');
+    $this->comment($ticket, 'plan');
+    $this->seedRun($ticket, 'plan', 'claimed', 1);
+    self::assertSame('plan_ready', $this->attention($ticket));
   }
 
   /**

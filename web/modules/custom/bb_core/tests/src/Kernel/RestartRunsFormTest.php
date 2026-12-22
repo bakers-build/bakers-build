@@ -13,7 +13,7 @@ use Drupal\bb_core\Access\BbMachineOwnerAccessCheck;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\Ticket\TicketInterventions;
+use Drupal\bb_core\Run\RunInterventions;
 use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -185,8 +185,8 @@ final class RestartRunsFormTest extends ClaimKernelTestBase {
       self::assertInstanceOf(AccessResultReasonInterface::class, $result);
       self::assertTrue($result->isForbidden());
       self::assertSame(BbMachineOwnerAccessCheck::OWNER_MISMATCH_REASON, $result->getReason());
-      self::assertFalse(TicketInterventions::mayRestartRuns($this->machine, $account));
-      self::assertFalse(TicketInterventions::mayRestartRuns($this->conductor, $account));
+      self::assertFalse(RunInterventions::mayRestartRuns($this->machine, $account));
+      self::assertFalse(RunInterventions::mayRestartRuns($this->conductor, $account));
     }
 
     // A forged post by another account changes no run.
@@ -204,7 +204,7 @@ final class RestartRunsFormTest extends ClaimKernelTestBase {
     $conductor = $this->fresh($this->conductor);
     assert($conductor instanceof BbConductorInterface);
     self::assertNull($conductor->get('machine')->entity);
-    self::assertFalse(TicketInterventions::mayRestartRuns($conductor, $this->owner));
+    self::assertFalse(RunInterventions::mayRestartRuns($conductor, $this->owner));
   }
 
   /**
@@ -231,7 +231,7 @@ final class RestartRunsFormTest extends ClaimKernelTestBase {
    * The covered ticket ids as the form posts them back.
    */
   private function coveredValue(): string {
-    return implode(',', array_keys(TicketInterventions::byTicket(TicketInterventions::restartCoveredRuns($this->machine))));
+    return implode(',', array_keys(RunInterventions::byTicket($this->container->get('bb_core.run_interventions')->restartCoveredRuns($this->machine))));
   }
 
   /**

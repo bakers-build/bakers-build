@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
-use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
@@ -12,6 +11,7 @@ use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -36,9 +36,9 @@ final class ConductorOccupancySource extends SourcePluginBase implements Contain
   protected EntityTypeManagerInterface $entityTypeManager;
 
   /**
-   * Request time for the live-lease comparison.
+   * Narrows the run query to active runs.
    */
-  protected TimeInterface $time;
+  protected ActiveRuns $activeRuns;
 
   /**
    * {@inheritdoc}
@@ -46,7 +46,7 @@ final class ConductorOccupancySource extends SourcePluginBase implements Contain
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->entityTypeManager = $container->get('entity_type.manager');
-    $instance->time = $container->get('datetime.time');
+    $instance->activeRuns = $container->get('bb_core.active_runs');
     return $instance;
   }
 
@@ -106,24 +106,15 @@ final class ConductorOccupancySource extends SourcePluginBase implements Contain
   }
 
   /**
-   * Live run ids on this conductor (running, or claimed with a live lease).
+   * Live run ids on this conductor (its active runs).
    *
    * @return array<string|int, string>
    *   Storage ids of occupying runs.
    */
   private function liveRunIds(BbConductorInterface $conductor): array {
-    $storage = $this->entityTypeManager->getStorage('bb_run');
-    $now = (int) $this->time->getRequestTime();
-    $query = $storage->getQuery()->accessCheck(FALSE)
+    $query = $this->entityTypeManager->getStorage('bb_run')->getQuery()->accessCheck(FALSE)
       ->condition('conductor_id', $conductor->id());
-    $live = $query->orConditionGroup()
-      ->condition('state', 'running')
-      ->condition($query->andConditionGroup()
-        ->condition('state', 'claimed')
-        ->condition($query->orConditionGroup()
-          ->condition('claim_expires_at', 0)
-          ->condition('claim_expires_at', $now, '>=')));
-    return $query->condition($live)->execute();
+    return $this->activeRuns->narrow($query)->execute();
   }
 
   /**

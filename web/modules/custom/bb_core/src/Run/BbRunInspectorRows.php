@@ -11,8 +11,8 @@ use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbRun;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Form\InterventionLinks;
 use Drupal\bb_core\Inspector\InspectorRows;
-use Drupal\bb_core\Ticket\TicketInterventions;
 use Drupal\bb_core\Time\BbDate;
 
 /**
@@ -58,10 +58,13 @@ final class BbRunInspectorRows extends InspectorRows {
    *   Formats inspector timestamps in the product `normal` format.
    * @param \Drupal\bb_core\Run\RunExplanation $explanation
    *   Words for a claimed or expired run.
+   * @param \Drupal\bb_core\Run\RunInterventions $interventions
+   *   Says which actions the reader may take.
    */
   public function __construct(
     private readonly BbDate $date,
     private readonly RunExplanation $explanation,
+    private readonly RunInterventions $interventions,
   ) {}
 
   /**
@@ -97,7 +100,7 @@ final class BbRunInspectorRows extends InspectorRows {
     $ticket = $run->getTicket();
     $buttons = [];
     if ($ticket instanceof BbTicketInterface) {
-      $stall = TicketInterventions::retryStall($run, $ticket);
+      $stall = $this->interventions->retryStall($run);
       if ($stall !== '') {
         $rows[] = $this->row('Stall', ['kind' => 'badge'] + TicketStallReason::badge($stall, TicketStallReason::stamp($ticket)));
       }
@@ -295,10 +298,10 @@ final class BbRunInspectorRows extends InspectorRows {
    */
   private function buttons(BbRunInterface $run, BbTicketInterface $ticket): array {
     $buttons = [];
-    if (TicketInterventions::mayRetryRun($run, $ticket)) {
-      $buttons['retry'] = $this->button((string) $this->t('Retry'), 'primary', TicketInterventions::runActionUrl($ticket, $run, TicketInterventions::RETRY, FALSE), TicketInterventions::runActionHx($ticket, $run, TicketInterventions::RETRY));
-      if (TicketInterventions::mayRedispatchRun($run, $ticket)) {
-        $buttons['redispatch'] = $this->button((string) $this->t('Re-dispatch'), 'neutral', TicketInterventions::runActionUrl($ticket, $run, TicketInterventions::REDISPATCH, FALSE), TicketInterventions::runActionHx($ticket, $run, TicketInterventions::REDISPATCH));
+    if ($this->interventions->allowed(RunInterventions::RETRY, $run)) {
+      $buttons['retry'] = $this->button((string) $this->t('Retry'), 'primary', InterventionLinks::runActionUrl($ticket, $run, RunInterventions::RETRY, FALSE), InterventionLinks::runActionHx($ticket, $run, RunInterventions::RETRY));
+      if ($this->interventions->allowed(RunInterventions::REDISPATCH, $run)) {
+        $buttons['redispatch'] = $this->button((string) $this->t('Re-dispatch'), 'neutral', InterventionLinks::runActionUrl($ticket, $run, RunInterventions::REDISPATCH, FALSE), InterventionLinks::runActionHx($ticket, $run, RunInterventions::REDISPATCH));
       }
       foreach (['log', 'error_log'] as $kind) {
         if ($run->hasLog($kind)) {
@@ -311,8 +314,8 @@ final class BbRunInspectorRows extends InspectorRows {
         }
       }
     }
-    if (TicketInterventions::mayCancelActiveRun($run, $ticket)) {
-      $buttons['cancel'] = $this->button((string) $this->t('Cancel run'), 'danger', TicketInterventions::confirmationUrl($ticket, $run, FALSE), TicketInterventions::dialogHx($ticket, $run));
+    if ($this->interventions->allowed(RunInterventions::CANCEL, $run)) {
+      $buttons['cancel'] = $this->button((string) $this->t('Cancel run'), 'danger', InterventionLinks::confirmationUrl($ticket, $run, FALSE), InterventionLinks::dialogHx($ticket, $run));
     }
     return $buttons;
   }

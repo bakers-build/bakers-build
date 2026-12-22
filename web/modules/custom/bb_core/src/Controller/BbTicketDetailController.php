@@ -6,7 +6,8 @@ namespace Drupal\bb_core\Controller;
 
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\Ticket\TicketInterventions;
+use Drupal\bb_core\Form\InterventionLinks;
+use Drupal\bb_core\Run\RunInterventions;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -25,6 +26,11 @@ final class BbTicketDetailController extends ControllerBase {
     'view.activities.ticket',
   ];
 
+  public function __construct(
+    private readonly RunInterventions $interventions,
+  ) {
+  }
+
   /**
    * Returns the browser-tab title; the display owns visible composition.
    */
@@ -37,12 +43,12 @@ final class BbTicketDetailController extends ControllerBase {
    */
   public function interventionTitle(BbTicketInterface $bb_ticket, Request $request): string {
     $label = $bb_ticket->getIdentifier() !== '' ? $bb_ticket->getIdentifier() : (string) $bb_ticket->label();
-    if ($request->query->has(TicketInterventions::FREEZE_PARAMETER)) {
-      return $request->query->get(TicketInterventions::FREEZE_PARAMETER) === '1'
+    if ($request->query->has(InterventionLinks::FREEZE_PARAMETER)) {
+      return $request->query->get(InterventionLinks::FREEZE_PARAMETER) === '1'
         ? (string) $this->t('Freeze @ticket?', ['@ticket' => $label])
         : (string) $this->t('Unfreeze @ticket?', ['@ticket' => $label]);
     }
-    if ($request->query->has(TicketInterventions::RUN_PARAMETER)) {
+    if ($request->query->has(InterventionLinks::RUN_PARAMETER)) {
       return $this->runTitle($bb_ticket, $request);
     }
     return (string) $this->t('Cancel @ticket?', ['@ticket' => $label]);
@@ -52,17 +58,21 @@ final class BbTicketDetailController extends ControllerBase {
    * The title of a run's confirmation: Cancel, Retry or Re-dispatch.
    */
   private function runTitle(BbTicketInterface $bb_ticket, Request $request): string {
-    $run = TicketInterventions::runByUuid($request->query->get(TicketInterventions::RUN_PARAMETER), $this->entityTypeManager());
-    $action = $request->query->get(TicketInterventions::RUN_ACTION_PARAMETER);
-    // Name only a run the reader may act on; any other gets no number.
+    $run = $this->interventions->runByUuid($request->query->get(InterventionLinks::RUN_PARAMETER));
+    $action = $request->query->get(InterventionLinks::RUN_ACTION_PARAMETER);
+    // Name only this ticket's run the reader may act on; any other gets no
+    // number.
+    $named = $run !== NULL
+      && $run->getTicketId() === (int) $bb_ticket->id()
+      && $this->interventions->allowed((string) ($action ?? RunInterventions::CANCEL), $run);
     return match ($action) {
-      TicketInterventions::RETRY => $run !== NULL && TicketInterventions::mayRetryRun($run, $bb_ticket)
+      RunInterventions::RETRY => $named
         ? (string) $this->t('Retry run #@run?', ['@run' => $run->id()])
         : (string) $this->t('Retry run?'),
-      TicketInterventions::REDISPATCH => $run !== NULL && TicketInterventions::mayRedispatchRun($run, $bb_ticket)
+      RunInterventions::REDISPATCH => $named
         ? (string) $this->t('Re-dispatch run #@run?', ['@run' => $run->id()])
         : (string) $this->t('Re-dispatch run?'),
-      default => $action === NULL && $run !== NULL && TicketInterventions::mayCancelActiveRun($run, $bb_ticket)
+      default => $named
         ? (string) $this->t('Cancel run #@run?', ['@run' => $run->id()])
         : (string) $this->t('Cancel run?'),
     };

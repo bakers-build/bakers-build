@@ -28,6 +28,8 @@ final class ClaimCapacityResponseTest extends ClaimKernelTestBase {
       return $now;
     });
     $this->container->set('datetime.time', $time);
+    // Saves in setUp() build both services on the real clock; rebuild them.
+    $this->container->set('bb_core.active_runs', NULL);
     $this->container->set('bb_core.ticket_claim', NULL);
     $this->claimService = $this->container->get('bb_core.ticket_claim');
     $etm = $this->container->get('entity_type.manager');

@@ -138,6 +138,19 @@ final class TicketListToolTest extends BakersToolTestBase {
   }
 
   /**
+   * A claim whose lease is over is no active run.
+   */
+  public function testLapsedClaimIsNoActiveRun(): void {
+    Role::load('skill_user')->grantPermissions(['view bb_run'])->save();
+    $this->seedRun($this->ticket('LAPSED-1'), 'claimed', 1);
+
+    $rows = $this->outputs($this->runTool('bakers_ticket_list', ['project' => $this->project->uuid()]))['tickets'];
+
+    self::assertCount(1, $rows);
+    self::assertNull($rows[0]['active_run']);
+  }
+
+  /**
    * A list client filters open tickets, sorts by change and sees active runs.
    */
   public function testOpenTicketsNewestChangeFirstWithTheirActiveRun(): void {
@@ -195,7 +208,7 @@ final class TicketListToolTest extends BakersToolTestBase {
   /**
    * Creates a run of the ticket in the given state on a new conductor.
    */
-  private function seedRun(BbTicketInterface $ticket, string $state): ContentEntityInterface {
+  private function seedRun(BbTicketInterface $ticket, string $state, int $expires = 4102444800): ContentEntityInterface {
     $name = 'node-' . $this->randomMachineName();
     $conductor = $this->entity('bb_conductor', [
       'conductor_id' => $name,
@@ -208,7 +221,7 @@ final class TicketListToolTest extends BakersToolTestBase {
       'conductor_id' => $conductor->id(),
       'owner_user_id' => $this->actor->id(),
       'state' => $state,
-      'claim_expires_at' => 4102444800,
+      'claim_expires_at' => $expires,
     ]);
   }
 

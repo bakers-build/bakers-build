@@ -15,6 +15,20 @@ namespace Drupal\bb_core\Entity;
 interface BbRunInterface extends BbContentEntityInterface {
 
   /**
+   * The states of a run that has not ended.
+   *
+   * Whether such a run still counts depends on its lease too.
+   *
+   * @see \Drupal\bb_core\Run\ActiveRuns
+   */
+  public const array ACTIVE_STATES = ['claimed', 'running'];
+
+  /**
+   * The states of a run that has ended.
+   */
+  public const array TERMINAL_STATES = ['done', 'expired', 'failed', 'cancelled'];
+
+  /**
    * Returns the entity ID of the ticket this run is processing, or NULL.
    *
    * @return int|null

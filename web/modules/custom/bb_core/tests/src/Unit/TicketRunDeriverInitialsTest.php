@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Unit;
 
 use Drupal\bb_core\Access\WorkspaceResolverInterface;
 use Drupal\bb_core\Profile\Profiles;
+use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -54,6 +55,7 @@ final class TicketRunDeriverInitialsTest extends UnitTestCase {
       new BbDate($this->createMock(DateFormatterInterface::class), $this->createMock(TimeInterface::class)),
       $this->createMock(WorkspaceResolverInterface::class),
       new Profiles($this->createMock(EntityTypeManagerInterface::class), $this->createMock(UserDataInterface::class)),
+      new ActiveRuns($this->createMock(EntityTypeManagerInterface::class), $this->createMock(TimeInterface::class)),
     );
 
     $this->assertSame($expected, $deriver->assignee($ticket)['initials']);

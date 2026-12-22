@@ -79,6 +79,17 @@ final class MachineRemovalGuardTest extends ClaimKernelTestBase {
   }
 
   /**
+   * A claim without a lease never lapses, so it blocks.
+   */
+  public function testClaimWithoutLeaseBlocks(): void {
+    $run = $this->seedRun($this->seedAssignedTicket('working'), 'working', 'claimed');
+    foreach ([0, NULL] as $lease) {
+      $run->set('claim_expires_at', $lease)->save();
+      self::assertSame(['node-base'], $this->blockerLabels());
+    }
+  }
+
+  /**
    * A lease-expired claim is dead: it does not block, but it is history.
    */
   public function testExpiredClaimDoesNotBlock(): void {
