@@ -67,8 +67,9 @@ import {
 } from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
 import { attemptFamily, attemptSessionId } from '../../src/core/attempt.js';
-import { Conductor } from '../../src/core/conductor.js';
+import type { Conductor, ConductorDeps } from '../../src/core/conductor.js';
 import { measureMrChanges } from '../../src/core/mr-changes.js';
+import { openConductor } from '../../src/core/open-conductor.js';
 import { commandRunner } from '../../src/plugins/commands.js';
 import { loadInbox } from '../../src/plugins/message.js';
 import { recorded } from '../recorded.js';
@@ -343,6 +344,37 @@ class RecordingExecutor implements BbExecutor {
   }
 }
 
+/** Holds what a conductor of this suite writes; gone with it. */
+const STATE = mkdtempSync(join(tmpdir(), 'bakers-conductor-state-'));
+afterAll(() => {
+  rmSync(STATE, { recursive: true, force: true });
+});
+const newFrozenStateFile = () => join(STATE, `${randomUUID()}.frozen.json`);
+
+/**
+ * A conductor assembled as in production, with every part that would come from
+ * this machine named: its env files, machine config and frozen-state file.
+ */
+function testConductor({
+  config = makeConfig(),
+  ...overrides
+}: { config?: ConductorFileConfig } & Pick<ConductorDeps, 'remote'> &
+  Partial<ConductorDeps>): Promise<Conductor> {
+  return openConductor(config, {
+    agents: resolved(fakeAgent),
+    logger: spyLogger().log,
+    checkoutRoot: CHECKOUT,
+    envFiles: {},
+    envRoot: STATE,
+    readMachine: async () => ({
+      machine_id: 'test-host',
+      tunnel: config.tunnel === true,
+    }),
+    frozenStateFile: newFrozenStateFile(),
+    ...overrides,
+  });
+}
+
 async function startedConductor(
   config: ConductorFileConfig,
   remote: FakeBbRemote,
@@ -350,13 +382,11 @@ async function startedConductor(
   workspace = new FakeWorkspace(),
 ): Promise<Conductor> {
   const { log } = spyLogger();
-  const conductor = new Conductor({
+  const conductor = await testConductor({
     config,
     remote,
     ...recorded(executor, workspace),
-    agents: resolved(fakeAgent),
     logger: log,
-    checkoutRoot: CHECKOUT,
   });
   await conductor.start();
   return conductor;
@@ -375,13 +405,10 @@ describe('Conductor', () => {
         machine.connection_url = 'ssh://user@host:22';
       },
     );
-    const conductor = new Conductor({
+    const conductor = await testConductor({
       config: makeConfig({ hookListeners: [{ before_conductor_start: hook }] }),
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     if (serve) conductor.claimServeProcess();
     await conductor.start();
@@ -414,13 +441,10 @@ describe('Conductor', () => {
     const remote = new FakeBbRemote();
     const register = vi.spyOn(remote, 'registerConductor');
     const heartbeat = vi.spyOn(remote, 'heartbeat');
-    const conductor = new Conductor({
+    const conductor = await testConductor({
       config: makeConfig({ connection_url: 'https://manual.example' }),
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     if (serve) conductor.claimServeProcess();
     await conductor.start();
@@ -438,13 +462,10 @@ describe('Conductor', () => {
     const register = vi
       .spyOn(remote, 'registerConductor')
       .mockRejectedValueOnce(new Error('422 Unprocessable Content'));
-    const conductor = new Conductor({
+    const conductor = await testConductor({
       config: makeConfig({ connection_url: 'https://manual.example' }),
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     conductor.claimServeProcess();
     await conductor.start();
@@ -458,13 +479,9 @@ describe('Conductor', () => {
     const register = vi
       .spyOn(remote, 'registerConductor')
       .mockRejectedValueOnce(new Error('refused'));
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     conductor.claimServeProcess();
     await expect(conductor.start()).rejects.toThrow('refused');
@@ -493,13 +510,10 @@ describe('Conductor', () => {
     });
     const executor = new RecordingExecutor();
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     await conductor.tick();
@@ -526,26 +540,20 @@ describe('Conductor', () => {
     );
   });
 
-  it('exposes the id from config.conductor_id — no directory-derived fallback (BB-450 D5)', () => {
-    const conductor = new Conductor({
+  it('exposes the id from config.conductor_id — no directory-derived fallback (BB-450 D5)', async () => {
+    const conductor = await testConductor({
       config: makeConfig({ conductor_id: 'cw-dev-box-bakers' }),
       remote: new FakeBbRemote(),
       ...recorded(new FakeExecutor({ outcome: 'exited' }), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     expect(conductor.id).toBe('cw-dev-box-bakers');
   });
 
-  it('throws naming bakers init rather than deriving an id from the checkout directory when the machine has no UUID', () => {
-    const conductor = new Conductor({
+  it('throws naming bakers init rather than deriving an id from the checkout directory when the machine has no UUID', async () => {
+    const conductor = await testConductor({
       config: makeConfig({ conductor_id: undefined }),
       remote: new FakeBbRemote(),
       ...recorded(new FakeExecutor({ outcome: 'exited' }), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     expect(() => conductor.id).toThrow('run bakers init');
   });
@@ -722,13 +730,10 @@ describe('Conductor', () => {
       { id: 'lo', agent: mk('lo'), priority: () => 1 },
       { id: 'hi', agent: mk('hi'), priority: () => 9 },
     ];
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace()),
       agents,
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -762,13 +767,11 @@ describe('Conductor', () => {
     });
     const executor = new RecordingExecutor();
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace()),
       agents: [{ id: 'kimi', alias: 'build', agent: warned }],
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     await conductor.tick();
@@ -805,13 +808,10 @@ describe('Conductor', () => {
     });
     const executor = new RecordingExecutor();
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     await conductor.tick();
@@ -861,13 +861,10 @@ describe('Conductor', () => {
         },
       ],
     });
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents,
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -927,13 +924,10 @@ describe('Conductor', () => {
       stateAtStart: 'todo',
       handler: 'code',
     });
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents: resolved(agent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -978,13 +972,10 @@ describe('Conductor', () => {
       stateAtStart: 'todo',
       handler: 'code',
     });
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents: resolved(agent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -1057,13 +1048,10 @@ describe('Conductor', () => {
       instructions: { path: `${cwd}/WORKFLOW.md`, sha256: 'abc', text: 'x' },
       created: true,
     });
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, workspace),
       agents: resolved(agent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -1331,13 +1319,10 @@ describe('Conductor', () => {
   it('logs a start event with the conductor id', async () => {
     const remote = new FakeBbRemote();
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new FakeExecutor({ outcome: 'exited' }), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     const started = calls.find((c) => c.msg === 'runner started');
@@ -1351,8 +1336,7 @@ describe('Conductor', () => {
     };
     const remote = new FakeBbRemote(seed);
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new FakeExecutor({ outcome: 'exited' }), new FakeWorkspace()),
       agents: resolved({
@@ -1361,7 +1345,6 @@ describe('Conductor', () => {
           `claude ${shellQuote(p)} --dangerously-skip-permissions`,
       }),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     remote.queue.push({
@@ -1575,13 +1558,10 @@ describe('Conductor', () => {
       cleanupRun: async () => {},
     };
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(boom, new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -1633,13 +1613,9 @@ describe('Conductor', () => {
       stopRun: async () => {},
       cleanupRun: async () => {},
     };
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(boom, new FakeWorkspace()),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     await conductor.tick();
@@ -1670,13 +1646,10 @@ describe('Conductor', () => {
         },
       ],
     });
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents: resolved(agentReturning('FINAL TRANSCRIPT')),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -1738,13 +1711,10 @@ describe('Conductor', () => {
         },
       }),
     ].join('\n');
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents: resolved(agentReturning(transcript)),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -1789,8 +1759,7 @@ describe('Conductor', () => {
         usage: { input_tokens: 10, output_tokens: 20 },
       },
     });
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents: [
@@ -1800,8 +1769,6 @@ describe('Conductor', () => {
           agent: agentReturning(transcript),
         },
       ],
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -1828,8 +1795,7 @@ describe('Conductor', () => {
       ],
     });
     // Both fields pinned, but the transcript names nothing to fall back to.
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents: [
@@ -1840,8 +1806,6 @@ describe('Conductor', () => {
           agent: agentReturning(''),
         },
       ],
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -1868,13 +1832,10 @@ describe('Conductor', () => {
       ],
     });
     // No configured pin, and a transcript that names no model.
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents: [{ id: 'codex', agent: agentReturning('') }],
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -1914,13 +1875,10 @@ describe('Conductor', () => {
       getRunLog: async () => transcript,
       parseFootprint: parseCodexTranscript,
     };
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents: [{ id: 'codex', agent: codex }],
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -2002,13 +1960,10 @@ describe('Conductor', () => {
         run?.sessionId === 'codex-r-1' ? transcript : foreignTranscript,
       parseFootprint: parseCodexTranscript,
     };
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents: resolved(codex),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -2055,13 +2010,11 @@ describe('Conductor', () => {
     const executor = new RecordingExecutor();
     executor.persistent = true;
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace()),
       agents: resolved(agentReturning('X')),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -2106,13 +2059,10 @@ describe('Conductor', () => {
     });
     const executor = new RecordingExecutor();
     executor.persistent = true;
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace()),
       agents: resolved(agentReturning('X')),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -2191,13 +2141,10 @@ describe('Conductor', () => {
         });
         const executor = new RecordingExecutor();
         executor.persistent = true;
-        const conductor = new Conductor({
-          config: makeConfig(),
+        const conductor = await testConductor({
           remote,
           ...recorded(executor, new FakeWorkspace()),
           agents: resolved(agentReturning('X')),
-          logger: spyLogger().log,
-          checkoutRoot: CHECKOUT,
         });
         await conductor.start();
         await conductor.tick();
@@ -2252,13 +2199,10 @@ describe('Conductor', () => {
         return 'X';
       },
     };
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace()),
       agents: resolved(agent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -2291,13 +2235,10 @@ describe('Conductor', () => {
     const executor = new RecordingExecutor();
     executor.persistent = true;
     executor.cleanupRunError = new Error('tab close boom');
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace()),
       agents: resolved(agentReturning('X')),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -2328,13 +2269,10 @@ describe('Conductor', () => {
       ],
     });
     const executor = new RecordingExecutor(); // persistent = false
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace()),
       agents: resolved(agentReturning('X')),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -2374,13 +2312,10 @@ describe('Conductor', () => {
         },
       ],
     });
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents: resolved(agentReturning('X')),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -2410,13 +2345,10 @@ describe('Conductor', () => {
     });
     // DrupalBbRemote swallows a recognized size rejection behind a
     // successful omission close; the conductor only sees finalizeRun success.
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
       agents: resolved(agentReturning('X')),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -2438,13 +2370,9 @@ describe('Conductor', () => {
   it('tick heartbeats: an offline conductor is brought back online, never drains', async () => {
     const remote = new FakeBbRemote();
     remote.queue.length = 0;
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -2497,13 +2425,10 @@ describe('Conductor', () => {
     workspace: FakeWorkspace = new FakeWorkspace(),
     logger?: ConductorLogger,
   ): Promise<Conductor> {
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, workspace),
-      agents: resolved(fakeAgent),
       logger: logger ?? spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     return conductor;
@@ -2583,7 +2508,7 @@ describe('Conductor', () => {
       events.push(name);
       return runHook(name, ...rest);
     };
-    const conductor = new Conductor({
+    const conductor = await testConductor({
       config: makeConfig({
         commands: {
           ...commandRunner(),
@@ -2594,9 +2519,6 @@ describe('Conductor', () => {
       }),
       remote,
       ...recorded(executor, new FakeWorkspace()),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     await conductor.tick();
@@ -3965,13 +3887,10 @@ describe('Conductor', () => {
     const executor = new RecordingExecutor();
     executor.failingHooks.add('after_create');
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -4206,13 +4125,9 @@ describe('Conductor', () => {
           },
         ],
       });
-      const conductor = new Conductor({
-        config: makeConfig(),
+      const conductor = await testConductor({
         remote,
         ...recorded(executor, new FakeWorkspace()),
-        agents: resolved(fakeAgent),
-        logger: spyLogger().log,
-        checkoutRoot: CHECKOUT,
       });
       await conductor.start();
       await conductor.reap();
@@ -4250,13 +4165,9 @@ describe('Conductor', () => {
   it('dispatch fails the run, naming WORKFLOW.md, when it is missing and the prompt is the default', async () => {
     const remote = queuedWorkingRun();
     const executor = new RecordingExecutor();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace({ instructions: null })),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -4271,13 +4182,10 @@ describe('Conductor', () => {
   it("dispatch starts the agent with the project's own prompt when WORKFLOW.md is missing", async () => {
     const remote = queuedWorkingRun();
     const executor = new RecordingExecutor();
-    const conductor = new Conductor({
+    const conductor = await testConductor({
       config: makeConfig({ prompt: 'Own prompt {identifier}' }),
       remote,
       ...recorded(executor, new FakeWorkspace({ instructions: null })),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -4291,13 +4199,9 @@ describe('Conductor', () => {
   it('dispatch starts the agent with the default prompt when WORKFLOW.md is present', async () => {
     const remote = queuedWorkingRun();
     const executor = new RecordingExecutor();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(executor, new FakeWorkspace()),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -4404,13 +4308,11 @@ describe('Conductor — addon lifecycle hook listeners', () => {
     executor: BbExecutor,
     log: ConductorLogger = spyLogger().log,
   ): Promise<Conductor> {
-    const conductor = new Conductor({
+    const conductor = await testConductor({
       config: makeConfig({ hookListeners: listeners }),
       remote,
       ...recorded(executor, new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     return conductor;
@@ -4851,13 +4753,11 @@ describe('Conductor — addon lifecycle hook listeners', () => {
         return '';
       },
     };
-    const conductor = new Conductor({
+    const conductor = await testConductor({
       config: makeConfig({ hookListeners: [recorder('A', events)] }),
       remote,
       ...recorded(new EventExecutor(events), new FakeWorkspace()),
       agents: resolved(agent),
-      logger: spyLogger().log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
 
@@ -5054,11 +4954,9 @@ describe('Conductor poll loop — reaped checkout', () => {
       runs: [{ runUuid: 'r-1', ticketUuid: 't-1', stateAtStart: 'working' }],
     });
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new FakeExecutor({ outcome: 'exited' }), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
       checkoutRoot: '/tmp/bakers-conductor-definitely-not-on-disk',
     });
@@ -5081,14 +4979,13 @@ describe('Conductor poll loop — reaped checkout', () => {
     try {
       const remote = new FakeBbRemote();
       const { log, calls } = spyLogger();
-      const conductor = new Conductor({
+      const conductor = await testConductor({
         config: makeConfig({ poll_interval_ms: 1 }),
         remote,
         ...recorded(
           new FakeExecutor({ outcome: 'exited' }),
           new FakeWorkspace(),
         ),
-        agents: resolved(fakeAgent),
         logger: log,
         checkoutRoot: root,
       });
@@ -5145,17 +5042,15 @@ describe('Conductor — freeze hooks', () => {
     executor: RecordingExecutor,
     listeners: HookListener[] = [],
     log: ConductorLogger = spyLogger().log,
-    frozenStateFile?: string,
+    frozenStateFile = newFrozenStateFile(),
   ): Promise<Conductor> {
     // The seeded runs only carry the worktree path; nothing is dispatched.
     remote.queue.length = 0;
-    const conductor = new Conductor({
+    const conductor = await testConductor({
       config: makeConfig({ hookListeners: listeners }),
       remote,
       ...recorded(executor, new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
-      checkoutRoot: CHECKOUT,
       frozenStateFile,
     });
     await conductor.start();
@@ -5520,16 +5415,14 @@ describe('action queue', () => {
     remote.enqueue(hangMessage('m-1', 't-1'));
     remote.claimNext = async () => null;
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
+    const conductor = await testConductor({
       config: makeConfig({
         lease_seconds: 0,
         inboxAddons: [await hangingAddon(g)],
       }),
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     await conductor.produce();
@@ -5557,13 +5450,10 @@ describe('action queue', () => {
       return null;
     };
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     await conductor.tick();
@@ -5677,15 +5567,13 @@ describe('action queue', () => {
       remote.enqueue(hangMessage(`m-${i}`, `t-${i}`));
     remote.claimNext = async () => null;
     // A real checkout: a missing one ends serve() at once (checkoutGone).
-    const conductor = new Conductor({
+    const conductor = await testConductor({
       config: makeConfig({
         poll_interval_ms: 10,
         inboxAddons: [await hangingAddon(g)],
       }),
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
       checkoutRoot: mkdtempSync(join(tmpdir(), 'bakers-queue-serve-')),
     });
     await conductor.start();
@@ -5760,13 +5648,10 @@ describe('Conductor — bakers ui refresh signal', () => {
     remote: BbRemote,
     executor: BbExecutor,
     p: { checkout: string; worktree: string },
-  ): Conductor {
-    return new Conductor({
-      config: makeConfig(),
+  ): Promise<Conductor> {
+    return testConductor({
       remote,
       ...recorded(executor, at(p.worktree)),
-      agents: resolved(fakeAgent),
-      logger: spyLogger().log,
       checkoutRoot: p.checkout,
     });
   }
@@ -5774,7 +5659,7 @@ describe('Conductor — bakers ui refresh signal', () => {
   it('signals the checkout and the run worktree when a run is claimed and running', async () => {
     const p = project();
     const remote = queued();
-    const conductor = conductorOf(remote, new RecordingExecutor(), p);
+    const conductor = await conductorOf(remote, new RecordingExecutor(), p);
     await conductor.start();
     await conductor.tick();
     expect(remote.calls.markRunning).toHaveLength(1);
@@ -5803,7 +5688,7 @@ describe('Conductor — bakers ui refresh signal', () => {
       stopRun: async () => {},
       cleanupRun: async () => {},
     };
-    const conductor = conductorOf(remote, boom, p);
+    const conductor = await conductorOf(remote, boom, p);
     await conductor.start();
     await conductor.tick();
     // The claim signals the checkout only: the run has no worktree yet.
@@ -5830,7 +5715,7 @@ describe('Conductor — bakers ui refresh signal', () => {
       close: async () => {},
     };
     const executor = new RecordingExecutor();
-    const conductor = conductorOf(remote, executor, p);
+    const conductor = await conductorOf(remote, executor, p);
     await conductor.startTools();
     await conductor.start();
     await conductor.tick();
@@ -5877,7 +5762,7 @@ describe('Conductor — bakers ui refresh signal', () => {
         },
       ],
     });
-    const conductor = conductorOf(remote, new RecordingExecutor(), p);
+    const conductor = await conductorOf(remote, new RecordingExecutor(), p);
     await conductor.start();
     await conductor.tick();
     expect(remote.calls.finalizeRun).toHaveLength(1);
@@ -5893,7 +5778,7 @@ describe('Conductor — bakers ui refresh signal', () => {
       writeFileSync(join(dir, '.bakers'), '');
     }
     const remote = queued();
-    const conductor = conductorOf(remote, new RecordingExecutor(), p);
+    const conductor = await conductorOf(remote, new RecordingExecutor(), p);
     await conductor.start();
     await conductor.tick();
     expect(remote.calls.markRunning).toHaveLength(1);
@@ -5907,7 +5792,7 @@ describe('Conductor — bakers ui refresh signal', () => {
       tickets: { 't-1': { identifier: 'BB-1', title: 'One', state: 'todo' } },
       runs: [{ runUuid: 'r-1', ticketUuid: 't-1', stateAtStart: 'todo' }],
     });
-    const conductor = conductorOf(remote, new RecordingExecutor(), p);
+    const conductor = await conductorOf(remote, new RecordingExecutor(), p);
     await conductor.start();
     await conductor.tick();
     remote.markDone('r-1');
@@ -5977,13 +5862,10 @@ describe('tick error log', () => {
       });
     };
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
-      config: makeConfig(),
+    const conductor = await testConductor({
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     await conductor.tick();
@@ -6011,13 +5893,11 @@ describe('claim refusal', () => {
     };
     const heartbeat = vi.spyOn(remote, 'heartbeat');
     const { log, calls } = spyLogger();
-    const conductor = new Conductor({
+    const conductor = await testConductor({
       config: makeConfig({ poll_interval_ms: POLL }),
       remote,
       ...recorded(new RecordingExecutor(), new FakeWorkspace()),
-      agents: resolved(fakeAgent),
       logger: log,
-      checkoutRoot: CHECKOUT,
     });
     await conductor.start();
     return { conductor, remote, claimAt, heartbeat, calls };
