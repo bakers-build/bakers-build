@@ -1349,8 +1349,13 @@ const PROJECT = 'Bakers Build';
 /** A runtime of a project with a `recipe-test` warm profile. */
 const warmRuntime = (options = {}) =>
   runtime(
-    { warm: { profile: 'recipe-test' }, ...options },
-    { project: PROJECT, provisionUp: PROVISION, projectRoot: parent },
+    { warm: {}, ...options },
+    {
+      project: PROJECT,
+      provisionUp: PROVISION,
+      projectRoot: parent,
+      warmProfile: 'recipe-test',
+    },
   );
 const warmNameOf = (o: { image?: string; kits?: string[] } = {}) =>
   warmName(PROJECT, o.image, o.kits ?? [], parent, 'recipe-test');
@@ -1488,10 +1493,7 @@ it('loads the image archive but drops no page cache with trimPageCache false', a
 
 it('uses a template older than maxAgeDays and rebuilds it in the background', async () => {
   const name = seedTemplate(3);
-  await start(
-    warmRuntime({ warm: { profile: 'recipe-test', maxAgeDays: 2 } }),
-    'run-1',
-  );
+  await start(warmRuntime({ warm: { maxAgeDays: 2 } }), 'run-1');
   expect(ticketCreates()[0]?.args).toContain(`bakers-warm/${name}`);
   await warmUpDone();
   expect(warmCreates()).toHaveLength(1);
@@ -1554,17 +1556,33 @@ it('creates a codex ticket sandbox cold while a template exists', async () => {
   expect(warmCreates()).toEqual([]);
 });
 
-it('warns once and never warms when provision_up has several profiles and warm names none', async () => {
+/** Two new sandboxes of a project that names `warmProfile`. */
+const startTwice = async (warmProfile?: string) => {
   const rt = runtime(
     { warm: {} },
-    { project: PROJECT, provisionUp: PROVISION, projectRoot: parent },
+    {
+      project: PROJECT,
+      provisionUp: PROVISION,
+      projectRoot: parent,
+      warmProfile,
+    },
   );
   await start(rt, 'run-1');
   await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
   await start(rt, 'run-2');
   expect(sbx('template')).toEqual([]);
   expect(warmCreates()).toEqual([]);
-  expect(warnings.filter((w) => String(w[1]).includes('warm'))).toHaveLength(1);
+  return warnings.filter((w) => String(w[1]).includes('warm'));
+};
+
+it('starts cold without a warning in a project that names no warm profile', async () => {
+  expect(await startTwice()).toEqual([]);
+});
+
+it('warns once and never warms when provision_up lacks the project’s warm profile', async () => {
+  const [warning, ...more] = await startTwice('gone');
+  expect(String(warning?.[1])).toContain('gone');
+  expect(more).toEqual([]);
 });
 
 it('warns on a failed warm-up and retries no sooner than an hour later', async () => {

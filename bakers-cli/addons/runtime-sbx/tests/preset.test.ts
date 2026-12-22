@@ -60,18 +60,12 @@ it('declares allowHosts, memory, cpus, image, kits, kitArgs, maxSandboxes, promp
   const warm = schema.properties.warm;
   expect(warm).not.toHaveProperty('default');
   expect(warm.additionalProperties).toBe(false);
-  expect(Object.keys(warm.properties).sort()).toEqual([
-    'maxAgeDays',
-    'profile',
-  ]);
+  // The profile is the project's: runtime.<alias>.warm in project.config.js.
+  expect(Object.keys(warm.properties)).toEqual(['maxAgeDays']);
   expect(warm.properties.maxAgeDays).toMatchObject({
     type: 'integer',
     minimum: 1,
     default: 7,
-  });
-  expect(warm.properties.profile).toMatchObject({
-    type: 'string',
-    minLength: 1,
   });
 });
 

@@ -176,6 +176,8 @@ export interface ConductorFileConfig extends ConductorSettings {
   runtime?: RuntimePlugin;
   /** The project's `runtime.<alias>.locked` per enabled alias: paths that runtime's runs see read-only. */
   locked?: Record<string, string[]>;
+  /** The project's `runtime.<alias>.warm`: the `provision_up` profile of its warm template. */
+  warm?: Record<string, string>;
   /** The project's agent plugin marketplaces; empty when it declares none. */
   marketplaces: MarketplaceDeclaration[];
   /**

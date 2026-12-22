@@ -154,7 +154,7 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],
     preflight: async () => hostPreflight(),
-    createRuntime: async (config, { logger }) => {
+    createRuntime: async (config, { logger, warmProfile }) => {
       const checked = hostPreflight();
       if (!checked.ok)
         throw new Error(`runtime-sbx: ${checked.cause} — ${checked.fix}`);
@@ -172,6 +172,7 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
           cachePath: cachePath(),
           project: config.project,
           provisionUp: config.hooks?.provision_up,
+          warmProfile,
           projectRoot: options.warm
             ? projectRootOf(config.config_path)
             : undefined,

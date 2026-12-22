@@ -1,17 +1,29 @@
 # sbx warm template
 
-Under the [sbx runtime](/addons/runtime-sbx), the `warm` option starts new ticket sandboxes with the project's Docker images and tool caches inside,
-so their `provision_up` only catches up. Off without it:
+Under the [sbx runtime](/addons/runtime-sbx), a warm template starts new ticket sandboxes with the project's Docker images and tool caches inside,
+so their `provision_up` only catches up. The machine turns it on, for every project it runs:
 
 ```js
-with: { warm: { profile: 'recipe-test', maxAgeDays: 7 } }
+// ~/.bakers/machine.config.js, the runtime-sbx entry
+with: { warm: { maxAgeDays: 7 } } // or warm: {}
 ```
 
+The project names the `provision_up` profile that prepares its template, by runtime alias:
+
+```js
+// .bakers/project.config.js
+runtime: { sbx: { warm: 'recipe-test' } },
+```
+
+Without either, sandboxes start cold. A `provision_up` that is one command needs no name. A profile
+`provision_up` does not have warns and starts cold. A CLI older than this key refuses the project
+config, so update every runner of the project first.
+
 - **Build:** a clean sandbox (never a ticket's) mounts only its warm directory (a shallow clone of the project), runs the
-  `warm.profile` of `provision_up` and nothing else, writes every Docker image into one archive,
+  project's warm profile and nothing else, writes every Docker image into one archive,
   then stops the sandbox and `sbx template save` keeps it as `bakers-warm/<project>-<hash>`. The hash covers the project
   name and its Git root (the main clone, also from a linked worktree), `image`, `kits` and
-  `warm.profile`, so projects never share a template, even two with the same name in different
+  the profile, so projects never share a template, even two with the same name in different
   workspaces.
 - **Use:** a new `claude` ticket sandbox is created with `--pull never -t <template>`, mounts the
   archive's directory read-only and `docker load`s it; `memory`, `cpus`, `kits` and `kitArgs` apply

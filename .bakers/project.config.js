@@ -115,7 +115,8 @@ export default {
     docker: { locked: ['.ddev', '.github'] },
     bwrap: { locked: ['.ddev', '.github'] },
     microsandbox: { locked: ['.ddev', '.github'] },
-    sbx: { locked: ['.github'] },
+    // warm: the provision_up profile a machine with `warm` on builds the sandbox template from.
+    sbx: { locked: ['.github'], warm: 'recipe-test' },
   },
   // The agent plugins every run of this project gets, installed into a
   // per-declaration agent home (~/.cache/bakers/agent-homes/<harness>/<hash>):

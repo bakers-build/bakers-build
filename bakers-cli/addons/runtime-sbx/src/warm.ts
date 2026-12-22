@@ -10,10 +10,8 @@ import { join } from 'node:path';
 import type { SbxDeps } from './backend.js';
 import { placeholderOf } from './secrets.js';
 
-/** The `warm` option: build a per-project template from one `provision_up` profile. */
+/** The machine's `warm` option: build a template per project from the `provision_up` profile it names (`runtime.<alias>.warm`). */
 export interface WarmOptions {
-  /** The `provision_up` profile the warm-up runs; omitted only when it is a single command. */
-  profile?: string;
   /** A template older than this many days is rebuilt in the background; default 7. */
   maxAgeDays?: number;
 }

@@ -117,7 +117,11 @@ export interface RuntimePlugin {
   preflight?(): Promise<SandboxPreflight>;
   createRuntime(
     config: ConductorFileConfig,
-    deps: { logger: ConductorLogger },
+    deps: {
+      logger: ConductorLogger;
+      /** The project's `runtime.<alias>.warm` for this entry's alias. */
+      warmProfile?: string | undefined;
+    },
   ): Promise<BbRuntime>;
 }
 

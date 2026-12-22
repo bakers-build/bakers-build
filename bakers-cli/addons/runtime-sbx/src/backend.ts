@@ -129,6 +129,8 @@ export interface SbxDeps {
   project?: string;
   /** The project's `hooks.provision_up`; the warm-up runs one profile of it. */
   provisionUp?: ProvisionUp | undefined;
+  /** The profile the project names for it; needed unless `provisionUp` is one command. */
+  warmProfile?: string | undefined;
   /** The project's Git work tree on the host; the warm-up clones it. */
   projectRoot?: string | undefined;
 }
@@ -393,7 +395,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       ),
     );
   const warmCommand = options.warm
-    ? profileCommand(deps.provisionUp, options.warm.profile)
+    ? profileCommand(deps.provisionUp, deps.warmProfile)
     : undefined;
   /** The project's template name, when `warm` is configured and usable. */
   const warm =
@@ -403,14 +405,15 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           options.image,
           kits,
           deps.projectRoot,
-          options.warm?.profile,
+          deps.warmProfile,
         )
       : undefined;
-  if (options.warm && !warm)
+  // `warm` is on for every project of the machine: one that names no profile just starts cold.
+  if (options.warm && !warm && (warmCommand || deps.warmProfile))
     deps.logger.warn(
-      { profile: options.warm.profile },
+      { profile: deps.warmProfile },
       !warmCommand
-        ? 'runtime-sbx: warm names no provision_up profile of this project (set warm.profile); ticket sandboxes start cold'
+        ? `runtime-sbx: the project's warm profile ${deps.warmProfile} is no provision_up profile; ticket sandboxes start cold`
         : 'runtime-sbx: warm needs the project name and its Git work tree; ticket sandboxes start cold',
     );
   let warming: Promise<void> | undefined;

@@ -528,7 +528,10 @@ export class Conductor {
     if (!plugin)
       return Promise.reject(new Error(`runtime alias '${alias}' is unknown`));
     return this.slots.instance('runtime', alias, () =>
-      plugin.createRuntime(this.config, { logger: this.logger }),
+      plugin.createRuntime(this.config, {
+        logger: this.logger,
+        warmProfile: this.config.warm?.[alias],
+      }),
     );
   }
 
