@@ -25,6 +25,10 @@ use Drupal\Core\Session\AccountSwitcherInterface;
  *
  * A write is saved whole or not at all: a refused input leaves no ticket, no
  * change and no term created on the way.
+ *
+ * Every rule of a ticket write meets here, hence its many collaborators.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
 final class TicketWriter {
 
