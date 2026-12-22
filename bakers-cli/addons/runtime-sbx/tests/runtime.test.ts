@@ -1891,6 +1891,28 @@ it('names another template when a kit argument differs', async () => {
   await warmUpDone();
 });
 
+it('names the same template when the default of a kit argument is written out', async () => {
+  const deps = {
+    project: PROJECT,
+    provisionUp: PROVISION,
+    projectRoot: parent,
+    warmProfile: 'recipe-test',
+  };
+  await start(runtime({ warm: {} }, { ...deps, ...withProjectKit() }), 'run-1');
+  await warmUpDone();
+  const [template] = templates;
+  expect(template).toMatch(/^bakers-warm\//);
+  // Another ticket's first run, now with the default as an explicit value.
+  sandboxes.clear();
+  calls.length = 0;
+  await start(
+    runtime({ warm: {} }, { ...deps, ...withProjectKit('1') }),
+    'run-2',
+  );
+  const args = ticketCreates()[0]?.args as string[];
+  expect(args[args.indexOf('-t') + 1]).toBe(template);
+});
+
 it('creates a codex ticket sandbox cold while a template exists', async () => {
   seedTemplate(30);
   await start(warmRuntime(), 'run-1', 'codex', codex());
