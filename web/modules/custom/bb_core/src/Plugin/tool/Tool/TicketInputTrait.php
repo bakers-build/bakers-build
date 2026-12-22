@@ -25,13 +25,6 @@ trait TicketInputTrait {
   }
 
   /**
-   * The request time; ToolBase's final constructor injects no time service.
-   */
-  protected function requestTime(): int {
-    return \Drupal::time()->getRequestTime();
-  }
-
-  /**
    * The projection of tickets the tools return.
    */
   protected function payload(): TicketPayload {

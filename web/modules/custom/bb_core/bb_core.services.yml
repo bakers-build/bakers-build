@@ -605,6 +605,7 @@ services:
       - '@bb_core.rank_entity_fence'
       - '@entity.memory_cache'
       - '@bb_core.active_runs'
+      - '@datetime.time'
 
   # Per-type block, cascade and detach rules of an entity delete.
   bb_core.entity_delete_rules:
