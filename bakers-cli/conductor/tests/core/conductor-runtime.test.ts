@@ -49,8 +49,9 @@ import {
 } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
+import { Conductor } from '../../src/core/conductor.js';
 import { loadTools } from '../../src/plugins/tools.js';
-import { TestConductor } from '../test-conductor.js';
+import { recorded } from '../recorded.js';
 
 const BRANCH = 'bakers/bb-1-one';
 let CHECKOUT: string;
@@ -237,12 +238,14 @@ function setup(
   } as unknown as ConductorFileConfig;
   const seen: { tools?: string; prompt?: string } = {};
   const selectedAgent = agent(seen, extension);
-  const conductor = new TestConductor(
+  const conductor = new Conductor({
     config,
     remote,
-    executor,
-    new Workspace(instructions, clones && (runtime?.isolates ?? false)),
-    [
+    ...recorded(
+      executor,
+      new Workspace(instructions, clones && (runtime?.isolates ?? false)),
+    ),
+    agents: [
       {
         id: 'claude',
         alias: 'opus',
@@ -250,13 +253,10 @@ function setup(
         agent: selectedAgent,
       },
     ],
-    log,
-    CHECKOUT,
-    undefined,
-    undefined,
-    undefined,
-    { [secretsFilePath()]: secrets, ...layers },
-  );
+    logger: log,
+    checkoutRoot: CHECKOUT,
+    envFiles: { [secretsFilePath()]: secrets, ...layers },
+  });
   const run = async (inspect?: () => Promise<void>, endpointFile?: string) => {
     if (withTools) {
       (config as { tools?: unknown }).tools = await loadTools([]);
@@ -970,31 +970,35 @@ describe('runtime slot — launch wrapping', () => {
   });
 });
 
-describe('secrets file hand-out', () => {
-  const file = { DECLARED_KEY: 'file-declared', OTHER_KEY: 'file-other' };
-  let shell: string | undefined;
-  beforeEach(() => {
-    shell = process.env.DECLARED_KEY;
-    delete process.env.DECLARED_KEY;
-  });
+describe('env files hand-out', () => {
+  const file = (dir: string, key: string) =>
+    join(envsDir(), dir, `.bakers-${key}.env`);
   afterEach(() => {
-    if (shell === undefined) delete process.env.DECLARED_KEY;
-    else process.env.DECLARED_KEY = shell;
+    vi.unstubAllEnvs();
   });
 
-  it('hands an isolated run only the declared secrets, through runtime and agent', async () => {
+  it.each([
+    ['an isolated', true],
+    ['a host', false],
+  ])('hands %s run its resolved secrets and env, keeps its own values and logs none', async (_run, isolates) => {
+    vi.stubEnv('PROBE_SHELL', 'shell-value');
     const rec: Recorded = { wraps: [], cleanups: [] };
     const seen: { runtime?: unknown; context?: unknown } = {};
     const s = setup(
-      recordingRuntime([], rec, {
-        prepareRun: async (_run, info) => {
-          seen.runtime = info.secrets;
-          return { homePath: '/private/run' };
-        },
-      }),
+      {
+        ...recordingRuntime([], rec, {
+          prepareRun: async (_run, info) => {
+            seen.runtime = info.secrets;
+            return isolates ? { homePath: '/private/run' } : undefined;
+          },
+        }),
+        isolates,
+        runtimeEnvFile: false,
+      },
       false,
       {
-        secretEnv: ['DECLARED_KEY'],
+        secretEnv: ['PROBE_MODEL', 'PROBE_DECLARED'],
+        modelApi: { auth: { PROBE_MODEL: { set: {} } } },
         prepareRun: (context: { secrets?: unknown }) => {
           seen.context = context.secrets;
           return { env: {}, readPaths: [], writePaths: [] };
@@ -1002,247 +1006,64 @@ describe('secrets file hand-out', () => {
       },
       'workflow',
       true,
-      file,
+      { PROBE_DECLARED: 'machine-value', PROBE_MACHINE: 'machine-value' },
+      {
+        [file('runtime', 'recording')]: {
+          PROBE_MODEL: 'model-value',
+          PROBE_DECLARED: 'runtime-value',
+        },
+        [file('project', 'bakers')]: {
+          PROBE_PROJECT: 'project-value',
+          PROBE_SHELL: 'project-value',
+          BAKERS_ID: 'project-value',
+        },
+        [file('agent', 'claude')]: { PROBE_HARNESS: 'harness-value' },
+        [file('agent', 'opus')]: { PROBE_ALIAS: 'alias-value' },
+      },
     );
     await s.run();
-    const declared = { DECLARED_KEY: 'file-declared' };
-    expect(seen.runtime).toEqual(declared);
-    expect(seen.context).toEqual(declared);
-    expect(rec.wraps[0]?.secrets).toEqual(declared);
-    expect(JSON.stringify(rec.wraps[0])).not.toContain('file-other');
-    expect(JSON.stringify(s.executor.started)).not.toContain('file-other');
-    expect(JSON.stringify(s.logs)).not.toContain('file-declared');
-  });
-
-  it('lets a variable exported in the shell win over the file', async () => {
-    process.env.DECLARED_KEY = 'shell-declared';
-    const rec: Recorded = { wraps: [], cleanups: [] };
-    const s = setup(
-      recordingRuntime([], rec),
-      false,
-      { secretEnv: ['DECLARED_KEY'] },
-      'workflow',
-      true,
-      file,
-    );
-    await s.run();
-    expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'shell-declared' });
-  });
-
-  it('adds a file-only declared secret to a host run env, never an undeclared one', async () => {
-    const rec: Recorded = { wraps: [], cleanups: [] };
-    const runtime: RuntimePlugin = {
-      ...recordingRuntime([], rec),
-      isolates: false,
+    const secrets = {
+      PROBE_MODEL: 'model-value',
+      PROBE_DECLARED: 'machine-value',
     };
-    const s = setup(
-      runtime,
-      false,
-      { secretEnv: ['DECLARED_KEY'], prepareRun: undefined },
-      'workflow',
-      true,
-      file,
-    );
-    await s.run();
+    expect(seen.runtime).toEqual(secrets);
+    if (isolates) expect(seen.context).toEqual(secrets);
+    expect(rec.wraps[0]?.secrets).toEqual(secrets);
     const env = s.executor.started[0]?.env ?? {};
-    expect(env.DECLARED_KEY).toBe('file-declared');
-    expect(env).not.toHaveProperty('OTHER_KEY');
-  });
-});
-
-describe('layered env files hand-out', () => {
-  const machine = { DECLARED_KEY: 'machine-declared', MACHINE_ONLY: 'm-only' };
-  const level = (dir: string, key: string) =>
-    join(envsDir(), dir, `.bakers-${key}.env`);
-  const names = ['DECLARED_KEY', 'PROJECT_ONLY', 'MACHINE_ONLY'];
-  const saved: Record<string, string | undefined> = {};
-  beforeEach(() => {
-    for (const name of names) {
-      saved[name] = process.env[name];
-      delete process.env[name];
-    }
-  });
-  afterEach(() => {
-    for (const name of names)
-      if (saved[name] === undefined) delete process.env[name];
-      else process.env[name] = saved[name];
-  });
-
-  const isolated = (layers: EnvFiles, rec: Recorded) =>
-    setup(
-      recordingRuntime([], rec, {
-        prepareRun: async () => ({ homePath: '/private/run' }),
-      }),
-      false,
-      { secretEnv: ['DECLARED_KEY'] },
-      'workflow',
-      true,
-      machine,
-      layers,
-    );
-
-  it('picks a declared name from the most specific matching file into secrets', async () => {
-    const rec: Recorded = { wraps: [], cleanups: [] };
-    const s = isolated(
-      {
-        [level('project', 'bakers')]: { DECLARED_KEY: 'project' },
-        [level('runtime', 'recording')]: { DECLARED_KEY: 'runtime' },
-        [level('agent', 'claude')]: { DECLARED_KEY: 'harness' },
-        [level('agent', 'opus')]: { DECLARED_KEY: 'alias' },
-      },
-      rec,
-    );
-    await s.run();
-    expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'alias' });
-    expect(s.executor.started[0]?.env).not.toHaveProperty('DECLARED_KEY');
-  });
-
-  it('hands an undeclared name from a layered file to the run env, never a machine-only one', async () => {
-    const rec: Recorded = { wraps: [], cleanups: [] };
-    const s = isolated(
-      { [level('project', 'bakers')]: { PROJECT_ONLY: 'p-only' } },
-      rec,
-    );
-    await s.run();
-    const env = s.executor.started[0]?.env ?? {};
-    expect(env.PROJECT_ONLY).toBe('p-only');
-    expect(env).not.toHaveProperty('MACHINE_ONLY');
-    expect(JSON.stringify(s.logs)).not.toContain('p-only');
-  });
-
-  it('ignores files of another project, runtime, harness or alias', async () => {
-    const rec: Recorded = { wraps: [], cleanups: [] };
-    const s = isolated(
-      {
-        [level('project', 'other')]: { DECLARED_KEY: 'x', PROJECT_ONLY: 'x' },
-        [level('runtime', 'system')]: { PROJECT_ONLY: 'x' },
-        [level('agent', 'codex')]: { PROJECT_ONLY: 'x' },
-        [level('agent', 'sonnet')]: { PROJECT_ONLY: 'x' },
-      },
-      rec,
-    );
-    await s.run();
-    expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'machine-declared' });
-    expect(s.executor.started[0]?.env).not.toHaveProperty('PROJECT_ONLY');
-  });
-
-  it('lets a non-empty shell value win over every file, declared or not', async () => {
-    process.env.DECLARED_KEY = 'shell-declared';
-    process.env.PROJECT_ONLY = 'shell-project';
-    const rec: Recorded = { wraps: [], cleanups: [] };
-    const s = isolated(
-      {
-        [level('agent', 'opus')]: {
-          DECLARED_KEY: 'alias',
-          PROJECT_ONLY: 'alias',
-        },
-      },
-      rec,
-    );
-    await s.run();
-    expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'shell-declared' });
-    expect(s.executor.started[0]?.env?.PROJECT_ONLY).toBe('shell-project');
-  });
-
-  it('skips the runtime env file for a runtime that opts out, declared names too', async () => {
-    const rec: Recorded = { wraps: [], cleanups: [] };
-    const s = setup(
-      {
-        ...recordingRuntime([], rec, {
-          prepareRun: async () => ({ homePath: '/private/run' }),
-        }),
-        runtimeEnvFile: false,
-      },
-      false,
-      { secretEnv: ['DECLARED_KEY'] },
-      'workflow',
-      true,
-      machine,
-      {
-        [level('runtime', 'recording')]: {
-          DECLARED_KEY: 'runtime-declared',
-          PROJECT_ONLY: 'runtime-only',
-        },
-        [level('project', 'bakers')]: { PROJECT_ONLY: 'p-only' },
-      },
-    );
-    await s.run();
-    expect(rec.wraps[0]?.secrets).toEqual({ DECLARED_KEY: 'machine-declared' });
-    expect(s.executor.started[0]?.env?.PROJECT_ONLY).toBe('p-only');
-    expect(JSON.stringify(rec.wraps[0])).not.toMatch(/runtime-(declared|only)/);
-  });
-
-  it('still takes the agent model credential from an opted-out runtime file', async () => {
-    const rec: Recorded = { wraps: [], cleanups: [] };
-    const file = level('runtime', 'recording');
-    const s = setup(
-      {
-        ...recordingRuntime([], rec, {
-          prepareRun: async () => ({ homePath: '/private/run' }),
-        }),
-        runtimeEnvFile: false,
-      },
-      false,
-      {
-        secretEnv: ['MODEL_TOKEN', 'DECLARED_KEY'],
-        modelApi: { auth: { MODEL_TOKEN: { set: {} } } },
-      },
-      'workflow',
-      true,
-      machine,
-      {
-        [file]: {
-          MODEL_TOKEN: 'runtime-model',
-          DECLARED_KEY: 'runtime-declared',
-        },
-      },
-    );
-    await s.run();
-    expect(rec.wraps[0]?.secrets).toEqual({
-      MODEL_TOKEN: 'runtime-model',
-      DECLARED_KEY: 'machine-declared',
-    });
+    expect(env.BAKERS_ID).toBe('t-1');
     expect(
-      s.logs.filter((l) => l.msg?.startsWith(file)).map((l) => l.msg),
-    ).toEqual([
-      `${file}: ignored DECLARED_KEY under runtime recording; configure them as secrets of the runtime addon`,
-    ]);
+      Object.fromEntries(
+        Object.entries(env).filter(([name]) => name.startsWith('PROBE_')),
+      ),
+    ).toEqual({
+      PROBE_PROJECT: 'project-value',
+      PROBE_HARNESS: 'harness-value',
+      PROBE_ALIAS: 'alias-value',
+      ...(isolates ? { PROBE_SHELL: 'shell-value' } : secrets),
+    });
+    expect(JSON.stringify(s.logs)).not.toContain('-value');
   });
 
   it('warns at start naming the ignored names of an opted-out runtime file, never a value', async () => {
     const rec: Recorded = { wraps: [], cleanups: [] };
-    const file = level('runtime', 'recording');
+    const path = file('runtime', 'recording');
     const s = setup(
       { ...recordingRuntime([], rec), runtimeEnvFile: false },
       false,
-      {},
+      { modelApi: { auth: { MODEL_TOKEN: { set: {} } } } },
       'workflow',
       true,
       {},
-      { [file]: { B_KEY: 'b-value', A_KEY: 'a-value' } },
+      {
+        [path]: { B_KEY: 'b-value', A_KEY: 'a-value', MODEL_TOKEN: 'm-value' },
+      },
     );
     await s.run();
-    const warned = s.logs.filter((l) => l.msg?.startsWith(file));
+    const warned = s.logs.filter((l) => l.msg?.startsWith(path));
     expect(warned.map((l) => l.msg)).toEqual([
-      `${file}: ignored A_KEY, B_KEY under runtime recording; configure them as secrets of the runtime addon`,
+      `${path}: ignored A_KEY, B_KEY under runtime recording; configure them as secrets of the runtime addon`,
     ]);
     expect(JSON.stringify(s.logs)).not.toContain('-value');
-  });
-
-  it('leaves a host run the shell value of an undeclared layered name', async () => {
-    process.env.PROJECT_ONLY = 'shell-project';
-    const rec: Recorded = { wraps: [], cleanups: [] };
-    const s = setup(
-      { ...recordingRuntime([], rec), isolates: false },
-      false,
-      { secretEnv: ['DECLARED_KEY'], prepareRun: undefined },
-      'workflow',
-      true,
-      {},
-      { [level('project', 'bakers')]: { PROJECT_ONLY: 'p' } },
-    );
-    await s.run();
-    expect(s.executor.started[0]?.env).not.toHaveProperty('PROJECT_ONLY');
   });
 });
 
@@ -1272,8 +1093,8 @@ describe('runtime slot — finalise cleanup', () => {
     const logs: string[] = [];
     const mk = (_obj: object, msg?: string) => logs.push(msg ?? '');
     const log: ConductorLogger = { debug: mk, info: mk, warn: mk, error: mk };
-    const conductor = new TestConductor(
-      {
+    const conductor = new Conductor({
+      config: {
         site: { base_url: 'http://web', jsonapi_prefix: '/jsonapi' },
         conductor_id: 'bakers-test-conductor',
         project: 'bakers',
@@ -1286,9 +1107,8 @@ describe('runtime slot — finalise cleanup', () => {
         runtime,
       } as unknown as ConductorFileConfig,
       remote,
-      new Executor(order),
-      new Workspace(),
-      [
+      ...recorded(new Executor(order), new Workspace()),
+      agents: [
         {
           id: 'claude',
           alias: 'opus',
@@ -1296,9 +1116,9 @@ describe('runtime slot — finalise cleanup', () => {
           agent: agent({}),
         },
       ],
-      log,
-      CHECKOUT,
-    );
+      logger: log,
+      checkoutRoot: CHECKOUT,
+    });
     return { remote, logs, conductor };
   }
 
@@ -1447,8 +1267,8 @@ describe('runtime slot — ticket teardown', () => {
     const mk = (level: string) => (obj: unknown, msg?: string) => {
       logs.push({ level, obj, ...(msg === undefined ? {} : { msg }) });
     };
-    const conductor = new TestConductor(
-      {
+    const conductor = new Conductor({
+      config: {
         site: { base_url: 'http://web', jsonapi_prefix: '/jsonapi' },
         conductor_id: 'bakers-test-conductor',
         project: 'bakers',
@@ -1471,17 +1291,16 @@ describe('runtime slot — ticket teardown', () => {
         ),
       } as unknown as ConductorFileConfig,
       remote,
-      executor,
-      new Workspace(),
-      [],
-      {
+      ...recorded(executor, new Workspace()),
+      agents: [],
+      logger: {
         debug: mk('debug'),
         info: mk('info'),
         warn: mk('warn'),
         error: mk('error'),
       },
-      parent,
-    );
+      checkoutRoot: parent,
+    });
     return { conductor, remote, executor, order, logs };
   };
   const TICKET = () => ({

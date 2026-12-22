@@ -104,7 +104,7 @@ Claude in `system` or [bypass mode](/provision/security/execution#modes) uses yo
 
 ## Secrets file
 
-The runner reads this machine's model credentials from `~/.bakers/.bakers.env`, beside `machine.config.js` (`BAKERS_HOME` moves both). It reads the file at every start, `bakers runner once` included. Never commit it to the project's `.bakers/`.
+The runner reads this machine's model credentials from `~/.bakers/.bakers.env`, beside `machine.config.js` (`BAKERS_HOME` moves both). Every start reads it, `bakers runner once` and `clean` included. Never commit it to the project's `.bakers/`.
 
 ```sh
 # ~/.bakers/.bakers.env
