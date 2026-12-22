@@ -17,6 +17,7 @@ import type {
 } from '@bakers-build/conductor/contract';
 import {
   DispatchBlocked,
+  isDispatchBlocked,
   loadRunClone,
   matchesHost,
   saveRunClone,
@@ -33,6 +34,7 @@ import {
   type VmSpec,
 } from './backend.js';
 import { lockWarm, unlockWarm } from './lock.js';
+import { replacing } from './replace.js';
 import { holdRunning, sandboxPrefix } from './sandboxes.js';
 import { defaultMaxSandboxes, ensureSlot, releaseSlot } from './slots.js';
 import {
@@ -79,14 +81,17 @@ const within = (path: string, root: string) =>
   path === root || path.startsWith(root + sep);
 
 /** The errors of one runtime: held, not reclaimed at once, as an immediate retry fails the same way. */
-export const holds = (label: string) => (err: unknown, cause?: string) => {
-  const until = Date.now() + HOLD_MS;
-  const message = err instanceof Error ? err.message : String(err);
-  return new DispatchBlocked(
-    `${cause ? `${label}: ${cause}: ` : ''}${message}`,
-    () => Date.now() >= until,
-  );
-};
+export const holds =
+  (label: string) =>
+  (err: unknown, cause?: string, ended?: () => Promise<boolean>) => {
+    if (isDispatchBlocked(err) && !cause) return err;
+    const until = Date.now() + HOLD_MS;
+    const message = err instanceof Error ? err.message : String(err);
+    return new DispatchBlocked(
+      `${cause ? `${label}: ${cause}: ` : ''}${message}`,
+      () => Date.now() >= until || (ended?.() ?? false),
+    );
+  };
 
 /** One VM per ticket, reused by its runs and removed with it; `backend` brings the VM commands. */
 export function vmRuntime(
@@ -291,6 +296,7 @@ export function vmRuntime(
       );
     return credentials;
   };
+  const { heldBy, discard } = replacing(backend, deps, held, running);
   /** The ticket's sandbox: created and recorded once, then reused. */
   const ensureSandbox = async (
     name: string,
@@ -315,7 +321,6 @@ export function vmRuntime(
         .map((path) => `${path}:ro`),
     ];
     const spec: VmSpec = { name, workload, mounts, hosts, agent };
-    const recreate = `remove it with \`${backend.removeCommand(name)}\` to recreate it`;
     const listed = await backend.exists(name);
     const known = readState(name);
     if (known && listed) {
@@ -330,19 +335,28 @@ export function vmRuntime(
       // Another agent's mounts differ too: let wrap name the workload, the real reason.
       if (known.workload !== workload) return known;
       const missing = mounts.filter((m) => !known.mounts.includes(m));
-      if (missing.length)
+      const crashed = async () =>
+        backend.commandRuns &&
+        (await backend.list()).some((vm) => vm.name === name && vm.crashed);
+      const reason = missing.length
+        ? `lacks ${missing.join(', ')}`
+        : (backend.mismatch?.(known, spec) ??
+          ((await crashed()) ? 'has crashed' : undefined));
+      if (!reason) {
+        // Secrets may be configured after the sandbox was made.
+        await backend.allow?.(name, lateHosts);
+        return known;
+      }
+      if (!backend.commandRuns)
         throw new Error(
-          `${label}: sandbox ${name} lacks ${missing.join(', ')}; ${recreate}`,
+          `${label}: sandbox ${name} ${reason}; remove it with \`${backend.removeCommand(name)}\` to recreate it`,
         );
-      const mismatch = backend.mismatch?.(known, spec);
-      if (mismatch)
-        throw new Error(`${label}: sandbox ${name} ${mismatch}; ${recreate}`);
-      // Secrets may be configured after the sandbox was made.
-      await backend.allow?.(name, lateHosts);
-      return known;
+      await discard(name, reason);
+      rmSync(stateFile(name), { force: true });
+    } else if (listed) {
+      // A half-made sandbox (a failed policy step) starts over.
+      await backend.remove(name);
     }
-    // A half-made sandbox (a failed policy step) starts over.
-    if (listed) await backend.remove(name);
     withNode.delete(name);
     mkdirSync(join(ticketDir(name), 'runs'), { recursive: true, mode: 0o700 });
     deps.logger.info({ sandbox: name }, 'creating the ticket sandbox');
@@ -414,7 +428,8 @@ export function vmRuntime(
         await backend.stop(name);
         await probe();
       } catch (err) {
-        throw held(
+        throw heldBy(
+          name,
           err,
           `sandbox ${name} cannot read the run's Git directory ${gitDir}`,
         );
@@ -493,14 +508,13 @@ export function vmRuntime(
         if (created !== workload) {
           // The workload is fixed at create; removing the sandbox would lose its state.
           // Re-check on retry: the operator may have removed it meanwhile.
-          const until = Date.now() + HOLD_MS;
-          throw new DispatchBlocked(
+          throw heldBy(
+            name,
             `${label}: sandbox ${name} runs the ${created} workload, this run needs ${workload}; remove it with \`${backend.removeCommand(name)}\` to recreate it`,
-            () => Date.now() >= until,
           );
         }
         await backend.start?.(name, agent).catch((err) => {
-          throw held(err);
+          throw heldBy(name, err);
         });
         // The image brings the tools; an agent declares what its launch runs besides itself.
         // The declaration gates the regex, which also matches a prompt that names node.
@@ -513,13 +527,11 @@ export function vmRuntime(
             () => true,
             () => false,
           );
-          if (!found) {
-            const until = Date.now() + HOLD_MS;
-            throw new DispatchBlocked(
+          if (!found)
+            throw heldBy(
+              name,
               `${label}: sandbox ${name} has no node, which the agent launch needs; ${backend.nodeHelp} and remove it with \`${backend.removeCommand(name)}\``,
-              () => Date.now() >= until,
             );
-          }
           withNode.add(name);
         }
         await syncBranch(name, launch.workspacePath);
