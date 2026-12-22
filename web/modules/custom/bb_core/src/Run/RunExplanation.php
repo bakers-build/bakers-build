@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Run;
 
-use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -20,7 +19,7 @@ final class RunExplanation {
 
   public function __construct(
     private readonly BbDate $date,
-    private readonly TimeInterface $time,
+    private readonly ActiveRuns $activeRuns,
   ) {}
 
   /**
@@ -44,8 +43,8 @@ final class RunExplanation {
     if ($state !== 'claimed') {
       return NULL;
     }
-    $expires = $run->getClaimExpiresAt();
-    if ($expires !== NULL && $expires <= $this->time->getRequestTime()) {
+    $expires = (int) $run->getClaimExpiresAt();
+    if (!$this->activeRuns->isActive($run)) {
       return $this->t('The claim lapsed @ago before the run started. The run expires the next time a runner asks for work, and the ticket can be claimed again.', [
         '@ago' => $this->date->label($expires),
       ]);
@@ -54,7 +53,7 @@ final class RunExplanation {
     return $this->t('Claimed by @conductor @ago, not started yet. The claim lapses @at; after that the run expires and the ticket can be claimed again.', [
       '@conductor' => $conductor !== NULL ? (string) $conductor->label() : $this->t('a runner'),
       '@ago' => $this->date->label($run->getCreatedTime()),
-      '@at' => $expires !== NULL ? $this->date->label($expires) : $this->t('soon'),
+      '@at' => $expires !== 0 ? $this->date->label($expires) : $this->t('soon'),
     ]);
   }
 

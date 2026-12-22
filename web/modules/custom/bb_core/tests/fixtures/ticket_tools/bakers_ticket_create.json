@@ -46,7 +46,7 @@
         "label": "Base branch",
         "description": "The branch the ticket’s work is based on.",
         "required": true,
-        "nullable": false,
+        "nullable": true,
         "constraints": []
     },
     "branch_name": {
@@ -62,7 +62,7 @@
         "label": "UUID",
         "description": "The new ticket.",
         "required": true,
-        "nullable": false,
+        "nullable": true,
         "constraints": []
     },
     "identifier": {
@@ -94,7 +94,7 @@
                 "label": "Identifier",
                 "description": "The ticket identifier, e.g. BAKERS-15.",
                 "required": true,
-                "nullable": false,
+                "nullable": true,
                 "constraints": []
             },
             "state": {
@@ -102,7 +102,7 @@
                 "label": "State",
                 "description": "The ticket’s workflow state id.",
                 "required": true,
-                "nullable": false,
+                "nullable": true,
                 "constraints": []
             },
             "title": {
@@ -110,7 +110,7 @@
                 "label": "Title",
                 "description": "The ticket title.",
                 "required": true,
-                "nullable": false,
+                "nullable": true,
                 "constraints": []
             }
         }
@@ -170,7 +170,7 @@
         "label": "State",
         "description": "The initial state id.",
         "required": true,
-        "nullable": false,
+        "nullable": true,
         "constraints": []
     },
     "title": {
@@ -178,7 +178,7 @@
         "label": "Title",
         "description": "The saved ticket title.",
         "required": true,
-        "nullable": false,
+        "nullable": true,
         "constraints": []
     },
     "url": {

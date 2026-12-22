@@ -311,7 +311,7 @@ describe('runtime slot — launch wrapping', () => {
     host.config.prompt = 'Project instructions.';
     await host.run();
     expect(host.seen.prompt).toBe(
-      'Project instructions.\n\nNot isolated: install nothing and touch no file outside the worktree.',
+      "Project instructions.\n\nNot isolated: touch no file outside the worktree. Install only the project's own dependencies, inside the worktree or its containers.",
     );
 
     // No WORKFLOW.md and the default prompt: no agent starts with an empty prompt.

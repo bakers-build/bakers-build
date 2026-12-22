@@ -13,6 +13,7 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
+use Drupal\bb_core\Run\ActiveRuns;
 
 /**
  * Computes and persists ticket health independently of the reader.
@@ -35,6 +36,7 @@ final class TicketHealth {
     private readonly TimeInterface $time,
     private readonly TicketRunDeriver $runs,
     private readonly ConductorOwnerAccess $ownerAccess,
+    private readonly ActiveRuns $activeRuns,
   ) {}
 
   /**
@@ -142,7 +144,7 @@ final class TicketHealth {
   private function liveFacts(array $ids, array &$facts): void {
     $storage = $this->entityTypeManager->getStorage('bb_run');
     $now = $this->time->getRequestTime();
-    $query = $this->runs->live($storage->getQuery()->accessCheck(FALSE)->condition('ticket_id', $ids, 'IN'));
+    $query = $this->activeRuns->narrow($storage->getQuery()->accessCheck(FALSE)->condition('ticket_id', $ids, 'IN'));
     foreach ($storage->loadMultiple($query->execute()) as $run) {
       if (!$run instanceof BbRunInterface) {
         continue;

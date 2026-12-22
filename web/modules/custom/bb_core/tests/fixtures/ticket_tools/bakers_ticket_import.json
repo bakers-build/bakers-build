@@ -54,7 +54,7 @@
         "label": "Changed",
         "description": "The stored change time, ISO 8601.",
         "required": true,
-        "nullable": false,
+        "nullable": true,
         "constraints": []
     },
     "created": {
@@ -62,7 +62,7 @@
         "label": "Created",
         "description": "The stored creation time, ISO 8601.",
         "required": true,
-        "nullable": false,
+        "nullable": true,
         "constraints": []
     },
     "id": {
@@ -70,7 +70,7 @@
         "label": "UUID",
         "description": "The new ticket.",
         "required": true,
-        "nullable": false,
+        "nullable": true,
         "constraints": []
     },
     "identifier": {
@@ -168,7 +168,7 @@
         "label": "State",
         "description": "The stored state id.",
         "required": true,
-        "nullable": false,
+        "nullable": true,
         "constraints": []
     },
     "title": {
@@ -176,7 +176,7 @@
         "label": "Title",
         "description": "The saved ticket title.",
         "required": true,
-        "nullable": false,
+        "nullable": true,
         "constraints": []
     },
     "url": {

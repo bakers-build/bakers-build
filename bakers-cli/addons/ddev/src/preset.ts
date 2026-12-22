@@ -4,19 +4,17 @@
 // command tools: the worktree's runtime decides where `ddev` runs. Which ones
 // a run gets follows where its runtime runs the environment.
 
-const onHost =
-  "DDEV runs on the host, outside this run: it is reached only through these tools and the project's `provision_exec` keys.";
-
 export const tools = {
   contract: 1 as const,
   tools: {
     ddev_status: {
-      description: `Summary of this worktree's DDEV project: status, primary URL, services. ${onHost}`,
+      description:
+        "Summary of this worktree's DDEV project: status, primary URL, services.",
       kind: 'command' as const,
       environment: 'host' as const,
     },
     ddev_start: {
-      description: `Start this worktree's DDEV project (up to 10 minutes). ${onHost}`,
+      description: "Start this worktree's DDEV project (up to 10 minutes).",
       kind: 'command' as const,
       environment: 'host' as const,
     },

@@ -94,16 +94,26 @@ final class TicketReferences {
   }
 
   /**
-   * The readable project of this key or UUID the user may create tickets in.
+   * The readable project of this key or UUID.
    *
    * @throws \Drupal\bb_core\Ticket\TicketInputException
    */
-  public function creatableProject(string $ref, AccountInterface $as): BbProjectInterface {
+  public function project(string $ref, AccountInterface $as): BbProjectInterface {
     $found = $this->entityTypeManager->getStorage('bb_project')->loadByProperties([Uuid::isValid($ref) ? 'uuid' : 'key' => $ref]);
     $project = reset($found);
     if (!$project instanceof BbProjectInterface || !$project->access('view', $as)) {
       throw new TicketInputException(sprintf('Project %s does not exist or is not readable.', $ref));
     }
+    return $project;
+  }
+
+  /**
+   * The readable project of this key or UUID the user may create tickets in.
+   *
+   * @throws \Drupal\bb_core\Ticket\TicketInputException
+   */
+  public function creatableProject(string $ref, AccountInterface $as): BbProjectInterface {
+    $project = $this->project($ref, $as);
     if (!$this->fence->mayCreateIn($as, 'bb_ticket', $project)) {
       throw new TicketInputException(sprintf('You may not create tickets in project %s: you lack the create-ticket right there.', $project->getKey()));
     }

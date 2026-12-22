@@ -10,7 +10,6 @@ use Drupal\bb_core\Profile\Profiles;
 use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
@@ -61,13 +60,7 @@ final class TicketRunDeriver {
   }
 
   /**
-   * Returns the latest non-expired active run for the ticket, or NULL.
-   *
-   * Sorts by claim_expires_at DESC to get the run with the furthest-future
-   * expiry, which represents the "youngest" active lease for the ticket. This
-   * ordering ensures that if multiple active runs overlap (e.g. after a retry),
-   * the most recently claimed run — and therefore the most up-to-date state —
-   * is used for display and rank computation.
+   * The ticket's newest active run (highest id), or NULL.
    */
   public function latestActiveRun(BbTicketInterface $ticket): ?BbRunInterface {
     $id = $ticket->id();
@@ -78,22 +71,10 @@ final class TicketRunDeriver {
       $hit = $this->runCache[(int) $id];
       return $hit === FALSE ? NULL : $hit;
     }
-    $storage = $this->entityTypeManager->getStorage('bb_run');
-    $ids = $storage->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('ticket_id', $id)
-      ->condition('state', BbRunInterface::ACTIVE_STATES, 'IN')
-      ->condition('claim_expires_at', $this->time->getRequestTime(), '>')
-      ->sort('claim_expires_at', 'DESC')
-      ->range(0, 1)
-      ->execute();
-    $run = NULL;
-    if ($ids !== []) {
-      $loaded = $storage->load(reset($ids));
-      $run = $loaded instanceof BbRunInterface ? $loaded : NULL;
-    }
-    $this->runCache[(int) $id] = $run ?? FALSE;
-    return $run;
+    $runs = $this->activeRuns->forTickets([$id])[(int) $id] ?? [];
+    $run = end($runs);
+    $this->runCache[(int) $id] = $run;
+    return $run === FALSE ? NULL : $run;
   }
 
   /**
@@ -125,23 +106,8 @@ final class TicketRunDeriver {
       ->accessCheck(FALSE)
       ->condition('ticket_id', $ticketIds, 'IN');
     /** @var array<int, array<string, int|string>> $rows */
-    $rows = $this->live($query)->groupBy('ticket_id')->execute();
+    $rows = $this->activeRuns->narrow($query)->groupBy('ticket_id')->execute();
     return array_values(array_map(static fn (array $row): int => (int) $row['ticket_id'], $rows));
-  }
-
-  /**
-   * Narrows a run query to live runs.
-   *
-   * @param T $query
-   *   A bb_run entity or aggregate query.
-   *
-   * @return T
-   *   The same query.
-   *
-   * @template T of \Drupal\Core\Entity\Query\QueryInterface
-   */
-  public function live(QueryInterface $query): QueryInterface {
-    return $this->activeRuns->narrow($query);
   }
 
   /**
