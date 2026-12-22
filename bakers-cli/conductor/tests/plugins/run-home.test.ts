@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -141,4 +142,17 @@ it('creates a folder with its stated mode before anything is put in it', () => {
     expect(lstatSync(join(home, name)).mode & 0o777).toBe(0o700);
   expect(existsSync(join(home, 'credentials', 'auth.json'))).toBe(true);
   expect(readFileSync(join(home, 'rules', 'a.md'), 'utf8')).toBe('rule');
+});
+
+it('gives an existing folder its stated mode, whatever the umask', () => {
+  mkdirSync(join(home, 'credentials'), { recursive: true });
+  chmodSync(join(home, 'credentials'), 0o755);
+  const umask = process.umask(0o027);
+  try {
+    stage({ dirs: { credentials: 0o700, shared: 0o770 } });
+  } finally {
+    process.umask(umask);
+  }
+  expect(lstatSync(join(home, 'credentials')).mode & 0o777).toBe(0o700);
+  expect(lstatSync(join(home, 'shared')).mode & 0o777).toBe(0o770);
 });

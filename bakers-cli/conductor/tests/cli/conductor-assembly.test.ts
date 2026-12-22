@@ -19,6 +19,7 @@ import {
 } from '@bakers-build/addon-fake';
 import type {
   ConductorFileConfig,
+  HookListenerContext,
   SpawnRunInput,
 } from '@bakers-build/conductor/contract';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -57,6 +58,7 @@ async function runner(command: 'once' | 'clean', seed: FakeRemoteSeed) {
   const started: SpawnRunInput[] = [];
   const closed: string[] = [];
   const removed: string[] = [];
+  const ended: HookListenerContext[] = [];
   const executor = Object.assign(new FakeExecutor({ outcome: 'exited' }), {
     capabilities: () => ({ persistent: true }),
     startRun: async (input: SpawnRunInput) => {
@@ -96,13 +98,21 @@ async function runner(command: 'once' | 'clean', seed: FakeRemoteSeed) {
     prompt: 'work on {identifier}',
     lease_seconds: 300,
     conductor_id: 'assembly-test',
+    hookListeners: [
+      {
+        id: 'recorder',
+        after_done: (ctx: HookListenerContext) => {
+          ended.push(ctx);
+        },
+      },
+    ],
     host_key: 'assembly',
     config_path: join(home, 'project.config.js'),
   } as unknown as ConductorFileConfig;
   await buildConductorProgram({ config }).parseAsync(['runner', command], {
     from: 'user',
   });
-  return { remote, started, closed, removed };
+  return { remote, started, closed, removed, ended };
 }
 
 const ticket = { title: 'A ticket', state: 'working' };
@@ -129,8 +139,18 @@ it("runner once starts the claimed run with this machine's settings and records 
   ).toEqual({ 't-2': { identifier: 'BB-2', worktreePath: '' } });
 });
 
-it('runner clean tears a closed ticket down and starts nothing', async () => {
-  const { remote, started, closed, removed } = await runner('clean', {
+it("runner clean tears a closed ticket down with this machine's settings and starts nothing", async () => {
+  const worktreePath = join(home, 'worktree');
+  mkdirSync(worktreePath);
+  const { remote, started, closed, removed, ended } = await runner('clean', {
+    runs: [
+      {
+        runUuid: 'r-1',
+        ticketUuid: 't-1',
+        stateAtStart: 'working',
+        worktreePath,
+      },
+    ],
     tickets: {
       't-1': {
         ...ticket,
@@ -139,6 +159,12 @@ it('runner clean tears a closed ticket down and starts nothing', async () => {
         closed: true,
       },
     },
+  });
+  expect(ended).toHaveLength(1);
+  expect(ended[0]).toMatchObject({
+    worktreePath,
+    ticket: { identifier: 'BB-1' },
+    env: { BAKERS_TUNNEL: '1' },
   });
   expect(removed).toEqual(['bakers/bb-1']);
   expect(closed).toEqual(['bakers/bb-1']);

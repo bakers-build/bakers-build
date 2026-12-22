@@ -1,6 +1,7 @@
 /** Stages the private home of one run from a harness's folder on the host. */
 
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -41,8 +42,11 @@ export function stageHome(
   const { source, homeEnv } = layout;
   const home = join(context.homePath, layout.home);
   mkdirSync(home, { recursive: true });
-  for (const [name, mode] of Object.entries(layout.dirs ?? {}))
+  for (const [name, mode] of Object.entries(layout.dirs ?? {})) {
     mkdirSync(join(home, name), { recursive: true, mode });
+    // mkdir applies the umask and leaves an existing folder's mode alone.
+    chmodSync(join(home, name), mode);
+  }
   const present = (names: readonly string[] = []) =>
     names.filter((name) => existsSync(join(source, name)));
 
