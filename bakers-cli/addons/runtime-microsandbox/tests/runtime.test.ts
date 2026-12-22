@@ -63,6 +63,8 @@ const inVm = (path: string) => join(root, 'vm', path);
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'bb-msb-'));
+  // Run clones keep their Git directories in the user's cache.
+  vi.stubEnv('XDG_CACHE_HOME', join(root, 'xdg'));
   parent = join(root, 'parent');
   mkdirSync(parent);
   for (const dir of ['cli', 'docs-ro', 'operator']) mkdirSync(join(root, dir));
@@ -91,7 +93,10 @@ beforeEach(() => {
   failOn = undefined;
   for (const id of ['BB-63', 'BB-631']) refresh(id);
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
 
 /** What the workspace addon does before each run. */
 function refresh(id: string) {

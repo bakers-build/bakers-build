@@ -22,7 +22,7 @@ import type {
   RuntimeLaunch,
 } from '@bakers-build/conductor/contract';
 import { createRunClone, DispatchBlocked } from '@bakers-build/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** The host a backend under test runs on: a stand-in for its client, and what it knows. */
 export interface VmHost {
@@ -56,6 +56,8 @@ export function vmContract(id: string, makeHost: () => VmHost) {
 
     beforeEach(() => {
       root = mkdtempSync(join(tmpdir(), 'bb-vm-contract-'));
+      // Run clones keep their Git directories in the user's cache.
+      vi.stubEnv('XDG_CACHE_HOME', join(root, 'xdg'));
       parent = join(root, 'parent');
       mkdirSync(parent);
       mkdirSync(join(root, 'cli'));
@@ -77,7 +79,10 @@ export function vmContract(id: string, makeHost: () => VmHost) {
       host = makeHost();
       argv = [];
     });
-    afterEach(() => rmSync(root, { recursive: true, force: true }));
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      rmSync(root, { recursive: true, force: true });
+    });
 
     const runtime = (options: VmOptions = {}) =>
       host.runtime(
