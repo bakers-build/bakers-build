@@ -158,9 +158,13 @@ final class PreviewSessionTest extends KernelTestBase {
       'ticket' => $this->ticket->getIdentifier(),
       'key' => 'web',
     ];
-    self::assertSame(422, $this->refusal(PreviewHostResource::class, ['key' => 'not a key'] + $valid));
+    $malformed = ['key' => 'not a key'] + $valid;
+    self::assertSame(422, $this->refusal(PreviewHostResource::class, $malformed));
     $this->conductor->set('active', FALSE)->save();
     self::assertSame(403, $this->refusal(PreviewHostResource::class, $valid));
+    // Deactivating also unassigns the ticket, a 403 of its own; the runner is
+    // checked before the key, so only its refusal turns this 422 into a 403.
+    self::assertSame(403, $this->refusal(PreviewHostResource::class, $malformed));
   }
 
   /**

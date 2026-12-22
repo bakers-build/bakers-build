@@ -83,7 +83,6 @@ final class CallerConductorTest extends ClaimKernelTestBase {
     self::assertSame(404, $this->claimNext($this->owner(), []));
     self::assertSame(403, $this->claimNext($this->account('foreign-claimer'), ['conductor_id' => 'node-base']));
 
-    $this->seedAssignedTicket('working', 'CALLER-1');
     $this->conductor->set('active', FALSE)->save();
     self::assertSame(204, $this->claimNext($this->owner(), ['conductor_id' => 'node-base']));
   }
