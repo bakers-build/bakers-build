@@ -25,11 +25,10 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * The bb_workspace entity's own form, asking the settings fields.
  *
- * Renders the shared `settings` form display (`name`, `description`,
- * `image`) plus a required first-team name; the slug is derived, and
- * `::save()` hands the values to `WorkspaceProvisioner` instead of saving
- * the entity. `create bb_workspace` is granted to nobody, so the route
- * guards on `_user_is_logged_in` only.
+ * Renders the shared `settings` form display plus a required first-team
+ * name; the slug is derived, and `::save()` hands the display's values to
+ * `WorkspaceProvisioner` instead of saving the entity. `create bb_workspace`
+ * is granted to nobody, so the route guards on `_user_is_logged_in` only.
  *.
  */
 final class BbWorkspaceCreateForm extends ContentEntityForm {
@@ -96,9 +95,8 @@ final class BbWorkspaceCreateForm extends ContentEntityForm {
    * {@inheritdoc}
    */
   public function form(array $form, FormStateInterface $form_state): array {
-    // The shared settings display carries `name`, `description` and `image`,
-    // so neither the widget loop nor `copyFormValuesToEntity()` reaches any
-    // other field.
+    // Neither the widget loop nor `copyFormValuesToEntity()` reaches a field
+    // outside the shared settings display.
     assert($this->entity instanceof BbWorkspaceInterface);
     $this->setFormDisplay(
       EntityFormDisplay::collectRenderDisplay($this->entity, 'settings'),
@@ -223,10 +221,12 @@ final class BbWorkspaceCreateForm extends ContentEntityForm {
     // is honest; a caught throwable rendered as "something went wrong" beside a
     // half-provisioned workspace would not be.
     try {
-      $workspace = $this->provisioner->provision($entity->getName(), $account, trim((string) $form_state->getValue('team_name')), [
-        'description' => $entity->get('description')->getValue(),
-        'image' => $entity->get('image')->getValue(),
-      ]);
+      // Every field the display offers, so none is dropped without a message.
+      $values = array_intersect_key(
+        $entity->toArray(),
+        EntityFormDisplay::collectRenderDisplay($entity, 'settings')->getComponents(),
+      );
+      $workspace = $this->provisioner->provision($entity->getName(), $account, trim((string) $form_state->getValue('team_name')), $values);
     }
     catch (WorkspaceSlugTakenException $taken) {
       // Validation passed, so a concurrent creation took the slug. Field
