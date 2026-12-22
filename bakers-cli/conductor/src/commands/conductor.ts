@@ -829,8 +829,14 @@ async function cmdStartForeground(
 ): Promise<void> {
   // A watched file changed after this instant was not loaded: the watcher restarts on it.
   // A self-restart hands over when its watcher stopped looking, so a write during its drain counts.
-  const loadedAt = Number(process.env.BAKERS_RESTART_SINCE) || Date.now();
-  const config = await installAndResolveConfig(deps);
+  // A detached start's parent already tried the installation, at that instant:
+  // a second failing try could outlast its wait for the first heartbeat.
+  const installedAt = Number(process.env.BAKERS_ADDONS_INSTALLED);
+  const loadedAt =
+    Number(process.env.BAKERS_RESTART_SINCE) || installedAt || Date.now();
+  const config = installedAt
+    ? await resolveConfig(deps, undefined, true)
+    : await installAndResolveConfig(deps);
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
   // A supervisor reads this as "stopped on purpose, do not restart"; a start clears it.
@@ -867,6 +873,7 @@ async function cmdStartForeground(
     );
   }
   delete process.env.BAKERS_RESTART_SINCE;
+  delete process.env.BAKERS_ADDONS_INSTALLED; // A self-restart installs again.
   // Every start path ends here: detached child, self-restart and update re-exec.
   const secrets = loadSecretsOrFail(logger, config);
   if (!secrets) return;
@@ -1511,6 +1518,7 @@ async function cmdStartBody(
   force = false,
   choice: TakeoverChoice = {},
 ): Promise<void> {
+  const installedAt = Date.now();
   const config = await installAndResolveConfig(deps);
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
@@ -1637,7 +1645,11 @@ async function cmdStartBody(
     child = await (deps.spawnConductor ?? spawnDetachedConductor)({
       argv,
       cwd: checkoutRoot,
-      env: { ...process.env, BAKERS_CONDUCTOR_LOG: 'file' },
+      env: {
+        ...process.env,
+        BAKERS_CONDUCTOR_LOG: 'file',
+        BAKERS_ADDONS_INSTALLED: String(installedAt),
+      },
       logPath,
     });
     logger.info({ id, pid: child.pid }, 'started runner detached');

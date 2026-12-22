@@ -27,6 +27,7 @@ import {
   resolveCliVersion,
   resolveConductorSlots,
   resolveModuleEslintStyle,
+  runnerInstallsInto,
   scanTopLevelProperties,
   scopeAddons,
   secretsFilePath,
@@ -1471,11 +1472,10 @@ async function loadEngineConfig(
         machineContextPath(),
         secretsFilePath(),
         // A changed lock file of the addon packages beside either config.
-        ...new Set(
-          [machineContextPath(), configPath].map((path) =>
-            join(dirname(path), 'package-lock.json'),
-          ),
-        ),
+        ...[machineContextPath(), configPath]
+          .map((path) => dirname(path))
+          .filter(runnerInstallsInto)
+          .map((dir) => join(dir, 'package-lock.json')),
       ],
       // A retired entry keeps its spec as key; only resolved modules have a dir.
       dirs: [

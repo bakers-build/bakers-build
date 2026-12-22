@@ -292,6 +292,7 @@ export {
   readAddonCapabilities,
   readConfigAddons,
   readEffectiveAddon,
+  runnerInstallsInto,
   scopeAddons,
 } from './plugins/scoped-addons.js';
 export {

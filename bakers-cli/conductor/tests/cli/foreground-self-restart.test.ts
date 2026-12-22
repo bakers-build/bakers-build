@@ -365,6 +365,8 @@ describe('bakers conductor start --foreground self-restart', () => {
   });
 
   describe('when a watched change needs an addon installation', () => {
+    afterEach(() => vi.unstubAllEnvs());
+
     /** Runs one change per listed tick, with `install` as the installer. */
     function installing(
       install: (signal?: AbortSignal) => Promise<string | undefined>,
@@ -435,6 +437,40 @@ describe('bakers conductor start --foreground self-restart', () => {
       expect(t.steps).toEqual(['install']);
       expect(t.remote.statusWrites).toEqual([['mid-fg', 'offline']]);
       expect(log()).not.toContain('stopped; keeping');
+    });
+
+    it('a detached start leaves the first installation to its parent only', async () => {
+      vi.stubEnv('BAKERS_ADDONS_INSTALLED', String(Date.now()));
+      const remote = new TickRemote();
+      const installAddons = vi.fn(async () => undefined);
+      const h = harness(remote, async () => undefined, {}, true, {
+        installAddons,
+      });
+      remote.onTick = (n) => {
+        if (n !== 1) return;
+        expect(installAddons).not.toHaveBeenCalled();
+        void h.change();
+      };
+      await h.run();
+      expect(installAddons).toHaveBeenCalledTimes(1);
+      expect(h.execve.mock.calls[0]?.[2]).not.toHaveProperty(
+        'BAKERS_ADDONS_INSTALLED',
+      );
+    });
+
+    it('a detached start from a run still skips it after dropping the run marker', async () => {
+      const since = String(Date.now());
+      vi.stubEnv('BAKERS_ADDONS_INSTALLED', since);
+      vi.stubEnv('BAKERS_RUN_UUID', 'run-1');
+      const installAddons = vi.fn(async () => undefined);
+      const h = harness(new TickRemote(), async () => undefined, {}, true, {
+        installAddons,
+      });
+      await h.run();
+      expect(installAddons).not.toHaveBeenCalled();
+      expect(h.execve.mock.calls[0]?.[2]).toMatchObject({
+        BAKERS_ADDONS_INSTALLED: since,
+      });
     });
 
     it('installs nothing while running with restart_on_change off', async () => {

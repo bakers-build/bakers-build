@@ -242,6 +242,48 @@ cp package-lock.json node_modules/addon/installed-from.json
     await expect(installAddons(dir)).rejects.toThrow(/npm .*PATH/);
   });
 
+  it.each([
+    'devDependencies',
+    'optionalDependencies',
+    'peerDependencies',
+  ])('refuses a lock file that pins another tag in %s', async (group) => {
+    const listed = (tag: string) => ({
+      dependencies: { addon: '1.0.0' },
+      [group]: { other: `git+ssh://git@example.com/other.git#${tag}` },
+    });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(listed('v2')));
+    writeFileSync(
+      join(dir, 'package-lock.json'),
+      JSON.stringify({ packages: { '': listed('v1') } }),
+    );
+    const failure = installAddons(dir);
+    await expect(failure).rejects.toThrow('(other)');
+    await expect(failure).rejects.toThrow(LOCK_COMMAND);
+    expect(npmCalls()).toEqual([]);
+  });
+
+  it('accepts a package npm locks only as optional', async () => {
+    const both = { addon: '1.0.0' };
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({ dependencies: both, optionalDependencies: both }),
+    );
+    writeFileSync(
+      join(dir, 'package-lock.json'),
+      JSON.stringify({ packages: { '': { optionalDependencies: both } } }),
+    );
+    expect(await installAddons(dir)).toBe('installed');
+  });
+
+  it('says that it installs, and nothing when unchanged', async () => {
+    const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
+    list(dir);
+    await installAddons(dir);
+    expect(stderr.mock.calls).toEqual([[expect.stringContaining(dir)]]);
+    await installAddons(dir);
+    expect(stderr).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses packages from a local folder', async () => {
     list(dir);
     writeFileSync(
@@ -303,9 +345,6 @@ cp package-lock.json node_modules/addon/installed-from.json
       child.stdout.on('data', (chunk) => {
         out += chunk;
       });
-      child.stderr.on('data', (chunk) => {
-        out += chunk;
-      });
       await once(child, 'close');
       return out.trim();
     };
@@ -316,6 +355,63 @@ cp package-lock.json node_modules/addon/installed-from.json
     ]);
     expect(npmCalls()).toHaveLength(1);
   }, 30_000);
+
+  it('lets one of several processes take over the lock of a dead one', async () => {
+    const rounds = Array.from({ length: 15 }, (_, i) => join(root, `r${i}`));
+    for (const folder of rounds) {
+      mkdirSync(folder);
+      list(folder);
+      writeFileSync(join(folder, 'node_modules.lock'), '999999999:0');
+    }
+    const module = new URL('../../src/core/install-addons.ts', import.meta.url)
+      .href;
+    // Each round starts at one instant in every process.
+    const script = `
+      const { installAddons } = await import(${JSON.stringify(module)});
+      const { once } = await import('node:events');
+      console.log('ready');
+      const start = Number(await once(process.stdin, 'data'));
+      const results = [];
+      for (const [i, dir] of ${JSON.stringify(rounds)}.entries()) {
+        while (Date.now() < start + i * 200)
+          await new Promise((resolve) => setImmediate(resolve));
+        results.push(await installAddons(dir).catch((error) => error.message));
+      }
+      console.log(JSON.stringify(results));
+      process.exit();`;
+    const workers = Array.from({ length: 6 }, () => {
+      const child = spawn(
+        process.execPath,
+        ['--import', 'tsx', '--input-type=module', '-e', script],
+        { stdio: ['pipe', 'pipe', 'ignore'] },
+      );
+      let out = '';
+      child.stdout.on('data', (chunk) => {
+        out += chunk;
+      });
+      return { child, closed: once(child, 'close'), out: () => out };
+    });
+    await vi.waitFor(
+      () => {
+        for (const worker of workers) expect(worker.out()).toContain('ready');
+      },
+      { timeout: 20_000 },
+    );
+    const start = String(Date.now() + 200);
+    for (const { child } of workers) child.stdin.write(start);
+    await Promise.all(workers.map(({ closed }) => closed));
+
+    const results: string[][] = workers.map(({ out }) =>
+      JSON.parse(out().replace('ready', '')),
+    );
+    for (const i of rounds.keys())
+      expect(results.map((result) => result[i]).sort()).toEqual([
+        'installed',
+        ...Array(5).fill('unchanged'),
+      ]);
+    expect(npmCalls()).toHaveLength(rounds.length);
+    for (const folder of rounds) expect(leftovers(folder)).toEqual([]);
+  }, 60_000);
 
   it('takes over the lock of a dead process and an abandoned one', async () => {
     const lock = join(dir, 'node_modules.lock');
@@ -329,6 +425,28 @@ cp package-lock.json node_modules/addon/installed-from.json
     const old = new Date(Date.now() - 16 * 60_000);
     utimesSync(lock, old, old);
     expect(await installAddons(dir)).toBe('installed');
+  });
+
+  it('takes over although a process died while taking over', async () => {
+    list(dir);
+    writeFileSync(join(dir, 'node_modules.lock'), '999999999:0');
+    const takeover = join(dir, 'node_modules.lock.takeover');
+    writeFileSync(takeover, '');
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(takeover, old, old);
+    expect(await installAddons(dir)).toBe('installed');
+    expect(leftovers(dir)).toEqual([]);
+  });
+
+  it('leaves a lock taken over from it to its new owner', async () => {
+    list(dir);
+    const lock = join(dir, 'node_modules.lock');
+    vi.stubEnv('FAKE_NPM_SLEEP', '1');
+    const install = installAddons(dir);
+    await vi.waitFor(() => expect(npmCalls()).toHaveLength(1));
+    writeFileSync(lock, `${process.pid}:other`);
+    await install;
+    expect(readFileSync(lock, 'utf8')).toBe(`${process.pid}:other`);
   });
 
   describe('installConfiguredAddons', () => {
@@ -352,6 +470,17 @@ cp package-lock.json node_modules/addon/installed-from.json
       git(root, 'init', '-q');
       expect(await installConfiguredAddons(config)).toBeUndefined();
       expect(npmCalls()).toHaveLength(2);
+    });
+
+    it('leaves the node_modules beside a config outside .bakers alone', async () => {
+      const app = join(root, 'app');
+      mkdirSync(join(app, 'node_modules/by-hand'), { recursive: true });
+      list(app);
+      expect(
+        await installConfiguredAddons(join(app, 'runner.config.js')),
+      ).toBeUndefined();
+      expect(readdirSync(join(app, 'node_modules'))).toEqual(['by-hand']);
+      expect(npmCalls()).toHaveLength(1);
     });
 
     it('goes on with the project when the machine folder fails', async () => {

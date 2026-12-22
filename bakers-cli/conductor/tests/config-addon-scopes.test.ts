@@ -357,6 +357,19 @@ describe('restart_on_change and the watched files', () => {
     expect(cfg.watch_paths?.files).toContain(join(bakersHome, '.bakers.env'));
   });
 
+  it('watches no lock file beside a config outside .bakers', async () => {
+    writeMachine(`export default { addons: ['@bakers-build/addon-codex'] };`);
+    const app = mkdtempSync(join(tmpdir(), 'bakers-scope-app-'));
+    const config = join(app, 'project.config.js');
+    copyFileSync(writeProject(projectConfig()), config);
+    const cfg = await loadConductorConfig(config);
+
+    expect(cfg.watch_paths?.files).toContain(config);
+    expect(cfg.watch_paths?.files).not.toContain(
+      join(app, 'package-lock.json'),
+    );
+  });
+
   it('honours restart_on_change: false', async () => {
     writeMachine(`export default { addons: ['@bakers-build/addon-codex'] };`);
     const cfg = await loadConductorConfig(

@@ -42,6 +42,7 @@ The runner installs exactly the locked versions before it loads the config, at `
 - **Private packages:** npm runs as your user, with your npm and Git access. An `.npmrc` beside the `package.json` applies too.
 - **Built files:** install scripts do not run, so an addon from Git must have its built files committed.
 - **Local addons:** list their path in `addons`. A `file:` entry in `package.json` is refused.
+- **Other folders:** beside a config outside `.bakers`, the runner installs nothing; install its addons there yourself.
 - **Worktrees:** nothing is installed from a ticket's worktree. A changed list applies once it is in the project checkout.
 - **Failure:** the message names the folder and npm's reason, and packages installed earlier stay in place. An addon that still cannot be found follows the [usual rules](/addons/configure-addons#which-file-takes-addons): a project addon stops the start, a machine addon is skipped with a warning.
 

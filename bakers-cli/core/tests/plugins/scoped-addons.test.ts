@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type AddonEntry,
   type AddonScopeInput,
+  addonInstallHint,
   discoverScoped,
+  homeBbDir,
   readAddonCapabilities,
   readEffectiveAddon,
   scopeAddons,
@@ -234,6 +236,16 @@ describe('scopeAddons', () => {
     expect(warnings[0]).toContain(join(projectDir, 'node_modules'));
     // Nobody installs a local file.
     expect(warnings[1]).not.toContain('node_modules');
+  });
+
+  it('promises an installation only for a folder the runner installs into', () => {
+    const hint = (path: string) => addonInstallHint('@agency/addon', path);
+    expect(hint('/p/.bakers/project.config.js')).toContain('the runner');
+    expect(hint(join(homeBbDir(), 'machine.config.js'))).toContain(
+      'the runner',
+    );
+    expect(hint('/p/app/runner.config.js')).toContain('/p/app/node_modules');
+    expect(hint('/p/app/runner.config.js')).not.toContain('the runner');
   });
 
   it('throws for an unresolvable project entry', async () => {

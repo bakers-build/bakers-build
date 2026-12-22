@@ -8,7 +8,7 @@
 // broadest scope keeps its position (the `bakers ui` tab order).
 
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findConfigProjectBbDir, homeBbDir } from '../cli/bakers-dir.js';
 import { inspectConfigSource } from '../cli/config-source.js';
@@ -71,6 +71,14 @@ function entryWith(entry: AddonEntry): unknown {
 }
 
 /**
+ * Whether the runner installs addon packages into the config folder `dir`: any
+ * other folder may be an application with a `node_modules` of its own.
+ */
+export function runnerInstallsInto(dir: string): boolean {
+  return dir === homeBbDir() || basename(dir) === '.bakers';
+}
+
+/**
  * Where the package `spec` listed in the config at `configPath` belongs and who
  * installs it; undefined for a local path or a retired addon, which nobody installs.
  */
@@ -80,8 +88,10 @@ export function addonInstallHint(
 ): string | undefined {
   if (/^[./]/.test(spec) || isRetiredAddon(spec)) return undefined;
   const dir = dirname(configPath);
+  const missing = `it is not installed in ${join(dir, 'node_modules')}`;
+  if (!runnerInstallsInto(dir)) return `${missing}; install it there`;
   return (
-    `it is not installed in ${join(dir, 'node_modules')}; add it to ` +
+    `${missing}; add it to ` +
     `${join(dir, 'package.json')} with its lock file, and the runner installs it at its next start`
   );
 }

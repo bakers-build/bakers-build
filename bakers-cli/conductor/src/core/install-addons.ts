@@ -16,7 +16,11 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { defaultRootGitExec, homeBbDir } from '@bakers-build/core';
+import {
+  defaultRootGitExec,
+  homeBbDir,
+  runnerInstallsInto,
+} from '@bakers-build/core';
 import { lock } from '../plugins/agent-home.js';
 
 const NPM_TIMEOUT_MS = 10 * 60_000;
@@ -48,21 +52,36 @@ function readPackageList(dir: string) {
   return { manifest, lockFile, hash };
 }
 
+type Specs = Record<string, string>;
+type Dependencies = Partial<
+  Record<
+    | 'dependencies'
+    | 'devDependencies'
+    | 'optionalDependencies'
+    | 'peerDependencies',
+    Specs
+  >
+>;
+
+/** The groups `npm ci` installs; npm locks a package in the first two only as optional. */
+const specsOf = (root: Dependencies = {}): Specs[] => [
+  { ...root.dependencies, ...root.optionalDependencies },
+  root.devDependencies ?? {},
+  root.peerDependencies ?? {},
+];
+
 /** Refuse a lock file `npm ci` would accept but not install as pinned. */
 function checkLockFile(manifest: string, lockFile: string): void {
   const packages: Record<
     string,
-    {
-      dependencies?: Record<string, string>;
-      link?: boolean;
-      resolved?: string;
-    }
+    Dependencies & { link?: boolean; resolved?: string }
   > = JSON.parse(lockFile).packages ?? {};
   // `npm ci` compares versions only: a new Git tag with the same version would install unpinned.
-  const locked = packages['']?.dependencies ?? {};
-  const listed: Record<string, string> = JSON.parse(manifest).dependencies;
-  const changed = Object.keys({ ...locked, ...listed }).filter(
-    (name) => locked[name] !== listed[name],
+  const locked = specsOf(packages['']);
+  const changed = specsOf(JSON.parse(manifest)).flatMap((listed, i) =>
+    Object.keys({ ...locked[i], ...listed }).filter(
+      (name) => locked[i]?.[name] !== listed[name],
+    ),
   );
   if (changed.length)
     throw new Error(
@@ -129,6 +148,8 @@ export async function installAddons(
     const before = readPackageList(dir);
     if (!before) return 'none';
     if (isInstalled(before.hash)) return 'unchanged';
+    // Before the lock: another runner's installation can take minutes too.
+    console.error(`installing addon packages in ${dir}`);
     const release = await lock(target, LOCK_MAX_AGE_MS, opts.signal);
     try {
       // The list may have changed, or another runner installed it, meanwhile.
@@ -206,7 +227,7 @@ export async function installConfiguredAddons(
   for (const dir of [project, process.cwd()])
     if (existsSync(dir) && (await inTicketWorktree(dir))) return undefined;
   const failures: string[] = [];
-  for (const dir of new Set([homeBbDir(), project]))
+  for (const dir of new Set([homeBbDir(), project].filter(runnerInstallsInto)))
     await installAddons(dir, opts).catch((error: Error) => {
       failures.push(error.message);
     });
