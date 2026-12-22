@@ -87,6 +87,16 @@ final class TicketAttentionTest extends ClaimKernelTestBase {
   }
 
   /**
+   * A claim whose lease is over leaves the plan ready.
+   */
+  public function testLapsedClaimLeavesThePlanReady(): void {
+    $ticket = $this->seedAssignedTicket('plan');
+    $this->comment($ticket, 'plan');
+    $this->seedRun($ticket, 'plan', 'claimed', 1);
+    self::assertSame('plan_ready', $this->attention($ticket));
+  }
+
+  /**
    * A frozen ticket with the Question label, in any letter case, asks.
    */
   public function testFrozenWithQuestionAsks(): void {

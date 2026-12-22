@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Component\Serialization\Yaml;
+use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Render\Element;
 use Drupal\KernelTests\KernelTestBase;
@@ -42,6 +43,17 @@ final class TicketActionFormTest extends KernelTestBase {
   ];
 
   /**
+   * {@inheritdoc}
+   *
+   * A cancelled run writes its error log to a private file.
+   */
+  public function register(ContainerBuilder $container): void {
+    parent::register($container);
+    $container->register('stream_wrapper.private', 'Drupal\Core\StreamWrapper\PrivateStream')
+      ->addTag('stream_wrapper', ['scheme' => 'private']);
+  }
+
+  /**
    * The project every ticket belongs to.
    */
   private int $projectId;
@@ -54,10 +66,12 @@ final class TicketActionFormTest extends KernelTestBase {
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
       'bb_project', 'bb_ticket', 'bb_comment', 'bb_run',
-      'bb_conductor', 'bb_term', 'bb_environment',
+      'bb_conductor', 'bb_term', 'bb_environment', 'file',
     ] as $type) {
       $this->installEntitySchema($type);
     }
+    $this->installSchema('file', ['file_usage']);
+    $this->setSetting('file_private_path', $this->siteDirectory . '/private');
     $this->installConfig(['system', 'user']);
     $this->setUpCurrentUser(['uid' => 1], ['administer bakers']);
     $this->container->get('router.builder')->rebuild();
@@ -65,8 +79,10 @@ final class TicketActionFormTest extends KernelTestBase {
     $etm = $this->container->get('entity_type.manager');
     $workspace = $etm->getStorage('bb_workspace')->create(['name' => 'Acme', 'slug' => 'acme']);
     $workspace->save();
+    $group = $etm->getStorage('bb_group')->create(['name' => 'Acme', 'workspace_id' => $workspace->id()]);
+    $group->save();
     $project = $etm->getStorage('bb_project')
-      ->create(['name' => 'Platform', 'workspace_id' => $workspace->id()]);
+      ->create(['name' => 'Platform', 'group_id' => $group->id()]);
     $project->save();
     $this->projectId = (int) $project->id();
   }
@@ -209,6 +225,10 @@ final class TicketActionFormTest extends KernelTestBase {
     self::assertStringContainsString('the runner may start another run', $question, 'The dialog names the consequence.');
     $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL));
     self::assertSame('cancelled', $this->reloadRun($run)->getRunState());
+    self::assertSame(
+      sprintf('cancelled by %s: Cancel run (ticket %s)', $this->container->get('current_user')->getAccountName(), $ticket->getIdentifier()),
+      $this->reloadRun($run)->getErrorLog(),
+    );
     self::assertSame('running', $this->reloadRun($other)->getRunState());
     self::assertSame('working', $this->reload($ticket)->getState()->getId(), 'Cancel run leaves the ticket state.');
   }

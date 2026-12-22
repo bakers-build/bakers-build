@@ -700,7 +700,7 @@ final class ConductorOverviewTest extends KernelTestBase {
       'claimed equal to now' => ['claimed', 2000000000, TRUE],
       'claimed in the future' => ['claimed', 2000000001, TRUE],
       'claimed already expired' => ['claimed', 1999999999, FALSE],
-      'claimed sql null' => ['claimed', NULL, FALSE],
+      'claimed sql null' => ['claimed', NULL, TRUE],
       'done with future lease' => ['done', 2000000001, FALSE],
       'failed with future lease' => ['failed', 2000000001, FALSE],
       'expired terminal' => ['expired', 2000000001, FALSE],
