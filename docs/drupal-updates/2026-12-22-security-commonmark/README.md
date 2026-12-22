@@ -1,7 +1,7 @@
 # Security update of league/commonmark, 2026-12-22
 
 - **Mode:** security. **Scope:** `league/commonmark`. **Trigger:** the CI job `composer_audit` failed on GHSA-3jp3-hwvj-8g9p (medium; about 32 KB of Markdown exhausts a 128M `memory_limit`; affected `>=2.6.0,<2.11.1`).
-- **Environment:** Composer in a throwaway container of the DDEV web image, `--no-install --no-plugins --ignore-platform-reqs`, on a copy of `composer.json` and `composer.lock`.
+- **Environment:** Composer in a throwaway container, `--no-install --no-plugins --ignore-platform-reqs`, on a copy of `composer.json` and `composer.lock`.
 
 | Package | Before | After | Reason |
 |---|---|---|---|
