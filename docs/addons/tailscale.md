@@ -1,8 +1,7 @@
 # Tailscale
 
 `@bakers-build/addon-tailscale` joins this machine to its workspace's private
-network and publishes an SSH connection URL at registration. A person joins with
-[`bakers tailscale up`](#join-as-a-person).
+network and publishes an SSH connection URL at registration.
 It works only in machine scope; every runner loads it without an entry.
 
 ## Private network
@@ -16,11 +15,11 @@ start:
    `tag:bb-machine` that expires after five minutes. Without the secret it
    [asks to be admitted](#join-without-a-client-secret).
 3. It runs `tailscale up --reset --login-server <server> --advertise-tags
-   tag:bb-machine --ssh --hostname bb-<machine_id>`. `--reset` drops the
-   machine's earlier local Tailscale settings, which would block it.
+   tag:bb-machine --ssh --hostname bb-<machine_id>`. `--reset` drops
+   earlier local Tailscale settings, which would block it.
 
-A machine already joined there joins nothing again. A machine still signed in
-to another control server, even while stopped, is reported and left unchanged. Once joined, the next runner
+A machine already joined stays. One signed in to another control server, even
+while stopped, is reported and left unchanged. Once joined, the next runner
 start publishes `ssh://bakers@bb-<machine_id>` (`ssh_user` names another local
 user). A manual `connection_url` takes precedence.
 
@@ -51,32 +50,8 @@ appear in no log, check output or registration.
 
 ## Join as a person
 
-```sh
-bakers tailscale up
-```
-
-It reads the *VPN login server* of your workspace with your bakers.build sign-in and runs
-`tailscale up --login-server <address>` on this computer. The sign-in opens in the browser; without
-one, open the printed link on any device. It needs the [Tailscale client](https://tailscale.com/download),
-but no key and no entry in the machine config.
-
-| Option | Meaning |
-|---|---|
-| `--workspace <name\|uuid>` | The workspace whose network to join. Default: `workspace_id` of the [connection](/configuration/connection#fields), else your only workspace with a login server |
-| `--config <path>`, `--connection <id>` | The connection to use |
-
-What it does depends on this computer:
-
-| This computer is | Result |
-|---|---|
-| signed out | joins after the browser sign-in |
-| connected to this network, also as a runner's machine | changes nothing |
-| signed in to this network, but stopped | reconnects with its own settings |
-| signed in to another network, also while stopped | stops; run `tailscale logout` first |
-
-When `tailscale` itself refuses, for example without the right to run it
-([prerequisites](#prerequisites)), its own message says what to do. bakers never resets your
-Tailscale settings.
+[`bakers tailscale up`](/cli/#bakers-tailscale-up) joins your own computer,
+without a key.
 
 ## Tailscale address
 
@@ -89,8 +64,8 @@ server yourself:
 ```
 
 `tailscale ip -4` runs without a shell, with a three-second limit. Anything
-other than one IPv4 address leaves registration unchanged. Restart the runner
-after address or user changes.
+but one IPv4 address leaves registration unchanged. Restart the runner after
+address or user changes.
 
 ## Secrets
 
