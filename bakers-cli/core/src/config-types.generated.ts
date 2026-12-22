@@ -154,7 +154,7 @@ export interface ProjectConfig {
     default?: string;
     /** removed: set runtime.<alias>.locked per runtime */
     read_only?: unknown;
-    /** Kits every ticket VM of this project gets beside the machine's (runtime-sbx, runtime-microsandbox): a kit of its own in the folder kits/ beside this config, else a bundled one (ddev, node). Needs no machine allow. */
+    /** Kits every ticket VM of this project gets beside the machine's (runtime-sbx, runtime-microsandbox): a kit of its own in the folder kits/ beside this config, else one a listed addon offers, else a bundled one (ddev, node). Needs no machine allow. */
     kits?: {
       [key: string]: {
         [key: string]: string;

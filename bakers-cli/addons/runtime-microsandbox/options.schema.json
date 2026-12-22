@@ -51,7 +51,7 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "Kits layered onto the image of each new ticket VM, in order, before those the project names in runtime.kits; built once per combination on this host. A bare name is a kit of the project (its folder in kits/ beside the project config) or a bundled one (ddev, node), updated with the CLI; anything else is an absolute local directory. Without a ddev kit the VM has no DDEV."
+      "description": "Kits layered onto the image of each new ticket VM, in order, before those the project names in runtime.kits; built once per combination on this host. A bare name is a kit of the project (its folder in kits/ beside the project config), else of a listed addon, else a bundled one (ddev, node), updated with the CLI; anything else is an absolute local directory. Without a ddev kit the VM has no DDEV."
     },
     "kitArgs": {
       "type": "object",

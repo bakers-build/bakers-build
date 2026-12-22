@@ -25,6 +25,7 @@ A preset declares contributions through named accumulator functions of the form 
 | runner | `servers`, `executors`, `worktrees` | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `RemotePlugin`, `ExecutorPlugin`, `WorkspacePlugin` |
 | runner | `hooks` | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `HookListener`, see [Hooks](/provision/add-lifecycle-hooks#add-a-listener-from-an-addon) |
 | runner | `agents` | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `AgentCandidate` |
+| runner | `kits` | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `KitCandidate`: `alias`, `description` and `kit`, the absolute path of a [kit](/addons/build/kits#share-kits-from-an-addon) folder named after the alias. Only offered: `runtime.kits` chooses it. The last of an alias wins. |
 | runner | `inbox`, `tools` (values, not accumulators) | `addons` per [`scopes`](#where-an-addon-may-be-configured) | `InboxMessages`: message definitions and lazy `InboxMessageHandler`s, contract 2, see [Write an addon with inbox messages](/addons/build/messages); `AddonTools`: [agent tools](/addons/build/tools) |
 | connection | `connectionPlugins` | `addons` of a connection config | A dropsh plugin: authentication, renderers, schema, request hooks |
 | connection | `uiEntries` | `addons` of the machine, connection or project config | A module specifier, a string |

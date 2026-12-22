@@ -12,7 +12,7 @@ project dependencies belong in `provision_up`.
 runtime: {
   kits: {
     ddev: { version: '1.25.6' }, // argument values; {} takes the defaults
-    'my-tool': {},               // .bakers/kits/my-tool/
+    'my-tool': {},               // .bakers/kits/my-tool/, or a kit of an addon
   },
 },
 ```
@@ -21,7 +21,8 @@ The project needs no permission from the machine for this. A machine can add kit
 projects with the runtime's `kits` and `kitArgs` options.
 
 - **Order:** the machine's kits first, then the project's others. A kit both name is added once.
-- **Which kit a name means:** `kits/<name>/` beside the project config, else the bundled one.
+- **Which kit a name means:** `kits/<name>/` beside the project config, else the kit of an
+  [addon](#share-kits-from-an-addon), else the bundled one.
 - **Which value an argument gets:** the machine's `kitArgs` (`ddev.version` before `version`), then
   the project's, then the kit's default.
 - **DDEV version:** without a value the kit's default is used if it satisfies
@@ -101,10 +102,66 @@ COPY --from=fetch /out/ /usr/local/bin/
   names what it cannot apply.
 - The runner's host builds the kit, so review `.bakers/kits` like the project's hooks.
 
+## Share kits from an addon
+
+An addon can bring kits for several projects. Its preset exports `kits`, and each entry names a kit
+folder in the format above:
+
+```js
+// preset.js of @agency/bakers-addon
+import { fileURLToPath } from 'node:url';
+
+const dir = (name) => fileURLToPath(new URL(`./kits/${name}`, import.meta.url));
+
+export const kits = (acc) => [
+  ...acc,
+  { alias: 'agency-tool', description: 'Our shared tool', kit: dir('agency-tool') },
+];
+```
+
+The package holds `kits/agency-tool/agency-tool.yaml` and `agency-tool.dockerfile`. Its
+`package.json` exports the preset and, when published, ships the folder:
+
+```json
+{
+  "name": "@agency/bakers-addon",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": { "./preset": "./preset.js" },
+  "files": ["preset.js", "kits"]
+}
+```
+
+List the addon in the project or the machine config, and name the kit:
+
+```js
+// .bakers/project.config.js
+addons: ['@agency/bakers-addon'],
+runtime: { kits: { ddev: {}, 'agency-tool': { version: '1.2.0' } } },
+```
+
+- **Listing is not choosing:** a listed addon only offers its kits. A VM gets those that
+  `runtime.kits` or the machine's `kits` option names. The addon must be
+  [installed](/addons/configure-addons) on every runner's machine.
+- **`kit`** is the absolute path of the folder, and the folder's name must be the `alias`.
+- **Two addons with one alias:** the last one wins, and a warning at start names both. A project's
+  addon comes after a machine's; one listed in both keeps the machine's place.
+- **Replacing a bundled kit:** an addon kit called `ddev` or `node` is used instead of the bundled
+  one, without a warning.
+- **A broken kit** holds the runs once it is chosen, and the message names the kit and its addon. No
+  other kit of that name takes its place.
+- **Trust:** the runner's host builds the kits of addons too, so list only addons whose
+  Dockerfiles you would run there.
+
+::: warning Update the runners first
+A CLI older than this contribution does not load an addon that exports only `kits`.
+:::
+
 ## Changes
 
-The runner [restarts itself](/cli/runner#restart-on-change) when a file in the project's `kits` folder or
-`.ddev/config.yaml` changes, as soon as the project or the machine names a kit.
+The runner [restarts itself](/cli/runner#restart-on-change) when a file in the project's `kits`
+folder, in the kit folder of a listed addon or in `.ddev/config.yaml` changes, as soon as the
+project or the machine names a kit.
 
 A changed kit file or argument means a new image and a new warm template. A VM made before the
 change is held, with the command that removes it. Removing it loses its uncommitted files and DDEV
