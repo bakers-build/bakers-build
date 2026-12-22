@@ -355,8 +355,8 @@ final class TicketClaimService {
    * Enforces the shared host budget as a hard ceiling at the claim seam.
    *
    * The machine's own `max_parallel` bounds the number of live runs
-   * (`[claimed, running]`) carried by conductors linked to it — counted from
-   * `bb_run` rows, not the heartbeat-lagged `reported_load` telemetry, so a
+   * (active, as ActiveRuns decides it) carried by conductors linked to it —
+   * counted from `bb_run` rows, not the lagging `reported_load` telemetry, so a
    * crashed conductor's abandoned claims free capacity again as they expire.
    * A machine-scoped lock is held across the count-and-mint so two
    * concurrent claims on the same machine cannot both pass the count. A

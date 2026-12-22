@@ -165,7 +165,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           ),
           'active_run' => new MapOutputDefinition(
             label: new TranslatableMarkup('Active run'),
-            description: new TranslatableMarkup('The claimed or running run you can read, null when none.'),
+            description: new TranslatableMarkup('The active run you can read: running, or claimed within its lease; null when none.'),
             nullable: TRUE,
             property_definitions: [
               'id' => new OutputDefinition(

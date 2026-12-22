@@ -78,7 +78,7 @@ final class MachineRemovalGuard {
       '#props' => ['status' => 'warning'],
       '#slots' => [
         'body' => [
-          'sentence' => ['#markup' => new TranslatableMarkup('%label is in use: these runners are online or have a claimed or running run. Stop them first.', ['%label' => $machine->label()])],
+          'sentence' => ['#markup' => new TranslatableMarkup('%label is in use: these runners are online or have an active run. Stop them first.', ['%label' => $machine->label()])],
           'runners' => [
             '#theme' => 'item_list',
             '#items' => array_values(array_map(static fn ($conductor): string => (string) $conductor->label(), $blockers)),

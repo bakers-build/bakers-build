@@ -14,7 +14,7 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * Rule order: closed gives nothing, then frozen with label Question, then a
  * submitted review awaiting a decision, then a plan ready to read (state plan,
- * a plan comment, no claimed or running run), then review.
+ * a plan comment, no active run), then review.
  */
 #[Group('bb_core')]
 final class TicketAttentionTest extends ClaimKernelTestBase {
