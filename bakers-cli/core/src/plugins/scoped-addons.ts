@@ -102,7 +102,6 @@ export async function scopeAddons(
     input: AddonScopeInput,
     entry: AddonEntry,
     chain: Array<{ key: string; spec: string }> = [],
-    // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
   ): Promise<void> => {
     const { spec, alias } = normalizeEntry(entry);
     if (isRetiredAddon(spec)) {

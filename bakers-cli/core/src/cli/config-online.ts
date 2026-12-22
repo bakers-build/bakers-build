@@ -179,7 +179,6 @@ export interface ConfigOnlineOptions {
 }
 
 /** Read each selected connection explicitly so a project cannot hide a broken global default. */
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
 export async function verifyConfigConnections(
   report: ConfigReport,
   options: ConfigOnlineOptions,

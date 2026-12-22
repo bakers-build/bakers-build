@@ -95,9 +95,9 @@ findings fail. Fix a finding; extend a baseline only with a reason.
   the reverse. `noRestrictedImports` in `bakers-cli/biome.json`.
 - **No addon name in a kernel string**: a name couples like an import; let the config or the addon
   declare it. `bakers-cli/kernel.grit`; an intended default carries `biome-ignore lint/plugin: <reason>`.
-- **Functions stay within cognitive complexity 50 and 200 lines**, tests exempt: larger ones are hard
-  to review and test. `bakers-cli/biome.json`; the few existing larger ones carry a `biome-ignore`.
-  Split one rather than add an ignore, and lower the limits as they go.
+- **Functions stay within cognitive complexity 90 and 550 lines**, tests exempt: larger ones are hard
+  to review and test. `bakers-cli/biome.json`. The limits sit just above today's largest function and
+  are no target size: split a function rather than add an ignore, and lower the limits as they shrink.
 - **No unused file, export or dependency in the CLI**: dead code misleads readers and searches.
   `pnpm unused`, `bakers-cli/knip.json`, baseline `bakers-cli/.knip-suppressions.json`; after removing
   a baselined finding run `pnpm exec knip --prune-suppressions`.

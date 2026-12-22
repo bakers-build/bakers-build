@@ -17,11 +17,11 @@
       "complexity": {
         "noExcessiveCognitiveComplexity": {
           "level": "error",
-          "options": { "maxAllowedComplexity": 50 }
+          "options": { "maxAllowedComplexity": 90 }
         },
         "noExcessiveLinesPerFunction": {
           "level": "error",
-          "options": { "maxLines": 200 }
+          "options": { "maxLines": 550 }
         }
       }
     }

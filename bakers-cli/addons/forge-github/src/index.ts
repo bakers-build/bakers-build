@@ -143,7 +143,6 @@ const unsupported = async (): Promise<never> => {
   );
 };
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 const factory: ForgeBackendFactory = async (raw, context) => {
   const s = settingsOf(raw, context);
   const doFetch = context.fetch ?? fetch;

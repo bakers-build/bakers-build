@@ -96,7 +96,6 @@ export const sbxList = (exec: SbxDeps['exec']) => async (): Promise<VmInfo[]> =>
     }),
   );
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
   const label = 'runtime-sbx';
   const held = holds(label);

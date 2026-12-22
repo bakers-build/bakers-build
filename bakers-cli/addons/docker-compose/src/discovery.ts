@@ -328,7 +328,6 @@ export function parseSupervisorStatus(text: string): SupervisorEntry[] {
  * `docker exec` (socket `ss -ltnp` + `supervisorctl status`, run concurrently
  * across containers, pid-correlated).
  */
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 export async function discoverCompose(
   worktree: string,
   deps: DockerComposeDeps,
@@ -379,7 +378,6 @@ export async function discoverCompose(
       ): Promise<{
         container: ComposeContainer;
         diagnostics: ComposeDiagnostic[];
-        // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
       }> => {
         const containerDiagnostics: ComposeDiagnostic[] = [];
         if (!c.running) {

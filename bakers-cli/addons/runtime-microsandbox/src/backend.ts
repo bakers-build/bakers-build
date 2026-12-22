@@ -113,7 +113,6 @@ export const msbList =
       ) as Array<{ name: string; status: string }>
     ).map(({ name, status }) => ({ name, running: status === 'Running' }));
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 function microsandboxBackend(
   options: MicrosandboxOptions,
   deps: MicrosandboxDeps,

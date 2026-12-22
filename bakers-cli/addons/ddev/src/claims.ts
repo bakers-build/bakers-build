@@ -142,8 +142,6 @@ function listeningSibling(
  * rewritten through Traefik like any other DDEV service — no CMS-specific
  * policy lives here.
  */
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 export function claimDdev(
   raw: readonly RawPort[],
   remaining: Set<number>,

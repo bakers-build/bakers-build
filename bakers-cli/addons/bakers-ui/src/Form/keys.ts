@@ -39,7 +39,6 @@ export function isPrintableKey(key: string): boolean {
   return code >= 0x20 && code !== 0x7f;
 }
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
 export function keyToIntent(
   key: string,
   field: FieldDecl,

@@ -66,7 +66,6 @@ function promptWords(content: unknown): number {
  * usage-bucket sum is needed. `model` is the last assistant turn's
  * `provider/model`, falling back to the last `model_change`'s `provider/modelId`.
  */
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
 export function parsePiTranscript(jsonl: string): AgentFootprint {
   const footprint = emptyAgentFootprint();
   let minTs = Number.POSITIVE_INFINITY;

@@ -73,7 +73,6 @@ const run = promisify(execFile);
 export const realExec: BackendDeps['exec'] = (file, args, opts) =>
   run(file, args, opts?.env ? { env: { ...process.env, ...opts.env } } : {});
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 export function dockerRuntime(
   options: RuntimeDockerOptions,
   deps: BackendDeps,

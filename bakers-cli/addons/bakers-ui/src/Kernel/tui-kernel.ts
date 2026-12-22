@@ -60,7 +60,6 @@ import {
 
 const nowSeconds = (): number => Math.floor(Date.now() / 1000);
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 export async function runTicketTui(
   _document: unknown,
   _context: unknown,
@@ -492,7 +491,6 @@ export async function runTicketTui(
     draw();
   };
 
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
   const handleKey = (key: string): void => {
     if (key === 'ctrl+c') {
       finish();

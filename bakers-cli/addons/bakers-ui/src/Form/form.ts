@@ -140,7 +140,6 @@ export function declareForm<V extends object, O extends object, Out>(
         ? { ...state, cursor: textLength(state, first) }
         : state;
     },
-    // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
     apply(s: FormState<V>, options: O, intent: Intent): FormState<V> {
       const f = at(s);
       const list = listOf(options, f);

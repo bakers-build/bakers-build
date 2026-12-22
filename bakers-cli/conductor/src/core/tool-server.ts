@@ -145,7 +145,6 @@ function isInside(root: string, path: string): boolean {
   return !rel.startsWith('..') && !rel.startsWith('/');
 }
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 export async function startToolServer(
   options: ToolServerOptions,
 ): Promise<ToolServer> {

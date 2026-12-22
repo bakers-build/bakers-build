@@ -651,7 +651,6 @@ export function nameRefsPlugin(): DropSHPlugin {
       };
     },
 
-    // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
     async alterRequest(req: HttpRequest, ctx: RequestContext) {
       if (ctx.operation !== 'create' && ctx.operation !== 'update') return req;
       if (typeof req.body !== 'string' || req.body === '') return req;

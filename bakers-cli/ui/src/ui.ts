@@ -382,8 +382,6 @@ async function loadBbUiModule(
  * resolution and exits without launching. `$BB_UI_PLUGIN` overrides the
  * renderer module (dev).
  */
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 export async function cmdUi(deps: UiDeps = {}): Promise<void> {
   const logger = loggerFor(homedir());
   const host = deps.host ?? {

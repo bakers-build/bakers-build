@@ -46,7 +46,6 @@ function statusOf(status: string): CheckStatus {
   return 'pending';
 }
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
 const factory: ForgeBackendFactory = async (raw, context) => {
   const s = (raw ?? {}) as Record<string, unknown>;
   if (typeof s.project !== 'string' || !s.project.includes('/'))

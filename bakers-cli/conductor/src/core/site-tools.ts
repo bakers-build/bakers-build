@@ -88,7 +88,6 @@ export function siteToolProxy(
         return [];
       }
     },
-    // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: baseline: existing function over the limit
     async call(name, args, binding) {
       const added =
         name === 'bakers_ticket_update'
