@@ -10,6 +10,7 @@ use Drupal\Core\Database\Database;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Tests\bb_core\Kernel\Tool\BakersToolTestBase;
 use Drupal\Tests\bb_core\Kernel\Tool\ForeignWorkspaceTrait;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -255,6 +256,144 @@ final class TicketPayloadTest extends BakersToolTestBase {
     $count = count(Database::getLog('payload'));
     self::assertCount(count($ids), array_filter(array_column($rows, 'parent')));
     return $count;
+  }
+
+  /**
+   * The projection has the location and people without leaking private mail.
+   */
+  public function testReturnsLocationAndPeople(): void {
+    $other = $this->account('reviewer');
+    $other->set('mail', 'private@example.test')->save();
+    $ticket = $this->ticket('TR-people', [
+      'reviewers' => [$other->id()],
+      'assignee_user_id' => $this->actor->id(),
+      'origin' => 'legacy origin',
+    ]);
+    $out = $this->read($ticket);
+    self::assertSame([['uuid' => $other->uuid(), 'name' => 'reviewer', 'mail' => NULL, 'service_account' => FALSE]], $out['reviewers']);
+    self::assertSame(['uuid' => $this->actor->uuid(), 'name' => 'actor', 'mail' => NULL, 'service_account' => FALSE], $out['assignee']);
+    self::assertSame('legacy origin', $out['origin']);
+    self::assertSame($ticket->toUrl()->setAbsolute()->toString(), $out['url']);
+    Role::load('skill_user')->grantPermissions(['view user email addresses'])->save();
+    $out = $this->read($ticket);
+    self::assertSame('private@example.test', $out['reviewers'][0]['mail']);
+  }
+
+  /**
+   * Lists the viewable deployments of the ticket with their environments.
+   */
+  public function testReturnsDeployments(): void {
+    Role::load('skill_user')->grantPermissions(['view bb_environment'])->save();
+    $production = $this->entity('bb_environment', ['name' => 'production', 'project_id' => $this->project->id()]);
+    $type = $this->term('type', 'ship')->id();
+    $ticket = $this->ticket('TR-T');
+    $unreferenced = $this->ticket('TR-U');
+    $first = $this->ticket('TR-D1', [
+      'ticket_type' => $type,
+      'referenced_tickets' => [$ticket->id()],
+      'environments' => [$production->id()],
+    ]);
+    $second = $this->ticket('TR-D2', ['ticket_type' => $type, 'referenced_tickets' => [$ticket->id()]]);
+    // A deployment in a workspace the actor does not belong to stays hidden.
+    $this->ticket('TR-D3', [
+      'ticket_type' => $type,
+      'referenced_tickets' => [$ticket->id()],
+      'project_id' => $this->foreignProject->id(),
+    ]);
+
+    self::assertSame([
+      ['identifier' => $first->getIdentifier(), 'environments' => ['production']],
+      ['identifier' => $second->getIdentifier(), 'environments' => []],
+    ], $this->read($ticket)['deployments']);
+    self::assertSame([], $this->read($unreferenced)['deployments']);
+  }
+
+  /**
+   * Lists the readable blockers with identifier, title and state.
+   */
+  public function testReturnsReadableBlockers(): void {
+    $open = $this->ticket('TR-B1', ['title' => 'Open blocker']);
+    $done = $this->ticket('TR-B2', ['title' => 'Done blocker', 'state' => 'done']);
+    $hidden = $this->ticket('TR-B3', ['project_id' => $this->foreignProject->id()]);
+    $ticket = $this->ticket('TR-B', ['blocked_by' => [$open->id(), $hidden->id(), $done->id()]]);
+    self::assertSame([
+      ['identifier' => $open->getIdentifier(), 'title' => 'Open blocker', 'state' => 'qualification'],
+      ['identifier' => $done->getIdentifier(), 'title' => 'Done blocker', 'state' => 'done'],
+    ], $this->read($ticket)['blocked_by']);
+    self::assertSame([], $this->read($open)['blocked_by']);
+  }
+
+  /**
+   * Returns the readable parent, children and the tickets it blocks.
+   */
+  public function testReturnsParentChildrenAndBlocks(): void {
+    $epic = $this->ticket('TR-P', ['title' => 'Epic']);
+    $child = $this->ticket('TR-P1', ['title' => 'Child', 'parent_id' => $epic->id()]);
+    $this->ticket('TR-P2', [
+      'project_id' => $this->foreignProject->id(),
+      'parent_id' => $epic->id(),
+      'blocked_by' => [$epic->id()],
+    ]);
+    $waiting = $this->ticket('TR-P3', ['title' => 'Waiting', 'blocked_by' => [$epic->id()]]);
+    $read = $this->read($epic);
+    self::assertNull($read['parent']);
+    self::assertSame([['identifier' => $child->getIdentifier(), 'title' => 'Child', 'state' => 'qualification']], $read['children']);
+    self::assertSame([['identifier' => $waiting->getIdentifier(), 'title' => 'Waiting', 'state' => 'qualification']], $read['blocks']);
+    $read = $this->read($child);
+    self::assertSame(['identifier' => $epic->getIdentifier(), 'title' => 'Epic', 'state' => 'qualification'], $read['parent']);
+    self::assertSame([], $read['children']);
+    self::assertSame([], $read['blocks']);
+  }
+
+  /**
+   * Returns the priority, 1 High to 3 Low, or null without one.
+   */
+  public function testReturnsPriority(): void {
+    $medium = $this->ticket('TR-medium', ['priority' => 2]);
+    $none = $this->ticket('TR-none');
+    self::assertSame(2, $this->read($medium)['priority']);
+    self::assertNull($this->read($none)['priority']);
+  }
+
+  /**
+   * Returns the time estimate in seconds, or null without one.
+   */
+  public function testReturnsTimeEstimate(): void {
+    $set = $this->ticket('TR-estimate', ['time_estimate' => 23400]);
+    $none = $this->ticket('TR-no-estimate');
+    self::assertSame(23400, $this->read($set)['time_estimate']);
+    self::assertNull($this->read($none)['time_estimate']);
+  }
+
+  /**
+   * The projection has the times and who imported the ticket when.
+   */
+  public function testShowsTimesAndImport(): void {
+    $imported = $this->ticket('TR-imported', [
+      'created' => 1000000000,
+      'changed' => 1000000500,
+      'imported_by' => $this->actor->id(),
+      'imported_at' => 1700000000,
+      'imported_author' => 'Jane Former',
+    ]);
+    $out = $this->read($imported);
+    self::assertSame(date('c', 1000000000), $out['created']);
+    self::assertSame(date('c', 1000000500), $out['changed']);
+    self::assertSame($this->actor->uuid(), $out['import']['by']['uuid']);
+    self::assertSame(date('c', 1700000000), $out['import']['at']);
+    self::assertSame('Jane Former', $out['import']['author']);
+    $plain = $this->read($this->ticket('TR-plain'));
+    self::assertNull($plain['import']);
+  }
+
+  /**
+   * The stored ticket as the acting account sees it.
+   *
+   * @return array<string, mixed>
+   *   The full projection.
+   */
+  private function read(BbTicketInterface $ticket): array {
+    return $this->payload()->project($this->reload($ticket), $this->actor);
   }
 
 }

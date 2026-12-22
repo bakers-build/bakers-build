@@ -138,22 +138,6 @@ final class TicketListToolTest extends BakersToolTestBase {
   }
 
   /**
-   * A parent in a project the caller cannot read stays hidden.
-   */
-  public function testParentTheCallerCannotReadIsEmpty(): void {
-    [$workspace] = $this->foreignWorkspace();
-    $group = $this->entity('bb_group', ['name' => 'foreign-group', 'workspace_id' => $workspace->id()]);
-    $foreign = $this->entity('bb_project', ['name' => 'foreign-project', 'group_id' => $group->id()]);
-    $hidden = $this->ticket('Hidden parent', ['project_id' => $foreign->id()]);
-    $this->container->get('current_user')->setAccount($this->actor);
-    $this->ticket('Child', ['parent_id' => $hidden->id()]);
-
-    $out = $this->outputs($this->runTool('bakers_ticket_list', ['project' => $this->project->uuid()]));
-    self::assertSame(['Child'], array_column($out['tickets'], 'title'));
-    self::assertNull($out['tickets'][0]['parent']);
-  }
-
-  /**
    * A list client filters open tickets, sorts by change and sees active runs.
    */
   public function testOpenTicketsNewestChangeFirstWithTheirActiveRun(): void {
