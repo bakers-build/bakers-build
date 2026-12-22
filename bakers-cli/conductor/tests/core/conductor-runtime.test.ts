@@ -1644,6 +1644,10 @@ describe('runtime slot — ticket teardown', () => {
       ['of an unknown ticket', { leftover: { identifier: 'zz-9' } }],
       ['of a ticket with an active run', { run: { state: 'running' } }],
       [
+        "still on another runner's teardown list",
+        { ticket: { cleanedUp: false, conductorId: 'another-conductor' } },
+      ],
+      [
         'made for another worktree',
         { leftover: { identifier: 'bb-1', worktreePath: '/elsewhere' } },
       ],
@@ -1698,6 +1702,24 @@ describe('runtime slot — ticket teardown', () => {
       expect(attempts).toBe(5);
       expect(s.remote.calls.appendRunNote).toHaveLength(1);
       expect(s.logs.filter((l) => l.level === 'warn')).toHaveLength(3);
+    });
+
+    it('warns once while the sweep itself keeps failing, and again after it worked', async () => {
+      const s = sweeping();
+      const warnings = () => s.logs.filter((l) => l.level === 'warn').length;
+      s.sweep.mockRejectedValueOnce(new Error('sbx ls failed'));
+      s.sweep.mockRejectedValueOnce(new Error('sbx ls failed'));
+      await s.conductor.reap();
+      later(60 * MINUTE);
+      await s.conductor.reap();
+      expect(s.sweep).toHaveBeenCalledTimes(2);
+      expect(warnings()).toBe(1);
+      later(60 * MINUTE);
+      await s.conductor.reap();
+      s.sweep.mockRejectedValueOnce(new Error('sbx ls failed'));
+      later(60 * MINUTE);
+      await s.conductor.reap();
+      expect(warnings()).toBe(2);
     });
   });
 });

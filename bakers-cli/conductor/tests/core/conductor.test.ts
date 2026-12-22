@@ -3772,12 +3772,10 @@ describe('Conductor', () => {
     await conductor.reap();
     await conductor.reap(); // a second pass, exactly as a second tick would
 
-    // AC-2: two consecutive passes produce at most ONE log line for the ticket.
-    expect(
-      calls.filter(
-        (c) => c.msg === 'worktree teardown unverified — retrying later',
-      ).length,
-    ).toBeLessThanOrEqual(1);
+    // Nothing is left to tear down, so it is no failure to retry or report.
+    expect(calls.filter((c) => c.msg === 'worktree teardown failed')).toEqual(
+      [],
+    );
     // The teardown is accounted for, so the ticket leaves the work list.
     expect(remote.calls.markCleanedUp).toEqual(['t-1']);
     expect(

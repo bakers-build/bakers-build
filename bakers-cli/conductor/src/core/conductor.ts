@@ -385,6 +385,8 @@ export class Conductor {
   private readonly leftovers = new Map<string, Teardown>();
   /** The next leftover sweep, epoch ms; 0: with the first reap. */
   private nextLeftoverSweep = 0;
+  /** Runtimes whose last leftover sweep failed, already warned about. */
+  private readonly failedSweeps = new Set<string>();
 
   /** The local MCP server for addon tools; only the serve process runs one. */
   private toolServer: ToolServer | undefined;
@@ -1926,19 +1928,22 @@ export class Conductor {
               run: () => this.removeLeftover(alias, runtime, left),
             });
         }
+        this.failedSweeps.delete(alias);
       } catch (err) {
-        this.logger.warn(
+        this.logger[this.failedSweeps.has(alias) ? 'debug' : 'warn'](
           { runtime: alias, err: String(err) },
           'runtime leftover sweep failed',
         );
+        this.failedSweeps.add(alias);
       }
     }
   }
 
   /**
-   * The ticket whose leftover may go: read as closed in this runner's project,
-   * without an active run, and not on this runner's own teardown list. Runners
-   * of one host share their sandboxes' prefix, so anything else is kept.
+   * The ticket whose leftover may go: read as closed and cleaned up in this
+   * runner's project, without an active run. Runners of one host share their
+   * sandboxes' prefix, so anything else is kept: a ticket not cleaned up yet
+   * belongs to the teardown of its own runner, this one or another.
    */
   private async closedTicketOf(
     left: RuntimeLeftover,
@@ -1948,11 +1953,10 @@ export class Conductor {
         this.config.project,
         left.identifier,
       );
-      if (!t?.closed || t.active) return undefined;
+      if (!t?.closed || !t.cleanedUp || t.active) return undefined;
       if (left.worktreePath && left.worktreePath !== t.worktreePath)
         return undefined;
-      const own = await this.remote.fetchUncleanedTickets(this.id);
-      return own.some((u) => u.ticketUuid === t.ticketUuid) ? undefined : t;
+      return t;
     } catch (err) {
       this.logger.debug(
         { ticket: left.identifier, err: String(err) },

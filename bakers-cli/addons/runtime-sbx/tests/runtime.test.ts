@@ -62,7 +62,7 @@ let calls: Array<{
 }>;
 let sandboxes: Set<string>;
 /** What `sbx ls --json` reports as a sandbox's mounts. */
-let mountsOf: Record<string, string[]>;
+let mountsOf: Record<string, string[] | null>;
 /** Those `sbx ls` reports as stopped. */
 let stoppedNames: Set<string>;
 /** The host's command lines, as `ps` prints them. */
@@ -133,7 +133,7 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
             [...sandboxes].map((name) => ({
               name,
               status: stoppedNames.has(name) ? 'stopped' : 'running',
-              mounts: mountsOf[name] ?? [],
+              mounts: name in mountsOf ? mountsOf[name] : [],
             })),
           )
         : [...sandboxes].join('\n'),
@@ -378,6 +378,16 @@ it('keeps a sandbox that holds its commits in a clone of its own and names the c
   mountsOf[name] = ['/projects/shop:/run/sandbox/source:ro'];
   await expect(runtime().removeTicket?.(closed())).rejects.toThrow(
     `sbx exec ${name} true && git -C '/projects/shop' fetch sandbox-${name} 'refs/heads/*:refs/heads/backup/${name}/*' && sbx rm -f ${name}`,
+  );
+  expect(sandboxes.has(name)).toBe(true);
+});
+
+it('keeps a sandbox whose listing does not show its mounts', async () => {
+  const name = `${sandboxPrefix(join(root, 'cache'))}bb-7`;
+  sandboxes = new Set([name]);
+  mountsOf[name] = null;
+  await expect(runtime().removeTicket?.(closed())).rejects.toThrow(
+    `sbx rm -f ${name}`,
   );
   expect(sandboxes.has(name)).toBe(true);
 });

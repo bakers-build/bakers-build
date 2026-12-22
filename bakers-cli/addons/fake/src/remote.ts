@@ -612,6 +612,7 @@ export class FakeBbRemote implements BbRemote {
       ticketUuid,
       identifier: t.identifier,
       closed: t.closed === true,
+      cleanedUp: t.cleanedUp === true,
       active: [...this.runs.values()].some(
         (r) => r.ticketUuid === ticketUuid && ACTIVE.includes(r.state),
       ),

@@ -1106,7 +1106,7 @@ export class DrupalBbRemote implements BbRemote {
       .collection('bb_ticket')
       .where('identifier', '=', identifier)
       .where('project_id.id', '=', await this.projectUuid(project))
-      .fields(['identifier', 'closed'])
+      .fields(['identifier', 'closed', 'cleaned_up'])
       .first();
     if (!t) return null;
     const active = await this.api
@@ -1114,13 +1114,13 @@ export class DrupalBbRemote implements BbRemote {
       .where('ticket_id.id', '=', t.id)
       .whereIn('state', ACTIVE)
       .fields(['drupal_internal__id'])
-      .page(100)
-      .count();
+      .first();
     return {
       ticketUuid: t.id,
       identifier: t.attr<string>('identifier') ?? '',
       closed: t.attr<unknown>('closed') === true,
-      active: active > 0,
+      cleanedUp: t.attr<unknown>('cleaned_up') === true,
+      active: active !== null,
       ...(await this.latestRun(t.id)),
     };
   }

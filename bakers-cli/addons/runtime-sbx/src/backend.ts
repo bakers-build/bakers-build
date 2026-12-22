@@ -967,6 +967,10 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
           throw new Error(
             `runtime-sbx: sandbox ${name} keeps its commits in a clone of its own, made by an older version, so it stays. Save them as local branches and remove it: \`sbx exec ${name} true && git -C ${shellQuote(source)} fetch sandbox-${name} ${shellQuote(`refs/heads/*:refs/heads/backup/${name}/*`)} && sbx rm -f ${name}\``,
           );
+        if (sandbox && !sandbox.mounts)
+          throw new Error(
+            `runtime-sbx: \`sbx ls --json\` does not show the mounts of sandbox ${name}, so it may hold commits of its own and stays. Save them if there are any, then run \`sbx rm -f ${name}\``,
+          );
         if (sandbox)
           await sbx(['rm', '-f', name]).catch((err: unknown) => {
             throw new Error(

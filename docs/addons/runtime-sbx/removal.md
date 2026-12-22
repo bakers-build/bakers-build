@@ -8,9 +8,12 @@ How the runner removes sandboxes of the [sbx runtime](/addons/runtime-sbx), and 
   commits, then removes the worktree and the sandbox. A worktree that cannot be removed does not
   keep the sandbox.
 - **Sweep:** at start and every hour, the runner removes leftover sandboxes of closed tickets of its
-  project, and warm-up sandboxes no warm-up uses. It keeps a sandbox whose ticket is open,
-  has an active run or cannot be read, one made for another worktree, and one with a running
-  `sbx exec`.
+  project whose teardown is finished, and warm-up sandboxes no warm-up uses. It keeps a sandbox
+  whose ticket is open, has an active run or cannot be read, one made for another worktree, and one
+  with a running `sbx exec`.
+- **Another runner's ticket:** a closed ticket is torn down by the runner it is assigned to; until
+  that is done, no other runner removes its sandbox. If that runner is gone for good, or the ticket
+  has none, remove the sandbox by hand.
 - **By hand:** `sbx rm -f <name>`. The next run creates a new one.
 
 ## Unpushed commits

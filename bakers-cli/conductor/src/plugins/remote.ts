@@ -291,6 +291,8 @@ export interface LeftoverTicket {
   ticketUuid: string;
   identifier: string;
   closed: boolean;
+  /** Whether its teardown is finished; until then it is the assigned runner's. */
+  cleanedUp: boolean;
   /** Whether a run of the ticket is claimed or running. */
   active: boolean;
   /** Latest run with a worktree path, or '' (as in {@link UncleanTicket}). */

@@ -377,14 +377,18 @@ describe('DrupalBbRemote', () => {
   });
 
   it.each([
-    [2, true],
-    [0, false],
-  ])('findLeftoverTicket reads closed, %i active runs and the latest path within the project', async (count, active) => {
+    [fakeResource('r-2'), true, true],
+    [null, false, null],
+  ])('findLeftoverTicket reads closed, cleaned up, active runs and the latest path within the project (%#)', async (activeRun, active, cleaned) => {
     const ticketCol = fakeCollection({
-      first: fakeResource('tic-7', { identifier: 'BB-7', closed: true }),
+      first: fakeResource('tic-7', {
+        identifier: 'BB-7',
+        closed: true,
+        cleaned_up: cleaned,
+      }),
     });
     const runCol = fakeCollection({
-      count,
+      first: activeRun,
       list: [fakeResource('r-1', { worktree_path: '/wt/bb-7' })],
     });
     const projectCol = fakeCollection({ list: [fakeResource('proj-1')] });
@@ -401,6 +405,7 @@ describe('DrupalBbRemote', () => {
       ticketUuid: 'tic-7',
       identifier: 'BB-7',
       closed: true,
+      cleanedUp: cleaned === true,
       active,
       runUuid: 'r-1',
       worktreePath: '/wt/bb-7',
