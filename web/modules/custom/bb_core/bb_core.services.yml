@@ -220,7 +220,7 @@ services:
     alias: bb_core.ticket_claim
   bb_core.write_scope:
     class: Drupal\bb_core\Access\BbWriteScope
-    arguments: ['@entity_type.manager']
+    arguments: ['@entity_type.manager', '@bb_core.active_runs']
   Drupal\bb_core\Access\BbWriteScope:
     alias: bb_core.write_scope
   # og_membership is itself scope-narrowed and the scope is resolved from it;
@@ -614,7 +614,7 @@ services:
 
   bb_core.ticket_health:
     class: Drupal\bb_core\Ticket\TicketHealth
-    arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_run_deriver', '@bb_core.conductor_owner_access']
+    arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_run_deriver', '@bb_core.conductor_owner_access', '@bb_core.active_runs']
   Drupal\bb_core\Ticket\TicketHealth:
     alias: bb_core.ticket_health
   Drupal\bb_core\Profile\Profiles:
