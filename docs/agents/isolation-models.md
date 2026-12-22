@@ -5,7 +5,7 @@ description: Detail page comparing native agent sandboxes, outer runtimes and op
 
 # Isolation models
 
-This page compares isolation boundaries in detail. How they combine with agent permissions and tools is explained in [Agent permissions and isolation](/agents/permissions-and-isolation).
+This page compares isolation boundaries in detail. For a short comparison of host, Docker and VM start with [Agent permissions and isolation](/agents/permissions-and-isolation#three-ways-to-run-a-ticket), which also explains how they combine with permissions and tools.
 
 ## Status words
 
