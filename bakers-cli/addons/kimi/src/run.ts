@@ -1,18 +1,9 @@
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  realpathSync,
-  statSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type {
-  AgentRunContext,
-  AgentRunPreparation,
-  RunBind,
+import {
+  type AgentRunContext,
+  type AgentRunPreparation,
+  stageHome,
 } from '@bakers-build/conductor/contract';
 
 /**
@@ -30,44 +21,33 @@ export const KIMI_SECRET_ENV = [
 export function prepareKimiRun(
   context: AgentRunContext,
   kimiHome: string,
-  hostEnv: Readonly<Record<string, string | undefined>> = context.secrets ?? {},
 ): AgentRunPreparation {
   const source = context.env.KIMI_CODE_HOME ?? kimiHome;
-  const home = join(context.homePath, '.kimi-code');
-  mkdirSync(home, { recursive: true });
-  for (const name of ['config.toml', 'tui.toml', 'mcp.json', 'AGENTS.md'])
-    if (existsSync(join(source, name)))
-      copyFileSync(join(source, name), join(home, name));
-  const readPaths: string[] = [];
-  if (existsSync(join(source, 'skills'))) {
-    symlinkSync(join(source, 'skills'), join(home, 'skills'));
-    readPaths.push(join(source, 'skills'));
-  }
-  const env: Record<string, string> = { KIMI_CODE_HOME: home };
-  for (const key of KIMI_SECRET_ENV)
-    if (!context.env[key] && hostEnv[key]) env[key] = hostEnv[key] as string;
-  const bindPaths: RunBind[] = [];
-  const credentials = join(source, 'credentials');
   // Kimi Code builds an env provider only from a key and a model name together.
-  const given = { ...env, ...context.env };
+  const given = { ...context.secrets, ...context.env };
   const keyed = given.KIMI_MODEL_API_KEY && given.KIMI_MODEL_NAME;
+  const credentials = join(source, 'credentials');
+  let logins: string[] = [];
   if (!keyed && existsSync(credentials)) {
-    // Each login file is shared, never copied: a refresh in one copy rotates
-    // the token and logs every other copy out.
-    // shortcut: MCP OAuth logins in credentials/mcp/ stay out; bind them when a run needs one.
+    const home = join(context.homePath, '.kimi-code');
+    mkdirSync(home, { recursive: true });
+    // Before stageHome, which would create the folder without the 0700 mode.
     mkdirSync(join(home, 'credentials'), { mode: 0o700 });
-    for (const name of readdirSync(credentials)) {
-      const path = join(credentials, name);
-      if (!name.endsWith('.json') || !statSync(path).isFile()) continue;
-      const login = join(home, 'credentials', name);
-      writeFileSync(login, '', { mode: 0o600 });
-      bindPaths.push({ source: realpathSync(path), target: login });
-    }
+    // shortcut: MCP OAuth logins in credentials/mcp/ stay out; bind them when a run needs one.
+    logins = readdirSync(credentials)
+      .filter(
+        (name) =>
+          name.endsWith('.json') && statSync(join(credentials, name)).isFile(),
+      )
+      .map((name) => join('credentials', name));
   }
-  return {
-    env,
-    readPaths,
-    writePaths: [],
-    ...(bindPaths.length ? { bindPaths } : {}),
-  };
+  return stageHome(context, {
+    source,
+    home: '.kimi-code',
+    homeEnv: 'KIMI_CODE_HOME',
+    copy: ['config.toml', 'tui.toml', 'mcp.json', 'AGENTS.md'],
+    share: ['skills'],
+    secrets: KIMI_SECRET_ENV,
+    sharedLogins: logins,
+  });
 }

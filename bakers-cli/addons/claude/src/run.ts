@@ -1,16 +1,9 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type {
-  AgentRunContext,
-  AgentRunPreparation,
-  RunBind,
+import {
+  type AgentRunContext,
+  type AgentRunPreparation,
+  stageHome,
 } from '@bakers-build/conductor/contract';
 import { DispatchBlocked } from '@bakers-build/core';
 
@@ -28,7 +21,6 @@ export function encodeClaudeProjectDir(cwd: string): string {
 export function prepareClaudeRun(
   context: AgentRunContext,
   configDir: string,
-  hostEnv: Readonly<Record<string, string | undefined>> = context.secrets ?? {},
 ): AgentRunPreparation {
   const source = context.env.CLAUDE_CONFIG_DIR ?? configDir;
   const config = join(context.homePath, '.claude');
@@ -47,31 +39,26 @@ export function prepareClaudeRun(
     : {};
   delete state.primaryApiKey;
   const keys = CLAUDE_SECRET_ENV;
-  const env: Record<string, string> = { CLAUDE_CONFIG_DIR: config };
-  const supplied = keys.some((key) => context.env[key]);
-  const bindPaths: RunBind[] = [];
-  if (!supplied) {
-    const key = keys.find((name) => hostEnv[name]);
-    const loginFile = join(source, '.credentials.json');
-    if (key) env[key] = hostEnv[key] as string;
-    // Env files are read at start, so only a login file heals this without a restart.
-    else if (!existsSync(loginFile))
-      throw new DispatchBlocked(
-        `claude: no login for the run: no credential file at ${loginFile}, and neither ${keys.join(' nor ')} is set in the shell or a bakers env file`,
-        () => existsSync(loginFile),
-      );
-    else {
-      // The run shares the host's login file, never a copy: a refresh in one
-      // copy rotates the token and logs every other copy out.
-      const login = join(config, '.credentials.json');
-      writeFileSync(login, '', { mode: 0o600 });
-      bindPaths.push({
-        source: realpathSync(join(source, '.credentials.json')),
-        target: login,
-      });
-    }
-  }
-  const apiKey = context.env.ANTHROPIC_API_KEY ?? env.ANTHROPIC_API_KEY;
+  const supplied = keys.some((name) => context.env[name]);
+  const key = keys.find((name) => context.secrets?.[name]);
+  const loginFile = join(source, '.credentials.json');
+  // Env files are read at start, so only a login file heals this without a restart.
+  if (!supplied && !key && !existsSync(loginFile))
+    throw new DispatchBlocked(
+      `claude: no login for the run: no credential file at ${loginFile}, and neither ${keys.join(' nor ')} is set in the shell or a bakers env file`,
+      () => existsSync(loginFile),
+    );
+  const out = stageHome(context, {
+    source,
+    home: '.claude',
+    homeEnv: 'CLAUDE_CONFIG_DIR',
+    share: ['plugins'],
+    persist: [join('projects', encodeClaudeProjectDir(context.workspacePath))],
+    secrets: supplied || !key ? [] : [key],
+    // A key replaces the login.
+    sharedLogins: supplied || key ? [] : ['.credentials.json'],
+  });
+  const apiKey = context.env.ANTHROPIC_API_KEY ?? out.env.ANTHROPIC_API_KEY;
   writeFileSync(
     join(config, '.claude.json'),
     JSON.stringify({
@@ -88,21 +75,5 @@ export function prepareClaudeRun(
     }),
     { mode: 0o600 },
   );
-  const readPaths: string[] = [];
-  const plugins = join(source, 'plugins');
-  if (existsSync(plugins)) {
-    symlinkSync(plugins, join(config, 'plugins'));
-    readPaths.push(plugins);
-  }
-  const key = encodeClaudeProjectDir(context.workspacePath);
-  const transcripts = join(source, 'projects', key);
-  mkdirSync(transcripts, { recursive: true });
-  mkdirSync(join(config, 'projects'), { recursive: true });
-  symlinkSync(transcripts, join(config, 'projects', key));
-  return {
-    env,
-    readPaths,
-    writePaths: [transcripts],
-    ...(bindPaths.length ? { bindPaths } : {}),
-  };
+  return out;
 }
