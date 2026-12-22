@@ -569,6 +569,8 @@ function microsandboxBackend(
         const started = readRecord<{ digest: string }>(file(name, 'started'));
         // msb takes a secret's value only at a start.
         if (started?.digest !== digestOf(name) && (await isRunning(name))) {
+          // Apart from the lock check, which would call a failed start a running command.
+          await up(name);
           await exec(name, `flock -xn ${COMMAND_LOCK} true`).catch((err) => {
             throw new Error(
               `a command still runs in sandbox ${name}, which needs a restart for the new model credential`,

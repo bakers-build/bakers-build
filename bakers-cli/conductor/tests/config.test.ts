@@ -2352,9 +2352,14 @@ describe('slot catalogs for runtime, executor and workspace', () => {
   describe('host protection and locked paths per runtime', () => {
     const vmRuntime = `export const runtimes = acc => [...acc, { kind: 'runtime', id: 'vm', isolates: true, environment: 'run', requiredModules: [] }];`;
     // The machine catalogs `vm` (commands in its environment); a `mixed` project adds the host runtime `preset`.
-    const project = (body: string, mixed = false, machineRuntime = '') => {
+    const project = (
+      body: string,
+      mixed = false,
+      machineRuntime = '',
+      vm = '',
+    ) => {
       const dir = writeMachine(
-        `runtime: { ${machineRuntime} catalog: [{ alias: 'vm', use: './vm.js' }] },`,
+        `runtime: { ${machineRuntime} catalog: [{ alias: 'vm', use: './vm.js'${vm} }] },`,
       );
       writeFileSync(join(dir, 'vm.js'), vmRuntime);
       return mixed ? load(body) : load(body, false);
@@ -2414,6 +2419,14 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       expect(cfg.watch_paths?.files).toContainEqual(
         expect.stringMatching(/\/\.ddev\/config\.yaml$/),
       );
+    });
+
+    it('watches the DDEV config and the kit folder when only the machine names kits', async () => {
+      const cfg = await project('', true, '', `, with: { kits: ['ddev'] }`);
+      expect(cfg.kits).toBeUndefined();
+      const kits = join(dirname(cfg.config_path), 'kits');
+      expect(cfg.watch_paths?.dirs).toContain(kits);
+      expect(cfg.watch_paths?.files.join()).toMatch(/\.ddev\/config\.yaml/);
     });
 
     it('watches no DDEV config or kit folder without kits', async () => {

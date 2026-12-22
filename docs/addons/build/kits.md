@@ -103,6 +103,9 @@ COPY --from=fetch /out/ /usr/local/bin/
 
 ## Changes
 
+The runner [restarts itself](/cli/runner#restart-on-change) when a file in the project's `kits` folder or
+`.ddev/config.yaml` changes, as soon as the project or the machine names a kit.
+
 A changed kit file or argument means a new image and a new warm template. A VM made before the
 change is held, with the command that removes it. Removing it loses its uncommitted files and DDEV
 data. A kit's `README.md` does not count.

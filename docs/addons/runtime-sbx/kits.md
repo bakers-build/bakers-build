@@ -23,7 +23,8 @@ explains; this one covers what is special to sbx.
 - **Links:** sbx names a local kit after its path and cuts the path at `@`. So the runner hands it a
   link, `~/.cache/bakers/runtime-sbx/kits/<folder hash>/<kit>` (below `$XDG_CACHE_HOME` when set).
 - **Startup commands:** sbx runs them and only warns when one fails. The runner reads
-  `/var/log/sbx-kit-startup.log`, stops the sandbox and holds the run.
+  `/var/log/sbx-kit-startup.log`, stops the sandbox and holds the run. A failure in a kit whose
+  descriptor it cannot read (OCI, Git, sbx's own claude kit) stays sbx's warning.
 - **Build:** sbx builds a local kit at `sbx create`, in its shared `sbx-kit-builder` sandbox.
 - **Check a kit** before using it: `sbx kit validate <absolute path of the kit directory>`.
 

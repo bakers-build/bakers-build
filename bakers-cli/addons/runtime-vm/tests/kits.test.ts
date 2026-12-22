@@ -14,6 +14,7 @@ import { basename, join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import {
   BUNDLED_KITS,
+  KitError,
   type KitInput,
   kitArgFlags,
   kitIds,
@@ -283,6 +284,25 @@ it('names a named kit whose descriptor is missing or broken', () => {
   expect(() => resolve({ kits: ['a'] })).toThrow(/kit a: .*schemaVersion/);
 });
 
+it.each([
+  ['provides', '"a@1"'],
+  ['provides', '[1]'],
+  ['requires', 'docker'],
+])('names a named kit whose %s is %s instead of a list of texts', (key, value) => {
+  const file = join(kit('bundled', 'a'), 'a.yaml');
+  writeFileSync(file, `schemaVersion: "3"\nkind: mixin\n${key}: ${value}\n`);
+  const failed = () => resolve({ kits: ['a'] });
+  expect(failed).toThrow(KitError);
+  expect(failed).toThrow(`kit a: ${key} is no list of texts`);
+});
+
+it('names a named kit whose argument has an enum that is no list', () => {
+  kit('bundled', 'a', 'args:\n  v: { default: "x", enum: x, buildArg: V }\n');
+  const failed = () => resolve({ kits: ['a'] });
+  expect(failed).toThrow(KitError);
+  expect(failed).toThrow('kit a: enum of argument v is no list');
+});
+
 it('identifies a local kit by its name and recipe, so new content under the same path is noticed', () => {
   const dir = kit('k', 'ddev');
   const ids = () =>
@@ -295,6 +315,10 @@ it('identifies a local kit by its name and recipe, so new content under the same
   expect(ids()).toEqual(before);
   writeFileSync(join(dir, 'ddev.dockerfile'), 'v2');
   expect(ids()[0]).not.toBe(before[0]);
+  // The build copies the mode too.
+  const plain = ids();
+  chmodSync(join(dir, 'ddev.dockerfile'), 0o755);
+  expect(ids()[0]).not.toBe(plain[0]);
 });
 
 it('keeps the id when only the install path moves, as with a Node upgrade', () => {

@@ -394,11 +394,7 @@ it('layers the kits onto its image, once per combination and without a registry'
   const dir = projectKit();
   const rt = runtime({}, withKits({ tool: { version: '2' } }));
   await start(rt, 'run-1');
-  const [base, kit, final] = docker('build').map((c) => c) as [
-    Call,
-    Call,
-    Call,
-  ];
+  const [base, kit, final] = docker('build') as [Call, Call, Call];
   expect(docker('build')).toHaveLength(3);
   const tagOf = (c: Call) => values(c.args, '-t')[0] as string;
   expect(values(kit.args, '--build-arg')).toEqual(['TOOL_VERSION=2']);
@@ -674,6 +670,20 @@ it('never stops a VM for a new credential while a command runs in it', async () 
   expect(isDispatchBlocked(held)).toBe(true);
   expect(held.message).toContain('a command still runs');
   expect(msb('stop')).toHaveLength(0);
+});
+
+it('names the kit when a startup command fails before a restart for a new credential', async () => {
+  projectKit();
+  const kits = withKits({ tool: {} });
+  await start(runtime({}, kits), 'run-1');
+  failOn = (args) => args.includes('boot-tool');
+  // A new runner: it has not seen the VM boot.
+  const held = await start(runtime({}, kits), 'run-2', 'BB-63', {
+    secrets: { CLAUDE_CODE_OAUTH_TOKEN: 'new-oauth' },
+  }).catch((e) => e);
+  expect(isDispatchBlocked(held)).toBe(true);
+  expect(held.message).toMatch(/kit tool: its startup command failed/);
+  expect(held.message).not.toContain('a command still runs');
 });
 
 it('starts a stopped VM once for two commands at the same time', async () => {

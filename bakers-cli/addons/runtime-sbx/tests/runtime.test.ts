@@ -1157,6 +1157,19 @@ it('refuses a sandbox whose kit arguments changed, and reuses one recorded witho
   expect(sbx('create')).toHaveLength(1);
 });
 
+it('reuses a sandbox when the default of a kit argument is written out', async () => {
+  // Beside a kit whose arguments only sbx knows.
+  const o = { kits: ['docker.io/sbx/node'], kitArgs: { mode: 'ci' } };
+  await start(runtime(o, withProjectKit()), 'run-1');
+  await start(runtime(o, withProjectKit('1')), 'run-2');
+  expect(sbx('create')).toHaveLength(1);
+  const err = await start(
+    runtime({ ...o, kitArgs: { mode: 'dev' } }, withProjectKit()),
+    'run-3',
+  ).catch((e: unknown) => e);
+  expect((err as Error).message).toMatch(/"mode=ci".*"mode=dev"/);
+});
+
 it('keeps the runtime alive with a broken kit config: runs are held, closed tickets still go', async () => {
   await start(runtime(), 'run-1');
   const name = [...sandboxes][0] as string;
@@ -1213,7 +1226,20 @@ it('stops a run and a command when a startup command of a kit failed, naming the
   expect(sbx('create')).toHaveLength(1);
 });
 
-it('reads the last failure of the last boot from the startup log', () => {
+it("starts despite a failure in sbx's own claude kit, but not one of a configured kit before it", async () => {
+  const claude =
+    'fail /etc/durable-startup.d/001-startup-claude/000-cmd.sh exit=1: offline\n';
+  startupFailure = claude;
+  const rt = runtime({}, withProjectKit());
+  await start(rt, 'run-1');
+  expect(sbx('stop')).toHaveLength(0);
+  startupFailure = `fail /etc/durable-startup.d/000-startup-tool/000-cmd.sh exit=1: no such site\n${claude}`;
+  await expect(start(rt, 'run-2')).rejects.toThrow(
+    /kit tool: its startup command failed.*no such site/s,
+  );
+});
+
+it('reads every failure of the last boot from the startup log', () => {
   const log = join(root, 'startup.log');
   const read = (text: string) => {
     writeFileSync(log, text);
@@ -1228,6 +1254,10 @@ it('reads the last failure of the last boot from the startup log', () => {
   const failed =
     'fail /etc/durable-startup.d/002-startup-tool/000-cmd.sh exit=1';
   expect(read(boot(failed))).toBe(`${failed}: nope\n`);
+  const other = failed.replace('tool', 'claude');
+  expect(read(`${boot(failed)}why\n${other}\n`)).toBe(
+    `${failed}: nope\n${other}: why\n`,
+  );
   // An earlier boot's failure is over.
   expect(read(boot(failed) + boot('ok /etc/x/000-cmd.sh')).trim()).toBe('');
   rmSync(log);

@@ -112,6 +112,8 @@ const patternOf = (pattern: string) => {
     return undefined;
   }
 };
+const isTexts = (value: unknown) =>
+  Array.isArray(value) && value.every((entry) => typeof entry === 'string');
 const isDir = (path: string) =>
   statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
 const kitsIn = (dir: string) => (isDir(dir) ? readdirSync(dir).sort() : []);
@@ -122,6 +124,9 @@ export function parseKit(dir: string): KitDescriptor {
   const raw = parse(readFileSync(join(dir, `${name}.yaml`), 'utf8')) ?? {};
   if (String(raw.schemaVersion) !== '3' || raw.kind !== 'mixin')
     throw new KitError(`${name}.yaml is no mixin of schemaVersion "3"`);
+  for (const key of ['provides', 'requires'])
+    if (!isTexts(raw[key] ?? []))
+      throw new KitError(`${key} is no list of texts`);
   const startup: KitDescriptor['startup'] = [];
   const unsupported = ['build', 'dockerfile', 'conflicts', 'integrates'].filter(
     (key) => raw[key] !== undefined,
@@ -137,9 +142,12 @@ export function parseKit(dir: string): KitDescriptor {
     )
   )
     unsupported.push(`ENV in ${name}.dockerfile`);
-  for (const [arg, { buildArg, pattern }] of Object.entries<KitArg>(
-    raw.args ?? {},
-  )) {
+  for (const [
+    arg,
+    { buildArg, pattern, enum: values },
+  ] of Object.entries<KitArg>(raw.args ?? {})) {
+    if (values !== undefined && !Array.isArray(values))
+      throw new KitError(`enum of argument ${arg} is no list`);
     if (!buildArg) unsupported.push(`argument ${arg} without buildArg`);
     // sbx reads RE2, which has forms JavaScript lacks.
     if (pattern !== undefined && !patternOf(pattern))
@@ -355,7 +363,7 @@ const filesOf = (dir: string, prefix = ''): string[] =>
     });
 
 /**
- * What a sandbox records of its kits: a local directory as `<name>#<hash of its files but README>`,
+ * What a sandbox records of its kits: a local directory as `<name>#<hash of its files and their executable bit, without README>`,
  * so an updated CLI (same installed path, new kit) is noticed and a moved install path (a Node
  * upgrade) is not; other references as given.
  */
@@ -367,7 +375,8 @@ export const kitIds = (kits: Kit[]) =>
       for (const file of filesOf(dir))
         hash
           .update(file)
-          .update('\0')
+          // Only for an executable file, so the ids of other kits stay as recorded.
+          .update(statSync(join(dir, file)).mode & 0o100 ? '\0x\0' : '\0')
           .update(readFileSync(join(dir, file)));
     } catch (err) {
       throw new KitError(`kit ${name}: ${(err as Error).message}`);

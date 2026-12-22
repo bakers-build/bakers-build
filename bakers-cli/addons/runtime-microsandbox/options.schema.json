@@ -81,10 +81,7 @@
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "value",
-          "hosts"
-        ],
+        "required": ["value", "hosts"],
         "description": "One secret, keyed by the variable name the VM sees.",
         "properties": {
           "value": {

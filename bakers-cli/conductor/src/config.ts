@@ -1359,6 +1359,13 @@ async function loadEngineConfig(
     slotKeyOptions,
   );
   const kits = projectRuntime?.kits;
+  const usesKits =
+    kits ||
+    machineCtx.runtime?.catalog?.some(
+      (entry) =>
+        typeof entry !== 'string' &&
+        (entry.with as { kits?: string[] } | undefined)?.kits,
+    );
   const defaultRuntime = runtimes.entries[runtimes.default] as RuntimePlugin;
   const hookListeners = validateHookListeners([
     ...discovered.hooks,
@@ -1475,7 +1482,7 @@ async function loadEngineConfig(
         machineContextPath(),
         secretsFilePath(),
         // Its version constraint picks the DDEV kit's version.
-        ...(kits
+        ...(usesKits
           ? [
               join(await deriveCheckoutRoot(configPath), '.ddev/config.yaml'),
               join(dirname(configPath), 'kits'),
@@ -1489,7 +1496,7 @@ async function loadEngineConfig(
             .filter((a) => isAbsolute(a.key))
             .map((a) => dirname(a.key)),
         ),
-        ...(kits ? [join(dirname(configPath), 'kits')] : []),
+        ...(usesKits ? [join(dirname(configPath), 'kits')] : []),
       ],
     },
   };
