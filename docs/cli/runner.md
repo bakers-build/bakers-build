@@ -47,10 +47,12 @@ BAKERS_LOG_LEVEL=debug bakers runner once
 
 ### start
 
+`start` first installs the [addon packages](/addons/configure-addons#install-addon-packages) listed beside the machine and project config, when their lock file changed. Several runners starting at once share one installation of `~/.bakers`.
+
 By default `start` launches the loop as a detached background process with its own session, so closing the shell does not end it; it logs to `.bakers/log.txt` in the checkout. `start` then waits for a fresh heartbeat. It ends with exactly one of three outcomes: **started** (naming the pid and host), **already running** (the live pid and the age of its heartbeat) or **failed** (the reason and the log file, with a non-zero exit status). The detached process does not survive a logout that ends all user processes or a reboot; for that, turn on [autostart](#autostart) and install the [daemon](/addons/daemon).
 
 - `--foreground` runs the loop in this process instead. It refuses to start while a verified live runner already serves the checkout. Every foreground start, and every CI or non-TTY start, prints an update notice only and never prompts. It restarts in place on a change ([Restart on change](#restart-on-change)).
-- `--dry-run` loads what a start would load (the config with its project, the executor, the worktree and the agents) and exits before registering: 0 when everything loads, 1 with the error on stderr. The self-restart uses it to check a changed config.
+- `--dry-run` loads what a start would load (the config with its project, the executor, the worktree and the agents) and exits before registering, without installing addon packages: 0 when everything loads, 1 with the error on stderr. The self-restart uses it to check a changed config.
 - `--no-update-check` skips the lookup, cache, prompt and notice; the version banner still prints.
 - When the control plane does not know this runner's id yet but this machine, project and variant already have a runner under another id, `start` asks once in a terminal whether to take it over, or which one when there are several; it keeps its tickets and runs. Without a terminal it stops and names `--adopt <uuid>` (take it over) and `--new` (register another runner); the two cannot be combined.
 - `--force` turns "already running" into a restart: a verified `SIGTERM`, a grace period, then `SIGKILL`, then the normal start. It fails rather than start a second runner when the running one cannot be verified or stopped.
@@ -61,8 +63,9 @@ A start on a machine where an enabled agent cannot start its sandbox prints `war
 
 #### Restart on change
 
-A running runner restarts itself when a file it loaded changes: `project.config.js` (or its variant), `~/.bakers/machine.config.js`, `~/.bakers/.bakers.env`, and the build directory of each configured addon (`pnpm build` counts). After 2 quiet seconds it checks the config with `bakers runner start --dry-run`. A `.bakers.env` change alone skips the check, or waits for a pending [upgrade](#restart-after-an-upgrade). A file changed during start-up or restart counts, unless copied with an older time stamp; an addon build does not.
+A running runner restarts itself when a file it loaded changes: `project.config.js` (or its variant), `~/.bakers/machine.config.js`, `~/.bakers/.bakers.env`, the `package-lock.json` beside either config, and the build directory of each configured addon (`pnpm build` counts). After 2 quiet seconds it installs changed [addon packages](/addons/configure-addons#install-addon-packages), then checks the config with `bakers runner start --dry-run`. A `.bakers.env` change alone skips the check, or waits for a pending [upgrade](#restart-after-an-upgrade). A file changed during start-up or restart counts, unless copied with an older time stamp; an addon build does not.
 
+- the installation fails: the log shows `addon installation failed; keeping the running runner` with the reason, and the next change tries again.
 - the check passes: the log shows `config check passed; restarting runner`. It restarts at once, also with active runs: it drains its queue, stops its tools as on `SIGTERM`, writes no `offline`, and replaces itself in place: same pid and log.
 - the check fails: the log shows `config check failed; keeping the running runner` with the error, and the next change checks again.
 
@@ -84,7 +87,7 @@ A failed step is logged as `config upgrade failed` or `config check failed` with
 
 ### once and clean
 
-`once` registers the runner, runs a single claim-and-run cycle and exits: the tool for diagnosing an idle runner. `clean` recovers worktrees that a live cycle missed, for example when the runner was down at `done`, restarted, or the ticket was reassigned.
+`once` installs changed addon packages like `start`, registers the runner, runs a single claim-and-run cycle and exits: the tool for diagnosing an idle runner. `clean` recovers worktrees that a live cycle missed, for example when the runner was down at `done`, restarted, or the ticket was reassigned.
 
 ### stop
 

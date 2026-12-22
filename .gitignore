@@ -76,6 +76,8 @@ node_modules/
 /.bakers/log.txt
 # conductor stop marker: stopped on purpose, the daemon leaves it down
 /.bakers/stopped*
+# addon packages the runner installs, its temporary folder and lock
+/.bakers/node_modules*
 # per-worktree bootstrap sentinel (BB-142 worktree-post.sh) — never commit
 /.bakers/.worktree-post-done
 # BB-376: the bakers ui auto-refresh signal — a bump file, never content
