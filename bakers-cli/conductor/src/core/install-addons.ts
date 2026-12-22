@@ -48,10 +48,27 @@ function readPackageList(dir: string) {
   return { manifest, lockFile, hash };
 }
 
-/** Local packages are linked relative to the folder npm runs in, which is not `dir`. */
-function refuseLocalPackages(lockFile: string): void {
-  const packages: Record<string, { link?: boolean; resolved?: string }> =
-    JSON.parse(lockFile).packages ?? {};
+/** Refuse a lock file `npm ci` would accept but not install as pinned. */
+function checkLockFile(manifest: string, lockFile: string): void {
+  const packages: Record<
+    string,
+    {
+      dependencies?: Record<string, string>;
+      link?: boolean;
+      resolved?: string;
+    }
+  > = JSON.parse(lockFile).packages ?? {};
+  // `npm ci` compares versions only: a new Git tag with the same version would install unpinned.
+  const locked = packages['']?.dependencies ?? {};
+  const listed: Record<string, string> = JSON.parse(manifest).dependencies;
+  const changed = Object.keys({ ...locked, ...listed }).filter(
+    (name) => locked[name] !== listed[name],
+  );
+  if (changed.length)
+    throw new Error(
+      `package-lock.json does not match package.json (${changed.join(', ')}); ${CREATE_LOCK_FILE}`,
+    );
+  // Local packages are linked relative to the folder npm runs in, which is not `dir`.
   for (const [path, { link, resolved }] of Object.entries(packages))
     if (link || resolved?.startsWith('file:'))
       throw new Error(
@@ -110,7 +127,7 @@ export async function installAddons(
       const list = readPackageList(dir);
       if (!list) return 'none';
       if (isInstalled(list.hash)) return 'unchanged';
-      refuseLocalPackages(list.lockFile);
+      checkLockFile(list.manifest, list.lockFile);
       for (const name of readdirSync(dir))
         if (name.startsWith(STAGING))
           rmSync(join(dir, name), { recursive: true, force: true });

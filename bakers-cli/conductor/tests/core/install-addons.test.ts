@@ -95,6 +95,25 @@ describe('installAddons with the real npm', () => {
     expect(existsSync(join(root, 'postinstall-ran'))).toBe(false);
     expect(existsSync(join(root, 'prepare-ran'))).toBe(false);
     expect(await installAddons(dir)).toBe('unchanged');
+
+    // `npm ci` itself accepts this: both tags carry the same package version.
+    writeFileSync(join(addon, 'index.js'), 'module.exports = 2;');
+    git(addon, 'commit', '-qam', 'unreviewed');
+    git(addon, 'tag', 'v1.5.0');
+    writeFileSync(
+      join(dir, 'package.json'),
+      readFileSync(join(dir, 'package.json'), 'utf8').replace(
+        '#v1.4.0',
+        '#v1.5.0',
+      ),
+    );
+    await expect(installAddons(dir)).rejects.toThrow(LOCK_COMMAND);
+    expect(
+      readFileSync(
+        join(dir, 'node_modules/@agency/bakers-addon/index.js'),
+        'utf8',
+      ),
+    ).toBe('module.exports = 1;');
   }, 60_000);
 });
 
@@ -134,7 +153,10 @@ cp package-lock.json node_modules/addon/installed-from.json
       writeFileSync(
         join(folder, 'package-lock.json'),
         JSON.stringify({
-          packages: { 'node_modules/addon': { version: lockVersion } },
+          packages: {
+            '': { dependencies: { addon: version } },
+            'node_modules/addon': { version: lockVersion },
+          },
         }),
       );
   };
@@ -226,6 +248,7 @@ cp package-lock.json node_modules/addon/installed-from.json
       join(dir, 'package-lock.json'),
       JSON.stringify({
         packages: {
+          '': { dependencies: { addon: '1.0.0' } },
           'node_modules/addon': { resolved: '../addon', link: true },
         },
       }),

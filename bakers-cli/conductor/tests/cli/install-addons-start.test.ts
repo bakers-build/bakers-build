@@ -71,11 +71,9 @@ afterEach(() => {
 });
 
 function listAddon(dir: string): void {
-  writeFileSync(
-    join(dir, 'package.json'),
-    '{"dependencies":{"listed-addon":"1.0.0"}}',
-  );
-  writeFileSync(join(dir, 'package-lock.json'), '{"packages":{}}');
+  const list = '{"dependencies":{"listed-addon":"1.0.0"}}';
+  writeFileSync(join(dir, 'package.json'), list);
+  writeFileSync(join(dir, 'package-lock.json'), `{"packages":{"":${list}}}`);
 }
 
 /** The error the command ends with, thrown or printed. */
