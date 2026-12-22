@@ -3,6 +3,7 @@
 `@bakers-build/addon-tailscale` joins this machine to its workspace's private
 network and publishes an SSH connection URL at registration.
 It works only in machine scope; every runner loads it without an entry.
+On your own computer, run [`bakers tailscale up`](/cli/#bakers-tailscale-up).
 
 ## Private network
 
@@ -11,8 +12,8 @@ start:
 
 1. It asks the bakers.build server for that address; bakers.build stores no VPN key.
 2. It runs `tailscale up --reset --login-server <server> --ssh --hostname
-   bb-<machine_id>`. `--reset` drops the machine's earlier local Tailscale
-   settings, which would block it.
+   bb-<machine_id>`. `--reset` drops earlier local Tailscale settings,
+   which would block it.
 3. It sends the ID of the waiting login to bakers.build, which keeps it for two
    minutes. The [workspace's `bakers tailscale sync`](../self-hosting/vpn.md#_2-run-the-sync)
    admits the machine and tags it. The runner waits up to three minutes in the
@@ -48,11 +49,6 @@ that share a secret can pose as each other, because each chooses its hostname.
 `bakers runner check` then prints `vpn: ok — joined as
 bb-<machine_id>`, or `vpn: off` without a login server. The secret, the key and the login ID
 appear in no log, check output or registration.
-
-## Join as a person
-
-[`bakers tailscale up`](/cli/#bakers-tailscale-up) joins your own computer,
-without a key.
 
 ## Tailscale address
 

@@ -64,7 +64,7 @@ async function loginServer(
   };
 
   const selector = options.workspace ?? connection.workspace_id;
-  if (selector) {
+  if (selector !== undefined) {
     const id = resolveWorkspaceSelector(workspaces, selector).toLowerCase();
     const chosen = workspaces.find((workspace) => workspace.id === id);
     // The selector takes any UUID as it is, also one this account cannot read.

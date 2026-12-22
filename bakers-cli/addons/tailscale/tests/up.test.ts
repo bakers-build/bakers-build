@@ -102,7 +102,7 @@ function connect(workspaceId?: string) {
 const run = (workspace?: string) =>
   runUp({ resolveBases: [] }, (line) => logs.push(line), {
     config: connection,
-    ...(workspace ? { workspace } : {}),
+    ...(workspace !== undefined ? { workspace } : {}),
   });
 
 beforeEach(() => {
@@ -222,6 +222,13 @@ describe('the workspace', () => {
   ])('stops for an unknown one: %s', async (name) => {
     workspaces(two);
     await expect(run(name)).rejects.toThrow(`Unknown workspace "${name}"`);
+    untouched();
+  });
+
+  // As from an unset shell variable: it must not join whatever else is configured.
+  it('stops for an empty one', async () => {
+    connect(ACME);
+    await expect(run('')).rejects.toThrow('Unknown workspace ""');
     untouched();
   });
 
