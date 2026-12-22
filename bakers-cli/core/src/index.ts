@@ -188,15 +188,26 @@ export {
 } from './core/liveness.js';
 export { type ConductorLogger, createLogger } from './core/logger.js';
 export {
+  type MountBind,
+  type MountPlan,
+  MountPlanError,
+  validateMountPlan,
+} from './core/mount-plan.js';
+export {
+  alive,
   defaultProcProbe,
   defaultRunProcessProbe,
   killRunProcesses,
+  type ProcessIdentity,
+  type ProcessProbe,
   type ProcProbe,
+  processIdentity,
   type RunProcessProbe,
   type SignalFailureReason,
   type SignalOutcome,
   type SignalVerifiedInput,
   signalVerifiedProcess,
+  stopOwned,
   type VerifyOutcome,
   type VerifyProcessInput,
   verifyConductorProcess,
@@ -230,6 +241,8 @@ export {
   loadSecretsFile,
   parseSecretsFile,
   pickSecrets,
+  type RunEnvInput,
+  resolveRunEnv,
   type Secrets,
   secretsFilePath,
 } from './core/secrets-file.js';

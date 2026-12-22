@@ -30,7 +30,6 @@ use Symfony\Component\Routing\Route;
  */
 final class VpnJoinResource extends ResourceBase implements ContainerInjectionInterface {
 
-  use OwnConductorTrait;
   use PlainResourceTrait;
 
   private const TYPE = 'bb_vpn_join';
@@ -70,7 +69,8 @@ final class VpnJoinResource extends ResourceBase implements ContainerInjectionIn
    */
   public function process(Request $request): ResourceResponse {
     $attributes = $this->requestAttributes($request);
-    $conductor = $this->ownConductor($attributes['conductor_id'] ?? NULL);
+    $runner_id = $attributes['conductor_id'] ?? NULL;
+    $conductor = $this->registrar->callerConductor(is_string($runner_id) ? $runner_id : '', $this->currentUser);
     $login_id = $attributes['login_id'] ?? NULL;
     if (!is_string($login_id) || !preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $login_id)) {
       throw new UnprocessableEntityHttpException('login_id must be the ID of a waiting login.');

@@ -22,7 +22,7 @@ final class PreviewNames {
    * The assigned DNS label of a ticket's link on a conductor.
    */
   public function assigned(BbConductorInterface $conductor, BbTicketInterface $ticket, string $key): string {
-    return $this->label($ticket->getIdentifier(), (string) $conductor->uuid(), (string) $ticket->uuid(), $key);
+    return self::label($ticket->getIdentifier(), (string) $conductor->uuid(), (string) $ticket->uuid(), $key);
   }
 
   /**
@@ -31,7 +31,7 @@ final class PreviewNames {
    * @throws \LengthException
    *   When the label exceeds the 63 bytes of a DNS label.
    */
-  public function label(string $identifier, string $conductorUuid, string $ticketUuid, string $key): string {
+  public static function label(string $identifier, string $conductorUuid, string $ticketUuid, string $key): string {
     $key = str_replace('_', '-', strtolower($key));
     $mac = hash_hmac('sha256', "$conductorUuid|$ticketUuid|$key", Settings::getHashSalt() . 'bakers_preview_name', TRUE);
     $label = strtolower($identifier) . "-$key-" . self::base32(substr($mac, 0, 5));
@@ -42,15 +42,23 @@ final class PreviewNames {
   }
 
   /**
+   * The ticket with that identifier, in any case, if any.
+   */
+  public function ticket(string $identifier): ?BbTicketInterface {
+    $tickets = $this->entityTypeManager->getStorage('bb_ticket')->loadByProperties(['identifier' => strtoupper($identifier)]);
+    $ticket = reset($tickets);
+    return $ticket instanceof BbTicketInterface ? $ticket : NULL;
+  }
+
+  /**
    * The ticket whose assigned name on this conductor the label is, if any.
    */
   public function ticketForLabel(BbConductorInterface $conductor, string $label): ?BbTicketInterface {
     if (!preg_match('/^(.+?-\d+)-([a-z0-9-]+)-[a-z2-7]{8}$/', $label, $match)) {
       return NULL;
     }
-    $tickets = $this->entityTypeManager->getStorage('bb_ticket')->loadByProperties(['identifier' => strtoupper($match[1])]);
-    $ticket = reset($tickets);
-    if (!$ticket instanceof BbTicketInterface || $ticket->getConductor()?->id() !== $conductor->id()) {
+    $ticket = $this->ticket($match[1]);
+    if ($ticket === NULL || $ticket->getConductor()?->id() !== $conductor->id()) {
       return NULL;
     }
     return hash_equals($this->assigned($conductor, $ticket, $match[2]), $label) ? $ticket : NULL;

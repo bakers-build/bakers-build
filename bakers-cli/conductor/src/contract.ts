@@ -3,8 +3,8 @@
 //
 // This is the module a conductor-surface addon (`addons/remote-drupal`,
 // `addons/workspace-git`, `addons/herdr`, `addons/claude`, …) imports. It carries
-// ONLY the surface interfaces, the config contract, the preset view, and the two
-// tiny runtime helpers (`emptyAgentFootprint`, the `select*` slot selectors) — it
+// ONLY the surface interfaces, the config contract, the preset view, and small
+// runtime helpers (such as `stageHome` and the `select*` slot selectors) — it
 // imports NO engine, NO commander, NO dropsh runtime. Importing it therefore
 // costs an addon nothing at boot, unlike the package main (`@bakers-build/conductor`),
 // which pulls the whole run engine + the `conductor` command plugin.
@@ -152,6 +152,7 @@ export type {
   UncleanTicket,
 } from './plugins/remote.js';
 export { ConductorTakeoverRequired } from './plugins/remote.js';
+export { type RunHomeLayout, stageHome } from './plugins/run-home.js';
 export {
   type BbRuntime,
   hostRuntime,

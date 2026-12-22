@@ -6,7 +6,6 @@ namespace Drupal\bb_preview\Drush\Commands;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
-use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_preview\PreviewNames;
 use Drupal\bb_preview\PreviewSettings;
 use Drush\Attributes as CLI;
@@ -57,10 +56,9 @@ final class PreviewCommands extends DrushCommands {
   #[CLI\Argument(name: 'ticket', description: 'The ticket identifier, e.g. BAKERS-12.')]
   #[CLI\Argument(name: 'key', description: 'The link key, e.g. web.')]
   public function host(string $ticket, string $key): string {
-    $tickets = $this->entityTypeManager->getStorage('bb_ticket')->loadByProperties(['identifier' => strtoupper($ticket)]);
-    $entity = reset($tickets);
-    $conductor = $entity instanceof BbTicketInterface ? $entity->getConductor() : NULL;
-    if ($conductor === NULL) {
+    $entity = $this->names->ticket($ticket);
+    $conductor = $entity?->getConductor();
+    if ($entity === NULL || $conductor === NULL) {
       throw new \InvalidArgumentException("Ticket $ticket does not exist or has no runner.");
     }
     $domain = $this->settings->domain() ?? throw new \RuntimeException('No preview domain is set (PREVIEW_DOMAIN).');

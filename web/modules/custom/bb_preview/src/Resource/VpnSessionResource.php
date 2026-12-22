@@ -25,7 +25,6 @@ use Symfony\Component\Routing\Route;
  */
 final class VpnSessionResource extends ResourceBase implements ContainerInjectionInterface {
 
-  use OwnConductorTrait;
   use PlainResourceTrait;
 
   private const TYPE = 'bb_vpn_session';
@@ -62,7 +61,8 @@ final class VpnSessionResource extends ResourceBase implements ContainerInjectio
    * Handles the session POST: `{conductor_id}`.
    */
   public function process(Request $request): ResourceResponse {
-    $conductor = $this->ownConductor($this->requestAttributes($request)['conductor_id'] ?? NULL);
+    $runner_id = $this->requestAttributes($request)['conductor_id'] ?? NULL;
+    $conductor = $this->registrar->callerConductor(is_string($runner_id) ? $runner_id : '', $this->currentUser);
     // The resolver memoizes the object; load it for the current value.
     $id = $this->workspaceResolver->resolve($conductor)?->id();
     $workspace = $id === NULL ? NULL : $this->entityTypeManager->getStorage('bb_workspace')->load($id);

@@ -12,6 +12,7 @@ import {
   type ForgeBackendContext,
   type ForgeBackendFactory,
   type ForgeCheck,
+  type ForgeChecks,
   type ForgePr,
   requestJson,
   requestText,
@@ -117,6 +118,18 @@ interface WorkflowRun {
   workflow_id: number;
   check_suite_id: number;
   run_started_at: string;
+}
+
+/**
+ * GitHub's answer when the plan has no branch rules (a private repository
+ * without Pro). Any other 403, a missing permission or a rate limit, can hide
+ * real rules and stays an error.
+ */
+function planWithoutRules(err: unknown): string | undefined {
+  const message = err instanceof Error ? err.message : '';
+  return / answered 403: .*?(Upgrade to GitHub [\w ]+ or make this repository public[^"]*)/s.exec(
+    message,
+  )?.[1];
 }
 
 const NO_RUN = { run_id: null, job_id: null, run_started_at: null } as const;
@@ -237,7 +250,8 @@ const factory: ForgeBackendFactory = async (raw, context) => {
       )
         .filter((p) => p.base.ref === base)
         .map(prOf),
-    checks: async (ref, base, opts = {}) => {
+    checks: async (ref, base, opts = {}): Promise<ForgeChecks> => {
+      let rulesUnavailable: string | undefined;
       const at = encodeURIComponent(ref);
       const b = encodeURIComponent(base);
       const [runs, status, rules, branch] = await Promise.all([
@@ -256,7 +270,12 @@ const factory: ForgeBackendFactory = async (raw, context) => {
         api(`/commits/${at}/status`) as Promise<{
           statuses: { context: string; state: string }[];
         }>,
-        api(`/rules/branches/${b}`, { allow404: true }) as Promise<
+        api(`/rules/branches/${b}`, { allow404: true }).catch((err) => {
+          const answer = planWithoutRules(err);
+          if (answer === undefined) throw err;
+          rulesUnavailable = `unavailable (403): ${answer}`;
+          return undefined;
+        }) as Promise<
           | {
               type: string;
               parameters?: { required_status_checks?: { context: string }[] };
@@ -321,11 +340,13 @@ const factory: ForgeBackendFactory = async (raw, context) => {
           latest.set(key(j), Math.max(latest.get(key(j)) ?? 0, j.r.id));
         jobs = jobs.filter((j) => latest.get(key(j)) === j.r.id);
       }
+      const isRequired = (name: string) =>
+        rulesUnavailable !== undefined || required.has(name);
       const rows: ForgeCheck[] = [
         ...jobs.map(({ r, w }) => ({
           name: r.name,
           status: runStatus(r),
-          required: required.has(r.name),
+          required: isRequired(r.name),
           conclusion: r.conclusion,
           run_id: w?.id ?? null,
           // An Actions job's id is its check run's id.
@@ -335,7 +356,7 @@ const factory: ForgeBackendFactory = async (raw, context) => {
         ...status.statuses.map((st) => ({
           name: st.context,
           status: stateStatus(st.state),
-          required: required.has(st.context),
+          required: isRequired(st.context),
           conclusion: st.state,
           ...NO_RUN,
         })),
@@ -349,7 +370,9 @@ const factory: ForgeBackendFactory = async (raw, context) => {
             conclusion: null,
             ...NO_RUN,
           });
-      return rows;
+      return rulesUnavailable === undefined
+        ? rows
+        : Object.assign(rows, { rulesUnavailable });
     },
     mergeBlocker: async (pr) => {
       const p = await pull(pr.number);

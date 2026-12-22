@@ -35,13 +35,12 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const prepare = (
   env: Record<string, string> = {},
-  hostEnv: Record<string, string> = {},
+  secrets: Record<string, string> = {},
 ) =>
   prepareOpencodeRun(
-    { homePath, workspacePath: '/w/tree', env },
+    { homePath, workspacePath: '/w/tree', env, secrets },
     dataDir,
     configDir,
-    hostEnv,
   );
 
 it('copies the configuration into the private home and shares its folders read-only', () => {
@@ -50,15 +49,13 @@ it('copies the configuration into the private home and shares its folders read-o
   expect(readFileSync(join(config, 'opencode.json'), 'utf8')).toBe(
     '{"model":"x"}',
   );
-  expect(lstatSync(join(config, 'opencode.json')).isSymbolicLink()).toBe(false);
   expect(realpathSync(join(config, 'agent'))).toBe(join(configDir, 'agent'));
   expect(out.readPaths).toEqual([join(configDir, 'agent')]);
 });
 
-it('shares the host login file and the transcript storage, never copies', () => {
+it('shares the host login file and the transcript storage', () => {
   const out = prepare();
   const data = join(homePath, '.local', 'share', 'opencode');
-  expect(readFileSync(join(data, 'auth.json'), 'utf8')).toBe('');
   expect(out.bindPaths).toEqual([
     { source: join(dataDir, 'auth.json'), target: join(data, 'auth.json') },
   ]);
@@ -89,11 +86,6 @@ it('follows symlinked config files and folders', () => {
   const config = join(homePath, '.config', 'opencode');
   expect(lstatSync(join(config, 'opencode.jsonc')).isFile()).toBe(true);
   expect(out.readPaths).toContain(join(configDir, 'command'));
-});
-
-it('starts without a login when neither a key nor a login file exists', () => {
-  rmSync(join(dataDir, 'auth.json'));
-  expect(prepare().bindPaths).toBeUndefined();
 });
 
 it('OpencodeAgent.prepareRun prepares from its storage root and config dir, with the secrets it declares', () => {

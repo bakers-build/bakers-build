@@ -137,18 +137,18 @@ describe('Conductor integration — claim → dispatch → running', () => {
     const workspace = new FakeWorkspace();
     // `system`: nothing launches here, so the machine's sandbox must not gate claims.
     const agent = new ClaudeAgent({ permissions: 'system' });
-    conductor = new Conductor(
+    conductor = new Conductor({
       config,
       remote,
       executor,
       workspace,
-      [{ id: agent.id, agent }],
-      createLogger({
+      agents: [{ id: agent.id, agent }],
+      logger: createLogger({
         checkoutRoot: process.cwd(),
         isTTY: false,
         env: { BAKERS_CONDUCTOR_LOG: 'stdout' },
       }),
-    );
+    });
   });
 
   it('tick claims + dispatches → bb_run is running and owned by this conductor', async () => {
@@ -314,22 +314,22 @@ print $run->uuid();
       getRunLog: async () => fortyMibLog,
       parseFootprint: () => emptyAgentFootprint(),
     };
-    const gzipConductor = new Conductor(
-      {
+    const gzipConductor = new Conductor({
+      config: {
         ...config,
         site: { base_url: proxy!.base, jsonapi_prefix: '/jsonapi' },
         plugins: [basicAuthProvider(requiredEnv('BB_E2E_BASIC'))],
       },
-      gzipRemote,
-      new FakeExecutor({ outcome: 'exited' }),
-      new FakeWorkspace(),
-      [{ id: agent.id, agent }],
-      createLogger({
+      remote: gzipRemote,
+      executor: new FakeExecutor({ outcome: 'exited' }),
+      workspace: new FakeWorkspace(),
+      agents: [{ id: agent.id, agent }],
+      logger: createLogger({
         checkoutRoot: process.cwd(),
         isTTY: false,
         env: { BAKERS_CONDUCTOR_LOG: 'stdout' },
       }),
-    );
+    });
     await gzipConductor.start();
     await gzipConductor.tick();
 

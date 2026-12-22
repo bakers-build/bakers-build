@@ -23,15 +23,14 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class HeartbeatResource extends EntityResourceBase implements ContainerInjectionInterface {
 
-  use ConductorResolverTrait;
+  use ConductorRequestTrait;
 
   public function __construct(
     EntityTypeManagerInterface $entity_type_manager,
-    AccountInterface $current_user,
+    private readonly AccountInterface $currentUser,
     private readonly ConductorRegistrar $registrar,
   ) {
     $this->entityTypeManager = $entity_type_manager;
-    $this->currentUser = $current_user;
   }
 
   /**

@@ -239,8 +239,8 @@ export class DrupalBbRemote implements BbRemote {
       data: {
         attributes: {
           lease_seconds: c.leaseSeconds,
-          // Server (`ConductorResolverTrait`) narrows to the caller's conductor
-          // by conductor_id (legacy machine_id still accepted).
+          // The server resolves the caller's own conductor by conductor_id
+          // (legacy machine_id still accepted).
           conductor_id: c.conductorId,
           ...(c.excludeTickets?.length
             ? { exclude_tickets: c.excludeTickets }

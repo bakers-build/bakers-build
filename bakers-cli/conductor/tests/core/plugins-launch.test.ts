@@ -27,8 +27,9 @@ import {
 } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
+import { Conductor } from '../../src/core/conductor.js';
 import { homeKey, homePath } from '../../src/plugins/agent-home.js';
-import { TestConductor } from '../test-conductor.js';
+import { recorded } from '../recorded.js';
 
 const CHECKOUT = '/tmp/bakers-plugins-launch-checkout';
 const probe: MarketplaceDeclaration = {
@@ -137,19 +138,15 @@ async function dispatch(
     config_path: `${CHECKOUT}/conductor.config.js`,
     marketplaces,
   } as unknown as ConductorFileConfig;
-  const conductor = new TestConductor(
+  const conductor = new Conductor({
     config,
     remote,
-    executor,
-    new RecordingWorkspace(ticket.worktree),
-    [{ id: agent.id, alias: 'opus', permissions: 'sandbox', agent }],
-    log,
-    CHECKOUT,
-    undefined,
-    undefined,
-    undefined,
-    { [secretsFilePath()]: secrets },
-  );
+    ...recorded(executor, new RecordingWorkspace(ticket.worktree)),
+    agents: [{ id: agent.id, alias: 'opus', permissions: 'sandbox', agent }],
+    logger: log,
+    checkoutRoot: CHECKOUT,
+    envFiles: { [secretsFilePath()]: secrets },
+  });
   await conductor.start();
   await conductor.tick();
   const entry = logs.find((l) => l.msg === 'plugins')?.obj.plugins as

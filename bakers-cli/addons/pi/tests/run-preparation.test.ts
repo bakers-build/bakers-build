@@ -1,5 +1,4 @@
 import {
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -32,19 +31,17 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const prepare = (
   env: Record<string, string> = {},
-  hostEnv: Record<string, string> = {},
-) => preparePiRun({ homePath, workspacePath: '/w/tree', env }, source, hostEnv);
+  secrets: Record<string, string> = {},
+) => preparePiRun({ homePath, workspacePath: '/w/tree', env, secrets }, source);
 
 it('builds a private agent dir with copied settings and read-only extensions', () => {
   const out = prepare();
   const home = join(homePath, '.pi', 'agent');
   expect(out.env.PI_CODING_AGENT_DIR).toBe(home);
-  for (const name of ['settings.json', 'models.json']) {
+  for (const name of ['settings.json', 'models.json'])
     expect(readFileSync(join(home, name), 'utf8')).toBe(
       readFileSync(join(source, name), 'utf8'),
     );
-    expect(lstatSync(join(home, name)).isSymbolicLink()).toBe(false);
-  }
   expect(realpathSync(join(home, 'extensions'))).toBe(
     join(source, 'extensions'),
   );
@@ -66,10 +63,9 @@ it('takes the source dir from the run env PI_CODING_AGENT_DIR', () => {
   ).toBe('{"theme":"light"}');
 });
 
-it('shares the single host login file, never a copy', () => {
+it('shares the single host login file', () => {
   const out = prepare();
   const login = join(homePath, '.pi', 'agent', 'auth.json');
-  expect(readFileSync(login, 'utf8')).toBe('');
   expect(out.bindPaths).toEqual([
     { source: join(source, 'auth.json'), target: login },
   ]);

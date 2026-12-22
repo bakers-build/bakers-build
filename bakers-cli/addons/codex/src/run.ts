@@ -1,17 +1,9 @@
+import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
-  copyFileSync,
-  cpSync,
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
-import { dirname, join } from 'node:path';
-import type {
-  AgentRunContext,
-  AgentRunPreparation,
+  type AgentRunContext,
+  type AgentRunPreparation,
+  stageHome,
 } from '@bakers-build/conductor/contract';
 
 /**
@@ -31,68 +23,58 @@ const NO_REFRESH = 'bakers-no-refresh';
 export function prepareCodexRun(
   context: AgentRunContext,
   configDir: string,
-  hostEnv: Readonly<Record<string, string | undefined>> = context.secrets ?? {},
 ): AgentRunPreparation {
   const source = context.env.CODEX_HOME ?? configDir;
-  const home = join(context.homePath, '.codex');
-  mkdirSync(home, { recursive: true });
-  // Transcripts land in the source home, where the conductor reads them.
-  const sessions = join(source, 'sessions');
-  mkdirSync(sessions, { recursive: true });
-  symlinkSync(sessions, join(home, 'sessions'));
-  // Writable copies: Codex records project trust in config.toml, skips linked
-  // .rules files, and the trusted-commands launcher adds a rule beside them.
-  if (existsSync(join(source, 'config.toml')))
-    copyFileSync(join(source, 'config.toml'), join(home, 'config.toml'));
-  if (existsSync(join(source, 'rules')))
-    cpSync(join(source, 'rules'), join(home, 'rules'), {
-      recursive: true,
-      dereference: true,
-    });
-  // Shared directories are linked each on its own: the runtimes refuse a
-  // write path inside a read path.
-  // shortcut: files such as the state DB and history start empty in the
-  // private home and are discarded with it; link one if it must persist.
-  const readPaths: string[] = [];
-  for (const name of SHARED) {
-    const path = join(source, name);
-    if (!existsSync(path) || !lstatSync(path).isDirectory()) continue;
-    mkdirSync(dirname(join(home, name)), { recursive: true });
-    symlinkSync(path, join(home, name));
-    readPaths.push(path);
-  }
-  const keys = CODEX_SECRET_ENV;
-  const env: Record<string, string> = { CODEX_HOME: home };
-  if (!keys.some((key) => context.env[key])) {
-    const key = keys.find((name) => hostEnv[name]);
-    if (key) env[key] = hostEnv[key] as string;
-    else if (existsSync(join(source, 'auth.json'))) {
-      // A private copy whose refresh token is a placeholder: a refresh in the
-      // run can never rotate the host's token and log the host out.
-      // shortcut: the run lives on the host's access token (~10 days); a run
-      // that outlasts it fails until the host refreshes (any host codex call);
-      // upgrade when Codex accepts a ChatGPT access token without a refresh token.
-      const file = join(source, 'auth.json');
-      const raw = readFileSync(file, 'utf8');
-      let login: { tokens?: Record<string, unknown> } | null;
-      try {
-        login = JSON.parse(raw);
-      } catch (error) {
-        throw new Error(`Codex login ${file} is not valid JSON`, {
-          cause: error,
-        });
-      }
-      writeFileSync(
-        join(home, 'auth.json'),
-        login?.tokens
-          ? JSON.stringify({
-              ...login,
-              tokens: { ...login.tokens, refresh_token: NO_REFRESH },
-            })
-          : raw,
-        { mode: 0o600 },
-      );
+  const supplied = CODEX_SECRET_ENV.some((name) => context.env[name]);
+  const key = CODEX_SECRET_ENV.find((name) => context.secrets?.[name]);
+  const out = stageHome(context, {
+    source,
+    home: '.codex',
+    homeEnv: 'CODEX_HOME',
+    // Codex records project trust in config.toml, skips linked .rules files,
+    // and the trusted-commands launcher adds a rule beside them.
+    copy: ['config.toml', 'rules'],
+    // Shared directories are linked each on its own: the runtimes refuse a
+    // write path inside a read path. A symlinked one is left out.
+    // shortcut: files such as the state DB and history start empty in the
+    // private home and are discarded with it; link one if it must persist.
+    share: SHARED.filter(
+      (name) =>
+        // lstat alone throws when a parent such as .tmp is no folder.
+        existsSync(join(source, name)) &&
+        lstatSync(join(source, name)).isDirectory(),
+    ),
+    // Transcripts land in the source home, where the conductor reads them.
+    persist: ['sessions'],
+    secrets: supplied || !key ? [] : [key],
+  });
+  // A key replaces the login.
+  if (!supplied && !key && existsSync(join(source, 'auth.json'))) {
+    // A private copy whose refresh token is a placeholder: a refresh in the
+    // run can never rotate the host's token and log the host out.
+    // shortcut: the run lives on the host's access token (~10 days); a run
+    // that outlasts it fails until the host refreshes (any host codex call);
+    // upgrade when Codex accepts a ChatGPT access token without a refresh token.
+    const file = join(source, 'auth.json');
+    const raw = readFileSync(file, 'utf8');
+    let login: { tokens?: Record<string, unknown> } | null;
+    try {
+      login = JSON.parse(raw);
+    } catch (error) {
+      throw new Error(`Codex login ${file} is not valid JSON`, {
+        cause: error,
+      });
     }
+    writeFileSync(
+      join(context.homePath, '.codex', 'auth.json'),
+      login?.tokens
+        ? JSON.stringify({
+            ...login,
+            tokens: { ...login.tokens, refresh_token: NO_REFRESH },
+          })
+        : raw,
+      { mode: 0o600 },
+    );
   }
-  return { env, readPaths, writePaths: [sessions] };
+  return out;
 }
