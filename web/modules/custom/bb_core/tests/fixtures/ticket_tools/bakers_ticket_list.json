@@ -1,0 +1,200 @@
+{
+    "next_offset": {
+        "type": "integer",
+        "label": "Next offset",
+        "description": "The offset of the next page, or null on the last page.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "tickets": {
+        "type": "list",
+        "label": "Tickets",
+        "description": "The readable tickets of this page.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Ticket",
+            "description": "One ticket.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "active_run": {
+                    "type": "map",
+                    "label": "Active run",
+                    "description": "The claimed or running run you can read, null when none.",
+                    "required": true,
+                    "nullable": true,
+                    "constraints": [],
+                    "properties": {
+                        "id": {
+                            "type": "string",
+                            "label": "UUID",
+                            "description": "The run UUID.",
+                            "required": true,
+                            "nullable": false,
+                            "constraints": []
+                        },
+                        "state": {
+                            "type": "string",
+                            "label": "State",
+                            "description": "claimed or running.",
+                            "required": true,
+                            "nullable": false,
+                            "constraints": []
+                        }
+                    }
+                },
+                "changed": {
+                    "type": "string",
+                    "label": "Changed",
+                    "description": "When the ticket last changed, ISO 8601.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "closed": {
+                    "type": "boolean",
+                    "label": "Closed",
+                    "description": "Whether the ticket is closed.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "frozen": {
+                    "type": "boolean",
+                    "label": "Frozen",
+                    "description": "Whether the ticket is frozen for a release batch.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "frozen_at": {
+                    "type": "string",
+                    "label": "Frozen at",
+                    "description": "When the ticket was frozen, ISO 8601; null when not frozen.",
+                    "required": true,
+                    "nullable": true,
+                    "constraints": []
+                },
+                "id": {
+                    "type": "string",
+                    "label": "UUID",
+                    "description": "The ticket UUID.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "identifier": {
+                    "type": "string",
+                    "label": "Identifier",
+                    "description": "The ticket identifier, e.g. BAKERS-15.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "labels": {
+                    "type": "list",
+                    "label": "Labels",
+                    "description": "The label names.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": [],
+                    "item": {
+                        "type": "string",
+                        "label": "Label",
+                        "description": "A label name.",
+                        "required": true,
+                        "nullable": false,
+                        "constraints": []
+                    }
+                },
+                "links": {
+                    "type": "list",
+                    "label": "Links",
+                    "description": "The ticket links.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": [],
+                    "item": {
+                        "type": "map",
+                        "label": "Link",
+                        "description": "One link.",
+                        "required": true,
+                        "nullable": false,
+                        "constraints": [],
+                        "properties": {
+                            "title": {
+                                "type": "string",
+                                "label": "Title",
+                                "description": "The link text.",
+                                "required": true,
+                                "nullable": false,
+                                "constraints": []
+                            },
+                            "uri": {
+                                "type": "string",
+                                "label": "URI",
+                                "description": "The link target.",
+                                "required": true,
+                                "nullable": false,
+                                "constraints": []
+                            }
+                        }
+                    }
+                },
+                "origin": {
+                    "type": "string",
+                    "label": "Origin",
+                    "description": "The stored origin, null when absent or unreadable.",
+                    "required": true,
+                    "nullable": true,
+                    "constraints": []
+                },
+                "parent": {
+                    "type": "string",
+                    "label": "Parent",
+                    "description": "The parent ticket’s UUID; null when absent or not readable.",
+                    "required": true,
+                    "nullable": true,
+                    "constraints": []
+                },
+                "state": {
+                    "type": "string",
+                    "label": "State",
+                    "description": "The workflow state id.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "ticket_type": {
+                    "type": "string",
+                    "label": "Ticket type",
+                    "description": "The ticket type name, e.g. bug; null when unset.",
+                    "required": true,
+                    "nullable": true,
+                    "constraints": []
+                },
+                "title": {
+                    "type": "string",
+                    "label": "Title",
+                    "description": "The ticket title.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "url": {
+                    "type": "string",
+                    "label": "Url",
+                    "description": "The absolute canonical ticket URL.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    }
+}
