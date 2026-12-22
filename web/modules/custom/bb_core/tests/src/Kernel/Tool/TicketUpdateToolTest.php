@@ -473,6 +473,50 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
   }
 
   /**
+   * An updater who may not view the conductor gets none back.
+   */
+  public function testUnviewableConductorIsNotReturned(): void {
+    $conductor = $this->conductor((int) $this->project->id());
+    $ticket = $this->ticket('TU-hidden-conductor', ['conductor_id' => $conductor->id()]);
+    $guest = $this->account('guest', ['skill_user']);
+    $this->addMembership($this->workspace, $guest, ['guest']);
+    $this->addMembership($this->project->get('teams')->entity, $guest);
+    $this->container->get('current_user')->setAccount($guest);
+    self::assertFalse($conductor->access('view', $guest));
+    $out = $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'title' => 'Renamed',
+    ]));
+    self::assertSame('Renamed', $out['title']);
+    self::assertNull($out['conductor']);
+    self::assertSame((string) $conductor->id(), (string) $this->reload($ticket)->get('conductor_id')->target_id);
+  }
+
+  /**
+   * A referenced ticket the caller cannot read is not named, but stays.
+   */
+  public function testUnreadableReferencedTicketIsNotReturned(): void {
+    $readable = $this->ticket('TU-readable');
+    [$workspace] = $this->foreignWorkspace();
+    $group = $this->entity('bb_group', ['name' => 'foreign-group', 'workspace_id' => $workspace->id()]);
+    $project = $this->entity('bb_project', ['name' => 'foreign-project', 'group_id' => $group->id()]);
+    $hidden = $this->ticket('FX-R', ['project_id' => $project->id()]);
+    $ticket = $this->ticket('TU-refs', ['referenced_tickets' => [$hidden->id(), $readable->id()]]);
+    // Rights from the workspace rank alone, as on a real site.
+    $member = $this->account('member');
+    $this->addMembership($this->workspace, $member, ['contributor']);
+    $this->addMembership($this->project->get('teams')->entity, $member);
+    $this->container->get('current_user')->setAccount($member);
+    self::assertFalse($hidden->access('view', $member));
+    $out = $this->outputs($this->runTool('bakers_ticket_update', [
+      'ticket' => $ticket->getIdentifier(),
+      'title' => 'Renamed',
+    ]));
+    self::assertSame([$readable->getIdentifier()], $out['referenced_tickets']);
+    self::assertCount(2, $this->reload($ticket)->get('referenced_tickets'));
+  }
+
+  /**
    * An unknown conductor UUID is refused before anything is set.
    */
   public function testUnknownConductorIsRefused(): void {
