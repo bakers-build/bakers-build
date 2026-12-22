@@ -62,7 +62,7 @@ export interface SbxOptions {
   trimPageCache?: boolean;
   /** `sbx create -t`: the template image; it brings what the project needs inside. */
   image?: string;
-  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference; index.ts resolves bundled names). */
+  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference; index.ts links bundled names). */
   kits?: string[];
   /** `sbx create --kit-arg name=value`, one per entry. */
   kitArgs?: Record<string, string>;
