@@ -37,6 +37,7 @@ Captures of Drupal (`sync-verify`'s actual side) sign a persona in first with
 and name `--session <persona>` with `--url http://web/<path>`. A host runtime (docker, bwrap,
 microsandbox) gets no `ddev` tool: its PHPCS, PHPMD, PHPStan, PHPUnit and Playwright results come
 from CI through `forge_checks`, and Designbook and `playwright-cli` work needs sbx.
+On `system` the run is not isolated: it runs the same `ddev` commands in the shell.
 The site profiles (`recipe-test`, `existing-config`, `existing-config-fresh`) and the `login` and
 `preview` links are `ddev` commands in `.bakers/project.config.js`, each after
 `.bakers/scripts/ddev-own-project.sh`; the host-side profiles (`deps`, `docs-preview`,

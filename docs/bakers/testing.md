@@ -15,8 +15,8 @@ immediately before the merge request is merged, against the images that deploy (
 for the gate. From a run, when the `ddev` tool is offered (the runtime runs the environment inside
 the run), call the `ddev …` command directly through it, for example
 `ddev(['exec', '--raw', '--', './vendor/bin/phpunit', '--configuration=phpunit.xml', '<path>'])` (every check:
-`WORKFLOW.md` › *bb-phase-provision*); otherwise, on a host runtime, read the CI results through
-`forge_checks`.
+`WORKFLOW.md` › *bb-phase-provision*). On `system`, run the same `ddev` commands in the shell. On
+another host runtime, read the CI results through `forge_checks`.
 
 | When | Command |
 |---|---|
