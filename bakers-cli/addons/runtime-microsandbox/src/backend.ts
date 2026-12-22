@@ -404,7 +404,13 @@ export function microsandboxBackend(
       booted.delete(name);
       credentialsOf.set(name, agent.credentials);
       const ports: Record<string, number> = {};
-      for (const slot of PORT_SLOTS) ports[slot] = await deps.freePort();
+      for (const slot of PORT_SLOTS) {
+        let port = await deps.freePort();
+        // Nothing holds a port between two calls, so the system may offer it again.
+        while (Object.values(ports).includes(port))
+          port = await deps.freePort();
+        ports[slot] = port;
+      }
       await createVm(
         name,
         mounts,

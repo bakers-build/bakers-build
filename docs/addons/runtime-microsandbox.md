@@ -62,6 +62,8 @@ The runner refuses to start, naming the reason, when one is missing.
 
 - A process a command tool leaves in the background ends with that command; containers stay.
 - After a runner restart, the model credential is a dummy until the ticket's next run.
+- `maxSandboxes` counts microsandbox VMs only; sbx sandboxes on the same host need their own share
+  of its memory.
 - The preview ports are fixed when the VM is created.
 
 Unverified: agents other than Claude, and macOS.

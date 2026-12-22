@@ -393,6 +393,16 @@ it('starts a stopped VM with its secrets and brings dockerd and the tool relay u
   );
 });
 
+it('publishes distinct host ports even when the system offers one twice', async () => {
+  const offers = [41000, 41000, 41001, 41001];
+  await start(
+    runtime({}, { freePort: async () => offers.shift() ?? nextPort++ + 100 }),
+    'run-1',
+  );
+  const ports = values(msb('create')[0]?.args, '-p');
+  expect(new Set(ports.map((p) => p.split(':')[1])).size).toBe(ports.length);
+});
+
 it('gives a stopped VM another host port when one of its ports was taken', async () => {
   const rt = runtime();
   await start(rt, 'run-1');
