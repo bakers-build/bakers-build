@@ -359,7 +359,8 @@ class Simulation:
         return copy.deepcopy(self.config.get(collection, default))
 
     def workspace_list(self, args):
-        return {'workspaces': self.rows('workspaces', [{'uuid': self.input.get('workspace_uuid') or CONTRACT['project'], 'name': 'fixture', 'slug': 'fixture'}]),
+        rows = self.rows('workspaces', [{'uuid': self.input.get('workspace_uuid') or CONTRACT['project'], 'name': 'fixture', 'slug': 'fixture'}])
+        return {'workspaces': [{'vpn_login_server': None, **row} for row in rows],
                 'next_offset': None}
 
     def user_read(self, args):
