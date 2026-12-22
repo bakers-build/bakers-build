@@ -1,0 +1,67 @@
+import type { DispatchBlocked } from '@bakers-build/core';
+import { SandboxInUse, type VmBackend, type VmDeps } from './backend.js';
+import { commandStarts } from './slots.js';
+
+/** Replacing a ticket's sandbox that crashed or no longer fits, and holds that end with their sandbox. */
+export function replacing(
+  backend: VmBackend,
+  deps: Pick<VmDeps, 'cachePath' | 'logger'>,
+  held: (
+    err: unknown,
+    cause?: string,
+    ended?: () => Promise<boolean>,
+  ) => DispatchBlocked,
+  /** Every running sandbox, true while a client works in it. */
+  running: () => Promise<Map<string, boolean>>,
+) {
+  const { label } = backend;
+  const inUse = async (name: string) => {
+    const busy = (await running()).get(name);
+    return (
+      busy === true ||
+      // Asking a sandbox that does not run would start it.
+      (busy === false && (await backend.commandRuns?.(name))) ||
+      // Last: a command let in during the checks above counts too.
+      commandStarts(deps.cachePath, name)
+    );
+  };
+  /** A hold because of an existing sandbox: where one can be replaced, it also ends once that is gone or free. */
+  const heldBy = (name: string, err: unknown, cause?: string) =>
+    held(
+      err,
+      cause,
+      backend.commandRuns &&
+        (async () =>
+          !(await backend.list()).some((vm) => vm.name === name) ||
+          (err instanceof SandboxInUse && !(await inUse(name)))),
+    );
+  /** Removes an unused sandbox that no longer serves its ticket; the caller creates the next one. */
+  const discard = async (name: string, reason: string) => {
+    // shortcut: a command let in between this check and the removal fails with its sandbox; claim the slot exclusively once that happens.
+    const used = await inUse(name).catch((err: unknown) => {
+      throw heldBy(
+        name,
+        err,
+        `sandbox ${name} ${reason}, and whether it is in use is unknown`,
+      );
+    });
+    if (used)
+      throw heldBy(
+        name,
+        new SandboxInUse(
+          `${label}: sandbox ${name} ${reason}, but is in use; it is replaced once it is free`,
+        ),
+      );
+    await backend.remove(name).catch((err: unknown) => {
+      throw heldBy(
+        name,
+        `${label}: sandbox ${name} ${reason} and could not be removed: ${err instanceof Error ? err.message : String(err)}. ${backend.removeHelp(name)}`,
+      );
+    });
+    deps.logger.info(
+      { sandbox: name, reason },
+      `${label}: removed the ticket sandbox to replace it`,
+    );
+  };
+  return { heldBy, discard };
+}

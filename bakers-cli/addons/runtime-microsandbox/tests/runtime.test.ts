@@ -39,10 +39,15 @@ let parent: string;
 type Call = { file: string; args: string[]; env?: Record<string, string> };
 let calls: Call[];
 /** The VMs of the host's one MSB_HOME, by name. */
-let vms: Map<string, 'Running' | 'Stopped'>;
+let vms: Map<string, 'Running' | 'Stopped' | 'Crashed'>;
 let images: string[];
 let snapshots: Set<string>;
 let warnings: string[];
+let infos: Array<Record<string, unknown>>;
+/** Host command lines `ps` prints. */
+let processes: string[];
+/** VMs in which a command tool holds the command lock. */
+let locked: Set<string>;
 /** VMs whose dockerd and tool relay are up; a stop ends them. */
 let booted: Set<string>;
 let busyPorts: Set<number>;
@@ -86,6 +91,9 @@ beforeEach(() => {
   images = [];
   snapshots = new Set();
   warnings = [];
+  infos = [];
+  processes = [];
+  locked = new Set();
   booted = new Set();
   busyPorts = new Set();
   nextPort = 41000;
@@ -113,6 +121,7 @@ const exec: MicrosandboxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...(opts?.env ? { env: opts.env } : {}) });
   // The host's own Git: its config names the author.
   if (file === 'git') return { stdout: git(root, ...args) };
+  if (file === 'ps') return { stdout: processes.join('\n') };
   if (file !== 'msb') return { stdout: '' };
   if (failOn?.(args)) throw new Error(`msb ${args[0]} failed: broken`);
   const verb = args[0] as string;
@@ -149,7 +158,10 @@ const exec: MicrosandboxDeps['exec'] = async (file, args, opts) => {
     booted.delete(args[1] as string);
     staleMount = false;
   }
-  if (verb === 'rm') vms.delete(args.at(-1) as string);
+  if (verb === 'rm') {
+    vms.delete(args.at(-1) as string);
+    rmSync(join(root, 'vm'), { recursive: true, force: true });
+  }
   if (verb === 'exec') {
     const at = args.indexOf('--');
     const name = args[at - 1] as string;
@@ -160,6 +172,8 @@ const exec: MicrosandboxDeps['exec'] = async (file, args, opts) => {
       if (text.includes('exec dockerd')) booted.add(name);
       return { stdout: 'job_1' };
     }
+    if (text.includes('flock -xn'))
+      return { stdout: locked.has(name) ? 'held\n' : '' };
     if (text.includes('docker info') && !booted.has(name))
       throw new Error('no dockerd');
     // Scripts that get a Git directory run for real, on the VM's disk.
@@ -183,7 +197,7 @@ const deps = (over: Partial<MicrosandboxDeps> = {}): MicrosandboxDeps => ({
   exec,
   logger: {
     debug() {},
-    info() {},
+    info: (ctx: Record<string, unknown>) => infos.push(ctx),
     warn: (_ctx: unknown, msg: string) => warnings.push(msg),
     error() {},
   } as unknown as MicrosandboxDeps['logger'],
@@ -444,7 +458,7 @@ it('uses a changed model credential for the next run', async () => {
 
 it('never stops a VM for a new credential while a command runs in it', async () => {
   await start(runtime(), 'run-1');
-  failOn = (args) => args.join(' ').includes('flock -xn');
+  locked.add(nameOf());
   const held = await start(runtime(), 'run-2', 'BB-63', {
     secrets: { CLAUDE_CODE_OAUTH_TOKEN: 'new-oauth' },
   }).catch((e) => e);
@@ -625,25 +639,260 @@ it('starts over after a half-made VM', async () => {
   expect(msb('create')).toHaveLength(1);
 });
 
-it.each<[string, MicrosandboxOptions, Partial<RuntimeLaunch>]>([
-  ['mounts', { readPaths: ['OTHER'] }, {}],
-  ['hosts', { allowHosts: ['new.example.com'] }, {}],
-  ['agent', {}, { harness: 'codex' }],
-])('holds the run and names the command when the %s changed', async (_what, options, over) => {
+/** Options that no longer fit a VM made with none. */
+const changes: Array<[string, () => MicrosandboxOptions, RegExp]> = [
+  ['mounts', () => ({ readPaths: [join(root, 'other')] }), /lacks .*other:ro/],
+  ['hosts', () => ({ allowHosts: ['new.example.com'] }), /hosts or secrets/],
+  [
+    'secrets',
+    () => ({
+      secrets: { TOKEN: { value: 'real-value', hosts: ['git.example.com'] } },
+    }),
+    /hosts or secrets/,
+  ],
+];
+const replaced = () => infos.filter((ctx) => 'reason' in ctx);
+/** A dispatch that must be held. */
+const heldBy = async (dispatch: Promise<unknown>) => {
+  const err = await dispatch.catch((e: unknown) => e);
+  if (!isDispatchBlocked(err)) throw new Error(`not held: ${String(err)}`);
+  return err;
+};
+
+it.each(
+  changes,
+)('replaces an unused VM when the %s changed, in the same dispatch', async (_what, options, reason) => {
   await start(runtime(), 'run-1');
+  const name = nameOf();
   mkdirSync(join(root, 'other'));
-  const changed = options.readPaths
-    ? { readPaths: [join(root, 'other')] }
-    : options;
-  const err = await start(runtime(changed), 'run-2', 'BB-63', over).catch(
-    (e) => e,
-  );
-  expect(isDispatchBlocked(err)).toBe(true);
-  expect(err.message).toContain(
-    `MSB_HOME=${join(root, 'msb')} msb rm -f ${nameOf()}`,
-  );
-  expect(vms.has(nameOf())).toBe(true);
+  calls = [];
+  infos = [];
+  const { wrapped } = await start(runtime(options()), 'run-2');
+  expect(wrapped.command).toContain('launch.mjs');
+  expect(msb('rm').map((c) => c.args)).toEqual([['rm', '-f', name]]);
+  expect(msb('create')).toHaveLength(1);
+  expect(replaced()).toEqual([
+    { sandbox: name, reason: expect.stringMatching(reason) },
+  ]);
+  expect(JSON.stringify(infos)).not.toMatch(/real-value|oauth-secret/);
+  // The new VM fits: nothing is replaced twice.
+  await start(runtime(options()), 'run-3');
+  expect(msb('create')).toHaveLength(1);
 });
+
+it('replaces a crashed VM that fits, and starts a stopped one with its data', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = nameOf();
+  vms.set(name, 'Stopped');
+  await start(rt, 'run-2');
+  expect(msb('rm')).toHaveLength(0);
+  vms.set(name, 'Crashed');
+  await start(rt, 'run-3');
+  expect(msb('rm')).toHaveLength(1);
+  expect(msb('create')).toHaveLength(2);
+  expect(replaced()).toEqual([{ sandbox: name, reason: 'has crashed' }]);
+});
+
+it('checks a commit of the replaced VM out in the new one', async () => {
+  await start(runtime(), 'run-1');
+  const ws = inVm(workspaceOf('BB-63'));
+  writeFileSync(join(ws, 'file'), 'from the old VM');
+  git(ws, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'c');
+  refresh('BB-63');
+  await start(runtime({ allowHosts: ['new.example.com'] }), 'run-2');
+  expect(msb('rm')).toHaveLength(1);
+  expect(readFileSync(join(ws, 'file'), 'utf8')).toBe('from the old VM');
+});
+
+it('holds the run when the VM that no longer fits cannot be removed', async () => {
+  await start(runtime(), 'run-1');
+  const name = nameOf();
+  failOn = (args) => args[0] === 'rm';
+  const err = await heldBy(
+    start(runtime({ allowHosts: ['new.example.com'] }), 'run-2'),
+  );
+  expect(err.message).toContain('msb rm failed: broken');
+  expect(err.message).toContain(
+    `MSB_HOME=${join(root, 'msb')} msb rm -f ${name}`,
+  );
+  expect(msb('create')).toHaveLength(1);
+  expect(replaced()).toEqual([]);
+  // Its record stays, so the next dispatch replaces it.
+  failOn = undefined;
+  await start(runtime({ allowHosts: ['new.example.com'] }), 'run-3');
+  expect(msb('create')).toHaveLength(2);
+});
+
+it('holds a run of another agent on the VM, even a crashed one, and names the command', async () => {
+  await start(runtime(), 'run-1');
+  for (const status of ['Running', 'Crashed'] as const) {
+    vms.set(nameOf(), status);
+    const err = await heldBy(
+      start(runtime(), 'run-2', 'BB-63', { harness: 'codex' }),
+    );
+    expect(err.message).toContain(
+      `MSB_HOME=${join(root, 'msb')} msb rm -f ${nameOf()}`,
+    );
+  }
+  expect(msb('rm')).toHaveLength(0);
+});
+
+const changed = { allowHosts: ['new.example.com'] };
+const failLock = (args: string[]) => args.join(' ').includes('flock -xn');
+
+it.each<[string, () => unknown, () => unknown, RegExp]>([
+  [
+    'a client works in it',
+    () => processes.push(`msb exec -t ${nameOf()} -- sh`),
+    () => processes.pop(),
+    /is in use/,
+  ],
+  [
+    'a command holds its lock',
+    () => locked.add(nameOf()),
+    () => locked.clear(),
+    /is in use/,
+  ],
+  [
+    'a command was just let in',
+    () =>
+      runtime().envCommand?.(workspaceOf('BB-63'), 'true', [], 'provision_up'),
+    () => vi.setSystemTime(Date.now() + 10_000),
+    /is in use/,
+  ],
+  [
+    'the check fails',
+    () => {
+      failOn = failLock;
+    },
+    () => {
+      failOn = undefined;
+    },
+    /msb exec failed: broken/,
+  ],
+])('keeps a VM that no longer fits while %s, and replaces it afterwards', async (_what, use, free, message) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    await start(runtime(), 'run-1');
+    const name = nameOf();
+    await use();
+    const err = await heldBy(start(runtime(changed), 'run-2'));
+    expect(err.message).toMatch(message);
+    expect(msb('rm')).toHaveLength(0);
+    expect(vms.get(name)).toBe('Running');
+    await free();
+    await start(runtime(changed), 'run-3');
+    expect(msb('rm')).toHaveLength(1);
+    expect(msb('create')).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('does not start a stopped VM to see whether it is in use', async () => {
+  await start(runtime(), 'run-1');
+  vms.set(nameOf(), 'Stopped');
+  await start(runtime(changed), 'run-2');
+  expect(msb('start')).toHaveLength(0);
+  expect(msb('create')).toHaveLength(2);
+});
+
+/** Holds made with a clock that stands still, so only the cause can end them. */
+const withClock = async (test: () => Promise<void>) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    await test();
+  } finally {
+    vi.useRealTimers();
+  }
+};
+
+it('ends an in-use hold once the VM is free, or gone', () =>
+  withClock(async () => {
+    await start(runtime(), 'run-1');
+    const name = nameOf();
+    locked.add(name);
+    const err = await heldBy(start(runtime(changed), 'run-2'));
+    expect(await err.recheck()).toBe(false);
+    // The conductor keeps a hold whose recheck fails.
+    failOn = failLock;
+    await expect(err.recheck()).rejects.toThrow('msb exec failed');
+    failOn = undefined;
+    locked.clear();
+    expect(await err.recheck()).toBe(true);
+    locked.add(name);
+    vms.delete(name);
+    expect(await err.recheck()).toBe(true);
+  }));
+
+it('ends the hold for a credential restart once the command has ended', () =>
+  withClock(async () => {
+    await start(runtime(), 'run-1');
+    locked.add(nameOf());
+    const err = await heldBy(
+      start(runtime(), 'run-2', 'BB-63', {
+        secrets: { CLAUDE_CODE_OAUTH_TOKEN: 'new-oauth' },
+      }),
+    );
+    expect(await err.recheck()).toBe(false);
+    locked.clear();
+    expect(await err.recheck()).toBe(true);
+  }));
+
+it.each<[string, () => void, Partial<RuntimeLaunch>, MicrosandboxOptions]>([
+  ['it was made for another agent', () => {}, { harness: 'codex' }, {}],
+  [
+    'it could not be removed',
+    () => {
+      failOn = (args) => args[0] === 'rm';
+    },
+    {},
+    changed,
+  ],
+  [
+    'it does not start',
+    () => {
+      vms.set(nameOf(), 'Stopped');
+      failOn = (args) => args[0] === 'start';
+    },
+    {},
+    {},
+  ],
+  [
+    'it cannot read the Git directory',
+    () => {
+      failOn = (args) => args.includes(cloneOf('BB-63').gitDir);
+    },
+    {},
+    {},
+  ],
+])('ends a hold once the VM is gone when %s, else after 5 minutes', (_what, breakIt, over, options) =>
+  withClock(async () => {
+    await start(runtime(), 'run-1');
+    breakIt();
+    const err = await heldBy(start(runtime(options), 'run-2', 'BB-63', over));
+    expect(await err.recheck()).toBe(false);
+    const status = vms.get(nameOf()) ?? 'Running';
+    const name = nameOf();
+    vms.delete(name);
+    expect(await err.recheck()).toBe(true);
+    vms.set(name, status);
+    expect(await err.recheck()).toBe(false);
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    expect(await err.recheck()).toBe(true);
+  }));
+
+it('holds a failed create for the full 5 minutes, also after a replacement', () =>
+  withClock(async () => {
+    await start(runtime(), 'run-1');
+    failOn = (args) => args[0] === 'create';
+    const err = await heldBy(start(runtime(changed), 'run-2'));
+    expect(vms.size).toBe(0);
+    expect(await err.recheck()).toBe(false);
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    expect(await err.recheck()).toBe(true);
+  }));
 
 it("never touches another runner's VM of the same ticket in one MSB_HOME", async () => {
   const mine = runtime();
