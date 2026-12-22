@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Conductor;
 
-use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityStorageException;
-use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\bb_core\Workflow\TypeWorkflows;
 use Psr\Log\LoggerInterface;
 
@@ -38,7 +36,7 @@ final class ConductorDeactivationReassigner {
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly LoggerInterface $logger,
-    private readonly TimeInterface $time,
+    private readonly ActiveRuns $activeRuns,
     private readonly ConductorOwnerAccess $ownerAccess,
   ) {
   }
@@ -48,7 +46,6 @@ final class ConductorDeactivationReassigner {
    */
   public function reassign(BbConductorInterface $conductor): void {
     $ticketStorage = $this->entityTypeManager->getStorage('bb_ticket');
-    $runStorage = $this->entityTypeManager->getStorage('bb_run');
     $query = $ticketStorage->getQuery()
       ->accessCheck(FALSE)
       ->condition('conductor_id', $conductor->id());
@@ -58,7 +55,8 @@ final class ConductorDeactivationReassigner {
       return;
     }
 
-    $inFlight = $this->inFlightTicketIds($runStorage, $ticketIds);
+    // A ticket with an active run stays; a lapsed claim does not hold it.
+    $inFlight = $this->activeRuns->forTickets($ticketIds);
 
     $stranded = [];
     $failed = [];
@@ -123,58 +121,6 @@ final class ConductorDeactivationReassigner {
       ->condition('state', NULL, 'IS NULL')
       ->condition('workflow', NULL, 'IS NULL');
     $query->condition($outer);
-  }
-
-  /**
-   * The ids of tickets in `$ticketIds` whose run is genuinely still live.
-   *
-   * A `running` run always is; a `claimed` run whose lease already lapsed is
-   * the same claimed-but-never-started zombie that TicketClaimService::
-   * countLiveRunsOnMachine() and retireSupersededRuns() already discount — D1
-   * carves out an in-flight run, not a stranded one, so this deactivated
-   * conductor must not hold that ticket hostage forever.
-   *
-   * @param \Drupal\Core\Entity\EntityStorageInterface $runStorage
-   *   The `bb_run` storage.
-   * @param array<int, int|string> $ticketIds
-   *   The candidate ticket ids.
-   *
-   * @return array<int|string, true>
-   *   Ticket ids keyed by themselves, present only when genuinely in flight.
-   */
-  private function inFlightTicketIds(EntityStorageInterface $runStorage, array $ticketIds): array {
-    $now = $this->time->getRequestTime();
-    $inFlight = [];
-    $runIds = $runStorage->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('ticket_id', $ticketIds, 'IN')
-      ->condition('state', ['claimed', 'running'], 'IN')
-      ->execute();
-    foreach ($runStorage->loadMultiple($runIds) as $run) {
-      if (!$run instanceof BbRunInterface || $this->isExpiredClaim($run, $now)) {
-        continue;
-      }
-      $inFlight[$run->getTicketId()] = TRUE;
-    }
-    return $inFlight;
-  }
-
-  /**
-   * Whether a run is a claimed-but-never-started zombie past its lease.
-   */
-  private function isExpiredClaim(BbRunInterface $run, int $now): bool {
-    if ($run->getRunState() !== 'claimed') {
-      return FALSE;
-    }
-    $expires = $run->getClaimExpiresAt();
-    // A NULL lease is read as still live here — the conservative reading, so
-    // a ticket is never moved off a run that may in fact be in flight.
-    // `TicketClaimService::countLiveRunsOnMachine()` reads the same NULL as
-    // dead (it matches `= 0 OR >= now`, which a SQL NULL satisfies on
-    // neither side); the two predicates deliberately diverge on that one
-    // input, and nothing today produces a NULL `claim_expires_at` on a
-    // `claimed` run, so the divergence has no observable case (F19).
-    return $expires !== NULL && $expires > 0 && $expires < $now;
   }
 
   /**

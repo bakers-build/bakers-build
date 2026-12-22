@@ -700,7 +700,7 @@ final class ConductorOverviewTest extends KernelTestBase {
       'claimed equal to now' => ['claimed', 2000000000, TRUE],
       'claimed in the future' => ['claimed', 2000000001, TRUE],
       'claimed already expired' => ['claimed', 1999999999, FALSE],
-      'claimed sql null' => ['claimed', NULL, FALSE],
+      'claimed sql null' => ['claimed', NULL, TRUE],
       'done with future lease' => ['done', 2000000001, FALSE],
       'failed with future lease' => ['failed', 2000000001, FALSE],
       'expired terminal' => ['expired', 2000000001, FALSE],
@@ -1006,8 +1006,9 @@ final class ConductorOverviewTest extends KernelTestBase {
     }
     $request->server->set('REQUEST_TIME', $now);
     $request->server->set('REQUEST_TIME_FLOAT', (float) $now);
-    // Saves in setUp() build the date service on the real clock; rebuild it.
+    // Services built earlier hold the previous clock; rebuild them.
     $this->container->set('bb_core.date', NULL);
+    $this->container->set('bb_core.active_runs', NULL);
     $this->container->set('datetime.time', new class($now) implements TimeInterface {
 
       /**

@@ -12,6 +12,7 @@ use Drupal\bb_core\Conductor\ConductorOwnerAccess;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\bb_core\Workflow\TypeWorkflows;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -35,7 +36,6 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 final class TicketClaimService {
 
-  private const ACTIVE_RUN_STATES = ['claimed', 'running'];
   private const CANDIDATE_LIMIT = 50;
   public const DEFAULT_LEASE_SECONDS = 300;
   public const MAX_LEASE_SECONDS = 3600;
@@ -57,6 +57,8 @@ final class TicketClaimService {
    *   Announces a successful claim inside this transaction.
    * @param \Drupal\bb_core\Conductor\ConductorOwnerAccess $ownerAccess
    *   Whether the conductor's owner may work in the ticket's project.
+   * @param \Drupal\bb_core\Run\ActiveRuns $activeRuns
+   *   Says which runs are active and which are still open.
    */
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -66,6 +68,7 @@ final class TicketClaimService {
     private readonly FailedRunCircuitBreaker $circuitBreaker,
     private readonly EventDispatcherInterface $dispatcher,
     private readonly ConductorOwnerAccess $ownerAccess,
+    private readonly ActiveRuns $activeRuns,
   ) {
   }
 
@@ -352,8 +355,8 @@ final class TicketClaimService {
    * Enforces the shared host budget as a hard ceiling at the claim seam.
    *
    * The machine's own `max_parallel` bounds the number of live runs
-   * (`[claimed, running]`) carried by conductors linked to it — counted from
-   * `bb_run` rows, not the heartbeat-lagged `reported_load` telemetry, so a
+   * (active, as ActiveRuns decides it) carried by conductors linked to it —
+   * counted from `bb_run` rows, not the lagging `reported_load` telemetry, so a
    * crashed conductor's abandoned claims free capacity again as they expire.
    * A machine-scoped lock is held across the count-and-mint so two
    * concurrent claims on the same machine cannot both pass the count. A
@@ -379,53 +382,12 @@ final class TicketClaimService {
     if (!$this->lock->acquire($lock_name, 10.0)) {
       throw new ClaimConflictException('claim_conflict: machine is being claimed concurrently.');
     }
-    $live = $this->countLiveRunsOnMachine((int) $machine->id());
+    $live = count($this->activeRuns->onMachine($machine));
     if ($live >= $machine->getMaxParallel()) {
       $this->lock->release($lock_name);
       throw new MachineCapacityException($live, $machine->getMaxParallel());
     }
     return $lock_name;
-  }
-
-  /**
-   * Counts live runs ([claimed, running]) of conductors linked to a machine.
-   *
-   * A `claimed` run whose lease has already lapsed is excluded: it is a
-   * claimed-but-never-started zombie of the same shape `expireStaleClaims()`
-   * reaps for its own conductor, and here it may belong to a DIFFERENT,
-   * crashed conductor on the same machine — nothing on this machine's other
-   * conductors ever calls that reap for it. Counting it as live would let one
-   * abandoned claim occupy a budget slot forever. A `running` run is always
-   * live — there is no lease-renewal path, so its lease says nothing about
-   * liveness.
-   *
-   * @param int $machine_id
-   *   The bb_machine entity id.
-   *
-   * @return int
-   *   The number of live runs currently carried by the machine.
-   */
-  private function countLiveRunsOnMachine(int $machine_id): int {
-    $conductor_storage = $this->entityTypeManager->getStorage('bb_conductor');
-    $conductor_ids = $conductor_storage->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('machine', $machine_id)
-      ->execute();
-    if ($conductor_ids === []) {
-      return 0;
-    }
-    $now = $this->time->getRequestTime();
-    $query = $this->entityTypeManager->getStorage('bb_run')->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('conductor_id', $conductor_ids, 'IN');
-    $live = $query->orConditionGroup()
-      ->condition('state', 'running')
-      ->condition($query->andConditionGroup()
-        ->condition('state', 'claimed')
-        ->condition($query->orConditionGroup()
-          ->condition('claim_expires_at', 0)
-          ->condition('claim_expires_at', $now, '>=')));
-    return (int) $query->condition($live)->count()->execute();
   }
 
   /**
@@ -439,28 +401,15 @@ final class TicketClaimService {
    */
   private function retireSupersededRuns(BbTicketInterface $ticket): void {
     $state = (string) $ticket->get('state')->value;
-    $now = $this->time->getRequestTime();
-    $storage = $this->entityTypeManager->getStorage('bb_run');
-    $ids = $storage->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('ticket_id', $ticket->id())
-      ->condition('state', self::ACTIVE_RUN_STATES, 'IN')
-      ->execute();
-    foreach ($storage->loadMultiple($ids) as $run) {
-      if (!$run instanceof BbRunInterface
-        || (string) $run->get('state_at_start')->value !== $state) {
+    foreach ($this->activeRuns->openRuns($ticket) as $run) {
+      if ((string) $run->get('state_at_start')->value !== $state) {
         continue;
       }
       // A same-state `claimed` run whose lease has lapsed is a claimed-but-
       // never-started zombie: expire it out of the way (same reaping as
       // expireStaleClaims, applied to a direct claim of a specific ticket) so
-      // the ticket re-claims instead of conflicting. `claim_expires_at > 0`
-      // guards a never-leased run, treated as a genuine live claim. A `running`
-      // run is genuinely live regardless of its lease (no renewal path) and
-      // always conflicts.
-      $expires = $run->getClaimExpiresAt();
-      if ($run->getRunState() === 'claimed'
-        && $expires !== NULL && $expires > 0 && $expires < $now) {
+      // the ticket re-claims instead of conflicting.
+      if (!$this->activeRuns->isActive($run)) {
         $run->setRunState('expired')->save();
         continue;
       }
@@ -479,7 +428,6 @@ final class TicketClaimService {
    * the single-active-run gate. Flipping it to the terminal `expired` state
    * frees both. Only `claimed` runs are touched — a `running` run is genuinely
    * live; with no lease-renewal path its lease says nothing about liveness.
-   * `claim_expires_at > 0` skips runs that never had a lease set.
    *
    * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
    *   The conductor whose stale claims to reap.
@@ -488,14 +436,11 @@ final class TicketClaimService {
    *   The number of runs terminalised to `expired`.
    */
   public function expireStaleClaims(BbConductorInterface $conductor): int {
-    $now = $this->time->getRequestTime();
     $storage = $this->entityTypeManager->getStorage('bb_run');
     $ids = $storage->getQuery()
       ->accessCheck(FALSE)
       ->condition('conductor_id', $conductor->id())
       ->condition('state', 'claimed')
-      ->condition('claim_expires_at', 0, '>')
-      ->condition('claim_expires_at', $now, '<')
       ->execute();
     $count = 0;
     foreach ($storage->loadMultiple($ids) as $run) {
@@ -509,7 +454,7 @@ final class TicketClaimService {
       // re-check we would clobber a genuinely live `running` run to `expired` —
       // exactly the invariant this fix promises never to break. Mirrors the
       // same guard in retireSupersededRuns().
-      if ($run->getRunState() !== 'claimed') {
+      if ($run->getRunState() !== 'claimed' || $this->activeRuns->isActive($run)) {
         continue;
       }
       $run->setRunState('expired')->save();
@@ -519,7 +464,7 @@ final class TicketClaimService {
   }
 
   /**
-   * Closes active runs whose start-state no longer matches the ticket state.
+   * Closes open runs whose start-state no longer matches the ticket state.
    *
    * Fires on claim (via retireSupersededRuns) and on every ticket transition
    * (TicketTransitionSubscriber): the run that executed the PREVIOUS state has
@@ -535,17 +480,8 @@ final class TicketClaimService {
    */
   public function closeRunsForState(BbTicketInterface $ticket): array {
     $state = (string) $ticket->get('state')->value;
-    $storage = $this->entityTypeManager->getStorage('bb_run');
-    $ids = $storage->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('ticket_id', $ticket->id())
-      ->condition('state', self::ACTIVE_RUN_STATES, 'IN')
-      ->execute();
     $retired = [];
-    foreach ($storage->loadMultiple($ids) as $run) {
-      if (!$run instanceof BbRunInterface) {
-        continue;
-      }
+    foreach ($this->activeRuns->openRuns($ticket) as $run) {
       if ((string) $run->get('state_at_start')->value === $state) {
         continue;
       }

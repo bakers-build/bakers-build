@@ -25,7 +25,7 @@
                 "active_run": {
                     "type": "map",
                     "label": "Active run",
-                    "description": "The claimed or running run you can read, null when none.",
+                    "description": "The active run you can read: running, or claimed within its lease; null when none.",
                     "required": true,
                     "nullable": true,
                     "constraints": [],

@@ -10,7 +10,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Template\Attribute;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\Run\TicketRetry;
+use Drupal\bb_core\Run\RunInterventions;
 use Drupal\bb_core\Ticket\TicketInterventions;
 use Drupal\island\Form\WrappedDialogFormTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -40,16 +40,16 @@ final class BbTicketActionForm extends EntityForm {
   protected $entity;
 
   /**
-   * Records retry requests.
+   * Changes the runs and says which may be changed.
    */
-  protected TicketRetry $ticketRetry;
+  protected RunInterventions $interventions;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static {
     $instance = parent::create($container);
-    $instance->ticketRetry = $container->get('bb_core.ticket_retry');
+    $instance->interventions = $container->get('bb_core.run_interventions');
     return $instance;
   }
 
@@ -62,7 +62,7 @@ final class BbTicketActionForm extends EntityForm {
     $form['#cache']['max-age'] = 0;
     $this->attachDialogHtmx($form);
 
-    $run = TicketInterventions::runByUuid($this->getRequest()->query->get(TicketInterventions::RUN_PARAMETER), $this->entityTypeManager);
+    $run = $this->interventions->runByUuid($this->getRequest()->query->get(InterventionLinks::RUN_PARAMETER));
     [$question, $confirm] = $this->confirmation($ticket, $run);
     if (($confirm['#bb_action']['kind'] ?? NULL) === 'ticket') {
       // A submit from any other state is stale and writes nothing.
@@ -76,8 +76,8 @@ final class BbTicketActionForm extends EntityForm {
       '#slots' => ['body' => ['#plain_text' => (string) $question]],
       '#weight' => -10,
     ];
-    if (($confirm['#bb_action']['kind'] ?? NULL) === TicketInterventions::REDISPATCH) {
-      $form['conductor'] = RedispatchPicker::element(TicketInterventions::redispatchTargets($ticket));
+    if (($confirm['#bb_action']['kind'] ?? NULL) === RunInterventions::REDISPATCH) {
+      $form['conductor'] = RedispatchPicker::element($this->interventions->redispatchTargets($ticket));
       $form['#attached']['library'][] = 'core/components.bb_theme--option_picker';
     }
     $form['actions'] = ['#type' => 'actions'];
@@ -106,16 +106,16 @@ final class BbTicketActionForm extends EntityForm {
    *   The question, and the button or NULL.
    */
   private function confirmation(BbTicketInterface $ticket, ?BbRunInterface $run): array {
-    if ($this->getRequest()->query->has(TicketInterventions::FREEZE_PARAMETER)) {
+    if ($this->getRequest()->query->has(InterventionLinks::FREEZE_PARAMETER)) {
       return $this->freezeConfirmation($ticket);
     }
-    if ($this->getRequest()->query->has(TicketInterventions::RUN_ACTION_PARAMETER)) {
+    if ($this->getRequest()->query->has(InterventionLinks::RUN_ACTION_PARAMETER)) {
       return $this->runActionConfirmation($ticket, $run);
     }
-    if ($run !== NULL && TicketInterventions::mayCancelActiveRun($run, $ticket)) {
+    if ($run !== NULL && $this->offers(RunInterventions::CANCEL, $run, $ticket)) {
       return $this->runConfirmation($run);
     }
-    $asks_for_run = $this->getRequest()->query->get(TicketInterventions::RUN_PARAMETER) !== NULL;
+    $asks_for_run = $this->getRequest()->query->get(InterventionLinks::RUN_PARAMETER) !== NULL;
     if ($asks_for_run || !TicketInterventions::mayCancelTicket($ticket)) {
       return [$this->t('This action is no longer available. The ticket shows its current state.'), NULL];
     }
@@ -139,18 +139,13 @@ final class BbTicketActionForm extends EntityForm {
    *   The question, and the button or NULL.
    */
   private function runActionConfirmation(BbTicketInterface $ticket, ?BbRunInterface $run): array {
-    $kind = $this->getRequest()->query->get(TicketInterventions::RUN_ACTION_PARAMETER);
-    $allowed = $run !== NULL && match ($kind) {
-      TicketInterventions::RETRY => TicketInterventions::mayRetryRun($run, $ticket),
-      TicketInterventions::REDISPATCH => TicketInterventions::mayRedispatchRun($run, $ticket),
-      default => FALSE,
-    };
-    if (!$allowed) {
+    $kind = $this->getRequest()->query->get(InterventionLinks::RUN_ACTION_PARAMETER);
+    if ($run === NULL || !in_array($kind, [RunInterventions::RETRY, RunInterventions::REDISPATCH], TRUE) || !$this->offers($kind, $run, $ticket)) {
       return [$this->t('This action is no longer available. The ticket shows its current state.'), NULL];
     }
     $label = $ticket->getIdentifier() !== '' ? $ticket->getIdentifier() : (string) $ticket->label();
     $action = ['kind' => $kind, 'run' => $run->uuid()];
-    return $kind === TicketInterventions::RETRY
+    return $kind === RunInterventions::RETRY
       ? [
         $this->t('@conductor claims @ticket again on its next check, and the new run appears in Run history.', [
           '@conductor' => (string) $ticket->getConductor()?->label(),
@@ -194,7 +189,7 @@ final class BbTicketActionForm extends EntityForm {
     if (!TicketInterventions::mayFreeze($ticket) && !TicketInterventions::mayUnfreeze($ticket)) {
       return [$this->t('This action is no longer available. The ticket shows its current state.'), NULL];
     }
-    $frozen = $this->getRequest()->query->get(TicketInterventions::FREEZE_PARAMETER) === '1';
+    $frozen = $this->getRequest()->query->get(InterventionLinks::FREEZE_PARAMETER) === '1';
     $label = $ticket->getIdentifier() !== '' ? $ticket->getIdentifier() : (string) $ticket->label();
     $action = ['kind' => 'freeze', 'frozen' => $frozen ? '1' : '0'];
     return $frozen
@@ -276,24 +271,14 @@ final class BbTicketActionForm extends EntityForm {
       $this->rejectAction($form_state);
       return;
     }
-    $target = match ($action['kind']) {
-      'run' => $this->cancellableRun($action['run'], $ticket),
-      'freeze' => $this->freezeTarget($action, $ticket),
-      TicketInterventions::RETRY, TicketInterventions::REDISPATCH => $this->retryTarget($action, $ticket, $form_state),
-      default => $this->transitionTarget($action, $ticket),
-    };
-    if ($target === NULL || count($target->validate()) > 0) {
+    $changed = isset($action['run'])
+      ? $this->changeRun($action, $ticket, $form_state)
+      : $this->saveTicket($action['kind'] === 'freeze' ? $this->freezeTarget($action, $ticket) : $this->transitionTarget($action, $ticket));
+    if ($changed === NULL) {
       $this->rejectAction($form_state);
       return;
     }
-    // A retry changes no ticket; a re-dispatch writes the conductor first.
-    if ($action['kind'] !== TicketInterventions::RETRY) {
-      $target->save();
-    }
-    if (in_array($action['kind'], [TicketInterventions::RETRY, TicketInterventions::REDISPATCH], TRUE)) {
-      $this->ticketRetry->request($ticket);
-    }
-    $this->messenger()->addStatus($this->statusMessage($action, $ticket));
+    $this->messenger()->addStatus($this->statusMessage($action, $changed));
     $this->respondAtReturnUrl($form_state);
   }
 
@@ -314,10 +299,18 @@ final class BbTicketActionForm extends EntityForm {
   }
 
   /**
-   * The ticket to write for a Retry or Re-dispatch, or NULL when refused.
-   *
-   * Re-checked on the fresh ticket, so a dialog that went stale writes
-   * nothing. A conductor the picker did not offer is refused.
+   * Saves a valid ticket; NULL when there is none to save.
+   */
+  private function saveTicket(?BbTicketInterface $ticket): ?BbTicketInterface {
+    if ($ticket === NULL || count($ticket->validate()) > 0) {
+      return NULL;
+    }
+    $ticket->save();
+    return $ticket;
+  }
+
+  /**
+   * Cancels, retries or re-dispatches the posted run of this ticket.
    *
    * @param array<string, string> $action
    *   The posted run action.
@@ -325,23 +318,40 @@ final class BbTicketActionForm extends EntityForm {
    *   The freshly loaded ticket.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The submitted form state, whose input names the chosen conductor.
+   *
+   * @return \Drupal\bb_core\Entity\BbTicketInterface|null
+   *   The run's ticket as it is now, or NULL when refused.
    */
-  private function retryTarget(array $action, BbTicketInterface $ticket, FormStateInterface $form_state): ?BbTicketInterface {
-    $run = TicketInterventions::runByUuid($action['run'], $this->entityTypeManager);
-    if ($run === NULL) {
+  private function changeRun(array $action, BbTicketInterface $ticket, FormStateInterface $form_state): ?BbTicketInterface {
+    $run = $this->interventions->runByUuid($action['run']);
+    if ($run === NULL || $run->getTicketId() !== (int) $ticket->id()) {
       return NULL;
     }
-    if ($action['kind'] === TicketInterventions::RETRY) {
-      return TicketInterventions::mayRetryRun($run, $ticket) ? $ticket : NULL;
+    try {
+      switch ($action['kind']) {
+        case RunInterventions::RETRY:
+          $this->interventions->retry($run, $this->currentUser());
+          return $ticket;
+
+        case RunInterventions::REDISPATCH:
+          $chosen = $form_state->getUserInput()['conductor'] ?? NULL;
+          return $this->interventions->redispatch($run, is_string($chosen) ? (int) $chosen : 0, $this->currentUser());
+
+        default:
+          $this->interventions->cancel([$run], $this->currentUser(), sprintf('Cancel run (ticket %s)', $ticket->getIdentifier()));
+          return $ticket;
+      }
     }
-    $chosen = $form_state->getUserInput()['conductor'] ?? NULL;
-    if (!TicketInterventions::mayRedispatchRun($run, $ticket)
-      || !is_string($chosen)
-      || !isset(TicketInterventions::redispatchTargets($ticket)[$chosen])) {
+    catch (\InvalidArgumentException) {
       return NULL;
     }
-    $ticket->set('conductor_id', (int) $chosen);
-    return $ticket;
+  }
+
+  /**
+   * Whether the dialog offers this action on this run of this ticket.
+   */
+  private function offers(string $action, BbRunInterface $run, BbTicketInterface $ticket): bool {
+    return $run->getTicketId() === (int) $ticket->id() && $this->interventions->allowed($action, $run);
   }
 
   /**
@@ -356,8 +366,8 @@ final class BbTicketActionForm extends EntityForm {
     $label = $ticket->getIdentifier() !== '' ? $ticket->getIdentifier() : (string) $ticket->label();
     return match ($action['kind']) {
       'run' => (string) $this->t('The run was cancelled.'),
-      TicketInterventions::RETRY => (string) $this->t('Retry requested.'),
-      TicketInterventions::REDISPATCH => (string) $this->t('@ticket moved to @conductor.', [
+      RunInterventions::RETRY => (string) $this->t('Retry requested.'),
+      RunInterventions::REDISPATCH => (string) $this->t('@ticket moved to @conductor.', [
         '@ticket' => $label,
         '@conductor' => (string) $ticket->getConductor()?->label(),
       ]),
@@ -389,18 +399,6 @@ final class BbTicketActionForm extends EntityForm {
     }
     $state->applyTransitionById($action['transition']);
     return $ticket;
-  }
-
-  /**
-   * The named run with its cancellation applied, or NULL.
-   */
-  private function cancellableRun(string $uuid, BbTicketInterface $ticket): ?BbRunInterface {
-    $run = TicketInterventions::runByUuid($uuid, $this->entityTypeManager);
-    if ($run === NULL || !TicketInterventions::mayCancelActiveRun($run, $ticket)) {
-      return NULL;
-    }
-    TicketInterventions::runState($run)->applyTransitionById(TicketInterventions::cancelTransition($run));
-    return $run;
   }
 
   /**

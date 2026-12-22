@@ -7,6 +7,7 @@ namespace Drupal\bb_core\Derive;
 use Drupal\bb_core\Access\WorkspaceResolverInterface;
 use Drupal\bb_core\Entity\BbProfileInterface;
 use Drupal\bb_core\Profile\Profiles;
+use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
@@ -29,14 +30,6 @@ use Drupal\user\UserInterface;
 final class TicketRunDeriver {
 
   /**
-   * Run states that count as an in-progress lease on a ticket.
-   *
-   * Mirrors the claimed/running states of the bb_run workflow; done
-   * is terminal and never represents an active run.
-   */
-  private const ACTIVE_RUN_STATES = ['claimed', 'running'];
-
-  /**
    * Per-ticket cache of the resolved latest active run (FALSE = none).
    *
    * @var array<int, \Drupal\bb_core\Entity\BbRunInterface|false>
@@ -49,6 +42,7 @@ final class TicketRunDeriver {
     private readonly BbDate $date,
     private readonly WorkspaceResolverInterface $workspaceResolver,
     private readonly Profiles $profiles,
+    private readonly ActiveRuns $activeRuns,
   ) {
   }
 
@@ -88,7 +82,7 @@ final class TicketRunDeriver {
     $ids = $storage->getQuery()
       ->accessCheck(FALSE)
       ->condition('ticket_id', $id)
-      ->condition('state', self::ACTIVE_RUN_STATES, 'IN')
+      ->condition('state', BbRunInterface::ACTIVE_STATES, 'IN')
       ->condition('claim_expires_at', $this->time->getRequestTime(), '>')
       ->sort('claim_expires_at', 'DESC')
       ->range(0, 1)
@@ -105,8 +99,7 @@ final class TicketRunDeriver {
   /**
    * Whether the ticket currently carries a live run.
    *
-   * Matches TicketClaimService::countLiveRunsOnMachine: running is always
-   * live; claimed is live only with claim_expires_at 0 or still unexpired.
+   * Live means active, as ActiveRuns decides it.
    */
   public function hasLiveRun(BbTicketInterface $ticket): bool {
     $id = $ticket->id();
@@ -137,7 +130,7 @@ final class TicketRunDeriver {
   }
 
   /**
-   * Narrows a run query to live runs: running, or claimed within its lease.
+   * Narrows a run query to live runs.
    *
    * @param T $query
    *   A bb_run entity or aggregate query.
@@ -148,13 +141,7 @@ final class TicketRunDeriver {
    * @template T of \Drupal\Core\Entity\Query\QueryInterface
    */
   public function live(QueryInterface $query): QueryInterface {
-    return $query->condition($query->orConditionGroup()
-      ->condition('state', 'running')
-      ->condition($query->andConditionGroup()
-        ->condition('state', 'claimed')
-        ->condition($query->orConditionGroup()
-          ->condition('claim_expires_at', 0)
-          ->condition('claim_expires_at', $this->time->getRequestTime(), '>='))));
+    return $this->activeRuns->narrow($query);
   }
 
   /**

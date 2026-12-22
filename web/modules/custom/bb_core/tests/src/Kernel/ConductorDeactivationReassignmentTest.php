@@ -90,9 +90,8 @@ final class ConductorDeactivationReassignmentTest extends ClaimKernelTestBase {
   /**
    * A lease-expired `claimed` run is a zombie, not an in-flight run.
    *
-   * `TicketClaimService::countLiveRunsOnMachine()` and `retireSupersededRuns()`
-   * both already treat a `claimed` run past its lease as dead. The reassigner
-   * must use the same predicate, or a ticket whose conductor died mid-claim
+   * `ActiveRuns` treats a `claimed` run past its lease as dead. The reassigner
+   * must use the same rule, or a ticket whose conductor died mid-claim
    * and was then deactivated is stranded on it forever (F9).
    */
   public function testTicketWithLeaseExpiredClaimedRunReassigns(): void {
@@ -120,7 +119,7 @@ final class ConductorDeactivationReassignmentTest extends ClaimKernelTestBase {
     $reassigner = new ConductorDeactivationReassigner(
       $this->container->get('entity_type.manager'),
       $logger,
-      $this->container->get('datetime.time'),
+      $this->container->get('bb_core.active_runs'),
       $this->container->get('bb_core.conductor_owner_access'),
     );
 
@@ -148,7 +147,7 @@ final class ConductorDeactivationReassignmentTest extends ClaimKernelTestBase {
     $reassigner = new ConductorDeactivationReassigner(
       $this->container->get('entity_type.manager'),
       $logger,
-      $this->container->get('datetime.time'),
+      $this->container->get('bb_core.active_runs'),
       $this->container->get('bb_core.conductor_owner_access'),
     );
 
@@ -170,7 +169,7 @@ final class ConductorDeactivationReassignmentTest extends ClaimKernelTestBase {
     $reassigner = new ConductorDeactivationReassigner(
       $this->container->get('entity_type.manager'),
       $logger,
-      $this->container->get('datetime.time'),
+      $this->container->get('bb_core.active_runs'),
       $this->container->get('bb_core.conductor_owner_access'),
     );
 
@@ -202,7 +201,7 @@ final class ConductorDeactivationReassignmentTest extends ClaimKernelTestBase {
     $reassigner = new ConductorDeactivationReassigner(
       $this->container->get('entity_type.manager'),
       $this->container->get('logger.factory')->get('bb_core'),
-      $this->container->get('datetime.time'),
+      $this->container->get('bb_core.active_runs'),
       $this->container->get('bb_core.conductor_owner_access'),
     );
 
@@ -298,7 +297,7 @@ final class ConductorDeactivationReassignmentTest extends ClaimKernelTestBase {
     $reassigner = new ConductorDeactivationReassigner(
       $entityTypeManager,
       $logger,
-      $this->container->get('datetime.time'),
+      $this->container->get('bb_core.active_runs'),
       $this->container->get('bb_core.conductor_owner_access'),
     );
 

@@ -1062,9 +1062,15 @@ final class TicketWriterUpdateTest extends BakersToolTestBase {
       self::assertTrue($stored->get('base_branch_override')->isEmpty(), $name);
       self::assertTrue($stored->get('parent_id')->isEmpty(), $name);
     }
-    // Control: a finished run does not hold the branch.
+    // Control: a finished run or a lapsed claim does not hold the branch.
     $ticket = $this->ticket('TU-G free');
     $this->entity('bb_run', ['ticket_id' => $ticket->id(), 'conductor_id' => $conductor->id(), 'state' => 'done']);
+    $this->entity('bb_run', [
+      'ticket_id' => $ticket->id(),
+      'conductor_id' => $conductor->id(),
+      'state' => 'claimed',
+      'claim_expires_at' => 1,
+    ]);
     $out = $this->update([
       'ticket' => $ticket->getIdentifier(),
       'base_branch' => 'develop',

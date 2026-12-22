@@ -10,7 +10,7 @@ use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Form\BbRestartRunsForm;
-use Drupal\bb_core\Ticket\TicketInterventions;
+use Drupal\bb_core\Run\RunInterventions;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -57,7 +57,7 @@ final class BbMachineActionsSource extends SourcePluginBase {
       return [];
     }
     $build = [];
-    if (TicketInterventions::mayRestartRuns($machine, $this->currentUser)) {
+    if (RunInterventions::mayRestartRuns($machine, $this->currentUser)) {
       $build['restart'] = BbRestartRunsForm::button($machine);
     }
     CacheableMetadata::createFromObject($machine)->addCacheContexts(['user'])->applyTo($build);

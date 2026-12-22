@@ -264,7 +264,7 @@ final class WorkspaceTransferTest extends KernelTestBase {
   }
 
   /**
-   * Active runs keep running; the confirmation counts them.
+   * Active runs keep running; the confirmation counts them, no lapsed claim.
    */
   public function testActiveRunsAreNamed(): void {
     $source = $this->provision('Source');
@@ -273,6 +273,7 @@ final class WorkspaceTransferTest extends KernelTestBase {
     $project = $this->make('bb_project', ['name' => 'Shop', 'group_id' => $group->id()]);
     $ticket = $this->make('bb_ticket', ['title' => 'T', 'workflow' => 'bb_work', 'project_id' => $project->id()]);
     $this->make('bb_run', ['ticket_id' => $ticket->id(), 'state' => 'running']);
+    $this->make('bb_run', ['ticket_id' => $ticket->id(), 'state' => 'claimed', 'claim_expires_at' => 1]);
 
     $this->assertStringContainsString('1 active run', implode(' ', $this->transfer()->preview($source, $target, $this->owner)->warnings()));
   }

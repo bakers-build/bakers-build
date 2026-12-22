@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\Group;
  * Every ticket state transition retires the run of the state just left.
  *
  * A plain `state` write (as dropsh/JSON:API does) dispatches the state-machine
- * transition; TicketTransitionSubscriber then sets every active run whose
+ * transition; TicketTransitionSubscriber then sets every open run whose
  * state_at_start no longer matches the new state to `done`.
  *
  * @group bb_core
@@ -32,6 +32,18 @@ final class TicketTransitionClosesRunTest extends ClaimKernelTestBase {
 
     self::assertSame('done', $this->reloadRun($run)->getRunState());
     self::assertSame('real transcript', $this->reloadRun($run)->readLog());
+  }
+
+  /**
+   * A claim whose lease is over is retired too, so it cannot start late.
+   */
+  public function testTransitionClosesLapsedClaim(): void {
+    $ticket = $this->seedAssignedTicket(state: 'working');
+    $run = $this->seedRun($ticket, stateAtStart: 'working', state: 'claimed', claimExpiresAt: 1);
+
+    $ticket->set('state', 'review')->save();
+
+    self::assertSame('done', $this->reloadRun($run)->getRunState());
   }
 
   /**
