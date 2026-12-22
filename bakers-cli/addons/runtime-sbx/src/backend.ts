@@ -72,7 +72,7 @@ export interface SbxOptions {
   prompt?: string;
   /** Per sandbox variable name: the real value and the hosts the sbx proxy puts it in headers for. */
   secrets?: Record<string, { value: string; hosts: string[] }>;
-  /** Runtime slot key: `allow` joins allowHosts; a denied host outside `ignore` fails the run. */
+  /** Runtime slot key: `allow` joins allowHosts; a denied host outside `ignore` is logged once per run. */
   network?: { allow?: string[]; ignore?: string[] };
   /** Start new ticket sandboxes from a warm per-project template; absent: cold. */
   warm?: WarmOptions;
