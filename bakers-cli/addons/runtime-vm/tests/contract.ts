@@ -221,6 +221,16 @@ export function vmContract(id: string, makeHost: () => VmHost) {
       );
     });
 
+    it('leaves no file of a closed ticket whose sandbox was removed by hand', async () => {
+      const rt = runtime();
+      await start(rt, 'run-1');
+      host.vms.delete(nameOf('bb-7'));
+      await rt.removeTicket?.(ticket('bb-7'));
+      expect(
+        readdirSync(cache()).filter((f) => f.startsWith(nameOf('bb-7'))),
+      ).toEqual([]);
+    });
+
     it('keeps the record of a sandbox it could not remove, for the retry', async () => {
       const rt = runtime();
       await start(rt, 'run-1');

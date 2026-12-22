@@ -182,6 +182,7 @@ export function runtimeMicrosandbox(
         logger,
         hostPath: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
         home,
+        configDir: dirname(config.config_path),
         freePort: async () => (await listenOnce(0)) as number,
         portIsFree: async (port) => (await listenOnce(port)) !== undefined,
         project: config.project,

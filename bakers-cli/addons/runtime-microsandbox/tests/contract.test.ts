@@ -23,6 +23,7 @@ vmContract('microsandbox', () => {
         gid: 1000,
         hostPath: '/usr/bin',
         home: '/home/operator',
+        configDir: '/project/.bakers',
         freePort: async () => port++,
         portIsFree: async () => true,
       }),

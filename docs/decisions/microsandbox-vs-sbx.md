@@ -71,8 +71,12 @@ images are built again. This was seen in one sandbox and not isolated in a test.
 
 ## Limits of the comparison
 
-- The ticket ran once per runtime, through a test harness and not a runner. Under microsandbox the agent
-  made its change but no commit: the VM has no Git author, while sbx's image brings one.
+- The ticket counts once per runtime, through a test harness and not a runner. microsandbox ran it twice: the
+  first run, with the site ready after 162.5 s, was dropped because its branch already held sbx's commit.
+- In the counted run the microsandbox agent made its change but no commit, because the VM had no Git author.
+  The runtime now passes the host's Git name and email into each run. sbx commits had an author
+  `agent@….docker.internal`: Git most likely derives it from the full host name of an sbx VM.
+- The template build times are from the first pair. A second pair took 1389 s (microsandbox) and 1099 s (sbx).
 - In the first sbx runs the login page's check returned 403, in the later ones 200. sbx sets `HTTP_PROXY` in
   its VM without `*.ddev.site` in `NO_PROXY`, and its proxy answers 403 ("Approval required") for that
   host. The site itself answered: a request past the proxy gets 200.

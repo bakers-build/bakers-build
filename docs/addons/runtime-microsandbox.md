@@ -46,7 +46,7 @@ The runner refuses to start, naming the reason, when one is missing.
 - **Provisioning:** `provision_up` and the `ddev` tool run inside the VM.
 - **Tunnels:** `bakers ports` shares DDEV through ports published on the host's loopback, at most
   eight at once per VM.
-- **Commits:** the Git directory is mounted from the host, so commits survive the VM.
+- **Commits:** kept in the host's Git directory, with the host's Git `user.name` and `user.email`.
 - **Holds:** a failed setup holds the ticket 5 minutes with msb's error; so does a VM made for
   another agent, other mounts, hosts or secrets, naming the `msb rm` that lets the next run
   recreate it.

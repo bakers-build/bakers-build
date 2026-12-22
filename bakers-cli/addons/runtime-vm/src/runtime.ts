@@ -609,7 +609,11 @@ export function vmRuntime(
         else if (!readState(name) && !existsSync(ticketDir(name))) continue;
         await release(name, true);
         rmSync(ticketDir(name), { recursive: true, force: true });
-        rmSync(stateFile(name), { force: true });
+        // The backend's records too: one removed by hand never reached its `remove`.
+        if (existsSync(deps.cachePath))
+          for (const left of readdirSync(deps.cachePath))
+            if (left.startsWith(`${name}.`))
+              rmSync(join(deps.cachePath, left), { force: true });
       }
     },
     async sweepLeftovers() {

@@ -111,6 +111,8 @@ function refresh(id: string) {
 
 const exec: MicrosandboxDeps['exec'] = async (file, args, opts) => {
   calls.push({ file, args, ...(opts?.env ? { env: opts.env } : {}) });
+  // The host's own Git: its config names the author.
+  if (file === 'git') return { stdout: git(root, ...args) };
   if (file !== 'msb') return { stdout: '' };
   if (failOn?.(args)) throw new Error(`msb ${args[0]} failed: broken`);
   const verb = args[0] as string;
@@ -198,6 +200,7 @@ const deps = (over: Partial<MicrosandboxDeps> = {}): MicrosandboxDeps => ({
   portIsFree: async (port) => !busyPorts.has(port),
   hostPath: '/usr/bin:/bin',
   home: join(root, 'operator'),
+  configDir: parent,
   ...over,
 });
 const runtime = (
@@ -573,6 +576,38 @@ it('runs the agent as the run user in the VM, with tools over vsock', async () =
   runtime().toolsUrl?.('http://127.0.0.1:50000/');
   expect(planOf('run-1').tools.port).toBe(47436);
   expect(cacheText()).not.toContain('50000');
+});
+
+it("commits as the host's Git user, unless the run's env names another", async () => {
+  git(parent, 'config', 'user.name', "Ada O'Neil");
+  git(parent, 'config', 'user.email', 'ada@example.com');
+  const rt = runtime();
+  const { wrapped } = await start(rt, 'run-1');
+  const identity = {
+    GIT_AUTHOR_NAME: "Ada O'Neil",
+    GIT_AUTHOR_EMAIL: 'ada@example.com',
+    GIT_COMMITTER_NAME: "Ada O'Neil",
+    GIT_COMMITTER_EMAIL: 'ada@example.com',
+  };
+  expect(wrapped.env).toMatchObject(identity);
+  expect(planOf('run-1').guestKeys).toEqual(
+    expect.arrayContaining(Object.keys(identity)),
+  );
+  const own = await start(rt, 'run-2', 'BB-63', {
+    env: { GIT_AUTHOR_NAME: 'Bot' },
+  });
+  expect(own.wrapped.env).toMatchObject({
+    ...identity,
+    GIT_AUTHOR_NAME: 'Bot',
+  });
+});
+
+it('starts the run and warns when the host has no Git user', async () => {
+  vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null');
+  vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+  const { wrapped } = await start(runtime(), 'run-1');
+  expect(Object.keys(wrapped.env).join()).not.toContain('GIT_');
+  expect(warnings.join()).toContain('user.name and user.email');
 });
 
 it('starts over after a half-made VM', async () => {

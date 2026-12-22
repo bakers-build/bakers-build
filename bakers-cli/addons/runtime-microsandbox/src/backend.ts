@@ -52,6 +52,8 @@ export interface MicrosandboxDeps extends VmDeps {
   /** The runner's PATH and home. */
   hostPath: string;
   home: string;
+  /** The project's config directory on the host; the Git config that applies there names the author of a run's commits. */
+  configDir: string;
   /** A free loopback port of the host. */
   freePort(): Promise<number>;
   portIsFree(port: number): Promise<boolean>;
@@ -383,6 +385,26 @@ export function microsandboxBackend(
     ]);
   };
   const netOf = (agent: VmAgent) => netArgs(options, modelOf(agent));
+  /** The VM has no Git user, and an uncommitted change is gone at the next run. */
+  const gitIdentity = async (): Promise<Record<string, string>> => {
+    const read = async (key: string) =>
+      (
+        await deps
+          .exec('git', ['-C', deps.configDir, 'config', key])
+          .catch(() => ({ stdout: '' }))
+      ).stdout.trim();
+    const name = await read('user.name');
+    const email = await read('user.email');
+    if (!name || !email)
+      deps.logger.warn(
+        {},
+        `${label}: the host's Git has no user.name and user.email, so \`git commit\` fails in the run; set both with \`git config --global\``,
+      );
+    return {
+      ...(name ? { GIT_AUTHOR_NAME: name, GIT_COMMITTER_NAME: name } : {}),
+      ...(email ? { GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_EMAIL: email } : {}),
+    };
+  };
   const templateOf = (name: string) => `bakers-warm-${name}`;
   const client = `MSB_HOME=${shellQuote(deps.msbHome)} msb`;
 
@@ -467,7 +489,7 @@ export function microsandboxBackend(
       // From inside: the VM can change this directory, so the host would follow a link left there.
       if (deps.bakersEntry)
         await exec(name, BAKERS_SCRIPT, home, deps.bakersEntry);
-      const inside = { ...env };
+      const inside = { ...(await gitIdentity()), ...env };
       // msb sets their placeholders in every process of the VM.
       for (const k of [
         ...Object.keys(credentials),
