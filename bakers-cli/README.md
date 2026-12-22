@@ -91,7 +91,7 @@ reads those accumulator exports to decide which peer dependencies the addon owes
 name-pattern-free ratchet), so a runner-surface addon that forgets the
 `@bakers-build/conductor` peer fails the guard.
 
-`addons/tailscale` is also mounted as `bakers tailscale sync`.
+`addons/tailscale` is also mounted as `bakers tailscale up` and `bakers tailscale sync`.
 
 ## What `setup.sh` does
 
