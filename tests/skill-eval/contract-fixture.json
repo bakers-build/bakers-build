@@ -3696,6 +3696,158 @@
       }
     },
     {
+      "name": "tool_api__bakers_workspace_info",
+      "title": "Read workspace",
+      "description": "Returns one workspace you can view: name, slug, description, VPN login server and its members with their workspace rank, by username.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Workspace UUID, from bakers_workspace_list.",
+            "title": "Workspace"
+          },
+          "limit": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Members per page, 1-100; default 50.",
+            "title": "Limit"
+          },
+          "offset": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Members to skip; default 0.",
+            "title": "Offset"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "workspace"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "The workspace UUID.",
+            "title": "UUID"
+          },
+          "name": {
+            "type": "string",
+            "description": "The workspace name.",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "description": "The workspace URL slug.",
+            "title": "Slug"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The description, or null without one.",
+            "title": "Description"
+          },
+          "vpn_login_server": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The https address of the workspace's VPN login server, or null when none is set.",
+            "title": "VPN login server"
+          },
+          "members": {
+            "type": "array",
+            "description": "The active members of this page, by username.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "uuid": {
+                  "type": "string",
+                  "description": "The user UUID.",
+                  "title": "UUID"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The username, as bakers_user_read takes it.",
+                  "title": "Name"
+                },
+                "full_name": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The full name, or null without one.",
+                  "title": "Full name"
+                },
+                "rank": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The workspace rank: lead, contributor or guest, or null without one.",
+                  "title": "Rank"
+                }
+              },
+              "required": [
+                "uuid",
+                "name",
+                "full_name",
+                "rank"
+              ],
+              "description": "One member.",
+              "title": "Member"
+            },
+            "title": "Members"
+          },
+          "next_offset": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The offset of the next page of members, or null on the last page.",
+            "title": "Next offset"
+          }
+        }
+      }
+    },
+    {
       "name": "tool_api__bakers_project_list",
       "title": "List projects",
       "description": "Lists readable projects, optionally filtered by workspace, group and name.",
