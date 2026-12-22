@@ -76,9 +76,10 @@ beforeEach(() => {
     gitDir: join(root, 'storage/run.git'),
     branch: 'ticket',
   }).gitDir;
-  mkdirSync(join(root, 'transcripts'));
-  // The conductor supplies a home already created by prepareRun.
-  mkdirSync(join(cache, 'bakers/runtime/r-uuid'), { recursive: true });
+  for (const dir of ['transcripts', 'cli', 'tools']) mkdirSync(join(root, dir));
+  // The conductor supplies homes already created by prepareRun.
+  for (const uuid of ['r-uuid', 'r-2', 'aaa', 'bbb'])
+    mkdirSync(join(cache, 'bakers/runtime', uuid), { recursive: true });
   calls = [];
   warnings = [];
 });
@@ -99,7 +100,7 @@ function deps(over: Partial<BackendDeps> = {}): BackendDeps {
       HOME: join(root, 'home'),
     },
     logger,
-    cliRoot: '/opt/cli',
+    cliRoot: join(root, 'cli'),
     packageDir: '/pkg',
     version: '1.2.3',
     ...over,
@@ -164,15 +165,6 @@ describe('runtime-docker wrap', () => {
       launch({ sharedObjects: objects }),
     );
     expect(out.command).toContain(`'${objects}:${objects}:ro'`);
-  });
-
-  it('refuses a run Git directory inside the workspace', async () => {
-    mkdirSync(join(ws, 'inside.git'));
-    await expect(
-      dockerRuntime({}, deps()).wrap(
-        launch({ gitDir: join(ws, 'inside.git') }),
-      ),
-    ).rejects.toThrow(/outside the workspace/);
   });
 
   it('refuses a run uuid that is not a plain name', async () => {
@@ -247,15 +239,15 @@ describe('runtime-docker wrap', () => {
   });
 
   it("probes the installed agent once per image with the run's mounts", async () => {
-    const rt = dockerRuntime({ mounts: ['/srv/tools'] }, deps());
+    const rt = dockerRuntime({ mounts: [join(root, 'tools')] }, deps());
     await rt.wrap(launch());
     await rt.wrap(launch({ run: { uuid: 'r-2', id: 8 } }));
     const probes = calls.filter(([, a]) => a.includes('--entrypoint'));
     expect(probes).toHaveLength(1);
     expect(probes[0]?.[1]).toEqual(
       expect.arrayContaining([
-        '/opt/cli:/opt/cli:ro',
-        '/srv/tools:/srv/tools:ro',
+        `${join(root, 'cli')}:${join(root, 'cli')}:ro`,
+        `${join(root, 'tools')}:${join(root, 'tools')}:ro`,
         "command -v 'fake'",
       ]),
     );
@@ -270,7 +262,7 @@ describe('runtime-docker wrap', () => {
       },
     });
     await expect(dockerRuntime({}, d).wrap(launch())).rejects.toThrow(
-      /fake is not found in bakers-runtime:.* with the run's mounts \(\/opt\/cli\)/,
+      /fake is not found in bakers-runtime:.* with the run's mounts \(\S+\/cli\)/,
     );
   });
 

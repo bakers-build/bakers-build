@@ -3,11 +3,10 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { isAbsolute, join, resolve, sep } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type {
   BbRuntime,
@@ -15,9 +14,12 @@ import type {
   RuntimeRun,
 } from '@bakers-build/conductor/contract';
 import {
+  alive,
   type ConductorLogger,
   DispatchBlocked,
   shellQuote,
+  stopOwned,
+  validateMountPlan,
 } from '@bakers-build/core';
 
 export interface MicrosandboxOptions {
@@ -71,10 +73,6 @@ const launcher = fileURLToPath(
     import.meta.url,
   ),
 );
-const within = (path: string, root: string) =>
-  path === root || path.startsWith(root + sep);
-const canonical = (path: string) =>
-  existsSync(path) ? realpathSync(path) : resolve(path);
 /** Host values that mean nothing inside the VM. */
 const HOST_ONLY = (key: string) =>
   key === 'PATH' ||
@@ -141,7 +139,7 @@ export function microsandboxRuntime(
     return image;
   };
 
-  /** The `msb run` argv; every path is checked like runtime-bwrap does. */
+  /** The `msb run` argv. */
   const msbArgs = (
     input: RuntimeLaunch,
     home: string,
@@ -149,63 +147,24 @@ export function microsandboxRuntime(
     secrets: string[],
     guestScript: string,
   ) => {
-    const check = (path: string) => {
-      if (!isAbsolute(path) || path.includes(':') || !existsSync(path))
-        throw new Error(`runtime-microsandbox: invalid path ${path}`);
-      const actual = realpathSync(path);
-      if (
-        actual === '/' ||
-        (deps.env.HOME && within(canonical(deps.env.HOME), actual))
-      )
-        throw new Error(`runtime-microsandbox: refusing broad path ${path}`);
-    };
     const ws = resolve(input.workspacePath);
     const gitDir = input.gitDir;
-    check(ws);
-    if (gitDir) check(gitDir);
-    if (gitDir && within(realpathSync(gitDir), realpathSync(ws)))
-      throw new Error(
-        'runtime-microsandbox: the run Git directory must stay outside the workspace',
-      );
-    if (within(canonical(deps.cachePath), realpathSync(ws)))
-      throw new Error(
-        'runtime-microsandbox: private state must stay outside the worktree',
-      );
-    const readOnly = [
-      deps.cliRoot,
-      ...(input.sharedObjects ? [input.sharedObjects] : []),
-      ...(options.readPaths ?? []),
-      ...(input.readPaths ?? []),
-    ];
-    const binds = input.bindPaths ?? [];
-    for (const { target } of binds)
-      if (target.includes(':') || !within(resolve(target), resolve(home)))
-        throw new Error(
-          `runtime-microsandbox: shared file target outside the run home ${target}`,
-        );
-    const protectedPaths = [
-      canonical(deps.cachePath),
-      ...(gitDir ? [gitDir] : []),
-      join(ws, '.git'),
-      ...readOnly,
-    ].map(canonical);
-    for (const path of [
-      ...(input.writePaths ?? []),
-      ...binds.map(({ source }) => source),
-    ]) {
-      check(path);
-      const actual = realpathSync(path);
-      if (
-        protectedPaths.some(
-          (root) => within(actual, root) || within(root, actual),
-        )
-      )
-        throw new Error(`runtime-microsandbox: protected write path ${path}`);
-    }
-    for (const path of readOnly) check(path);
-    const v = (from: string, to = from, ro = false) => [
+    const { ro, rw, binds } = validateMountPlan({
+      workspace: ws,
+      home,
+      privateState: deps.cachePath,
+      cliRoot: deps.cliRoot,
+      gitDir,
+      sharedObjects: input.sharedObjects,
+      mounts: options.readPaths,
+      readPaths: input.readPaths,
+      writePaths: input.writePaths,
+      binds: input.bindPaths,
+      hostHome: deps.env.HOME,
+    });
+    const v = (from: string, to = from, readOnly = false) => [
       '-v',
-      `${from}:${to}${ro ? ':ro' : ''}`,
+      `${from}:${to}${readOnly ? ':ro' : ''}`,
     ];
     return [
       'run',
@@ -220,16 +179,14 @@ export function microsandboxRuntime(
       ...secrets.flatMap((s) => ['--secret', s]),
       // Parents before what is laid over them, as runtime-bwrap sorts its binds.
       ...[
-        ...readOnly.map((path) => [path, true] as const),
-        ...[ws, home, ...(input.writePaths ?? [])].map(
-          (path) => [path, false] as const,
-        ),
+        ...ro.map((path) => [path, true] as const),
+        ...rw.map((path) => [path, false] as const),
       ]
         .sort(
           ([a], [b]) =>
             a.split(sep).length - b.split(sep).length || a.localeCompare(b),
         )
-        .flatMap(([path, ro]) => v(path, path, ro)),
+        .flatMap(([path, readOnly]) => v(path, path, readOnly)),
       // unverified (msb 0.8.4, no KVM run yet): nested `-v` mounts lay over their parents.
       // The only Git the run sees, over the worktree's `.git`; shared files over the home.
       ...(gitDir ? v(gitDir, join(ws, '.git')) : []),
@@ -404,13 +361,7 @@ export function microsandboxRuntime(
   };
   const launcherAlive = (uuid: string) => {
     const pid = pidOf(uuid);
-    if (!pid || !Number.isSafeInteger(pid) || pid < 2) return false;
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch {
-      return false;
-    }
+    return pid !== undefined && pid > 1 && alive(pid);
   };
   const removeRunFiles = (uuid: string) => {
     const home = join(deps.cachePath, uuid);
@@ -429,18 +380,15 @@ export function microsandboxRuntime(
     const pid = Number(readFileSync(pidPath, 'utf8'));
     if (!Number.isSafeInteger(pid) || pid < 2)
       throw new Error('runtime-microsandbox: invalid launcher pid');
-    let owned = false;
-    try {
-      const command = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
-      owned = command[1] === launcher && command[2] === planPath;
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-    }
-    if (!owned) return;
-    process.kill(pid, 'SIGTERM');
-    for (let i = 0; i < 40 && existsSync(`/proc/${pid}`); i++)
-      await new Promise((done) => setTimeout(done, 50));
-    if (existsSync(`/proc/${pid}`)) process.kill(pid, 'SIGKILL');
+    const stopped = await stopOwned(
+      pid,
+      ({ argv }) => argv[1] === launcher && argv[2] === planPath,
+      { graceMs: 2000, killMs: 1000 },
+    );
+    if (stopped === 'running')
+      throw new Error(
+        'runtime-microsandbox: launcher did not stop; retaining the home',
+      );
   };
   return runtime;
 }

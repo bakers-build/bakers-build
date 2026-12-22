@@ -3,6 +3,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { alive } from '@bakers-build/core';
 
 export type TunnelStatus =
   | { readonly kind: 'ok' | 'starting' | 'dead' | 'stopped' }
@@ -11,15 +12,6 @@ export type TunnelStatus =
 /** A failed connection, as opposed to frps refusing the login. */
 const UNREACHABLE =
   /^dial |i\/o timeout|no such host|connection refused|network is unreachable|bad handshake|^tls:|x509:|EOF$/;
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
 
 async function read(path: string): Promise<string | undefined> {
   try {

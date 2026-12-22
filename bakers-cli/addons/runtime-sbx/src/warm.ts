@@ -7,6 +7,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { alive } from '@bakers-build/core';
 import type { SbxDeps } from './backend.js';
 import { placeholderOf } from './secrets.js';
 
@@ -102,19 +103,10 @@ export function warmState(
   return now - record.created > maxAgeDays * DAY_MS ? 'stale' : 'fresh';
 }
 
-export const pidRuns = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code !== 'ESRCH';
-  }
-};
-
 /** Whether the process that wrote `lock` still runs; unreadable counts as running. */
 const holderRuns = (lock: string) => {
   const pid = Number(readFileSync(lock, 'utf8'));
-  return !Number.isInteger(pid) || pid <= 0 || pidRuns(pid);
+  return !Number.isInteger(pid) || pid <= 0 || alive(pid);
 };
 
 /** Whether `lock` was left behind: its process is gone, or its age says so (the backstop for reused pids). */

@@ -17,7 +17,7 @@
       "type": "array",
       "items": { "type": "string", "pattern": "^/" },
       "default": [],
-      "description": "Extra absolute host paths, mounted read-only at the same path."
+      "description": "Extra absolute host paths, mounted read-only at the same path. Each must exist; never grant the host root or the operator home."
     },
     "egress": {
       "enum": ["host", "allowlist"],
