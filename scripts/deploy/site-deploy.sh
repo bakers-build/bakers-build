@@ -53,7 +53,3 @@ fi
 what="creating the sign-in keys"
 mkdir -p "$OAUTH_KEYS"
 [ -f "$OAUTH_KEYS/private.key" ] || step simple-oauth:generate-keys "$OAUTH_KEYS"
-
-# The private network's login client (vpn profile): created, or updated to the current domain and secret.
-what="writing the private network login"
-[ -z "${VPN_DOMAIN:-}" ] || step bb:vpn-client

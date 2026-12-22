@@ -10,26 +10,27 @@ When the workspace settings name a *VPN login server*, the runner joins it at
 start:
 
 1. It asks the bakers.build server for that address; bakers.build stores no VPN key.
-2. With the OAuth client secret in the option `client_secret`
-   ([step 4](../self-hosting/vpn.md#set-it-up)), it mints a single-use key for
-   `tag:bb-machine` that expires after five minutes. Without the secret it
-   [asks to be admitted](#join-without-a-client-secret).
-3. It runs `tailscale up --reset --login-server <server> --advertise-tags
-   tag:bb-machine --ssh --hostname bb-<machine_id>`. `--reset` drops
-   earlier local Tailscale settings, which would block it.
+2. It runs `tailscale up --reset --login-server <server> --ssh --hostname
+   bb-<machine_id>`. `--reset` drops the machine's earlier local Tailscale
+   settings, which would block it.
+3. It sends the ID of the waiting login to bakers.build, which keeps it for two
+   minutes. The [workspace's `bakers tailscale sync`](../self-hosting/vpn.md#_2-run-the-sync)
+   admits the machine and tags it. The runner waits up to three minutes in the
+   background, else asks again at its next start.
 
 A machine already joined stays. One signed in to another control server, even
 while stopped, is reported and left unchanged. Once joined, the next runner
 start publishes `ssh://bakers@bb-<machine_id>` (`ssh_user` names another local
 user). A manual `connection_url` takes precedence.
 
-### Join without a client secret
+### Join with a client secret
 
-In a [workspace's own Headscale](../self-hosting/vpn.md#a-workspace-s-own-headscale)
-the machine needs no secret. The runner runs `tailscale up` without tags and
-sends the ID of the waiting login to bakers.build, which keeps it for two
-minutes. The workspace's `bakers tailscale sync` admits the machine and tags it. The
-runner waits up to three minutes in the background, else asks again at its next start.
+Only for access rules you write yourself: `bakers tailscale
+sync` gives such a machine no rule and replaces yours.
+
+With your Headscale's OAuth client secret in `client_secret`, limited to
+`tag:bb-machine`, the runner mints a single-use key and joins by itself. Machines
+that share a secret can pose as each other, because each chooses its hostname.
 
 ### Prerequisites
 

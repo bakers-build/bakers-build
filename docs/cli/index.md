@@ -29,7 +29,7 @@ Run `bakers <command> --help` for the options available in your installed versio
 | `bakers info` | Print the resolved project and workspace context as JSON |
 | `bakers ports` | List a ticket worktree's running services and share them over a tunnel |
 | `bakers tailscale up` | Join this computer to the workspace's private network: [bakers tailscale up](#bakers-tailscale-up) |
-| `bakers tailscale sync` | Keep a workspace's own Headscale in step with bakers.build: [Private network](/self-hosting/vpn#a-workspace-s-own-headscale) |
+| `bakers tailscale sync` | Keep a workspace's own Headscale in step with bakers.build: [Private network](/self-hosting/vpn) |
 | `bakers help [command]` | Show help |
 
 ## Install and update

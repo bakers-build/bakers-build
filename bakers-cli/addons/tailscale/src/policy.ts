@@ -1,22 +1,13 @@
-/**
- * What bakers writes: per machine the login server of its network and the
- * e-mails that may see it, plus the active accounts.
- */
-export interface Visibility {
-  machines: {
-    machine_id: string;
-    login_server: string | null;
-    viewers: string[];
-  }[];
-  /** `id` is the subject of the account's sign-in to this network. */
-  accounts: { id: string; mail: string }[];
+/** A machine and the e-mails that may see it. */
+export interface Machine {
+  machine_id: string;
+  viewers: string[];
 }
 
-/** One tailnet node as the Tailscale API lists it. */
+/** One tailnet node. */
 export interface Device {
   id: string;
   name: string;
-  user: string;
   addresses: string[];
   tags?: string[];
 }
@@ -46,15 +37,13 @@ export const hostOf = (machineId: string): string =>
 /**
  * Renders the complete policy: deny by default, per viewer and machine one
  * port-22 accept, and per viewer one ssh accept as `bakers`. An odd machine or
- * viewer is skipped and logged, so every other revocation still applies; a
- * machine of another network than `domain` is none of this policy's business. Throws
+ * viewer is skipped and logged, so every other revocation still applies. Throws
  * when the result could grant more than that, so the caller writes nothing.
  */
 export function render(
-  visibility: Pick<Visibility, 'machines'>,
+  machines: Machine[],
   devices: Device[],
   log: (line: string) => void,
-  domain: string,
 ): Policy {
   // Full replace must keep the tag ownerless, so no user can claim a machine's tag.
   const policy: Policy = {
@@ -64,21 +53,18 @@ export function render(
     ssh: [],
   };
   const sshUsers = new Set<string>();
-  const here = domain.toLowerCase();
   // Owners register IDs independently, so a duplicate could open another owner's node.
-  // A machine of an unknown network may own that node too, so it counts as well.
   const registered = new Map<string, number>();
-  for (const { machine_id, login_server } of visibility.machines) {
-    if ((serverHost(login_server) ?? here) !== here) continue;
+  for (const { machine_id } of machines) {
     registered.set(
       hostOf(machine_id),
       (registered.get(hostOf(machine_id)) ?? 0) + 1,
     );
   }
-  const machines = visibility.machines
-    .filter(({ login_server }) => serverHost(login_server) === here)
-    .sort((a, b) => a.machine_id.localeCompare(b.machine_id));
-  for (const machine of machines) {
+  const sorted = [...machines].sort((a, b) =>
+    a.machine_id.localeCompare(b.machine_id),
+  );
+  for (const machine of sorted) {
     const { machine_id } = machine;
     if ((registered.get(hostOf(machine_id)) ?? 0) > 1) {
       log(`skip machine ${machine_id}: its ID is registered more than once`);
@@ -132,11 +118,6 @@ export function render(
   }
   assertNarrow(policy);
   return policy;
-}
-
-/** The host a login server URL names; null when it is missing or unreadable. */
-export function serverHost(url: string | null): string | null {
-  return url !== null && URL.canParse(url) ? new URL(url).host || null : null;
 }
 
 /** The guard: e-mail sources only, port 22 only, tailnet IPv4 hosts only. */

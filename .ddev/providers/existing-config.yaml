@@ -7,8 +7,6 @@ db_import_command:
     (
       set -ex
       drush site:install --existing-config -y
-      # The local Headscale (docker-compose.headscale.yaml) signs in through this site.
-      drush bb:vpn-client
     )>"${LOG}" 2>&1
     rc=$?
     cat "${LOG}" || true

@@ -1,149 +1,22 @@
 ---
 title: Private network
-description: Run Headscale next to the server, so machines join a private network that people sign in to with their bakers.build account.
+description: Connect a workspace's own Headscale, so machines join a private network that people sign in to with their bakers.build account.
 ---
 
 # Private network
 
-The private network connects people's devices to machines without opening ports on them. It is
-[Headscale](https://headscale.net), an open control server for the Tailscale client, running next
-to the server under the Compose profile `vpn`. People sign in to it with their bakers.build
-account.
+A private network connects people's devices to machines without opening ports on them. bakers.build ships
+and runs none: a workspace brings its own [Headscale](https://headscale.net), an open control server for
+the Tailscale client. This works the same with the hosted bakers.build and with your own server.
 
-## How it works
-
-- A person runs [`bakers tailscale up`](/cli/#bakers-tailscale-up), which opens the
-  bakers.build sign-in; afterwards the device belongs to that person's account (matched by email).
-- A fresh network allows **nothing** between devices. The server writes the rules; nobody can open
-  traffic from their own device.
-- Machines carry the tag `tag:bb-machine`, and only the runners' OAuth client gives it. A person's
-  device that asks for the tag is refused and does not join.
-- Devices find each other by name: a machine with the hostname `bb-build` resolves as `bb-build`.
-- Traffic is relayed, when a direct path fails, through the relay inside Headscale only, never
-  through public relays.
-
-## The domain
-
-Use a hostname of its own, e.g. `vpn.example.org`, and point it at the server:
-
-| Name | Type | Value |
-|---|---|---|
-| `vpn.example.org` | A (and AAAA) | the server |
-
-Open these ports on the server:
-
-| Port | Use |
-|---|---|
-| 443/tcp | control and relay traffic (through Traefik) |
-| 3478/udp | STUN, so devices find a direct path |
-
-Device names live in their own zone, `bakers.internal` by default (`VPN_BASE_DOMAIN`). It must
-differ from `VPN_DOMAIN`.
-
-## Set it up
-
-1. Set `VPN_DOMAIN` and `VPN_OIDC_CLIENT_SECRET` in `.env`. The secret is one more random value
-   (`openssl rand -hex 32`).
-2. Save `vpn.yml` next to `docker-compose.yml` and `traefik.yml`:
-
-```yaml
-# The private network (Headscale) behind Traefik: `docker compose -f docker-compose.yml
-# -f traefik.yml -f vpn.yml --profile vpn up -d`. VPN_DOMAIN carries the Tailscale control and
-# relay traffic; STUN needs UDP 3478 open. bakers gets the login secret from here, only in deploy,
-# which writes the login client; no Headscale key reaches bakers.
-services:
-  deploy:
-    environment:
-      VPN_DOMAIN: ${VPN_DOMAIN:?Set VPN_DOMAIN}
-      VPN_OIDC_CLIENT_SECRET: ${VPN_OIDC_CLIENT_SECRET:?Set VPN_OIDC_CLIENT_SECRET}
-  headscale:
-    labels:
-      traefik.enable: "true"
-      traefik.http.routers.bakers-vpn.rule: Host(`${VPN_DOMAIN}`)
-      traefik.http.routers.bakers-vpn.priority: "1000"
-      traefik.http.routers.bakers-vpn.entrypoints: websecure
-      traefik.http.routers.bakers-vpn.service: bakers-vpn
-      traefik.http.routers.bakers-vpn.tls.certresolver: le
-      traefik.http.services.bakers-vpn.loadbalancer.server.port: "8080"
-  # bakers writes who may see which machine to a file; the policy sync turns it into rules.
-  vpn-perms:
-    image: alpine:3.22.2
-    profiles: [vpn]
-    command: chown 1000:1000 /vpn-state
-    volumes: [vpn_state:/vpn-state]
-    restart: "no"
-  php: &visibility
-    environment:
-      VPN_VISIBILITY_FILE: /var/www/vpn-state/machine-visibility.json
-    volumes: [vpn_state:/var/www/vpn-state]
-  cron: *visibility
-  tailnet-sync:
-    build:
-      context: https://github.com/bakers-build/bakers-build.git#v${BAKERS_VERSION}
-      target: tailnet-sync
-    profiles: [vpn]
-    restart: unless-stopped
-    environment:
-      VISIBILITY_FILE: /vpn-state/machine-visibility.json
-      VPN_API_URL: http://headscale:8080
-      VPN_API_KEY: ${VPN_API_KEY:-}
-      VPN_DOMAIN: ${VPN_DOMAIN}
-    volumes: [vpn_state:/vpn-state:ro]
-    networks: [internal]
-volumes:
-  vpn_state:
-```
-
-3. Start the stack with the profile:
-
-```sh
-docker compose -f docker-compose.yml -f traefik.yml -f vpn.yml --profile vpn up -d
-```
-
-   Every start writes the sign-in client `headscale` on the server: PKCE (S256), the exact
-   redirect `https://VPN_DOMAIN/oidc/callback`, access tokens of five minutes. Headscale waits
-   for the server's sign-in to answer, so it restarts until the server is up.
-
-4. Create the runners' OAuth client. It may only create join keys for `tag:bb-machine`; any other
-   tag is refused. The secret is shown once:
-
-```sh
-docker compose exec headscale headscale api oauth-clients create auth_keys --tags tag:bb-machine -d runners
-```
-
-   It belongs to the runners only, as `client_secret` of the
-   [Tailscale addon](../addons/tailscale.md#options), never in the server's `.env`. With it, each runner mints its own single-use join key
-   ([Tailscale addon](../addons/tailscale.md#private-network)).
-
-5. Create the API key of the policy sync, which writes the rules from who may see which machine:
-
-```sh
-docker compose exec headscale headscale api keys create --expiry 365d
-```
-
-   Add it to `.env` as `VPN_API_KEY` and run the command of step 3 again. Only the `tailnet-sync`
-   container receives it; bakers.build itself never holds a Headscale key. Until it is set, that
-   container restarts with `missing environment variable VPN_API_KEY`, and nobody reaches a
-   machine. Renew the key before it expires.
-
-## Connect a workspace
-
-This Headscale belongs to you as its operator; bakers.build runs no network of its own and holds no
-key for it. A workspace admin enters its address once, in the workspace settings under *VPN login
-server*, as `https://VPN_DOMAIN` (https, host and optional port only). Every runner of the
-workspace then joins it when it starts, provided its machine config holds the secret from step 4. A
-workspace may name any Headscale or Tailscale login server the same way; a Headscale that does not
-run beside the server needs the steps of the next section.
-
-## A workspace's own Headscale
-
-A workspace can run its own Headscale anywhere, for example with a hosted bakers.build. Members sign
-in to it with their bakers.build account, and a sync that the CLI runs on your side
+Members sign in to it with their bakers.build account, and a sync that the CLI runs on your side
 writes the access rules, admits machines and removes the devices of people who leave. bakers.build
 gets no key to your Headscale and never connects to it.
 
 You need Headscale 0.30, reachable over https with a certificate that devices trust, with
-`policy.mode: database`.
+`policy.mode: database`. Its own documentation covers how to install and run it.
+
+## Set it up
 
 ### 1. Create the sign-in client
 
@@ -217,6 +90,8 @@ no agents there, because a run without isolation can read the file.
   workspace settings name another one, the sync logs it and changes nothing. To accept it, set
   `login_server` in that file, and use an API key of the new Headscale.
 - **Clearing the login server ends all access**, while the sync runs.
+- **Start the sync before people sign in.** A Headscale without a policy lets devices reach each other;
+  the first cycle writes one that allows only what bakers.build grants.
 - **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
   hand. Two syncs, or two workspaces with the same Headscale, would undo each other's work.
 - A cycle runs every 15 seconds. A person gets their rules in the first one after signing in, and
@@ -225,6 +100,8 @@ no agents there, because a run without isolation can read the file.
   nobody loses access either.**
 - Devices of people who left or are blocked are deleted.
   Local Headscale users and their devices stay.
+- The sync logs every access it adds or removes. An entry marked `unconfirmed` belongs to a write whose
+  answer was lost, so Headscale may or may not have applied it.
 
 ### 3. Let the machines join
 
@@ -232,13 +109,13 @@ A runner without `client_secret` asks bakers.build to be admitted, and the sync 
 its machine within seconds as `bb-<machine>`. Nothing has to be set on the machine
 ([Tailscale addon](../addons/tailscale.md#private-network)).
 
-A machine that joined earlier with a client secret carries no tag of its own, so it gets no rule.
-Remove `client_secret` from its machine config, run `tailscale logout`, and restart the runner.
+A machine that joined with a [client secret](../addons/tailscale.md#join-with-a-client-secret) carries no
+tag of its own, so it gets no rule. Remove `client_secret` from its machine config, run
+`tailscale logout`, and restart the runner.
 
 Each admitted machine carries `tag:bb-m-<uuid>`, with the UUID of its machine in bakers.build, which
 only the sync can give. A rule follows that tag, so a new machine that takes the name of a removed one
 gets no rule to the old device. When the new machine joins, the sync renames the old device to `old-<id>`.
-The [known limit](#known-limit-a-runner-chooses-its-hostname) below does not apply here.
 
 ## Reach a machine
 
@@ -255,45 +132,6 @@ without a key:
 ssh bakers@bb-build
 ```
 
-Nothing but SSH is open. When you lose sight of a machine in bakers.build, the policy sync closes it within a minute,
-and a blocked or deleted account loses its devices. After a change of email, sign in again.
-
-## The starting policy
-
-The first start stores this policy in Headscale's database:
-
-```json
-{"tagOwners": {"tag:bb-machine": []}, "acls": []}
-```
-
-No rule means no traffic, and an empty owner list means no person may tag a
-device. Later starts keep the stored policy. Check it with:
-
-```sh
-docker compose exec headscale headscale policy get
-```
-
-## Which machines get rules
-
-The policy sync writes rules only for machines that belong to this network: a workspace of the
-machine's runners names `https://VPN_DOMAIN` as its login server. Machines of other networks, or of
-none, get no rule. A machine whose runners work for workspaces with different login servers gets no
-rule in any of them.
-
-Two machines with the same ID both get no rule, and the sync logs it. A machine without a known
-login server counts here, because its device may still be in this network; a machine that names
-another login server does not.
-
-The sync logs every access it adds or removes. An entry marked `unconfirmed` belongs to a write whose
-answer was lost, so Headscale may or may not have applied it.
-
-### Known limit: a runner chooses its hostname
-
-A rule applies to the device named `bb-<machine>`, and the runner picks that name when it joins. All
-runners that share one OAuth client secret can therefore pose as each other: one that joins under
-another machine's name can receive the SSH sessions of the people who may see that machine. Give
-the secret only to runners that you trust equally.
-
-## Without the profile
-
-Leave out `--profile vpn` and `vpn.yml`, and the stack runs without Headscale.
+Nothing but SSH is open. When you lose sight of a machine in bakers.build, the sync closes it within a
+minute, and an account that leaves the workspace or is blocked loses its devices. After a change of email,
+sign in again.

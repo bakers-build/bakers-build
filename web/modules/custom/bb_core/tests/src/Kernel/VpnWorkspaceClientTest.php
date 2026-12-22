@@ -87,6 +87,8 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
     self::assertTrue((bool) $client->get('confidential')->value);
     self::assertTrue((bool) $client->get('pkce')->value);
     self::assertSame(['authorization_code'], array_column($client->get('grant_types')->getValue(), 'value'));
+    self::assertSame(300, (int) $client->get('access_token_expiration')->value);
+    self::assertTrue((bool) $client->get('automatic_authorization')->value);
     self::assertGreaterThanOrEqual(32, strlen($secret));
     self::assertTrue($this->accepts($client, $secret));
   }
@@ -159,9 +161,9 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
     $client_id = 'Headscale-' . $this->workspace->uuid();
     $guest = $this->account('guest');
     $this->addMembership($this->workspace, $guest, ['guest']);
-    self::assertStringContainsString('code=', $this->location($guest, $client_id), 'the lookup ignores case');
+    self::assertStringContainsString('code=', $this->location($guest, ['client_id' => $client_id]), 'the lookup ignores case');
 
-    self::assertStringNotContainsString('code=', $this->location($this->account('stranger'), $client_id));
+    self::assertStringNotContainsString('code=', $this->location($this->account('stranger'), ['client_id' => $client_id]));
   }
 
   /**
@@ -174,17 +176,13 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
     $member = $this->account('member');
     $this->addMembership($this->workspace, $member, ['contributor']);
     VpnConsumer::issue($this->workspace);
-    VpnConsumer::ensure('vpn.server.test', 'dummy-server-secret');
 
-    $clients = [
-      'headscale-' . $this->workspace->uuid() => self::CALLBACK,
-      'headscale' => 'https://vpn.server.test/oidc/callback',
-      'Headscale' => 'https://vpn.server.test/oidc/callback',
-    ];
-    foreach ($clients as $client_id => $callback) {
-      self::assertStringContainsString('code=', $this->location($member, $client_id, $callback), "$client_id: the identity");
+    foreach (['headscale-', 'Headscale-'] as $prefix) {
+      $client_id = $prefix . $this->workspace->uuid();
+      self::assertStringContainsString('code=', $this->location($member, ['client_id' => $client_id]), "$client_id: the identity");
       foreach (['openid profile email bb:session', 'bb:session'] as $scopes) {
-        self::assertStringNotContainsString('code=', $this->location($member, $client_id, $callback, $scopes), "$client_id: $scopes");
+        $location = $this->location($member, ['client_id' => $client_id, 'scope' => $scopes]);
+        self::assertStringNotContainsString('code=', $location, "$client_id: $scopes");
       }
     }
   }
@@ -197,39 +195,133 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
     $dev = $this->account('dev');
     $this->addMembership($this->workspace, $dev, ['contributor']);
 
-    [$claims, $userinfo] = $this->signIn($dev, (string) $this->client()->get('client_id')->value, $secret, self::CALLBACK);
+    [, $claims, $userinfo] = $this->signIn($dev, $secret);
     self::assertSame($dev->uuid(), $claims['sub']);
     self::assertSame('dev@example.test', $claims['email']);
     self::assertSame($dev->uuid(), $userinfo['sub']);
   }
 
   /**
-   * The server's own client admits everyone and keeps its numeric subject.
+   * The code buys a five-minute token and an ID token Headscale can verify.
    */
-  public function testTheServersOwnClientIsUnchanged(): void {
-    VpnConsumer::ensure('vpn.server.test', 'dummy-server-secret');
+  public function testCodeExchangeYieldsShortTokenAndVerifiableIdentity(): void {
+    $secret = VpnConsumer::issue($this->workspace);
     $dev = $this->account('dev');
+    $this->addMembership($this->workspace, $dev, ['contributor']);
 
-    [$claims, $userinfo] = $this->signIn($dev, VpnConsumer::CLIENT_ID, 'dummy-server-secret', 'https://vpn.server.test/oidc/callback');
-    self::assertSame((string) $dev->id(), $claims['sub']);
-    self::assertSame((string) $dev->id(), (string) $userinfo['sub']);
+    [$token, $claims] = $this->signIn($dev, $secret);
+    self::assertLessThanOrEqual(300, $token['expires_in']);
+    self::assertArrayNotHasKey('refresh_token', $token);
+    self::assertTrue($claims['email_verified']);
+    // Headscale names the issuer https://DOMAIN/ and compares verbatim.
+    self::assertSame($this->issuer(), $claims['iss']);
+    self::assertSame('dummy-nonce', $claims['nonce'] ?? NULL);
   }
 
   /**
-   * Signs a person in; returns the ID token's claims and the userinfo.
-   *
-   * @return array{array<string, mixed>, array<string, mixed>}
-   *   Both claim sets.
+   * A client named only `headscale` belongs to no workspace.
    */
-  private function signIn(UserInterface $account, string $client_id, string $secret, string $callback): array {
-    parse_str((string) parse_url($this->location($account, $client_id, $callback), PHP_URL_QUERY), $query);
+  public function testBareHeadscaleClientIsNoPrivateNetworkClient(): void {
+    $this->container->get('entity_type.manager')->getStorage('consumer')->create([
+      'client_id' => 'headscale',
+      'label' => 'headscale',
+    ])->save();
+    VpnConsumer::issue($this->workspace);
+
+    self::assertNull(VpnConsumer::requestedWorkspaceUuid('headscale'));
+    self::assertSame($this->workspace->uuid(), VpnConsumer::requestedWorkspaceUuid('headscale-' . $this->workspace->uuid()));
+  }
+
+  /**
+   * Only the exact callback receives a code.
+   */
+  public function testOtherRedirectsAreRefused(): void {
+    $member = $this->memberWithClient();
+
+    $others = [
+      self::CALLBACK . '/',
+      'https://evil.test/oidc/callback',
+      self::CALLBACK . '?x=1',
+      'http://vpn.acme.test/oidc/callback',
+    ];
+    foreach ($others as $redirect) {
+      $location = $this->location($member, ['redirect_uri' => $redirect]);
+      self::assertStringNotContainsString('code=', $location, $redirect);
+      self::assertFalse(str_starts_with($location, $redirect), $redirect);
+    }
+    self::assertStringStartsWith(self::CALLBACK . '?code=', $this->location($member));
+  }
+
+  /**
+   * An authorize request without a code challenge gets no code.
+   */
+  public function testAuthorizeWithoutPkceIsRefused(): void {
+    $member = $this->memberWithClient();
+
+    $location = $this->location($member, ['code_challenge' => NULL, 'code_challenge_method' => NULL]);
+
+    self::assertStringNotContainsString('code=', $location);
+  }
+
+  /**
+   * Only a signed-in person's valid S256 authorize request keeps a nonce.
+   *
+   * Anonymous requests cannot fill the store.
+   */
+  public function testNonceIsKeptOnlyForSignedInValidChallenges(): void {
+    $member = $this->memberWithClient();
+    $store = $this->container->get('keyvalue.expirable')->get('bb_core.oidc_nonce');
+
+    $this->location(User::getAnonymousUser());
+    self::assertSame([], $store->getAll(), 'anonymous');
+
+    $this->location($member, ['code_challenge' => str_repeat('x', 200)]);
+    self::assertSame([], $store->getAll(), 'malformed challenge');
+
+    $this->location($member);
+    self::assertCount(1, $store->getAll());
+  }
+
+  /**
+   * Headscale finds the issuer through the OIDC discovery document.
+   */
+  public function testDiscoveryServesOpenidConfiguration(): void {
+    $response = $this->handle(Request::create('/.well-known/openid-configuration'));
+
+    self::assertSame(200, $response->getStatusCode());
+    $document = Json::decode((string) $response->getContent());
+    foreach (['issuer', 'authorization_endpoint', 'token_endpoint', 'jwks_uri'] as $key) {
+      self::assertArrayHasKey($key, $document);
+    }
+    self::assertContains('S256', $document['code_challenge_methods_supported'] ?? []);
+    self::assertSame($this->issuer(), $document['issuer']);
+  }
+
+  /**
+   * Issues the client and returns a member who may sign in with it.
+   */
+  private function memberWithClient(): UserInterface {
+    VpnConsumer::issue($this->workspace);
+    $member = $this->account('member');
+    $this->addMembership($this->workspace, $member, ['contributor']);
+    return $member;
+  }
+
+  /**
+   * Signs a person in to the workspace's network.
+   *
+   * @return array{array<string, mixed>, array<string, mixed>, array<string, mixed>}
+   *   The token response, the ID token's claims and the userinfo.
+   */
+  private function signIn(UserInterface $account, string $secret): array {
+    parse_str((string) parse_url($this->location($account), PHP_URL_QUERY), $query);
     // The id_token library reads the host from PHP globals.
     $_SERVER['HTTP_HOST'] = 'localhost';
     $response = $this->handle(Request::create('/oauth/token', 'POST', [
       'grant_type' => 'authorization_code',
-      'client_id' => $client_id,
+      'client_id' => 'headscale-' . $this->workspace->uuid(),
       'client_secret' => $secret,
-      'redirect_uri' => $callback,
+      'redirect_uri' => self::CALLBACK,
       'code' => $query['code'] ?? '',
       'code_verifier' => $this->verifier(),
     ]));
@@ -242,32 +334,44 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
     $request->headers->set('Authorization', 'Bearer ' . $token['access_token']);
     $response = $this->handle($request);
     self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
-    return [$claims, Json::decode((string) $response->getContent())];
+    return [$token, $claims, Json::decode((string) $response->getContent())];
   }
 
   /**
-   * Where the authorize request sends a signed-in person; '' when refused.
+   * Where the authorize request sends a person; '' when refused.
+   *
+   * @param \Drupal\user\UserInterface $account
+   *   Who asks.
+   * @param array<string, string|null> $override
+   *   Parameters replacing Headscale's; NULL drops one.
    */
-  private function location(UserInterface $account, ?string $client_id = NULL, string $callback = self::CALLBACK, string $scope = 'openid profile email'): string {
+  private function location(UserInterface $account, array $override = []): string {
     $this->container->get('current_user')->setAccount($account);
-    $request = Request::create('/oauth/authorize', 'GET', [
+    $query = array_filter($override + [
       'response_type' => 'code',
-      'client_id' => $client_id ?? 'headscale-' . $this->workspace->uuid(),
-      'redirect_uri' => $callback,
-      'scope' => $scope,
+      'client_id' => 'headscale-' . $this->workspace->uuid(),
+      'redirect_uri' => self::CALLBACK,
+      'scope' => 'openid profile email',
       'state' => 'dummy-state',
       'nonce' => 'dummy-nonce',
       'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $this->verifier(), TRUE)), '+/', '-_'), '='),
       'code_challenge_method' => 'S256',
-    ]);
+    ], static fn (?string $value): bool => $value !== NULL);
     try {
       // Uncaught: the themed 403 page needs the installed theme.
-      $response = $this->container->get('http_kernel')->handle($request, HttpKernelInterface::MAIN_REQUEST, FALSE);
+      $response = $this->container->get('http_kernel')->handle(Request::create('/oauth/authorize', 'GET', $query), HttpKernelInterface::MAIN_REQUEST, FALSE);
     }
     catch (AccessDeniedHttpException) {
       return '';
     }
     return (string) $response->headers->get('Location');
+  }
+
+  /**
+   * The issuer Headscale's config names: https://DOMAIN/.
+   */
+  private function issuer(): string {
+    return 'https://' . Request::create('/')->getHost() . '/';
   }
 
   /**

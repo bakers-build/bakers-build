@@ -11,8 +11,6 @@ mkdir -p /var/www/html/tests/artifacts/bakers
   sudo mkdir -p /var/www/html/web/sites/default/files
   sudo chmod -R 0777 /var/www/html/web/sites/default/files
   drush site:install /var/www/html/recipes/bakers -y
-  # The local Headscale (docker-compose.headscale.yaml) signs in through this site.
-  drush bb:vpn-client
   bash "${SEED_CMD}"
 ) >"${LOG}" 2>&1
 rc=$?
