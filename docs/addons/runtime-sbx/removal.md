@@ -31,7 +31,8 @@ tickets wait in the same way.
 ## `sbx rm` fails
 
 For example with `500 Internal Server Error: failed to fully delete`: run `sbx rm -f <name>`
-yourself. If that fails too, run `sbx daemon restart` while no sandbox is in use, then remove it again.
+yourself. If that fails too, run `sbx daemon restart` while no sandbox is in use (it stops them
+all), then remove it again.
 
 ## Older sandboxes made with `--clone`
 
@@ -40,6 +41,6 @@ report names the command that saves them as local branches and removes the sandb
 
 ## Playground sandboxes
 
-They go with `conductor-e2e.sh teardown`. If the worktree of an old playground is
+The playground's `teardown` removes them. If the worktree of an old playground is
 already gone, nothing shows whom its sandboxes belong to: find them with `sbx ls` and
 remove them with `sbx rm -f <name>`.
