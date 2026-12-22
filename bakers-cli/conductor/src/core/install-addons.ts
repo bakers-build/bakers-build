@@ -80,7 +80,15 @@ async function npmCi(cwd: string, signal?: AbortSignal): Promise<void> {
   try {
     await promisify(execFile)(
       'npm',
-      ['ci', '--ignore-scripts', '--allow-git=all', '--no-audit', '--no-fund'],
+      [
+        'ci',
+        '--ignore-scripts',
+        // npm 10 runs a Git package's `prepare` despite --ignore-scripts; `true` does nothing.
+        '--script-shell=true',
+        '--allow-git=all',
+        '--no-audit',
+        '--no-fund',
+      ],
       {
         cwd,
         timeout: NPM_TIMEOUT_MS,

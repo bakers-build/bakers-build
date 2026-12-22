@@ -188,7 +188,7 @@ cp package-lock.json node_modules/addon/installed-from.json
     expect(await installAddons(dir)).toBe('unchanged');
 
     expect(npmCalls()).toHaveLength(1);
-    expect(npmCalls()[0]).toMatch(/^ci --ignore-scripts --allow-git=all/);
+    expect(npmCalls()[0]).toMatch(/^ci --ignore-scripts /);
     expect([
       readFileSync(join(dir, 'package.json'), 'utf8'),
       lockOf(dir),
