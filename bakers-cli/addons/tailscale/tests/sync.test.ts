@@ -12,10 +12,10 @@ const box: Device = {
   addresses: ['100.64.0.7'],
   tags: ['tag:bb-machine'],
 };
-const ANN = '7ec10a10-9703-4f6b-8ae1-7087315d2471';
-const EVE = '0e0e0e0e-9703-4f6b-8ae1-7087315d2471';
+const ANN = '12';
+const EVE = '4';
 /** An untagged device, with the e-mail Headscale kept from the account's last sign-in. */
-const laptop = (id: string, uuid: string, email: string): Node => ({
+const laptop = (id: string, account: string, email: string): Node => ({
   id,
   name: `laptop-${id}`,
   givenName: `laptop-${id}`,
@@ -24,7 +24,7 @@ const laptop = (id: string, uuid: string, email: string): Node => ({
     name: email,
     email,
     provider: 'oidc',
-    providerId: `https://bakers.test/${uuid}`,
+    providerId: `https://bakers.test/${account}`,
   },
 });
 const empty: Policy = {
@@ -112,7 +112,7 @@ const sees = (viewers: string[]): Visibility => ({
   machines: [
     { machine_id: 'box', login_server: 'https://vpn.example.org', viewers },
   ],
-  accounts: [{ uuid: ANN, mail: 'ann@example.com' }],
+  accounts: [{ id: ANN, mail: 'ann@example.com' }],
 });
 const writes = (calls: string[]) =>
   calls.filter((call) => call === 'POST /api/v2/tailnet/-/acl').length;
@@ -215,6 +215,7 @@ describe('syncOnce', () => {
     await syncOnce(w.env, posting(w, refuse), w.log);
     expect(w.lines).toEqual([
       'policy write rejected: /v2/tailnet/-/acl answered 400 bad policy',
+      expect.stringContaining('device 8 of eve@example.com removed'),
     ]);
     expect(w.calls).toContain('DELETE /api/v1/node/8');
   });
@@ -286,6 +287,7 @@ describe('syncOnce', () => {
     w.state.deleteFails = true;
     await syncOnce(w.env, w.fetch, w.log);
     expect(w.lines).toEqual([
+      'device 8 of eve@example.com removed: its account is not active or has another e-mail',
       'node delete failed for eve@example.com (8): /v1/node/8 answered 500 nope',
     ]);
   });
@@ -362,8 +364,9 @@ describe('syncOnce', () => {
     });
     await syncOnce(w.env, w.fetch, w.log);
     expect(w.state.policy).toEqual(granted);
-    expect(w.lines.map((line) => JSON.parse(line).event)).toEqual([
-      'grant_added',
+    expect(w.lines).toEqual([
+      expect.stringContaining('"grant_added"'),
+      expect.stringContaining('device 8 of eve@example.com removed'),
     ]);
     expect(w.calls).toContain('DELETE /api/v1/node/8');
   });

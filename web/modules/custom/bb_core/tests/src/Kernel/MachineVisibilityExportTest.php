@@ -444,12 +444,12 @@ final class MachineVisibilityExportTest extends KernelTestBase {
   /**
    * The file's entries of fixture accounts.
    *
-   * @return list<array{uuid: string, mail: string}>
+   * @return list<array{id: string, mail: string}>
    *   One entry per name.
    */
   private function listed(string ...$names): array {
     return array_values(array_map(fn (string $name): array => [
-      'uuid' => (string) $this->accounts[$name]->uuid(),
+      'id' => (string) $this->accounts[$name]->id(),
       'mail' => $name . '@example.com',
     ], $names));
   }

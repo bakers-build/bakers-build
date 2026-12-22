@@ -8,7 +8,8 @@ export interface Visibility {
     login_server: string | null;
     viewers: string[];
   }[];
-  accounts: { uuid: string; mail: string }[];
+  /** `id` is the subject of the account's sign-in to this network. */
+  accounts: { id: string; mail: string }[];
 }
 
 /** One tailnet node as the Tailscale API lists it. */

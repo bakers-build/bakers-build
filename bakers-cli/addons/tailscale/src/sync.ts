@@ -21,7 +21,7 @@ export interface User {
   name: string;
   email?: string;
   provider?: string;
-  /** For a bakers sign-in: the issuer, then the account's UUID. */
+  /** For a bakers sign-in: the issuer, then the account's ID, in a workspace's own network its UUID. */
   providerId?: string;
 }
 
@@ -106,19 +106,23 @@ export async function syncOnce(
   );
 
   const mails = new Map(
-    visibility.accounts.map(({ uuid, mail }) => [uuid, mail.toLowerCase()]),
+    visibility.accounts.map(({ id, mail }) => [id, mail.toLowerCase()]),
   );
   for (const { id, tags, user } of nodes) {
     // A local Headscale user is the operator's own business.
     if (tags?.length || user?.provider !== 'oidc') continue;
-    const uuid = user.providerId?.split('/').pop() ?? '';
-    if (mails.has(uuid) && mails.get(uuid) === user.email?.toLowerCase())
+    const account = user.providerId?.split('/').pop() ?? '';
+    if (mails.has(account) && mails.get(account) === user.email?.toLowerCase())
       continue;
-    await call(`/v1/node/${id}`, { method: 'DELETE' }).catch((error: unknown) =>
+    const owner = user.email ?? user.name;
+    try {
+      await call(`/v1/node/${id}`, { method: 'DELETE' });
       log(
-        `node delete failed for ${user.email ?? user.name} (${id}): ${message(error)}`,
-      ),
-    );
+        `device ${id} of ${owner} removed: its account is not active or has another e-mail`,
+      );
+    } catch (error) {
+      log(`node delete failed for ${owner} (${id}): ${message(error)}`);
+    }
   }
 }
 
@@ -183,7 +187,7 @@ async function readVisibility(path: string): Promise<Visibility> {
     visibility.accounts.length === 0 ||
     !visibility.accounts.every(
       (account) =>
-        typeof account?.uuid === 'string' && typeof account.mail === 'string',
+        typeof account?.id === 'string' && typeof account.mail === 'string',
     ) ||
     !Array.isArray(visibility.machines) ||
     !visibility.machines.every(

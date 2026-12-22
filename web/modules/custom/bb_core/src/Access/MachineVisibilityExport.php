@@ -110,7 +110,7 @@ final class MachineVisibilityExport implements DestructableInterface {
   /**
    * The file's content.
    *
-   * @return array{machines: list<array{machine_id: string, login_server: string|null, viewers: list<string>}>, accounts: list<array{uuid: string, mail: string}>}
+   * @return array{machines: list<array{machine_id: string, login_server: string|null, viewers: list<string>}>, accounts: list<array{id: string, mail: string}>}
    *   Machines by machine_id with their login server and their viewers'
    *   e-mails, and the active accounts that have an e-mail, by e-mail.
    */
@@ -140,7 +140,8 @@ final class MachineVisibilityExport implements DestructableInterface {
     $accounts = [];
     foreach ($users->loadMultiple($active) as $user) {
       if ($user instanceof UserInterface && $user->getEmail()) {
-        $accounts[] = ['uuid' => (string) $user->uuid(), 'mail' => $user->getEmail()];
+        // The ID is the subject of a sign-in to the network beside this server.
+        $accounts[] = ['id' => (string) $user->id(), 'mail' => $user->getEmail()];
       }
     }
     return ['machines' => $machines, 'accounts' => $accounts];
