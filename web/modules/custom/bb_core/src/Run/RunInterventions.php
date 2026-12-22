@@ -346,7 +346,7 @@ final class RunInterventions {
   }
 
   /**
-   * The run with this uuid, if it exists.
+   * The run with this uuid as stored now, with its ticket, if it exists.
    */
   public function runByUuid(mixed $uuid): ?BbRunInterface {
     if (!is_string($uuid) || $uuid === '') {
@@ -354,7 +354,7 @@ final class RunInterventions {
     }
     $runs = $this->entityTypeManager->getStorage('bb_run')->loadByProperties(['uuid' => $uuid]);
     $run = reset($runs);
-    return $run instanceof BbRunInterface ? $run : NULL;
+    return $run instanceof BbRunInterface ? $this->stored($run) : NULL;
   }
 
   /**

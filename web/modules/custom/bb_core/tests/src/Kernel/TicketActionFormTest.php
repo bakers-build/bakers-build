@@ -69,7 +69,7 @@ final class TicketActionFormTest extends KernelTestBase {
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
       'bb_project', 'bb_ticket', 'bb_comment', 'bb_run',
-      'bb_conductor', 'bb_term', 'bb_environment', 'file',
+      'bb_conductor', 'bb_term', 'bb_environment', 'bb_profile', 'file',
     ] as $type) {
       $this->installEntitySchema($type);
     }
