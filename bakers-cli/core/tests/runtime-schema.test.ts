@@ -172,7 +172,7 @@ describe('slot keys', () => {
     );
   });
 
-  it('gives image to Docker only, shared to Docker, Bubblewrap and microsandbox', () => {
+  it('gives image to Docker and microsandbox, shared to Docker, Bubblewrap and microsandbox', () => {
     expect(
       runtimeValidator('runtime-docker')({ image: 'php:8.3', shared: true }),
     ).toBe(true);
@@ -182,14 +182,12 @@ describe('slot keys', () => {
       runtimeValidator('runtime-microsandbox')({
         shared: true,
         msbHome: '/srv/msb',
+        image: 'php:8.3',
       }),
     ).toBe(true);
-    expect(runtimeValidator('runtime-microsandbox')({ image: 'php:8.3' })).toBe(
-      false,
-    );
   });
 
-  it('takes network allow/ignore in both files, on docker and sbx', () => {
+  it('takes network allow/ignore in both files, on docker, sbx and microsandbox', () => {
     const network = {
       allow: ['getcomposer.org', '*.drupal.org'],
       ignore: ['one.one.one.one'],
@@ -204,7 +202,11 @@ describe('slot keys', () => {
     expect(valid('project', { runtime: { network: { deny: [] } } })).toThrow(
       /runtime/,
     );
-    for (const runtime of ['runtime-docker', 'runtime-sbx'])
+    for (const runtime of [
+      'runtime-docker',
+      'runtime-sbx',
+      'runtime-microsandbox',
+    ])
       expect(runtimeValidator(runtime)({ network })).toBe(true);
   });
 
@@ -225,6 +227,31 @@ describe('slot keys', () => {
       expect(
         runtimeValidator(runtime)({ prompt: 'Sandbox: install freely.' }),
       ).toBe(true);
+  });
+
+  it('gives runtime-microsandbox its size, hosts, secrets and warm start', () => {
+    const validate = runtimeValidator('runtime-microsandbox');
+    expect(
+      validate({
+        memory: '8g',
+        cpus: 4,
+        rootDisk: '30g',
+        allowHosts: ['ftp.drupal.org', '*.example.com'],
+        secrets: { TOKEN: { value: 'v', hosts: ['git.example.com'] } },
+        warm: { maxAgeDays: 3 },
+      }),
+    ).toBe(true);
+    for (const bad of [
+      { memory: '8 GiB' },
+      { cpus: 0 },
+      { rootDisk: 'tmpfs:2g' },
+      { allowHosts: ['https://x'] },
+      { allowHosts: ['*.com'] },
+      { secrets: { TOKEN: { value: 'v', hosts: [] } } },
+      { secrets: { TOKEN: { value: 'v', hosts: ['a,b'] } } },
+      { warm: true },
+    ])
+      expect(validate(bad), JSON.stringify(bad)).toBe(false);
   });
 
   it('gives runtime-sbx its host allowlist, sandbox size and image', () => {

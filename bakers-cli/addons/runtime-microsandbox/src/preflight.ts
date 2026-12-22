@@ -1,7 +1,7 @@
 import { dirname } from 'node:path';
 
 /** The one msb release this runtime is written against; msb is beta and its CLI moves. */
-export const MSB_VERSION = '0.8.4';
+export const MSB_VERSION = '0.8.7';
 
 export interface PreflightDeps {
   platform: NodeJS.Platform;

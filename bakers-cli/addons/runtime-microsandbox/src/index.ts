@@ -80,7 +80,7 @@ export function runtimeMicrosandbox(
     id: 'microsandbox',
     isolates: true,
     boundary: 'microvm',
-    environment: 'host',
+    environment: 'run',
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],

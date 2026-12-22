@@ -29,6 +29,22 @@ export interface MicrosandboxOptions {
   prompt?: string;
   /** msb's state directory; default `$MSB_HOME`. */
   msbHome?: string;
+  /** `msb create -m`; default `8g`. */
+  memory?: string;
+  /** `msb create -c`; default 4. */
+  cpus?: number;
+  /** Size of the ext4 root disk; default `30g`. */
+  rootDisk?: string;
+  /** The image new VMs are created from, instead of the addon's own. */
+  image?: string;
+  /** Hosts each VM may reach beyond the base list and the model API. */
+  allowHosts?: string[];
+  /** Per variable name: the real value and the hosts msb puts it in headers for. */
+  secrets?: Record<string, { value: string; hosts: string[] }>;
+  /** Runtime slot key: `allow` joins allowHosts; `ignore` has no effect. */
+  network?: { allow?: string[]; ignore?: string[] };
+  /** Start new VMs from a warm source per project; absent: cold. */
+  warm?: { maxAgeDays?: number };
 }
 
 export interface MicrosandboxDeps {

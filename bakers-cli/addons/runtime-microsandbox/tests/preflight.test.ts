@@ -55,6 +55,19 @@ it('refuses an msb other than the pinned version', () => {
   );
 });
 
+it.each([
+  '0.8.4',
+  '0.8.70',
+  '10.8.7',
+])('accepts msb 0.8.7 and refuses %s by name', (found) => {
+  expect(() =>
+    preflight(setup({ msbVersion: () => 'msb 0.8.7' })),
+  ).not.toThrow();
+  expect(() => preflight(setup({ msbVersion: () => `msb ${found}` }))).toThrow(
+    `msb is pinned 0.8.7; found msb ${found}`,
+  );
+});
+
 it('refuses when msb is not installed', () => {
   expect(() =>
     preflight(
