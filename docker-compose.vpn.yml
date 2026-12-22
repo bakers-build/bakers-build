@@ -1,5 +1,5 @@
 # Ingress overlay for the private network (Headscale), layered after docker-compose.traefik.yml
-# by stacks that run the `vpn` profile (komodo/bakers.toml: develop):
+# by an operator stack that runs the `vpn` profile; no bakers.build stack does:
 #   file_paths = [..., "docker-compose.traefik.yml", "docker-compose.vpn.yml"]
 # VPN_DOMAIN carries the Tailscale control and DERP traffic; its priority beats the preview
 # wildcard when VPN_DOMAIN lies inside PREVIEW_DOMAIN. bakers gets the login client secret only

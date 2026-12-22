@@ -578,17 +578,9 @@ assert web_env["VPN_DOMAIN"] == "vpn.dummy.example.test" and web_env["VPN_OIDC_C
 
 toml = open("komodo/bakers.toml").read()
 stacks = {m.group(1): m.group(0) for m in re.finditer(r'name = "([^"]+)".*?(?=\n\[\[stack|\Z)', toml, re.S)}
+# bakers runs no private network: every workspace brings its own login server.
 for name, stack in stacks.items():
-    if name != "bakers-develop":
-        assert "vpn" not in stack.lower(), f"{name} runs the vpn profile"
-        continue
-    assert re.search(r"^COMPOSE_PROFILES=docs,previews,vpn$", stack, re.M), name
-    assert '"docker-compose.previews.yml", "docker-compose.vpn.yml"]' in stack, name
-    assert re.search(r"^VPN_DOMAIN=vpn\.dev\.bakers\.run$", stack, re.M), name
-    assert "VPN_OIDC_CLIENT_SECRET=[[" in stack, f"{name}: the vpn secret is not a Komodo variable"
-    assert "VPN_API_KEY" not in stack, f"{name}: a Headscale API key reaches bakers"
-    # The one-shot seed exits after its run; Komodo must not count it as a stopped service.
-    assert re.search(r'^ignore_services\s*=\s*\[.*"headscale-policy".*\]$', stack, re.M), f"{name}: Komodo watches the exited policy seed"
+    assert "vpn" not in stack.lower() and "headscale" not in stack.lower(), f"{name} runs the vpn profile"
 
 # Self-hosted: the same profile and an overlay of its own, shown verbatim in the docs.
 src = "docker/compose"
