@@ -123,7 +123,10 @@ const exec: MicrosandboxDeps['exec'] = async (file, args, opts) => {
     if (args[1] === 'create') snapshots.add(args[2] as string);
     if (args[1] === 'remove') snapshots.delete(args[2] as string);
     return {
-      stdout: JSON.stringify([...snapshots].map((group) => ({ group }))),
+      // As msb 0.8.7 lists groups (recorded).
+      stdout: JSON.stringify(
+        [...snapshots].map((name) => ({ count: 1, head: 'snap_1', name })),
+      ),
     };
   }
   if (verb === 'load') images.push(args[args.indexOf('--tag') + 1] as string);
@@ -654,6 +657,8 @@ it('starts a new VM from the project snapshot and rebuilds it from a clean one',
   await start(runtime({ warm: {} }, warmDeps), 'run-2', 'BB-631');
   const warm = msb('create').at(-1)?.args as string[];
   expect(values(warm, '--from-snapshot')).toEqual([snapshot]);
+  // The snapshot remembers the build VM's mount, which is gone.
+  expect(warm).toContain('--allow-missing-resources');
   expect(warm).not.toContain('--root-disk');
   expect(values(warm, '--secret')).toEqual([
     'CLAUDE_CODE_OAUTH_TOKEN@api.anthropic.com',

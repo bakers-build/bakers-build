@@ -259,7 +259,8 @@ export function microsandboxBackend(
     template?: string,
   ) => {
     const source = template
-      ? ['--from-snapshot', template]
+      ? // It remembers the warm-up's own mount, which no ticket gets.
+        ['--from-snapshot', template, '--allow-missing-resources']
       : [
           '--pull',
           'never',
@@ -546,8 +547,8 @@ export function microsandboxBackend(
           JSON.parse(
             (await msb(['snapshot', 'list', '--format', 'json'])).stdout ||
               '[]',
-          ) as Array<{ group: string }>
-        ).some(({ group }) => group === templateOf(name)),
+          ) as Array<{ name: string }>
+        ).some((group) => group.name === templateOf(name)),
       build: ({ sandbox, name, command, agent, ...w }) => {
         const template = templateOf(name);
         return buildWarm(
