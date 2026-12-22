@@ -5,7 +5,8 @@ import {
   type ConductorLogger,
   DispatchBlocked,
   type EnvFiles,
-  envsDir,
+  envLayerPaths,
+  homeBbDir,
   isDispatchBlocked,
   killRunProcesses,
   loadRunClone,
@@ -368,6 +369,8 @@ export interface ConductorDeps {
   readMachine?: () => Promise<Partial<MachineContext>>;
   /** Every env file, loaded at start; a run gets its layers (`resolveRunEnv`). */
   envFiles?: EnvFiles;
+  /** The `.bakers` folder `envFiles` were loaded from. Default: this user's. */
+  envRoot?: string;
 }
 
 export class Conductor {
@@ -442,6 +445,7 @@ export class Conductor {
   private readonly runHook: HookRunner;
   private readonly readMachine: ConductorDeps['readMachine'];
   private readonly envFiles: EnvFiles;
+  private readonly envRoot: string;
 
   constructor({
     config,
@@ -455,6 +459,7 @@ export class Conductor {
     runHook = shellHookRunner(config.hooks, logger, config.commands),
     readMachine,
     envFiles = {},
+    envRoot = homeBbDir(),
   }: { config: ConductorFileConfig } & ConductorDeps) {
     this.config = config;
     this.remote = remote;
@@ -467,6 +472,7 @@ export class Conductor {
     this.runHook = runHook;
     this.readMachine = readMachine;
     this.envFiles = envFiles;
+    this.envRoot = envRoot;
     this.tunnel = config.tunnel === true;
     if (config.runtime_env_probe)
       config.runtime_env_probe.find = (worktreePath) =>
@@ -813,7 +819,11 @@ export class Conductor {
       );
     for (const [alias, plugin] of Object.entries(this.runtimes.entries)) {
       if (plugin.runtimeEnvFile !== false) continue;
-      const file = join(envsDir(), 'runtime', `.bakers-${alias}.env`);
+      const [, file] = envLayerPaths(
+        { project: '', runtime: alias, harness: '', alias: '' },
+        this.envRoot,
+      );
+      if (!file) continue;
       const model = new Set(
         this.agents.flatMap((a) => Object.keys(a.agent.modelApi?.auth ?? {})),
       );
@@ -2565,6 +2575,7 @@ export class Conductor {
         harness: chosen.agent.id,
         alias: chosen.alias ?? chosen.id,
       },
+      root: this.envRoot,
       files: this.envFiles,
       shell: process.env,
       declared: chosen.agent.secretEnv ?? [],

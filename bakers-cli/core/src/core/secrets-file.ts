@@ -9,8 +9,12 @@ export type Secrets = Readonly<Record<string, string>>;
 
 /** `~/.bakers/.bakers.env`, beside `machine.config.js`; `BAKERS_HOME` applies. */
 export function secretsFilePath(home?: string): string {
-  return join(homeBbDir(home), '.bakers.env');
+  return machineFileIn(homeBbDir(home));
 }
+
+/** Both take the `.bakers` folder itself. */
+const machineFileIn = (root: string) => join(root, '.bakers.env');
+const envsDirIn = (root: string) => join(root, 'envs');
 
 const LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
 
@@ -88,18 +92,18 @@ const LEVELS = ['project', 'runtime', 'agent'] as const;
 
 /** `~/.bakers/envs`, home of the project, runtime and agent env files. */
 export function envsDir(home?: string): string {
-  return join(homeBbDir(home), 'envs');
+  return envsDirIn(homeBbDir(home));
 }
 
-/** The run's env files from general to specific; a later file wins per variable. */
-export function envLayerPaths(key: EnvKey, home?: string): string[] {
-  const dir = envsDir(home);
+/** The run's env files below `root`, the `.bakers` folder, from general to specific; a later file wins per variable. */
+export function envLayerPaths(key: EnvKey, root: string): string[] {
+  const dir = envsDirIn(root);
   const file = (level: string, name: string) =>
     name && !/[/\\]/.test(name)
       ? [join(dir, level, `.bakers-${name}.env`)]
       : [];
   const paths = [
-    secretsFilePath(home),
+    machineFileIn(root),
     ...file('project', key.project),
     ...file('runtime', key.runtime),
     ...file('agent', key.harness),
@@ -131,15 +135,15 @@ export function loadEnvFiles(home?: string): EnvFiles {
   return files;
 }
 
-/** A run's values over its layers, and per name the path of the file it came from. */
+/** A run's values over its layers below `root`, and per name the path of the file it came from. */
 export function layeredEnv(
   key: EnvKey,
   files: EnvFiles,
-  home?: string,
+  root: string,
 ): { values: Record<string, string>; sources: Record<string, string> } {
   const values: Record<string, string> = {};
   const sources: Record<string, string> = {};
-  for (const path of envLayerPaths(key, home))
+  for (const path of envLayerPaths(key, root))
     for (const [name, value] of Object.entries(files[path] ?? {})) {
       values[name] = value;
       sources[name] = path;
@@ -150,6 +154,8 @@ export function layeredEnv(
 /** What decides a run's env layers; `own` is the run's env so far. */
 export interface RunEnvInput {
   key: EnvKey;
+  /** The `.bakers` folder `files` were loaded from. */
+  root: string;
   files: EnvFiles;
   shell: Readonly<Record<string, string | undefined>>;
   /** The names the agent declares; they go through `secrets`. */
@@ -169,6 +175,7 @@ export interface RunEnvInput {
  */
 export function resolveRunEnv({
   key,
+  root,
   files,
   shell,
   declared,
@@ -181,9 +188,9 @@ export function resolveRunEnv({
   env: Record<string, string>;
   sources: Record<string, string>;
 } {
-  const full = layeredEnv(key, files);
+  const full = layeredEnv(key, files, root);
   const layered = runtimeOptsOutOfEnvFile
-    ? layeredEnv({ ...key, runtime: '' }, files)
+    ? layeredEnv({ ...key, runtime: '' }, files, root)
     : full;
   if (runtimeOptsOutOfEnvFile)
     for (const name of modelAuthNames)
@@ -200,7 +207,7 @@ export function resolveRunEnv({
   if (!isolated)
     for (const [name, value] of Object.entries(secrets))
       if (!shell[name]) env[name] = value;
-  const machineFile = secretsFilePath();
+  const machineFile = machineFileIn(root);
   for (const [name, source] of Object.entries(layered.sources)) {
     if (source === machineFile || declared.includes(name) || name in own)
       continue;
@@ -244,7 +251,8 @@ export function addonEnv(
   home?: string,
 ): AddonEnv {
   const key = { project, runtime: '', harness: '', alias: '' };
-  const layered = layeredEnv(key, files, home);
+  const root = homeBbDir(home);
+  const layered = layeredEnv(key, files, root);
   const values: Record<string, string> = {};
   const sources: Record<string, string> = {};
   for (const name of names) {
@@ -257,7 +265,7 @@ export function addonEnv(
   return {
     values,
     sources,
-    searched: ['shell', ...envLayerPaths(key, home).reverse()],
+    searched: ['shell', ...envLayerPaths(key, root).reverse()],
   };
 }
 

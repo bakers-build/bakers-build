@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   type AgentRunContext,
@@ -27,24 +27,22 @@ export function prepareKimiRun(
   const given = { ...context.secrets, ...context.env };
   const keyed = given.KIMI_MODEL_API_KEY && given.KIMI_MODEL_NAME;
   const credentials = join(source, 'credentials');
-  let logins: string[] = [];
-  if (!keyed && existsSync(credentials)) {
-    const home = join(context.homePath, '.kimi-code');
-    mkdirSync(home, { recursive: true });
-    // Before stageHome, which would create the folder without the 0700 mode.
-    mkdirSync(join(home, 'credentials'), { mode: 0o700 });
-    // shortcut: MCP OAuth logins in credentials/mcp/ stay out; bind them when a run needs one.
-    logins = readdirSync(credentials)
-      .filter(
-        (name) =>
-          name.endsWith('.json') && statSync(join(credentials, name)).isFile(),
-      )
-      .map((name) => join('credentials', name));
-  }
+  const shared = !keyed && existsSync(credentials);
+  // shortcut: MCP OAuth logins in credentials/mcp/ stay out; bind them when a run needs one.
+  const logins = shared
+    ? readdirSync(credentials)
+        .filter(
+          (name) =>
+            name.endsWith('.json') &&
+            statSync(join(credentials, name)).isFile(),
+        )
+        .map((name) => join('credentials', name))
+    : [];
   return stageHome(context, {
     source,
     home: '.kimi-code',
     homeEnv: 'KIMI_CODE_HOME',
+    ...(shared ? { dirs: { credentials: 0o700 } } : {}),
     copy: ['config.toml', 'tui.toml', 'mcp.json', 'AGENTS.md'],
     share: ['skills'],
     secrets: KIMI_SECRET_ENV,

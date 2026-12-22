@@ -1,6 +1,7 @@
 /** Stages the private home of one run from a harness's folder on the host. */
 
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -19,6 +20,8 @@ export interface RunHomeLayout {
   home: string;
   /** The env variable that points the harness at the staged home. */
   homeEnv?: string;
+  /** Folders to create before anything is put in them, with their mode: `{ credentials: 0o700 }`. */
+  dirs?: Readonly<Record<string, number>>;
   /** Files and folders the run may change without touching the host's. */
   copy?: readonly string[];
   /** Folders linked read-only. */
@@ -39,6 +42,11 @@ export function stageHome(
   const { source, homeEnv } = layout;
   const home = join(context.homePath, layout.home);
   mkdirSync(home, { recursive: true });
+  for (const [name, mode] of Object.entries(layout.dirs ?? {})) {
+    mkdirSync(join(home, name), { recursive: true, mode });
+    // mkdir applies the umask and leaves an existing folder's mode alone.
+    chmodSync(join(home, name), mode);
+  }
   const present = (names: readonly string[] = []) =>
     names.filter((name) => existsSync(join(source, name)));
 
