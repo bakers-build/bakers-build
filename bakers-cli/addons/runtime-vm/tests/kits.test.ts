@@ -302,18 +302,25 @@ it('keeps the id when only the install path moves, as with a Node upgrade', () =
   expect(idOf('v1')).toEqual(idOf('v2'));
 });
 
-it('refuses a kit with a symlink or an unreadable file, which its id would misstate', () => {
+it('refuses a kit with a symlink, which its id would misstate', () => {
   const dir = kit('k', 'a');
   symlinkSync('/etc/hostname', join(dir, 'link'));
   expect(() => kitIds(resolve({ kits: [dir] }))).toThrow(
     /kit a: .*link is a symlink/,
   );
-  rmSync(join(dir, 'link'));
-  chmodSync(join(dir, 'a.dockerfile'), 0);
-  expect(() => kitIds(resolve({ kits: [dir] }))).toThrow(
-    /kit a: .*a\.dockerfile/,
-  );
 });
+
+// Root reads every file.
+it.skipIf(process.getuid?.() === 0)(
+  'refuses a kit with an unreadable file, which its id would misstate',
+  () => {
+    const dir = kit('k', 'a');
+    chmodSync(join(dir, 'a.dockerfile'), 0);
+    expect(() => kitIds(resolve({ kits: [dir] }))).toThrow(
+      /kit a: .*a\.dockerfile/,
+    );
+  },
+);
 
 it('matches a record made before kits carried their content hash by path', () => {
   const dir = kit('k', 'ddev');
