@@ -17,6 +17,8 @@
 | composer update league/commonmark --minimal-changes | 0 | [composer-update.txt](composer-update.txt) |
 | composer audit --locked, after | 0, no advisories (doctrine/common abandoned, no replacement) | [audit-after.txt](audit-after.txt) |
 
+No DDEV site was updated: Composer ran with `--no-install`, so there is no local `updb`, `cim` or `config:status` log. The CI job `update_from_release` covers installation and deployment instead: it built the image from this lock file, installed release 0.30.0, ran the deployment (`updb`, `cim`) with the new image and passed its data checks.
+
 ## Patch ledger
 
 No patch targets this package.
