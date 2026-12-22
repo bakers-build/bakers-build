@@ -2408,9 +2408,9 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       expect(warn.mock.calls.flat().join('\n')).not.toMatch(/kits/);
       warn.mockRestore();
       const kits = join(dirname(cfg.config_path), 'kits');
-      expect(cfg.watch_paths?.dirs).toEqual(
-        expect.arrayContaining([join(kits, 'ddev'), join(kits, 'own')]),
-      );
+      expect(cfg.watch_paths?.dirs).toEqual(expect.arrayContaining([kits]));
+      // Also when the folder appears later.
+      expect(cfg.watch_paths?.files).toContain(kits);
       expect(cfg.watch_paths?.files).toContainEqual(
         expect.stringMatching(/\/\.ddev\/config\.yaml$/),
       );

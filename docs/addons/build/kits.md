@@ -25,8 +25,8 @@ projects with the runtime's `kits` and `kitArgs` options.
 - **Which value an argument gets:** the machine's `kitArgs` (`ddev.version` before `version`), then
   the project's, then the kit's default.
 - **DDEV version:** without a value the kit's default is used if it satisfies
-  `ddev_version_constraint` in `.ddev/config.yaml`. If it does not, the runtime stops and asks for
-  `runtime.kits.ddev.version`.
+  `ddev_version_constraint` in `.ddev/config.yaml`. If it does not, runs are held and the
+  message asks for `runtime.kits.ddev.version`.
 - **When it applies:** the runner reads config and kits from the project checkout, never from a
   ticket's worktree, so a change takes effect once it is merged there.
 
@@ -95,8 +95,10 @@ COPY --from=fetch /out/ /usr/local/bin/
 
 - A failing startup command stops the run and names the kit. The next try runs it again.
 - A kit folder holds plain files only; a symlink is refused.
-- sbx accepts the format's other fields and capabilities too. microsandbox refuses a kit that uses
-  them and names what it cannot apply.
+- A kit that does not work as configured holds the runs of that runtime only, with the reason.
+- sbx accepts the format's other fields and capabilities too. microsandbox takes only the
+  files of the last build stage: it refuses a kit that uses other fields or sets `ENV` there, and
+  names what it cannot apply.
 - The runner's host builds the kit, so review `.bakers/kits` like the project's hooks.
 
 ## Changes

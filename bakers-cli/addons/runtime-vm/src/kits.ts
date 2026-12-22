@@ -25,6 +25,9 @@ export const BUNDLED_KITS = fileURLToPath(
 );
 const LIFECYCLE = 'com.docker.sandbox/lifecycle@1';
 
+/** Kits or arguments that do not work as configured; {@link kitGuard} keeps it to the runtime it concerns. */
+export class KitError extends Error {}
+
 export interface KitArg {
   default?: string;
   required?: boolean;
@@ -76,6 +79,8 @@ export interface KitInput {
   linkRoot: string;
   /** What the runtime's own image provides, in any version. */
   base: string[];
+  /** The image provides more than `base` names: a need nobody here names is left to the backend's own check. */
+  openBase?: boolean;
   bundledRoot?: string;
 }
 
@@ -95,7 +100,18 @@ export const projectKitsOf = async (config: {
 const sha8 = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 8);
 const nameOfRef = (ref: string) =>
-  basename(ref.replace(/[@#?].*$/, '')).replace(/(:[^:]*|\.git)$/, '');
+  isAbsolute(ref)
+    ? basename(ref)
+    : basename(ref.replace(/[#?].*$/, ''))
+        .replace(/@.*$/, '')
+        .replace(/(:[^:]*|\.git)$/, '');
+const patternOf = (pattern: string) => {
+  try {
+    return new RegExp(`^(?:${pattern})$`);
+  } catch {
+    return undefined;
+  }
+};
 const isDir = (path: string) =>
   statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
 const kitsIn = (dir: string) => (isDir(dir) ? readdirSync(dir).sort() : []);
@@ -105,15 +121,30 @@ export function parseKit(dir: string): KitDescriptor {
   const name = basename(dir);
   const raw = parse(readFileSync(join(dir, `${name}.yaml`), 'utf8')) ?? {};
   if (String(raw.schemaVersion) !== '3' || raw.kind !== 'mixin')
-    throw new Error(`${name}.yaml is no mixin of schemaVersion "3"`);
+    throw new KitError(`${name}.yaml is no mixin of schemaVersion "3"`);
   const startup: KitDescriptor['startup'] = [];
   const unsupported = ['build', 'dockerfile', 'conflicts', 'integrates'].filter(
     (key) => raw[key] !== undefined,
   );
   if (!existsSync(join(dir, `${name}.dockerfile`)))
     unsupported.push(`no ${name}.dockerfile`);
-  for (const [arg, { buildArg }] of Object.entries<KitArg>(raw.args ?? {}))
+  // Only the files of the final stage reach a microsandbox image.
+  else if (
+    /^\s*ENV\s/im.test(
+      readFileSync(join(dir, `${name}.dockerfile`), 'utf8')
+        .split(/^\s*FROM\s/im)
+        .at(-1) ?? '',
+    )
+  )
+    unsupported.push(`ENV in ${name}.dockerfile`);
+  for (const [arg, { buildArg, pattern }] of Object.entries<KitArg>(
+    raw.args ?? {},
+  )) {
     if (!buildArg) unsupported.push(`argument ${arg} without buildArg`);
+    // sbx reads RE2, which has forms JavaScript lacks.
+    if (pattern !== undefined && !patternOf(pattern))
+      unsupported.push(`pattern of argument ${arg}`);
+  }
   for (const { type, config } of raw.capabilities ?? []) {
     if (type !== LIFECYCLE) {
       unsupported.push(type);
@@ -159,7 +190,7 @@ function argsOf(
   );
   for (const arg of [...Object.keys(project), ...scoped])
     if (!Object.hasOwn(args, arg))
-      throw new Error(
+      throw new KitError(
         `${input.label}: kit ${name} declares no argument ${arg}; declared: ${Object.keys(args).join(', ') || 'none'}`,
       );
   const values: Record<string, string> = {};
@@ -171,12 +202,12 @@ function argsOf(
         try {
           value = ddevVersion(input.ddevConfig, value);
         } catch (err) {
-          throw new Error(`${input.label}: ${(err as Error).message}`);
+          throw new KitError(`${input.label}: ${(err as Error).message}`);
         }
     }
     if (value === undefined) {
       if (spec.required)
-        throw new Error(
+        throw new KitError(
           `${input.label}: kit ${name} needs the argument ${arg}; set runtime.kits.${name}.${arg} in the project config`,
         );
       continue;
@@ -184,10 +215,10 @@ function argsOf(
     const wanted = spec.enum
       ? spec.enum.map(String).includes(value) || spec.enum.join(', ')
       : spec.pattern === undefined ||
-        new RegExp(`^(?:${spec.pattern})$`).test(value) ||
+        (patternOf(spec.pattern)?.test(value) ?? true) ||
         spec.pattern;
     if (wanted !== true)
-      throw new Error(
+      throw new KitError(
         `${input.label}: kit ${name}: argument ${arg} ${JSON.stringify(value)} does not match ${wanted}`,
       );
     values[arg] = value;
@@ -196,14 +227,20 @@ function argsOf(
 }
 
 /** Whether one of `provided` (`<name>@<version>`) meets `<name> <comparators>`. */
-function meets(need: string, provided: string[], base: string[]): boolean {
+function meets(
+  need: string,
+  provided: string[],
+  { base, openBase }: KitInput,
+): boolean {
   const [, id = '', constraint = ''] =
     /^\s*([^\s<>=]+)\s*(.*)$/.exec(need) ?? [];
   const bare = (name: string) => name.replace(/^com\.docker\.kit\//, '');
   if (base.includes(bare(id))) return true;
-  return provided.some((entry) => {
-    const [name = '', version] = entry.split('@');
-    if (bare(name) !== bare(id)) return false;
+  const providers = provided
+    .map((entry) => entry.split('@'))
+    .filter(([name = '']) => bare(name) === bare(id));
+  if (!providers.length) return openBase ?? false;
+  return providers.some(([, version]) => {
     if (!constraint) return true;
     const found = semver.coerce(version);
     const range = rangeOf(constraint);
@@ -227,7 +264,7 @@ export function resolveKits(input: KitInput): Kit[] {
       .find((path) => path && isDir(path));
     if (!dir) {
       const own = projectKits ? kitsIn(projectKits) : [];
-      throw new Error(
+      throw new KitError(
         `${label}: no kit ${name}; bundled: ${kitsIn(bundledRoot).join(', ')}${own.length ? `; in ${projectKits}: ${own.join(', ')}` : ''}`,
       );
     }
@@ -261,25 +298,28 @@ export function resolveKits(input: KitInput): Kit[] {
     } catch (err) {
       // sbx also takes formats this parser does not know.
       if (!bare) return { name, ref, dir: ref, args: { ...project[name] } };
-      throw new Error(`${label}: kit ${name}: ${(err as Error).message}`);
+      throw new KitError(`${label}: kit ${name}: ${(err as Error).message}`);
     }
     const args = argsOf(name, descriptor, input);
+    const filled = (text: string) =>
+      text.replace(
+        /\$\{\{\s*kit\.args\.(\w+)\s*\}\}/g,
+        (_, arg) => args[arg] ?? '',
+      );
+    descriptor.provides = descriptor.provides.map(filled);
+    for (const entry of descriptor.startup)
+      entry.command = entry.command.map(filled);
     return { name, ref, dir: ref, descriptor, args };
   });
   // What a kit without a descriptor provides is unknown here; sbx checks it.
   if (kits.every((kit) => kit.descriptor)) {
-    const provided = kits.flatMap(({ descriptor, args }) =>
-      (descriptor?.provides ?? []).map((entry) =>
-        entry.replace(
-          /\$\{\{\s*kit\.args\.(\w+)\s*\}\}/g,
-          (_, arg) => args[arg] ?? '',
-        ),
-      ),
+    const provided = kits.flatMap(
+      ({ descriptor }) => descriptor?.provides ?? [],
     );
     for (const { name, descriptor } of kits)
       for (const need of descriptor?.requires ?? [])
-        if (!meets(need, provided, input.base))
-          throw new Error(
+        if (!meets(need, provided, input))
+          throw new KitError(
             `${label}: kit ${name} requires ${need}, which no kit here provides`,
           );
   }
@@ -308,7 +348,7 @@ const filesOf = (dir: string, prefix = ''): string[] =>
         return filesOf(join(dir, entry.name), `${file}/`);
       // A build would copy the link, the hash its target.
       if (!entry.isFile())
-        throw new Error(
+        throw new KitError(
           `${file} is ${entry.isSymbolicLink() ? 'a symlink' : 'no regular file'}; a kit holds plain files only`,
         );
       return entry.name === 'README.md' ? [] : [file];
@@ -330,7 +370,7 @@ export const kitIds = (kits: Kit[]) =>
           .update('\0')
           .update(readFileSync(join(dir, file)));
     } catch (err) {
-      throw new Error(`kit ${name}: ${(err as Error).message}`);
+      throw new KitError(`kit ${name}: ${(err as Error).message}`);
     }
     return `${basename(ref)}#${hash.digest('hex').slice(0, 8)}`;
   });
@@ -343,3 +383,11 @@ export const sameKits = (recorded: string[], ids: string[]) =>
       kit === ids[i] ||
       (!kit.includes('#') && ids[i]?.startsWith(`${basename(kit)}#`)),
   );
+
+/** Refuses to build from other files than the ids, and so records and tags, were taken from. */
+export function assertKitsUnchanged(label: string, kits: Kit[], ids: string[]) {
+  if (kitIds(kits).join('\n') !== ids.join('\n'))
+    throw new Error(
+      `${label}: kit files changed since the runner read them; restart the runner`,
+    );
+}

@@ -10,9 +10,12 @@ import {
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  assertKitsUnchanged,
   buildWarm,
   DEFAULT_CPUS,
   DEFAULT_MEMORY,
+  KitError,
+  kitGuard,
   kitIds,
   resolveKits,
   type VmAgent,
@@ -117,6 +120,52 @@ export const msbList =
       ) as Array<{ name: string; status: string }>
     ).map(({ name, status }) => ({ name, running: status === 'Running' }));
 
+/** The kits of machine and project, refusing what an image cannot hold. */
+function imageKits(
+  label: string,
+  options: MicrosandboxOptions,
+  deps: MicrosandboxDeps,
+) {
+  const kits = resolveKits({
+    label,
+    kits: options.kits,
+    kitArgs: options.kitArgs,
+    ...deps.projectKits,
+    linkRoot: join(deps.cachePath, 'kits'),
+    // Of the image: Docker Engine, and Node from runtime-docker's.
+    base: ['docker', 'node'],
+  }).map(({ descriptor, dir, ...kit }) => {
+    if (!descriptor || !dir)
+      throw new KitError(
+        `${label}: kit ${kit.ref} is no bundled or project kit and no local directory with a v3 mixin`,
+      );
+    if (descriptor.unsupported.length)
+      throw new KitError(
+        `${label}: kit ${kit.name} uses ${descriptor.unsupported.join(', ')}, which only sbx can apply`,
+      );
+    return { ...kit, descriptor, dir };
+  });
+  // `ddev.version` may be meant for other projects; a typo looks the same.
+  const known = kits.flatMap(({ name, args }) =>
+    Object.keys(args).flatMap((arg) => [arg, `${name}.${arg}`]),
+  );
+  for (const arg of Object.keys(options.kitArgs ?? {}))
+    if (kits.length && !known.includes(arg))
+      deps.logger.warn(
+        {},
+        `${label}: kitArgs ${arg} is an argument of no kit of this project`,
+      );
+  const ids = kitIds(kits);
+  /** `<name>#<hash>` and its arguments each: what the image, the record and the snapshot depend on. */
+  const kitKeys = ids.map((id, i) => {
+    const args = Object.entries(kits[i]?.args ?? {}).map((arg) =>
+      arg.join('='),
+    );
+    return [id, ...args].join(' ');
+  });
+  return { kits, ids, kitKeys };
+}
+
 function microsandboxBackend(
   options: MicrosandboxOptions,
   deps: MicrosandboxDeps,
@@ -131,32 +180,7 @@ function microsandboxBackend(
       env: { MSB_HOME: deps.msbHome, ...env },
       ...(input === undefined ? {} : { input }),
     });
-  const kits = resolveKits({
-    label,
-    kits: options.kits,
-    kitArgs: options.kitArgs,
-    ...deps.projectKits,
-    linkRoot: join(deps.cachePath, 'kits'),
-    // Of the image: Docker Engine, and Node from runtime-docker's.
-    base: ['docker', 'node'],
-  }).map(({ descriptor, dir, ...kit }) => {
-    if (!descriptor || !dir)
-      throw new Error(
-        `${label}: kit ${kit.ref} is no bundled or project kit and no local directory with a v3 mixin`,
-      );
-    if (descriptor.unsupported.length)
-      throw new Error(
-        `${label}: kit ${kit.name} uses ${descriptor.unsupported.join(', ')}, which only sbx can apply`,
-      );
-    return { ...kit, descriptor, dir };
-  });
-  /** `<name>#<hash>` and its arguments each: what the image, the record and the snapshot depend on. */
-  const kitKeys = kitIds(kits).map((id, i) => {
-    const args = Object.entries(kits[i]?.args ?? {}).map((arg) =>
-      arg.join('='),
-    );
-    return [id, ...args].join(' ');
-  });
+  const { kits, ids, kitKeys } = imageKits(label, options, deps);
   const user = `${deps.uid}:${deps.gid}`;
   const file = (name: string, kind: string) =>
     join(deps.cachePath, `${name}.${kind}`);
@@ -275,7 +299,11 @@ function microsandboxBackend(
         deps.imageDir,
       ]);
     }
-    if (kits.length) await layerKits(plain, image);
+    if (kits.length) {
+      await layerKits(plain, image);
+      // Before it gets loaded under a name that says otherwise.
+      assertKitsUnchanged(label, kits, ids);
+    }
     await loadImage(image);
     return image;
   };
@@ -329,6 +357,13 @@ function microsandboxBackend(
         ...source,
       ],
       envOf(name),
+    );
+    // Its own kits', as others may be configured when it starts again.
+    writeRecord(
+      file(name, 'startup'),
+      kits.flatMap(({ name: kit, descriptor }) =>
+        descriptor.startup.map((entry) => ({ kit, ...entry })),
+      ),
     );
   };
 
@@ -411,25 +446,29 @@ function microsandboxBackend(
         `${label}: Docker does not answer in sandbox ${name}; provision_up will fail there`,
       ),
     );
-    for (const { name: kit, descriptor } of kits)
-      for (const { command, user: as = user } of descriptor.startup)
-        await msb([
-          'exec',
-          '--no-stdin',
-          '-u',
-          as,
-          name,
-          '--',
-          'sh',
-          '-c',
-          `${GUEST_HOME}\nexec "$@"`,
-          'sh',
-          ...command,
-        ]).catch((err: unknown) => {
-          throw new Error(
-            `${label}: kit ${kit}: its startup command failed in sandbox ${name}: ${err instanceof Error ? err.message : String(err)}`,
-          );
-        });
+    // Absent for a VM made before kits.
+    const startup =
+      readRecord<Array<{ kit: string; command: string[]; user?: string }>>(
+        file(name, 'startup'),
+      ) ?? [];
+    for (const { kit, command, user: as = user } of startup)
+      await msb([
+        'exec',
+        '--no-stdin',
+        '-u',
+        as,
+        name,
+        '--',
+        'sh',
+        '-c',
+        `${GUEST_HOME}\nexec "$@"`,
+        'sh',
+        ...command,
+      ]).catch((err: unknown) => {
+        throw new Error(
+          `${label}: kit ${kit}: its startup command failed in sandbox ${name}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      });
     booted.add(name);
   };
 
@@ -734,7 +773,9 @@ export const microsandboxRuntime = (
   options: MicrosandboxOptions,
   deps: MicrosandboxDeps,
 ): BbRuntime => {
-  const runtime = vmRuntime(microsandboxBackend(options, deps), options, deps);
+  const runtime = kitGuard('runtime-microsandbox', options, deps, (o, d) =>
+    vmRuntime(microsandboxBackend(o, d), o, d),
+  );
   const { readPaths } = options;
   return readPaths
     ? {

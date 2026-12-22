@@ -1,14 +1,17 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  assertKitsUnchanged,
   DEFAULT_CPUS,
   DEFAULT_MEMORY,
   holds,
   kitArgFlags,
+  kitGuard,
   kitIds,
   resolveKits,
   sameKits,
   sandboxPrefix,
+  type VmAgent,
   type VmBackend,
   type VmDeps,
   type VmInfo,
@@ -118,8 +121,9 @@ function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
     kitArgs: options.kitArgs,
     ...deps.projectKits,
     linkRoot: join(deps.cachePath, 'kits'),
-    // The claude kit brings Docker.
+    // The claude kit brings Docker, and more that only sbx knows.
     base: ['docker'],
+    openBase: true,
   });
   const kitArgs = kitArgFlags(options.kitArgs, deps.projectKits?.project);
   /** `sbx create` flags; from a warm template its image replaces `image`. */
@@ -148,6 +152,7 @@ function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
     exists: async (name) =>
       (await sbx(['ls'])).stdout.split(/\s+/).includes(name),
     async create({ name, workload, mounts, warm }) {
+      assertKitsUnchanged(label, resolved, kits);
       // sbx names its agent workloads like the harness ids; an unknown one fails here.
       // sbx 0.51: extra workspaces mount at their host path, `:ro` read-only.
       await sbx([
@@ -165,14 +170,14 @@ function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
     },
     ...(resolved.some(({ descriptor }) => descriptor?.startup.length)
       ? {
-          async start(name: string) {
+          async start(name: string, agent?: VmAgent) {
             // Starts a stopped sandbox; its startup commands have ended by then.
             const failed = (
               await sbx(['exec', name, 'sh', '-c', STARTUP_FAILURE_SCRIPT])
             ).stdout.trim();
             if (!failed) return;
-            // The next start boots it again and so repeats the command.
-            await sbx(['stop', name]).catch(() => {});
+            // The next run boots it again and so repeats the command; a command leaves it to an agent that may work in it.
+            if (agent) await sbx(['stop', name]).catch(() => {});
             const kit = /-startup-(.+?)\//.exec(failed)?.[1] ?? 'unknown';
             throw new Error(
               `${label}: kit ${kit}: its startup command failed in sandbox ${name} (${STARTUP_LOG}): ${failed}`,
@@ -452,4 +457,6 @@ function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
 }
 
 export const sbxRuntime = (options: SbxOptions, deps: SbxDeps): BbRuntime =>
-  vmRuntime(sbxBackend(options, deps), options, deps);
+  kitGuard('runtime-sbx', options, deps, (o, d) =>
+    vmRuntime(sbxBackend(o, d), o, d),
+  );

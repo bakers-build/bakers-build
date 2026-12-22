@@ -505,14 +505,52 @@ it('holds the run when a startup command fails, names the kit and repeats it at 
   expect(msb('create')).toHaveLength(1);
 });
 
-it('refuses a kit only sbx can apply, naming kit and reason', () => {
+it('refuses a kit only sbx can apply, naming kit and reason', async () => {
   projectKit('net', '  - type: com.docker.sandbox/network@1\n');
-  expect(() => runtime({}, withKits({ net: {} }))).toThrow(
+  await expect(
+    start(runtime({}, withKits({ net: {} })), 'run-1'),
+  ).rejects.toThrow(
     /runtime-microsandbox: kit net uses com\.docker\.sandbox\/network@1/,
   );
-  expect(() => runtime({ kits: ['docker.io/sbx/playwright'] })).toThrow(
+  await expect(
+    start(runtime({ kits: ['docker.io/sbx/playwright'] }), 'run-2'),
+  ).rejects.toThrow(
     /runtime-microsandbox: kit docker\.io\/sbx\/playwright .*local directory/,
   );
+});
+
+it('runs in a VM only the startup commands of the kits it was made with', async () => {
+  projectKit();
+  await start(runtime(), 'run-1');
+  // The project adds a kit and the runner restarts while the agent works.
+  const later = runtime({}, withKits({ tool: {} }));
+  await later.envCommand?.(workspaceOf('BB-63'), 'true', [], 'provision_up');
+  expect(startups()).toEqual([]);
+});
+
+it('loads no image whose kit files changed while it was built', async () => {
+  const dir = projectKit();
+  const changing: MicrosandboxDeps['exec'] = async (file, args, opts) => {
+    if (args[0] === 'build' && args.includes('-f'))
+      writeFileSync(join(dir, 'tool.dockerfile'), 'FROM x\n');
+    return exec(file, args, opts);
+  };
+  await expect(
+    start(runtime({}, withKits({ tool: {} }, { exec: changing })), 'run-1'),
+  ).rejects.toThrow(/kit files changed.*restart the runner/);
+  expect(msb('load')).toEqual([]);
+});
+
+it('warns about a machine kit argument no kit here takes', async () => {
+  await start(
+    runtime({
+      kits: ['ddev'],
+      kitArgs: { versoin: '1.25.5', 'ddev.version': '1.25.5' },
+    }),
+    'run-1',
+  );
+  expect(warnings.join('\n')).toMatch(/kitArgs versoin/);
+  expect(warnings.join('\n')).not.toMatch(/ddev\.version/);
 });
 
 it('holds a VM whose kits or arguments changed, and one from before kits only for a kit its image lacked', async () => {

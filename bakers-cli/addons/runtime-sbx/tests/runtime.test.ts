@@ -1157,6 +1157,42 @@ it('refuses a sandbox whose kit arguments changed, and reuses one recorded witho
   expect(sbx('create')).toHaveLength(1);
 });
 
+it('keeps the runtime alive with a broken kit config: runs are held, closed tickets still go', async () => {
+  await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const rt = runtime({ kits: ['nope'] });
+  const err = await start(rt, 'run-2').catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(/runtime-sbx: no kit nope; bundled/);
+  await expect(rt.envCommand?.(workspace, 'up', [], 'ddev')).rejects.toThrow(
+    /no kit nope/,
+  );
+  expect(JSON.stringify(warnings)).toMatch(/no kit nope/);
+  await rt.removeTicket?.(closed());
+  expect(sandboxes.has(name)).toBe(false);
+});
+
+it('makes no sandbox from kit files that changed since it recorded them', async () => {
+  const over = withProjectKit();
+  const rt = runtime({}, over);
+  writeFileSync(join(root, 'project-kits/tool/tool.dockerfile'), 'FROM x\n');
+  await expect(start(rt, 'run-1')).rejects.toThrow(
+    /kit files changed.*restart the runner/,
+  );
+  expect(sbx('create')).toHaveLength(0);
+});
+
+it('checks the startup commands again after a restart for a stale mount', async () => {
+  const rt = runtime({}, withProjectKit());
+  await start(rt, 'run-1');
+  staleMount = 'until-stop';
+  const checks = () =>
+    calls.filter((c) => c.args.at(-1) === STARTUP_FAILURE_SCRIPT).length;
+  const before = checks();
+  await start(rt, 'run-2');
+  expect(checks()).toBe(before + 2);
+});
+
 it('stops a run and a command when a startup command of a kit failed, naming the kit', async () => {
   startupFailure =
     'fail /etc/durable-startup.d/002-startup-tool/000-cmd.sh exit=1: no such site\n';
@@ -1170,6 +1206,8 @@ it('stops a run and a command when a startup command of a kit failed, naming the
   await expect(rt.envCommand?.(workspace, 'up', [], 'ddev')).rejects.toThrow(
     failed,
   );
+  // A command never stops the sandbox: an agent may work in it.
+  expect(sbx('stop')).toHaveLength(1);
   startupFailure = '';
   await start(rt, 'run-2');
   expect(sbx('create')).toHaveLength(1);

@@ -194,6 +194,54 @@ it('compares a required version with the one the arguments give', () => {
   expect(resolve({ project: project('2.1.0') })).toHaveLength(2);
 });
 
+it('leaves a need no known kit names to an open base, but not a wrong version', () => {
+  kit('bundled', 'site', 'requires: ["com.docker.kit.deb/bash >= 5"]\n');
+  expect(() => resolve({ kits: ['site'] })).toThrow(/requires/);
+  expect(resolve({ kits: ['site'], openBase: true })).toHaveLength(1);
+  kit('bundled', 'late', 'requires: ["tool >= 2"]\n');
+  kit('bundled', 'tool');
+  expect(() => resolve({ kits: ['late', 'tool'], openBase: true })).toThrow(
+    /late requires tool >= 2/,
+  );
+});
+
+it('puts argument values into startup commands', () => {
+  kit(
+    'bundled',
+    'a',
+    `${VERSION}capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config: { startup: [{ command: "init \${{ kit.args.version }}" }] }
+`,
+  );
+  const [found] = resolve({ project: { a: { version: '2.0' } } });
+  expect(found?.descriptor?.startup[0]?.command.at(-1)).toBe('init 2.0');
+});
+
+it('names an ENV of the final stage and a pattern it cannot read as unsupported', () => {
+  const dir = kit(
+    'k',
+    'a',
+    `args:\n  v: { default: "x", pattern: '(?i)[a-z]+', buildArg: V }\n`,
+  );
+  const file = join(dir, 'a.dockerfile');
+  writeFileSync(file, 'FROM alpine AS b\nENV A=1\nFROM scratch\n');
+  expect(parseKit(dir).unsupported).toEqual(['pattern of argument v']);
+  // sbx reads the pattern itself.
+  expect(resolve({ kits: [dir] })[0]?.args).toEqual({ v: 'x' });
+  writeFileSync(file, 'FROM scratch\nENV PATH=/opt/a:$PATH\n');
+  expect(parseKit(dir).unsupported).toContain('ENV in a.dockerfile');
+});
+
+it('names a kit by its folder or repository, whatever @ stands before', () => {
+  const names = [
+    kit('x/@y', 'ddev'),
+    'ssh://git@github.com/o/ddev.git#main',
+    'docker.io/sbx/ddev:1.2@sha256:abc',
+  ].map((ref) => resolve({ kits: [ref] })[0]?.name);
+  expect(names).toEqual(['ddev', 'ddev', 'ddev']);
+});
+
 it('reads startup commands and names what only sbx can do', () => {
   const dir = kit(
     'k',

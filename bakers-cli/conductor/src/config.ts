@@ -891,7 +891,6 @@ async function loadRuntimes(
         kits?: Record<string, Record<string, string>>;
       })
     | undefined;
-  const kits = projectRuntime?.kits;
   const catalogHooks: unknown[] = [];
   const runtimes = await loadRuntimeCatalog(
     preset,
@@ -1359,6 +1358,7 @@ async function loadEngineConfig(
     machineBases,
     slotKeyOptions,
   );
+  const kits = projectRuntime?.kits;
   const defaultRuntime = runtimes.entries[runtimes.default] as RuntimePlugin;
   const hookListeners = validateHookListeners([
     ...discovered.hooks,
@@ -1476,7 +1476,10 @@ async function loadEngineConfig(
         secretsFilePath(),
         // Its version constraint picks the DDEV kit's version.
         ...(kits
-          ? [join(await deriveCheckoutRoot(configPath), '.ddev/config.yaml')]
+          ? [
+              join(await deriveCheckoutRoot(configPath), '.ddev/config.yaml'),
+              join(dirname(configPath), 'kits'),
+            ]
           : []),
       ],
       // A retired entry keeps its spec as key; only resolved modules have a dir.
@@ -1486,9 +1489,7 @@ async function loadEngineConfig(
             .filter((a) => isAbsolute(a.key))
             .map((a) => dirname(a.key)),
         ),
-        ...Object.keys(kits ?? {}).map((kit) =>
-          join(dirname(configPath), 'kits', kit),
-        ),
+        ...(kits ? [join(dirname(configPath), 'kits')] : []),
       ],
     },
   };
