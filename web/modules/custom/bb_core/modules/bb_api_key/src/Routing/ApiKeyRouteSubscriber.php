@@ -44,6 +44,7 @@ final class ApiKeyRouteSubscriber extends RouteSubscriberBase {
       $parameters = $list->getOption('parameters') ?? [];
       $parameters['user'] = ['type' => 'entity:user'];
       $list->setOption('parameters', $parameters);
+      $list->setOption('_bb_user_area', TRUE);
       $list->setRequirement('_custom_access', ApiKeyAccess::class . '::keyList');
       $list->setRequirement('user', '\d+');
       // A bearer key must not be able to list or manage keys with the leaked

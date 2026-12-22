@@ -22,22 +22,16 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 final class BbUserAreaRoute extends ConditionPluginBase implements ContainerFactoryPluginInterface {
 
   /**
-   * The routes reached from the person mark's account area.
+   * The routes of core and bb_core reached from the person mark's account area.
    *
    * Another module adds its own route with the route option `_bb_user_area`.
    */
   public const ROUTES = [
     'entity.user.canonical',
     'entity.user.edit_form',
-    'view.worklog.personal',
-    'bb_track.schedule',
-    'entity.bb_track_submission.canonical',
     'view.conductors.user_list',
     'view.machines.user_list',
     'entity.bb_machine.canonical',
-    'view.bb_api_keys.page',
-    'bb_api_key.add',
-    'bb_api_key.delete',
   ];
 
   public function __construct(
