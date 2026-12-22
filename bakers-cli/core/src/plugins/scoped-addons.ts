@@ -70,6 +70,22 @@ function entryWith(entry: AddonEntry): unknown {
   return normalizeEntry(entry).opts;
 }
 
+/**
+ * Where the package `spec` listed in the config at `configPath` belongs and who
+ * installs it; undefined for a local path or a retired addon, which nobody installs.
+ */
+export function addonInstallHint(
+  spec: string,
+  configPath: string,
+): string | undefined {
+  if (/^[./]/.test(spec) || isRetiredAddon(spec)) return undefined;
+  const dir = dirname(configPath);
+  return (
+    `it is not installed in ${join(dir, 'node_modules')}; add it to ` +
+    `${join(dir, 'package.json')} with its lock file, and the runner installs it at its next start`
+  );
+}
+
 /** `entry` as a descriptor carrying `with` (or none when undefined). */
 function withReplaced(entry: AddonEntry, value: unknown): AddonEntry {
   const { with: _with, ...rest } =
@@ -122,14 +138,17 @@ export async function scopeAddons(
       const parent = chain.at(-1)?.spec;
       if (parent && error instanceof AddonUnresolvedError)
         error.message += ` (via ${parent})`;
+      const hint = parent ? undefined : addonInstallHint(spec, input.path);
       const soft = input.scope === 'machine' || opts.unresolved === 'skip';
       if (soft && error instanceof AddonUnresolvedError) {
         warn(
           `addons[] in ${input.path}: cannot resolve addon '${spec}'${parent ? ` (via ${parent})` : ''} — it is ` +
-            'skipped; install it where that config can resolve it.',
+            `skipped; ${hint ?? 'install it where that config can resolve it'}.`,
         );
         return;
       }
+      if (hint && error instanceof AddonUnresolvedError)
+        error.message += `: ${hint}`;
       throw error;
     }
     if (chain.some((parent) => parent.key === loaded.key))

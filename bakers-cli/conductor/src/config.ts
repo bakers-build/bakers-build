@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs';
-import { basename, dirname, isAbsolute, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   type AddonEntry,
@@ -1466,7 +1466,17 @@ async function loadEngineConfig(
     config_path: configPath,
     restart_on_change: restartOnChange,
     watch_paths: {
-      files: [configPath, machineContextPath(), secretsFilePath()],
+      files: [
+        configPath,
+        machineContextPath(),
+        secretsFilePath(),
+        // A changed lock file of the addon packages beside either config.
+        ...new Set(
+          [machineContextPath(), configPath].map((path) =>
+            join(dirname(path), 'package-lock.json'),
+          ),
+        ),
+      ],
       // A retired entry keeps its spec as key; only resolved modules have a dir.
       dirs: [
         ...new Set(

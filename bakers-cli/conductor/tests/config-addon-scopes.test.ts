@@ -335,6 +335,8 @@ describe('restart_on_change and the watched files', () => {
       project,
       machine,
       join(dirname(machine), '.bakers.env'),
+      join(dirname(machine), 'package-lock.json'),
+      join(dir, 'package-lock.json'),
     ]);
     // The directory of each resolved addon module, not the package name;
     // the implicit Tailscale addon is loaded too.

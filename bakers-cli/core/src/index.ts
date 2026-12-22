@@ -286,6 +286,7 @@ export {
   type AddonCapability,
   type AddonScopeFinding,
   type AddonScopeInput,
+  addonInstallHint,
   discoverScoped,
   type EffectiveAddon,
   readAddonCapabilities,

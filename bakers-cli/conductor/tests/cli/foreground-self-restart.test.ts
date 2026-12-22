@@ -364,6 +364,90 @@ describe('bakers conductor start --foreground self-restart', () => {
     expect(second.execve).toHaveBeenCalledTimes(1);
   });
 
+  describe('when a watched change needs an addon installation', () => {
+    /** Runs one change per listed tick, with `install` as the installer. */
+    function installing(
+      install: (signal?: AbortSignal) => Promise<string | undefined>,
+      ticks: Record<number, () => void>,
+      over: Partial<ConductorFileConfig> = {},
+    ) {
+      const remote = new TickRemote();
+      const steps: string[] = [];
+      let started = false;
+      const h = harness(
+        remote,
+        async () => {
+          steps.push('check');
+          return undefined;
+        },
+        over,
+        true,
+        {
+          installAddons: async (_config, opts) => {
+            // The start itself installs first.
+            if (!started) {
+              started = true;
+              return undefined;
+            }
+            steps.push('install');
+            return install(opts?.signal);
+          },
+        },
+      );
+      h.execve.mockImplementation(() => steps.push('restart'));
+      remote.onTick = (n) => ticks[n]?.();
+      return { h, steps, remote };
+    }
+
+    it('installs, checks, then restarts', async () => {
+      const t = installing(async () => undefined, {
+        1: () => void t.h.change(),
+      });
+      await t.h.run();
+      expect(t.steps).toEqual(['install', 'check', 'restart']);
+    });
+
+    it('keeps the runner on a failed install and retries with the next change', async () => {
+      const results = ['npm error code E404', undefined];
+      const t = installing(async () => results.shift(), {
+        1: () => void t.h.change(),
+        3: () => {
+          expect(t.steps).toEqual(['install']);
+          writeSecrets(`TOKEN=${NEW}\n`);
+          void t.h.change([secrets]);
+        },
+      });
+      await t.h.run();
+      expect(t.steps).toEqual(['install', 'install', 'check', 'restart']);
+      expect(log()).toContain('npm error code E404');
+      expect(log()).toContain(`${CHANGED}, ${secrets} changed`);
+    });
+
+    it('a stop during the install aborts it and stays a stop', async () => {
+      const t = installing(
+        (signal) =>
+          new Promise((resolve) =>
+            signal?.addEventListener('abort', () => resolve('stopped')),
+          ),
+        { 1: () => void t.h.change(), 3: () => process.emit('SIGTERM') },
+      );
+      await t.h.run();
+      expect(t.steps).toEqual(['install']);
+      expect(t.remote.statusWrites).toEqual([['mid-fg', 'offline']]);
+      expect(log()).not.toContain('stopped; keeping');
+    });
+
+    it('installs nothing while running with restart_on_change off', async () => {
+      const t = installing(
+        async () => undefined,
+        { 1: () => void t.h.change(), 3: () => process.emit('SIGTERM') },
+        { restart_on_change: false },
+      );
+      await t.h.run();
+      expect(t.steps).toEqual([]);
+    });
+  });
+
   describe('when a layered env file changes', () => {
     const layered = () =>
       join(process.env.BAKERS_HOME as string, 'envs/project/.bakers-x.env');

@@ -223,6 +223,17 @@ describe('scopeAddons', () => {
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('@nope/missing');
     expect(warnings[0]).toContain(join(machineDir, 'machine.config.js'));
+    expect(warnings[0]).toContain(join(machineDir, 'node_modules'));
+  });
+
+  it('names the folder of a project addon an optional reader skips', async () => {
+    await scopeAddons([project(['@nope/missing', './missing.js'])], {
+      logger,
+      unresolved: 'skip',
+    });
+    expect(warnings[0]).toContain(join(projectDir, 'node_modules'));
+    // Nobody installs a local file.
+    expect(warnings[1]).not.toContain('node_modules');
   });
 
   it('throws for an unresolvable project entry', async () => {
