@@ -109,15 +109,15 @@ async function startedConductor(
   executor: BbExecutor,
   logger: ConductorLogger = silentLogger(),
 ): Promise<Conductor> {
-  const conductor = new Conductor(
+  const conductor = new Conductor({
     config,
     remote,
     executor,
-    new FakeWorkspace(),
-    resolved(fakeAgent),
+    workspace: new FakeWorkspace(),
+    agents: resolved(fakeAgent),
     logger,
-    CHECKOUT,
-  );
+    checkoutRoot: CHECKOUT,
+  });
   await conductor.start();
   return conductor;
 }

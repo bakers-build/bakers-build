@@ -120,15 +120,15 @@ function setup(
     lease_seconds: 300,
     config_path: join(root, 'project.config.js'),
   };
-  const conductor = new Conductor(
+  const conductor = new Conductor({
     config,
     remote,
     executor,
     workspace,
-    [{ id: 'claude', agent }],
-    log,
-    root,
-  );
+    agents: [{ id: 'claude', agent }],
+    logger: log,
+    checkoutRoot: root,
+  });
   return { conductor, remote, logs, ensured: () => ensured };
 }
 

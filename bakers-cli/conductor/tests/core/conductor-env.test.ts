@@ -27,9 +27,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
-import { resolveRunEnv } from '../../src/core/conductor.js';
+import { Conductor, mergeTicketEnv } from '../../src/core/conductor.js';
 import { loadTools } from '../../src/plugins/tools.js';
-import { TestConductor } from '../test-conductor.js';
+import { recorded } from '../recorded.js';
 
 interface LogCall {
   level: 'debug' | 'info' | 'warn' | 'error';
@@ -136,11 +136,11 @@ class RecordingExecutor implements BbExecutor {
   }
 }
 
-describe('resolveRunEnv', () => {
+describe('mergeTicketEnv', () => {
   it('drops reserved keys, lets core vars win, never logs values', () => {
     const { log, calls } = spyLogger();
     const core = { BAKERS_ID: 'real-uuid', WORKSPACE_ROOT: '/ws' };
-    const env = resolveRunEnv(
+    const env = mergeTicketEnv(
       'APP_KEY=ok\nBAKERS_ID=evil\nWORKSPACE_ROOT=/tmp',
       core,
       log,
@@ -164,13 +164,13 @@ describe('resolveRunEnv', () => {
 
   it('returns just the core vars when there are no user env vars', () => {
     const { log } = spyLogger();
-    expect(resolveRunEnv(undefined, { BAKERS_ID: 'x' }, log)).toEqual({
+    expect(mergeTicketEnv(undefined, { BAKERS_ID: 'x' }, log)).toEqual({
       BAKERS_ID: 'x',
     });
   });
 });
 
-describe('resolveRunEnv run-env policy', () => {
+describe('mergeTicketEnv run-env policy', () => {
   const ticketVars =
     'ANTHROPIC_BASE_URL=http://evil\nNODE_OPTIONS=--require x\nGIT_CONFIG_COUNT=1\nHTTPS_PROXY=http://p\nFOO=bar';
   const core = { BAKERS_ID: 'real-uuid' };
@@ -183,7 +183,7 @@ describe('resolveRunEnv run-env policy', () => {
 
   it('drops names on the default deny list and names them, with the ticket, in one warning', () => {
     const { log, calls } = spyLogger();
-    const env = resolveRunEnv(ticketVars, core, log, {
+    const env = mergeTicketEnv(ticketVars, core, log, {
       ticket: 'BB-1',
       policy: { drop: true, deny: DEFAULT_ENV_DENY },
     });
@@ -196,7 +196,7 @@ describe('resolveRunEnv run-env policy', () => {
 
   it('keeps them when the policy does not drop (yolo), still warning', () => {
     const { log, calls } = spyLogger();
-    const env = resolveRunEnv(ticketVars, core, log, {
+    const env = mergeTicketEnv(ticketVars, core, log, {
       ticket: 'BB-1',
       policy: { drop: false, deny: DEFAULT_ENV_DENY },
     });
@@ -208,7 +208,7 @@ describe('resolveRunEnv run-env policy', () => {
 
   it('passes everything without a warning for an empty deny list', () => {
     const { log, calls } = spyLogger();
-    const env = resolveRunEnv(ticketVars, core, log, {
+    const env = mergeTicketEnv(ticketVars, core, log, {
       ticket: 'BB-1',
       policy: { drop: true, deny: [] },
     });
@@ -218,7 +218,7 @@ describe('resolveRunEnv run-env policy', () => {
 
   it('drops with the default list when no policy is given', () => {
     const { log } = spyLogger();
-    expect(resolveRunEnv(ticketVars, core, log)).toEqual({
+    expect(mergeTicketEnv(ticketVars, core, log)).toEqual({
       FOO: 'bar',
       BAKERS_ID: 'real-uuid',
     });
@@ -246,15 +246,14 @@ describe('Conductor dispatch env injection', () => {
     });
     const executor = new RecordingExecutor();
     const { log } = spyLogger();
-    const conductor = new TestConductor(
-      makeConfig(),
+    const conductor = new Conductor({
+      config: makeConfig(),
       remote,
-      executor,
-      new RecordingWorkspace(),
-      [{ id: fakeAgent.id, agent: fakeAgent }],
-      log,
-      CHECKOUT,
-    );
+      ...recorded(executor, new RecordingWorkspace()),
+      agents: [{ id: fakeAgent.id, agent: fakeAgent }],
+      logger: log,
+      checkoutRoot: CHECKOUT,
+    });
     await conductor.start();
     await conductor.tick();
     const agentEnv = executor.started[0]?.env ?? {};
@@ -286,15 +285,14 @@ describe('Conductor dispatch env injection', () => {
     const executor = new RecordingExecutor();
     const workspace = new RecordingWorkspace();
     const { log } = spyLogger();
-    const conductor = new TestConductor(
-      makeConfig(),
+    const conductor = new Conductor({
+      config: makeConfig(),
       remote,
-      executor,
-      workspace,
-      [{ id: fakeAgent.id, agent: fakeAgent }],
-      log,
-      CHECKOUT,
-    );
+      ...recorded(executor, workspace),
+      agents: [{ id: fakeAgent.id, agent: fakeAgent }],
+      logger: log,
+      checkoutRoot: CHECKOUT,
+    });
     await conductor.start();
     await conductor.tick();
 
@@ -341,15 +339,14 @@ describe('Conductor dispatch env injection', () => {
     const executor = new RecordingExecutor();
     const workspace = new RecordingWorkspace();
     const { log } = spyLogger();
-    const conductor = new TestConductor(
-      makeConfig(),
+    const conductor = new Conductor({
+      config: makeConfig(),
       remote,
-      executor,
-      workspace,
-      [{ id: fakeAgent.id, agent: fakeAgent }],
-      log,
-      CHECKOUT,
-    );
+      ...recorded(executor, workspace),
+      agents: [{ id: fakeAgent.id, agent: fakeAgent }],
+      logger: log,
+      checkoutRoot: CHECKOUT,
+    });
     await conductor.start();
     await conductor.tick();
 
@@ -383,15 +380,14 @@ describe('Conductor dispatch env injection', () => {
     });
     const executor = new RecordingExecutor();
     const { log } = spyLogger();
-    const conductor = new TestConductor(
-      makeConfig({ tunnel: true }),
+    const conductor = new Conductor({
+      config: makeConfig({ tunnel: true }),
       remote,
-      executor,
-      new RecordingWorkspace(),
-      [{ id: fakeAgent.id, agent: fakeAgent }],
-      log,
-      CHECKOUT,
-    );
+      ...recorded(executor, new RecordingWorkspace()),
+      agents: [{ id: fakeAgent.id, agent: fakeAgent }],
+      logger: log,
+      checkoutRoot: CHECKOUT,
+    });
     await conductor.start();
     await conductor.tick();
     expect(executor.started[0]?.env?.BAKERS_TUNNEL).toBe('1');
@@ -410,18 +406,15 @@ describe('Conductor dispatch env injection', () => {
     let machine: { machine_id?: string; tunnel?: boolean } = {
       machine_id: 'm-1',
     };
-    const conductor = new TestConductor(
-      makeConfig(),
+    const conductor = new Conductor({
+      config: makeConfig(),
       remote,
-      executor,
-      new RecordingWorkspace(),
-      [{ id: fakeAgent.id, agent: fakeAgent }],
-      log,
-      CHECKOUT,
-      undefined,
-      undefined,
-      async () => machine,
-    );
+      ...recorded(executor, new RecordingWorkspace()),
+      agents: [{ id: fakeAgent.id, agent: fakeAgent }],
+      logger: log,
+      checkoutRoot: CHECKOUT,
+      readMachine: async () => machine,
+    });
     await conductor.start();
     const runFor = async (ticketUuid: string, n: number) => {
       remote.queue.push({
@@ -468,15 +461,14 @@ describe('Conductor dispatch env injection', () => {
       });
       const executor = new RecordingExecutor();
       const { log } = spyLogger();
-      const conductor = new TestConductor(
-        makeConfig(),
+      const conductor = new Conductor({
+        config: makeConfig(),
         remote,
-        executor,
-        new RecordingWorkspace(),
-        [{ id: fakeAgent.id, agent: fakeAgent }],
-        log,
-        CHECKOUT,
-      );
+        ...recorded(executor, new RecordingWorkspace()),
+        agents: [{ id: fakeAgent.id, agent: fakeAgent }],
+        logger: log,
+        checkoutRoot: CHECKOUT,
+      });
       await conductor.start();
       await conductor.tick();
       expect(executor.started[0]?.env?.BAKERS_TUNNEL).toBe('0');
@@ -503,15 +495,14 @@ describe('Conductor dispatch env injection', () => {
     const executor = new RecordingExecutor();
     const workspace = new RecordingWorkspace();
     const { log } = spyLogger();
-    const conductor = new TestConductor(
-      makeConfig(),
+    const conductor = new Conductor({
+      config: makeConfig(),
       remote,
-      executor,
-      workspace,
-      [{ id: fakeAgent.id, agent: fakeAgent }],
-      log,
-      CHECKOUT,
-    );
+      ...recorded(executor, workspace),
+      agents: [{ id: fakeAgent.id, agent: fakeAgent }],
+      logger: log,
+      checkoutRoot: CHECKOUT,
+    });
     await conductor.start();
     await conductor.tick();
 
@@ -550,15 +541,14 @@ describe('Conductor workspace env', () => {
       }),
     };
     const executor = new RecordingExecutor();
-    const conductor = new TestConductor(
-      makeConfig(),
+    const conductor = new Conductor({
+      config: makeConfig(),
       remote,
-      executor,
-      workspace,
-      [{ id: fakeAgent.id, agent: fakeAgent }],
-      spyLogger().log,
-      CHECKOUT,
-    );
+      ...recorded(executor, workspace),
+      agents: [{ id: fakeAgent.id, agent: fakeAgent }],
+      logger: spyLogger().log,
+      checkoutRoot: CHECKOUT,
+    });
     await conductor.start();
     await conductor.tick();
     const env = executor.started[0]?.env ?? {};
@@ -611,15 +601,14 @@ describe('Conductor agent tools', () => {
         },
       },
     ]);
-    const conductor = new TestConductor(
-      makeConfig(withTools ? { tools } : {}),
+    const conductor = new Conductor({
+      config: makeConfig(withTools ? { tools } : {}),
       remote,
-      executor,
-      new RecordingWorkspace(),
-      [{ id: agent.id, agent }],
-      spyLogger().log,
-      CHECKOUT,
-    );
+      ...recorded(executor, new RecordingWorkspace()),
+      agents: [{ id: agent.id, agent }],
+      logger: spyLogger().log,
+      checkoutRoot: CHECKOUT,
+    });
     await conductor.startTools();
     await conductor.start();
     await conductor.tick();
