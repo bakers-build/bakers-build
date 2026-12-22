@@ -5,7 +5,7 @@
 #   conductor-e2e.sh            reset the playground, set it up, lower the version gate, start
 #   conductor-e2e.sh start      start the playground conductor again, keeping the playground
 #   conductor-e2e.sh stop       stop it (`bakers conductor stop`)
-#   conductor-e2e.sh teardown   release conductor and playground (after_done); no playground, no-op
+#   conductor-e2e.sh teardown   release conductor, playground and its sbx sandboxes (after_done)
 #
 # The playground lives in the worktree (workspaces/bakers-playground), so the run reads its log and
 # edits its config directly. Every ticket the conductor claims starts a paid agent run.
@@ -46,9 +46,32 @@ JS
   )
 fi
 
+# The sandboxes runtime-sbx made for the playground: their prefix hashes the playground's own cache
+# directory (sandboxPrefix in bakers-cli/addons/runtime-sbx/src/backend.ts), so no other runner has it.
+remove_sandboxes() {
+  local names name
+  command -v sbx >/dev/null || return 0
+  names="$(sbx ls --json | node -e '
+    const prefix = "bb-" + require("node:crypto").createHash("sha256").update(process.argv[1]).digest("hex").slice(0, 8) + "-";
+    const list = JSON.parse(require("node:fs").readFileSync(0, "utf8") || "[]") ?? [];
+    for (const { name } of list) if (name.startsWith(prefix)) console.log(name);
+  ' "$playground_home/cache/bakers/runtime-sbx")" ||
+    { echo 'conductor-e2e: could not list the sbx sandboxes; the playground'"'"'s may remain' >&2; return 0; }
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    sbx rm -f "$name" </dev/null ||
+      echo "conductor-e2e: could not remove a playground sandbox; run: sbx rm -f $name" >&2
+  done <<<"$names"
+}
+
 teardown() {
-  [ -d "$workspace" ] || return 0
-  playground bash "$root/.bakers/scripts/teardown-test-project.sh"
+  local status=0
+  if [ -d "$workspace" ]; then
+    playground bash "$root/.bakers/scripts/teardown-test-project.sh" || status=$?
+  fi
+  # Last: the runner has stopped, so it makes no new one.
+  remove_sandboxes
+  return "$status"
 }
 
 # start: `conductor start` returns once the detached conductor's first heartbeat arrived.

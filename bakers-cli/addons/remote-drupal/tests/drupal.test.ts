@@ -376,6 +376,63 @@ describe('DrupalBbRemote', () => {
     ).toBeNull();
   });
 
+  it.each([
+    [fakeResource('r-2'), true, true],
+    [null, false, null],
+  ])('findLeftoverTicket reads closed, cleaned up, active runs and the latest path within the project (%#)', async (activeRun, active, cleaned) => {
+    const ticketCol = fakeCollection({
+      first: fakeResource('tic-7', {
+        identifier: 'BB-7',
+        closed: true,
+        cleaned_up: cleaned,
+      }),
+    });
+    const runCol = fakeCollection({
+      first: activeRun,
+      list: [fakeResource('r-1', { worktree_path: '/wt/bb-7' })],
+    });
+    const projectCol = fakeCollection({ list: [fakeResource('proj-1')] });
+    const remote = new DrupalBbRemote(
+      fakeClient({
+        collection: vi.fn(
+          (type: string) =>
+            ({ bb_project: projectCol, bb_ticket: ticketCol })[type] ?? runCol,
+        ),
+      }),
+    );
+
+    expect(await remote.findLeftoverTicket('bakers', 'bb-7')).toEqual({
+      ticketUuid: 'tic-7',
+      identifier: 'BB-7',
+      closed: true,
+      cleanedUp: cleaned === true,
+      active,
+      runUuid: 'r-1',
+      worktreePath: '/wt/bb-7',
+    });
+    expect(ticketCol.where).toHaveBeenCalledWith('identifier', '=', 'bb-7');
+    expect(ticketCol.where).toHaveBeenCalledWith(
+      'project_id.id',
+      '=',
+      'proj-1',
+    );
+    expect(runCol.whereIn).toHaveBeenCalledWith('state', [
+      'claimed',
+      'running',
+    ]);
+  });
+
+  it('findLeftoverTicket returns null for a ticket it cannot read', async () => {
+    const remote = new DrupalBbRemote(
+      fakeClient({
+        collection: vi.fn(() =>
+          fakeCollection({ first: null, list: [fakeResource('proj-1')] }),
+        ),
+      }),
+    );
+    expect(await remote.findLeftoverTicket('bakers', 'bb-7')).toBeNull();
+  });
+
   // BB-472: bb_project.name carries no uniqueness constraint, so picking
   // the first row of a name match is an arbitrary pick with no error.
   it('resolveTicketByIdentifier throws AmbiguousProjectNameError when two projects share a name', async () => {
@@ -1520,6 +1577,7 @@ describe('DrupalBbRemote', () => {
     // Query 1 (closed=1, cleaned_up=0) and query 2 (closed=1, cleaned_up not
     // written) overlap on t-1; the merge de-dupes by uuid.
     const row = fakeResource('t-1', {
+      identifier: 'BB-1',
       branch_name: 'bakers/bb-1',
       state: 'done',
       base_branch: 'develop',
@@ -1577,6 +1635,7 @@ describe('DrupalBbRemote', () => {
     expect(tickets).toEqual([
       {
         ticketUuid: 't-1',
+        identifier: 'BB-1',
         branchName: 'bakers/bb-1',
         state: 'done',
         baseBranch: 'develop',
@@ -1641,6 +1700,7 @@ describe('DrupalBbRemote', () => {
     expect(tickets).toEqual([
       {
         ticketUuid: 't-1',
+        identifier: '',
         branchName: 'bakers/bb-1',
         state: '',
         baseBranch: '',

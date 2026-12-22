@@ -262,6 +262,8 @@ export interface TicketMetric {
  */
 export interface UncleanTicket {
   ticketUuid: string;
+  /** The ticket's identifier, e.g. `BB-134`. */
+  identifier: string;
   /** The ticket's git branch — the key herdr resolves the worktree by. */
   branchName: string;
   /** The ticket's workflow state (`done`, `cancelled`, …), '' when unset. */
@@ -281,6 +283,20 @@ export interface UncleanTicket {
    * written to (BB-293). Resolved by the same query that resolves the path,
    * so it costs no extra round-trip.
    */
+  runUuid: string;
+}
+
+/** A ticket as the sweep of runtime leftovers judges it. */
+export interface LeftoverTicket {
+  ticketUuid: string;
+  identifier: string;
+  closed: boolean;
+  /** Whether its teardown is finished; until then it is the assigned runner's. */
+  cleanedUp: boolean;
+  /** Whether a run of the ticket is claimed or running. */
+  active: boolean;
+  /** Latest run with a worktree path, or '' (as in {@link UncleanTicket}). */
+  worktreePath: string;
   runUuid: string;
 }
 
@@ -510,6 +526,14 @@ export interface BbRemote {
     project: string | { uuid: string },
     identifier: string,
   ): Promise<{ uuid: string; title: string } | null>;
+  /**
+   * The ticket `identifier` (any case) of the project named `project`, for the
+   * sweep of runtime leftovers; null when none is readable.
+   */
+  findLeftoverTicket(
+    project: string,
+    identifier: string,
+  ): Promise<LeftoverTicket | null>;
   /**
    * Registers this conductor's addon definitions: each is upserted by name and
    * version and lists this conductor; rejected ones carry the server's reason.

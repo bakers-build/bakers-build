@@ -13,6 +13,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   FakeBbRemote,
+  type FakeSeedRun,
+  type FakeSeedTicket,
   fakeExecutor,
   fakeRemote,
   fakeWorkspace,
@@ -28,6 +30,7 @@ import type {
   HookName,
   HookResult,
   RuntimeLaunch,
+  RuntimeLeftover,
   RuntimePlugin,
   RuntimeRun,
   SpawnRunInput,
@@ -44,7 +47,7 @@ import {
   saveRunClone,
   secretsFilePath,
 } from '@bakers-build/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
 import { loadTools } from '../../src/plugins/tools.js';
 import { TestConductor } from '../test-conductor.js';
@@ -103,7 +106,7 @@ class Workspace implements BbWorkspace {
 class Executor implements BbExecutor {
   readonly id = 'recording';
   readonly started: SpawnRunInput[] = [];
-  outcome: WorktreeTeardown = 'unverified';
+  outcome: WorktreeTeardown | Error = 'unverified';
   readonly hookEnv: Partial<Record<HookName, Record<string, string>>> = {};
   constructor(private readonly order: string[]) {}
   capabilities() {
@@ -129,6 +132,7 @@ class Executor implements BbExecutor {
     this.order.push('cleanupRun');
   }
   async removeWorktree(): Promise<WorktreeTeardown> {
+    if (this.outcome instanceof Error) throw this.outcome;
     return this.outcome;
   }
 }
@@ -1392,7 +1396,23 @@ describe('runtime slot — finalise cleanup', () => {
 });
 
 describe('runtime slot — ticket teardown', () => {
-  const reaping = (outcome: WorktreeTeardown, removed: unknown[]) => {
+  const MINUTE = 60_000;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    return () => vi.useRealTimers();
+  });
+  const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+  /** A closed ticket BB-1 with one run, and a runtime that records its removals. */
+  const reaping = (
+    outcome: WorktreeTeardown | Error,
+    removed: unknown[],
+    over: {
+      runtime?: Partial<BbRuntime>;
+      ticket?: Partial<FakeSeedTicket>;
+      run?: Partial<FakeSeedRun>;
+    } = {},
+  ) => {
     const remote = new FakeBbRemote({
       tickets: {
         't-1': {
@@ -1401,6 +1421,7 @@ describe('runtime slot — ticket teardown', () => {
           state: 'done',
           branchName: BRANCH,
           closed: true,
+          ...over.ticket,
         },
       },
       runs: [
@@ -1411,12 +1432,21 @@ describe('runtime slot — ticket teardown', () => {
           state: 'done',
           worktreePath: worktree,
           closed: true,
+          ...over.run,
         },
       ],
     });
-    const executor = new Executor([]);
+    const order: string[] = [];
+    const executor = new Executor(order);
     executor.outcome = outcome;
-    const mk = () => {};
+    executor.runHook = async (name) => {
+      order.push(name);
+      return { hook: name, ran: true, ok: true };
+    };
+    const logs: Array<{ level: string; obj: unknown; msg?: string }> = [];
+    const mk = (level: string) => (obj: unknown, msg?: string) => {
+      logs.push({ level, obj, ...(msg === undefined ? {} : { msg }) });
+    };
     const conductor = new TestConductor(
       {
         site: { base_url: 'http://web', jsonapi_prefix: '/jsonapi' },
@@ -1433,8 +1463,10 @@ describe('runtime slot — ticket teardown', () => {
           { wraps: [], cleanups: [] },
           {
             removeTicket: async (ticket) => {
+              order.push('removeTicket');
               removed.push(ticket);
             },
+            ...over.runtime,
           },
         ),
       } as unknown as ConductorFileConfig,
@@ -1442,11 +1474,21 @@ describe('runtime slot — ticket teardown', () => {
       executor,
       new Workspace(),
       [],
-      { debug: mk, info: mk, warn: mk, error: mk },
-      CHECKOUT,
+      {
+        debug: mk('debug'),
+        info: mk('info'),
+        warn: mk('warn'),
+        error: mk('error'),
+      },
+      parent,
     );
-    return { conductor, remote };
+    return { conductor, remote, executor, order, logs };
   };
+  const TICKET = () => ({
+    uuid: 't-1',
+    identifier: 'BB-1',
+    worktreePath: worktree,
+  });
 
   it.each([
     'removed',
@@ -1455,16 +1497,230 @@ describe('runtime slot — ticket teardown', () => {
     const removed: unknown[] = [];
     const r = reaping(outcome, removed);
     await r.conductor.reap();
-    expect(removed).toEqual([{ uuid: 't-1', worktreePath: worktree }]);
+    expect(removed).toEqual([TICKET()]);
     expect(r.remote.calls.markCleanedUp).toEqual(['t-1']);
   });
 
-  it('keeps the runtime state of a ticket whose teardown is unverified', async () => {
+  it.each([
+    ['throws', new Error('herdr worktree remove failed')],
+    ['is unverified', 'unverified'],
+  ] as const)('removes the ticket from the runtime after after_done when the worktree removal %s', async (_how, outcome) => {
+    mkdirSync(worktree, { recursive: true });
     const removed: unknown[] = [];
-    const r = reaping('unverified', removed);
+    const r = reaping(outcome, removed);
     await r.conductor.reap();
-    expect(removed).toEqual([]);
+    expect(removed).toEqual([TICKET()]);
+    expect(r.order).toEqual(['after_done', 'removeTicket']);
     expect(r.remote.calls.markCleanedUp).toEqual([]);
+  });
+
+  it('removes the ticket from the runtime when no worktree path is known', async () => {
+    const removed: unknown[] = [];
+    const r = reaping('unverified', removed, { run: { worktreePath: '' } });
+    await r.conductor.reap();
+    expect(removed).toEqual([{ ...TICKET(), worktreePath: '' }]);
+    expect(r.remote.calls.markCleanedUp).toEqual(['t-1']);
+  });
+
+  it('retries a failed runtime removal with growing delays, notes it once and removes the worktree once', async () => {
+    let attempts = 0;
+    let fails = true;
+    const r = reaping('removed', [], {
+      runtime: {
+        removeTicket: async () => {
+          attempts++;
+          if (fails) throw new Error('run `sbx rm -f bb-1`');
+        },
+      },
+    });
+    const worktrees = vi.spyOn(r.executor, 'removeWorktree');
+    await r.conductor.reap();
+    later(MINUTE - 1);
+    await r.conductor.reap();
+    expect(attempts).toBe(1);
+    later(1);
+    await r.conductor.reap();
+    expect(attempts).toBe(2);
+    for (let i = 0; i < 4; i++) {
+      later(60 * MINUTE);
+      await r.conductor.reap();
+    }
+    expect(attempts).toBe(6);
+    expect(r.remote.calls.markCleanedUp).toEqual([]);
+    expect(r.remote.calls.appendRunNote).toEqual([
+      {
+        runUuid: 'r-uuid',
+        note: expect.stringContaining('run `sbx rm -f bb-1`'),
+      },
+    ]);
+    expect(r.logs.filter((l) => l.level === 'warn')).toHaveLength(3);
+
+    fails = false;
+    later(60 * MINUTE);
+    await r.conductor.reap();
+    expect(worktrees).toHaveBeenCalledTimes(1);
+    expect(r.remote.calls.markCleanedUp).toEqual(['t-1']);
+  });
+
+  /** A run clone at the worktree with one commit no remote has; returns that commit. */
+  const unpushed = () => {
+    git(parent, 'branch', '-f', BRANCH);
+    const { gitDir } = createRunClone({
+      parent,
+      workspace: worktree,
+      branch: BRANCH,
+    });
+    const run = (...args: string[]) =>
+      git(worktree, `--git-dir=${gitDir}`, `--work-tree=${worktree}`, ...args);
+    run(...ident, 'commit', '-q', '--allow-empty', '-m', 'unpushed');
+    return run('rev-parse', 'HEAD');
+  };
+
+  it('keeps the unpushed commits of the run clone before worktree and sandbox go', async () => {
+    const tip = unpushed();
+    const removed: unknown[] = [];
+    const r = reaping('removed', removed);
+    await r.conductor.reap();
+    expect(git(parent, 'rev-parse', 'backup/BB-1-run')).toBe(tip);
+    expect(removed).toHaveLength(1);
+  });
+
+  it('removes neither worktree nor sandbox while the backup fails, and notes it once', async () => {
+    unpushed();
+    // No branch below `backup/` can be made beside this one.
+    git(parent, 'branch', 'backup');
+    const removed: unknown[] = [];
+    const r = reaping('removed', removed);
+    const worktrees = vi.spyOn(r.executor, 'removeWorktree');
+    for (let i = 0; i < 5; i++) {
+      await r.conductor.reap();
+      later(60 * MINUTE);
+    }
+    expect(worktrees).not.toHaveBeenCalled();
+    expect(removed).toEqual([]);
+    expect(r.remote.calls.appendRunNote).toHaveLength(1);
+
+    git(parent, 'branch', '-D', 'backup');
+    await r.conductor.reap();
+    expect(
+      git(parent, 'rev-parse', '--verify', 'backup/BB-1-run'),
+    ).toBeTruthy();
+    expect(r.remote.calls.markCleanedUp).toEqual(['t-1']);
+  });
+
+  describe('leftovers of closed tickets', () => {
+    /** The ticket is off the teardown list; its runtime still lists something for it. */
+    const sweeping = (
+      over: Parameters<typeof reaping>[2] & { leftover?: RuntimeLeftover } = {},
+    ) => {
+      const removed: unknown[] = [];
+      const sweep = vi.fn(async () => [
+        over.leftover ?? { identifier: 'bb-1' },
+      ]);
+      const r = reaping('removed', removed, {
+        ...over,
+        ticket: { cleanedUp: true, ...over.ticket },
+        runtime: { sweepLeftovers: sweep, ...over.runtime },
+      });
+      return { ...r, removed, sweep };
+    };
+
+    it('removes them at start and again every hour, keeping unpushed commits', async () => {
+      const tip = unpushed();
+      const s = sweeping();
+      await s.conductor.reap();
+      expect(s.removed).toEqual([TICKET()]);
+      expect(git(parent, 'rev-parse', 'backup/BB-1-run')).toBe(tip);
+      later(59 * MINUTE);
+      await s.conductor.reap();
+      expect(s.sweep).toHaveBeenCalledTimes(1);
+      later(MINUTE);
+      await s.conductor.reap();
+      expect(s.sweep).toHaveBeenCalledTimes(2);
+    });
+
+    it.each<[string, Parameters<typeof sweeping>[0]]>([
+      ['of an open ticket', { ticket: { closed: false } }],
+      ['of an unknown ticket', { leftover: { identifier: 'zz-9' } }],
+      ['of a ticket with an active run', { run: { state: 'running' } }],
+      [
+        "still on another runner's teardown list",
+        { ticket: { cleanedUp: false, conductorId: 'another-conductor' } },
+      ],
+      [
+        'made for another worktree',
+        { leftover: { identifier: 'bb-1', worktreePath: '/elsewhere' } },
+      ],
+    ])('keeps those %s', async (_what, over) => {
+      const s = sweeping(over);
+      await s.conductor.reap();
+      expect(s.sweep).toHaveBeenCalledTimes(1);
+      expect(s.removed).toEqual([]);
+    });
+
+    it('keeps those of a ticket it cannot read, or that its own teardown still handles', async () => {
+      const unreadable = sweeping();
+      unreadable.remote.findLeftoverTicket = async () => {
+        throw new Error('403');
+      };
+      await unreadable.conductor.reap();
+      expect(unreadable.removed).toEqual([]);
+
+      const handled = sweeping({
+        ticket: { cleanedUp: false },
+        runtime: {
+          removeTicket: vi.fn(async () => {
+            throw new Error('busy');
+          }),
+        },
+      });
+      await handled.conductor.reap();
+      const attempts = handled.logs.filter((l) => l.level === 'warn');
+      expect(attempts).toHaveLength(1);
+    });
+
+    it('retries a failed removal after a minute, not after an hour, and notes it once', async () => {
+      let attempts = 0;
+      const s = sweeping({
+        runtime: {
+          removeTicket: async () => {
+            attempts++;
+            throw new Error('run `sbx rm -f bb-1`');
+          },
+        },
+      });
+      await s.conductor.reap();
+      await s.conductor.reap();
+      expect(attempts).toBe(1);
+      later(MINUTE);
+      await s.conductor.reap();
+      expect(attempts).toBe(2);
+      for (let i = 0; i < 3; i++) {
+        later(60 * MINUTE);
+        await s.conductor.reap();
+      }
+      expect(attempts).toBe(5);
+      expect(s.remote.calls.appendRunNote).toHaveLength(1);
+      expect(s.logs.filter((l) => l.level === 'warn')).toHaveLength(3);
+    });
+
+    it('warns once while the sweep itself keeps failing, and again after it worked', async () => {
+      const s = sweeping();
+      const warnings = () => s.logs.filter((l) => l.level === 'warn').length;
+      s.sweep.mockRejectedValueOnce(new Error('sbx ls failed'));
+      s.sweep.mockRejectedValueOnce(new Error('sbx ls failed'));
+      await s.conductor.reap();
+      later(60 * MINUTE);
+      await s.conductor.reap();
+      expect(s.sweep).toHaveBeenCalledTimes(2);
+      expect(warnings()).toBe(1);
+      later(60 * MINUTE);
+      await s.conductor.reap();
+      s.sweep.mockRejectedValueOnce(new Error('sbx ls failed'));
+      later(60 * MINUTE);
+      await s.conductor.reap();
+      expect(warnings()).toBe(2);
+    });
   });
 });
 
