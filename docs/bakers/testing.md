@@ -101,7 +101,7 @@ Headscale waits for `ddev init` to finish: a request during the install breaks t
 `bash tests/e2e/vpn/run.sh` runs the whole flow on a `recipe-test` site in about five minutes: a runner
 joins `north-bot-runner`, `north-lead` signs in and gets SSH, `south-lead` does not, and leaving the
 team or a block ends access. It then does the same with a second Headscale as a workspace's own, through
-`bakers tailscale sync`; `run.sh site` or `run.sh own` runs one half. It uses this host's `tailscale` binaries in containers, needs a built
+`bakers tailscale sync`, where `north-lead` joins with `bakers tailscale up`; `run.sh site` or `run.sh own` runs one half. It uses this host's `tailscale` binaries in containers, needs a built
 `bakers-cli`, and restores the site and the network. No CI job runs it, because CI has no Headscale
 with a trusted certificate; run it by hand for a change to the network, its login, sync or join.
 

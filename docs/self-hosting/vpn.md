@@ -12,8 +12,8 @@ account.
 
 ## How it works
 
-- A person runs `tailscale up --login-server https://VPN_DOMAIN`. The client opens the
-  bakers.build sign-in; afterwards the device belongs to that person's account (matched by email).
+- A person runs [`bakers tailscale up`](../addons/tailscale.md#join-as-a-person), which takes the address from the
+  workspace settings and opens the bakers.build sign-in; afterwards the device belongs to that person's account (matched by email).
 - A fresh network allows **nothing** between devices. The server writes the rules; nobody can open
   traffic from their own device.
 - Machines carry the tag `tag:bb-machine`, and only the runners' OAuth client gives it. A person's
@@ -242,11 +242,14 @@ The [known limit](#known-limit-a-runner-chooses-its-hostname) below does not app
 
 ## Reach a machine
 
-Install [Tailscale](https://tailscale.com/download) and sign in once:
+Install [Tailscale](https://tailscale.com/download) and the [bakers CLI](/provision/machine), then join once:
 
 ```sh
-tailscale up --login-server https://VPN_DOMAIN
+bakers tailscale up
 ```
+
+The [Tailscale addon](../addons/tailscale.md#join-as-a-person) describes the choice of the workspace and what
+happens on a computer that already uses Tailscale.
 
 Then every machine you may see in bakers.build answers on its SSH port, as the user `bakers` and
 without a key:

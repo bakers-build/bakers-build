@@ -63,9 +63,12 @@ on() { docker exec "$prefix-$1" "${@:2}"; }
 # wait_for <seconds> <command>…
 wait_for() { local end=$((SECONDS + $1)); shift; until "$@" >/dev/null 2>&1; do [ $SECONDS -lt $end ] || return 1; sleep 1; done; }
 # login <node> <persona> [<tailscale up option>…]: `tailscale up`, then the bakers login in a browser.
+# bakers_up=1: through `bakers tailscale up`, which reads the address with the connection's account.
 login() {
-  local name=$1 persona=$2 url uli; shift 2
-  (on "$name" tailscale up --login-server "https://$domain" --hostname "$name" "$@" >"$work/up-$name.log" 2>&1 || true) &
+  local name=$1 persona=$2 url uli command; shift 2
+  command=(tailscale up --login-server "https://$domain" --hostname "$name" "$@")
+  [ -z "${bakers_up:-}" ] || command=(bash -c "$sign_in && $join_network")
+  (on "$name" "${command[@]}" >"$work/up-$name.log" 2>&1 || true) &
   wait_for 20 grep -q /register/ "$work/up-$name.log" || fail "$name: no login URL"
   url=$(grep -o "https://[^ ]*/register/[^ ]*" "$work/up-$name.log" | head -n 1)
   uli=$(ddev drush uli --name "$persona" --uri "https://$site.ddev.site" --no-browser)
@@ -194,11 +197,12 @@ JS
 chmod 600 "$state/connection.config.js"
 connection=/var/www/html/$state/connection.config.js
 sign_in="node bakers-cli/bin/bakers auth login --config '$connection' --provider bakers"
+join_network="node bakers-cli/bin/bakers tailscale up --config '$connection'"
 node_ box & node_ lead & node_ mate & node_ stranger & wait
 on box useradd --create-home bakers
 
 # --- Members of any rank sign in; an account of another workspace does not.
-login lead north-lead & lead=$!
+bakers_up=1 login lead north-lead & lead=$!
 login mate north-contributor & mate=$!
 login stranger south-lead & stranger=$!
 wait $lead || fail "own: north-lead login"; wait $mate || fail "own: north-contributor login"; wait $stranger || true
@@ -206,6 +210,10 @@ wait_for 20 on lead tailscale status --peers=false || fail "own: north-lead is n
 wait_for 20 on mate tailscale status --peers=false || fail "own: north-contributor is not connected"
 nodes | jq -e '[.[].name] | sort == ["lead", "mate"]' >/dev/null || fail "own: not exactly the two members' devices"
 pass "own: members sign in, an account of another workspace gets no device"
+wait_for 10 grep -q "^Connected to https://$domain" "$work/up-lead.log" || fail "own: bakers tailscale up does not report the join"
+on lead bash -c "$join_network" >"$work/up-again.log" 2>&1 || fail "own: bakers tailscale up fails on a connected computer"
+grep -q "already connected to https://$domain" "$work/up-again.log" || fail "own: bakers tailscale up does not see the connection"
+pass "own: north-lead joined through bakers tailscale up, a second one changes nothing"
 
 # --- The machine asks through its runner; the sync admits it. No key on either side.
 join() {

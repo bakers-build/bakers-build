@@ -1,7 +1,8 @@
 # Tailscale
 
 `@bakers-build/addon-tailscale` joins this machine to its workspace's private
-network and publishes an SSH connection URL at registration.
+network and publishes an SSH connection URL at registration. A person joins with
+[`bakers tailscale up`](#join-as-a-person).
 It works only in machine scope; every runner loads it without an entry.
 
 ## Private network
@@ -47,6 +48,35 @@ runner waits up to three minutes in the background, else asks again at its next 
 `bakers runner check` then prints `vpn: ok — joined as
 bb-<machine_id>`, or `vpn: off` without a login server. The secret, the key and the login ID
 appear in no log, check output or registration.
+
+## Join as a person
+
+```sh
+bakers tailscale up
+```
+
+It reads the *VPN login server* of your workspace with your bakers.build sign-in and runs
+`tailscale up --login-server <address>` on this computer. The sign-in opens in the browser; without
+one, open the printed link on any device. It needs the [Tailscale client](https://tailscale.com/download),
+but no key and no entry in the machine config.
+
+| Option | Meaning |
+|---|---|
+| `--workspace <name\|uuid>` | The workspace whose network to join. Default: `workspace_id` of the [connection](/configuration/connection#fields), else your only workspace with a login server |
+| `--config <path>`, `--connection <id>` | The connection to use |
+
+What it does depends on this computer:
+
+| This computer is | Result |
+|---|---|
+| signed out | joins after the browser sign-in |
+| connected to this network, also as a runner's machine | changes nothing |
+| signed in to this network, but stopped | reconnects with its own settings |
+| signed in to another network, also while stopped | stops; run `tailscale logout` first |
+
+When `tailscale` itself refuses, for example without the right to run it
+([prerequisites](#prerequisites)), its own message says what to do. bakers never resets your
+Tailscale settings.
 
 ## Tailscale address
 
