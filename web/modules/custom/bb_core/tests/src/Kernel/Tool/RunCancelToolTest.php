@@ -143,7 +143,10 @@ final class RunCancelToolTest extends BakersToolTestBase {
     $named = $this->seedRun($this->ticket('SEL-1'), 'running', $this->actor);
     $kept = $this->seedRun($this->ticket('SEL-2'), 'claimed', $this->account('run-owner'));
 
-    $outputs = $this->outputs($this->runTool('bakers_run_cancel', ['runs' => [$named->uuid(), $named->uuid()], 'reason' => 'stop']));
+    $outputs = $this->outputs($this->runTool('bakers_run_cancel', [
+      'runs' => [$named->uuid(), $named->uuid()],
+      'reason' => 'stop',
+    ]));
 
     self::assertSame([$named->uuid()], $outputs['runs']);
     self::assertSame('cancelled', $this->reloadRun($named)->getRunState());
@@ -155,7 +158,10 @@ final class RunCancelToolTest extends BakersToolTestBase {
    */
   public function testUnknownRunIsRefused(): void {
     $run = $this->seedRun($this->ticket('SEL-5'), 'running', $this->actor);
-    $this->assertFailure($this->runTool('bakers_run_cancel', ['runs' => [$run->uuid(), 'no-such-run'], 'reason' => 'stop']), 'You may not cancel run no-such-run.');
+    $this->assertFailure($this->runTool('bakers_run_cancel', [
+      'runs' => [$run->uuid(), 'no-such-run'],
+      'reason' => 'stop',
+    ]), 'You may not cancel run no-such-run.');
     self::assertSame('running', $this->reloadRun($run)->getRunState());
   }
 

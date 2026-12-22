@@ -290,7 +290,10 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
    * By machine: an account that may not comment cancels nothing.
    */
   public function testCancelOnMachineNeedsCommentAccess(): void {
-    $person = $this->container->get('entity_type.manager')->getStorage('user')->create(['name' => 'machine-owner', 'status' => 1]);
+    $person = $this->container->get('entity_type.manager')->getStorage('user')->create([
+      'name' => 'machine-owner',
+      'status' => 1,
+    ]);
     assert($person instanceof UserInterface);
     $person->save();
     $this->machine->set('owner_user_id', $person->id())->save();
@@ -707,11 +710,18 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
    */
   private function runInOtherProject(): array {
     $etm = $this->container->get('entity_type.manager');
-    $project = $etm->getStorage('bb_project')->create(['name' => 'Elsewhere', 'group_id' => $this->project()->get('group_id')->target_id]);
+    $project = $etm->getStorage('bb_project')->create([
+      'name' => 'Elsewhere',
+      'group_id' => $this->project()->get('group_id')->target_id,
+    ]);
     $project->save();
     $conductor = $this->createConductor($this->owner, 'node-elsewhere');
     $conductor->set('project_id', $project->id())->set('machine', $this->machine->id())->save();
-    $ticket = $etm->getStorage('bb_ticket')->create(['title' => 'Elsewhere', 'workflow' => 'bb_work', 'project_id' => $project->id()]);
+    $ticket = $etm->getStorage('bb_ticket')->create([
+      'title' => 'Elsewhere',
+      'workflow' => 'bb_work',
+      'project_id' => $project->id(),
+    ]);
     assert($ticket instanceof BbTicketInterface);
     $ticket->save();
     return [$ticket, $this->seedRunOn($conductor, $ticket, 'running')];

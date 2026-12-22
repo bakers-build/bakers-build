@@ -20,7 +20,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  *
  * An active run must grant write access to the claimed ticket and its full
  * descendant tree but not to foreign tickets. Lapsed claims and terminal runs
- * grant nothing. The sub-ticket parent_id constraint enforces the scope boundary.
+ * grant nothing. The sub-ticket parent_id constraint enforces the scope
+ * boundary.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]

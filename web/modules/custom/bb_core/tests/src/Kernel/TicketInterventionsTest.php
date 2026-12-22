@@ -40,7 +40,10 @@ final class TicketInterventionsTest extends ClaimKernelTestBase {
     $editor = $this->conductor->get('owner_user_id')->entity;
     self::assertInstanceOf(UserInterface::class, $editor);
     $this->editor = $editor;
-    $outsider = $this->container->get('entity_type.manager')->getStorage('user')->create(['name' => 'outsider', 'status' => 1]);
+    $outsider = $this->container->get('entity_type.manager')->getStorage('user')->create([
+      'name' => 'outsider',
+      'status' => 1,
+    ]);
     self::assertInstanceOf(UserInterface::class, $outsider);
     $outsider->save();
     $this->outsider = $outsider;
