@@ -478,7 +478,7 @@ export function microsandboxBackend(
     removeHelp: (name) =>
       `Run \`MSB_HOME=${deps.msbHome} msb rm -f ${name}\` once nothing uses it`,
 
-    // msb changes no network rule or secret of an existing VM.
+    // This runtime changes no network rule or secret of an existing VM.
     record: ({ agent }) => ({ net: netOf(agent) }),
     mismatch: (state, { agent }) =>
       JSON.stringify(state.net) === JSON.stringify(netOf(agent))
@@ -631,6 +631,7 @@ export function microsandboxBackend(
             async save() {
               await stop(sandbox);
               // VMs made from the old one keep their disk (checked with msb 0.8.7).
+              // shortcut: a failed create leaves no template, and tickets start cold until the next build; use a new name per build once that hurts.
               await msb(['snapshot', 'remove', template, '--all', '-q']).catch(
                 () => {},
               );

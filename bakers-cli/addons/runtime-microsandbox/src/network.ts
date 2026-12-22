@@ -39,6 +39,7 @@ export function netArgs(
     ...(model ? [model.host] : []),
     ...Object.values(options.secrets ?? {}).flatMap(({ hosts }) => hosts),
   ];
+  const secretPatterns = secretHosts.map(withoutPort);
   const allowed = new Set([
     ...BASE_HOSTS,
     ...(options.allowHosts ?? []),
@@ -58,10 +59,13 @@ export function netArgs(
     );
   });
   // With a secret msb intercepts TLS; a bypassed host keeps its own certificate, so containers
-  // that do not know msb's CA still reach it. A pattern over a secret's host cannot be bypassed.
+  // that do not know msb's CA still reach it. A host that covers a secret's host, or is covered by
+  // one, cannot be bypassed: msb fills in no secret there.
   const bypass = secrets.length
     ? [...new Set([...allowed].map(withoutPort))].filter(
-        (host) => !secretHosts.some((s) => matchesHost(withoutPort(s), [host])),
+        (host) =>
+          !matchesHost(host, secretPatterns) &&
+          !secretPatterns.some((secret) => matchesHost(secret, [host])),
       )
     : [];
   return [

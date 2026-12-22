@@ -92,3 +92,9 @@ it('refuses macOS and every other non-Linux platform', () => {
     /Linux with KVM/,
   );
 });
+
+it('refuses Linux on arm64, whose VM image does not exist', () => {
+  expect(() => preflight(setup({ arch: 'arm64' }))).toThrow(
+    /requires .*x64.*linux-arm64/,
+  );
+});

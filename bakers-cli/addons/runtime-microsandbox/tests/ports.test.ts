@@ -18,6 +18,8 @@ let name: string;
 let status: string;
 /** The guest's socat relays: published guest port → target. */
 let relays: Map<number, string>;
+/** Container addresses nothing listens on any more. */
+let gone: string[];
 let calls: string[][];
 let env: Record<string, string> | undefined;
 
@@ -35,6 +37,9 @@ const hooks = () =>
       const added = /TCP-LISTEN:(\d+)\S* TCP:(\S+)/.exec(script);
       if (args.includes('-d') && added)
         relays.set(Number(added[1]), added[2] as string);
+      const probed = /OPEN:\/dev\/null TCP:([^,]+),/.exec(script);
+      if (probed)
+        return { stdout: gone.includes(probed[1] as string) ? 'gone' : '' };
       const ended = /pkill .*TCP-LISTEN:(\d+)/.exec(script);
       if (ended) relays.delete(Number(ended[1]));
       return {
@@ -60,6 +65,7 @@ beforeEach(() => {
   );
   status = 'Running';
   relays = new Map();
+  gone = [];
   calls = [];
 });
 
@@ -98,6 +104,22 @@ it('says so when every published port is taken', async () => {
   await expect(hooks().expose_port?.(web)).rejects.toThrow(
     `all ${PORT_SLOTS.length} preview ports of ${name} are in use`,
   );
+});
+
+it('reuses the ports of containers that moved, and only those', async () => {
+  const [first, second, ...rest] = PORT_SLOTS as [number, number, ...number[]];
+  relays.set(first, '127.0.0.1:443');
+  relays.set(second, '172.18.0.4:80');
+  for (const slot of rest) relays.set(slot, `172.18.0.9:${slot}`);
+  gone = ['172.18.0.4:80'];
+  expect(
+    await hooks().expose_port?.({ ...web, direct: 'http://172.18.0.5:80' }),
+  ).toEqual({
+    service: 'https://127.0.0.1:41000',
+    direct: 'http://127.0.0.1:41001',
+  });
+  expect(relays.get(second)).toBe('172.18.0.5:80');
+  expect(relays.size).toBe(PORT_SLOTS.length);
 });
 
 it('leaves another worktree and any target but a loopback http(s) port alone', async () => {

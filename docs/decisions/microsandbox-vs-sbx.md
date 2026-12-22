@@ -49,10 +49,13 @@ images are built again. This was seen in one sandbox and not isolated in a test.
 
 ## Limits of the comparison
 
+- The site's login page answered 403 in all three sbx runs and 200 in every microsandbox run. The cause
+  is unknown, so the sbx times are for a site whose login page was not reachable from inside its VM.
+- Compared was the site setup, not one ticket run under both runtimes.
 - sbx memory comes from the run with two sandboxes. It counts the guest's file cache, and the image
   archive lay in the host's memory (`/tmp`).
 - sbx was slower than on 2026-12-07, when the `recipe-test` step took 124–137 s. The cause is unknown.
-- Not measured: cold starts, disk per sbx sandbox, macOS.
+- Not measured: cold starts, disk per sbx sandbox, two or three sbx sandboxes to the end, macOS.
 - The runner check used a small test project, not this repository's site, and without the `ddev` tool.
 
 ## Consequences

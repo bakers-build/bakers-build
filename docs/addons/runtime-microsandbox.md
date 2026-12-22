@@ -21,7 +21,7 @@
 
 ## Requirements
 
-- Linux with read-write `/dev/kvm` for the runner user. macOS is refused until measured.
+- Linux x64 with read-write `/dev/kvm` for the runner user. Others are refused.
 - msb **0.8.7** on the runner's `PATH`; msb is beta, so other versions are refused.
 - An `MSB_HOME` without group- or world-writable ancestors, else msb refuses it ("permits path
   substitution"); with umask `002` the home directory fails. Create one as root:

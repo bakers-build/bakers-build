@@ -65,6 +65,30 @@ it('intercepts TLS only for secret hosts, so other containers need no msb CA', (
   expect(rules).toContain('allow@git.example.com:tcp:443');
 });
 
+it.each([
+  { secretHost: '*.github.com', allowHosts: [], host: 'api.github.com' },
+  {
+    secretHost: '*.example.com',
+    allowHosts: ['git.example.com', '*.eu.example.com'],
+    host: 'git.example.com',
+  },
+])('intercepts $host for a secret of $secretHost', ({
+  secretHost,
+  allowHosts,
+  host,
+}) => {
+  const args = netArgs({
+    allowHosts,
+    secrets: { GH: { value: 'real-value', hosts: [secretHost] } },
+  });
+  const bypass = values(args, '--tls-bypass');
+  expect(values(args, '--net-rule')).toContain(`allow@${host}:tcp:443`);
+  // msb fills in no secret on a bypassed host.
+  expect(bypass).not.toContain(host);
+  expect(bypass).not.toContain('*.eu.example.com');
+  expect(bypass).toContain('ddev.com');
+});
+
 it('bypasses nothing without a secret: nothing is intercepted then', () => {
   const args = netArgs({ allowHosts: ['packagist.org'] });
   expect(values(args, '--tls-bypass')).toEqual([]);
