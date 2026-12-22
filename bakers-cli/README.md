@@ -91,8 +91,7 @@ reads those accumulator exports to decide which peer dependencies the addon owes
 name-pattern-free ratchet), so a runner-surface addon that forgets the
 `@bakers-build/conductor` peer fails the guard.
 
-`addons/tailscale` is also mounted as `bakers tailscale sync`, and its `main.ts` runs as a container of its own. The
-container builds only `main.ts`, `policy.ts` and `sync.ts`, so these three import no package.
+`addons/tailscale` is also mounted as `bakers tailscale sync`.
 
 ## What `setup.sh` does
 

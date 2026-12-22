@@ -15,9 +15,7 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 /**
  * The machines of a workspace's own private network, and who asks to join it.
  *
- * MachineVisibilityExport is the same for a Headscale beside this server, for
- * all workspaces at once. Here people are UUIDs, and an account gets only the
- * machines it sees.
+ * People are UUIDs, and an account gets only the machines it sees.
  */
 final class VpnNetwork {
 

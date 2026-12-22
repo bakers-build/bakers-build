@@ -325,20 +325,6 @@ services:
     arguments: ['@entity_type.manager']
   Drupal\bb_core\Access\MachineVisibilityInterface:
     alias: bb_core.machine_visibility
-  # Rewrites the private-network visibility file once at the end of a request
-  # that changed it.
-  bb_core.machine_visibility_export:
-    class: Drupal\bb_core\Access\MachineVisibilityExport
-    arguments:
-      - '@entity_type.manager'
-      - '@bb_core.machine_visibility'
-      - '@bb_core.workspace_resolver'
-      - '@entity.memory_cache'
-      - '@logger.channel.bb_core'
-    tags:
-      - { name: needs_destruction }
-  Drupal\bb_core\Access\MachineVisibilityExport:
-    alias: bb_core.machine_visibility_export
   # Rank permissions join the account's effective permission set through
   # core's Access Policy API.
   bb_core.rank_access_policy:
