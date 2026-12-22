@@ -439,7 +439,7 @@
           },
           "warm": {
             "$ref": "#/$defs/nonempty",
-            "description": "The provision_up profile that prepares this project's warm template, on machines whose runtime addon turns warm on (runtime-sbx). Absent: ticket sandboxes start cold."
+            "description": "The provision_up profile that prepares this project's warm template, on machines whose runtime addon turns warm on (runtime-sbx, runtime-microsandbox). Absent: ticket sandboxes start cold."
           }
         },
         "additionalProperties": false

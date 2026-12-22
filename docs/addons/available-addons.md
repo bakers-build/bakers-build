@@ -75,7 +75,7 @@ The [DDEV addon](/addons/ddev) and [Compose discovery](/addons/docker-compose) f
 | [Tailscale](/addons/tailscale) | Detects a private SSH address once at runner start |
 | [Docker runtime](/addons/runtime-docker) | Starts each agent run in its own container |
 | [Bubblewrap runtime](/addons/runtime-bwrap) | Isolates complete agent processes on Linux |
-| [microsandbox runtime](/addons/runtime-microsandbox) | Starts each agent run in its own microVM on Linux/KVM (experimental) |
+| [microsandbox runtime](/addons/runtime-microsandbox) | Runs a ticket's agent, worktree and DDEV in one msb microVM per ticket on Linux/KVM, without a Docker account (experimental) |
 | [sbx runtime](/addons/runtime-sbx) | Runs a ticket's agent, worktree and DDEV in one Docker Sandbox per ticket on Linux/KVM (experimental) |
 
 [Configure addons](/addons/configure-addons) · [Build your own](/addons/build/build-your-first-addon)

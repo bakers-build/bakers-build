@@ -70,6 +70,7 @@ export type { CommandRunOptions, EnvCommand } from './plugins/commands.js';
 export type {
   BbExecutor,
   ConductorStartContext,
+  DaemonContext,
   ExecutorCapabilities,
   HookContext,
   HookListener,
@@ -85,6 +86,8 @@ export type {
   RunnerContext,
   SpawnedSession,
   SpawnRunInput,
+  VpnAccess,
+  VpnSession,
   WorktreeTeardown,
 } from './plugins/executor.js';
 export type {

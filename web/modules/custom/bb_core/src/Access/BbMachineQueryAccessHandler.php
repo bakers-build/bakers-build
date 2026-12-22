@@ -16,8 +16,9 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
  * Mirrors BbMachineAccessControlHandler as a query condition.
  *
  * Stock QueryAccessHandler treats OG-unioned `view bb_machine` as view-any.
- * Owner rows stay visible; a site-wide view grant (agent Drupal role / OAuth
- * machine scope) sees every row; everyone else sees none.
+ * Owner rows and the machines of bots in the account's developer teams
+ * (MachineVisibility) stay visible; a site-wide view grant (agent Drupal
+ * role / OAuth machine scope) sees every row; everyone else sees none.
  */
 final class BbMachineQueryAccessHandler extends QueryAccessHandler {
 
@@ -34,6 +35,8 @@ final class BbMachineQueryAccessHandler extends QueryAccessHandler {
    *   The current user.
    * @param \Drupal\bb_core\Access\BbRankCapabilityInterface $capability
    *   Distinguishes a Drupal-role / OAuth grant from an OG-unioned one.
+   * @param \Drupal\bb_core\Access\MachineVisibilityInterface $visibility
+   *   Per-machine viewers: owner, and a bot owner's team developers.
    */
   public function __construct(
     EntityTypeInterface $entity_type,
@@ -41,6 +44,7 @@ final class BbMachineQueryAccessHandler extends QueryAccessHandler {
     EventDispatcherInterface $event_dispatcher,
     AccountInterface $current_user,
     private readonly BbRankCapabilityInterface $capability,
+    private readonly MachineVisibilityInterface $visibility,
   ) {
     parent::__construct($entity_type, $bundle_info, $event_dispatcher, $current_user);
   }
@@ -55,6 +59,7 @@ final class BbMachineQueryAccessHandler extends QueryAccessHandler {
       $container->get('event_dispatcher'),
       $container->get('current_user'),
       $container->get('bb_core.rank_capability'),
+      $container->get('bb_core.machine_visibility'),
     );
   }
 
@@ -89,8 +94,25 @@ final class BbMachineQueryAccessHandler extends QueryAccessHandler {
     // $account->id() is passed VERBATIM. entity_jsonapi_entity_filter_access()
     // compares it with ===; a cast makes that comparison fail.
     $conditions->addCondition($owner_key, $account->id());
+    if ($operation === 'view') {
+      $this->addTeamMachines($conditions, $account);
+    }
 
     return $conditions;
+  }
+
+  /**
+   * Adds the machines of bots in the account's developer teams.
+   */
+  private function addTeamMachines(ConditionGroup $conditions, AccountInterface $account): void {
+    $conditions->addCacheTags(['og_membership_list']);
+    $ids = $this->visibility->machineIds($account);
+    if ($ids === []) {
+      return;
+    }
+    $id_key = $this->entityType->getKey('id');
+    assert(is_string($id_key) && $id_key !== '');
+    $conditions->addCondition($id_key, $ids, 'IN');
   }
 
 }

@@ -8,9 +8,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { projectRootOf } from '@bakers-build/addon-runtime-vm';
 import type { HookListener } from '@bakers-build/conductor/contract';
 import { expect, it } from 'vitest';
-import { preflight, projectRootOf } from '../src/index.js';
+import { preflight } from '../src/index.js';
 import { hooks, runtimes, scopes } from '../src/preset.js';
 
 it('contributes an isolating runtime only at machine scope', () => {

@@ -45,7 +45,7 @@ final class AccessFenceHooks {
   private const SAVED_ROW_EDITABLE = [
     'bb_workspace' => [
       'name', 'description', 'image', 'billing_profile',
-      RunLogPolicy::WORKSPACE_FIELD,
+      RunLogPolicy::WORKSPACE_FIELD, 'vpn_login_server',
     ],
     'bb_group' => ['name', 'description', 'image', 'billing_profile'],
     'bb_project' => [

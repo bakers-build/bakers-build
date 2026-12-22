@@ -9,6 +9,15 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  ensureSlot,
+  lockWarm,
+  sandboxFor,
+  sandboxPrefix,
+  warmDir,
+  warmName,
+  writeWarm,
+} from '@bakers-build/addon-runtime-vm';
 import type {
   BbRuntime,
   RuntimeLaunch,
@@ -22,25 +31,13 @@ import {
   transferIsolatedCommit,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import {
-  type SbxDeps,
-  sandboxFor,
-  sandboxPrefix,
-  sbxRuntime,
-} from '../src/backend.js';
+import { type SbxDeps, sbxRuntime } from '../src/backend.js';
 import {
   DDEV_PROXY_SCRIPT,
   DDEV_ROUTER_BIND_SCRIPT,
   DDEV_WEB_BIND_SCRIPT,
 } from '../src/ddev-proxy.js';
-import { ensureSlot } from '../src/slots.js';
-import {
-  archiveOf,
-  lockWarm,
-  warmDir,
-  warmName,
-  writeWarm,
-} from '../src/warm.js';
+import { archiveOf } from '../src/warm.js';
 
 const TOKEN = 'run-token-0123456789';
 const git = (cwd: string, ...args: string[]) =>

@@ -30,6 +30,7 @@ The `bakers daemon` commands ship with the CLI. The addon entry lets the machine
 - While the daemon runs, a graceful `bakers runner stop` is respected, and a runner that crashes, or is killed with `stop --now`, is restarted with a backoff of 1 s growing to 60 s.
 - After a daemon crash or update, runners you stopped stay down.
 - After `bakers update` each supervised runner exits for a restart and the daemon starts it on the new version. The daemon itself restarts through the service manager when its own CLI version changes.
+- It also runs background work of the machine config's addons, such as the [Tailscale sync](/self-hosting/vpn#_2-run-the-sync).
 - Without the daemon nothing changes: `bakers runner start` works as before.
 
 ## Check it works

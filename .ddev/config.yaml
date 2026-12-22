@@ -310,3 +310,12 @@ hooks:
   pre-start:
     # docker-compose.playwright.yaml adds the Docker socket's group (DOCKER_SOCK_GID in .ddev/.env).
     - exec-host: bash .bakers/scripts/docker-sock-gid.sh
+  post-start:
+    # The site's OAuth signing keys (the local Headscale signs in through it) live in the
+    # oauth_keys volume (docker-compose.headscale.yaml); a missing pair is created on start.
+    - exec: >-
+        sudo chown "$(id -u):$(id -g)" /var/www/oauth-keys
+        && { [ -f /var/www/oauth-keys/private.key ]
+        || { openssl genrsa -out /var/www/oauth-keys/private.key 2048
+        && openssl rsa -in /var/www/oauth-keys/private.key -pubout -out /var/www/oauth-keys/public.key
+        && chmod 600 /var/www/oauth-keys/private.key; }; }

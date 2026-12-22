@@ -47,8 +47,7 @@ Addon authors use the existing [hook listener contract](/addons/build/addon-api-
 ## Protect host-executed files
 
 A **host runtime** isolates runs but executes their commands on the host:
-[Docker](/addons/runtime-docker), [Bubblewrap](/addons/runtime-bwrap) and microsandbox. When the
-project enables one (`runtime.enabled`, else every catalog entry), the host runs only code from
+[Docker](/addons/runtime-docker) and [Bubblewrap](/addons/runtime-bwrap). When the project enables one (`runtime.enabled`, else every catalog entry), the host runs only code from
 locked paths: `.bakers/` and any path that every enabled host runtime lists in `runtime.<alias>.locked`. Every lifecycle hook
 and every `provision_up` or `provision_exec` command must begin with a script inside one of them:
 the command's first word, or the word after `bash`, `sh` or `node`.
