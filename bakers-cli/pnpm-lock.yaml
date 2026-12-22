@@ -669,6 +669,22 @@ importers:
         version: 5.9.3
 
   addons/runtime-sbx:
+    dependencies:
+      '@bakers-build/addon-runtime-vm':
+        specifier: workspace:^
+        version: link:../runtime-vm
+    devDependencies:
+      '@bakers-build/conductor':
+        specifier: workspace:^
+        version: link:../../conductor
+      '@bakers-build/core':
+        specifier: workspace:^
+        version: link:../../core
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
+  addons/runtime-vm:
     devDependencies:
       '@bakers-build/conductor':
         specifier: workspace:^

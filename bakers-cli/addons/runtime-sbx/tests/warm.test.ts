@@ -8,21 +8,19 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { SbxDeps } from '../src/backend.js';
 import {
-  archiveOf,
   lockWarm,
   profileCommand,
   readWarm,
-  templateOf,
   unlockWarm,
   warmDir,
   warmName,
   warmState,
-  warmUp,
   writeWarm,
-} from '../src/warm.js';
+} from '@bakers-build/addon-runtime-vm';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { SbxDeps } from '../src/backend.js';
+import { archiveOf, templateOf, warmUp } from '../src/warm.js';
 
 /** A path whose removal fails, as files the guest wrote as another user do; root included. */
 const fault = vi.hoisted(() => ({ path: undefined as string | undefined }));

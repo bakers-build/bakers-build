@@ -9,6 +9,22 @@ import {
 } from 'node:fs';
 import { totalmem } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
+import {
+  defaultMaxSandboxes,
+  dropWarm,
+  ensureSlot,
+  holdSlot,
+  lockWarm,
+  type ProvisionUp,
+  profileCommand,
+  readWarm,
+  releaseSlot,
+  unlockWarm,
+  type WarmOptions,
+  warmDir,
+  warmName,
+  warmState,
+} from '@bakers-build/addon-runtime-vm';
 import type {
   AgentRuntimeInfo,
   BbRuntime,
@@ -32,27 +48,7 @@ import {
 } from './ddev-proxy.js';
 import { kitIds, sameKits } from './kits.js';
 import { placeholderOf, syncSecrets } from './secrets.js';
-import {
-  defaultMaxSandboxes,
-  ensureSlot,
-  holdSlot,
-  releaseSlot,
-} from './slots.js';
-import {
-  archiveOf,
-  dropWarm,
-  lockWarm,
-  type ProvisionUp,
-  profileCommand,
-  readWarm,
-  templateOf,
-  unlockWarm,
-  type WarmOptions,
-  warmDir,
-  warmName,
-  warmState,
-  warmUp,
-} from './warm.js';
+import { archiveOf, templateOf, warmUp } from './warm.js';
 
 export interface SbxOptions {
   /** Hosts each sandbox may reach beyond the sbx policy preset. */
@@ -358,7 +354,11 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   const kits = kitIds(options.kits ?? []);
   const limit =
     options.maxSandboxes ??
-    defaultMaxSandboxes(totalmem(), options.memory ?? DEFAULT_MEMORY);
+    defaultMaxSandboxes(
+      totalmem(),
+      options.memory ?? DEFAULT_MEMORY,
+      'runtime-sbx',
+    );
   /**
    * Every running bakers sandbox of the host, other runners' included; true while an `sbx exec` works in it,
    * also one still booting for that command, which sbx ls may call stopped.

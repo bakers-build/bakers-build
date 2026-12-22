@@ -1,175 +1,18 @@
-import { createHash } from 'node:crypto';
-import {
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  lockWarm,
+  unlockWarm,
+  warmDir,
+  writeWarm,
+} from '@bakers-build/addon-runtime-vm';
 import type { SbxDeps } from './backend.js';
 import { placeholderOf } from './secrets.js';
 
-/** The machine's `warm` option: build a template per project from the `provision_up` profile it names (`runtime.<alias>.warm`). */
-export interface WarmOptions {
-  /** A template older than this many days is rebuilt in the background; default 7. */
-  maxAgeDays?: number;
-}
-
-/** What the host keeps per template. */
-export interface WarmRecord {
-  template: string;
-  /** Epoch milliseconds of the `sbx template save`. */
-  created: number;
-}
-
-/** `hooks.provision_up` as the conductor config holds it. */
-export type ProvisionUp =
-  | string
-  | Record<string, string | { command: string; description?: string }>;
-
-const DAY_MS = 86_400_000;
-/** A lock this old belongs to a warm-up that died with its process. */
-const LOCK_MS = 3 * 3_600_000;
-/** A takeover takes milliseconds; a marker this old belongs to a process that died in it. */
-const TAKEOVER_MS = 60_000;
-
-/**
- * `<slug>-<hash8>`; the hash covers project name and Git root (names are unique per workspace
- * only, the host's template store is shared), image, kits and profile, so neither projects nor
- * variants share one.
- */
-export function warmName(
-  project: string,
-  image: string | undefined,
-  kits: string[],
-  root: string,
-  profile?: string,
-): string {
-  const slug =
-    project
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 40) || 'project';
-  const hash = createHash('sha256')
-    .update(JSON.stringify([project, image ?? '', kits, root, profile ?? '']))
-    .digest('hex')
-    .slice(0, 8);
-  return `${slug}-${hash}`;
-}
-
 export const templateOf = (name: string) => `bakers-warm/${name}`;
-/** Host directory of one template: the warm-up's clone (`src`) and the image archive. */
-export const warmDir = (cachePath: string, name: string) =>
-  join(cachePath, `warm-${name}`);
+/** The image archive in the template's host directory. */
 export const archiveOf = (cachePath: string, name: string) =>
   join(warmDir(cachePath, name), 'images.tar');
-const recordFile = (cachePath: string, name: string) =>
-  `${warmDir(cachePath, name)}.json`;
-
-export function readWarm(
-  cachePath: string,
-  name: string,
-): WarmRecord | undefined {
-  try {
-    return JSON.parse(readFileSync(recordFile(cachePath, name), 'utf8'));
-  } catch {
-    return undefined;
-  }
-}
-
-export const writeWarm = (
-  cachePath: string,
-  name: string,
-  record: WarmRecord,
-) =>
-  writeFileSync(recordFile(cachePath, name), JSON.stringify(record), {
-    mode: 0o600,
-  });
-
-export const dropWarm = (cachePath: string, name: string) =>
-  rmSync(recordFile(cachePath, name), { force: true });
-
-/** `listed`: sbx still has the template; `sbx template rm` makes it absent. */
-export function warmState(
-  record: WarmRecord | undefined,
-  listed: boolean,
-  maxAgeDays = 7,
-  now = Date.now(),
-): 'fresh' | 'stale' | 'absent' {
-  if (!record || !listed) return 'absent';
-  return now - record.created > maxAgeDays * DAY_MS ? 'stale' : 'fresh';
-}
-
-export const pidRuns = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code !== 'ESRCH';
-  }
-};
-
-/** Whether the process that wrote `lock` still runs; unreadable counts as running. */
-const holderRuns = (lock: string) => {
-  const pid = Number(readFileSync(lock, 'utf8'));
-  return !Number.isInteger(pid) || pid <= 0 || pidRuns(pid);
-};
-
-/** Whether `lock` was left behind: its process is gone, or its age says so (the backstop for reused pids). */
-const abandoned = (lock: string) =>
-  Date.now() - statSync(lock).mtimeMs > LOCK_MS || !holderRuns(lock);
-
-/** `<dir>.lock` for this process: a template's warm-up, or the sandbox slots; false when another holds it. */
-export function lockWarm(dir: string): boolean {
-  const lock = `${dir}.lock`;
-  const takeover = `${lock}.takeover`;
-  try {
-    writeFileSync(lock, String(process.pid), { flag: 'wx' });
-    return true;
-  } catch {
-    // Held, or left by a runner that died holding it.
-  }
-  try {
-    if (!abandoned(lock)) return false;
-    try {
-      writeFileSync(takeover, '', { flag: 'wx' });
-    } catch {
-      // shortcut: two claims clearing a leftover marker at once can still both take over; use flock if Node gets it.
-      if (Date.now() - statSync(takeover).mtimeMs > TAKEOVER_MS)
-        rmSync(takeover, { force: true });
-      return false;
-    }
-    try {
-      // Again, now alone: another claim may have taken the lock over since the first look.
-      if (!abandoned(lock)) return false;
-      rmSync(lock, { force: true });
-      writeFileSync(lock, String(process.pid), { flag: 'wx' });
-      return true;
-    } finally {
-      rmSync(takeover, { force: true });
-    }
-  } catch {
-    return false;
-  }
-}
-
-export const unlockWarm = (dir: string) =>
-  rmSync(`${dir}.lock`, { force: true });
-
-/** The command the warm-up runs, or undefined when `provision_up` names none for `profile`. */
-export function profileCommand(
-  hook: ProvisionUp | undefined,
-  profile: string | undefined,
-): string | undefined {
-  if (typeof hook === 'string') return hook;
-  if (!hook || profile === undefined || !Object.hasOwn(hook, profile))
-    return undefined;
-  const entry = hook[profile];
-  return typeof entry === 'string' ? entry : entry?.command;
-}
-
 /** Every tagged image of the sandbox's Docker into one archive ($1), replaced only once complete. */
 const SAVE_SCRIPT = [
   'set -e',
