@@ -42,8 +42,7 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 ## How it works
 
 - **Per ticket:** the first run creates the sandbox with `sbx create`, the agent's
-  harness id as workload, `image` and `kits`. Later runs reuse it until `sbx rm <name>` or
-  worktree removal.
+  harness id as workload, `image` and `kits`. Later runs reuse it.
 - **Nothing is installed:** DDEV, Node and the rest come from `image`,
   [`kits`](/addons/runtime-sbx/kits), `provision_up` or a [`warm`](/addons/runtime-sbx/warm) template.
 - **Holds:** a failed setup, kit builds included, holds the ticket 5 minutes with sbx's error; so
@@ -55,17 +54,24 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
   `router_bind_all_interfaces`) needs `ddev poweroff`.
 - **Commits:** the Git directory is mounted from the host, so commits survive the sandbox;
   `forge_push` checks and pushes them.
-- **Older sandboxes** (made with `--clone`) hold their ticket; the error names the command that
-  saves their commits. Update the runner without active sbx runs.
 - **Run token:** stays on the host; tools and `bakers ports` go through the sbx MCP gateway.
 - **Credentials:** only as [sbx secrets](/addons/runtime-sbx/secrets); a subscription token is the
   exception.
 
+## When is a sandbox removed?
+
+- **Ticket closed:** after `after_done`, even if its worktree stays.
+- **Sweep:** hourly, for closed tickets and unused warm-ups.
+- **Backup first:** unpushed commits stay on `backup/<ticket>-run`.
+- **Failures** are retried and reported once with the fix:
+  `sbx rm -f <name>`, then `sbx daemon restart` while no sandbox is in use.
+
+[Details](/addons/runtime-sbx/removal).
+
 ## Memory
 
-Each sandbox VM keeps its own page cache. New sandboxes get `memory: '8g'`, `cpus: 4`; the
-runner drops the cache after each run and `provision_up`. Existing sandboxes keep their limits
-until `sbx rm`. `max_parallel` ≈ usable RAM / 8 GiB. [Details](/addons/runtime-sbx/memory).
+New sandboxes get `memory: '8g'`, `cpus: 4`; `max_parallel` ≈ usable RAM / 8 GiB.
+[Details](/addons/runtime-sbx/memory).
 
 ## Limits
 
