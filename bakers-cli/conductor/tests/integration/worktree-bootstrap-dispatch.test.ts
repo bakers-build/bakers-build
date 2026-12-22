@@ -242,18 +242,18 @@ async function makeFixture(slug: string, hook: string): Promise<Fixture> {
     stateAtStart: state,
     handler: 'code',
   });
-  const conductor = new Conductor(
-    {
+  const conductor = new Conductor({
+    config: {
       ...makeConfig(join(logDir, 'conductor.config.js')),
       hooks: { after_create: hook },
     },
     remote,
     executor,
     workspace,
-    [{ id: stubAgent.id, agent: stubAgent }],
-    createLogger({ checkoutRoot: repo, isTTY: true, env: {} }),
-    repo,
-  );
+    agents: [{ id: stubAgent.id, agent: stubAgent }],
+    logger: createLogger({ checkoutRoot: repo, isTTY: true, env: {} }),
+    checkoutRoot: repo,
+  });
   await conductor.start();
   return {
     repo,

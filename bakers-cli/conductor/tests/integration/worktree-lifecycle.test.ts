@@ -340,8 +340,8 @@ function terminalWorktreeLifecycle(terminalState: 'done' | 'cancelled'): void {
           logger,
         );
         // Lifecycle hooks are conductor-owned: they come from the config.
-        conductor = new Conductor(
-          {
+        conductor = new Conductor({
+          config: {
             ...config,
             hooks: {
               after_create: 'bash .bakers/scripts/worktree-post.sh',
@@ -354,10 +354,10 @@ function terminalWorktreeLifecycle(terminalState: 'done' | 'cancelled'): void {
           remote,
           executor,
           workspace,
-          [{ id: stubAgent.id, agent: stubAgent }],
+          agents: [{ id: stubAgent.id, agent: stubAgent }],
           logger,
-          root,
-        );
+          checkoutRoot: root,
+        });
       }, 600_000);
 
       afterAll(async () => {

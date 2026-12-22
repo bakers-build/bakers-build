@@ -230,6 +230,8 @@ export {
   loadSecretsFile,
   parseSecretsFile,
   pickSecrets,
+  type RunEnvInput,
+  resolveRunEnv,
   type Secrets,
   secretsFilePath,
 } from './core/secrets-file.js';
