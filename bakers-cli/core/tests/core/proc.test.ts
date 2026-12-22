@@ -654,6 +654,49 @@ describe('stopOwned', () => {
     expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
   });
 
+  it('without killMs only asks: a survivor is reported, never killed', async () => {
+    const { probe, sent } = fake(OURS);
+    expect(await stopOwned(7, isOwned, { graceMs: 60 }, probe)).toBe('running');
+    expect(sent).toEqual(['SIGTERM']);
+  });
+
+  it('without graceMs kills at once', async () => {
+    const { probe, sent } = fake(OURS, { SIGKILL: () => undefined });
+    expect(await stopOwned(7, isOwned, { killMs: 60 }, probe)).toBe('stopped');
+    expect(sent).toEqual(['SIGKILL']);
+  });
+
+  it('with a zero grace signals and does not wait', async () => {
+    const { probe, sent } = fake(OURS);
+    const started = Date.now();
+    expect(await stopOwned(7, isOwned, { graceMs: 0 }, probe)).toBe('running');
+    expect(Date.now() - started).toBeLessThan(50);
+    expect(sent).toEqual(['SIGTERM']);
+  });
+
+  it('an abort ends the waiting and the escalation, never the first signal', async () => {
+    const { probe, sent } = fake(OURS);
+    const started = Date.now();
+    expect(
+      await stopOwned(
+        7,
+        isOwned,
+        { graceMs: 5000, killMs: 5000, signal: AbortSignal.timeout(20) },
+        probe,
+      ),
+    ).toBe('running');
+    expect(
+      await stopOwned(
+        7,
+        isOwned,
+        { graceMs: 5000, signal: AbortSignal.abort() },
+        probe,
+      ),
+    ).toBe('running');
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(sent).toEqual(['SIGTERM', 'SIGTERM']);
+  });
+
   it('counts a process that ends just before the signal as stopped', async () => {
     const { probe } = fake(OURS);
     let looks = 0;

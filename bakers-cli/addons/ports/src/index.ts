@@ -17,16 +17,20 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import type { BbCommandHost, BbCommandPlugin } from '@bakers-build/core';
-import { alive, homeBbDir, loadRunClone } from '@bakers-build/core';
+import type {
+  BbCommandHost,
+  BbCommandPlugin,
+  ProcessIdentity,
+  ProcessProbe,
+} from '@bakers-build/core';
+import { alive, homeBbDir, loadRunClone, stopOwned } from '@bakers-build/core';
 import type { Command } from 'commander';
 import type { ClaimedDiscovery, ClaimedService, TunnelRule } from './claims.js';
 import { readPortsSettings } from './core.js';
 import {
-  isOwnedByCurrentUser,
+  type CloudflaredProcess,
+  cwdDeleted,
   listCloudflaredProcesses,
-  nodeDeps,
-  processStartTime,
   readLegacyTunnelPids,
 } from './deps-node.js';
 import { recordMatchesRule } from './tunnel-ops.js';
@@ -132,27 +136,57 @@ export function isLegacyKillCandidate(
   return proc.deleted || (legacyPids?.has(proc.pid) ?? false);
 }
 
-/** AC6: the final identity check immediately before `SIGTERM` — the listing
- *  pass and this kill are not atomic, so the pid may have been reused by an
- *  unrelated process in between. Start time is the strongest of the three
- *  checks (cmdline/deleted-cwd alone can coincidentally match a reused pid
- *  running a similar-looking process); a `null` on either side (the probe
- *  itself could not read it) degrades to the older cmdline/cwd-only check
- *  rather than refusing every kill outright. */
-export function revalidatesForKill(
-  fresh: { readonly cmdline: string; readonly deleted: boolean } | null,
-  freshStartTime: number | null,
-  proc: {
-    readonly cmdline: string;
-    readonly deleted: boolean;
-    readonly startTime: number | null;
-  },
-): boolean {
-  if (!fresh) return false;
-  if (fresh.cmdline !== proc.cmdline || fresh.deleted !== proc.deleted) {
-    return false;
+/** What the legacy sweep needs from the machine, injected for tests. */
+export interface LegacyTunnelDeps {
+  list(): Promise<readonly CloudflaredProcess[]>;
+  /** The pids a worktree's old state file names. */
+  legacyPids(worktree: string): Promise<ReadonlySet<number>>;
+  /** `undefined` when the process is gone. */
+  cwdDeleted(pid: number): boolean | undefined;
+  uid: number | undefined;
+  /** Default: the real processes. */
+  probe?: ProcessProbe;
+}
+
+const nodeLegacyDeps: LegacyTunnelDeps = {
+  list: listCloudflaredProcesses,
+  legacyPids: readLegacyTunnelPids,
+  cwdDeleted,
+  uid: process.getuid?.(),
+};
+
+/** Asks every orphaned legacy quick tunnel of this user to end, waiting for
+ *  none; returns how many. Listing and signalling are not atomic, so each
+ *  process is compared with its listing again right before the signal. */
+export async function killLegacyTunnels(
+  deps: LegacyTunnelDeps = nodeLegacyDeps,
+): Promise<number> {
+  let killed = 0;
+  for (const proc of await deps.list()) {
+    // Only a legacy `tunnel --url …` quick tunnel, never the machine's
+    // named `tunnel run` connector (plan review focus 4).
+    if (!proc.cmdline.includes('--url')) continue;
+    const legacyPids = proc.deleted ? null : await deps.legacyPids(proc.cwd);
+    if (!isLegacyKillCandidate(proc, legacyPids)) continue;
+    const isOwned = (now: ProcessIdentity) =>
+      now.uid === deps.uid &&
+      now.startTime === proc.identity.startTime &&
+      now.argv.length === proc.identity.argv.length &&
+      now.argv.every((arg, i) => arg === proc.identity.argv[i]) &&
+      deps.cwdDeleted(proc.pid) === proc.deleted;
+    try {
+      const outcome = await stopOwned(
+        proc.pid,
+        isOwned,
+        { graceMs: 0 },
+        deps.probe,
+      );
+      if (outcome === 'stopped' || outcome === 'running') killed += 1;
+    } catch {
+      // Unreadable or refused: the next process still gets its turn.
+    }
   }
-  return freshStartTime === proc.startTime;
+  return killed;
 }
 
 /** R4: whether `reap`, having re-discovered a worktree, should keep (not
@@ -510,28 +544,7 @@ export function registerPorts(program: Command, worktree: () => string): void {
       // lets the host-local legacy cleanup below run.
       await viaConductor(worktree(), 'ports_reap', {});
 
-      let killed = 0;
-      for (const proc of await listCloudflaredProcesses()) {
-        // Only a legacy `tunnel --url …` quick tunnel, never the machine's
-        // named `tunnel run` connector (plan review focus 4).
-        if (!proc.cmdline.includes('--url')) continue;
-        const legacyPids = proc.deleted
-          ? null
-          : await readLegacyTunnelPids(proc.cwd);
-        if (!isLegacyKillCandidate(proc, legacyPids)) continue;
-        if (!(await isOwnedByCurrentUser(proc.pid))) continue;
-        // Revalidate identity immediately before SIGTERM (plan review focus
-        // 4) — see `revalidatesForKill`'s doc comment.
-        const fresh = await nodeDeps.processInfo(proc.pid);
-        const freshStartTime = await processStartTime(proc.pid);
-        if (!revalidatesForKill(fresh, freshStartTime, proc)) continue;
-        try {
-          process.kill(proc.pid, 'SIGTERM');
-          killed += 1;
-        } catch {
-          // already gone — fine, nothing to revalidate against
-        }
-      }
+      const killed = await killLegacyTunnels();
       if (killed > 0)
         process.stdout.write(`killed ${killed} legacy tunnel process(es)\n`);
     });

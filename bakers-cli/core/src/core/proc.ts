@@ -443,16 +443,26 @@ export function alive(pid: number, probe: ProcessProbe = procfs): boolean {
 
 const POLL_MS = 50;
 
+/** How long to wait after each signal; a missing one is never sent. */
+export type StopWaits = (
+  | { graceMs: number; killMs?: number }
+  | { graceMs?: number; killMs: number }
+) & {
+  /** Ends the waiting with `running`; the first signal is still sent. */
+  signal?: AbortSignal | undefined;
+};
+
 /**
  * Stops the process only while `isOwned` recognises it: SIGTERM, then SIGKILL
- * after `graceMs`. The identity is read again before each signal, so a
- * recycled pid is never hit. `running`: it outlived SIGKILL by `killMs`.
+ * after `graceMs`; without `killMs` only SIGTERM, without `graceMs` only
+ * SIGKILL. The identity is read again before each signal, so a recycled pid is
+ * never hit. `running`: it outlived the last wait, or the wait was aborted.
  * Throws when the identity cannot be read or a signal is refused.
  */
 export async function stopOwned(
   pid: number,
   isOwned: (identity: ProcessIdentity) => boolean,
-  { graceMs, killMs }: { graceMs: number; killMs: number },
+  { graceMs, killMs, signal: abort }: StopWaits,
   probe: ProcessProbe = procfs,
 ): Promise<'gone' | 'stopped' | 'not-owned' | 'running'> {
   const ours = () => {
@@ -466,6 +476,7 @@ export async function stopOwned(
     ['SIGTERM', graceMs],
     ['SIGKILL', killMs],
   ] as const) {
+    if (waitMs === undefined) continue;
     try {
       probe.send(pid, signal);
     } catch (err) {
@@ -473,6 +484,7 @@ export async function stopOwned(
     }
     const until = Date.now() + waitMs;
     while (ours()) {
+      if (abort?.aborted) return 'running';
       if (Date.now() >= until) break;
       await sleep(POLL_MS);
     }
