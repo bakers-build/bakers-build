@@ -13,6 +13,7 @@ import type {
   AgentRuntimeInfo,
   BbRuntime,
   RuntimeLaunch,
+  RuntimeLeftover,
   RuntimeRun,
 } from '@bakers-build/conductor/contract';
 import {
@@ -40,10 +41,12 @@ import {
 import {
   archiveOf,
   dropWarm,
+  lockWarm,
   type ProvisionUp,
   profileCommand,
   readWarm,
   templateOf,
+  unlockWarm,
   type WarmOptions,
   warmDir,
   warmName,
@@ -62,7 +65,7 @@ export interface SbxOptions {
   trimPageCache?: boolean;
   /** `sbx create -t`: the template image; it brings what the project needs inside. */
   image?: string;
-  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference; index.ts resolves bundled names). */
+  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference; index.ts links bundled names). */
   kits?: string[];
   /** `sbx create --kit-arg name=value`, one per entry. */
   kitArgs?: Record<string, string>;
@@ -205,13 +208,23 @@ const nodeProbe = (name: string) => [
 const noNodeCause = (name: string) =>
   `sandbox ${name} has no node, which the agent launch needs; add a Node kit to kits and remove it with \`sbx rm ${name}\``;
 
+/** Where a sandbox made with `sbx create --clone` mounts the checkout; its commits live in a clone inside. */
+const CLONE_SOURCE = /^(.+):\/run\/sandbox\/source(:ro)?$/;
+/** A warm-up's sandbox after the prefix, as {@link warmName} spells its template; a ticket of a project WARM has no hash. */
+const WARM_SANDBOX = /^warm-(.+-[0-9a-f]{8})$/;
+
 const shortHash = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 8);
 const within = (path: string, root: string) =>
   path === root || path.startsWith(root + sep);
 
 const listedIn = (stdout: string) =>
-  (JSON.parse(stdout || '[]') ?? []) as Array<{ name: string; status: string }>;
+  (JSON.parse(stdout || '[]') ?? []) as Array<{
+    name: string;
+    status: string;
+    /** `<host path>:<path inside>[:ro]` each. */
+    mounts?: string[];
+  }>;
 
 /** The sandboxes `sbx ls --json` (`stdout`) reports as running; `sbx exec` and `sbx ports --publish` would start any other. */
 export const runningIn = (stdout: string): string[] =>
@@ -480,6 +493,8 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   // Config and env-file changes restart the runner, so one sync per runtime keeps sbx in line.
   let synced: Promise<void> | undefined = syncSecrets(options.secrets, deps);
   synced.catch(() => {}); // wrap reports it; never an unhandled rejection
+  /** Leftover warm-up sandboxes already reported as not removable. */
+  const stuckWarm = new Set<string>();
   /** Sandboxes found to have `node`; a missing one is probed again on the next claim. */
   const withNode = new Set<string>();
 
@@ -934,14 +949,78 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         rmSync(runDir, { recursive: true, force: true });
       }
     },
-    async removeTicket({ worktreePath }) {
-      for (const state of states()) {
-        if (state.worktreePath !== worktreePath) continue;
-        await sbx(['rm', '-f', state.name]);
-        await release(state.name, true);
-        rmSync(ticketDir(state.name), { recursive: true, force: true });
-        rmSync(stateFile(state.name), { force: true });
+    async removeTicket({ identifier, worktreePath }) {
+      const names = states()
+        .filter((s) => worktreePath && s.worktreePath === worktreePath)
+        .map((s) => s.name);
+      // A record of another worktree is another project's ticket of the same key.
+      const own = `${prefix}${identifier.toLowerCase()}`;
+      if (identifier && !readState(own)) names.push(own);
+      if (!names.length) return;
+      const listed = listedIn((await sbx(['ls', '--json'])).stdout);
+      for (const name of names) {
+        const sandbox = listed.find((s) => s.name === name);
+        const source = sandbox?.mounts
+          ?.map((mount) => CLONE_SOURCE.exec(mount)?.[1])
+          .find((path) => path !== undefined);
+        if (source)
+          throw new Error(
+            `runtime-sbx: sandbox ${name} keeps its commits in a clone of its own, made by an older version, so it stays. Save them as local branches and remove it: \`sbx exec ${name} true && git -C ${shellQuote(source)} fetch sandbox-${name} ${shellQuote(`refs/heads/*:refs/heads/backup/${name}/*`)} && sbx rm -f ${name}\``,
+          );
+        if (sandbox && !sandbox.mounts)
+          throw new Error(
+            `runtime-sbx: \`sbx ls --json\` does not show the mounts of sandbox ${name}, so it may hold commits of its own and stays. Save them if there are any, then run \`sbx rm -f ${name}\``,
+          );
+        if (sandbox)
+          await sbx(['rm', '-f', name]).catch((err: unknown) => {
+            throw new Error(
+              `runtime-sbx: could not remove sandbox ${name}: ${err instanceof Error ? err.message : String(err)}. Run \`sbx rm -f ${name}\`; if that fails too, run \`sbx daemon restart\` while no sandbox is in use and repeat it`,
+            );
+          });
+        else if (!readState(name) && !existsSync(ticketDir(name))) continue;
+        await release(name, true);
+        rmSync(ticketDir(name), { recursive: true, force: true });
+        rmSync(stateFile(name), { force: true });
       }
+    },
+    async sweepLeftovers() {
+      const busy = await running();
+      const own = listedIn((await sbx(['ls', '--json'])).stdout)
+        .map((s) => s.name)
+        .filter((name) => name.startsWith(prefix));
+      const left: RuntimeLeftover[] = [];
+      for (const name of own) {
+        const key = name.slice(prefix.length);
+        const template = WARM_SANDBOX.exec(key)?.[1];
+        if (!template) {
+          const worktreePath = readState(name)?.worktreePath;
+          // An `sbx exec` works in it: an agent, or a person.
+          if (busy.get(name) !== true)
+            left.push({
+              identifier: key,
+              ...(worktreePath ? { worktreePath } : {}),
+            });
+          continue;
+        }
+        const dir = warmDir(deps.cachePath, template);
+        mkdirSync(deps.cachePath, { recursive: true, mode: 0o700 });
+        // Held: a warm-up works in it.
+        if (!lockWarm(dir)) continue;
+        try {
+          await sbx(['rm', '-f', name]);
+          await release(name, true);
+        } catch (err) {
+          if (!stuckWarm.has(name))
+            deps.logger.warn(
+              { sandbox: name, err: String(err) },
+              `runtime-sbx: could not remove the leftover warm-up sandbox ${name}; run \`sbx rm -f ${name}\``,
+            );
+          stuckWarm.add(name);
+        } finally {
+          unlockWarm(dir);
+        }
+      }
+      return left;
     },
     async envCommand(worktreePath, command, envNames, key) {
       const state = states().find((s) => s.worktreePath === worktreePath);

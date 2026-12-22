@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import {
   closeSync,
   constants,
+  type Dirent,
   existsSync,
   fstatSync,
   lstatSync,
@@ -260,25 +261,14 @@ export function refreshRunTarget(
 }
 
 /**
- * Import verified objects through clean metadata and fast-forward the ticket
- * branch in the parent with compare-and-swap. Defaults to the run's branch tip.
+ * Bring a run's commit and its history into the parent's object store, through
+ * clean metadata; no parent ref changes. `verify` runs in the scratch repository.
  */
-export function transferIsolatedCommit(
+function importCommit(
   record: RunClone,
-  commit: string = runCloneTip(record),
-): string {
-  if (!HASH.test(commit))
-    throw new Error('isolated Git: transfer requires a full commit hash');
-  if (commit === record.expected) return commit;
-  const parent = (...args: string[]) =>
-    git(record.parentGitDir, `--git-dir=${record.parentGitDir}`, ...args);
-  // A run still at a tip the host moved its branch past (forge_update_branch) has nothing to bring.
-  try {
-    parent('merge-base', '--is-ancestor', commit, record.expected);
-    return record.expected;
-  } catch {
-    // Not an ancestor, or not in the parent yet: transfer it.
-  }
+  commit: string,
+  verify?: (scratch: string) => void,
+): void {
   const scratch = mkdtempSync(join(tmpdir(), 'bb-commit-transfer-'));
   try {
     git(
@@ -300,9 +290,11 @@ export function transferIsolatedCommit(
     if (git(scratch, 'cat-file', '-t', commit) !== 'commit')
       throw new Error('isolated Git: transfer requires a commit');
     rejectGitlinks(git(scratch, 'ls-tree', '-r', '-z', commit));
-    git(scratch, 'merge-base', '--is-ancestor', record.expected, commit);
+    verify?.(scratch);
     // Only scratch's clean config is read; the run's hooks/config never reach host Git.
-    parent(
+    git(
+      record.parentGitDir,
+      `--git-dir=${record.parentGitDir}`,
       '-c',
       'protocol.file.allow=always',
       'fetch',
@@ -311,15 +303,123 @@ export function transferIsolatedCommit(
       scratch,
       commit,
     );
-    parent(
-      'update-ref',
-      `refs/heads/${record.branch}`,
-      commit,
-      record.expected,
-    );
-    refreshRunCloneIndex(record);
-    return commit;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+}
+
+/**
+ * Import verified objects through clean metadata and fast-forward the ticket
+ * branch in the parent with compare-and-swap. Defaults to the run's branch tip.
+ */
+export function transferIsolatedCommit(
+  record: RunClone,
+  commit: string = runCloneTip(record),
+): string {
+  if (!HASH.test(commit))
+    throw new Error('isolated Git: transfer requires a full commit hash');
+  if (commit === record.expected) return commit;
+  const parent = (...args: string[]) =>
+    git(record.parentGitDir, `--git-dir=${record.parentGitDir}`, ...args);
+  // A run still at a tip the host moved its branch past (forge_update_branch) has nothing to bring.
+  try {
+    parent('merge-base', '--is-ancestor', commit, record.expected);
+    return record.expected;
+  } catch {
+    // Not an ancestor, or not in the parent yet: transfer it.
+  }
+  importCommit(record, commit, (scratch) =>
+    git(scratch, 'merge-base', '--is-ancestor', record.expected, commit),
+  );
+  parent('update-ref', `refs/heads/${record.branch}`, commit, record.expected);
+  refreshRunCloneIndex(record);
+  return commit;
+}
+
+/** HEAD's and every branch's commit in the run's Git directory, HEAD first, read as plain files. */
+function runTips(record: RunClone): string[] {
+  const refs = new Map<string, string>();
+  for (const line of readRunFile(record.gitDir, 'packed-refs')?.split('\n') ??
+    []) {
+    const [tip = '', ref = ''] = line.split(' ');
+    if (ref.startsWith('refs/heads/')) refs.set(ref, tip);
+  }
+  const walk = (dir: string) => {
+    let fd: number;
+    try {
+      fd = pinDir(record.gitDir, dir);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw err;
+    }
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(`/proc/self/fd/${fd}`, { withFileTypes: true });
+    } finally {
+      closeSync(fd);
+    }
+    for (const entry of entries) {
+      const ref = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(ref);
+      // A leftover lock is no branch; Git allows none of that name.
+      else if (!ref.endsWith('.lock'))
+        refs.set(ref, readRunFile(record.gitDir, ref)?.trim() ?? '');
+    }
+  };
+  walk('refs/heads');
+  const head = readRunFile(record.gitDir, 'HEAD')?.trim() ?? '';
+  const branch = head.replace(/^ref: /, '');
+  const current = branch === head ? head : refs.get(branch);
+  // A branch without a commit yet has nothing to keep.
+  const tips = [...(current === undefined ? [] : [current]), ...refs.values()];
+  const bad = tips.find((tip) => !HASH.test(tip));
+  if (bad !== undefined)
+    throw new Error('isolated Git: a run branch has no readable tip');
+  return [...new Set(tips)];
+}
+
+/**
+ * Keep the run clone's commits that are on no remote as local branches
+ * `backup/<identifier>-run` (`-2`, `-3`, … for further tips) of the parent; an
+ * existing branch is never moved. Returns the branches it made. Throws when a
+ * commit cannot be kept: the clone must then stay.
+ */
+export function backupRunClone(record: RunClone, identifier: string): string[] {
+  if (!existsSync(record.gitDir)) return [];
+  const parent = (...args: string[]) =>
+    git(record.parentGitDir, `--git-dir=${record.parentGitDir}`, ...args);
+  const ok = (...args: string[]) => {
+    try {
+      parent(...args);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const made: string[] = [];
+  for (const tip of runTips(record)) {
+    if (!ok('cat-file', '-e', `${tip}^{commit}`)) importCommit(record, tip);
+    // `sandbox-<name>` is a sandbox's own Git daemon, gone with the sandbox.
+    const local = parent(
+      'rev-list',
+      '--max-count=1',
+      tip,
+      '--not',
+      '--exclude=sandbox-*',
+      '--remotes',
+    );
+    if (!local) continue;
+    for (let n = 1; ; n++) {
+      const branch = `backup/${identifier}-run${n > 1 ? `-${n}` : ''}`;
+      const ref = `refs/heads/${branch}`;
+      if (!ok('rev-parse', '--verify', '--quiet', ref)) {
+        // The empty old value refuses a branch made in between.
+        parent('update-ref', ref, tip, '');
+        made.push(branch);
+        break;
+      }
+      if (ok('merge-base', '--is-ancestor', tip, ref)) break;
+    }
+  }
+  return made;
 }

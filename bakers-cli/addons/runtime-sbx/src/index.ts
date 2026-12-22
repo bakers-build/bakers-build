@@ -163,7 +163,11 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
         options.kits
           ? {
               ...options,
-              kits: resolveKits(options.kits, join(addonRoot, 'kits')),
+              kits: resolveKits(
+                options.kits,
+                join(addonRoot, 'kits'),
+                join(cachePath(), 'kits'),
+              ),
             }
           : options,
         {
