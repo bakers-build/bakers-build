@@ -170,6 +170,11 @@ services:
     arguments: ['@entity_type.manager', '@bb_core.active_runs', '@bb_core.failed_run_circuit_breaker', '@bb_core.ticket_retry', '@plugin.manager.entity_reference_selection', '@current_user']
   Drupal\bb_core\Run\RunInterventions:
     alias: bb_core.run_interventions
+  bb_core.ticket_interventions:
+    class: Drupal\bb_core\Ticket\TicketInterventions
+    arguments: ['@entity_type.manager', '@account_switcher', '@current_user']
+  Drupal\bb_core\Ticket\TicketInterventions:
+    alias: bb_core.ticket_interventions
   bb_core.ticket_stall_reason:
     class: Drupal\bb_core\Claim\TicketStallReason
     arguments: ['@bb_core.ticket_run_deriver', '@bb_core.failed_run_circuit_breaker', '@bb_core.conductor_owner_access']
