@@ -1,12 +1,15 @@
 import { loadConductorConfig } from '@bakers-build/conductor';
 import {
+  type ConductorFileConfig,
+  selectAgents,
+} from '@bakers-build/conductor/contract';
+import {
   addonEnvSources,
   type BbCommandPlugin,
   hideEnvValues,
-  layeredEnv,
   loadEnvFiles,
   resolveConfigPath,
-  secretsFilePath,
+  resolveRunEnv,
 } from '@bakers-build/core';
 import { agentReport } from './agents.js';
 
@@ -24,24 +27,31 @@ const agentsCommand: BbCommandPlugin = {
           resolveConfigPath(options.config),
         );
         const files = loadEnvFiles();
-        // No run here: the runtime level is the catalog default's file.
-        const runtime = config.catalogs?.runtime?.default ?? 'system';
+        // No run here: the runtime level is the catalog default's.
+        const catalog = config.catalogs?.runtime;
+        const runtime = catalog?.default ?? 'system';
+        // Only the created agent knows its model credential's names. No connection
+        // is loaded here, so the config has no `site`; agents do not read it.
+        const agents = await selectAgents(config as ConductorFileConfig);
         const report = agentReport(
           config,
-          {
-            sources: (c) =>
-              layeredEnv(
-                {
-                  project: config.project,
-                  runtime,
-                  harness: c.agent.id,
-                  alias: c.alias ?? c.agent.id,
-                },
-                files,
-              ).sources,
-            shell: process.env,
-            machineFile: secretsFilePath(),
-          },
+          (c) =>
+            resolveRunEnv({
+              key: {
+                project: config.project,
+                runtime,
+                harness: c.agent.id,
+                alias: c.alias ?? c.agent.id,
+              },
+              files,
+              shell: process.env,
+              declared: c.agent.secretEnv ?? [],
+              runtimeOptsOutOfEnvFile:
+                catalog?.entries[runtime]?.runtimeEnvFile === false,
+              modelAuthNames: Object.keys(
+                agents[config.agents.indexOf(c)]?.agent.modelApi?.auth ?? {},
+              ),
+            }).sources,
           addonEnvSources(config.addon_env ?? {}, config.project, files),
         );
         process.stdout.write(

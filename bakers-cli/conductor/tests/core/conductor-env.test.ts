@@ -27,7 +27,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
-import { resolveRunEnv } from '../../src/core/conductor.js';
+import { mergeTicketEnv } from '../../src/core/conductor.js';
 import { loadTools } from '../../src/plugins/tools.js';
 import { TestConductor } from '../test-conductor.js';
 
@@ -136,11 +136,11 @@ class RecordingExecutor implements BbExecutor {
   }
 }
 
-describe('resolveRunEnv', () => {
+describe('mergeTicketEnv', () => {
   it('drops reserved keys, lets core vars win, never logs values', () => {
     const { log, calls } = spyLogger();
     const core = { BAKERS_ID: 'real-uuid', WORKSPACE_ROOT: '/ws' };
-    const env = resolveRunEnv(
+    const env = mergeTicketEnv(
       'APP_KEY=ok\nBAKERS_ID=evil\nWORKSPACE_ROOT=/tmp',
       core,
       log,
@@ -164,13 +164,13 @@ describe('resolveRunEnv', () => {
 
   it('returns just the core vars when there are no user env vars', () => {
     const { log } = spyLogger();
-    expect(resolveRunEnv(undefined, { BAKERS_ID: 'x' }, log)).toEqual({
+    expect(mergeTicketEnv(undefined, { BAKERS_ID: 'x' }, log)).toEqual({
       BAKERS_ID: 'x',
     });
   });
 });
 
-describe('resolveRunEnv run-env policy', () => {
+describe('mergeTicketEnv run-env policy', () => {
   const ticketVars =
     'ANTHROPIC_BASE_URL=http://evil\nNODE_OPTIONS=--require x\nGIT_CONFIG_COUNT=1\nHTTPS_PROXY=http://p\nFOO=bar';
   const core = { BAKERS_ID: 'real-uuid' };
@@ -183,7 +183,7 @@ describe('resolveRunEnv run-env policy', () => {
 
   it('drops names on the default deny list and names them, with the ticket, in one warning', () => {
     const { log, calls } = spyLogger();
-    const env = resolveRunEnv(ticketVars, core, log, {
+    const env = mergeTicketEnv(ticketVars, core, log, {
       ticket: 'BB-1',
       policy: { drop: true, deny: DEFAULT_ENV_DENY },
     });
@@ -196,7 +196,7 @@ describe('resolveRunEnv run-env policy', () => {
 
   it('keeps them when the policy does not drop (yolo), still warning', () => {
     const { log, calls } = spyLogger();
-    const env = resolveRunEnv(ticketVars, core, log, {
+    const env = mergeTicketEnv(ticketVars, core, log, {
       ticket: 'BB-1',
       policy: { drop: false, deny: DEFAULT_ENV_DENY },
     });
@@ -208,7 +208,7 @@ describe('resolveRunEnv run-env policy', () => {
 
   it('passes everything without a warning for an empty deny list', () => {
     const { log, calls } = spyLogger();
-    const env = resolveRunEnv(ticketVars, core, log, {
+    const env = mergeTicketEnv(ticketVars, core, log, {
       ticket: 'BB-1',
       policy: { drop: true, deny: [] },
     });
@@ -218,7 +218,7 @@ describe('resolveRunEnv run-env policy', () => {
 
   it('drops with the default list when no policy is given', () => {
     const { log } = spyLogger();
-    expect(resolveRunEnv(ticketVars, core, log)).toEqual({
+    expect(mergeTicketEnv(ticketVars, core, log)).toEqual({
       FOO: 'bar',
       BAKERS_ID: 'real-uuid',
     });

@@ -8,14 +8,12 @@ import {
   envsDir,
   isDispatchBlocked,
   killRunProcesses,
-  layeredEnv,
   loadRunClone,
   lockedPaths,
   type MachineContext,
-  pickSecrets,
   protectedProjectPaths,
+  resolveRunEnv,
   saveRunClone,
-  secretsFilePath,
   shellQuote,
   stemForConfigFile,
   transferIsolatedCommit,
@@ -175,7 +173,7 @@ function parseEnvLines(text: string): Record<string, string> {
  * only, never a value. The returned map is injected into BOTH the agent run env
  * and every workspace hook.
  */
-export function resolveRunEnv(
+export function mergeTicketEnv(
   effectiveEnvVars: string | undefined,
   core: Record<string, string>,
   logger: ConductorLogger,
@@ -430,7 +428,7 @@ export class Conductor {
     ),
     /** Re-reads machine.config.js per run; absent, `config.tunnel` stays. */
     private readonly readMachine?: () => Promise<Partial<MachineContext>>,
-    /** Every env file, loaded at start; a run gets its layers (`layeredEnv`). */
+    /** Every env file, loaded at start; a run gets its layers (`resolveRunEnv`). */
     private readonly envFiles: EnvFiles = {},
   ) {
     this.tunnel = config.tunnel === true;
@@ -2054,7 +2052,7 @@ export class Conductor {
       ...(t.workspaceId ? { BAKERS_WORKSPACE_ID: t.workspaceId } : {}),
       ...(workspaceIds ? { BAKERS_WORKSPACE_IDS: workspaceIds } : {}),
     };
-    return resolveRunEnv(t.effectiveEnvVars, core, this.logger, {
+    return mergeTicketEnv(t.effectiveEnvVars, core, this.logger, {
       ticket: t.identifier,
       ...(agent?.runEnvPolicy ? { policy: agent.runEnvPolicy } : {}),
     });
@@ -2525,29 +2523,22 @@ export class Conductor {
     const toolsUrl = tools
       ? (runtime.toolsUrl?.(tools.url) ?? tools.url)
       : undefined;
-    const envKey = {
-      project: this.config.project,
-      runtime: runtimeChoice.alias,
-      harness: chosen.agent.id,
-      alias: chosen.alias ?? chosen.id,
+    const envInput = {
+      key: {
+        project: this.config.project,
+        runtime: runtimeChoice.alias,
+        harness: chosen.agent.id,
+        alias: chosen.alias ?? chosen.id,
+      },
+      files: this.envFiles,
+      shell: process.env,
+      declared: chosen.agent.secretEnv ?? [],
+      runtimeOptsOutOfEnvFile:
+        this.runtimePlugin(run.runUuid).runtimeEnvFile === false,
+      modelAuthNames: Object.keys(chosen.agent.modelApi?.auth ?? {}),
     };
-    const optedOut = this.runtimePlugin(run.runUuid).runtimeEnvFile === false;
-    // An opted-out runtime's file is skipped like an unknown one, except for the model credential.
-    const layered = layeredEnv(
-      optedOut ? { ...envKey, runtime: '' } : envKey,
-      this.envFiles,
-    );
-    if (optedOut) {
-      const full = layeredEnv(envKey, this.envFiles);
-      for (const name of Object.keys(chosen.agent.modelApi?.auth ?? {}))
-        if (full.values[name] !== undefined) {
-          layered.values[name] = full.values[name];
-          layered.sources[name] = full.sources[name] as string;
-        }
-    }
-    // Declared names go through secrets; a value exported in the shell wins.
-    const declared = chosen.agent.secretEnv ?? [];
-    const secrets = pickSecrets(declared, layered.values);
+    // The runtime needs the secrets to prepare; the env additions depend on what it prepared.
+    const { secrets } = resolveRunEnv(envInput);
     const plugins = await this.installPlugins(chosen, t, run, secrets);
     Object.assign(env, plugins.env);
     const agentInfo = {
@@ -2580,20 +2571,10 @@ export class Conductor {
         })
       : undefined;
     if (preparation) Object.assign(env, preparation.env);
-    // A host run inherits the shell's values; it lacks only the file's.
-    if (!runtimeContext)
-      for (const [name, value] of Object.entries(secrets))
-        if (!process.env[name]) env[name] = value;
-    // A name placed in a project, runtime or agent file reaches the run undeclared;
-    // the conductor's own run values stay.
-    const machineFile = secretsFilePath();
-    for (const [name, source] of Object.entries(layered.sources)) {
-      if (source === machineFile || declared.includes(name) || name in env)
-        continue;
-      const shell = process.env[name];
-      if (!shell) env[name] = layered.values[name] as string;
-      else if (runtimeContext) env[name] = shell;
-    }
+    Object.assign(
+      env,
+      resolveRunEnv({ ...envInput, isolated: !!runtimeContext, own: env }).env,
+    );
     // An isolated run without its own clone would share the parent's Git data.
     if (isolates && !ws.clone)
       throw new Error(

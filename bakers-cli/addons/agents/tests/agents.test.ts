@@ -1,8 +1,17 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import type { AgentCandidate } from '@bakers-build/conductor/contract';
-import { describe, expect, it } from 'vitest';
+import { Command } from 'commander';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentReport } from '../src/agents.js';
-import { catalogReport } from '../src/index.js';
+import agentsCommand, { catalogReport } from '../src/index.js';
 import * as preset from '../src/preset.js';
+
+const loaded = vi.hoisted(() => ({ config: {} as unknown }));
+vi.mock('@bakers-build/conductor', () => ({
+  loadConductorConfig: async () => loaded.config,
+}));
 
 const candidate = (alias?: string): AgentCandidate => ({
   alias,
@@ -151,40 +160,107 @@ describe('agent catalog report', () => {
 });
 
 describe('secret_env', () => {
-  it('names each declared and handed-out variable with its source, never its value', () => {
-    const plain = candidate('plain');
-    const agent = candidate('fast');
-    const catalog = {
+  let home: string;
+  const path = (file: string) => join(home, file);
+  const put = (file: string, text: string) => {
+    mkdirSync(dirname(path(file)), { recursive: true });
+    writeFileSync(path(file), text, { mode: 0o600 });
+    return path(file);
+  };
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), 'bakers-agents-'));
+    vi.stubEnv('BAKERS_HOME', home);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  const report = async (runtimeEnvFile?: false) => {
+    const fast = candidate('fast');
+    loaded.config = {
+      project: 'p',
       agents: [
-        { ...agent, agent: { ...agent.agent, secretEnv: ['TOKEN', 'KEY'] } },
-        plain,
+        {
+          ...fast,
+          agent: {
+            ...fast.agent,
+            secretEnv: ['PROBE_MODEL', 'PROBE_TOKEN', 'PROBE_GONE'],
+            createAgent: async () => ({
+              modelApi: { auth: { PROBE_MODEL: {} } },
+            }),
+          },
+        },
       ],
-      enabled_agents: ['fast', 'plain'],
+      enabled_agents: ['fast'],
       disabled_agents: [],
       default_agent: 'fast',
       routes: {},
+      catalogs: {
+        runtime: {
+          default: 'box',
+          entries: { box: { id: 'box', runtimeEnvFile } },
+        },
+      },
     };
-    const report = agentReport(catalog, {
-      sources: (c) =>
-        c.alias === 'fast'
-          ? {
-              TOKEN: '/h/.bakers/.bakers.env',
-              MACHINE_ONLY: '/h/.bakers/.bakers.env',
-              PROJECT_ONLY: '/h/.bakers/envs/project/.bakers-p.env',
-              SHELL_TOO: '/h/.bakers/envs/agent/.bakers-fast.env',
-            }
-          : {},
-      shell: { SHELL_TOO: 'shell-value', KEY_UNUSED: 'x' },
-      machineFile: '/h/.bakers/.bakers.env',
+    let out = '';
+    vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+      out += chunk;
+      return true;
     });
-    expect(report.agents[0]?.secret_env).toEqual({
-      TOKEN: '/h/.bakers/.bakers.env',
-      KEY: 'unset',
-      PROJECT_ONLY: '/h/.bakers/envs/project/.bakers-p.env',
-      SHELL_TOO: 'shell',
+    const program = new Command();
+    agentsCommand.register(program, undefined as never);
+    await program.parseAsync(['agents'], { from: 'user' });
+    expect(out).not.toContain('-value');
+    return JSON.parse(out).agents[0].secret_env;
+  };
+
+  it('names each declared and handed-out variable with its source, never its value', async () => {
+    vi.stubEnv('PROBE_SHELL', 'shell-value');
+    const machine = put(
+      '.bakers.env',
+      'PROBE_TOKEN=m-value\nPROBE_MACHINE=m-value\n',
+    );
+    const project = put(
+      'envs/project/.bakers-p.env',
+      'PROBE_PROJECT=p-value\nPROBE_SHELL=p-value\n',
+    );
+    const runtime = put('envs/runtime/.bakers-box.env', 'PROBE_BOX=r-value\n');
+    expect(await report()).toEqual({
+      PROBE_MODEL: 'unset',
+      PROBE_TOKEN: machine,
+      PROBE_GONE: 'unset',
+      PROBE_PROJECT: project,
+      PROBE_SHELL: 'shell',
+      PROBE_BOX: runtime,
     });
-    expect(JSON.stringify(report)).not.toContain('shell-value');
-    expect(report.agents[1]).not.toHaveProperty('secret_env');
+  });
+
+  it('names the env file of a default runtime that opts out only for the model credential', async () => {
+    const machine = put('.bakers.env', 'PROBE_TOKEN=m-value\n');
+    const runtime = put(
+      'envs/runtime/.bakers-box.env',
+      'PROBE_MODEL=r-value\nPROBE_TOKEN=r-value\nPROBE_BOX=r-value\n',
+    );
+    expect(await report(false)).toEqual({
+      PROBE_MODEL: runtime,
+      PROBE_TOKEN: machine,
+      PROBE_GONE: 'unset',
+    });
+  });
+
+  it('leaves the key out without variables or sources', () => {
+    const catalog = {
+      agents: [candidate('plain')],
+      enabled_agents: ['plain'],
+      disabled_agents: [],
+      default_agent: 'plain',
+      routes: {},
+    };
+    expect(agentReport(catalog, () => ({})).agents[0]).not.toHaveProperty(
+      'secret_env',
+    );
     expect(catalogReport(catalog).agents[0]).not.toHaveProperty('secret_env');
   });
 });
