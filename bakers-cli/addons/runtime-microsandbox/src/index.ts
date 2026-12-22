@@ -123,6 +123,8 @@ export function runtimeMicrosandbox(
     isolates: true,
     boundary: 'microvm',
     environment: 'run',
+    // Credentials go in as msb placeholders; the env file would hand them over in plain text.
+    runtimeEnvFile: false,
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],

@@ -20,14 +20,16 @@ a rule is written and tested once.
   removal. Those are the parts that failed in practice, not the CLI calls.
 - More backends are planned (Kata among them). The interface assumes only what a VM or sandbox
   has: list, create, stop, remove, run a script in it, and a host command line that attaches an agent.
-- It is an addon, not part of the conductor, because the conductor's `runtime` contract also serves
+- It is an addon, not part of the runner's core, because its `runtime` contract also serves
   runtimes without a ticket VM (Docker, Bubblewrap).
 
 ## Consequences
 
 - Runtime addons may depend on this one addon; `assert-acyclic.mjs` lists each permission.
 - sbx keeps its options, messages, sandbox names and state files. Existing sandboxes are reused.
-- An option a backend cannot honour is refused by name when the runner starts.
+- An option a backend cannot honour is refused by name when the runner starts. The one exception
+  is `network.ignore`: the key belongs to the slot and is shared by every runtime of a machine, so
+  microsandbox, which reports no blocked host, accepts it without effect.
 - What only one product needs stays in its backend: sbx's policy, kits, MCP gateway and proxy setup;
   msb's image load, vsock relay, published port set and placeholder secrets.
 
@@ -36,5 +38,5 @@ a rule is written and tested once.
 | Option | Why not |
 |---|---|
 | Copy `runtime-sbx` and adapt it | Two lifecycles to keep equal by hand |
-| Put the shared part into the conductor | Grows the core for two experimental addons |
+| Put the shared part into the runner's core package | Grows the core for two experimental addons |
 | One runtime addon with a `provider` option | Options, preflight and secrets differ per product; a machine would load both |

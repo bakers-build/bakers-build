@@ -129,6 +129,8 @@ export function vmRuntime(
       ? readdirSync(deps.cachePath)
           .filter((f) => f.startsWith(prefix) && f.endsWith('.json'))
           .flatMap((f) => readState(basename(f, '.json')) ?? [])
+          // A backend's own files may stand beside the records.
+          .filter((state) => typeof state.name === 'string')
       : [];
   /** What a reused sandbox may lack: both can be configured after it was made. */
   const lateHosts = [

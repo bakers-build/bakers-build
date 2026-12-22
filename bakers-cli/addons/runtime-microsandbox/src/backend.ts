@@ -64,6 +64,11 @@ export interface MicrosandboxDeps extends VmDeps {
 const TOOLS_PORT = 7777;
 /** Guest ports published at create, as msb adds none to a running VM; a relay inside connects them. */
 export const PORT_SLOTS = Array.from({ length: 8 }, (_, i) => 47001 + i);
+const DEFAULT_ROOT_DISK = '30g';
+/** Held shared by every command tool while it runs, so a restart can tell the VM is in use. */
+const COMMAND_LOCK = '/tmp/.bakers-commands';
+/** `bakers` ($2 is its entry script) in the run home $1. */
+const BAKERS_SCRIPT = `mkdir -p "$1/bin" && rm -f "$1/bin/bakers" && printf '#!/bin/sh\\nexec node "%s" "$@"\\n' "$2" > "$1/bin/bakers" && chmod 755 "$1/bin/bakers"`;
 /** The value of a credential nobody has brought yet: msb refuses to start with an unset one. */
 const UNSET = 'unset';
 const RUN_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
@@ -137,8 +142,8 @@ export function microsandboxBackend(
   };
   const writeRecord = (path: string, value: unknown) =>
     writeFileSync(path, JSON.stringify(value), { mode: 0o600 });
-  /** One per runner scope: every VM's launcher looks the tool server's current port up here. */
-  const toolsPortFile = join(deps.cachePath, 'tools.port');
+  /** This runner's tool server; a launch takes it along, as other runners share the cache directory. */
+  let toolsPort: number | undefined;
   const secretValues = Object.fromEntries(
     Object.entries(options.secrets ?? {}).map(([k, { value }]) => [k, value]),
   );
@@ -265,7 +270,7 @@ export function microsandboxBackend(
           '--pull',
           'never',
           '--root-disk',
-          `flat:${options.rootDisk ?? '30g'}`,
+          `flat:${options.rootDisk ?? DEFAULT_ROOT_DISK}`,
           await imageFor(agent.installCommand),
         ];
     await msb(
@@ -314,9 +319,19 @@ export function microsandboxBackend(
       digest: digestOf(name),
     });
 
-  /** Running, with dockerd and the tool relay up. */
-  const up = async (name: string) => {
-    const running = (await list()).some((vm) => vm.name === name && vm.running);
+  const isRunning = async (name: string) =>
+    (await list()).some((vm) => vm.name === name && vm.running);
+  const starting = new Map<string, Promise<void>>();
+  /** Running, with dockerd and the tool relay up; callers at the same time share one start. */
+  const up = (name: string) => {
+    const found = starting.get(name);
+    if (found) return found;
+    const made = bringUp(name).finally(() => starting.delete(name));
+    starting.set(name, made);
+    return made;
+  };
+  const bringUp = async (name: string) => {
+    const running = await isRunning(name);
     if (running && booted.has(name)) return;
     if (!running) {
       booted.delete(name);
@@ -336,8 +351,13 @@ export function microsandboxBackend(
         writeRecord(file(name, 'ports'), { ...ports, [guest]: next });
         (ports as Record<string, number>)[guest] = next;
       }
-      await msb(['start', name], envOf(name));
-      recordStart(name);
+      try {
+        await msb(['start', name], envOf(name));
+        recordStart(name);
+      } catch (err) {
+        // Another process of this host may have started it since the listing.
+        if (!(await isRunning(name))) throw err;
+      }
     }
     // Detached: what `msb exec` puts in the background ends with it.
     for (const script of [DOCKER_SCRIPT, RELAY_SCRIPT])
@@ -434,11 +454,15 @@ export function microsandboxBackend(
         credentialsOf.set(name, agent.credentials);
         const started = readRecord<{ digest: string }>(file(name, 'started'));
         // msb takes a secret's value only at a start.
-        if (
-          started?.digest !== digestOf(name) &&
-          (await list()).some((vm) => vm.name === name && vm.running)
-        )
+        if (started?.digest !== digestOf(name) && (await isRunning(name))) {
+          await exec(name, `flock -xn ${COMMAND_LOCK} true`).catch((err) => {
+            throw new Error(
+              `a command still runs in sandbox ${name}, which needs a restart for the new model credential`,
+              { cause: err },
+            );
+          });
           await stop(name);
+        }
       }
       await up(name);
     },
@@ -458,23 +482,17 @@ export function microsandboxBackend(
 
     toolsUrl(hostUrl) {
       const url = new URL(hostUrl);
-      mkdirSync(deps.cachePath, { recursive: true, mode: 0o700 });
-      writeFileSync(toolsPortFile, url.port, { mode: 0o600 });
+      toolsPort = Number(url.port);
       return `http://127.0.0.1:${TOOLS_PORT}${url.pathname === '/' ? '' : url.pathname}${url.search}`;
     },
     // msb swaps the placeholder for the value on its way to the model host.
     agentEnv: (_agent, credentials) =>
       Object.fromEntries(Object.keys(credentials).map((k) => [k, `$MSB_${k}`])),
-    async prepareLaunch(_name, launch, env, credentials) {
+    async prepareLaunch(name, launch, env, credentials) {
       const home = launch.homePath as string;
-      if (deps.bakersEntry) {
-        mkdirSync(join(home, 'bin'), { recursive: true });
-        writeFileSync(
-          join(home, 'bin/bakers'),
-          `#!/bin/sh\nexec node ${shellQuote(deps.bakersEntry)} "$@"\n`,
-          { mode: 0o755 },
-        );
-      }
+      // From inside: the VM can change this directory, so the host would follow a link left there.
+      if (deps.bakersEntry)
+        await exec(name, BAKERS_SCRIPT, home, deps.bakersEntry);
       const inside = { ...env };
       // msb sets their placeholders in every process of the VM.
       for (const k of [
@@ -493,10 +511,25 @@ export function microsandboxBackend(
       };
     },
     agentLine(name, { cwd, home, command }, env) {
-      const envFile = join(home, '.bb-run.env');
+      const uuid = basename(home);
+      // On the VM's own disk; the launcher sends it in on stdin.
+      const envFile = `/tmp/.bb-run-${uuid}.env`;
       // Beside the ticket directory, never in it: the VM must not change what the host runs.
-      const plan = file(name, `${basename(home)}.launch.json`);
+      const plan = file(name, `${uuid}.launch`);
       writeRecord(plan, {
+        putEnv: [
+          'exec',
+          '--stream',
+          '-u',
+          user,
+          name,
+          '--',
+          'sh',
+          '-c',
+          'umask 077; rm -f "$1"; cat > "$1"',
+          'sh',
+          envFile,
+        ],
         argv: [
           'exec',
           '-t',
@@ -510,12 +543,13 @@ export function microsandboxBackend(
           '-c',
           `set -a; . ${shellQuote(envFile)}; set +a; rm -f ${shellQuote(envFile)}\nexec sh -c ${shellQuote(command)}`,
         ],
-        envFile,
         msbHome: deps.msbHome,
         hostPath: deps.hostPath,
         // Names only: values travel in the launcher's env.
         guestKeys: Object.keys(env),
-        tools: { socket: file(name, 'sock'), portFile: toolsPortFile },
+        ...(toolsPort
+          ? { tools: { socket: file(name, 'sock'), port: toolsPort } }
+          : {}),
       });
       return [process.execPath, launcher, plan].map(shellQuote).join(' ');
     },
@@ -530,7 +564,7 @@ export function microsandboxBackend(
             `[ -z "\${${n}+x}" ] || printf "${n}='%s'\\n" "$(printf %s "$${n}" | sed "s/'/'\\\\\\\\''/g")"; `,
         )
         .join('');
-      const inside = `${GUEST_HOME}\nset -a; eval "$(cat)"; set +a\nexec sh -c ${shellQuote(command)} sh "$@"`;
+      const inside = `${GUEST_HOME}\nset -a; eval "$(cat)"; set +a\nexec flock -s -o ${COMMAND_LOCK} sh -c ${shellQuote(command)} sh "$@"`;
       return `{ ${send}:; } | ${client} exec --stream -u ${user} -w ${shellQuote(cwd)} ${name} -- sh -c ${shellQuote(inside)} sh "$@"`;
     },
     scriptLine: (name, script) =>
@@ -539,12 +573,18 @@ export function microsandboxBackend(
       if (!existsSync(deps.cachePath)) return;
       // Left by a launch that never started; the launcher removes its own.
       for (const left of readdirSync(deps.cachePath))
-        if (left.endsWith(`.${uuid}.launch.json`))
+        if (left.endsWith(`.${uuid}.launch`))
           rmSync(join(deps.cachePath, left), { force: true });
     },
 
     warm: {
-      variant: [],
+      // A snapshot fixes the disk and what the image brought.
+      variant: [
+        options.rootDisk ?? DEFAULT_ROOT_DISK,
+        ...(options.image
+          ? []
+          : [deps.version, deps.imageHash, String(deps.uid)]),
+      ],
       // shortcut: claude only, and its version is as old as the template; widen with one template per agent.
       supports: (workload) => workload === 'claude',
       templateOf,

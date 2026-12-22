@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 
 const planPath = process.argv[2];
@@ -16,17 +16,8 @@ const pick = (keep) =>
   );
 const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 
-// The guest's run env: a 0600 file in the run home that the VM's start script sources and removes.
+// The guest's run env; the VM's start script sources and removes the file.
 const guest = pick((key) => plan.guestKeys.includes(key) || TERMINAL.test(key));
-// `wx`: the VM can write to this directory, so never through a link it left there.
-rmSync(plan.envFile, { force: true });
-writeFileSync(
-  plan.envFile,
-  Object.entries(guest)
-    .map(([key, value]) => `${key}=${quote(value)}\n`)
-    .join(''),
-  { mode: 0o600, flag: 'wx' },
-);
 // The msb client needs the terminal and its state directory; a running VM already has its secrets.
 const client = {
   ...pick((key) => TERMINAL.test(key)),
@@ -34,16 +25,28 @@ const client = {
   PATH: plan.hostPath,
 };
 
-// The VM reaches the tool server only through this socket (`msb create --vsock`). The port is read
-// per connection, so a restarted runner is found again.
+// On stdin, so no value is in an argv or on the host's disk.
+const put = spawnSync('msb', plan.putEnv, {
+  env: client,
+  input: Object.entries(guest)
+    .map(([key, value]) => `${key}=${quote(value)}\n`)
+    .join(''),
+  stdio: ['pipe', 'inherit', 'inherit'],
+});
+if (put.status !== 0) {
+  console.error(
+    `runtime-microsandbox: could not hand the run its env${put.error ? `: ${put.error.message}` : ''}`,
+  );
+  process.exit(1);
+}
+
+// The VM reaches the tool server only through this socket (`msb create --vsock`).
 let relay;
+let own;
+const inode = () => statSync(plan.tools.socket, { throwIfNoEntry: false })?.ino;
 if (plan.tools) {
-  rmSync(plan.tools.socket, { force: true });
   relay = createServer((socket) => {
-    const upstream = connect(
-      Number(readFileSync(plan.tools.portFile, 'utf8')),
-      '127.0.0.1',
-    );
+    const upstream = connect(plan.tools.port, '127.0.0.1');
     socket.pipe(upstream).pipe(socket);
     for (const end of [socket, upstream])
       end.on('error', () => {
@@ -51,13 +54,19 @@ if (plan.tools) {
         upstream.destroy();
       });
   });
-  await new Promise((done) => relay.listen(plan.tools.socket, done));
+  // Node removes the path it listened on when it ends. Moved into place, the socket is safe from
+  // that: by then it may be the one of the VM's next run.
+  const listening = `${plan.tools.socket}.${process.pid}`;
+  rmSync(listening, { force: true });
+  await new Promise((done) => relay.listen(listening, done));
+  renameSync(listening, plan.tools.socket);
+  own = inode();
 }
 
 const done = () => {
-  relay?.close();
-  for (const path of [plan.envFile, plan.tools?.socket])
-    if (path) rmSync(path, { force: true });
+  if (!relay) return;
+  relay.close();
+  if (inode() === own) rmSync(plan.tools.socket, { force: true });
 };
 const child = spawn('msb', plan.argv, { env: client, stdio: 'inherit' });
 for (const signal of ['SIGTERM', 'SIGHUP', 'SIGINT'])

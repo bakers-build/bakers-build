@@ -76,6 +76,7 @@ export function vmContract(id: string, makeHost: () => VmHost) {
       git('commit', '-qm', 'base');
       git('branch', 'bb-7');
       git('branch', 'bb-70');
+      git('branch', 'bb-700');
       host = makeHost();
       argv = [];
     });
@@ -195,6 +196,17 @@ export function vmContract(id: string, makeHost: () => VmHost) {
       expect(host.vms.get(nameOf('bb-70'))).toBe(true);
     });
 
+    it('cleans a run up while another one is wrapped but not started yet', async () => {
+      const rt = runtime({ maxSandboxes: 2 });
+      await start(rt, 'run-1');
+      const other = await start(rt, 'run-2', 'bb-70');
+      await rt.cleanup(other.run);
+      expect(existsSync(other.homePath)).toBe(false);
+      // Its slot is free: a third ticket finds room.
+      await start(rt, 'run-3', 'bb-700');
+      expect(host.vms.get(nameOf('bb-70'))).toBe(false);
+    });
+
     it('removes exactly the closed ticket with its files', async () => {
       const rt = runtime();
       const { homePath } = await start(rt, 'run-1');
@@ -284,18 +296,22 @@ export function vmContract(id: string, makeHost: () => VmHost) {
       expect(Object.values(wrapped.env)).not.toContain(VALUE);
     });
 
-    it('refuses each option it cannot honour, by name', () => {
-      const set: VmOptions = {
-        secrets: {},
-        warm: {},
-        allowHosts: ['a.example'],
-        network: {},
-        image: 'x',
-      };
-      for (const key of host.unsupported)
-        expect(() => runtime({ [key]: set[key] })).toThrow(
-          `runtime-${id}: the option ${key} is not supported here`,
-        );
-    });
+    // A backend that honours every option has nothing to refuse; the bare stand-in covers the rule.
+    it.skipIf(!makeHost().unsupported.length)(
+      'refuses each option it cannot honour, by name',
+      () => {
+        const set: VmOptions = {
+          secrets: {},
+          warm: {},
+          allowHosts: ['a.example'],
+          network: {},
+          image: 'x',
+        };
+        for (const key of host.unsupported)
+          expect(() => runtime({ [key]: set[key] })).toThrow(
+            `runtime-${id}: the option ${key} is not supported here`,
+          );
+      },
+    );
   });
 }

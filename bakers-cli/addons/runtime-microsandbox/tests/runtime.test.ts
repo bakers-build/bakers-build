@@ -137,7 +137,11 @@ const exec: MicrosandboxDeps['exec'] = async (file, args, opts) => {
   if (verb === 'load') images.push(args[args.indexOf('--tag') + 1] as string);
   if (verb === 'create')
     vms.set(args[args.indexOf('-n') + 1] as string, 'Running');
-  if (verb === 'start') vms.set(args[1] as string, 'Running');
+  if (verb === 'start') {
+    // Two starters both see it stopped, as with a real boot.
+    await new Promise((done) => setTimeout(done, 20));
+    vms.set(args[1] as string, 'Running');
+  }
   if (verb === 'stop') {
     vms.set(args[1] as string, 'Stopped');
     booted.delete(args[1] as string);
@@ -261,10 +265,7 @@ const nameOf = (id = 'BB-63') =>
   ) as string;
 const planOf = (uuid: string) =>
   JSON.parse(
-    readFileSync(
-      join(root, 'cache', `${nameOf()}.${uuid}.launch.json`),
-      'utf8',
-    ),
+    readFileSync(join(root, 'cache', `${nameOf()}.${uuid}.launch`), 'utf8'),
   );
 const cacheText = () =>
   readdirSync(join(root, 'cache'), { recursive: true, withFileTypes: true })
@@ -435,6 +436,91 @@ it('uses a changed model credential for the next run', async () => {
   expect(msb('stop')).toHaveLength(1);
 });
 
+it('never stops a VM for a new credential while a command runs in it', async () => {
+  await start(runtime(), 'run-1');
+  failOn = (args) => args.join(' ').includes('flock -xn');
+  const held = await start(runtime(), 'run-2', 'BB-63', {
+    secrets: { CLAUDE_CODE_OAUTH_TOKEN: 'new-oauth' },
+  }).catch((e) => e);
+  expect(isDispatchBlocked(held)).toBe(true);
+  expect(held.message).toContain('a command still runs');
+  expect(msb('stop')).toHaveLength(0);
+});
+
+it('starts a stopped VM once for two commands at the same time', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  vms.set(nameOf(), 'Stopped');
+  booted.clear();
+  const ws = workspaceOf('BB-63');
+  const restarted = runtime();
+  await Promise.all([
+    restarted.envCommand?.(ws, 'true', [], 'provision_up'),
+    restarted.envCommand?.(ws, 'true', [], 'link'),
+  ]);
+  expect(msb('start')).toHaveLength(1);
+});
+
+it('goes on when another process started the VM first', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = nameOf();
+  vms.set(name, 'Stopped');
+  failOn = (args) => {
+    if (args[0] !== 'start') return false;
+    vms.set(name, 'Running');
+    return true;
+  };
+  await runtime().envCommand?.(
+    workspaceOf('BB-63'),
+    'true',
+    [],
+    'provision_up',
+  );
+  expect(booted.has(name)).toBe(true);
+});
+
+it('writes nothing through the directory the VM can change', async () => {
+  const rt = runtime({}, { bakersEntry: '/cli/bin/bakers.js' });
+  const { prepared } = await start(rt, 'run-1');
+  expect(readdirSync(prepared?.homePath as string)).toEqual([]);
+  const put = msb('exec').find((c) => c.args.includes('/cli/bin/bakers.js'));
+  expect(values(put?.args, '-u')).toEqual(['1234:5678']);
+});
+
+it('builds another snapshot for another root disk or image', async () => {
+  const templates = async (options: MicrosandboxOptions, over = {}) => {
+    snapshots.clear();
+    const rt = runtime(
+      { warm: {}, ...options },
+      {
+        project: 'Site',
+        projectRoot: parent,
+        provisionUp: 'ddev start',
+        ...over,
+      },
+    );
+    await start(rt, 'run-1');
+    await vi.waitFor(() => expect(snapshots.size).toBe(1));
+    await vi.waitFor(() =>
+      expect([...vms.keys()].filter((n) => n.includes('warm'))).toEqual([]),
+    );
+    await rt.removeTicket?.({
+      uuid: 't',
+      identifier: 'BB-63',
+      worktreePath: workspaceOf('BB-63'),
+    });
+    refresh('BB-63');
+    return [...snapshots][0];
+  };
+  const names = [
+    await templates({}),
+    await templates({ rootDisk: '60g' }),
+    await templates({}, { imageHash: 'img456' }),
+  ];
+  expect(new Set(names).size).toBe(3);
+});
+
 it('keeps every secret value out of argv, plan, state and command', async () => {
   const rt = runtime({
     secrets: { TOKEN: { value: 'real-value', hosts: ['git.example.com'] } },
@@ -471,17 +557,17 @@ it('runs the agent as the run user in the VM, with tools over vsock', async () =
   });
   expect(plan.argv).toContain(nameOf());
   expect(plan.argv.at(-1)).toContain('claude --go');
-  expect(plan.argv.at(-1)).toContain('.bb-run.env');
+  expect(plan.argv.at(-1)).toContain('/tmp/.bb-run-run-1.env');
   expect(wrapped.command).toContain('launch.mjs');
   const vsock = values(msb('create')[0]?.args, '--vsock')[0] as string;
   const [socket, port] = vsock.split(':');
   expect(plan.tools.socket).toBe(socket);
   // The guest's URL never changes, whatever port the runner's tool server has.
   expect(url).toBe(`http://127.0.0.1:${port}/mcp?x=1`);
-  // The launcher looks the runner's current port up, so a restarted runner is found again.
-  expect(readFileSync(plan.tools.portFile, 'utf8')).toBe('47436');
+  // Another runner on this host must not take over this run's tools.
   runtime().toolsUrl?.('http://127.0.0.1:50000/');
-  expect(readFileSync(plan.tools.portFile, 'utf8')).toBe('50000');
+  expect(planOf('run-1').tools.port).toBe(47436);
+  expect(cacheText()).not.toContain('50000');
 });
 
 it('starts over after a half-made VM', async () => {
