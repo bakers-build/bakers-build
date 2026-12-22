@@ -5,7 +5,11 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { defaultProcProbe } from '@bakers-build/core';
+import {
+  defaultProcProbe,
+  type ProcessProbe,
+  stopOwned,
+} from '@bakers-build/core';
 
 interface Child {
   readonly pid?: number | undefined;
@@ -21,9 +25,8 @@ export interface SuperviseDeps {
   readFile(path: string): string | undefined;
   writeFile(path: string, data: string): void;
   removeFile(path: string): void;
-  /** The process's command line (`/proc`, else `ps`), undefined when unreadable. */
-  cmdline(pid: number): string | undefined;
-  kill(pid: number, signal: NodeJS.Signals): void;
+  /** Reads and signals the leftover of a crashed runner. */
+  probe: ProcessProbe;
 }
 
 const FIRST_BACKOFF_MS = 1000;
@@ -31,6 +34,23 @@ const MAX_BACKOFF_MS = 30_000;
 /** Up this long counts as healthy: the next exit starts the backoff over. */
 const HEALTHY_MS = 10 * 60_000;
 const KILL_AFTER_MS = 5000;
+/** How long a killed leftover may take to disappear. */
+const LEFTOVER_MS = 1000;
+
+const procs = defaultProcProbe();
+/** Core's own probe reads `/proc` only; this one also works on macOS, through `ps`. */
+const commandLineProbe: ProcessProbe = {
+  identityOf: (pid) => {
+    const command = procs.cmdlineOf(pid);
+    // Only the command line decides here; the rest is unknown.
+    return command === undefined
+      ? undefined
+      : { argv: [command], exe: '', uid: -1, startTime: null, bootId: '' };
+  },
+  send: (pid, signal) => {
+    process.kill(pid, signal);
+  },
+};
 
 const nodeDeps: SuperviseDeps = {
   // Not detached; a crashed runner leaves it running, the next start kills it.
@@ -47,17 +67,10 @@ const nodeDeps: SuperviseDeps = {
   },
   writeFile: (path, data) => writeFileSync(path, data, { mode: 0o600 }),
   removeFile: (path) => rmSync(path, { force: true }),
-  cmdline: (pid) => defaultProcProbe().cmdlineOf(pid),
-  kill: (pid, signal) => {
-    try {
-      process.kill(pid, signal);
-    } catch {
-      // Already gone.
-    }
-  },
+  probe: commandLineProbe,
 };
 
-export function superviseFrpc(opts: {
+export async function superviseFrpc(opts: {
   binary: string;
   config: string;
   dir: string;
@@ -66,13 +79,29 @@ export function superviseFrpc(opts: {
     warn(obj: object, msg?: string): void;
   };
   deps?: SuperviseDeps;
-}): { stop(): Promise<void> } {
+}): Promise<{ stop(): Promise<void> }> {
   const deps = opts.deps ?? nodeDeps;
   const pidFile = join(opts.dir, 'frpc.pid');
   // A runner that crashed left its frpc running; a reused pid is not ours.
   const stale = Number(deps.readFile(pidFile));
-  if (stale > 0 && deps.cmdline(stale)?.includes(opts.config))
-    deps.kill(stale, 'SIGKILL');
+  if (stale > 0) {
+    const left = (reason: string) =>
+      opts.logger.warn(
+        { pid: stale, reason },
+        `preview tunnel: could not stop the leftover frpc (pid ${stale}): ${reason}`,
+      );
+    try {
+      const outcome = await stopOwned(
+        stale,
+        ({ argv }) => argv.join(' ').includes(opts.config),
+        { killMs: LEFTOVER_MS },
+        deps.probe,
+      );
+      if (outcome === 'running') left('still running');
+    } catch (error) {
+      left(String(error));
+    }
+  }
 
   let child: Child | undefined;
   let timer: unknown;

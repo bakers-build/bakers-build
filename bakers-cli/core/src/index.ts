@@ -206,6 +206,7 @@ export {
   type SignalFailureReason,
   type SignalOutcome,
   type SignalVerifiedInput,
+  type StopWaits,
   signalVerifiedProcess,
   stopOwned,
   type VerifyOutcome,

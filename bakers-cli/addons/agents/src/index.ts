@@ -7,6 +7,7 @@ import {
   addonEnvSources,
   type BbCommandPlugin,
   hideEnvValues,
+  homeBbDir,
   loadEnvFiles,
   resolveConfigPath,
   resolveRunEnv,
@@ -27,6 +28,7 @@ const agentsCommand: BbCommandPlugin = {
           resolveConfigPath(options.config),
         );
         const files = loadEnvFiles();
+        const root = homeBbDir();
         // No run here: the runtime level is the catalog default's.
         const catalog = config.catalogs?.runtime;
         const runtime = catalog?.default ?? 'system';
@@ -43,6 +45,7 @@ const agentsCommand: BbCommandPlugin = {
                 harness: c.agent.id,
                 alias: c.alias ?? c.agent.id,
               },
+              root,
               files,
               shell: process.env,
               declared: c.agent.secretEnv ?? [],
