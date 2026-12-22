@@ -64,12 +64,6 @@ use Drupal\tool\TypedData\OutputDefinition;
             label: new TranslatableMarkup('Slug'),
             description: new TranslatableMarkup('The workspace URL slug.'),
           ),
-          'vpn_login_server' => new OutputDefinition(
-            data_type: 'string',
-            label: new TranslatableMarkup('VPN login server'),
-            description: new TranslatableMarkup("The https address of the workspace's VPN login server, or null when none is set."),
-            nullable: TRUE,
-          ),
         ],
       ),
     ),
@@ -100,7 +94,6 @@ final class WorkspaceList extends ToolBase {
           'uuid' => $workspace->uuid(),
           'name' => (string) $workspace->label(),
           'slug' => (string) $workspace->get('slug')->value,
-          'vpn_login_server' => $workspace->get('vpn_login_server')->value,
         ];
       }
     }

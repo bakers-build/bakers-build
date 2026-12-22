@@ -35,7 +35,7 @@ Global options follow the subcommand: `bakers tools --connection staging`. The c
 
 ## Results and exit codes
 
-Results print to stdout, errors to stderr, both as JSON.
+JSON results on stdout, errors on stderr.
 
 | Exit | Meaning | Next |
 |---|---|---|
@@ -57,7 +57,8 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 |---|---|---|
 | `bakers_user_read` | optional `user` (e-mail or username) | You or a teammate: profile, team roles, machines and runners with `conductor_id` and `assignment` |
 | `bakers_user_search` | `query` | Users whose full name or username contains `query`, any case |
-| `bakers_workspace_list` | `limit`, `offset` | Your workspaces, with nullable `vpn_login_server` |
+| `bakers_workspace_list` | `limit`, `offset` | Your workspaces |
+| `bakers_workspace_info` | `workspace` | Details, `vpn_login_server`, ranked members |
 | `bakers_group_list` | `workspace`; optional `group` | A workspace's groups, or one group's subgroups |
 | `bakers_group_create` | `workspace`, `name`; optional `description` | Create a group |
 | `bakers_team_list` | `workspace` | A workspace's teams |
