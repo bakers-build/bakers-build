@@ -112,6 +112,7 @@ describe('the secrets file at conductor start', () => {
     ],
     ['detached start', ['runner', 'start', '--no-update-check']],
     ['poll', ['runner', 'once']],
+    ['clean', ['runner', 'clean']],
   ];
 
   for (const [name, args] of starts) {

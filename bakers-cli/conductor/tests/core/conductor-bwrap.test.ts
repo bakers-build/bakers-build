@@ -26,7 +26,8 @@ import {
 import { createRunClone, shellQuote } from '@bakers-build/core';
 import { expect, it } from 'vitest';
 import { bwrapRuntime } from '../../../addons/runtime-bwrap/src/backend.js';
-import { TestConductor } from '../test-conductor.js';
+import { Conductor } from '../../src/core/conductor.js';
+import { recorded } from '../recorded.js';
 
 const probe = spawnSync(
   'bwrap',
@@ -240,11 +241,10 @@ it.skipIf(!available)(
         createRuntime: async () => runtime,
       },
     } as ConductorFileConfig;
-    const conductor = new TestConductor(
+    const conductor = new Conductor({
       config,
       remote,
-      executor,
-      {
+      ...recorded(executor, {
         ensure: async () => ({
           path: ws,
           instructions: null,
@@ -255,11 +255,11 @@ it.skipIf(!available)(
             branch: 'agent-run',
           }),
         }),
-      },
-      [{ id: 'fake-agent', permissions: 'yolo', agent }],
-      log,
-      main,
-    );
+      }),
+      agents: [{ id: 'fake-agent', permissions: 'yolo', agent }],
+      logger: log,
+      checkoutRoot: main,
+    });
     try {
       await conductor.startTools();
       await conductor.start();

@@ -1,18 +1,9 @@
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  realpathSync,
-  statSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type {
-  AgentRunContext,
-  AgentRunPreparation,
-  RunBind,
+import {
+  type AgentRunContext,
+  type AgentRunPreparation,
+  stageHome,
 } from '@bakers-build/conductor/contract';
 
 /** Provider keys an OpenCode run may receive from the secrets file. */
@@ -31,49 +22,29 @@ export function prepareOpencodeRun(
   context: AgentRunContext,
   dataDir: string,
   configDir: string,
-  hostEnv: Readonly<Record<string, string | undefined>> = context.secrets ?? {},
 ): AgentRunPreparation {
-  const data = join(context.homePath, '.local', 'share', 'opencode');
-  mkdirSync(data, { recursive: true });
-  // Transcripts land in the host storage, where the conductor reads them.
-  const storage = join(dataDir, 'storage');
-  mkdirSync(storage, { recursive: true });
-  symlinkSync(storage, join(data, 'storage'));
+  const data = stageHome(context, {
+    source: dataDir,
+    home: join('.local', 'share', 'opencode'),
+    // Transcripts land in the host storage, where the conductor reads them.
+    persist: ['storage'],
+    // Keys travel beside the login, as on the host: auth.json holds one login per
+    // provider, and a shell key for one provider must not sign out another.
+    secrets: OPENCODE_SECRET_ENV,
+    sharedLogins: ['auth.json'],
+  });
+  if (!existsSync(configDir)) return data;
+  // stat follows symlinks: dotfile managers link config into place.
+  const entries = readdirSync(configDir).map((name) => ({
+    name,
+    kind: statSync(join(configDir, name), { throwIfNoEntry: false }),
+  }));
   // Config files are writable copies; its folders (agents, commands, plugins) are shared read-only.
-  const readPaths: string[] = [];
-  if (existsSync(configDir)) {
-    const config = join(context.homePath, '.config', 'opencode');
-    mkdirSync(config, { recursive: true });
-    for (const name of readdirSync(configDir)) {
-      const path = join(configDir, name);
-      // stat follows symlinks: dotfile managers link config into place.
-      const kind = statSync(path, { throwIfNoEntry: false });
-      if (kind?.isDirectory()) {
-        symlinkSync(path, join(config, name));
-        readPaths.push(path);
-      } else if (kind?.isFile()) copyFileSync(path, join(config, name));
-    }
-  }
-  const env: Record<string, string> = {};
-  for (const key of OPENCODE_SECRET_ENV)
-    if (!context.env[key] && hostEnv[key]) env[key] = hostEnv[key] as string;
-  const bindPaths: RunBind[] = [];
-  // Keys travel beside the login, as on the host: auth.json holds one login per
-  // provider, and a shell key for one provider must not sign out another.
-  if (existsSync(join(dataDir, 'auth.json'))) {
-    // The run shares the host's login file, never a copy: a refresh in one
-    // copy rotates the token and logs every other copy out.
-    const login = join(data, 'auth.json');
-    writeFileSync(login, '', { mode: 0o600 });
-    bindPaths.push({
-      source: realpathSync(join(dataDir, 'auth.json')),
-      target: login,
-    });
-  }
-  return {
-    env,
-    readPaths,
-    writePaths: [storage],
-    ...(bindPaths.length ? { bindPaths } : {}),
-  };
+  const config = stageHome(context, {
+    source: configDir,
+    home: join('.config', 'opencode'),
+    copy: entries.filter((e) => e.kind?.isFile()).map((e) => e.name),
+    share: entries.filter((e) => e.kind?.isDirectory()).map((e) => e.name),
+  });
+  return { ...data, readPaths: config.readPaths };
 }

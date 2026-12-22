@@ -84,8 +84,8 @@ import type { ExecutorPlugin, BbExecutor } from '@bakers-build/conductor/contrac
 ```
 
 `@bakers-build/conductor/contract` carries only the surface interfaces, the config contract, the
-preset view and two tiny helpers — **no** engine, **no** commander, **no** dropsh runtime — so
-importing it costs nothing at boot, unlike the package main. Export the addon's contributions
+preset view and small runtime helpers such as `stageHome` — **no** engine, **no** commander,
+**no** dropsh runtime — so importing it costs nothing at boot, unlike the package main. Export the addon's contributions
 from `src/preset.ts` behind the package's `./preset` export; `bakers-cli/scripts/assert-acyclic.mjs`
 reads those accumulator exports to decide which peer dependencies the addon owes (a
 name-pattern-free ratchet), so a runner-surface addon that forgets the

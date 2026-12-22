@@ -23,9 +23,10 @@ import { emptyAgentFootprint } from '@bakers-build/conductor/contract';
 import { type ConductorLogger, createRunClone } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_AGENT_PROMPT } from '../../src/config.js';
+import { Conductor } from '../../src/core/conductor.js';
 import { hostRuntime } from '../../src/plugins/runtime.js';
 import type { SlotCatalog } from '../../src/plugins/slot-catalog.js';
-import { TestConductor } from '../test-conductor.js';
+import { recorded } from '../recorded.js';
 
 let root: string;
 let cacheHome: string | undefined;
@@ -243,18 +244,17 @@ function setup(
   } as unknown as ConductorFileConfig;
   const workspace = opts.workspace ?? new Workspace();
   const a = opts.agent ?? agent;
-  const conductor = new TestConductor(
+  const conductor = new Conductor({
     config,
     remote,
-    executor,
-    workspace,
-    [
+    ...recorded(executor, workspace),
+    agents: [
       { id: 'claude', alias: 'opus', permissions: 'sandbox', agent: a },
       { id: 'claude', alias: 'fast', permissions: 'sandbox', agent: a },
     ],
-    log,
-    root,
-  );
+    logger: log,
+    checkoutRoot: root,
+  });
   const run = async () => {
     await conductor.start();
     await conductor.tick();

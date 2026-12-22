@@ -5,13 +5,12 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type DispatchBlocked, isDispatchBlocked } from '@bakers-build/core';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { prepareClaudeRun } from '../src/run.js';
 
 let root: string;
@@ -29,13 +28,15 @@ beforeEach(() => {
     mode: 0o600,
   });
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
 
 it('prepares a private home and exposes only plugins and this worktree transcript', () => {
   const out = prepareClaudeRun(
     { homePath, workspacePath: '/w/tree', env: {} },
     source,
-    {},
   );
   const config = join(homePath, '.claude');
   expect(out.env.CLAUDE_CONFIG_DIR).toBe(config);
@@ -45,6 +46,12 @@ it('prepares a private home and exposes only plugins and this worktree transcrip
   expect(realpathSync(join(config, 'projects/-w-tree'))).toBe(
     out.writePaths[0],
   );
+  expect(out.bindPaths).toEqual([
+    {
+      source: realpathSync(join(source, '.credentials.json')),
+      target: join(config, '.credentials.json'),
+    },
+  ]);
   expect(
     JSON.parse(readFileSync(join(config, '.claude.json'), 'utf8')),
   ).toEqual({ hasCompletedOnboarding: true });
@@ -53,32 +60,11 @@ it('prepares a private home and exposes only plugins and this worktree transcrip
   ).toEqual({ enabled: true, skipDangerousModePermissionPrompt: true });
 });
 
-it('mounts the shared host login instead of a private copy when no run credential is supplied', () => {
-  const host = join(root, 'host.json');
-  writeFileSync(host, '{"token":"login"}', { mode: 0o600 });
-  rmSync(join(source, '.credentials.json'));
-  symlinkSync(host, join(source, '.credentials.json'));
-  const out = prepareClaudeRun(
-    { homePath, workspacePath: '/w/tree', env: {} },
-    source,
-    {},
-  );
-  const login = join(homePath, '.claude/.credentials.json');
-  expect(readFileSync(login, 'utf8')).toBe('');
-  expect(out.bindPaths).toEqual([
-    { source: realpathSync(host), target: login },
-  ]);
-});
-
 it('blocks a run without any credential until the login file appears', async () => {
   rmSync(join(source, '.credentials.json'));
   let refusal: unknown;
   try {
-    prepareClaudeRun(
-      { homePath, workspacePath: '/w/tree', env: {} },
-      source,
-      {},
-    );
+    prepareClaudeRun({ homePath, workspacePath: '/w/tree', env: {} }, source);
   } catch (err) {
     refusal = err;
   }
@@ -97,9 +83,9 @@ it('uses explicit run credentials without copying the host login or OAuth token'
       homePath,
       workspacePath: '/w/tree',
       env: { ANTHROPIC_API_KEY: 'placeholder' },
+      secrets: { CLAUDE_CODE_OAUTH_TOKEN: 'host-secret' },
     },
     source,
-    { CLAUDE_CODE_OAUTH_TOKEN: 'host-secret' },
   );
   expect(out.env.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
   expect(existsSync(join(homePath, '.claude/.credentials.json'))).toBe(false);
@@ -109,17 +95,18 @@ it('uses explicit run credentials without copying the host login or OAuth token'
   expect(state.customApiKeyResponses.approved).toEqual(['placeholder']);
 });
 
-it('forwards the host model credential through the run env', () => {
+it('ignores a key in the runner shell and keeps the login', () => {
+  vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'shell');
+  vi.stubEnv('ANTHROPIC_API_KEY', 'shell');
   const out = prepareClaudeRun(
     { homePath, workspacePath: '/w/tree', env: {} },
     source,
-    { CLAUDE_CODE_OAUTH_TOKEN: 'selected-token' },
   );
-  expect(out.env.CLAUDE_CODE_OAUTH_TOKEN).toBe('selected-token');
-  expect(existsSync(join(homePath, '.claude/.credentials.json'))).toBe(false);
+  expect(out.env).toEqual({ CLAUDE_CONFIG_DIR: join(homePath, '.claude') });
+  expect(out.bindPaths).toHaveLength(1);
 });
 
-it('takes the token from the secrets the conductor hands out', async () => {
+it('forwards one of the secrets the conductor hands out, in place of the login', async () => {
   const { ClaudeAgent } = await import('../src/index.js');
   const agent = new ClaudeAgent({}, root);
   agent.configDir = source;
@@ -131,26 +118,12 @@ it('takes the token from the secrets the conductor hands out', async () => {
     homePath,
     workspacePath: '/w/tree',
     env: {},
-    secrets: { CLAUDE_CODE_OAUTH_TOKEN: 'from-file' },
+    secrets: {
+      ANTHROPIC_API_KEY: 'second',
+      CLAUDE_CODE_OAUTH_TOKEN: 'from-file',
+    },
   });
   expect(out.env.CLAUDE_CODE_OAUTH_TOKEN).toBe('from-file');
-});
-
-it('takes no credential from the conductor shell when no secrets are handed', async () => {
-  const { ClaudeAgent } = await import('../src/index.js');
-  const agent = new ClaudeAgent({}, root);
-  agent.configDir = source;
-  const saved = process.env.CLAUDE_CODE_OAUTH_TOKEN;
-  process.env.CLAUDE_CODE_OAUTH_TOKEN = 'shell-token';
-  try {
-    const out = await agent.prepareRun({
-      homePath,
-      workspacePath: '/w/tree',
-      env: {},
-    });
-    expect(out.env.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
-  } finally {
-    if (saved === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
-    else process.env.CLAUDE_CODE_OAUTH_TOKEN = saved;
-  }
+  expect(out.env.ANTHROPIC_API_KEY).toBeUndefined();
+  expect(out.bindPaths).toBeUndefined();
 });
