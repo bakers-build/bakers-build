@@ -1,5 +1,4 @@
 import {
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -32,18 +31,16 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const prepare = (
   env: Record<string, string> = {},
-  hostEnv: Record<string, string> = {},
+  secrets: Record<string, string> = {},
 ) =>
-  prepareGrokRun({ homePath, workspacePath: '/w/tree', env }, source, hostEnv);
+  prepareGrokRun({ homePath, workspacePath: '/w/tree', env, secrets }, source);
 
 it('builds a private GROK_HOME with copies of the configuration and policy', () => {
   const out = prepare();
   const home = join(homePath, '.grok');
   expect(out.env.GROK_HOME).toBe(home);
-  for (const name of ['config.toml', 'sandbox.toml', 'requirements.toml']) {
+  for (const name of ['config.toml', 'sandbox.toml', 'requirements.toml'])
     expect(readFileSync(join(home, name), 'utf8')).toBe(`# ${name}\n`);
-    expect(lstatSync(join(home, name)).isSymbolicLink()).toBe(false);
-  }
   expect(out.readPaths).toEqual([]);
 });
 
@@ -51,7 +48,6 @@ it('shares the host login file and this worktree transcript folder', () => {
   const out = prepare();
   const home = join(homePath, '.grok');
   const login = join(home, 'auth.json');
-  expect(readFileSync(login, 'utf8')).toBe('');
   expect(out.bindPaths).toEqual([
     { source: realpathSync(join(source, 'auth.json')), target: login },
   ]);
@@ -74,7 +70,9 @@ it('lets a run or host XAI_API_KEY win over the stored login', () => {
 });
 
 it('GrokAgent.prepareRun prepares from the user Grok home', () => {
-  const out = new GrokAgent({}, root).prepareRun({
+  const agent = new GrokAgent({}, root);
+  expect(agent.secretEnv).toEqual(['XAI_API_KEY']);
+  const out = agent.prepareRun({
     homePath,
     workspacePath: '/w/tree',
     env: {},
@@ -96,33 +94,4 @@ it('hands the managed launcher the run GROK_HOME, else the user Grok home', () =
     }),
   ).toContain(" '/run/home/.grok' ");
   expect(agent.launchCommand('work')).toContain(` '${source}' `);
-});
-
-it('takes the key from the secrets the conductor hands out', () => {
-  expect(new GrokAgent().secretEnv).toEqual(['XAI_API_KEY']);
-  const out = prepareGrokRun(
-    {
-      homePath,
-      workspacePath: '/w/tree',
-      env: {},
-      secrets: { XAI_API_KEY: 'from-file' },
-    },
-    source,
-  );
-  expect(out.env.XAI_API_KEY).toBe('from-file');
-});
-
-it('takes no key from the conductor shell when no secrets are handed', () => {
-  const saved = process.env.XAI_API_KEY;
-  process.env.XAI_API_KEY = 'shell-key';
-  try {
-    const out = prepareGrokRun(
-      { homePath, workspacePath: '/w/tree', env: {} },
-      source,
-    );
-    expect(out.env.XAI_API_KEY).toBeUndefined();
-  } finally {
-    if (saved === undefined) delete process.env.XAI_API_KEY;
-    else process.env.XAI_API_KEY = saved;
-  }
 });

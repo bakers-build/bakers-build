@@ -150,6 +150,7 @@ export type {
   UncleanTicket,
 } from './plugins/remote.js';
 export { ConductorTakeoverRequired } from './plugins/remote.js';
+export { type RunHomeLayout, stageHome } from './plugins/run-home.js';
 export {
   type BbRuntime,
   hostRuntime,

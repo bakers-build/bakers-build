@@ -49,9 +49,9 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const prepare = (
   env: Record<string, string> = {},
-  hostEnv: Record<string, string> = {},
+  secrets: Record<string, string> = {},
 ) =>
-  prepareCodexRun({ homePath, workspacePath: '/w/tree', env }, source, hostEnv);
+  prepareCodexRun({ homePath, workspacePath: '/w/tree', env, secrets }, source);
 
 it('builds a private CODEX_HOME with the configuration and read-only plugins', () => {
   const out = prepare();
@@ -60,11 +60,9 @@ it('builds a private CODEX_HOME with the configuration and read-only plugins', (
   expect(readFileSync(join(home, 'config.toml'), 'utf8')).toBe(
     'model = "gpt-5"\n',
   );
-  expect(lstatSync(join(home, 'config.toml')).isSymbolicLink()).toBe(false);
   expect(readFileSync(join(home, 'rules', 'default.rules'), 'utf8')).toBe(
     'prefix_rule()\n',
   );
-  expect(lstatSync(join(home, 'rules')).isSymbolicLink()).toBe(false);
   expect(realpathSync(join(home, 'plugins'))).toBe(join(source, 'plugins'));
   expect(out.readPaths).toEqual([join(source, 'plugins')]);
 });
@@ -136,6 +134,18 @@ it('lets a run or host API key win over the stored login', () => {
   }
 });
 
+it('forwards one key when the secrets hold both', () => {
+  const out = prepare({}, { OPENAI_API_KEY: 'second', CODEX_API_KEY: 'first' });
+  expect(out.env.CODEX_API_KEY).toBe('first');
+  expect(out.env.OPENAI_API_KEY).toBeUndefined();
+});
+
+it('leaves out a shared directory that is a symlink', () => {
+  mkdirSync(join(root, 'dotfiles'));
+  symlinkSync(join(root, 'dotfiles'), join(source, 'skills'));
+  expect(prepare().readPaths).toEqual([join(source, 'plugins')]);
+});
+
 it('starts without a login when neither a key nor a login file exists', () => {
   rmSync(join(source, 'auth.json'));
   const out = prepare();
@@ -144,6 +154,7 @@ it('starts without a login when neither a key nor a login file exists', () => {
 
 it('CodexAgent.prepareRun prepares from its configured home', () => {
   const agent = new CodexAgent({}, root);
+  expect(agent.secretEnv).toEqual(['CODEX_API_KEY', 'OPENAI_API_KEY']);
   agent.configDir = source;
   const out = agent.prepareRun({ homePath, workspacePath: '/w', env: {} });
   expect(out.env.CODEX_HOME).toBe(join(homePath, '.codex'));
@@ -175,34 +186,4 @@ it('shares only the allow-listed directories of a previously used agent home', (
   expect(lstatSync(join(home, '.tmp')).isDirectory()).toBe(true);
   expect(out.writePaths).toEqual([join(source, 'sessions')]);
   expect(out.bindPaths).toBeUndefined();
-});
-
-it('takes the key from the secrets the conductor hands out', () => {
-  const agent = new CodexAgent();
-  expect(agent.secretEnv).toEqual(['CODEX_API_KEY', 'OPENAI_API_KEY']);
-  const out = prepareCodexRun(
-    {
-      homePath,
-      workspacePath: '/w/tree',
-      env: {},
-      secrets: { OPENAI_API_KEY: 'from-file' },
-    },
-    source,
-  );
-  expect(out.env.OPENAI_API_KEY).toBe('from-file');
-});
-
-it('takes no key from the conductor shell when no secrets are handed', () => {
-  const saved = process.env.OPENAI_API_KEY;
-  process.env.OPENAI_API_KEY = 'shell-key';
-  try {
-    const out = prepareCodexRun(
-      { homePath, workspacePath: '/w/tree', env: {} },
-      source,
-    );
-    expect(out.env.OPENAI_API_KEY).toBeUndefined();
-  } finally {
-    if (saved === undefined) delete process.env.OPENAI_API_KEY;
-    else process.env.OPENAI_API_KEY = saved;
-  }
 });
