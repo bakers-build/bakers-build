@@ -69,6 +69,15 @@ fi
     expect(readFileSync(env.CALLS, 'utf8')).toBe('');
     expect(run('import', { RELEASE_HEAD: 'different' }).status).not.toBe(0);
     expect(readFileSync(env.CALLS, 'utf8')).toBe('');
+    expect(
+      run('import', { RELEASE_HEAD: 'merge', IMAGE_COMMIT: 'other' }).status,
+    ).not.toBe(0);
+    expect(readFileSync(env.CALLS, 'utf8')).toBe('');
+    // A release to main reuses the images of the next commit it merged.
+    expect(
+      run('import', { RELEASE_HEAD: 'merge', IMAGE_COMMIT: 'abc123' }).status,
+    ).toBe(0);
+    writeFileSync(env.CALLS, '');
     writeFileSync(join(dir, 'verified-images/images.tar.gz'), 'tampered');
     expect(run('import').status).not.toBe(0);
     expect(readFileSync(env.CALLS, 'utf8')).toBe('');

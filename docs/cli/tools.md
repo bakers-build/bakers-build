@@ -14,13 +14,13 @@ bakers tools [<global options>] [<wire name>] [--schema] [--data <json|@file>] [
 
 | Form | What it does |
 |---|---|
-| `bakers tools` | List the tools the server offers to your identity |
+| `bakers tools` | List the tools the server offers you |
 | `bakers tools <wire name> --schema` | Print the tool's input schema and, when it has one, its output schema |
 | `bakers tools <wire name> --data @args.json` | Call the tool with the arguments in `args.json` |
 | `bakers tools <wire name> --data '<json>'` | Call it with inline JSON arguments |
 | `bakers tools <wire name> --param key=value` | Set one argument; repeatable, and wins over the same key in `--data` |
 
-Use `--data @file` beyond one-word values.
+Use `--data @file` for longer values.
 
 ## Global options
 
@@ -35,12 +35,12 @@ Global options follow the subcommand: `bakers tools --connection staging`. The c
 
 ## Results and exit codes
 
-Results print to stdout as JSON, errors to stderr as structured JSON.
+Results print to stdout, errors to stderr, both as JSON.
 
 | Exit | Meaning | Next |
 |---|---|---|
 | `0` | Success; JSON result on stdout | Use the result |
-| `1` | The tool refused (`E_TOOL`), for example an unknown ticket or a forbidden state change; the message names the cause | Correct only the arguments the message shows wrong |
+| `1` | The tool refused (`E_TOOL`), e.g. an unknown ticket; the message names the cause | Correct only the arguments the message shows wrong |
 | `2` | Configuration error | `bakers config check --scope connection` |
 | `3` | Authentication: credentials missing, expired or rejected | `bakers auth status`, then `bakers auth login` |
 | `4` | Validation (`E_VALIDATION`): unknown tool, unreadable or invalid `--data`, or arguments outside the input schema. Nothing was sent | Fix the arguments against `--schema` |
@@ -63,6 +63,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_team_list` | `workspace` | A workspace's teams |
 | `bakers_team_create` | `workspace`, `name` | Create a team |
 | `bakers_team_members` | `team` | A team's members and roles |
+| `bakers_reference_options` | `ticket` or `project`, `field` | A ticket field's accepted values |
 | `bakers_project_list` | optional `workspace`, `group`, `query` | Projects you can reach, with `key` and `uuid` |
 | `bakers_project_read` | `project` (prefix or UUID) | One project: group, teams, repository, coder configuration, environments |
 | `bakers_project_create` | `group`, `name`; optional `teams`, `description`, `repository`, `coder_config` | Create a project |

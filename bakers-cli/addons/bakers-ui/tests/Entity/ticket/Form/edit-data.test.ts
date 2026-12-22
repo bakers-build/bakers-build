@@ -71,65 +71,92 @@ const rows = () => ({
   ],
 });
 
-it('loads a reviewer bag distinct from the assignee bag', async () => {
-  const write = fakeClient({
-    rows: {
-      ...rows(),
-      bb_workspace: [
-        toResource({
-          id: 'wwwwwwww-0000-0000-0000-000000000001',
-          type: 'bb_workspace--bb_workspace',
-          attributes: { drupal_internal__id: 7 },
-        }),
-      ],
-    },
-    documents: {
-      'user/user': {
-        data: [
-          {
-            id: 'u1',
-            type: 'user--user',
-            attributes: { display_name: 'cw', drupal_internal__uid: 1 },
-          },
-          {
-            id: 'u2',
-            type: 'user--user',
-            attributes: { display_name: 'tm', drupal_internal__uid: 2 },
-          },
-        ],
-      },
-      'og_membership/default': {
-        data: [
-          {
-            relationships: {
-              uid: { data: { id: 'u2' } },
-              roles: { data: [] },
-            },
-          },
-        ],
-      },
-    },
+const TICKET = 'tttttttt-0000-0000-0000-000000000001';
+
+/**
+ * The site's `bakers_reference_options`: the server's selection handler
+ * decides who may be assigned or review in the ticket's workspace. This fake
+ * answers per field and records every call.
+ */
+const referenceTool = (
+  byField: Record<string, Array<{ uuid: string; label: string }>>,
+) => {
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const callTool = async (name: string, args: Record<string, unknown>) => {
+    calls.push({ name, args });
+    const options = byField[String(args.field)];
+    if (!options)
+      throw new Error(`Field ${String(args.field)} is not offered.`);
+    return { target_type: 'user', options };
+  };
+  return { calls, callTool };
+};
+
+it('Assignee and Reviewers come from the ticket workspace, never user/user', async () => {
+  // The client could read a user of another workspace (`south`); the tool,
+  // the server's selection handler, offers only the ticket workspace's members.
+  const tool = referenceTool({
+    assignee_user_id: [{ uuid: 'north', label: 'north-dev' }],
+    reviewers: [{ uuid: 'north', label: 'north-dev' }],
   });
+  const write = {
+    ...fakeClient({
+      rows: {
+        ...rows(),
+        user: [user('south', { display_name: 'south-dev', name: 'south-dev' })],
+      },
+    }),
+    callTool: tool.callTool,
+  };
   const opts = await loadEditFormOptions(
     { write, read: write },
-    {
-      projectId: PROJECT,
-      workspaceId: 'wwwwwwww-0000-0000-0000-000000000001',
-    },
+    { projectId: PROJECT, ticketId: TICKET },
   );
-  expect(opts.users.map((u) => u.id)).toEqual(['u1', 'u2']);
-  expect(opts.reviewers).toEqual([{ id: 'u2', label: 'tm' }]);
+  expect(opts.users).toEqual([{ id: 'north', label: 'north-dev' }]);
+  expect(opts.reviewers).toEqual([{ id: 'north', label: 'north-dev' }]);
+  expect(tool.calls).toEqual([
+    {
+      name: 'bakers_reference_options',
+      args: { ticket: TICKET, field: 'assignee_user_id', limit: 100 },
+    },
+    {
+      name: 'bakers_reference_options',
+      args: { ticket: TICKET, field: 'reviewers', limit: 100 },
+    },
+  ]);
+  expect(write.collections).not.toContain('user/user');
 });
 
-it('loads users + conductors through the WRITE client', async () => {
+it('a refused or missing tool is an error and an empty bag, never every user', async () => {
+  const refused = {
+    ...fakeClient({ rows: rows() }),
+    callTool: async () => {
+      throw new Error('Ticket x does not exist or is not readable.');
+    },
+  };
+  const opts = await loadEditFormOptions(
+    { write: refused, read: refused },
+    { ticketId: TICKET },
+  );
+  expect(opts.users).toEqual([]);
+  expect(opts.reviewers).toEqual([]);
+  expect(opts.errors).toEqual({
+    users: 'Ticket x does not exist or is not readable.',
+    reviewers: 'Ticket x does not exist or is not readable.',
+  });
+
+  const noTool = fakeClient({ rows: rows() });
+  const without = await loadEditFormOptions({ read: noTool });
+  expect(without.users).toEqual([]);
+  expect(without.errors?.users).toBe('No connection to the site tools.');
+  expect(noTool.collections).not.toContain('user/user');
+});
+
+it('loads conductors through the WRITE client', async () => {
   const write = fakeClient({ rows: rows() });
   const read = fakeClient({ rows: rows() });
-  const opts = await loadEditFormOptions(
-    { write, read },
-    { projectId: PROJECT },
-  );
+  await loadEditFormOptions({ write, read }, { projectId: PROJECT });
 
-  expect(opts.users.map((u) => u.label)).toEqual(['cw', 'tm']);
   // The read client is never consulted while the write client answers — `pm`
   // sees the FULL conductor set and decides what a write may reference.
   // Terms ride the read client (they have no write-preferring helper).
@@ -138,10 +165,7 @@ it('loads users + conductors through the WRITE client', async () => {
     'bb_term/recipe',
     'bb_term/label',
   ]);
-  expect(write.collections.sort()).toEqual([
-    'bb_conductor/bb_conductor',
-    'user/user',
-  ]);
+  expect(write.collections).toEqual(['bb_conductor/bb_conductor']);
 });
 
 it('AC-7: a throwing collection yields an empty list, the popup still opens', async () => {
@@ -195,28 +219,17 @@ it('AC-7: a failing WRITE list falls back to the read client, per list', async (
     'bb_term/recipe',
     'bb_term/type',
   ]);
-  // …while users still came from the write client (per-list, not all-or-nothing).
-  expect(opts.users).toHaveLength(2);
 });
 
 it('with no write client it reads through the read client alone', async () => {
   const read = fakeClient({ rows: rows() });
-  const opts = await loadEditFormOptions({ read }, { projectId: PROJECT });
-  expect(opts.users).toHaveLength(2);
+  await loadEditFormOptions({ read }, { projectId: PROJECT });
   expect(read.collections.sort()).toEqual([
     'bb_conductor/bb_conductor',
     'bb_term/label',
     'bb_term/recipe',
     'bb_term/type',
-    'user/user',
   ]);
-});
-
-it('drops Anonymous (uid 0) — never a valid human assignee', async () => {
-  const write = fakeClient({ rows: rows() });
-  const opts = await loadEditFormOptions({ write, read: write });
-  expect(opts.users.map((u) => u.id)).not.toContain('u0');
-  expect(opts.users.map((u) => u.id)).toEqual(['u1', 'u2']);
 });
 
 it("filters conductors to the ticket's project (an out-of-project one is a certain 422)", async () => {
@@ -248,27 +261,9 @@ it('a conductor label carries its liveness, so an offline one is visible', async
 
 // ---- the edit popup's OWN policy (BB-236) ----------------------------------
 //
-// `users.ts` / `conductors.ts` are data services now: they return users and
-// conductors, unfiltered and undecorated. Excluding Anonymous, filtering to the
-// ticket's project and putting liveness in the label are THIS popup's rules, so
-// the edge of each is asserted where the rule lives — here.
-
-it('keeps a user whose uid never loaded — absent is not Anonymous', async () => {
-  // The distinction the Anonymous filter rests on: `undefined` is not 0.
-  const write = fakeClient({
-    rows: {
-      user: [
-        toResource({
-          id: 'u7',
-          type: 'user--user',
-          attributes: { display_name: 'ghost', name: 'ghost' },
-        }),
-      ],
-    },
-  });
-  const opts = await loadEditFormOptions({ write, read: write });
-  expect(opts.users.map((u) => u.id)).toEqual(['u7']);
-});
+// `conductors.ts` is a data service: it returns conductors, unfiltered and
+// undecorated. Filtering to the ticket's project and putting liveness in the
+// label are THIS popup's rules, so the edge of each is asserted here.
 
 it('filters to ANY given project, not just the one the fixture calls its own', async () => {
   const write = fakeClient({ rows: rows() });

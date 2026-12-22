@@ -1,7 +1,8 @@
 // BB-236 — the ADAPTER between the data services and the EDIT popup. A data service
-// (`users.ts`, `conductors.ts`, `terms.ts`) returns data and knows nothing about forms;
+// (`conductors.ts`, `terms.ts`) returns data and knows nothing about forms;
 // this module knows both sides and therefore owns the mapping to `Option` and this
-// popup's policy: read write-client-first for users/conductors, drop Anonymous, filter
+// popup's policy: Assignee and Reviewers from the site's selection handler
+// (BAKERS-623), conductors write-client-first, filter
 // conductors to the ticket's project, put liveness in the label, load the
 // `label` vocabulary for the Labels multi-select (and `type`/`recipe` for the
 // Type and Recipe selects), and reorder ONLY the
@@ -19,9 +20,8 @@ import {
 } from '../../conductor/Data/conductors.js';
 import { listTerms } from '../../term/Data/terms.js';
 import type { OptionClients } from '../../transport.js';
-import { listUsersPreferringWrite, type User } from '../../user/Data/users.js';
 import type { EditFormOptions } from './edit.js';
-import { loadReviewerOptions } from './reviewer-options.js';
+import { loadReferenceOptions } from './reference-options.js';
 
 /**
  * Stable-partition the matching rows to the front: index 0 is what a ring
@@ -40,22 +40,18 @@ export interface EditFormHints {
   projectId?: string | undefined;
   /** The launcher's user uuid; hoists everything the machine's user owns (BB-460). */
   ownerUserId?: string | undefined;
-  /** Workspace UUID for the Reviewers bag (membership ∩ users). */
-  workspaceId?: string | undefined;
+  /** The ticket whose field handlers decide the Assignee and Reviewers bags. */
+  ticketId?: string | undefined;
 }
+
+/** shortcut: the tool caps a page at 100, enough for one workspace; page when one grows past it. */
+const USER_OPTION_LIMIT = 100;
 
 /** The vocabulary this popup offers as its labels (BB-360 D9 / D11). */
 const LABEL_VOCABULARY = 'label';
 /** The vocabularies of the single-valued `ticket_type` / `recipe` (BAKERS-17). */
 const TYPE_VOCABULARY = 'type';
 const RECIPE_VOCABULARY = 'recipe';
-
-/**
- * uid 0 is Drupal's Anonymous and never a valid human assignee. A row whose uid never
- * loaded is `undefined` — NOT Anonymous — and stays.
- */
-const excludeAnonymous = (users: User[]): User[] =>
-  users.filter((u) => u.uid !== 0);
 
 /**
  * `conductor_id` carries BbConductorProjectMatch, so an out-of-project conductor is
@@ -92,25 +88,25 @@ export async function loadEditFormOptions(
         )
       : Promise.resolve([] as Option[]);
 
-  const reviewerClient = clients.write ?? clients.read;
-  const reviewersPromise = reviewerClient
-    ? loadReviewerOptions(reviewerClient, hints.workspaceId)
-    : Promise.resolve({
-        options: [] as Option[],
-        error: 'no client — reviewers cannot be loaded',
-      });
+  // The field's handler decides; no ticket is refused by the site (AC7).
+  const userOptions = (field: string) =>
+    loadReferenceOptions(clients.write ?? clients.read, {
+      ticket: hints.ticketId,
+      field,
+      limit: USER_OPTION_LIMIT,
+    });
 
   const [users, conductors, ticketTypes, recipes, labels, reviewers] =
     await Promise.all([
-      listUsersPreferringWrite(clients),
+      userOptions('assignee_user_id'),
       listConductorsPreferringWrite(clients),
       termsPromise(TYPE_VOCABULARY),
       termsPromise(RECIPE_VOCABULARY),
       termsPromise(LABEL_VOCABULARY),
-      reviewersPromise,
+      userOptions('reviewers'),
     ]);
   return {
-    users: excludeAnonymous(users).map((u) => ({ id: u.id, label: u.label })),
+    users: users.options,
     reviewers: reviewers.options,
     conductors: ownFirst(
       inProject(conductors, hints.projectId).filter((c) => c.active),
@@ -120,8 +116,8 @@ export async function loadEditFormOptions(
     ticketTypes,
     recipes,
     labels,
-    ...(reviewers.error === undefined
+    ...(users.error === undefined && reviewers.error === undefined
       ? {}
-      : { errors: { reviewers: reviewers.error } }),
+      : { errors: { users: users.error, reviewers: reviewers.error } }),
   };
 }

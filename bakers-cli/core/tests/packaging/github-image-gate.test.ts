@@ -29,7 +29,6 @@ function gate(failure = '', overrides: Record<string, string> = {}) {
         CALLS: join(dir, 'calls'),
         FAIL_AT: failure,
         GITHUB_SHA: '0123456789abcdef',
-        GITHUB_REF_NAME: 'develop',
         GITHUB_RUN_ID: '10',
         GITHUB_RUN_ATTEMPT: '1',
         // The job env's shared tags, which the gate must not use.
@@ -52,7 +51,6 @@ describe('disposable image gate', () => {
   it('labels workflow_run images with the verified source instead of the default branch', () => {
     const result = gate('', {
       CI_SOURCE_SHA: 'fedcba9876543210',
-      CI_SOURCE_REF: 'next',
       CI_RELEASE_VERSION: '0.1.1-next.7',
     });
     expect(result.status).toBe(0);
@@ -62,7 +60,9 @@ describe('disposable image gate', () => {
     expect(result.calls).toContain(
       'org.opencontainers.image.version=0.1.1-next.7',
     );
-    expect(result.calls).toContain('CI_COMMIT_REF_NAME=next');
+    // The docs show the commit alone: a main release may deploy the images built on next.
+    expect(result.calls).toContain('CI_COMMIT_SHORT_SHA=fedcba98');
+    expect(result.calls).not.toContain('CI_COMMIT_REF_NAME');
     expect(result.calls).not.toContain(
       'org.opencontainers.image.revision=0123456789abcdef',
     );
