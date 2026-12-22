@@ -3,6 +3,8 @@
 # possible; normal project outputs stay writable. `.git` is an empty placeholder in an isolated
 # run's workspace (its Git directory lives with the conductor); read-only here, nothing can turn
 # it into a repository that host tools would read.
+# These mounts guard against container code in every runtime, sbx included; they do not follow
+# the project's runtime.<alias>.locked lists.
 services:
   web:
     volumes:
@@ -10,6 +12,12 @@ services:
       - ../.github:/var/www/html/.github:ro
       - .:/var/www/html/.ddev:ro
       - .:/mnt/ddev_config:ro
+      - ../.git:/var/www/html/.git:ro
+  playwright:
+    volumes:
+      - ../.bakers:/var/www/html/.bakers:ro
+      - ../.github:/var/www/html/.github:ro
+      - .:/var/www/html/.ddev:ro
       - ../.git:/var/www/html/.git:ro
   db:
     volumes:

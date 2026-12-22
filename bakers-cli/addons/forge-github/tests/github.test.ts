@@ -450,6 +450,26 @@ describe('forge-github', () => {
     );
   });
 
+  it('reruns the failed jobs of a workflow run and names the permission a 403 lacks', async () => {
+    const f = fakeFetch({
+      'POST /repos/acme/shop/actions/runs/7/rerun-failed-jobs': () =>
+        new Response(null, { status: 201 }),
+      'POST /repos/acme/shop/actions/runs/8/rerun-failed-jobs': () =>
+        new Response('{"message":"Resource not accessible by integration"}', {
+          status: 403,
+        }),
+    });
+    const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
+    expect(await b.rerunFailed(7)).toBe(7);
+    expect(f.calls.at(-1)).toMatchObject({
+      method: 'POST',
+      path: '/repos/acme/shop/actions/runs/7/rerun-failed-jobs',
+    });
+    await expect(b.rerunFailed(8)).rejects.toThrow(
+      /Actions: Read and write.*Resource not accessible/,
+    );
+  });
+
   it('asks for no workflow runs when the commit has no check runs', async () => {
     const f = fakeFetch({
       'GET /repos/acme/shop/commits/abc/check-runs': () => ({ check_runs: [] }),

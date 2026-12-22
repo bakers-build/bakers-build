@@ -31,7 +31,7 @@ The command may start its environment first and has 25 seconds; a slower cold st
 
 | Where | Who | Gets |
 |---|---|---|
-| The [tool](/addons/build/tools) `link(key, args?)` | Agents in a run of the ticket | One URL, the entry point for people (comments, outtakes, questions and testing instructions), built from the ticket's URL, the key and the set args in declared order without running the command; a call that names its ticket by identifier only reads the URL from the server. Without a ticket URL it says that no entry point exists. Its description lists the keys, args and enum labels. |
+| The [tool](/addons/build/tools) `link(key, args?)` | Agents in a run of the ticket | One URL, the entry point for people (comments, outtakes, questions and testing instructions), built from the ticket's URL, the key and the set args in declared order without running the command; a call that names its ticket by identifier only reads the URL from the server. Without a ticket URL it says that no entry point exists. With `save: true` the runner also stores the entry point under the ticket's *Test links*, titled `Log in as <account label>` for a test account, else the key (`Preview`); a repeat stores nothing new and a failed write only logs a warning. Agents store entry points only this way: the runner refuses an entry link in their own ticket link writes. Its description lists the keys, args and enum labels. |
 | *Links* under the ticket's *More → Addons* | Anyone who may update the ticket | One form per key, enum labels as choices. The answer links to the URL and is visible only to the sender, the runner's owner and site administrators. |
 | `<ticket url>/link/<key>?<arg>=<value>…` | Anyone who may update the ticket | A page that says the link is being generated and then goes to a fresh URL by itself, on every open. |
 
@@ -43,7 +43,8 @@ Opening it sends one request to the runner and shows *Link is being generated* w
 
 | Page | Meaning | What to do |
 |---|---|---|
-| *(redirect)* | The link is ready | Nothing; a gated preview takes you through its gate to the clean URL, and only an ungated frp tunnel's credentials travel in the redirect. |
+| *(redirect)* | The link is ready | Nothing; a gated preview takes you through its gate to the clean URL. |
+| *The preview asks for a password* | The link is ready behind an ungated tunnel's basic auth. | Copy the user and password, press *Open*, enter them when the browser asks. |
 | *The runner is offline* | No runner, or not online. No request was sent. | Start the runner, then open the link again. |
 | *This link is not set up* | The runner offers no link with this key. No request was sent. | Add the key to `hooks.links` and restart the runner. |
 | *This link cannot be opened* | The account or an argument is not allowed, or the runner no longer serves the workspace. No request was sent. | Use an entry point the `link` tool returns, or ask the runner's owner. |

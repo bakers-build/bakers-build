@@ -17,6 +17,25 @@ concurrency:
   # A push run carries the image gate before deployment; a later push must not cancel it.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # Whether the test jobs run; the rules are in the script.
+  changes:
+    runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tests: ${{ steps.changes.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The merge commit and both its parents.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/github-changes.sh >> "$GITHUB_OUTPUT"
   branch_policy:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
     # A push follows a PR that already ran this on the same tree; only the after-merge jobs run.
@@ -32,7 +51,8 @@ jobs:
         run: bash scripts/ci/github-branch-policy.sh
   phpcs:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: &tests github.event_name != 'push' && needs.changes.outputs.tests != 'false'
     timeout-minutes: 45
     env:
       CI_PROJECT_DIR: ${{ github.workspace }}
@@ -66,7 +86,8 @@ jobs:
     container: php:8.4
   phpmd:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: *tests
     timeout-minutes: 45
     env:
       CI_PROJECT_DIR: ${{ github.workspace }}
@@ -100,7 +121,8 @@ jobs:
     container: php:8.4
   phpstan:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: *tests
     timeout-minutes: 45
     env:
       CI_PROJECT_DIR: ${{ github.workspace }}
@@ -154,10 +176,21 @@ jobs:
           node docs/scripts/check-pages.mjs
           node --test docs/scripts/manual.test.mjs docs/scripts/marketplace.test.mjs docs/scripts/third-party.test.mjs docs/scripts/config-fields.test.mjs docs/scripts/addon-options.test.mjs
           bash tests/contract/docs-preview.sh
+          # Contracts that read docs/: a docs-only PR skips the conductor job that runs them otherwise.
+          apt-get update && apt-get install -y --no-install-recommends jq
+          corepack enable pnpm
+          bash tests/contract/commit-convention.sh
+          bash tests/contract/merge-request-options.sh
+          bash tests/contract/old-name-gate.sh
+          bash tests/contract/test-project-guard.sh
+          bash tests/contract/test-users.sh
+          node tests/contract/runner-wording.mjs
+          python3 tests/contract/skill-references.py
     container: node:22
   config_sync:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: *tests
     timeout-minutes: 45
     env:
       CI_PROJECT_DIR: ${{ github.workspace }}
@@ -193,7 +226,8 @@ jobs:
   # A known advisory in a locked dependency fails the checks; abandoned packages are only reported.
   composer_audit:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: *tests
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -208,7 +242,8 @@ jobs:
     container: php:8.4
   compose_render:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: *tests
     timeout-minutes: 45
     env:
       CI_PROJECT_DIR: ${{ github.workspace }}
@@ -228,7 +263,8 @@ jobs:
           bash tests/contract/ddev-provision.sh
   conductor:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: *tests
     timeout-minutes: 45
     env:
       CI_PROJECT_DIR: ${{ github.workspace }}
@@ -265,7 +301,8 @@ jobs:
     container: node:22
   runtime_bwrap:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: *tests
     timeout-minutes: 15
     env:
       BAKERS_TEST_BWRAP_REQUIRED: "1"
@@ -311,7 +348,8 @@ jobs:
           retention-days: 7
   tui:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: *tests
     timeout-minutes: 45
     env:
       CI_PROJECT_DIR: ${{ github.workspace }}
@@ -347,7 +385,8 @@ jobs:
     runs-on: ${{ fromJSON(vars.RUNNER_AFTER_MERGE || '"warp-ubuntu-latest-x64-4x"') }}
     # After the merge (push), on dispatch and before main; not on PRs into next. Shared with
     # image_gate and release_rehearsal and `required`'s AFTER_MERGE_REQUIRED.
-    if: &after_merge github.event_name != 'pull_request' || github.base_ref == 'main'
+    needs: changes
+    if: &after_merge (github.event_name != 'pull_request' || github.base_ref == 'main') && needs.changes.outputs.tests != 'false'
     timeout-minutes: 45
     env:
       CI_PROJECT_DIR: ${{ github.workspace }}
@@ -407,7 +446,8 @@ jobs:
           retention-days: 7
   web_ui:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: *tests
     timeout-minutes: 45
     env:
       NODE_OPTIONS: --max-old-space-size=4096
@@ -449,7 +489,8 @@ jobs:
     container: node:22
   bb_skill_version_gate:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: *tests
     steps:
       - uses: actions/checkout@v4
         with:
@@ -477,6 +518,7 @@ jobs:
     # Its own, larger runner: PHPUnit and the browser suite run with the parallelism set in the gate script.
     runs-on: ${{ fromJSON(vars.RUNNER_IMAGE_GATE || '"warp-ubuntu-latest-x64-16x"') }}
     # The push run's tested images are what release.yml deploys.
+    needs: changes
     if: *after_merge
     timeout-minutes: 180
     env:
@@ -519,6 +561,7 @@ jobs:
           retention-days: 7
   release_rehearsal:
     runs-on: ${{ fromJSON(vars.RUNNER_AFTER_MERGE || '"warp-ubuntu-latest-x64-4x"') }}
+    needs: changes
     if: *after_merge
     container: node:22
     timeout-minutes: 60
@@ -549,7 +592,8 @@ jobs:
   # Release site with content, then this branch's deploy: config imports must not break existing sites.
   update_from_release:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
-    if: *checks
+    needs: changes
+    if: *tests
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -570,6 +614,7 @@ jobs:
     container: node:22
     if: always()
     needs: &gates
+      - changes
       - branch_policy
       - phpcs
       - phpmd
@@ -592,10 +637,11 @@ jobs:
       - env:
           RESULTS: ${{ toJSON(needs) }}
           # Same expressions as the jobs' `if`: a skipped job passes only where it does not run.
-          CHECKS_REQUIRED: ${{ github.event_name != 'push' }}
-          AFTER_MERGE_REQUIRED: ${{ github.event_name != 'pull_request' || github.base_ref == 'main' }}
+          ALWAYS_REQUIRED: ${{ github.event_name != 'push' }}
+          CHECKS_REQUIRED: ${{ github.event_name != 'push' && needs.changes.outputs.tests != 'false' }}
+          AFTER_MERGE_REQUIRED: ${{ (github.event_name != 'pull_request' || github.base_ref == 'main') && needs.changes.outputs.tests != 'false' }}
         run: |-
-          node -e 'const jobs = JSON.parse(process.env.RESULTS); const afterMerge = ["image_gate", "tui_musl", "release_rehearsal"]; const required = (name) => process.env[afterMerge.includes(name) ? "AFTER_MERGE_REQUIRED" : "CHECKS_REQUIRED"] === "true"; const ok = ([name, job]) => job.result === "success" || (job.result === "skipped" && !required(name)); if (!Object.entries(jobs).every(ok)) process.exit(1)'
+          node -e 'const jobs = JSON.parse(process.env.RESULTS); const afterMerge = ["image_gate", "tui_musl", "release_rehearsal"]; const always = ["branch_policy", "mr_title", "docs_pages"]; const required = (name) => name === "changes" || process.env[afterMerge.includes(name) ? "AFTER_MERGE_REQUIRED" : always.includes(name) ? "ALWAYS_REQUIRED" : "CHECKS_REQUIRED"] === "true"; const ok = ([name, job]) => job.result === "success" || (job.result === "skipped" && !required(name)); if (!Object.entries(jobs).every(ok)) process.exit(1)'
   report_failure:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
     container: node:22

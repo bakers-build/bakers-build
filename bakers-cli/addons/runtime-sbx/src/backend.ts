@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { totalmem } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import type {
   AgentRuntimeInfo,
@@ -18,6 +19,7 @@ import {
   type ConductorLogger,
   DispatchBlocked,
   loadRunClone,
+  matchesHost,
   saveRunClone,
   shellQuote,
 } from '@bakers-build/core';
@@ -27,7 +29,27 @@ import {
   DDEV_WEB_BIND_SCRIPT,
   ddevProxyArgs,
 } from './ddev-proxy.js';
+import { kitIds, sameKits } from './kits.js';
 import { placeholderOf, syncSecrets } from './secrets.js';
+import {
+  defaultMaxSandboxes,
+  ensureSlot,
+  holdSlot,
+  releaseSlot,
+} from './slots.js';
+import {
+  archiveOf,
+  dropWarm,
+  type ProvisionUp,
+  profileCommand,
+  readWarm,
+  templateOf,
+  type WarmOptions,
+  warmDir,
+  warmName,
+  warmState,
+  warmUp,
+} from './warm.js';
 
 export interface SbxOptions {
   /** Hosts each sandbox may reach beyond the sbx policy preset. */
@@ -40,7 +62,7 @@ export interface SbxOptions {
   trimPageCache?: boolean;
   /** `sbx create -t`: the template image; it brings what the project needs inside. */
   image?: string;
-  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference). */
+  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference; index.ts resolves bundled names). */
   kits?: string[];
   /** `sbx create --kit-arg name=value`, one per entry. */
   kitArgs?: Record<string, string>;
@@ -50,6 +72,45 @@ export interface SbxOptions {
   prompt?: string;
   /** Per sandbox variable name: the real value and the hosts the sbx proxy puts it in headers for. */
   secrets?: Record<string, { value: string; hosts: string[] }>;
+  /** Runtime slot key: `allow` joins allowHosts; a denied host outside `ignore` fails the run. */
+  network?: { allow?: string[]; ignore?: string[] };
+  /** Start new ticket sandboxes from a warm per-project template; absent: cold. */
+  warm?: WarmOptions;
+  /** Sandboxes running at once on this host, warm-ups included; default: what fits beside 8 GiB for the host. */
+  maxSandboxes?: number;
+}
+
+/**
+ * Blocked hosts and their request counts in `sbx policy log --json`.
+ * unverified (sbx documents no fields): a `blocked` list, or entries whose
+ * decision/action/status says blocked or denied; host from host/domain/hostname,
+ * port dropped; count from count/requests, else 1.
+ */
+export function blockedCounts(json: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  const verdict = /block|den/i;
+  const visit = (node: unknown, blocked: boolean): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, blocked);
+      return;
+    }
+    if (!node || typeof node !== 'object') return;
+    const entry = node as Record<string, unknown>;
+    const said = String(entry.decision ?? entry.action ?? entry.status ?? '');
+    const host = entry.host ?? entry.domain ?? entry.hostname;
+    if (typeof host === 'string') {
+      if (said ? verdict.test(said) : blocked) {
+        const key = host.toLowerCase().replace(/:\d+$/, '');
+        const n = Number(entry.count ?? entry.requests ?? 1) || 1;
+        counts.set(key, (counts.get(key) ?? 0) + n);
+      }
+      return;
+    }
+    for (const [key, value] of Object.entries(entry))
+      visit(value, blocked || verdict.test(key));
+  };
+  visit(JSON.parse(json || 'null'), false);
+  return counts;
 }
 
 export interface SbxDeps {
@@ -64,6 +125,14 @@ export interface SbxDeps {
   cachePath: string;
   /** The host CLI build the launch command runs from; mounted read-only. */
   cliRoot: string;
+  /** The conductor's project name; names the warm template. */
+  project?: string;
+  /** The project's `hooks.provision_up`; the warm-up runs one profile of it. */
+  provisionUp?: ProvisionUp | undefined;
+  /** The profile the project names for it; needed unless `provisionUp` is one command. */
+  warmProfile?: string | undefined;
+  /** The project's Git work tree on the host; the warm-up clones it. */
+  projectRoot?: string | undefined;
 }
 
 /** What the host keeps per ticket, outside the directory its sandbox mounts. */
@@ -73,8 +142,6 @@ interface TicketState {
   mounts: string[];
   /** The sbx workload (the agent's harness id) it was created with; absent in records made before workloads varied. */
   workload?: string;
-  /** What the creating agent's launch needs inside (`launchRequires`), for preflight. */
-  launchRequires?: string[];
   /** The `kits` it was created with; absent for sandboxes made before kits were recorded. */
   kits?: string[];
 }
@@ -88,6 +155,10 @@ const DEFAULT_MEMORY = '8g';
 const DEFAULT_CPUS = 4;
 /** The host cannot reclaim a guest's page cache; dropping it returns the pages (as root, via the guest's sudo). */
 const TRIM_SCRIPT = "sudo -n sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'";
+/** Loads the warm template's image archive ($1) into the sandbox's Docker. */
+const LOAD_SCRIPT = 'docker load -q -i "$1" >/dev/null';
+/** A failed warm-up is not retried sooner. */
+const WARM_RETRY_MS = 3_600_000;
 const trimFailed = (name: string) =>
   `runtime-sbx: page cache trim failed in ${name}`;
 /** How long a ticket whose sandbox could not be set up is held before it is claimed again. */
@@ -124,20 +195,47 @@ const HOST_ONLY = (key: string) =>
 /** A launch that runs `node` as a command word needs it inside the sandbox. */
 export const NEEDS_NODE = /(^|\s)node\s/;
 /** `sbx exec` arguments that fail when the sandbox has no `node`. */
-export const nodeProbe = (name: string) => [
+const nodeProbe = (name: string) => [
   'exec',
   name,
   'sh',
   '-c',
   'command -v node',
 ];
-export const noNodeCause = (name: string) =>
+const noNodeCause = (name: string) =>
   `sandbox ${name} has no node, which the agent launch needs; add a Node kit to kits and remove it with \`sbx rm ${name}\``;
 
 const shortHash = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 8);
 const within = (path: string, root: string) =>
   path === root || path.startsWith(root + sep);
+
+const listedIn = (stdout: string) =>
+  (JSON.parse(stdout || '[]') ?? []) as Array<{ name: string; status: string }>;
+
+/** The sandboxes `sbx ls --json` (`stdout`) reports as running; `sbx exec` and `sbx ports --publish` would start any other. */
+export const runningIn = (stdout: string): string[] =>
+  listedIn(stdout)
+    .filter((s) => s.status !== 'stopped')
+    .map((s) => s.name);
+
+/**
+ * Whether `name` runs. If so, no claim stops it before the next sbx command, which would start it
+ * again outside `maxSandboxes`; with a runner's `pid`, until its release.
+ */
+export const holdRunning = (
+  deps: Pick<SbxDeps, 'exec' | 'cachePath'>,
+  name: string,
+  pid?: number,
+) =>
+  holdSlot(deps.cachePath, name, {
+    runs: async () =>
+      runningIn((await deps.exec('sbx', ['ls', '--json'])).stdout).includes(
+        name,
+      ),
+    pid,
+    now: Date.now,
+  });
 
 /** One sbx daemon can serve several conductors: names carry this conductor's scope. */
 export const sandboxPrefix = (cachePath: string) =>
@@ -203,9 +301,181 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
   const secretHosts = [
     ...new Set(Object.values(options.secrets ?? {}).flatMap((s) => s.hosts)),
   ];
+  const networkAllow = options.network?.allow ?? [];
+  /** Per run: the sandbox's cumulative blocked counts at its start. */
+  const baselines = new Map<
+    string,
+    { name: string; counts: Map<string, number> }
+  >();
+  const policyLog = async (name: string) =>
+    blockedCounts(
+      (await sbx(['policy', 'log', name, '--type', 'network', '--json']))
+        .stdout,
+    );
   const allow = async (name: string, hosts: string[]) => {
     for (const host of hosts)
       await sbx(['policy', 'allow', 'network', '--sandbox', name, host]);
+  };
+  /** What a new sandbox may reach: a ticket's, and the warm-up's alike. */
+  const createHosts = [
+    ...new Set([
+      ...(options.allowHosts ?? []),
+      ...networkAllow,
+      ...secretHosts,
+    ]),
+  ];
+  /** `sbx create` flags; from a warm template its image replaces `image`. */
+  const createFlags = (template?: string | false) => [
+    '-m',
+    options.memory ?? DEFAULT_MEMORY,
+    '--cpus',
+    String(options.cpus ?? DEFAULT_CPUS),
+    ...(template
+      ? ['--pull', 'never', '-t', template]
+      : options.image
+        ? ['-t', options.image]
+        : []),
+    ...(options.kits ?? []).flatMap((kit) => ['--kit', kit]),
+    ...Object.entries(options.kitArgs ?? {}).flatMap(([n, v]) => [
+      '--kit-arg',
+      `${n}=${v}`,
+    ]),
+  ];
+  /** Recorded per sandbox and hashed into the warm template's name: a changed local kit is noticed. */
+  const kits = kitIds(options.kits ?? []);
+  const limit =
+    options.maxSandboxes ??
+    defaultMaxSandboxes(totalmem(), options.memory ?? DEFAULT_MEMORY);
+  /**
+   * Every running bakers sandbox of the host, other runners' included; true while an `sbx exec` works in it,
+   * also one still booting for that command, which sbx ls may call stopped.
+   */
+  const running = async () => {
+    const { stdout } = await sbx(['ls', '--json']);
+    const execs = (await deps.exec('ps', ['-Awwo', 'args='])).stdout
+      .split('\n')
+      .map((line) => line.trim().split(/\s+/))
+      .filter(
+        ([file, verb]) => basename(file ?? '') === 'sbx' && verb === 'exec',
+      );
+    const up = runningIn(stdout);
+    return new Map(
+      listedIn(stdout)
+        .filter(({ name }) => name.startsWith('bb-'))
+        .map(({ name }): [string, boolean] => [
+          name,
+          execs.some((args) => args.includes(name)),
+        ])
+        .filter(([name, busy]) => busy || up.includes(name)),
+    );
+  };
+  /** Claims a host-wide slot for `name`, busy with this runner for a run; false when every slot is busy. */
+  const claim = async (name: string, pid?: number) => {
+    const result = await ensureSlot(deps.cachePath, name, limit, {
+      running,
+      stop: async (other) => {
+        await sbx(['stop', other]);
+      },
+      pid,
+      now: Date.now,
+    });
+    if (typeof result === 'object')
+      deps.logger.info(
+        { sandbox: name, stopped: result.evicted },
+        `runtime-sbx: stopped the idle ${result.evicted.join(', ')} to stay within maxSandboxes (${limit})`,
+      );
+    return result !== 'full';
+  };
+  const noRoom = `runtime-sbx: ${limit} of ${limit} sandboxes run on this host (maxSandboxes)`;
+  const release = (name: string, drop = false) =>
+    releaseSlot(deps.cachePath, name, drop).catch((err: unknown) =>
+      deps.logger.warn(
+        { sandbox: name, err: String(err) },
+        `runtime-sbx: could not release the slot of ${name}`,
+      ),
+    );
+  const warmCommand = options.warm
+    ? profileCommand(deps.provisionUp, deps.warmProfile)
+    : undefined;
+  /** The project's template name, when `warm` is configured and usable. */
+  const warm =
+    warmCommand && deps.project && deps.projectRoot
+      ? warmName(
+          deps.project,
+          options.image,
+          kits,
+          deps.projectRoot,
+          deps.warmProfile,
+        )
+      : undefined;
+  // `warm` is on for every project of the machine: one that names no profile just starts cold.
+  if (options.warm && !warm && (warmCommand || deps.warmProfile))
+    deps.logger.warn(
+      { profile: deps.warmProfile },
+      !warmCommand
+        ? `runtime-sbx: the project's warm profile ${deps.warmProfile} is no provision_up profile; ticket sandboxes start cold`
+        : 'runtime-sbx: warm needs the project name and its Git work tree; ticket sandboxes start cold',
+    );
+  let warming: Promise<void> | undefined;
+  let warmFailedAt = Number.NEGATIVE_INFINITY;
+  /** After a failed warm create, tickets start cold for an hour instead of failing and rebuilding each time. */
+  let warmCreateFailedAt = Number.NEGATIVE_INFINITY;
+  /** At most one warm-up per runtime (and per host, by its lock); never awaited by a run. */
+  const startWarmUp = (name: string) => {
+    if (warming || Date.now() - warmFailedAt < WARM_RETRY_MS) return;
+    const sandbox = `${prefix}warm-${name}`;
+    // No room on the host: skipped like a locked warm-up, tried again with the next cold create.
+    warming = warmUp({
+      exec: deps.exec,
+      logger: deps.logger,
+      cachePath: deps.cachePath,
+      name,
+      sandbox,
+      projectRoot: deps.projectRoot as string,
+      command: warmCommand as string,
+      createFlags: createFlags(),
+      allowHosts: createHosts,
+      secretNames,
+      claim: () => claim(sandbox, process.pid),
+      release: () => release(sandbox, true),
+    })
+      .then((result) => {
+        if (result === 'failed') warmFailedAt = Date.now();
+      })
+      .catch((err: unknown) => {
+        warmFailedAt = Date.now();
+        deps.logger.warn({ err: String(err) }, 'runtime-sbx: warm-up failed');
+      })
+      .finally(() => {
+        warming = undefined;
+      });
+  };
+  /** The template a new `workload` sandbox starts from, and whether it needs a rebuild. */
+  const warmFor = async (workload: string) => {
+    // shortcut: claude only, the workload the template is saved from; widen once a codex sandbox is shown to start from it.
+    if (
+      !warm ||
+      workload !== 'claude' ||
+      Date.now() - warmCreateFailedAt < WARM_RETRY_MS
+    )
+      return undefined;
+    const template = templateOf(warm);
+    // sbx 0.51 lists `docker.io/<template>` with the tag in its own column.
+    const listed = await sbx(['template', 'ls']).then(
+      ({ stdout }) =>
+        stdout
+          .split(/\s+/)
+          .some((t) => t.replace(/^docker\.io\//, '') === template),
+      () => false,
+    );
+    return {
+      name: warm,
+      state: warmState(
+        readWarm(deps.cachePath, warm),
+        listed,
+        options.warm?.maxAgeDays,
+      ),
+    };
   };
   // Config and env-file changes restart the runner, so one sync per runtime keeps sbx in line.
   let synced: Promise<void> | undefined = syncSecrets(options.secrets, deps);
@@ -259,7 +529,7 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         .filter((path) => !within(resolve(path), resolve(ws)))
         .map((path) => `${path}:ro`),
     ];
-    // unverified (sbx 0.51): `sbx ls` prints one sandbox name per row.
+    // sbx 0.51 prints a sandbox's name first in its row (checked on the host).
     const listed = (await sbx(['ls'])).stdout.split(/\s+/).includes(name);
     const known = readState(name);
     if (known && listed) {
@@ -280,13 +550,12 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         throw new Error(
           `runtime-sbx: sandbox ${name} lacks ${missing.join(', ')}; remove it with \`sbx rm ${name}\` to recreate it`,
         );
-      const kits = JSON.stringify(options.kits ?? []);
-      if (JSON.stringify(known.kits ?? []) !== kits)
+      if (!sameKits(known.kits ?? [], kits))
         throw new Error(
-          `runtime-sbx: sandbox ${name} was created with kits ${JSON.stringify(known.kits ?? [])}, configured ${kits}; remove it with \`sbx rm ${name}\` to recreate it`,
+          `runtime-sbx: sandbox ${name} was created with kits ${JSON.stringify(known.kits ?? [])}, configured ${JSON.stringify(kits)}; remove it with \`sbx rm ${name}\` to recreate it`,
         );
       // Secrets may be configured after the sandbox was made.
-      await allow(name, secretHosts);
+      await allow(name, [...new Set([...networkAllow, ...secretHosts])]);
       return known;
     }
     // A half-made sandbox (a failed policy step) starts over.
@@ -295,35 +564,74 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
     mkdirSync(join(ticketDir(name), 'runs'), { recursive: true, mode: 0o700 });
     deps.logger.info({ sandbox: name }, 'creating the ticket sandbox');
     // sbx 0.51: extra workspaces mount at their host path, `:ro` read-only.
-    await sbx([
-      'create',
-      '--static-mcp',
-      'none',
-      '--name',
-      name,
-      '-m',
-      options.memory ?? DEFAULT_MEMORY,
-      '--cpus',
-      String(options.cpus ?? DEFAULT_CPUS),
-      ...(options.image ? ['-t', options.image] : []),
-      ...(options.kits ?? []).flatMap((kit) => ['--kit', kit]),
-      ...Object.entries(options.kitArgs ?? {}).flatMap(([n, v]) => [
-        '--kit-arg',
-        `${n}=${v}`,
-      ]),
-      workload,
-      ...mounts,
-    ]);
-    await allow(name, [
-      ...new Set([...(options.allowHosts ?? []), ...secretHosts]),
-    ]);
+    const create = (template?: string) =>
+      sbx([
+        'create',
+        '--static-mcp',
+        'none',
+        '--name',
+        name,
+        ...createFlags(template && templateOf(template)),
+        workload,
+        ...mounts,
+        // Not recorded in `mounts`: a sandbox made cold must keep passing the mount check.
+        ...(template ? [`${warmDir(deps.cachePath, template)}:ro`] : []),
+      ]);
+    const fromWarm = await warmFor(workload);
+    let warmed = false;
+    if (fromWarm && fromWarm.state !== 'absent') {
+      const started = Date.now();
+      try {
+        await create(fromWarm.name);
+        warmed = true;
+        deps.logger.info(
+          {
+            sandbox: name,
+            template: templateOf(fromWarm.name),
+            seconds: Math.round((Date.now() - started) / 1000),
+          },
+          'runtime-sbx: ticket sandbox created from the warm template',
+        );
+      } catch (err) {
+        // A broken template never fails the run: drop it, start cold, rebuild it.
+        await sbx(['rm', '-f', name]).catch(() => {});
+        dropWarm(deps.cachePath, fromWarm.name);
+        warmCreateFailedAt = Date.now();
+        deps.logger.warn(
+          { sandbox: name, err: String(err) },
+          `runtime-sbx: warm create of ${name} from ${templateOf(fromWarm.name)} failed; creating it cold`,
+        );
+      }
+    }
+    if (!warmed) await create();
+    if (fromWarm && (fromWarm.state !== 'fresh' || !warmed))
+      startWarmUp(fromWarm.name);
+    await allow(name, createHosts);
+    if (warmed && fromWarm) {
+      const archive = archiveOf(deps.cachePath, fromWarm.name);
+      if (existsSync(archive))
+        await sbx(['exec', name, 'sh', '-c', LOAD_SCRIPT, 'sh', archive]).catch(
+          (err: unknown) =>
+            deps.logger.warn(
+              { sandbox: name, err: String(err) },
+              `runtime-sbx: could not load the warm image archive into ${name}; its provision_up pulls the images`,
+            ),
+        );
+      if (options.trimPageCache !== false)
+        await sbx(['exec', name, 'sh', '-c', TRIM_SCRIPT]).catch(
+          (err: unknown) =>
+            deps.logger.warn(
+              { sandbox: name, err: String(err) },
+              trimFailed(name),
+            ),
+        );
+    }
     const state = {
       name,
       worktreePath: ws,
       mounts,
       workload,
-      launchRequires: [...(launch.launchRequires ?? [])],
-      kits: options.kits ?? [],
+      kits,
     };
     writeFileSync(stateFile(name), JSON.stringify(state), { mode: 0o600 });
     return state;
@@ -386,169 +694,203 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
         synced = undefined; // the claim after the hold syncs again
         throw held(err);
       }
-      // Every run: the sandbox may have been removed since the last one.
-      const state = await ensureSandbox(name, launch, workload).catch((err) => {
+      const room = await claim(name, process.pid).catch((err) => {
         throw held(err);
       });
-      const created = state.workload ?? workload;
-      if (created !== workload) {
-        // sbx picks the workload only at create; removing the sandbox would lose its state.
-        // Re-check on retry: the operator may have run `sbx rm` meanwhile.
-        const until = Date.now() + HOLD_MS;
-        throw new DispatchBlocked(
-          `runtime-sbx: sandbox ${name} runs the ${created} workload, this run needs ${workload}; remove it with \`sbx rm ${name}\` to recreate it`,
-          () => Date.now() >= until,
+      if (!room) throw held(`${noRoom}; held`);
+      try {
+        // Every run: the sandbox may have been removed since the last one.
+        const state = await ensureSandbox(name, launch, workload).catch(
+          (err) => {
+            throw held(err);
+          },
         );
-      }
-      // The image and kits bring the tools; an agent declares what its launch runs besides itself.
-      // The declaration gates the regex, which also matches a prompt that names node.
-      if (
-        launch.launchRequires?.includes('node') &&
-        NEEDS_NODE.test(launch.command) &&
-        !withNode.has(name)
-      ) {
-        const found = await sbx(nodeProbe(name)).then(
-          () => true,
-          () => false,
+        // A baseline that cannot be read leaves the run unwatched, never failed.
+        await policyLog(name).then(
+          (counts) => baselines.set(launch.run.uuid, { name, counts }),
+          (err: unknown) =>
+            deps.logger.warn(
+              { sandbox: name, err: String(err) },
+              'runtime-sbx: sbx policy log unreadable; blocked hosts of this run are not reported',
+            ),
         );
-        if (!found) {
+        const created = state.workload ?? workload;
+        if (created !== workload) {
+          // sbx picks the workload only at create; removing the sandbox would lose its state.
+          // Re-check on retry: the operator may have run `sbx rm` meanwhile.
           const until = Date.now() + HOLD_MS;
           throw new DispatchBlocked(
-            `runtime-sbx: ${noNodeCause(name)}`,
+            `runtime-sbx: sandbox ${name} runs the ${created} workload, this run needs ${workload}; remove it with \`sbx rm ${name}\` to recreate it`,
             () => Date.now() >= until,
           );
         }
-        withNode.add(name);
-      }
-      await syncBranch(name, launch.workspacePath);
-      // `ports up` reaches DDEV through `sbx ports`; a sandbox without DDEV only gets an unused setting.
-      await sbx(['exec', name, 'sh', '-c', DDEV_ROUTER_BIND_SCRIPT]).catch(
-        (err: unknown) =>
-          deps.logger.warn(
-            { sandbox: name, err: String(err) },
-            `runtime-sbx: could not bind the DDEV router to all interfaces in sandbox ${name}; its tunnel links will not answer`,
-          ),
-      );
-      // A direct tunnel origin to DDEV web :80 keeps the public Host; without it links go through the router.
-      await sbx([
-        'exec',
-        name,
-        'sh',
-        '-c',
-        DDEV_WEB_BIND_SCRIPT,
-        'sh',
-        launch.workspacePath,
-      ]).catch((err: unknown) =>
-        deps.logger.warn(
-          { sandbox: name, err: String(err) },
-          `runtime-sbx: could not bind the DDEV web container to all interfaces in sandbox ${name}; its tunnel links keep the DDEV host`,
-        ),
-      );
-      // Only with secrets: forcing the proxy on DDEV could break hosts that work by direct egress.
-      if (secretNames.length)
+        // The image and kits bring the tools; an agent declares what its launch runs besides itself.
+        // The declaration gates the regex, which also matches a prompt that names node.
+        if (
+          launch.launchRequires?.includes('node') &&
+          NEEDS_NODE.test(launch.command) &&
+          !withNode.has(name)
+        ) {
+          const found = await sbx(nodeProbe(name)).then(
+            () => true,
+            () => false,
+          );
+          if (!found) {
+            const until = Date.now() + HOLD_MS;
+            throw new DispatchBlocked(
+              `runtime-sbx: ${noNodeCause(name)}`,
+              () => Date.now() >= until,
+            );
+          }
+          withNode.add(name);
+        }
+        await syncBranch(name, launch.workspacePath);
+        // `ports up` reaches DDEV through `sbx ports`; a sandbox without DDEV only gets an unused setting.
+        await sbx(['exec', name, 'sh', '-c', DDEV_ROUTER_BIND_SCRIPT]).catch(
+          (err: unknown) =>
+            deps.logger.warn(
+              { sandbox: name, err: String(err) },
+              `runtime-sbx: could not bind the DDEV router to all interfaces in sandbox ${name}; its tunnel links will not answer`,
+            ),
+        );
+        // A direct tunnel origin to DDEV web :80 keeps the public Host; without it links go through the router.
         await sbx([
           'exec',
           name,
           'sh',
           '-c',
-          DDEV_PROXY_SCRIPT,
+          DDEV_WEB_BIND_SCRIPT,
           'sh',
-          ...ddevProxyArgs(secretNames),
-        ]).catch((err) => {
-          throw held(err, `the DDEV proxy setup in sandbox ${name} failed`);
-        });
-      const token = launch.env.BAKERS_CONDUCTOR_TOKEN;
-      if (tools && token) {
-        const server = serverOf(launch.run.uuid);
-        // Header secrets are global per host: one gateway server per run, removed at cleanup.
-        await sbx(['secret', 'set', `mcp:${server}:token`], token);
-        await sbx([
-          'mcp',
-          'add',
-          server,
-          '--url',
-          tools.href,
-          '--skip-ssrf-check',
-          '--skip-auth',
-          '--header',
-          'Authorization: Bearer ${token}',
-        ]);
-        await sbx(['mcp', 'load', server, '--sandbox', name]);
-        writeFileSync(loadedFile(server), name, { mode: 0o600 });
-      }
-      const env: Record<string, string> = {};
-      for (const [k, value] of Object.entries(launch.env))
-        if (!HOST_ONLY(k)) env[k] = value;
-      Object.assign(env, credentials);
-      // The gateway sets the real header; the agent's config still expands the name.
-      if (token) env.BAKERS_CONDUCTOR_TOKEN = 'sbx-gateway';
-      // A key the proxy carries goes in as the sandbox's service secret; the agent gets the dummy.
-      const services = launch.proxyServices ?? {};
-      const used = new Set<string>();
-      for (const [k, service] of Object.entries(services)) {
-        const value = credentials[k] ?? env[k];
-        if (!value || value === DUMMY_KEY) continue;
-        await sbx(
-          ['secret', 'set', '--force', '--sandbox', name, service],
-          value,
-        ).catch((err) => {
-          throw held(
-            err,
-            `sbx secret set ${service} for sandbox ${name} failed`,
-          );
-        });
-        env[k] = DUMMY_KEY;
-        used.add(service);
-      }
-      // With a key behind the proxy the model API's other credentials are not needed and stay out.
-      if (used.size)
-        for (const k of Object.keys(launch.modelApi?.auth ?? {}))
-          if (env[k] !== DUMMY_KEY) delete env[k];
-      // A stale service secret would make the proxy replace this run's own credential header.
-      for (const service of new Set(Object.values(services)))
-        if (!used.has(service))
+          launch.workspacePath,
+        ]).catch((err: unknown) =>
+          deps.logger.warn(
+            { sandbox: name, err: String(err) },
+            `runtime-sbx: could not bind the DDEV web container to all interfaces in sandbox ${name}; its tunnel links keep the DDEV host`,
+          ),
+        );
+        // Only with secrets: forcing the proxy on DDEV could break hosts that work by direct egress.
+        if (secretNames.length)
           await sbx([
-            'secret',
-            'rm',
-            '--force',
-            '--sandbox',
+            'exec',
             name,
-            service,
-          ]).catch((err: unknown) =>
-            deps.logger.warn(
-              { sandbox: name, err: String(err) },
-              `runtime-sbx: could not remove the ${service} secret of sandbox ${name}; a stale key there makes the proxy replace this run's credential`,
-            ),
-          );
-      // Last: a real value handed out from an env file never reaches the sandbox.
-      for (const k of secretNames) env[k] = placeholderOf(k);
-      // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
-      const command = [
-        'sbx',
-        'exec',
-        '-it',
-        '-w',
-        launch.workspacePath,
-        '-e',
-        `HOME=${home}`,
-        ...Object.keys(env).flatMap((k) => ['-e', k]),
-        name,
-        'sh',
-        '-c',
-        launch.command,
-      ];
-      return {
-        command: command
-          .map((part) =>
-            /^[A-Za-z0-9_-]+$/.test(part) && part !== name
-              ? part
-              : shellQuote(part),
-          )
-          .join(' '),
-        env,
-      };
+            'sh',
+            '-c',
+            DDEV_PROXY_SCRIPT,
+            'sh',
+            ...ddevProxyArgs(secretNames),
+          ]).catch((err) => {
+            throw held(err, `the DDEV proxy setup in sandbox ${name} failed`);
+          });
+        const token = launch.env.BAKERS_CONDUCTOR_TOKEN;
+        if (tools && token) {
+          const server = serverOf(launch.run.uuid);
+          // Header secrets are global per host: one gateway server per run, removed at cleanup.
+          await sbx(['secret', 'set', `mcp:${server}:token`], token);
+          await sbx([
+            'mcp',
+            'add',
+            server,
+            '--url',
+            tools.href,
+            '--skip-ssrf-check',
+            '--skip-auth',
+            '--header',
+            'Authorization: Bearer ${token}',
+          ]);
+          await sbx(['mcp', 'load', server, '--sandbox', name]);
+          writeFileSync(loadedFile(server), name, { mode: 0o600 });
+        }
+        const env: Record<string, string> = {};
+        for (const [k, value] of Object.entries(launch.env))
+          if (!HOST_ONLY(k)) env[k] = value;
+        Object.assign(env, credentials);
+        // The gateway sets the real header; the agent's config still expands the name.
+        if (token) env.BAKERS_CONDUCTOR_TOKEN = 'sbx-gateway';
+        // A key the proxy carries goes in as the sandbox's service secret; the agent gets the dummy.
+        const services = launch.proxyServices ?? {};
+        const used = new Set<string>();
+        for (const [k, service] of Object.entries(services)) {
+          const value = credentials[k] ?? env[k];
+          if (!value || value === DUMMY_KEY) continue;
+          await sbx(
+            ['secret', 'set', '--force', '--sandbox', name, service],
+            value,
+          ).catch((err) => {
+            throw held(
+              err,
+              `sbx secret set ${service} for sandbox ${name} failed`,
+            );
+          });
+          env[k] = DUMMY_KEY;
+          used.add(service);
+        }
+        // With a key behind the proxy the model API's other credentials are not needed and stay out.
+        if (used.size)
+          for (const k of Object.keys(launch.modelApi?.auth ?? {}))
+            if (env[k] !== DUMMY_KEY) delete env[k];
+        // A stale service secret would make the proxy replace this run's own credential header.
+        for (const service of new Set(Object.values(services)))
+          if (!used.has(service))
+            await sbx([
+              'secret',
+              'rm',
+              '--force',
+              '--sandbox',
+              name,
+              service,
+            ]).catch((err: unknown) =>
+              deps.logger.warn(
+                { sandbox: name, err: String(err) },
+                `runtime-sbx: could not remove the ${service} secret of sandbox ${name}; a stale key there makes the proxy replace this run's credential`,
+              ),
+            );
+        // Last: a real value handed out from an env file never reaches the sandbox.
+        for (const k of secretNames) env[k] = placeholderOf(k);
+        // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
+        const command = [
+          'sbx',
+          'exec',
+          '-it',
+          '-w',
+          launch.workspacePath,
+          '-e',
+          `HOME=${home}`,
+          ...Object.keys(env).flatMap((k) => ['-e', k]),
+          name,
+          'sh',
+          '-c',
+          launch.command,
+        ];
+        return {
+          command: command
+            .map((part) =>
+              /^[A-Za-z0-9_-]+$/.test(part) && part !== name
+                ? part
+                : shellQuote(part),
+            )
+            .join(' '),
+          env,
+        };
+      } catch (err) {
+        // The conductor runs no cleanup for a failed wrap: its slot would stay busy.
+        await release(name);
+        throw err;
+      }
+    },
+
+    async blockedHosts(run) {
+      const base = baselines.get(run.uuid);
+      if (!base) return [];
+      const ignore = options.network?.ignore ?? [];
+      return [...(await policyLog(base.name))]
+        .filter(
+          ([host, n]) =>
+            n > (base.counts.get(host) ?? 0) && !matchesHost(host, ignore),
+        )
+        .map(([host]) => host);
     },
     async cleanup(run) {
+      baselines.delete(run.uuid);
       if (!/^[A-Za-z0-9-]+$/.test(run.uuid)) return;
       const server = serverOf(run.uuid);
       // A removed server stays loaded in a running gateway; the next run's tools would collide.
@@ -576,13 +918,19 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       for (const { name } of states()) {
         const runDir = join(ticketDir(name), 'runs', run.uuid);
         if (options.trimPageCache !== false && existsSync(runDir))
-          await sbx(['exec', name, 'sh', '-c', TRIM_SCRIPT]).catch(
-            (err: unknown) =>
+          await holdRunning(deps, name, process.pid)
+            .then(async (runs) => {
+              // A stopped sandbox has no page cache, and the trim would start it.
+              if (runs) await sbx(['exec', name, 'sh', '-c', TRIM_SCRIPT]);
+            })
+            .catch((err: unknown) =>
               deps.logger.warn(
                 { sandbox: name, err: String(err) },
                 trimFailed(name),
               ),
-          );
+            );
+        // It keeps running, so its links stay up until another sandbox needs the room.
+        if (existsSync(runDir)) await release(name);
         rmSync(runDir, { recursive: true, force: true });
       }
     },
@@ -590,15 +938,31 @@ export function sbxRuntime(options: SbxOptions, deps: SbxDeps): BbRuntime {
       for (const state of states()) {
         if (state.worktreePath !== worktreePath) continue;
         await sbx(['rm', '-f', state.name]);
+        await release(state.name, true);
         rmSync(ticketDir(state.name), { recursive: true, force: true });
         rmSync(stateFile(state.name), { force: true });
       }
     },
-    envCommand(worktreePath, command, envNames, key) {
+    async envCommand(worktreePath, command, envNames, key) {
       const state = states().find((s) => s.worktreePath === worktreePath);
       // Never a silent host fallback: the sandbox comes with the first dispatch's wrap.
       if (!state)
         throw new Error(`runtime-sbx: no sandbox for ${worktreePath} yet`);
+      // `sbx exec` starts a stopped sandbox; a probe (no key) runs nothing.
+      if (key === 'ports') {
+        // Every `ports_up` rechecks the tunnels of all worktrees: that must neither start their sandboxes nor stop others for them.
+        const runs = await holdRunning(deps, state.name).catch(
+          (err: unknown) => {
+            // Unknown is not stopped: the recheck keeps the tunnels.
+            throw held(err);
+          },
+        );
+        if (!runs)
+          throw new Error(
+            `sandbox ${state.name} is not running; start its site first (provision_up)`,
+          );
+      } else if (key !== undefined && !(await claim(state.name)))
+        throw new Error(`${noRoom}, all busy; try again when a run has ended`);
       // sbx 0.51: `exec -e KEY` takes the value from the client's env, so values never reach argv.
       const names = [
         ...envNames.filter((name) => !secretNames.includes(name)),

@@ -309,6 +309,18 @@ describe('forge-gitlab', () => {
     );
   });
 
+  it('retries the failed jobs of a pipeline and returns the id the answer names', async () => {
+    const f = fakeFetch({
+      'POST /pipelines/5/retry': () => ({ id: 5, status: 'pending' }),
+    });
+    const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
+    expect(await b.rerunFailed(5)).toBe(5);
+    expect(f.calls.at(-1)).toMatchObject({
+      method: 'POST',
+      path: `${P}/pipelines/5/retry`,
+    });
+  });
+
   it('blocks on conflicts, sends squash and source deletion explicitly, and blocks a stored force_remove_source_branch it must not honour', async () => {
     let mr: Record<string, unknown> = { ...MR, has_conflicts: true };
     const f = fakeFetch({
@@ -753,6 +765,20 @@ describe('issue fork (drupal.org)', () => {
       path: 'issue/ui_patterns-3632355',
     };
     expect((await b.jobLog(9, 100, fork)).text).toBe('log\n');
+  });
+
+  it('retries a fork pipeline in the fork project', async () => {
+    const { b, calls } = await make({
+      [`POST ${FK}/pipelines/5/retry`]: () => ({ id: 5 }),
+    });
+    const fork = {
+      auth: { url: FORK.http_url_to_repo, header: 'h' },
+      branch: '3632355-x',
+      projectId: 258535,
+      path: 'issue/ui_patterns-3632355',
+    };
+    expect(await b.rerunFailed(5, fork)).toBe(5);
+    expect(calls.at(-1)?.path).toBe(`${FK}/pipelines/5/retry`);
   });
 
   it("reads checks from the fork project's pipelines, where fork MR pipelines run", async () => {

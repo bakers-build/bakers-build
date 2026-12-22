@@ -22,7 +22,7 @@ export type EnvCommand = (
   command: string,
   envNames: readonly string[],
   key?: string,
-) => string;
+) => string | Promise<string>;
 
 export interface CommandRunnerOptions {
   /**
@@ -73,7 +73,7 @@ export function commandRunner(opts: CommandRunnerOptions = {}): CommandRunner {
     { worktreePath: string; abort: AbortController; done: Promise<ShellResult> }
   >();
   const placed = async (
-    key: string,
+    key: string | undefined,
     worktreePath: string,
     command: string,
     envNames: readonly string[],
@@ -118,8 +118,8 @@ export function commandRunner(opts: CommandRunnerOptions = {}): CommandRunner {
       done.then(forget, forget);
       return done;
     },
-    async wraps(key, worktreePath) {
-      return (await placed(key, worktreePath, 'true', [])) !== 'true';
+    async wraps(_key, worktreePath) {
+      return (await placed(undefined, worktreePath, 'true', [])) !== 'true';
     },
     runtime: (worktreePath) => runtimeAt(worktreePath, opts.runtime),
     async stop(worktreePath) {

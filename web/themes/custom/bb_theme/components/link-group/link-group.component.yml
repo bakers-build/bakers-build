@@ -68,6 +68,7 @@ props:
               - design
               - doc
               - chat
+              - entry
           target:
             type: string
             title: Link target

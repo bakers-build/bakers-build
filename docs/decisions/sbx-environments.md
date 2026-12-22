@@ -15,7 +15,7 @@ Tools come from **kits**, never from an image per project; memory behaviour belo
 | `runtime-sbx` addon | defaults `memory: '8g'`, `cpus: 4` (overridable); drops the guest page cache after each run and after `provision_up` (`trimPageCache`, on by default) | bakers |
 | Kits | tools: `ddev`, `node` in `bakers-cli/addons/runtime-sbx/kits/`, versioned with the repository | bakers |
 | Project | `.ddev/` and the `provision_up` profiles, as before | project |
-| Template image | optional later, one per stack (e.g. Drupal), only for start time | — |
+| Warm template | per project, built by the addon from the `provision_up` profile the project names (`runtime.sbx.warm`); the machine opts in with `warm` | bakers |
 
 ## Why
 
@@ -55,11 +55,28 @@ sbx's in-place resize is unknown.
   in `kits` order. An image per project needs a build and a load on every host per change.
 - DDEV and Node are the same for every project; what differs per project, `.ddev/` and the
   provisioning profiles, stays in the project.
-- A template image per stack can come later, only to shorten the first start; it changes nothing
-  above.
+- A warm template per project shortens the start; it changes nothing above (see below).
 
 Before, the kits lived unversioned in a directory outside the repository on one host, where no
 sandbox run could read or change them.
+
+### Warm template per project
+
+A template per stack would still pull and build each project's own images. A template per
+project, built from its own `provision_up` profile, holds them, and stays generic: the addon runs
+the profile, never a stack command. Projects never share one (customers), so its name hashes the
+project name with its Git root (the main clone; a name is unique only per workspace, the host's template store is
+shared), `image`, `kits` and the profile.
+
+Docker's [template docs](https://docs.docker.com/ai/sandboxes/customize/templates/) exclude mounted
+paths from a saved template, the Docker store `/var/lib/docker` included. So the addon saves the
+images separately with `docker save` into one archive per project and `docker load`s it in each
+new sandbox; the template keeps the VM disk, tool caches included. A stale template is harmless,
+since `provision_up` still runs: no cache key, only an age (`maxAgeDays`) and `sbx template rm`.
+
+Unverified on cw-framework, pending a person with host `sbx`: whether the template already holds
+the images (then the archive goes), template size and `template save`/`create -t` durations, what
+the warm-up leaves behind, and the cold vs. warm time to a finished `provision_up`.
 
 ## Publishing
 

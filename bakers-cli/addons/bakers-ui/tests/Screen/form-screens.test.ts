@@ -76,6 +76,76 @@ describe('form screens own their complete interaction', () => {
   });
 });
 
+describe('the Assignee bag is the ticket workspace', () => {
+  it('an assignee outside the offered set stays selected and survives a save', async () => {
+    const read = fakeClient({ rows: { bb_conductor: [] } });
+    vi.spyOn(read, 'get').mockResolvedValue({
+      data: {
+        id: 't1',
+        relationships: {
+          assignee_user_id: { data: { id: 'former' } },
+          project_id: { data: { id: 'p1' } },
+        },
+      },
+      included: [
+        { id: 'former', type: 'user--user', attributes: { name: 'gone' } },
+      ],
+    });
+    const calls: Array<Record<string, unknown>> = [];
+    const write = {
+      ...read,
+      update: vi.fn().mockResolvedValue({}),
+      callTool: async (_name: string, args: Record<string, unknown>) => {
+        calls.push(args);
+        return { options: [{ uuid: 'north', label: 'north-dev' }] };
+      },
+    };
+    const screen = new EditAssignmentFormScreen();
+    const ctx = context({
+      params: { ticketId: 't1' },
+      services: { client: read, writeClient: write },
+    });
+
+    screen.enter(ctx);
+    await tick();
+    expect(calls[0]).toMatchObject({ ticket: 't1', field: 'assignee_user_id' });
+    expect(screen.options?.users).toEqual([
+      { id: 'north', label: 'north-dev' },
+      { id: 'former', label: 'gone' },
+    ]);
+    expect(screen.handleInput('ctrl+s', ctx)).toBe(true);
+    await tick();
+    const payload = write.update.mock.calls[0]?.[2] as {
+      relationships: { assignee_user_id: { data: { id: string } | null } };
+    };
+    expect(payload.relationships.assignee_user_id.data?.id).toBe('former');
+  });
+
+  it('a refused Assignee load says so in the popup', async () => {
+    const read = fakeClient({ rows: { bb_conductor: [] } });
+    vi.spyOn(read, 'get').mockResolvedValue({
+      data: { id: 't1', relationships: {} },
+    });
+    const write = {
+      ...read,
+      callTool: async () => {
+        throw new Error('Ticket t1 does not exist or is not readable.');
+      },
+    };
+    const screen = new EditAssignmentFormScreen();
+    const ctx = context({
+      params: { ticketId: 't1' },
+      services: { client: read, writeClient: write },
+    });
+    screen.enter(ctx);
+    await tick();
+    expect(screen.options?.users).toEqual([]);
+    expect(renderTree(screen.present(ctx).body).join(' ')).toContain(
+      'Assignee options could not be loaded: Ticket t1 does not exist or is not readable.',
+    );
+  });
+});
+
 describe("a closed ticket's edit popup", () => {
   it('is read-only: no Save, no value changes, and Ctrl+S writes nothing', async () => {
     const read = fakeClient({

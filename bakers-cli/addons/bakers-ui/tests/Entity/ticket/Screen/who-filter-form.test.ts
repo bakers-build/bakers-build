@@ -37,6 +37,17 @@ const doc = {
   },
 };
 
+/** The site answers the Who query with the project's assignable users (BAKERS-623). */
+const whoClient = () => ({
+  ...fakeClient({ documents: doc }),
+  callTool: async () => ({
+    options: doc[USERS].data.map((u) => ({
+      uuid: u.id,
+      label: u.attributes.display_name,
+    })),
+  }),
+});
+
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 /** A debounce that fires synchronously — no test sleeps past a real timer. */
@@ -58,7 +69,7 @@ function context(overrides: Partial<ScreenContext> = {}): ScreenContext {
 /** Opened AND typed past the two-character gate — below it the picker is empty
  *  by design (BB-299 D6/AC-5), and an empty picker has no cursor to move. */
 async function openWithSuggestions() {
-  const client = fakeClient({ documents: doc });
+  const client = whoClient();
   const back = vi.fn(() => true);
   const screen = new WhoFilterScreen();
   const ctx = context({
@@ -118,7 +129,7 @@ describe('WhoFilterScreen — Tab/Shift+Tab (BB-309)', () => {
 
 describe('WhoFilterScreen — Unassigned', () => {
   async function openPicker(params: ScreenContext['params'] = {}) {
-    const client = fakeClient({ documents: doc });
+    const client = whoClient();
     const back = vi.fn(() => true);
     const screen = new WhoFilterScreen();
     const ctx = context({

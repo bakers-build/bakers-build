@@ -39,7 +39,10 @@ function splitHostPort(target) {
  * @param {{ allow: string[], host?: string, apiTarget?: string,
  *   auth?: Record<string, { set: Record<string, string>, append?: Record<string, string> }>,
  *   secrets?: Record<string, string | undefined>, tools?: string,
- *   ports?: { egress?: number, api?: number, tools?: number } }} o
+ *   ports?: { egress?: number, api?: number, tools?: number },
+ *   print?: (line: string) => void }} o
+ * `print` gets one JSON line `{"denied":host,"from":ip}` per refused CONNECT (default: stdout),
+ * which the runtime reads back to fail the run that asked.
  */
 export async function startProxy(o) {
   const bind = o.host ?? '0.0.0.0';
@@ -61,6 +64,13 @@ export async function startProxy(o) {
       port > 65535 ||
       !allowed(host, o.allow)
     ) {
+      if (host && !allowed(host, o.allow))
+        (o.print ?? console.log)(
+          JSON.stringify({
+            denied: host.toLowerCase(),
+            from: String(socket.remoteAddress ?? '').replace(/^::ffff:/, ''),
+          }),
+        );
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }

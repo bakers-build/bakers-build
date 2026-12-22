@@ -12,7 +12,7 @@
   // A Drupal setup needs these hosts beyond the sbx policy preset.
   with: { allowHosts: ['ftp.drupal.org', 'packages.drupal.org', 'git.drupalcode.org', 'registry.npmjs.org'] },
   // Optional: sbx mixin kits instead of, or on top of, a template image; see Kits.
-  // with: { kits: ['/srv/bakers/bakers-cli/addons/runtime-sbx/kits/ddev', '/srv/bakers/bakers-cli/addons/runtime-sbx/kits/node'] },
+  // with: { kits: ['ddev', 'node'] },
   // Optional: other limits than 8 GiB and 4 CPUs per sandbox; see Memory.
   // with: { memory: '12g', cpus: 6 },
 }
@@ -30,21 +30,22 @@
 - A workspace with run clones: [Git workspace](/addons/workspace-git#isolated-runs) or
   [herdr](/addons/herdr#isolated-runs).
 
-`bakers runner check` probes sbx and each sandbox's `node`, naming fixes.
+`bakers runner check` probes the host and sbx, naming fixes.
 
 ## Options
 
 <!-- @options @bakers-build/addon-runtime-sbx -->
+
 
 A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 
 ## How it works
 
 - **Per ticket:** the first run creates the sandbox with `sbx create`, the agent's
-  harness id as workload, plus `image` and `kits`. Later runs reuse it until `sbx rm <name>` or
+  harness id as workload, `image` and `kits`. Later runs reuse it until `sbx rm <name>` or
   worktree removal.
 - **Nothing is installed:** DDEV, Node and the rest come from `image`,
-  [`kits`](/addons/runtime-sbx/kits) or `provision_up`.
+  [`kits`](/addons/runtime-sbx/kits), `provision_up` or a [`warm`](/addons/runtime-sbx/warm) template.
 - **Holds:** a failed setup, kit builds included, holds the ticket 5 minutes with sbx's error; so
   does a sandbox without `node`, or with another workload, mounts or `kits`, naming `sbx rm <name>`.
 - **Runs:** the agent starts with `sbx exec` in a work tree on the sandbox's own disk, at the

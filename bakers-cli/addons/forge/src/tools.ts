@@ -399,15 +399,22 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const fork = await forkOf(req, b);
       const head = remoteName(branch, run, fork);
       const open = await b.findOpenPr(head, fork);
-      const pr = open
-        ? await b.updatePr(open, { title, body, base })
-        : await b.createPr({
-            head,
-            base,
-            title,
-            body,
-            ...(fork ? { fork } : {}),
-          });
+      const pr = await (open
+        ? b.updatePr(open, { title, body, base })
+        : b.createPr({ head, base, title, body, ...(fork ? { fork } : {}) })
+      ).catch(async (err: unknown) => {
+        // The forge's own answer (GitHub's 422 `base invalid`) does not say the target is missing.
+        const dir =
+          loadRunClone(req.worktreePath)?.parentGitDir ?? req.worktreePath;
+        const found = await fetchBranches(dir, await b.gitAuth(), [base]).catch(
+          () => undefined,
+        );
+        if (found?.length === 0)
+          throw new Error(
+            `target branch '${base}' does not exist on the forge`,
+          );
+        throw err;
+      });
       return json({
         url: pr.url,
         number: pr.number,
@@ -522,6 +529,70 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         truncated: log.truncated,
         max_bytes: maxBytes,
         log: log.text,
+      });
+    },
+
+    forge_rerun_failed: async (req) => {
+      const run = runOf(req);
+      const branch = ownedBranch(req, run);
+      const asked = req.args.run_id;
+      if (
+        asked !== undefined &&
+        (typeof asked !== 'number' || !Number.isInteger(asked) || asked <= 0)
+      )
+        throw new Error('run_id must be a run_id from forge_checks');
+      const b = await backend();
+      const fork = await forkOf(req, b);
+      const clone = loadRunClone(req.worktreePath);
+      // The head the forge holds now, not a PR's: a run may have no PR yet.
+      const head = (
+        await fetchAll(clone?.parentGitDir ?? req.worktreePath, b, fork, run, [
+          branch,
+        ])
+      ).find((ref) => ref.name === branch);
+      if (!head)
+        throw new Error(
+          `'${branch}' is not on the forge; push it with forge_push`,
+        );
+      const at = `'${branch}' at ${head.sha}`;
+      const checks = await b.checks(head.sha, derivedBase(branch, run), {
+        ...(fork ? { fork } : {}),
+      });
+      const runs = new Map<number, ForgeCheck[]>();
+      for (const c of checks)
+        if (c.run_id !== null)
+          runs.set(c.run_id, [...(runs.get(c.run_id) ?? []), c]);
+      const started = (id: number) => runs.get(id)![0]!.run_started_at ?? '';
+      if (runs.size === 0) throw new Error(`no CI run on ${at}`);
+      if (asked !== undefined && !runs.has(asked))
+        throw new Error(
+          `run ${asked} is not a current run on ${at}; forge_checks lists them`,
+        );
+      const runId =
+        (asked as number | undefined) ??
+        [...runs.keys()]
+          .sort((a, z) => started(a).localeCompare(started(z)) || a - z)
+          .at(-1)!;
+      const rows = runs.get(runId)!;
+      const jobs = rows
+        .map((c) => `${c.name}: ${c.conclusion ?? c.status}`)
+        .join(', ');
+      // A run's own row (GitLab's pipeline) is its verdict: a manual job waits forever.
+      const runRow = rows.filter((c) => c.job_id === null);
+      const judged = runRow.length > 0 ? runRow : rows;
+      if (judged.some((c) => c.status === 'pending'))
+        throw new Error(
+          `run ${runId} on ${at} is still queued or in progress (${jobs}); wait with forge_checks`,
+        );
+      if (!judged.some((c) => c.status === 'failure'))
+        throw new Error(
+          `run ${runId} on ${at} has no failed or cancelled job (${jobs}); pass the run_id of a failed run from forge_checks`,
+        );
+      return json({
+        branch,
+        head_sha: head.sha,
+        run_id: await b.rerunFailed(runId, fork),
+        rerun: true,
       });
     },
 

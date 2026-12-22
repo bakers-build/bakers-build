@@ -9,7 +9,7 @@ import type {
   ToolHandler,
   ToolRequest,
 } from '@bakers-build/conductor/contract';
-import { homeBbDir } from '@bakers-build/core';
+import { homeBbDir, isDispatchBlocked } from '@bakers-build/core';
 import { servicesToShare, shareAll } from './claim-share.js';
 import type { ClaimedDiscovery, TunnelRule } from './claims.js';
 import { discoverClaimedServices } from './claims.js';
@@ -222,15 +222,13 @@ async function reapAll(
   const liveness = async (record: TunnelDesiredRecord) => {
     if (!existsSync(record.worktree)) return { live: false };
     const at = placedAt(hooks.run, record.worktree);
-    // A worktree no runtime can place any more (its sandbox removed) is gone like a vanished one.
-    if (
-      at &&
-      !(await at('true', { timeoutMs: 30_000 }).then(
-        () => true,
-        () => false,
-      ))
-    )
-      return { live: false };
+    try {
+      await at?.('true', { timeoutMs: 30_000 });
+    } catch (err) {
+      // A worktree no runtime can place any more (its sandbox removed) is gone like a vanished one;
+      // a runtime that could not tell is no evidence.
+      return { live: isDispatchBlocked(err) };
+    }
     let found: ReturnType<typeof liveTunnel>;
     try {
       found = liveTunnel(
@@ -353,16 +351,21 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
         const outcomes = await shareAll(toShare, (claimed) =>
           upExposed(deps, claimed.rules[0]!, ctx, req, req.signal),
         );
+        // Tunnel credentials only on request: agents copy tool text into comments.
+        const records =
+          req.args.access === true ? await deps.readRecords(worktree) : [];
         // A shared service is a named Markdown link; a failure stays plain text.
-        for (const { service: claimed, result } of outcomes)
+        for (const { service: claimed, result } of outcomes) {
+          const access = records.find((r) => r.key === claimed.key)?.access;
           lines.push(
             result.ok && result.url
-              ? `- [${claimed.key}](${result.url})`
+              ? `- [${claimed.key}](${result.url})${access ? ` — user \`${access.user}\` · password \`${access.password}\`` : ''}`
               : `${claimed.key}: ${result.message}`,
           );
+        }
         if (outcomes.some(({ result }) => !result.ok))
           throw new Error(lines.join('\n'));
-        return { text: lines.join('\n') };
+        return { text: ['## Preview links', '', ...lines].join('\n') };
       }
       const selection = selectService(discovery, key);
       if (!selection.ok) throw new Error(selection.message);

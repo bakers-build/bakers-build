@@ -8,6 +8,7 @@ When the `link` tool is offered, the project's links (`hooks.links`) own preview
 `link(<key>, {<arg>: <value>})` returns one URL, the **entry point**, and runs nothing: it creates a
 fresh link each time someone who may update the ticket opens it. Comments, outtakes, questions and
 testing instructions carry it as returned, at most one per account and target, updated in place.
+`save: true` also stores it under the ticket's *Test links*; leave it off for your own checks.
 When the result says no entry point exists, say so too.
 
 `test_as` names accounts from the project's `test_accounts`, listed in the `link` tool's

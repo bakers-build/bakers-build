@@ -2,19 +2,10 @@
 // no `Option`, no ordering, no filtering, no popup name. Whoever wants users shaped
 // as picker rows says so itself — that is `Form/edit-data.ts`,
 // and the boundary guard in `tests/boundary.test.ts` keeps this file on the data side
-// of the line. The two read strategies are both just reading, so both live here.
+// of the line.
 import { DrupalJsonApiParams } from 'drupal-jsonapi-params';
-import type {
-  DropshClient,
-  JsonApiResource,
-  Resource,
-} from '../../../types.js';
-import {
-  type ListOutcome,
-  listPreferringWrite,
-  messageOf,
-  type OptionClients,
-} from '../../transport.js';
+import type { DropshClient, JsonApiResource } from '../../../types.js';
+import { type ListOutcome, messageOf } from '../../transport.js';
 
 /**
  * Drupal JSON:API default page size (`OffsetPage::SIZE_MAX`).
@@ -38,9 +29,8 @@ export interface User {
 const str = (v: unknown): string | undefined =>
   typeof v === 'string' && v.length > 0 ? v : undefined;
 
-// The ONE attribute-level mapping both reads share — the Resource-wrapped
-// collection list and the Who candidate read's raw JSON:API rows — so the
-// label policy (`display_name ?? name ?? uuid`) and the uid typing cannot
+// The ONE attribute-level mapping both reads share — the full list and the
+// mine toggle's raw JSON:API rows — so the label policy (`display_name ?? name ?? uuid`) and the uid typing cannot
 // drift between the two (BB-299 F6).
 const fromAttributes = (id: string, attr: (key: string) => unknown): User => {
   const uid = attr('drupal_internal__uid');
@@ -51,8 +41,6 @@ const fromAttributes = (id: string, attr: (key: string) => unknown): User => {
     uid: typeof uid === 'number' ? uid : undefined,
   };
 };
-
-const toUser = (r: Resource): User => fromAttributes(r.id, (k) => r.attr(k));
 
 /** Every readable user, walking JSON:API pages to completion. */
 export async function listAllUsers(
@@ -91,15 +79,6 @@ export async function listAllUsers(
   }
 }
 
-/**
- * The same collection read through the WRITE client where there is one — still just
- * reading, but the write scope is the one that decides what a write may reference,
- * and `pm` sees more than `session` does.
- */
-export const listUsersPreferringWrite = (
-  clients: OptionClients,
-): Promise<User[]> => listPreferringWrite(clients, 'user', toUser);
-
 /** A user the Who picker may offer: the uuid to filter by plus the label to show. */
 export interface WhoCandidate {
   id: string;
@@ -110,18 +89,7 @@ export interface WhoCandidate {
 /** One page of candidates per Who query. */
 export const WHO_PAGE_SIZE = 50;
 
-/**
- * The Who picker's candidate read (BB-299 D5): users whose NAME contains the
- * typed fragment — `display_name` is a computed field, so JSON:API cannot
- * filter on it; matching is name-only while the label shows the display name
- * (spec F6, disclosed limitation R4). uid 0 is dropped here, at the one place
- * every Who consumer reads through — Anonymous is never a valid assignee (the
- * `edit-data.ts` rule).
- *
- * Takes NO criteria: the candidate read never sees the filter it feeds (the
- * parent filter's F7, applied).
- */
-/** The one read both Who queries share: a page of `user/user`, uid 0 dropped. */
+/** The mine toggle's read: a page of `user/user`, uid 0 dropped. */
 async function fetchWhoCandidates(
   client: DropshClient,
   params: DrupalJsonApiParams,
@@ -139,16 +107,6 @@ async function fetchWhoCandidates(
   } catch (caught) {
     return { rows: [], error: messageOf(caught) };
   }
-}
-
-export async function loadWhoCandidates(
-  client: DropshClient,
-  query: string,
-): Promise<ListOutcome<WhoCandidate>> {
-  const params = new DrupalJsonApiParams();
-  if (query) params.addFilter('name', query, 'CONTAINS');
-  params.addPageLimit(WHO_PAGE_SIZE);
-  return fetchWhoCandidates(client, params);
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

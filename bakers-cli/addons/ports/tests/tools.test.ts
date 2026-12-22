@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolRequest } from '@bakers-build/conductor/contract';
+import { DispatchBlocked } from '@bakers-build/core';
 import { describe, expect, it } from 'vitest';
 import type { ClaimedService } from '../src/claims.js';
 import type { TunnelDesiredRecord } from '../src/core.js';
@@ -38,6 +39,7 @@ const transport = {
 function fixture(
   services: ClaimedService[],
   access?: TunnelDesiredRecord['access'],
+  protectedKey?: string,
 ) {
   const calls: string[] = [];
   let records: TunnelDesiredRecord[] = [];
@@ -64,7 +66,9 @@ function fixture(
           ...(rule.insecureTls ? { insecureTls: rule.insecureTls } : {}),
           ...(rule.discovered ? { discovered: rule.discovered } : {}),
           ...(rule.direct ? { direct: rule.direct } : {}),
-          ...(access ? { access } : {}),
+          ...(access && (protectedKey ?? rule.key) === rule.key
+            ? { access }
+            : {}),
           desired: 'present',
           applied: 'applied',
         },
@@ -121,8 +125,29 @@ describe('ports tools', () => {
     ]);
     const result = await tools.ports_up!(request({}, 'BB-7'));
     expect(result.text).toBe(
-      '- [web](https://bb-7-web.example.test)\n- [mail](https://bb-7-mail.example.test)',
+      '## Preview links\n\n- [web](https://bb-7-web.example.test)\n- [mail](https://bb-7-mail.example.test)',
     );
+  });
+
+  it('ports_up with access adds user and password of a protected tunnel', async () => {
+    const { tools } = fixture(
+      [service({ key: 'web' }), service({ key: 'mail' })],
+      { user: 'preview', password: 'pw-example' },
+      'web',
+    );
+    const result = await tools.ports_up!(request({ access: true }, 'BB-7'));
+    expect(result.text).toBe(
+      '## Preview links\n\n- [web](https://bb-7-web.example.test) — user `preview` · password `pw-example`\n- [mail](https://bb-7-mail.example.test)',
+    );
+  });
+
+  it('ports_up without access never returns credentials', async () => {
+    const { tools } = fixture([service({ key: 'web' })], {
+      user: 'preview',
+      password: 'pw-example',
+    });
+    const result = await tools.ports_up!(request({}, 'BB-7'));
+    expect(result.text).not.toContain('pw-example');
   });
 
   it('ports_up refuses an unclaimed service, a URL or an IP and lists the claimed keys', async () => {
@@ -375,6 +400,30 @@ describe('placed discovery', () => {
       [gone, false],
       [kept, true],
     ]);
+  });
+
+  it('reap keeps a record whose runtime could not be asked', async () => {
+    const wt = mkdtempSync(join(tmpdir(), 'bb-unasked-'));
+    const { tools, deps } = fixture([service({ key: 'web' })]);
+    let verdict: unknown;
+    deps.reap = async (_ctx, isLive) => {
+      verdict = await isLive({
+        worktree: wt,
+        ticket: 'BB-7',
+        key: 'web',
+        service: 'https://127.0.0.1:443',
+        desired: 'present',
+        applied: 'applied',
+      });
+      return { ok: true, removedRecords: 0, message: 'reaped' };
+    };
+    await tools.ports_reap!({
+      ...request({}),
+      run: async () => {
+        throw new DispatchBlocked('sbx ls failed', () => false);
+      },
+    });
+    expect(verdict).toEqual({ live: true });
   });
 
   it('bounds the reap liveness probe, so a hung runtime cannot stall reap for the provision timeout', async () => {

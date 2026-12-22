@@ -71,7 +71,7 @@ The group is an own decision, never derived.
 | Lifecycle hooks unanswered | Each lifecycle hook by name: `after_create`, `before_run`, `after_run`, `after_done`, `on_freeze`, `on_resume`; none is a valid value | `hooks.after_create`, `hooks.before_run`, `hooks.after_run`, `hooks.after_done`, `hooks.on_freeze`, `hooks.on_resume` in `.bakers/project.config.js` | Existing project scripts; the runtime addon's page | — | [Hooks](https://bakers.build/configuration/project/hooks.md) |
 | Tests or previews need an environment | `provision_up` profiles and their commands | `hooks.provision_up` in `.bakers/project.config.js` | Existing provisioning scripts; `.ddev/` or another runtime's configuration | `provision_up` lets a sandboxed agent bring its environment up by naming a profile, never the command. | [Environment](https://bakers.build/provision/guide.md), [provision_up](https://bakers.build/configuration/project/hooks.md#provision-on-an-agent-s-request) |
 | A profile serves a site | Readiness check per profile | `WORKFLOW.md` `bb-phase-provision` hint | The base URL the profile prints | — | [provision_up](https://bakers.build/configuration/project/hooks.md#provision-on-an-agent-s-request) |
-| Agents run commands in the project's containers | `provision_exec` keys, one fixed command each | `hooks.provision_exec` in `.bakers/project.config.js` | Test and lint commands in the repository's scripts and CI | The sandboxed agent cannot call the environment's CLI; `provision_exec` keys are the controlled way in. | [Run a configured command](https://bakers.build/configuration/project/hooks.md#run-a-configured-command) |
+| Agents run commands in the project's containers on a host runtime | `provision_exec` keys, one fixed command each | `hooks.provision_exec` in `.bakers/project.config.js` | Test and lint commands in the repository's scripts and CI | The sandboxed agent cannot call the environment's CLI; `provision_exec` keys are the controlled way in. On an sbx runtime the environment runs inside the run and the `ddev` tool replaces the keys. | [Run a configured command](https://bakers.build/configuration/project/hooks.md#run-a-configured-command) |
 
 ### Permissions
 
@@ -115,12 +115,13 @@ from the slots guide.
 ## Persist the choices
 
 Place new host-executed hook and provisioning scripts, including their host-side helpers, under
-`.bakers/scripts/` and point every caller there. `.bakers/` is always read-only during isolated
-runs. For existing scripts elsewhere, explain the proposed move and affected callers, then obtain
+`.bakers/scripts/` and point every caller there. A host runtime's runs see `.bakers/` read-only.
+For existing scripts elsewhere, explain the proposed move and affected callers, then obtain
 consent before moving them; general project-write authorization alone is not migration consent.
 List every other path the host executes or reads as trusted (such as `.ddev` or `.github`) in the
-project's `runtime.read_only`: the list is the project's alone, with no addon default. Under an
-isolating runtime each hook, `provision_up` and `provision_exec` command must start with a script
+`locked` list of every host runtime alias, `runtime.<alias>.locked`
+(`docker: { locked: ['.ddev', '.github'] }`): the lists are the project's alone, with no addon default. With a
+host runtime each hook, `provision_up` and `provision_exec` command must start with a script
 in a listed path, and that script calls only protected code; anything the run can write, such as
 a dependency install or a build, belongs in a container. Offer one fixed `provision_exec` key per command
 agents run in the project's containers; add `args: true` only where the command needs input its script

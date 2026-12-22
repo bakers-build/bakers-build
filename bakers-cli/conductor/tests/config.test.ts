@@ -2218,10 +2218,10 @@ describe('protected paths and host commands', () => {
     return loadConductorConfig(path);
   };
 
-  it("keeps the deprecated read_only list as the runtime's locked paths", async () => {
-    const config = await load(`runtime: { read_only: ['.ddev', '.github'] },`);
-    expect(config.locked).toEqual({ test: ['.ddev', '.github'] });
-    expect(config.runtime?.isolates).toBe(true);
+  it('refuses runtime.read_only, naming runtime.<alias>.locked', async () => {
+    await expect(load(`runtime: { read_only: ['.ddev'] },`)).rejects.toThrow(
+      /runtime\.read_only.*runtime\.<alias>\.locked/,
+    );
   });
 
   it('refuses a host command outside a protected path under an isolating runtime', async () => {
@@ -2230,14 +2230,14 @@ describe('protected paths and host commands', () => {
     ).rejects.toThrow(/hooks\.before_run.*protected path/);
     await expect(
       load(
-        `runtime: { read_only: ['.ddev'] }, hooks: { provision_up: { up: 'bash scripts/up.sh' } },`,
+        `runtime: { test: { locked: ['.ddev'] } }, hooks: { provision_up: { up: 'bash scripts/up.sh' } },`,
       ),
     ).rejects.toThrow(/hooks\.provision_up\.up/);
   });
 
   it('accepts host commands that start in a protected path and serves provision_exec and link', async () => {
     const config = await load(
-      `runtime: { read_only: ['.ddev'] }, hooks: { before_run: 'bash .bakers/scripts/deps.sh', provision_up: { deps: 'bash .bakers/provision.sh deps' }, provision_exec: { drush: 'bash .ddev/exec.sh drush' }, links: { login: { command: 'bash .bakers/provision.sh link login', description: 'Login' } } },`,
+      `runtime: { test: { locked: ['.ddev'] } }, hooks: { before_run: 'bash .bakers/scripts/deps.sh', provision_up: { deps: 'bash .bakers/provision.sh deps' }, provision_exec: { drush: 'bash .ddev/exec.sh drush' }, links: { login: { command: 'bash .bakers/provision.sh link login', description: 'Login' } } },`,
     );
     expect(config.tools?.list().map((tool) => tool.name)).toEqual(
       expect.arrayContaining(['provision_up', 'provision_exec', 'link']),
@@ -2318,7 +2318,7 @@ describe('slot catalogs for runtime, executor and workspace', () => {
     writeMachine('');
     vi.stubEnv('XDG_CACHE_HOME', mkdtempSync(join(tmpdir(), 'bakers-cache-')));
     const cfg = await load(
-      `runtime: { read_only: ['.ddev'] }, hooks: { provision_exec: { show: 'bash .ddev/show.sh' } },`,
+      `runtime: { preset: { locked: ['.ddev'] } }, hooks: { provision_exec: { show: 'bash .ddev/show.sh' } },`,
     );
     const isolates = async (cloned: boolean) => {
       const ws = mkdtempSync(join(tmpdir(), 'bakers-run-ws-'));
@@ -2388,6 +2388,14 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       expect(cfg.locked).toEqual({ preset: ['.ddev'] });
     });
 
+    it("keeps the project's warm profile per runtime alias", async () => {
+      const cfg = await project(
+        `runtime: { vm: { warm: 'site' }, preset: { locked: ['.ddev'] } },`,
+        true,
+      );
+      expect(cfg.warm).toEqual({ vm: 'site' });
+    });
+
     it('does not accept a command in a locked path of a runtime that runs commands in its environment', async () => {
       await expect(
         project(
@@ -2412,24 +2420,6 @@ describe('slot catalogs for runtime, executor and workspace', () => {
           `runtime: { preset: { locked: ['.ddev'] }, box: { locked: ['.ddev'] } }, ${command}`,
         ),
       ).resolves.toBeDefined();
-    });
-
-    it('takes the deprecated read_only as locked of every isolating runtime, with a warning', async () => {
-      const seen = warnings();
-      const cfg = await project(`runtime: { read_only: ['.ddev'] },`, true);
-      expect(cfg.locked).toEqual({ vm: ['.ddev'], preset: ['.ddev'] });
-      expect(seen()).toContainEqual(
-        expect.stringMatching(/runtime\.read_only is deprecated/),
-      );
-    });
-
-    it('refuses read_only together with a locked list', async () => {
-      await expect(
-        project(
-          `runtime: { read_only: ['.ddev'], vm: { locked: ['.github'] } },`,
-          true,
-        ),
-      ).rejects.toThrow(/runtime\.read_only.*runtime\.vm\.locked/);
     });
 
     it('ignores a locked list of a runtime that is not enabled, with a warning', async () => {

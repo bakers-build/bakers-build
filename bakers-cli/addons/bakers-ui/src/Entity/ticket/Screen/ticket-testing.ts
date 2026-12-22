@@ -38,7 +38,7 @@ import {
 
 const INCLUDES = ['comments'];
 
-/** The web's Test links: the report and ddev links, one `* <title>` row each. */
+/** The web's Test links: the report, ddev and entry links, one `* <title>` row each. */
 const testLinks = (links: readonly KindedLink[]): VNode[] =>
   links.length === 0
     ? []
@@ -197,6 +197,11 @@ export class TicketTestingScreen extends AsyncScreen<TicketDetailDocument> {
           false,
         )
       : null;
+    // As on the Web: the test links atop the sidebar, beside the instruction.
+    const aside = [
+      ...(isReadyToTest(document) ? testLinks(ticketTestLinks(document)) : []),
+      ...(card ? [card] : []),
+    ];
     return h(
       BoxRenderable,
       {
@@ -223,10 +228,22 @@ export class TicketTestingScreen extends AsyncScreen<TicketDetailDocument> {
                     lines: item.bodyLines,
                   })
                 : textNode({ id: 'ticket-testing-empty', content: EMPTY }),
-              ...testLinks(ticketTestLinks(document)),
             ]),
       ),
-      ...(card ? [card] : []),
+      ...(aside.length > 0
+        ? [
+            h(
+              BoxRenderable,
+              {
+                id: 'ticket-testing-aside',
+                flexDirection: 'column',
+                width: '100%',
+                flexShrink: 1,
+              },
+              ...aside,
+            ),
+          ]
+        : []),
     );
   }
   protected chrome(context: ScreenContext): FullScreenChrome {

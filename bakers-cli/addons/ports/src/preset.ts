@@ -31,8 +31,9 @@ export const inbox: Preset['inbox'] = {
   messages: {
     tunnel: { label: 'Share services', access: 'view' },
   },
-  // Shares every eligible service through the same tool agents use.
-  bindings: { tunnel: { tool: 'ports_up', args: {} } },
+  // Shares every eligible service through the same tool agents use; the card,
+  // seen only by the sender, the runner owner and administrators, asks for access.
+  bindings: { tunnel: { tool: 'ports_up', args: { access: true } } },
 };
 
 // Configurable on either level; the machine entry's with wins.

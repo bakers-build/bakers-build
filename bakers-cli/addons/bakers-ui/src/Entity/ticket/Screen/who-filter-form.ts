@@ -4,8 +4,8 @@
 // mechanics: type to filter, debounced server re-query, ←/→ to browse, Enter
 // to pick, Esc to cancel.
 //
-// The picker's ONLY user read is `loadWhoCandidates`, composed as
-// `whoOptionSource` (D5). The two-character gate lives inside that source's
+// The picker's ONLY user read is the site's assignee handler for the listed
+// project, composed as `whoOptionSource` (D5, BAKERS-623). The two-character gate lives inside that source's
 // `load()` (D6), so the prime at open issues NO query — the picker opens
 // with no users rather than pre-browsable (AC-5); the assignee picker shows
 // only its Unassigned row.
@@ -67,15 +67,15 @@ export class WhoFilterScreen extends AsyncModalScreen<WhoFilterOptions> {
   }
   protected async load(context: ScreenContext): Promise<WhoFilterOptions> {
     this.context = context;
-    // Unlike the parent picker the candidate read is not project-scoped (users
-    // are control-plane-wide), so services are the only requirement.
     if (!context.services)
       throw new Error('Who filter requires services context');
     const sources: OptionSources = {
       // Every ticket has an owner, so only the assignee picker offers Unassigned.
-      who: whoOptionSource(context.services.client, {
-        unassigned: this.target() === 'assignee',
-      }),
+      who: whoOptionSource(
+        context.services.writeClient ?? context.services.client,
+        context.project?.id,
+        { unassigned: this.target() === 'assignee' },
+      ),
     };
     this.sources = sources;
     // Primed with the EMPTY query — which the source's two-character gate

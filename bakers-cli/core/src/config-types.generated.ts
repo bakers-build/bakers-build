@@ -141,12 +141,19 @@ export interface ProjectConfig {
     shared?: boolean;
     /** Appended to every run's prompt on this runtime: what a run may or may not do there, e.g. whether it may install software. Default: the runtime's own text; the host's is "Not isolated: install nothing and touch no file outside the worktree.", the isolating runtimes have none. An empty string adds nothing. */
     prompt?: string;
+    /** Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore fails the run with the fix in its error log. */
+    network?: {
+      /** Hosts the run may reach, exact or *.suffix. */
+      allow?: Array<string>;
+      /** Hosts that stay blocked without failing the run, e.g. one.one.one.one (DDEV's internet check); exact or *.suffix. */
+      ignore?: Array<string>;
+    };
     /** Machine runtime aliases this project may use; absent allows all. */
     enabled?: Array<string>;
     /** Runtime alias for tickets no label or machine route places. */
     default?: string;
-    /** Deprecated: use runtime.<alias>.locked. Counts as the locked list of every enabled isolating runtime; cannot be combined with a locked list. */
-    read_only?: Array<string>;
+    /** removed: set runtime.<alias>.locked per runtime */
+    read_only?: unknown;
     [key: string]: unknown;
   };
   /** Agent slot keys for every agent addon; a value applies only for a key in the machine's agents.allow. */
@@ -252,8 +259,15 @@ export interface MachineConfig {
     shared?: boolean;
     /** Appended to every run's prompt on this runtime: what a run may or may not do there, e.g. whether it may install software. Default: the runtime's own text; the host's is "Not isolated: install nothing and touch no file outside the worktree.", the isolating runtimes have none. An empty string adds nothing. */
     prompt?: string;
+    /** Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore fails the run with the fix in its error log. */
+    network?: {
+      /** Hosts the run may reach, exact or *.suffix. */
+      allow?: Array<string>;
+      /** Hosts that stay blocked without failing the run, e.g. one.one.one.one (DDEV's internet check); exact or *.suffix. */
+      ignore?: Array<string>;
+    };
     /** Runtime slot keys the project's runtime block may set; absent: none. */
-    allow?: Array<"image" | "shared" | "prompt">;
+    allow?: Array<"image" | "shared" | "prompt" | "network">;
     /** Runtime entries; the alias system is the host and always present. */
     catalog?: Array<{
       alias: string;

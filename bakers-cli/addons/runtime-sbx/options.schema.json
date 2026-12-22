@@ -26,6 +26,11 @@
       "default": 4,
       "description": "CPUs per new sandbox (sbx create --cpus). Without it sbx would give each sandbox every CPU. An existing sandbox keeps its count until sbx rm."
     },
+    "maxSandboxes": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Sandboxes running at once on this host, warm-ups included, over every runner that shares this cache directory. Default: floor((host RAM - 8 GiB) / memory), at least 1. At the limit a new sandbox stops the least recently used idle one; with none idle the run is held for five minutes. Sandboxes keep running after their run, so their links stay up until the room is needed."
+    },
     "trimPageCache": {
       "type": "boolean",
       "default": true,
@@ -41,7 +46,7 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "Mixin kits layered on the claude kit of each new ticket sandbox, one sbx create --kit each, in order; experimental in sbx 0.51. Unlike image, they combine and need no image built and loaded per host. A reference is an OCI image (e.g. docker.io/sbx/playwright), a Git reference or an absolute local directory; mixins must match the claude kit's spec version (v3). sbx's settings kit.allowedSources (default docker.io/, dhi.io/), kit.allowLocalKits and kit.requireSignature decide which it accepts."
+      "description": "Mixin kits layered on the claude kit of each new ticket sandbox, one sbx create --kit each, in order; experimental in sbx 0.51. Unlike image, they combine and need no image built and loaded per host. A bare name (ddev, node) is a kit shipped with this addon, used from its installed directory and updated with the CLI; any other reference is an OCI image (e.g. docker.io/sbx/playwright), a Git reference or an absolute local directory; mixins must match the claude kit's spec version (v3). sbx's settings kit.allowedSources (default docker.io/, dhi.io/), kit.allowLocalKits and kit.requireSignature decide which it accepts."
     },
     "kitArgs": {
       "type": "object",
@@ -84,11 +89,28 @@
       },
       "description": "Secrets handed to every sandbox only as sbx proxy placeholders, per variable name: the agent, command tools and DDEV's web container see bakers-sbx-NAME, and the sbx proxy on the host replaces it with the value in request headers to the listed hosts. Global on the machine (sbx secret set-custom)."
     },
+    "warm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxAgeDays": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 7,
+          "description": "A template older than this many days is rebuilt in the background; tickets keep using it meanwhile."
+        }
+      },
+      "description": "Start new ticket sandboxes from a warm per-project template (sbx create --pull never -t, one template per project named bakers-warm/ plus the project and a hash) plus an archive of the Docker images: a clean warm-up sandbox runs only the provision_up profile the project names in runtime.sbx.warm (none needed when provision_up is one command) and is saved. {} turns it on. Absent, or a project that names no profile: every sandbox starts cold. A missing or old template is built in the background, the ticket meanwhile starts cold. Refresh on demand by removing it with sbx template rm; the next new ticket sandbox rebuilds it."
+    },
     "prompt": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/prompt"
     },
     "shared": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/shared"
+    },
+    "network": {
+      "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/network",
+      "description": "network.allow is allowed beside allowHosts; a host sbx denies outside network.ignore fails the run."
     }
   }
 }

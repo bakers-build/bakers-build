@@ -103,6 +103,11 @@ export interface ForgeBackend {
   /** The [tail] of a job's log; refuses a job outside the repository (or `fork`). */
   jobLog(jobId: number, maxBytes: number, fork?: ForkTarget): Promise<LogTail>;
   /**
+   * Reruns the failed jobs of a run (GitHub workflow run, GitLab pipeline) in
+   * the repository (or `fork`); returns the id `checks` shows for the rerun.
+   */
+  rerunFailed(runId: number, fork?: ForkTarget): Promise<number>;
+  /**
    * The origin issue's operations, by its web URL; a backend refuses a URL
    * outside its host before any request. Labels include inherited ones.
    */
@@ -173,6 +178,7 @@ const METHODS = [
   'merge',
   'isMerged',
   'jobLog',
+  'rerunFailed',
   'issueLabels',
   'updateIssueLabels',
   'commentIssue',

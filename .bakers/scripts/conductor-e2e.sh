@@ -64,7 +64,8 @@ start() {
 Playground conductor: $id
   log      $workspace/.bakers/log.txt
   config   $workspace/.bakers/project.config.js, $workspace/.bakers/connection.config.js
-  ticket   provision_exec('playground-ticket', ['$id', '<title>', '<state>'])
+  ticket   ddev(['drush', 'php:script', 'scripts/e2e/playground-ticket.php', '--', '$id', '<title>', '<state>'])
+           (the ddev tool needs an sbx run; on a host runtime a person runs the same argv with ddev in this worktree)
   stop     provision_up('conductor-e2e-stop'); start again: provision_up('conductor-e2e-start')
 EOF
 }
