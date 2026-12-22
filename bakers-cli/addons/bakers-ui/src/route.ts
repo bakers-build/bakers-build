@@ -1,3 +1,4 @@
+import { normalizeRepoUrl } from '@bakers-build/core';
 // BB-223: deep-link resolution — the unresolved CLI route (`UiInitialRoute`)
 // against the control plane into the renderer's `ResolvedRoute`.
 //
@@ -12,7 +13,6 @@
 import { DrupalJsonApiParams } from 'drupal-jsonapi-params';
 import { asString } from './lib/format.js';
 import { serverMessage } from './lib/jsonapi-error.js';
-import { normalizeRepoUrl } from './lib/repo-url.js';
 import type {
   DropshClient,
   JsonApiResource,

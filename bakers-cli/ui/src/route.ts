@@ -11,6 +11,8 @@
 // in `@bakers-build/addon-bakers-ui`'s `resolveRoute`, still before the TUI takes the
 // terminal (spec Decision 5).
 
+import { normalizeRepoUrl } from '@bakers-build/core';
+
 /** How a ticket target is rendered. Mirrors the Drupal `bb_ticket` view modes. */
 export type UiViewMode = 'full' | 'teaser' | 'board_card';
 
@@ -250,64 +252,6 @@ export function parseTarget(inputs: TargetInputs): ParsedTarget | undefined {
     route:
       target.kind === 'project' ? target : { ...target, view: view ?? 'full' },
   };
-}
-
-/**
- * A git remote URL reduced to a comparable `host/path` identity: scheme,
- * userinfo, port and a trailing `.git` (and trailing slashes) dropped, the whole
- * thing lowercased. Returns `undefined` for anything that carries no host+path.
- *
- * This is REQUIRED, not cosmetic (spec Decision 3): git and the control plane
- * disagree on form. Measured in this repo — `git remote get-url origin` yields
- * `git@git.key-tec.de:bakers-build/bakers-build.git` while `bb_project.repository.url` holds
- * `ssh://git@git.key-tec.de/bakers-build/bakers-build.git`. Both must reduce to
- * `git.key-tec.de/bakers-build/bakers-build` or the `--here` project rung never matches.
- *
- * | raw                                     | normalised          |
- * |-----------------------------------------|---------------------|
- * | `git@host:bakers-build/bakers-build.git`              | `host/bakers-build/bakers-build`  |
- * | `ssh://git@host/bakers-build/bakers-build.git`        | `host/bakers-build/bakers-build`  |
- * | `ssh://git@host:2222/bakers-build/bakers-build.git`   | `host/bakers-build/bakers-build`  |
- * | `https://host/bakers-build/bakers-build.git`          | `host/bakers-build/bakers-build`  |
- */
-export function normalizeRepoUrl(raw: string | undefined): string | undefined {
-  const trimmed = (raw ?? '').trim();
-  if (trimmed === '') return undefined;
-
-  let host: string;
-  let path: string;
-
-  // `scheme://[user@]host[:port]/path` — checked FIRST, so an `ssh://…:2222/…`
-  // port is never mistaken for the scp form's `host:path` colon.
-  const withScheme = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/(.+)$/.exec(trimmed);
-  if (withScheme?.[1] !== undefined) {
-    const rest = withScheme[1];
-    const slash = rest.indexOf('/');
-    if (slash < 0) return undefined;
-    host = rest.slice(0, slash);
-    path = rest.slice(slash + 1);
-  } else {
-    // The scp-like form `[user@]host:path` — what `git remote get-url` emits
-    // for an ssh clone. A bare local path has no colon and falls out here.
-    const scp = /^(?:[^/@]+@)?([^/:]+):(.+)$/.exec(trimmed);
-    if (scp?.[1] === undefined || scp[2] === undefined) return undefined;
-    host = scp[1];
-    path = scp[2];
-  }
-
-  host = host
-    .replace(/^[^@]*@/, '')
-    .replace(/:\d+$/, '')
-    .toLowerCase();
-  path = path
-    .replace(/^\/+/, '')
-    .replace(/\/+$/, '')
-    .replace(/\.git$/i, '')
-    .replace(/\/+$/, '')
-    .toLowerCase();
-
-  if (host === '' || path === '') return undefined;
-  return `${host}/${path}`;
 }
 
 /** Everything `resolveHere` needs, all injected — two git reads, nothing else. */

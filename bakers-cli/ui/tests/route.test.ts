@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   isTicketIdentifier,
   isUuid,
-  normalizeRepoUrl,
   parseTarget,
   parseTicketIdentifierFromBranch,
   resolveHere,
@@ -11,8 +10,7 @@ import {
 
 // BB-223 — the pure CLI seam of `bakers ui` deep links (spec Decisions 1, 3, 4,
 // 6, 13). Everything here is offline: `parseTarget` is a pure argv function,
-// `normalizeRepoUrl` is a pure string reduction, and `resolveHere`'s only two
-// touchpoints — the current branch and the `origin` remote — are injected seams.
+// and `resolveHere`'s only two touchpoints — the current branch and the `origin` remote — are injected seams.
 
 const UUID = '11111111-2222-3333-4444-555555555555';
 const UUID2 = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
@@ -282,60 +280,6 @@ describe('parseTicketIdentifierFromBranch (AC-2, Finding 3)', () => {
     // version-shaped token can look like an identifier. It fails later at
     // resolution with a named error rather than opening a wrong ticket.
     expect(parseTicketIdentifierFromBranch('release/v2-2026')).toBe('V2-2026');
-  });
-});
-
-// BB-223 revision 4, spec Decision 3: the `--here` project rung matches the
-// cwd's git remote against `bb_project.repository.url`. Git and that field
-// disagree on form — MEASURED here: `git remote get-url origin` yields
-// `git@git.key-tec.de:bakers-build/bakers-build.git` while the stored value is
-// `ssh://git@git.key-tec.de/bakers-build/bakers-build.git`. Normalisation has to bridge
-// exactly that pair, which is why it is a table and not an afterthought.
-describe('normalizeRepoUrl (AC-2, Decision 3)', () => {
-  const CANONICAL = 'host/bakers-build/bakers-build';
-
-  it.each([
-    ['git@host:bakers-build/bakers-build.git', CANONICAL],
-    ['ssh://git@host/bakers-build/bakers-build.git', CANONICAL],
-    ['ssh://git@host:2222/bakers-build/bakers-build.git', CANONICAL],
-    ['https://host/bakers-build/bakers-build.git', CANONICAL],
-    ['https://user@host/bakers-build/bakers-build', CANONICAL],
-    ['https://host/bakers-build/bakers-build/', CANONICAL],
-    ['HTTPS://Host/bakers-build/bakers-build.GIT', CANONICAL],
-    ['git@host:/bakers-build/bakers-build.git', CANONICAL],
-  ])('normalises %s to %s', (raw, expected) => {
-    expect(normalizeRepoUrl(raw)).toBe(expected);
-  });
-
-  it('bridges the measured real-world pair', () => {
-    expect(
-      normalizeRepoUrl('git@git.key-tec.de:bakers-build/bakers-build.git'),
-    ).toBe(
-      normalizeRepoUrl(
-        'ssh://git@git.key-tec.de/bakers-build/bakers-build.git',
-      ),
-    );
-  });
-
-  it('does not collapse two different repos on the same host', () => {
-    expect(normalizeRepoUrl('git@host:bakers-build/bakers-build.git')).not.toBe(
-      normalizeRepoUrl('git@host:keytec/shop.git'),
-    );
-  });
-
-  it.each([
-    ['', 'the empty string'],
-    ['   ', 'blank'],
-    ['nonsense', 'no host/path separator at all'],
-    ['/repos/bakers', 'a bare local path'],
-    ['https://host', 'a host with no path'],
-    ['git@host:', 'a scp form with no path'],
-  ])('yields undefined for %j (%s)', (raw) => {
-    expect(normalizeRepoUrl(raw)).toBeUndefined();
-  });
-
-  it('yields undefined for an absent value', () => {
-    expect(normalizeRepoUrl(undefined)).toBeUndefined();
   });
 });
 
