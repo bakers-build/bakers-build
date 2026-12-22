@@ -18,12 +18,7 @@ const HERE = 'https://vpn.example.org';
 describe('render', () => {
   it('denies by default: no visibility renders only the ownerless machine tag', () => {
     expect(
-      render(
-        { machines: [], blocked: [] },
-        [node('bb-box')],
-        quiet,
-        'vpn.example.org',
-      ),
+      render({ machines: [] }, [node('bb-box')], quiet, 'vpn.example.org'),
     ).toEqual({
       tagOwners: { 'tag:bb-machine': [] },
       hosts: {},
@@ -42,7 +37,6 @@ describe('render', () => {
             viewers: ['ann@example.com'],
           },
         ],
-        blocked: [],
       },
       [node('bb-box')],
       quiet,
@@ -93,7 +87,6 @@ describe('render', () => {
             viewers: ['ann@example.com'],
           },
         ],
-        blocked: [],
       },
       [
         node('bb-lonely'),
@@ -135,7 +128,6 @@ describe('render', () => {
             viewers: ['ann@example.com'],
           },
         ],
-        blocked: [],
       },
       [node('bb-box'), node('bb-solo', '100.64.0.8')],
       (line) => lines.push(line),
@@ -166,7 +158,6 @@ describe('render', () => {
               viewers: ['eve@example.com'],
             },
           ],
-          blocked: [],
         },
         [node('bb-box')],
         (line) => lines.push(line),
@@ -211,7 +202,6 @@ describe('render', () => {
             viewers: ['eve@example.com'],
           },
         ],
-        blocked: [],
       },
       [
         node('bb-box'),
@@ -248,7 +238,6 @@ describe('render', () => {
             },
             { machine_id: 'odd', login_server: HERE, viewers: [viewer] },
           ],
-          blocked: [],
         },
         [node('bb-box'), node('bb-odd', '100.64.0.8')],
         (line) => lines.push(line),
@@ -277,7 +266,6 @@ describe('render', () => {
                 viewers: ['ann@example.com'],
               },
             ],
-            blocked: [],
           },
           [node('bb-box', ip)],
           quiet,

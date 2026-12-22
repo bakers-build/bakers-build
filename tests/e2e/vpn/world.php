@@ -6,7 +6,8 @@
  *
  * `drush php:script tests/e2e/vpn/world.php -- <action> <visibility file>`.
  * `own` takes the workspace's own login server as a third argument and prints
- * the secrets the run needs. The entity hooks rewrite the visibility file, as
+ * the secrets the run needs; `server` only sets it, or clears it without one.
+ * The entity hooks rewrite the visibility file, as
  * in a deployed site.
  */
 
@@ -58,7 +59,6 @@ switch ($action) {
     $login_secret = VpnConsumer::issue($workspace);
     $key = \Drupal::service(ServiceAccountManager::class)->issueKey($bot, date('Y-m-d', time() + 2 * 86400), $lead, 'vpn-e2e');
     print json_encode([
-      'workspace' => $workspace->getSlug(),
       'machine_uuid' => $machine->uuid(),
       'login_id' => VpnConsumer::ofWorkspace($workspace)->get('client_id')->value,
       'login_secret' => $login_secret,
@@ -67,16 +67,21 @@ switch ($action) {
     ]);
     break;
 
+  case 'server':
+    $workspace->set('vpn_login_server', $own_server)->save();
+    break;
+
   case 'leave':
     $seat('blocked');
     break;
 
   case 'block':
-    $lead->block()->save();
+    // The network still knows the device under the earlier e-mail.
+    $lead->setEmail('north-lead-moved@example.test')->block()->save();
     break;
 
   case 'restore':
-    $lead->activate()->save();
+    $lead->setEmail('north-lead@example.test')->activate()->save();
     $seat('active');
     $storage('bb_conductor')->delete($storage('bb_conductor')->loadByProperties($runner));
     $storage('consumer')->delete($storage('consumer')->loadByProperties(['owner_id' => $bot->id(), 'label' => 'vpn-e2e']));

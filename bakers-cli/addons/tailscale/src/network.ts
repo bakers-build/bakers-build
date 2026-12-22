@@ -1,3 +1,4 @@
+import { readFile, writeFile } from 'node:fs/promises';
 import {
   type Device,
   HOST_LABEL,
@@ -7,11 +8,22 @@ import {
   render,
   serverHost,
 } from './policy.js';
-import { caller, type Log, message, Refused, writePolicy } from './sync.js';
+import {
+  caller,
+  type Log,
+  message,
+  type Node,
+  Refused,
+  type User,
+  writePolicy,
+} from './sync.js';
 
 /** What bakers answers for one workspace; people are account UUIDs. */
 export interface NetworkData {
-  login_server: string;
+  /** The workspace's UUID. */
+  workspace: string;
+  /** Null once an admin cleared it. */
+  login_server: string | null;
   machines: {
     machine_id: string;
     /** The machine's own ID; a later machine can take the same `machine_id`. */
@@ -23,23 +35,8 @@ export interface NetworkData {
   members: string[];
 }
 
-interface User {
-  name: string;
-  email?: string;
-  provider?: string;
-  /** For a bakers sign-in: the issuer, then the account's UUID. */
-  providerId?: string;
-}
-
-interface Node {
-  id: string;
-  /** The host name the machine reports. */
-  name: string;
-  givenName: string;
-  tags?: string[];
-  ipAddresses: string[];
-  user?: User | null;
-}
+/** An answer only a person can resolve: it ends the sync. */
+export class Stop extends Error {}
 
 /** The local Headscale user a machine is registered under before it is tagged. */
 const MACHINE_USER = 'bb-machines';
@@ -53,17 +50,31 @@ const tagOf = (uuid: string): string => `tag:bb-m-${uuid}`;
  * devices of accounts that left, admit waiting machines, then keep one correctly
  * named node per machine. A failed or malformed read changes nothing.
  *
+ * `file` remembers the workspace and its login server from the first cycle on; the
+ * API key goes to that address only.
+ *
  * `handled` keeps the logins already used, across cycles. A login ID is never logged.
  */
 export async function syncNetworkOnce(
-  env: { VPN_API_URL: string; VPN_API_KEY: string },
+  apiKey: string,
   issuer: string,
-  read: () => Promise<unknown>,
+  file: string,
+  read: (workspace?: string) => Promise<unknown>,
   fetch: typeof globalThis.fetch,
   log: Log,
   handled: Set<string>,
 ): Promise<void> {
-  const call = caller(`${env.VPN_API_URL}/api/v1`, env.VPN_API_KEY, fetch);
+  const skip = (error: unknown) =>
+    log(`sync skipped, policy unchanged: ${message(error)}`);
+  let data: Network;
+  try {
+    data = await network(file, read);
+  } catch (error) {
+    if (error instanceof Stop) throw error;
+    skip(error);
+    return;
+  }
+  const call = caller(`${data.login_server}/api/v1`, apiKey, fetch);
   const list = async <T>(path: string, key: string): Promise<T[]> => {
     const answer = (await (await call(path)).json()) as Record<string, T[]>;
     if (!Array.isArray(answer?.[key]))
@@ -83,21 +94,19 @@ export async function syncNetworkOnce(
       ? user.providerId.slice(issuer.length)
       : null;
 
-  let data: NetworkData;
   let nodes: Node[];
   let users: User[];
   let live: Partial<Policy>;
   let next: Policy;
   try {
-    [data, nodes, users, live] = await Promise.all([
-      read().then(parse),
+    [nodes, users, live] = await Promise.all([
       list<Node>('/node', 'nodes'),
       list<User>('/user', 'users'),
       livePolicy(call),
     ]);
     next = rules(data, nodes, users, uuidOf, log);
   } catch (error) {
-    log(`sync skipped, policy unchanged: ${message(error)}`);
+    skip(error);
     return;
   }
 
@@ -204,9 +213,72 @@ export async function syncNetworkOnce(
   }
 }
 
+type Network = NetworkData & { login_server: string };
+
+/**
+ * What bakers answers, for the remembered login server only. An admin of the
+ * workspace can change the address, but must not get the API key that way.
+ */
+async function network(
+  file: string,
+  read: (workspace?: string) => Promise<unknown>,
+): Promise<Network> {
+  const known = await remembered(file);
+  const data = parse(await read(known?.workspace));
+  if (data.login_server === null) {
+    if (!known) throw new Error('the workspace names no VPN login server');
+    // Cleared: nobody keeps access and nothing joins.
+    const machines = data.machines.map((machine) => ({
+      ...machine,
+      viewers: [],
+      login_id: null,
+    }));
+    return { ...data, machines, login_server: known.login_server };
+  }
+  const login_server = originOf(data.login_server);
+  if (!known)
+    await writeFile(
+      file,
+      `${JSON.stringify({ workspace: data.workspace, login_server }, null, 2)}\n`,
+      { mode: 0o600, flag: 'wx' },
+    );
+  else if (known.login_server !== login_server)
+    throw new Error(
+      `the VPN login server changed from ${known.login_server} to ${login_server}, which gets no request; if that is right, set login_server to it in ${file}`,
+    );
+  return { ...data, login_server };
+}
+
+/** The workspace and login server of the first cycle; undefined before it. */
+async function remembered(
+  file: string,
+): Promise<{ workspace: string; login_server: string } | undefined> {
+  let text: string;
+  try {
+    text = await readFile(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+  try {
+    const { workspace, login_server } = JSON.parse(text);
+    if (!UUID.test(workspace)) throw new Error('no workspace UUID');
+    return { workspace, login_server: originOf(login_server) };
+  } catch (error) {
+    throw new Error(`${file} is not readable: ${message(error)}`);
+  }
+}
+
+/** Scheme, host and port; throws for anything but https, which would show the API key. */
+function originOf(server: string): string {
+  const url = new URL(server);
+  if (url.protocol !== 'https:') throw new Error(`${server} is not https`);
+  return url.origin;
+}
+
 /** The policy: a rule needs the machine's own tag, its right name, and a known viewer. */
 function rules(
-  data: NetworkData,
+  data: Network,
   nodes: Node[],
   users: User[],
   uuidOf: (user: User) => string | null,
@@ -245,7 +317,6 @@ function rules(
         login_server: data.login_server,
         viewers: viewers.flatMap((uuid) => mails.get(uuid) ?? []),
       })),
-      blocked: [],
     },
     devices,
     log,
@@ -322,8 +393,9 @@ function parse(answer: unknown): NetworkData {
     Array.isArray(value) && value.every((item) => typeof item === 'string');
   if (
     !data ||
-    typeof data.login_server !== 'string' ||
-    serverHost(data.login_server) === null ||
+    typeof data.workspace !== 'string' ||
+    !UUID.test(data.workspace) ||
+    (data.login_server !== null && typeof data.login_server !== 'string') ||
     !strings(data.members) ||
     data.members.length === 0 ||
     !Array.isArray(data.machines) ||

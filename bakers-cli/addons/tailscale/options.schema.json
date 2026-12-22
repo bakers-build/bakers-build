@@ -25,23 +25,9 @@
     "sync": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "workspace",
-        "url",
-        "api_key"
-      ],
-      "description": "The workspace's own Headscale that `bakers tailscale sync` serves; only on the one machine that runs it.",
+      "required": ["api_key"],
+      "description": "For the workspace's own Headscale, which `bakers tailscale sync` serves; only on the one machine that runs it.",
       "properties": {
-        "workspace": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Short name of the workspace, from its address in bakers.build."
-        },
-        "url": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Address of the Headscale, such as https://vpn.example.org."
-        },
         "api_key": {
           "type": "string",
           "minLength": 1,

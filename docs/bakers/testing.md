@@ -93,7 +93,7 @@ trusts the mkcert root logs in with
 `tailscale up --login-server https://vpn.<project>.ddev.site`.
 Headscale waits for `ddev init` to finish: a request during the install breaks the site's cache.
 
-`bash tests/e2e/vpn/run.sh` runs the whole flow on a `recipe-test` site in about four minutes: a runner
+`bash tests/e2e/vpn/run.sh` runs the whole flow on a `recipe-test` site in about five minutes: a runner
 joins `north-bot-runner`, `north-lead` signs in and gets SSH, `south-lead` does not, and leaving the
 team or a block ends access. It then does the same with a second Headscale as a workspace's own, through
 `bakers tailscale sync`; `run.sh site` or `run.sh own` runs one half. It uses this host's `tailscale` binaries in containers, needs a built

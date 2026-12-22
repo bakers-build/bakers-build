@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import {
   type Device,
   grants,
-  MACHINE_TAG,
   type Policy,
   render,
   type Visibility,
@@ -15,6 +14,26 @@ export interface Env {
   VPN_API_KEY: string;
   /** The public host of the Headscale this sync writes to. */
   VPN_DOMAIN: string;
+}
+
+/** A Headscale user. */
+export interface User {
+  name: string;
+  email?: string;
+  provider?: string;
+  /** For a bakers sign-in: the issuer, then the account's UUID. */
+  providerId?: string;
+}
+
+/** A device as Headscale's own API lists it. */
+export interface Node {
+  id: string;
+  /** The host name the machine reports. */
+  name: string;
+  givenName: string;
+  tags?: string[];
+  ipAddresses: string[];
+  user?: User | null;
 }
 
 export type Log = (line: string) => void;
@@ -44,7 +63,9 @@ export async function syncLoop(
 
 /**
  * One cycle: read the visibility file and the tailnet, write the rendered policy if it
- * differs from the live one, then delete blocked accounts' nodes. Any read or
+ * differs from the live one, then delete the devices of accounts that are not
+ * active or have another e-mail by now: a rule names an e-mail, which someone else
+ * can have taken over. Any read or
  * guard failure writes nothing and logs one line; the next cycle retries. A failed
  * write never stops the deletes.
  */
@@ -53,20 +74,27 @@ export async function syncOnce(
   fetch: typeof globalThis.fetch,
   log: Log,
 ): Promise<void> {
-  const call = caller(`${env.VPN_API_URL}/api/v2`, env.VPN_API_KEY, fetch);
+  const call = caller(`${env.VPN_API_URL}/api`, env.VPN_API_KEY, fetch);
   let visibility: Visibility;
   let devices: Device[];
+  let nodes: Node[];
   let live: Partial<Policy>;
   let next: Policy;
   try {
     visibility = await readVisibility(env.VISIBILITY_FILE);
-    const answer = (await (await call('/tailnet/-/devices')).json()) as {
+    const answer = (await (await call('/v2/tailnet/-/devices')).json()) as {
       devices?: Device[];
     };
     if (!Array.isArray(answer?.devices))
       throw new Error('the device answer has no device list');
     devices = answer.devices;
-    live = (await (await call('/tailnet/-/acl')).json()) as Partial<Policy>;
+    const listed = (await (await call('/v1/node')).json()) as {
+      nodes?: Node[];
+    };
+    if (!Array.isArray(listed?.nodes))
+      throw new Error('the node answer has no node list');
+    nodes = listed.nodes;
+    live = (await (await call('/v2/tailnet/-/acl')).json()) as Partial<Policy>;
     next = render(visibility, devices, log, env.VPN_DOMAIN);
   } catch (error) {
     log(`sync skipped, policy unchanged: ${message(error)}`);
@@ -74,21 +102,21 @@ export async function syncOnce(
   }
 
   await writePolicy(live, next, log, () =>
-    call('/tailnet/-/acl', { method: 'POST', body: JSON.stringify(next) }),
+    call('/v2/tailnet/-/acl', { method: 'POST', body: JSON.stringify(next) }),
   );
 
-  const blocked = new Set(visibility.blocked.map((mail) => mail.toLowerCase()));
-  for (const device of devices) {
-    if (
-      (device.tags ?? []).includes(MACHINE_TAG) ||
-      !blocked.has(device.user.toLowerCase())
-    )
+  const mails = new Map(
+    visibility.accounts.map(({ uuid, mail }) => [uuid, mail.toLowerCase()]),
+  );
+  for (const { id, tags, user } of nodes) {
+    // A local Headscale user is the operator's own business.
+    if (tags?.length || user?.provider !== 'oidc') continue;
+    const uuid = user.providerId?.split('/').pop() ?? '';
+    if (mails.has(uuid) && mails.get(uuid) === user.email?.toLowerCase())
       continue;
-    await call(`/device/${encodeURIComponent(device.id)}`, {
-      method: 'DELETE',
-    }).catch((error: unknown) =>
+    await call(`/v1/node/${id}`, { method: 'DELETE' }).catch((error: unknown) =>
       log(
-        `node delete failed for ${device.user} (${device.id}): ${message(error)}`,
+        `node delete failed for ${user.email ?? user.name} (${id}): ${message(error)}`,
       ),
     );
   }
@@ -150,7 +178,13 @@ async function readVisibility(path: string): Promise<Visibility> {
     Array.isArray(list) && list.every((item) => typeof item === 'string');
   if (
     !visibility ||
-    !strings(visibility.blocked) ||
+    !Array.isArray(visibility.accounts) ||
+    // Every site has an active account, so none is malformed.
+    visibility.accounts.length === 0 ||
+    !visibility.accounts.every(
+      (account) =>
+        typeof account?.uuid === 'string' && typeof account.mail === 'string',
+    ) ||
     !Array.isArray(visibility.machines) ||
     !visibility.machines.every(
       (machine) =>

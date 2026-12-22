@@ -143,15 +143,56 @@ final class VpnSyncTest extends KernelTestBase {
    * A non-member is refused, as is an unknown workspace.
    */
   public function testNonMembersReadNothing(): void {
-    foreach ([[$this->outsider, 'side-a'], [$this->contributor, 'no-such-workspace']] as [$account, $slug]) {
+    $side_a = (string) $this->fixture('a', 'bb_workspace')->uuid();
+    foreach ([[$this->outsider, $side_a], [$this->contributor, 'no-such-workspace']] as [$account, $workspace]) {
       try {
-        $this->sync($account, $slug);
+        $this->sync($account, $workspace);
         self::fail('read the data');
       }
       catch (AccessDeniedHttpException) {
         $this->addToAssertionCount(1);
       }
     }
+  }
+
+  /**
+   * The account's one workspace with a login server is the answer's.
+   *
+   * Once the sync knows it, it names it and still reads it after an admin
+   * cleared the login server.
+   */
+  public function testTheAccountsWorkspaceIsFoundAndReadAfterClearing(): void {
+    $this->workspaceMember('b', $this->contributor, 'guest');
+    $side_a = $this->fixture('a', 'bb_workspace');
+    self::assertSame($side_a->uuid(), $this->post(VpnSyncResource::class, $this->contributor, [])->getId());
+
+    $side_a->set('vpn_login_server', NULL)->save();
+    $data = $this->sync($this->contributor, (string) $side_a->uuid());
+    self::assertNull($data['login_server']);
+    self::assertContains($this->guest->uuid(), $data['members']);
+  }
+
+  /**
+   * Several workspaces with a login server, or none, are no answer.
+   */
+  public function testAmbiguousWorkspaceIsNamed(): void {
+    $side_b = $this->fixture('b', 'bb_workspace');
+    $side_b->set('vpn_login_server', 'https://vpn.other.test')->save();
+    self::assertSame('https://vpn.example.org', $this->sync($this->contributor)['login_server'], "another workspace's login server");
+
+    $this->workspaceMember('b', $this->contributor, 'guest');
+    try {
+      $this->sync($this->contributor);
+      self::fail('chose a workspace');
+    }
+    catch (ConflictHttpException $e) {
+      self::assertStringContainsString((string) $this->fixture('a', 'bb_workspace')->label(), $e->getMessage());
+      self::assertStringContainsString((string) $side_b->label(), $e->getMessage());
+    }
+
+    $this->expectException(ConflictHttpException::class);
+    $this->fixture('a', 'bb_workspace')->set('vpn_login_server', NULL)->save();
+    $this->sync($this->guest);
   }
 
   /**
@@ -304,9 +345,9 @@ final class VpnSyncTest extends KernelTestBase {
    * @return array<string, mixed>
    *   The answer's attributes.
    */
-  private function sync(AccountInterface $account, string $slug = 'side-a'): array {
+  private function sync(AccountInterface $account, ?string $workspace = NULL): array {
     $this->container->get(MachineVisibilityInterface::class)->reset();
-    $object = $this->post(VpnSyncResource::class, $account, ['workspace' => $slug]);
+    $object = $this->post(VpnSyncResource::class, $account, $workspace === NULL ? [] : ['workspace' => $workspace]);
     $answer = [];
     foreach (['login_server', 'machines', 'members'] as $field) {
       $answer[$field] = $object->getField($field);

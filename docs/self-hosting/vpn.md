@@ -173,6 +173,8 @@ Choose the bakers.build account it runs as. The sync gets only the machines this
 only those with a runner in the workspace, so a
 [service account](/provision/security/api-keys-and-service-accounts) that is in every team whose
 machines belong to the network fits best. **A machine the account does not see gets no rule and cannot join.**
+The sync serves the one workspace of this account that names a *VPN login server*. If several do, or none,
+it stops with a message that says so; restart it after you fixed that.
 
 On a host that is always on, install the CLI, [connect it](/configuration/connection) as that
 account, and create an API key in your Headscale with `headscale api keys create --expiry 365d`. Put
@@ -182,8 +184,8 @@ the key into the [secrets file](/configuration/machine#secrets-file) `~/.bakers/
 VPN_API_KEY=<the API key>
 ```
 
-Add the Tailscale addon to `~/.bakers/machine.config.js`, with the workspace's short name from its
-address in bakers.build:
+Add the Tailscale addon to `~/.bakers/machine.config.js`. The key is all it needs; the address of your
+Headscale comes from the workspace settings:
 
 ```js
 export default ({ env }) => ({
@@ -192,7 +194,7 @@ export default ({ env }) => ({
     {
       use: '@bakers-build/addon-tailscale',
       with: {
-        sync: { workspace: 'acme', url: 'https://vpn.example.org', api_key: env('VPN_API_KEY') },
+        sync: { api_key: env('VPN_API_KEY') },
       },
     },
   ],
@@ -213,6 +215,12 @@ for a first try or your own service manager; never run both.
 Renew the API key before it expires. The key can change every rule: keep it on this one host, and run
 no agents there, because a run without isolation can read the file.
 
+- **The sync remembers the workspace and its login server** in `~/.bakers/vpn-sync.json` when it first
+  runs, and sends the key to that address only. If someone changes the address in the workspace settings, the sync
+  logs the new one in every cycle and does nothing else, so nobody loses access either. If the change is
+  right, set `login_server` in that file to the new address. A new Headscale also needs its own API key.
+- **Clearing the login server ends all access.** The sync then removes every rule and the devices of people
+  who left. Keep it running until its log shows the `grant_removed` lines.
 - **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
   hand. Two syncs, or two workspaces that name the same Headscale, would overwrite each other's rules
   and remove each other's devices.
@@ -255,7 +263,8 @@ ssh bakers@bb-build
 
 The network checks who you are, so there is no key to create, upload or revoke. Nothing but SSH is
 open. When you lose sight of a machine in bakers.build, the policy sync closes it within a minute,
-and a blocked account loses its devices.
+and a blocked or deleted account loses its devices. Someone whose email changes in bakers.build loses them
+too, and signs in to the network again.
 
 ## The starting policy
 

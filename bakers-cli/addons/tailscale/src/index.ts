@@ -11,7 +11,7 @@ export interface TailscaleOptions {
   /** The runners' OAuth client secret; without it the machine asks to be admitted. */
   client_secret?: string;
   /** What `bakers tailscale sync` serves; the runner itself does not read it. */
-  sync?: { workspace: string; url: string; api_key: string };
+  sync?: { api_key: string };
 }
 
 export function tailscaleHook(

@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { type NetworkData, syncNetworkOnce } from '../src/network.js';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { type NetworkData, Stop, syncNetworkOnce } from '../src/network.js';
 
 const ANN = '7ec10a10-9703-4f6b-8ae1-7087315d2471';
 const BOB = '0b0b0b0b-9703-4f6b-8ae1-7087315d2471';
@@ -7,6 +10,7 @@ const BOX = 'b0770000-0000-4000-8000-000000000001';
 const BOX_TAG = `tag:bb-m-${BOX}`;
 const LOGIN = 'hskey-authreq-9cfd90ecde1b1965d2174e7e';
 const ISSUER = 'https://bakers.test/';
+const ACME = '2a92d03c-c4c6-41dc-b194-31aa299ed064';
 
 interface FakeNode {
   id: string;
@@ -36,6 +40,7 @@ const box = (over: Partial<FakeNode> = {}): FakeNode => ({
   ...over,
 });
 const data = (over: Partial<NetworkData> = {}): NetworkData => ({
+  workspace: ACME,
   login_server: 'https://vpn.example.org',
   machines: [{ machine_id: 'Box', uuid: BOX, viewers: [ANN], login_id: null }],
   members: [ANN, BOB],
@@ -62,7 +67,12 @@ function world(state: {
     waiting: [] as string[],
     ...state,
   };
+  const directory = mkdtempSync(join(tmpdir(), 'vpn-sync-'));
+  onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, 'vpn-sync.json');
   const calls: string[] = [];
+  const hosts = new Set<string>();
+  const asked: (string | undefined)[] = [];
   const lines: string[] = [];
   const handled = new Set<string>();
   const json = (body: unknown, status = 200) =>
@@ -71,6 +81,7 @@ function world(state: {
     const call = `${init?.method ?? 'GET'} ${String(input).replace(/^https:\/\/[^/]+/, '')}`;
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push(call);
+    hosts.add(new URL(String(input)).host);
     if (s.down && call.includes(s.down)) return json({ message: 'down' }, 500);
     if (call === 'GET /api/v1/node') return json({ nodes: s.nodes });
     if (call === 'GET /api/v1/user') return json({ users: s.users });
@@ -129,15 +140,20 @@ function world(state: {
   }) as typeof globalThis.fetch;
   const sync = () =>
     syncNetworkOnce(
-      { VPN_API_URL: 'https://vpn.test', VPN_API_KEY: 'vpn-key' },
+      'vpn-key',
       ISSUER,
-      async () => s.data as NetworkData,
+      file,
+      async (workspace) => {
+        asked.push(workspace);
+        if (s.data instanceof Error) throw s.data;
+        return s.data;
+      },
       fetch,
       (line) => lines.push(line),
       handled,
     );
   const writes = () => calls.filter((call) => !call.startsWith('GET'));
-  return { s, calls, lines, sync, writes };
+  return { s, file, calls, hosts, asked, lines, sync, writes };
 }
 
 const rules = (policy: Record<string, any> | null) =>
@@ -240,7 +256,10 @@ describe('failed reads', () => {
       },
     ],
     ['an empty member list', data({ members: [] })],
-    ['no login server', data({ login_server: null })],
+    ['no login server before one was remembered', data({ login_server: null })],
+    ['a missing login server', { ...data(), login_server: undefined }],
+    ['a login server without https', data({ login_server: 'http://vpn.test' })],
+    ['no workspace', { ...data(), workspace: undefined }],
   ])('changes nothing on %s', async (_name, answer) => {
     const w = world({
       data: answer,
@@ -262,6 +281,85 @@ describe('failed reads', () => {
     await w.sync();
     expect(w.writes()).toEqual([]);
     expect(w.lines).toHaveLength(1);
+  });
+});
+
+describe('the login server', () => {
+  const NEW = data({ login_server: 'https://new.example.org' });
+  const devices = () => [
+    box(),
+    box({ id: '8', tags: [], user: person(ANN, 'ann') }),
+    box({ id: '9', tags: [], user: person(BOB, 'bob') }),
+  ];
+
+  it('is taken from the workspace and remembered with it', async () => {
+    const w = world({ data: data(), nodes: [box()] });
+    await w.sync();
+    await w.sync();
+    expect([...w.hosts]).toEqual(['vpn.example.org']);
+    expect(w.asked).toEqual([undefined, ACME]);
+    expect(JSON.parse(readFileSync(w.file, 'utf8'))).toEqual({
+      workspace: ACME,
+      login_server: 'https://vpn.example.org',
+    });
+  });
+
+  it('gets no request at a changed address until a person confirms it', async () => {
+    const w = world({ data: data(), nodes: devices() });
+    await w.sync();
+    const before = structuredClone(w.s.policy);
+    w.calls.length = 0;
+    w.lines.length = 0;
+    w.s.data = { ...NEW, members: [ANN] };
+    await w.sync();
+    expect(w.calls).toEqual([]);
+    expect(w.s.policy).toEqual(before);
+    expect(w.lines).toHaveLength(1);
+    expect(w.lines[0]).toContain('https://new.example.org');
+    expect(w.lines[0]).toContain(w.file);
+
+    writeFileSync(
+      w.file,
+      JSON.stringify({
+        workspace: ACME,
+        login_server: 'https://new.example.org/',
+      }),
+    );
+    await w.sync();
+    expect([...w.hosts]).toEqual(['vpn.example.org', 'new.example.org']);
+  });
+
+  it('is the remembered one once cleared: no grants, no devices of leavers, no new machine', async () => {
+    const w = world({ data: data(), nodes: devices() });
+    await w.sync();
+    expect(rules(w.s.policy)).toEqual(['ann@example.com bb-box:22']);
+    w.s.waiting = [LOGIN];
+    w.s.data = data({
+      login_server: null,
+      members: [ANN],
+      machines: [
+        { machine_id: 'box', uuid: BOX, viewers: [ANN], login_id: LOGIN },
+      ],
+    });
+    await w.sync();
+    expect(rules(w.s.policy)).toEqual([]);
+    expect(w.s.policy?.ssh).toEqual([]);
+    expect(w.s.nodes.map((n) => n.id)).toEqual(['7', '8']);
+    expect([...w.hosts]).toEqual(['vpn.example.org']);
+  });
+
+  it('is not guessed from an unreadable file', async () => {
+    const w = world({ data: data(), nodes: [box()] });
+    writeFileSync(w.file, '{"workspace":');
+    await w.sync();
+    expect(w.calls).toEqual([]);
+    expect(w.lines).toHaveLength(1);
+  });
+
+  it('ends the sync when bakers cannot tell which workspace is meant', async () => {
+    const w = world({ data: new Stop('Acme and Other') });
+    await expect(w.sync()).rejects.toThrow('Acme and Other');
+    expect(w.calls).toEqual([]);
   });
 });
 

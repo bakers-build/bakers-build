@@ -17,7 +17,8 @@ use Psr\Log\LoggerInterface;
  * Writes machine visibility to a file for the private-network policy sync.
  *
  * Per machine its network's login server and the e-mails of its active
- * viewers, plus the e-mails of blocked accounts. Only containers that mount the
+ * viewers, plus the active accounts, so the sync finds everyone else's devices
+ * after a block, a deletion or a changed e-mail. Only containers that mount the
  * file's volume read it, so no account, permission or endpoint guards it. The
  * setting `bb_vpn_visibility_file` names the file; without it nothing is
  * written.
@@ -109,9 +110,9 @@ final class MachineVisibilityExport implements DestructableInterface {
   /**
    * The file's content.
    *
-   * @return array{machines: list<array{machine_id: string, login_server: string|null, viewers: list<string>}>, blocked: list<string>}
+   * @return array{machines: list<array{machine_id: string, login_server: string|null, viewers: list<string>}>, accounts: list<array{uuid: string, mail: string}>}
    *   Machines by machine_id with their login server and their viewers'
-   *   e-mails, and blocked e-mails.
+   *   e-mails, and the active accounts that have an e-mail, by e-mail.
    */
   private function build(): array {
     // Another request may have changed what this one loaded before the lock.
@@ -135,8 +136,14 @@ final class MachineVisibilityExport implements DestructableInterface {
       ];
     }
     usort($machines, static fn (array $a, array $b): int => strcmp($a['machine_id'], $b['machine_id']));
-    $blocked = $users->getQuery()->accessCheck(FALSE)->condition('status', 0)->condition('uid', 0, '>')->execute();
-    return ['machines' => $machines, 'blocked' => $this->mails($users->loadMultiple($blocked))];
+    $active = $users->getQuery()->accessCheck(FALSE)->condition('status', 1)->exists('mail')->sort('mail')->execute();
+    $accounts = [];
+    foreach ($users->loadMultiple($active) as $user) {
+      if ($user instanceof UserInterface && $user->getEmail()) {
+        $accounts[] = ['uuid' => (string) $user->uuid(), 'mail' => $user->getEmail()];
+      }
+    }
+    return ['machines' => $machines, 'accounts' => $accounts];
   }
 
   /**

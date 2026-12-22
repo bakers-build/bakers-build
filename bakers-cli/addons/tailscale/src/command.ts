@@ -1,15 +1,17 @@
+import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   type BbCommandHost,
   type BbCommandPlugin,
   type BbConnectionLoadOptions,
   createBbConnectionClient,
+  homeBbDir,
   loadBbConfig,
   machineUiConfigPath,
   readConfigAddons,
 } from '@bakers-build/core';
 import type { TailscaleOptions } from './index.js';
-import { syncNetworkOnce } from './network.js';
+import { Stop, syncNetworkOnce } from './network.js';
 import { type Log, message, TIMEOUT_MS } from './sync.js';
 
 const ADDON = '@bakers-build/addon-tailscale';
@@ -39,32 +41,44 @@ const tailscaleCommand: BbCommandPlugin = {
   },
 };
 
-/** Keeps the workspace's Headscale in step with bakers until the process ends; a failed cycle is logged and retried. */
+/** Keeps the Headscale of the account's workspace in step with bakers until the process ends; a failed cycle is logged and retried. */
 export async function runSync(
   host: BbCommandHost,
   sync: Sync | undefined,
   log: Log,
   load: BbConnectionLoadOptions = {},
 ): Promise<never> {
-  const { workspace, url, api_key } = checked(sync);
-  const env = { VPN_API_URL: url.replace(/\/+$/, ''), VPN_API_KEY: api_key };
+  const key = apiKey(sync);
   const connection = await loadBbConfig(host, load);
   const issuer = `${connection.site.base_url.replace(/\/+$/, '')}/`;
   // A new client per cycle picks up a renewed sign-in.
-  const read = async () => {
+  const read = async (workspace?: string) => {
     const client = await createBbConnectionClient(connection, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    const answer = (await client.post('bakers/vpn/sync', {
-      data: { attributes: { workspace } },
-    })) as { data?: { attributes?: unknown } } | undefined;
-    return answer?.data?.attributes;
+    const answer = (await client
+      .post('bakers/vpn/sync', {
+        data: { attributes: workspace ? { workspace } : {} },
+      })
+      .catch((error: unknown) => {
+        const { status, body } = error as {
+          status?: number;
+          body?: { errors?: { detail?: string }[] };
+        };
+        if (status !== 409) throw error;
+        throw new Stop(body?.errors?.[0]?.detail ?? message(error));
+      })) as { data?: { id?: string; attributes?: object } } | undefined;
+    return { ...answer?.data?.attributes, workspace: answer?.data?.id };
   };
+  const file = join(homeBbDir(), 'vpn-sync.json');
   const handled = new Set<string>();
   for (;;) {
-    await syncNetworkOnce(env, issuer, read, fetch, log, handled).catch(
-      (error: unknown) => log(`sync failed: ${message(error)}`),
-    );
+    try {
+      await syncNetworkOnce(key, issuer, file, read, fetch, log, handled);
+    } catch (error) {
+      if (error instanceof Stop) throw error;
+      log(`sync failed: ${message(error)}`);
+    }
     await sleep(15_000);
   }
 }
@@ -79,14 +93,13 @@ export async function syncOptions(
   return entry?.with?.sync;
 }
 
-/** Throws naming what is missing: the options reach this unchecked. */
-export function checked(sync: Sync | undefined): Sync {
-  for (const key of ['workspace', 'url', 'api_key'] as const)
-    if (typeof sync?.[key] !== 'string' || !sync[key])
-      throw new Error(
-        `with.sync.${key} of '${ADDON}' is not set in addons[] of ${machineUiConfigPath()}`,
-      );
-  return sync as Sync;
+/** Throws when it is missing: the options reach this unchecked. */
+export function apiKey(sync: Sync | undefined): string {
+  if (typeof sync?.api_key !== 'string' || !sync.api_key)
+    throw new Error(
+      `with.sync.api_key of '${ADDON}' is not set in addons[] of ${machineUiConfigPath()}`,
+    );
+  return sync.api_key;
 }
 
 export default tailscaleCommand;

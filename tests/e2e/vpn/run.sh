@@ -5,7 +5,7 @@
 #   bash tests/e2e/vpn/run.sh [site|own]    one half only
 # Needs a built bakers-cli (`pnpm -r run build`) and tailscale and tailscaled on this host, whose
 # binaries the test nodes run in containers; the host's own Tailscale is never touched.
-# Restores the site and the network when it ends. Takes about four minutes: the syncs' real cadence.
+# Restores the site and the network when it ends. Takes about five minutes: the syncs' real cadence.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 half=${1:-all}
@@ -144,7 +144,7 @@ took=$((SECONDS - start))
 wait_for 5 logged grant_removed || fail "AC7 the removal is not logged"
 pass "AC4 leaving the team ended access after $took s"
 
-# --- AC4: a blocked account loses its device.
+# --- AC4: a blocked account loses its device, although its e-mail changed since it signed in.
 world block
 wait_for 60 bash -c "! docker exec ddev-$site-headscale headscale nodes list -o json | grep -q north-lead@" || fail "AC4 the blocked account keeps its device"
 nodes | jq -e 'length == 2' >/dev/null || fail "AC4 more than the blocked account's device is gone"
@@ -230,7 +230,7 @@ mkdir -m 700 "$work/bakers"
 (umask 077; echo "VPN_API_KEY=$own_key" >"$work/bakers/.bakers.env")
 cat >"$work/bakers/machine.config.js" <<JS
 export default ({ env }) => ({ schema_version: 1, machine_id: 'vpn-e2e-sync', label: 'vpn-e2e-sync', addons: [{ use: '@bakers-build/addon-tailscale', with: {
-  sync: { workspace: '$(of workspace)', url: 'https://$domain', api_key: env('VPN_API_KEY') },
+  sync: { api_key: env('VPN_API_KEY') },
 } }] });
 JS
 container sync -v "$work/bakers:/bakers-home:ro" \
@@ -267,10 +267,22 @@ wait_for 45 ssh_ lead bakers || fail "own: no ssh after joining again"
 [ -n "$(machine_node)" ] || fail "own: joining again left two nodes or a wrong name"
 pass "own: joining again leaves one node (was $before, is $(machine_node | jq -r .id))"
 
+# --- The sync stays with the address it started with: another one is not used, a cleared one ends all access.
+gone() { ! ssh_ lead bakers; }
+world server https://elsewhere.example.org
+wait_for 45 logged 'login server changed' || fail "own: the changed login server is not logged"
+ssh_ lead bakers || fail "own: a changed login server ended access"
+pass "own: a changed login server is logged and changes nothing"
+world server
+wait_for 60 gone || fail "own: north-lead still gets in after the login server was cleared"
+nodes | jq -e 'length == 3' >/dev/null || fail "own: clearing the login server removed a member's device"
+world server "https://$domain"
+wait_for 60 ssh_ lead bakers || fail "own: no ssh after the login server was set again"
+pass "own: clearing the login server ends access, setting it again restores it"
+
 # --- Losing sight ends access within 60 s, a block removes the device.
 start=$SECONDS
 world leave
-gone() { ! ssh_ lead bakers; }
 wait_for 60 gone || fail "own: north-lead still gets in after 60 s"
 took=$((SECONDS - start)); [ $took -lt 60 ] || fail "own: revocation took $took s"
 pass "own: leaving the team ended access after $took s"

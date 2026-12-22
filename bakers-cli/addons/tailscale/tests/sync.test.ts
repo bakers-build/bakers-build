@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Device, Policy, Visibility } from '../src/policy.js';
-import { type Env, syncLoop, syncOnce } from '../src/sync.js';
+import { type Env, type Node, syncLoop, syncOnce } from '../src/sync.js';
 
 const box: Device = {
   id: '7',
@@ -12,6 +12,21 @@ const box: Device = {
   addresses: ['100.64.0.7'],
   tags: ['tag:bb-machine'],
 };
+const ANN = '7ec10a10-9703-4f6b-8ae1-7087315d2471';
+const EVE = '0e0e0e0e-9703-4f6b-8ae1-7087315d2471';
+/** An untagged device, with the e-mail Headscale kept from the account's last sign-in. */
+const laptop = (id: string, uuid: string, email: string): Node => ({
+  id,
+  name: `laptop-${id}`,
+  givenName: `laptop-${id}`,
+  ipAddresses: [`100.64.0.${id}`],
+  user: {
+    name: email,
+    email,
+    provider: 'oidc',
+    providerId: `https://bakers.test/${uuid}`,
+  },
+});
 const empty: Policy = {
   tagOwners: { 'tag:bb-machine': [] },
   hosts: {},
@@ -39,6 +54,7 @@ const granted: Policy = {
 function world(state: {
   visibility: Visibility;
   devices: Device[];
+  nodes?: Node[];
   policy: unknown;
   down?: string;
   deleteFails?: boolean;
@@ -68,6 +84,7 @@ function world(state: {
       return new Response('down', { status: 500 });
     if (call === 'GET /api/v2/tailnet/-/devices')
       return json({ devices: state.devices });
+    if (call === 'GET /api/v1/node') return json({ nodes: state.nodes ?? [] });
     if (call === 'GET /api/v2/tailnet/-/acl') return json(state.policy);
     if (call === 'POST /api/v2/tailnet/-/acl') {
       state.policy = JSON.parse(String(init?.body));
@@ -95,7 +112,7 @@ const sees = (viewers: string[]): Visibility => ({
   machines: [
     { machine_id: 'box', login_server: 'https://vpn.example.org', viewers },
   ],
-  blocked: [],
+  accounts: [{ uuid: ANN, mail: 'ann@example.com' }],
 });
 const writes = (calls: string[]) =>
   calls.filter((call) => call === 'POST /api/v2/tailnet/-/acl').length;
@@ -135,6 +152,7 @@ describe('syncOnce', () => {
   it.each([
     ['the visibility file', 'visibility file'],
     ['the device list', '/devices'],
+    ['the node list', '/v1/node'],
     ['the policy read', 'GET /api/v2/tailnet/-/acl'],
   ])('writes nothing and logs one line when %s fails or is missing, then converges once it is back', async (_name, down) => {
     const w = world({
@@ -158,6 +176,7 @@ describe('syncOnce', () => {
     const outside: Device = { ...box, addresses: ['10.0.0.1'] };
     for (const [visibility, device] of [
       [{ machines: 'x' } as unknown as Visibility, box],
+      [{ ...sees(['ann@example.com']), accounts: [] }, box],
       [sees(['ann@example.com']), outside],
     ] as const) {
       const w = world({ visibility, devices: [device], policy: empty });
@@ -167,24 +186,16 @@ describe('syncOnce', () => {
     }
   });
 
-  it('still revokes grants and deletes blocked nodes when one viewer has an odd e-mail', async () => {
-    const laptop: Device = {
-      id: '8',
-      name: 'laptop',
-      user: 'eve@example.com',
-      addresses: ['100.64.0.8'],
-    };
+  it("still revokes grants and deletes a blocked account's device when one viewer has an odd e-mail", async () => {
     const w = world({
-      visibility: {
-        ...sees(['admin@localhost']),
-        blocked: ['eve@example.com'],
-      },
-      devices: [box, laptop],
+      visibility: sees(['admin@localhost']),
+      devices: [box],
+      nodes: [laptop('8', EVE, 'eve@example.com')],
       policy: granted,
     });
     await syncOnce(w.env, w.fetch, w.log);
     expect(w.state.policy).toEqual(empty);
-    expect(w.calls).toContain('DELETE /api/v2/device/8');
+    expect(w.calls).toContain('DELETE /api/v1/node/8');
   });
 
   /** The world's API, except that a policy write ends in `post`. */
@@ -195,27 +206,17 @@ describe('syncOnce', () => {
 
   it('logs a refused write with its status and body, and still deletes blocked nodes', async () => {
     const w = world({
-      visibility: {
-        ...sees(['ann@example.com']),
-        blocked: ['eve@example.com'],
-      },
-      devices: [
-        box,
-        {
-          id: '8',
-          name: 'laptop',
-          user: 'eve@example.com',
-          addresses: ['100.64.0.8'],
-        },
-      ],
+      visibility: sees(['ann@example.com']),
+      devices: [box],
+      nodes: [laptop('8', EVE, 'eve@example.com')],
       policy: empty,
     });
     const refuse = async () => new Response('bad policy', { status: 400 });
     await syncOnce(w.env, posting(w, refuse), w.log);
     expect(w.lines).toEqual([
-      'policy write rejected: /tailnet/-/acl answered 400 bad policy',
+      'policy write rejected: /v2/tailnet/-/acl answered 400 bad policy',
     ]);
-    expect(w.calls).toContain('DELETE /api/v2/device/8');
+    expect(w.calls).toContain('DELETE /api/v1/node/8');
   });
 
   it.each([
@@ -264,44 +265,56 @@ describe('syncOnce', () => {
     ]);
   });
 
-  it('deletes only the untagged nodes of blocked accounts, and logs a failed delete', async () => {
-    const nodes: Device[] = [
-      box,
-      {
-        id: '8',
-        name: 'laptop',
-        user: 'Eve@example.com',
-        addresses: ['100.64.0.8'],
-      },
-      {
-        id: '9',
-        name: 'bb-evebox',
-        user: 'eve@example.com',
-        addresses: ['100.64.0.9'],
-        tags: ['tag:bb-machine'],
-      },
-      {
-        id: '10',
-        name: 'phone',
-        user: 'ann@example.com',
-        addresses: ['100.64.0.10'],
-      },
-    ];
+  it('deletes the devices of accounts that are not active, and logs a failed delete', async () => {
+    const local = { name: 'local', email: 'local@example.com' };
     const w = world({
-      visibility: { ...sees([]), blocked: ['eve@example.com'] },
-      devices: nodes,
+      visibility: sees([]),
+      devices: [box],
+      nodes: [
+        laptop('8', EVE, 'eve@example.com'),
+        { ...laptop('9', EVE, 'eve@example.com'), tags: ['tag:bb-machine'] },
+        laptop('10', ANN, 'Ann@example.com'),
+        { ...laptop('11', EVE, 'local@example.com'), user: local },
+      ],
       policy: empty,
     });
     await syncOnce(w.env, w.fetch, w.log);
     expect(w.calls.filter((call) => call.startsWith('DELETE'))).toEqual([
-      'DELETE /api/v2/device/8',
+      'DELETE /api/v1/node/8',
     ]);
 
     w.state.deleteFails = true;
     await syncOnce(w.env, w.fetch, w.log);
     expect(w.lines).toEqual([
-      'node delete failed for Eve@example.com (8): /device/8 answered 500 nope',
+      'node delete failed for eve@example.com (8): /v1/node/8 answered 500 nope',
     ]);
+  });
+
+  it.each([
+    [
+      'its account changed the e-mail and was then blocked',
+      sees([]),
+      laptop('8', EVE, 'eve@example.com'),
+    ],
+    [
+      'another account took its e-mail',
+      sees(['ann@example.com']),
+      laptop('8', EVE, 'ann@example.com'),
+    ],
+    [
+      'its account has another e-mail now, so a rule for the old one could mean someone else',
+      sees(['ann@example.com']),
+      laptop('8', ANN, 'ann-before@example.com'),
+    ],
+  ])('deletes a device when %s', async (_name, visibility, node) => {
+    const w = world({
+      visibility,
+      devices: [box],
+      nodes: [node],
+      policy: empty,
+    });
+    await syncOnce(w.env, w.fetch, w.log);
+    expect(w.calls).toContain('DELETE /api/v1/node/8');
   });
 
   it('logs one JSON line per added and removed grant on a write, and none without one', async () => {
@@ -341,18 +354,10 @@ describe('syncOnce', () => {
   });
 
   it('still audits and deletes nodes when a live rule has no source or destination', async () => {
-    const laptop: Device = {
-      id: '8',
-      name: 'laptop',
-      user: 'eve@example.com',
-      addresses: ['100.64.0.8'],
-    };
     const w = world({
-      visibility: {
-        ...sees(['ann@example.com']),
-        blocked: ['eve@example.com'],
-      },
-      devices: [box, laptop],
+      visibility: sees(['ann@example.com']),
+      devices: [box],
+      nodes: [laptop('8', EVE, 'eve@example.com')],
       policy: { acls: [{ action: 'accept' }] },
     });
     await syncOnce(w.env, w.fetch, w.log);
@@ -360,7 +365,7 @@ describe('syncOnce', () => {
     expect(w.lines.map((line) => JSON.parse(line).event)).toEqual([
       'grant_added',
     ]);
-    expect(w.calls).toContain('DELETE /api/v2/device/8');
+    expect(w.calls).toContain('DELETE /api/v1/node/8');
   });
 });
 

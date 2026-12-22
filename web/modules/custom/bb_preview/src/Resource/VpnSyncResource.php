@@ -13,9 +13,11 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_inbox\Resource\PlainResourceTrait;
 use Drupal\jsonapi\ResourceResponse;
 use Drupal\jsonapi_resources\Resource\ResourceBase;
+use Drupal\og\OgMembershipInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\Routing\Route;
 
 /**
@@ -56,14 +58,15 @@ final class VpnSyncResource extends ResourceBase implements ContainerInjectionIn
   }
 
   /**
-   * Handles the sync POST: `{workspace}`, the workspace's slug.
+   * Handles the sync POST: `{workspace}`, the UUID an earlier answer had as id.
+   *
+   * Without it the answer is of the account's one workspace that names a login
+   * server.
    */
   public function process(Request $request): ResourceResponse {
-    $slug = $this->requestAttributes($request)['workspace'] ?? NULL;
-    $found = is_string($slug) && $slug !== ''
-      ? $this->entityTypeManager->getStorage('bb_workspace')->loadByProperties(['slug' => $slug])
-      : [];
-    $workspace = reset($found);
+    $uuid = $this->requestAttributes($request)['workspace'] ?? NULL;
+    $found = is_string($uuid) ? $this->entityTypeManager->getStorage('bb_workspace')->loadByProperties(['uuid' => $uuid]) : [];
+    $workspace = $uuid === NULL ? $this->onlyWorkspace() : reset($found);
     $members = $workspace instanceof BbWorkspaceInterface ? $this->members->uuids($workspace) : [];
     // One answer for both, so a stranger learns no workspace name.
     if (!$workspace instanceof BbWorkspaceInterface || !isset($members[(int) $this->currentUser->id()])) {
@@ -74,6 +77,36 @@ final class VpnSyncResource extends ResourceBase implements ContainerInjectionIn
       'machines' => $this->network->machines($workspace, $this->currentUser),
       'members' => array_values($members),
     ]);
+  }
+
+  /**
+   * The one workspace of the account that names a login server.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\ConflictHttpException
+   *   When none or several do; the message names them.
+   */
+  private function onlyWorkspace(): BbWorkspaceInterface {
+    $memberships = $this->entityTypeManager->getStorage('og_membership')->loadByProperties([
+      'entity_type' => 'bb_workspace',
+      'uid' => $this->currentUser->id(),
+      'state' => OgMembershipInterface::STATE_ACTIVE,
+    ]);
+    $found = [];
+    foreach ($memberships as $membership) {
+      assert($membership instanceof OgMembershipInterface);
+      $workspace = $membership->getGroup();
+      if ($workspace instanceof BbWorkspaceInterface && !$workspace->get('vpn_login_server')->isEmpty()) {
+        $found[(int) $workspace->id()] = $workspace;
+      }
+    }
+    if ($found === []) {
+      throw new ConflictHttpException('No workspace of this account names a VPN login server. Enter it in the workspace settings first.');
+    }
+    if (count($found) > 1) {
+      $names = implode(', ', array_map(static fn (BbWorkspaceInterface $workspace): string => (string) $workspace->label(), $found));
+      throw new ConflictHttpException("Several workspaces of this account name a VPN login server: $names. Run the sync as an account that is in one of them only.");
+    }
+    return reset($found);
   }
 
 }

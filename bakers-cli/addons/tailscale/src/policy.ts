@@ -1,6 +1,6 @@
 /**
  * What bakers writes: per machine the login server of its network and the
- * e-mails that may see it, plus blocked accounts.
+ * e-mails that may see it, plus the active accounts.
  */
 export interface Visibility {
   machines: {
@@ -8,7 +8,7 @@ export interface Visibility {
     login_server: string | null;
     viewers: string[];
   }[];
-  blocked: string[];
+  accounts: { uuid: string; mail: string }[];
 }
 
 /** One tailnet node as the Tailscale API lists it. */
@@ -50,7 +50,7 @@ export const hostOf = (machineId: string): string =>
  * when the result could grant more than that, so the caller writes nothing.
  */
 export function render(
-  visibility: Visibility,
+  visibility: Pick<Visibility, 'machines'>,
   devices: Device[],
   log: (line: string) => void,
   domain: string,

@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * Drupal writes machine visibility to a file for the private-network sync.
  *
  * Per machine its machine_id, its network's login server and the e-mails of its
- * active viewers, plus the e-mails of blocked accounts, rewritten at the end of
+ * active viewers, plus the active accounts, rewritten at the end of
  * every request that changed them and on every cron run.
  */
 #[Group('bb_core')]
@@ -81,6 +81,7 @@ final class MachineVisibilityExportTest extends KernelTestBase {
     foreach ($types as $type) {
       $this->installEntitySchema($type);
     }
+    $this->installSchema('user', ['users_data']);
     $this->installConfig(['system', 'user']);
     $this->installOgScopeFixture();
     $this->installConfig(['bb_api_key']);
@@ -109,15 +110,16 @@ final class MachineVisibilityExportTest extends KernelTestBase {
   }
 
   /**
-   * The file lists every machine's active viewers and the blocked accounts.
+   * The file lists every machine's active viewers and the active accounts.
    */
-  public function testTheFileListsActiveViewersAndBlockedAccounts(): void {
+  public function testTheFileListsActiveViewersAndAccounts(): void {
     self::assertSame([
       'machines' => [
         ['machine_id' => 'bot-box', 'login_server' => NULL, 'viewers' => ['dev@example.com']],
         ['machine_id' => 'own-box', 'login_server' => NULL, 'viewers' => ['owner@example.com']],
       ],
-      'blocked' => ['gone@example.com'],
+      // No bot, which has no e-mail, and no blocked account.
+      'accounts' => $this->listed('dev', 'owner'),
     ], $this->read());
   }
 
@@ -132,7 +134,15 @@ final class MachineVisibilityExportTest extends KernelTestBase {
     $this->accounts['owner']->block()->save();
     $this->endRequest();
     self::assertSame([], $this->read()['machines'][1]['viewers'], 'a blocked owner');
-    self::assertSame(['gone@example.com', 'owner@example.com'], $this->read()['blocked']);
+    self::assertSame($this->listed('dev'), $this->read()['accounts']);
+
+    $this->accounts['dev']->setEmail('new@example.com')->save();
+    $this->endRequest();
+    self::assertSame(['new@example.com'], array_column($this->read()['accounts'], 'mail'), 'a changed e-mail');
+
+    $this->accounts['dev']->delete();
+    $this->endRequest();
+    self::assertSame([], $this->read()['accounts'], 'a deleted account');
 
     $this->machines['own-box']->delete();
     $this->endRequest();
@@ -429,6 +439,19 @@ final class MachineVisibilityExportTest extends KernelTestBase {
     $data = json_decode((string) file_get_contents($this->file), TRUE, flags: JSON_THROW_ON_ERROR);
     self::assertIsArray($data);
     return $data;
+  }
+
+  /**
+   * The file's entries of fixture accounts.
+   *
+   * @return list<array{uuid: string, mail: string}>
+   *   One entry per name.
+   */
+  private function listed(string ...$names): array {
+    return array_values(array_map(fn (string $name): array => [
+      'uuid' => (string) $this->accounts[$name]->uuid(),
+      'mail' => $name . '@example.com',
+    ], $names));
   }
 
   /**
