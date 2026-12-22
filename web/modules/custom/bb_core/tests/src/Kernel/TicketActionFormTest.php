@@ -10,9 +10,12 @@ use Drupal\Core\Form\FormState;
 use Drupal\Core\Render\Element;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Form\InterventionLinks;
+use Drupal\bb_core\Run\RunInterventions;
 use Drupal\bb_core\Ticket\TicketInterventions;
 use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -259,7 +262,7 @@ final class TicketActionFormTest extends KernelTestBase {
     $ticket = $this->ticket('bb_work', 'working');
     $foreign = $this->createRun($this->ticket('bb_work', 'working'), 'running');
     $this->askAboutRun($foreign);
-    self::assertFalse(TicketInterventions::mayCancelRun($foreign, $ticket));
+    self::assertArrayNotHasKey('bb_confirm', $this->actionForm($ticket)['actions']);
     $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL));
     self::assertSame('running', $this->reloadRun($foreign)->getRunState());
     self::assertSame('working', $this->reload($ticket)->getState()->getId());
@@ -275,7 +278,7 @@ final class TicketActionFormTest extends KernelTestBase {
     $this->setCurrentUser($viewer);
 
     self::assertFalse(TicketInterventions::mayCancelTicket($this->reload($ticket)));
-    self::assertFalse(TicketInterventions::mayCancelRun($this->reloadRun($run), $this->reload($ticket)));
+    self::assertFalse($this->container->get('bb_core.run_interventions')->allowed(RunInterventions::CANCEL, $this->reloadRun($run)));
     $this->askAboutRun($run);
     $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL));
     $this->submit('action', $ticket, $this->postedState('bb_confirm', 'working'));
@@ -284,19 +287,73 @@ final class TicketActionFormTest extends KernelTestBase {
   }
 
   /**
-   * Only claimed and running runs can be cancelled.
+   * The confirmation is titled by its action; only an allowed run is numbered.
    */
-  public function testOnlyActiveRunsCanBeCancelled(): void {
-    $ticket = $this->ticket('bb_work', 'working');
-    self::assertTrue(TicketInterventions::mayCancelRun($this->createRun($ticket, 'claimed'), $ticket));
-    self::assertTrue(TicketInterventions::mayCancelRun($this->createRun($ticket, 'running'), $ticket));
-    // Created first, so a newer non-failed run keeps the ticket from waiting.
-    $runs = [];
-    foreach (['failed', 'done', 'expired', 'cancelled'] as $state) {
-      $runs[$state] = $this->createRun($ticket, $state);
+  public function testRunActionDialogTitleNamesTheAction(): void {
+    [$ticket, $run] = $this->failedRunOnAssignedTicket();
+    [, $foreign] = $this->failedRunOnAssignedTicket();
+    $this->adminConductor('other');
+    $controller = $this->container->get('class_resolver')->getInstanceFromDefinition(BbTicketDetailController::class);
+    $request = $this->container->get('request_stack')->getCurrentRequest();
+    $titles = [
+      RunInterventions::RETRY => 'Retry run',
+      RunInterventions::REDISPATCH => 'Re-dispatch run',
+    ];
+    foreach ($titles as $action => $title) {
+      $this->askRunAction($run, $action);
+      self::assertSame($title . ' #' . $run->id() . '?', $controller->interventionTitle($this->reload($ticket), $request), $action);
+      $this->askRunAction($foreign, $action);
+      self::assertSame($title . '?', $controller->interventionTitle($this->reload($ticket), $request), 'Another ticket\'s run gets no number.');
     }
-    foreach ($runs as $state => $run) {
-      self::assertFalse(TicketInterventions::mayCancelRun($run, $ticket), $state);
+    // A reader who may not act gets the title without the run's number.
+    $this->setCurrentUser($this->createUser());
+    foreach ($titles as $action => $title) {
+      $this->askRunAction($run, $action);
+      self::assertSame($title . '?', $controller->interventionTitle($this->reload($ticket), $request), $action);
+    }
+  }
+
+  /**
+   * A dialog opened before the ticket froze offers no Retry afterwards.
+   */
+  public function testStaleRetryDialogIsRefused(): void {
+    [$ticket, $run] = $this->failedRunOnAssignedTicket();
+    $this->askRunAction($run, RunInterventions::RETRY);
+    self::assertArrayHasKey('bb_confirm', $this->actionForm($ticket)['actions'], 'The dialog offers Retry.');
+
+    $this->reload($ticket)->setFrozen(TRUE)->save();
+    $this->assertRunActionRefused($ticket);
+  }
+
+  /**
+   * A direct request without access is refused and changes nothing.
+   */
+  public function testRunActionWithoutAccessIsRefused(): void {
+    [$ticket, $run] = $this->failedRunOnAssignedTicket();
+    $this->adminConductor('other');
+    $this->container->get('state')->set('bb_property_access_test.denied', ['edit' => ['conductor_id']]);
+    $this->askRunAction($run, RunInterventions::REDISPATCH);
+    $this->assertRunActionRefused($ticket);
+
+    $this->container->get('state')->delete('bb_property_access_test.denied');
+    $this->setCurrentUser($this->createUser());
+    foreach ([RunInterventions::RETRY, RunInterventions::REDISPATCH] as $action) {
+      $this->askRunAction($run, $action);
+      $this->assertRunActionRefused($ticket);
+    }
+  }
+
+  /**
+   * A failed run of another ticket cannot be acted on through this ticket.
+   */
+  public function testForeignRunActionIsRefused(): void {
+    [$ticket] = $this->failedRunOnAssignedTicket();
+    [$owner, $foreign] = $this->failedRunOnAssignedTicket();
+    $this->adminConductor('other');
+    foreach ([RunInterventions::RETRY, RunInterventions::REDISPATCH] as $action) {
+      $this->askRunAction($foreign, $action);
+      $this->assertRunActionRefused($ticket);
+      self::assertNull($this->container->get('bb_core.ticket_retry')->requestedAt($owner));
     }
   }
 
@@ -305,7 +362,7 @@ final class TicketActionFormTest extends KernelTestBase {
    */
   public function testRetryConfirmationRequestsRetry(): void {
     [$ticket, $run] = $this->failedRunOnAssignedTicket();
-    $this->askRunAction($run, TicketInterventions::RETRY);
+    $this->askRunAction($run, RunInterventions::RETRY);
     $form = $this->actionForm($ticket);
     self::assertStringContainsString('claims', (string) $form['question']['#slots']['body']['#plain_text']);
     self::assertStringContainsString('the new run appears in Run history.', (string) $form['question']['#slots']['body']['#plain_text']);
@@ -326,7 +383,7 @@ final class TicketActionFormTest extends KernelTestBase {
   public function testRedispatchMovesTheTicketToTheChosenConductor(): void {
     [$ticket, $run] = $this->failedRunOnAssignedTicket();
     $other = $this->adminConductor('other');
-    $this->askRunAction($run, TicketInterventions::REDISPATCH);
+    $this->askRunAction($run, RunInterventions::REDISPATCH);
     $form = $this->actionForm($ticket);
     self::assertStringContainsString('Choose the runner that takes over', (string) $form['question']['#slots']['body']['#plain_text']);
 
@@ -343,7 +400,7 @@ final class TicketActionFormTest extends KernelTestBase {
   public function testRedispatchRefusesConductorOutsideThePicker(): void {
     [$ticket, $run] = $this->failedRunOnAssignedTicket();
     $this->adminConductor('other');
-    $this->askRunAction($run, TicketInterventions::REDISPATCH);
+    $this->askRunAction($run, RunInterventions::REDISPATCH);
     $current = (int) $ticket->getConductor()?->id();
 
     $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL)->setValue('conductor', (string) $current));
@@ -369,7 +426,7 @@ final class TicketActionFormTest extends KernelTestBase {
     $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL));
 
     self::assertSame(['failed', 'failed', 'failed'], array_map(fn(BbRunInterface $run): string => $this->reloadRun($run)->getRunState(), $runs));
-    self::assertTrue(TicketInterventions::mayRestartTicket($ticket), 'The ticket dialog restarts it instead.');
+    self::assertTrue($this->container->get('bb_core.run_interventions')->mayRestartTicket($ticket), 'The ticket dialog restarts it instead.');
   }
 
   /**
@@ -496,6 +553,20 @@ final class TicketActionFormTest extends KernelTestBase {
   }
 
   /**
+   * The dialog refuses the asked run action, and so does a direct post.
+   */
+  private function assertRunActionRefused(BbTicketInterface $ticket): void {
+    $conductor = (int) $this->reload($ticket)->get('conductor_id')->target_id;
+    $others = $this->container->get('entity_type.manager')->getStorage('bb_conductor')->loadByProperties(['label' => 'other']);
+    $form = $this->actionForm($ticket);
+    self::assertArrayNotHasKey('bb_confirm', $form['actions']);
+    self::assertSame('This action is no longer available. The ticket shows its current state.', (string) $form['question']['#slots']['body']['#plain_text']);
+    $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL)->setValue('conductor', (string) key($others)));
+    self::assertNull($this->container->get('bb_core.ticket_retry')->requestedAt($ticket));
+    self::assertSame($conductor, (int) $this->reload($ticket)->get('conductor_id')->target_id);
+  }
+
+  /**
    * A ticket in a workflow state.
    */
   private function ticket(string $workflow, string $state): BbTicketInterface {
@@ -572,8 +643,8 @@ final class TicketActionFormTest extends KernelTestBase {
    */
   private function askRunAction(BbRunInterface $run, string $action): void {
     $query = $this->container->get('request_stack')->getCurrentRequest()->query;
-    $query->set(TicketInterventions::RUN_PARAMETER, $run->uuid());
-    $query->set(TicketInterventions::RUN_ACTION_PARAMETER, $action);
+    $query->set(InterventionLinks::RUN_PARAMETER, $run->uuid());
+    $query->set(InterventionLinks::RUN_ACTION_PARAMETER, $action);
   }
 
   /**
@@ -635,7 +706,7 @@ final class TicketActionFormTest extends KernelTestBase {
    * Puts a run on the current request, as a run row's confirmation link does.
    */
   private function askAboutRun(BbRunInterface $run): void {
-    $this->container->get('request_stack')->getCurrentRequest()->query->set(TicketInterventions::RUN_PARAMETER, $run->uuid());
+    $this->container->get('request_stack')->getCurrentRequest()->query->set(InterventionLinks::RUN_PARAMETER, $run->uuid());
   }
 
   /**
@@ -643,7 +714,7 @@ final class TicketActionFormTest extends KernelTestBase {
    */
   private function askFreeze(bool $frozen): void {
     $this->container->get('request_stack')->getCurrentRequest()->query->set(
-      TicketInterventions::FREEZE_PARAMETER,
+      InterventionLinks::FREEZE_PARAMETER,
       $frozen ? '1' : '0',
     );
   }

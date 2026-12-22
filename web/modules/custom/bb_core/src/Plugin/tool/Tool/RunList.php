@@ -8,7 +8,7 @@ use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\Ticket\TicketInterventions;
+use Drupal\bb_core\Run\RunInterventions;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Database\Connection;
@@ -201,12 +201,18 @@ final class RunList extends ToolBase {
   protected Connection $database;
 
   /**
+   * Says which runs a restart covers.
+   */
+  protected RunInterventions $interventions;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     // ToolBase's constructor is final, so the service is set here.
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->database = $container->get('database');
+    $instance->interventions = $container->get('bb_core.run_interventions');
     return $instance;
   }
 
@@ -238,7 +244,7 @@ final class RunList extends ToolBase {
       default => $this->restartableTicketRuns($ticket_input),
     };
     $rows = [];
-    foreach (TicketInterventions::byTicket($runs) as $group) {
+    foreach (RunInterventions::byTicket($runs) as $group) {
       foreach ($group as $run) {
         $rows[] = $this->row($run);
       }
@@ -452,7 +458,7 @@ final class RunList extends ToolBase {
       ->range(0, 1)
       ->execute();
     $machine = $ids ? $storage->load(reset($ids)) : NULL;
-    return $machine instanceof BbMachineInterface ? TicketInterventions::restartCoveredRuns($machine) : [];
+    return $machine instanceof BbMachineInterface ? $this->interventions->restartCoveredRuns($machine) : [];
   }
 
   /**
@@ -464,8 +470,8 @@ final class RunList extends ToolBase {
   private function conductorRuns(string $uuid): array {
     $conductors = $this->entities()->getStorage('bb_conductor')->loadByProperties(['uuid' => $uuid]);
     $conductor = reset($conductors);
-    return $conductor instanceof BbConductorInterface && TicketInterventions::mayRestartRuns($conductor, $this->currentUser)
-      ? TicketInterventions::restartCoveredRuns($conductor)
+    return $conductor instanceof BbConductorInterface && RunInterventions::mayRestartRuns($conductor, $this->currentUser)
+      ? $this->interventions->restartCoveredRuns($conductor)
       : [];
   }
 
@@ -477,7 +483,7 @@ final class RunList extends ToolBase {
    */
   private function restartableTicketRuns(string $input): array {
     $ticket = $this->readableTicket($input);
-    return TicketInterventions::mayRestartTicket($ticket) ? TicketInterventions::ticketRestartRuns($ticket) : [];
+    return $this->interventions->mayRestartTicket($ticket) ? $this->interventions->ticketRestartRuns($ticket) : [];
   }
 
   /**

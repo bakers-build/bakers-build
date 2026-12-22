@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
-use Drupal\bb_core\Entity\BbMachineInterface;
-use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\Ticket\TicketInterventions;
+use Drupal\bb_core\Run\RunInterventions;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -21,6 +18,7 @@ use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Cancels a ticket's or a machine's active runs, or exactly the named runs.
@@ -100,6 +98,21 @@ final class RunCancel extends ToolBase {
   use TicketInputTrait;
 
   /**
+   * Changes the runs and says which may be changed.
+   */
+  protected RunInterventions $interventions;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    // ToolBase's constructor is final, so the service is set here.
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->interventions = $container->get('bb_core.run_interventions');
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
@@ -109,137 +122,37 @@ final class RunCancel extends ToolBase {
     if (count(array_filter([$ticket_input !== '', $machine_input !== '', $run_inputs !== []])) !== 1) {
       throw new \InvalidArgumentException('Give exactly one of ticket, machine_id or runs.');
     }
-    if ($run_inputs !== []) {
-      return $this->cancelRuns($run_inputs, (string) $values['reason']);
-    }
-    $note = TicketInterventions::cancelNote($this->currentUser, (string) $values['reason']);
-    if ($machine_input !== '') {
-      return $this->cancelByMachine($machine_input, $note);
-    }
-    $ticket = $this->readableTicket($ticket_input);
-    // A parked ticket has no active run; cancelling its newest failed run
-    // restarts it.
-    $runs = TicketInterventions::activeRuns($ticket, $this->entities()) ?: array_filter([TicketInterventions::parkedRun($ticket)]);
-    if ($runs === []) {
-      throw new \InvalidArgumentException(sprintf('Ticket %s has no active run and is not parked after repeated failed runs.', $ticket_input));
-    }
-    // All or nothing: every run is checked before the first is cancelled.
-    foreach ($runs as $run) {
-      if (!TicketInterventions::mayCancelRun($run, $ticket)) {
-        throw new \InvalidArgumentException(sprintf('You may not cancel run %s of ticket %s.', $run->uuid(), $ticket_input));
-      }
-    }
+    $reason = (string) $values['reason'];
+    $runs = match (TRUE) {
+      $run_inputs !== [] => $this->interventions->cancelSelected($this->namedRuns($run_inputs), $this->currentUser, $reason),
+      $machine_input !== '' => $this->interventions->cancelOnMachine($machine_input, $this->currentUser, $reason),
+      default => $this->interventions->cancelForTicket($this->readableTicket($ticket_input), $this->currentUser, $reason, $ticket_input),
+    };
     $cancelled = [];
     foreach ($runs as $run) {
-      TicketInterventions::cancelRun($run, $note);
-      $cancelled[] = ['run' => (string) $run->uuid(), 'ticket' => $ticket->getIdentifier()];
-    }
-    return $this->result($cancelled);
-  }
-
-  /**
-   * Cancels exactly the named runs, or none.
-   *
-   * An unknown run is refused like one the caller may not cancel.
-   *
-   * @param list<string> $uuids
-   *   The run UUIDs.
-   * @param string $reason
-   *   Why the runs end.
-   */
-  private function cancelRuns(array $uuids, string $reason): ExecutableResult {
-    $runs = [];
-    foreach ($uuids as $uuid) {
-      $runs[] = TicketInterventions::runByUuid($uuid, $this->entities())
-        ?? throw new \InvalidArgumentException(sprintf('You may not cancel run %s.', $uuid));
-    }
-    $cancelled = [];
-    foreach (TicketInterventions::cancelSelectedRuns($runs, $this->currentUser, $reason) as $run) {
       $cancelled[] = ['run' => (string) $run->uuid(), 'ticket' => (string) $run->getTicket()?->getIdentifier()];
     }
-    return $this->result($cancelled);
-  }
-
-  /**
-   * Cancels the active runs of the caller's machine that the caller may cancel.
-   *
-   * Runs the caller may not cancel are skipped. An unknown machine, another
-   * owner's machine and a machine without active runs give the same result.
-   */
-  private function cancelByMachine(string $host_key, string $note): ExecutableResult {
-    // Checked before the lookup, so the refusal reveals nothing about machines.
-    if (!$this->entities()->getAccessControlHandler('bb_comment')->createAccess('bb_comment', $this->currentUser)) {
-      throw new \InvalidArgumentException('You may not comment on tickets.');
-    }
-    $storage = $this->entities()->getStorage('bb_machine');
-    // A conductor acts as its owner, so it reaches only the owner's machines.
-    $ids = $storage->getQuery()->accessCheck(FALSE)
-      ->condition('owner_user_id', $this->currentUser->id())
-      ->condition('host_key', $host_key)
-      ->range(0, 1)
-      ->execute();
-    $machine = $ids ? $storage->load(reset($ids)) : NULL;
-    $runs = $machine instanceof BbMachineInterface ? TicketInterventions::activeMachineRuns($machine, $this->entities()) : [];
-    $cancelled = [];
-    $lines = [];
-    foreach ($runs as $i => $run) {
-      $ticket = $this->entities()->getStorage('bb_ticket')->load($run->getTicketId());
-      if (!$ticket instanceof BbTicketInterface || !TicketInterventions::mayCancelRun($run, $ticket)) {
-        unset($runs[$i]);
-        continue;
-      }
-      $cancelled[] = ['run' => (string) $run->uuid(), 'ticket' => $ticket->getIdentifier()];
-      $lines[$ticket->id()][] = sprintf('Run %s %s', $run->uuid(), $note);
-    }
-    // Validated before any run changes.
-    $comments = $this->traceComments($lines);
-    foreach ($runs as $run) {
-      TicketInterventions::cancelRun($run, $note);
-    }
-    foreach ($comments as $comment) {
-      $comment->save();
-    }
-    return $this->result($cancelled);
-  }
-
-  /**
-   * One validated, unsaved trace comment per ticket.
-   *
-   * The ticket's state, labels and freeze stay as they are.
-   *
-   * @param array<int|string, list<string>> $lines
-   *   The trace lines, keyed by ticket id.
-   *
-   * @return list<\Drupal\Core\Entity\ContentEntityInterface>
-   *   The comments.
-   */
-  private function traceComments(array $lines): array {
-    $comments = [];
-    foreach ($lines as $ticket_id => $ticket_lines) {
-      $comment = $this->entities()->getStorage('bb_comment')->create([
-        'ticket_id' => $ticket_id,
-        'type' => 'comment',
-        'body' => ['value' => implode("\n\n", $ticket_lines), 'format' => 'bb_rich'],
-      ]);
-      assert($comment instanceof ContentEntityInterface);
-      $this->assertValid($comment);
-      $comments[] = $comment;
-    }
-    return $comments;
-  }
-
-  /**
-   * The success result for these cancelled runs.
-   *
-   * @param list<array{run: string, ticket: string}> $cancelled
-   *   The cancelled runs with their ticket identifiers.
-   */
-  private function result(array $cancelled): ExecutableResult {
     $message = $cancelled === [] ? new TranslatableMarkup('No active run cancelled.') : new TranslatableMarkup('Runs cancelled.');
     return ExecutableResult::success($message, [
       'runs' => array_column($cancelled, 'run'),
       'cancelled' => $cancelled,
     ]);
+  }
+
+  /**
+   * The runs with these uuids.
+   *
+   * An unknown run is refused like one the caller may not cancel.
+   *
+   * @param list<string> $uuids
+   *   The run UUIDs.
+   *
+   * @return list<\Drupal\bb_core\Entity\BbRunInterface>
+   *   The runs.
+   */
+  private function namedRuns(array $uuids): array {
+    return array_map(fn (string $uuid): BbRunInterface => $this->interventions->runByUuid($uuid)
+      ?? throw new \InvalidArgumentException(sprintf('You may not cancel run %s.', $uuid)), $uuids);
   }
 
   /**

@@ -10,6 +10,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -18,6 +19,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Lists every readable ticket of one project, closed ones included.
@@ -196,6 +198,21 @@ final class TicketList extends ToolBase {
   use PagedQueryTrait;
 
   /**
+   * Narrows the run query to active runs.
+   */
+  protected ActiveRuns $activeRuns;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    // ToolBase's constructor is final, so the service is set here.
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->activeRuns = $container->get('bb_core.active_runs');
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
@@ -261,7 +278,7 @@ final class TicketList extends ToolBase {
   }
 
   /**
-   * The readable claimed or running run of each ticket, from one query.
+   * The readable active run of each ticket, from one query.
    *
    * @param array<int|string> $ticketIds
    *   The ticket ids of the page.
@@ -274,9 +291,8 @@ final class TicketList extends ToolBase {
       return [];
     }
     $storage = $this->entities()->getStorage('bb_run');
-    $ids = $storage->getQuery()->accessCheck(TRUE)
+    $ids = $this->activeRuns->narrow($storage->getQuery()->accessCheck(TRUE))
       ->condition('ticket_id', $ticketIds, 'IN')
-      ->condition('state', ['claimed', 'running'], 'IN')
       ->sort('id')
       ->execute();
     $runs = [];

@@ -76,8 +76,8 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
    */
   public function testCancelIsOfferedOnOpenRunsOnly(): void {
     $ticket = $this->seedAssignedTicket('working');
-    foreach (['claimed' => TRUE, 'running' => TRUE, 'failed' => FALSE, 'done' => FALSE, 'expired' => FALSE, 'cancelled' => FALSE] as $state => $offered) {
-      self::assertSame($offered, $this->allowed(RunInterventions::CANCEL, $this->seedRun($ticket, 'working', $state)), $state);
+    foreach (['claimed', 'running', 'failed', 'done', 'expired', 'cancelled'] as $state) {
+      self::assertSame(in_array($state, ['claimed', 'running'], TRUE), $this->allowed(RunInterventions::CANCEL, $this->seedRun($ticket, 'working', $state)), $state);
     }
     self::assertTrue($this->allowed(RunInterventions::CANCEL, $this->lapsedClaim($ticket)), 'lapsed');
   }
@@ -157,7 +157,8 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
    */
   public function testCancelOnMachineLeavesOneTraceCommentPerTicket(): void {
     FilterFormat::create(['format' => 'bb_rich', 'name' => 'Rich'])->save();
-    $this->container->get('entity_type.manager')->getStorage('bb_comment_type')->create(['id' => 'bb_comment', 'label' => 'Comment'])->save();
+    $this->container->get('entity_type.manager')->getStorage('bb_comment_type')
+      ->create(['id' => 'bb_comment', 'label' => 'Comment'])->save();
     $this->container->get('entity_type.bundle.info')->clearCachedBundles();
     $ticket = $this->seedAssignedTicket('working');
     $runs = [$this->seedRun($ticket, 'working', 'running'), $this->lapsedClaim($ticket)];
@@ -473,6 +474,11 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
    * Restart ends each ticket's open runs, a lapsed claim too, or none at all.
    */
   public function testRestartIsAllOrNothing(): void {
+    // Owns the first ticket's machine and may edit no ticket.
+    $person = $this->container->get('entity_type.manager')->getStorage('user')->create(['name' => 'machine-owner', 'status' => 1]);
+    assert($person instanceof UserInterface);
+    $person->save();
+    $this->machine->set('owner_user_id', $person->id())->save();
     $first = $this->seedAssignedTicket('working');
     $runs = [$this->seedRun($first, 'working', 'running'), $this->lapsedClaim($first)];
     $idle = $this->seedAssignedTicket('working');
@@ -481,10 +487,10 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
     $elsewhere->set('machine', $this->createMachine('laptop', $this->admin)->id())->save();
     $foreign = $this->seedRunOn($elsewhere, $second, 'running');
 
-    $this->assertRefused(fn () => $this->interventions->restart([$first, $second], $this->owner, 'restart'), (string) $foreign->uuid());
+    $this->assertRefused(fn () => $this->interventions->restart([$first, $second], $person, 'restart'), (string) $foreign->uuid());
     self::assertSame('running', $this->reloadRun($runs[0])->getRunState());
 
-    $restarted = $this->interventions->restart([$first, $idle], $this->owner, 'restart');
+    $restarted = $this->interventions->restart([$first, $idle], $person, 'restart');
     self::assertSame([(int) $first->id() => $this->ids($runs)], array_map($this->ids(...), $restarted));
     foreach ($runs as $run) {
       self::assertSame('cancelled', $this->reloadRun($run)->getRunState());

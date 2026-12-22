@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\bb_core\TicketWriteBudget;
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Access\AccessResult;
@@ -466,11 +467,17 @@ final class TicketUpdate extends ToolBase {
   protected Connection $database;
 
   /**
+   * Says whether a ticket has an active run.
+   */
+  protected ActiveRuns $activeRuns;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->database = $container->get('database');
+    $instance->activeRuns = $container->get('bb_core.active_runs');
     return $instance;
   }
 
@@ -631,12 +638,7 @@ final class TicketUpdate extends ToolBase {
       !isset($given['base_branch']) && !isset($given['parent']) => NULL,
       $ticket->isClosed() => 'is closed',
       $ticket->get('state')->value === 'review' => 'is in review',
-      // The run states BbWriteScope treats as active.
-      (bool) $this->entities()->getStorage('bb_run')->getQuery()->accessCheck(FALSE)
-        ->condition('ticket_id', $ticket->id())
-        ->condition('state', ['claimed', 'running'], 'IN')
-        ->count()
-        ->execute() => 'has an active run',
+      $this->activeRuns->has($ticket) => 'has an active run',
       default => NULL,
     };
     if ($reason !== NULL) {

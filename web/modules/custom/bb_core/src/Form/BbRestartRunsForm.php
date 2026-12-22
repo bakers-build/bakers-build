@@ -22,14 +22,15 @@ use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Routing\BbConductorRouteProvider;
 use Drupal\bb_core\Routing\BbMachineRouteProvider;
-use Drupal\bb_core\Ticket\TicketInterventions;
+use Drupal\bb_core\Run\RunInterventions;
 use Drupal\island\Form\WrappedDialogFormTrait;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Confirms Restart runs on a machine, one conductor or one ticket.
  *
  * A machine or conductor lists its covered tickets, all checked; OK restarts
- * the checked ones through TicketInterventions::restartTickets(), with their
+ * the checked ones through RunInterventions::restart(), with their
  * runs as they are at OK, and each ticket gets one fresh run. A ticket
  * confirms its own runs. The posted tickets must still be the covered set,
  * else the dialog re-renders. Only the machine's owner reaches
@@ -47,12 +48,26 @@ final class BbRestartRunsForm extends EntityForm {
   protected $entity;
 
   /**
+   * Finds and restarts the covered runs.
+   */
+  protected RunInterventions $interventions;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container): static {
+    $instance = parent::create($container);
+    $instance->interventions = $container->get('bb_core.run_interventions');
+    return $instance;
+  }
+
+  /**
    * Route access: the machine's owner, else the owner-mismatch 404.
    */
   public static function access(RouteMatchInterface $route_match, AccountInterface $account): AccessResultInterface {
     $target = $route_match->getParameter('bb_machine') ?? $route_match->getParameter('bb_conductor');
     $allowed = ($target instanceof BbMachineInterface || $target instanceof BbConductorInterface)
-      && TicketInterventions::mayRestartRuns($target, $account);
+      && RunInterventions::mayRestartRuns($target, $account);
     $result = $allowed ? AccessResult::allowed() : AccessResult::forbidden(BbMachineOwnerAccessCheck::OWNER_MISMATCH_REASON);
     return $result->addCacheableDependency($target)->cachePerUser();
   }
@@ -109,7 +124,7 @@ final class BbRestartRunsForm extends EntityForm {
     $this->attachDialogHtmx($form);
 
     $available = $this->available($target);
-    $groups = $available ? TicketInterventions::byTicket($this->covered($target)) : [];
+    $groups = $available ? RunInterventions::byTicket($this->covered($target)) : [];
     $form['question'] = [
       '#type' => 'component',
       '#component' => 'bb_theme:message',
@@ -216,7 +231,7 @@ final class BbRestartRunsForm extends EntityForm {
       $this->messenger()->addError($this->t('This action is not available.'));
       return;
     }
-    $groups = TicketInterventions::byTicket($this->covered($target));
+    $groups = RunInterventions::byTicket($this->covered($target));
     if ((string) ($input['bb_covered'] ?? '') !== implode(',', array_keys($groups))) {
       $this->messenger()->addError($this->t('The runs changed since the dialog opened. Check the list again.'));
       $form_state->setRebuild();
@@ -225,7 +240,7 @@ final class BbRestartRunsForm extends EntityForm {
     $checked = $target instanceof BbTicketInterface ? $groups : array_intersect_key($groups, array_filter((array) ($input['tickets'] ?? [])));
     $tickets = array_values(array_filter(array_map(static fn (array $runs) => reset($runs)->getTicket(), $checked)));
     try {
-      $restarted = TicketInterventions::restartTickets($tickets, $this->currentUser(), TicketInterventions::restartReason($target));
+      $restarted = $this->interventions->restart($tickets, $this->currentUser(), RunInterventions::restartReason($target));
       $runs = $restarted === [] ? [] : array_replace(...array_values($restarted));
     }
     catch (\InvalidArgumentException) {
@@ -242,8 +257,8 @@ final class BbRestartRunsForm extends EntityForm {
    */
   private function available(BbMachineInterface|BbConductorInterface|BbTicketInterface $target): bool {
     return $target instanceof BbTicketInterface
-      ? TicketInterventions::mayRestartTicket($target)
-      : TicketInterventions::mayRestartRuns($target, $this->currentUser());
+      ? $this->interventions->mayRestartTicket($target)
+      : RunInterventions::mayRestartRuns($target, $this->currentUser());
   }
 
   /**
@@ -254,8 +269,8 @@ final class BbRestartRunsForm extends EntityForm {
    */
   private function covered(BbMachineInterface|BbConductorInterface|BbTicketInterface $target): array {
     return $target instanceof BbTicketInterface
-      ? TicketInterventions::ticketRestartRuns($target)
-      : TicketInterventions::restartCoveredRuns($target);
+      ? $this->interventions->ticketRestartRuns($target)
+      : $this->interventions->restartCoveredRuns($target);
   }
 
   /**

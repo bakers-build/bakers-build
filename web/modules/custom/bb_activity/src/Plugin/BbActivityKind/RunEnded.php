@@ -50,7 +50,7 @@ final class RunEnded extends ActivityKindBase {
     assert($run instanceof BbRunInterface && $original instanceof BbRunInterface);
     // Only the save that ends the run counts.
     if (!in_array($run->getRunState(), self::ENDED_STATES, TRUE)
-      || in_array($original->getRunState(), [...self::ENDED_STATES, 'done'], TRUE)) {
+      || in_array($original->getRunState(), BbRunInterface::TERMINAL_STATES, TRUE)) {
       return NULL;
     }
     $ticket = $run->getTicket();
