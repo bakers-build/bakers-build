@@ -432,6 +432,29 @@ it('layers the kits onto its image, once per combination and without a registry'
   expect(calls.filter((c) => c.file === 'docker')).toEqual([]);
 });
 
+it('layers the kit of an addon, and holds its runs when that is broken', async () => {
+  projectKit();
+  const deps = (folder: string): Partial<MicrosandboxDeps> => ({
+    projectKits: {
+      project: { tool: { version: '2' } },
+      offered: [
+        { alias: 'tool', kit: join(root, folder, 'tool'), addon: '@a/kits' },
+      ],
+    },
+  });
+  await start(runtime({}, deps('project-kits')), 'run-1');
+  const args = docker('build')[1]?.args;
+  expect(values(args, '--build-arg')).toEqual(['TOOL_VERSION=2']);
+  expect(values(args, '-f')[0]).toMatch(/\/tool\.dockerfile$/);
+  const err = await start(runtime({}, deps('gone')), 'run-2').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(
+    /kit tool of addon @a\/kits: no folder/,
+  );
+});
+
 it('names the image by its base, kit files and arguments, not by a README', async () => {
   const dir = projectKit();
   let run = 0;

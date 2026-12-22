@@ -1,8 +1,11 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -11,7 +14,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import type { KitCandidate } from '@bakers-build/conductor/contract';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   BUNDLED_KITS,
   KitError,
@@ -19,10 +23,12 @@ import {
   kitArgFlags,
   kitIds,
   parseKit,
+  projectKitsOf,
   resolveKits,
   sameKits,
 } from '../src/kits.js';
 
+const KITS = join(import.meta.dirname, '../kits');
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'bb-kits-'));
@@ -41,10 +47,20 @@ const kit = (at: string, name: string, more = '') => {
   return dir;
 };
 const VERSION = `args:\n  version: { default: "1.0.0", pattern: '[0-9.]+', buildArg: V }\n`;
+/** What lists the kits in `<at>/`: an addon, or bakers itself. */
+const offer = (at: string, addon?: string): KitCandidate[] => {
+  const dir = join(root, at);
+  return (existsSync(dir) ? readdirSync(dir) : []).map((alias) => ({
+    alias,
+    description: `The ${alias} kit`,
+    kit: join(dir, alias),
+    ...(addon ? { addon } : {}),
+  }));
+};
 const resolve = (over: Partial<KitInput> = {}) =>
   resolveKits({
     label: 'runtime-x',
-    bundledRoot: join(root, 'bundled'),
+    offered: offer('bundled'),
     linkRoot: join(root, 'links'),
     base: ['docker'],
     ...over,
@@ -62,7 +78,7 @@ it('leaves references that are not bundled names alone', () => {
 it('hands out a path named after the kit and without the npm scope, which sbx cuts at', () => {
   const at = 'node_modules/@bakers-build/addon-runtime-vm/kits';
   const dirs = ['ddev', 'node'].map((name) => kit(at, name));
-  const kits = resolve({ kits: ['ddev', 'node'], bundledRoot: join(root, at) });
+  const kits = resolve({ kits: ['ddev', 'node'], offered: offer(at) });
   expect(kits.map((k) => basename(k.ref))).toEqual(['ddev', 'node']);
   expect(kits.filter((k) => k.ref.includes('@'))).toEqual([]);
   expect(kits.map((k) => realpathSync(k.ref))).toEqual(
@@ -76,7 +92,7 @@ it('keeps the links of each installation apart and reuses them', () => {
   kit('v1', 'ddev');
   kit('v2', 'ddev');
   const refOf = (at: string) =>
-    resolve({ kits: ['ddev'], bundledRoot: join(root, at) })[0]?.ref as string;
+    resolve({ kits: ['ddev'], offered: offer(at) })[0]?.ref as string;
   const [first, second] = [refOf('v1'), refOf('v2')];
   expect(second).not.toBe(first);
   expect(refOf('v1')).toBe(first);
@@ -93,6 +109,115 @@ it('names the bundled kits and the project kits when a name is unknown', () => {
   expect(() =>
     resolve({ project: { php: {} }, projectKits: join(root, 'p/kits') }),
   ).toThrow(`no kit php; bundled: ddev; in ${join(root, 'p/kits')}: own`);
+});
+
+describe('kits of addons', () => {
+  const offered = () => [
+    ...offer('bundled'),
+    ...offer('one', '@a/one'),
+    ...offer('two', '@a/two'),
+  ];
+  const dirOf = (over: Partial<KitInput>) =>
+    resolve({ offered: offered(), ...over }).map((k) =>
+      realpathSync(k.ref).replace(`${realpathSync(root)}/`, ''),
+    );
+
+  it('are used only when named, with the arguments the project gives', () => {
+    kit('one', 'tool', VERSION);
+    expect(resolve({ offered: offered() })).toEqual([]);
+    expect(
+      resolve({ offered: offered(), project: { tool: { version: '2.0' } } }),
+    ).toMatchObject([{ name: 'tool', args: { version: '2.0' } }]);
+  });
+
+  it("stand after the project's own and before the bundled, the last addon first", () => {
+    kit('bundled', 'tool');
+    expect(dirOf({ project: { tool: {} } })).toEqual(['bundled/tool']);
+    kit('one', 'tool');
+    expect(dirOf({ project: { tool: {} } })).toEqual(['one/tool']);
+    kit('two', 'tool');
+    expect(dirOf({ project: { tool: {} } })).toEqual(['two/tool']);
+    // The machine's `kits` option looks a name up the same way.
+    expect(dirOf({ kits: ['tool'] })).toEqual(['two/tool']);
+    kit('p/kits', 'tool');
+    expect(
+      dirOf({ project: { tool: {} }, projectKits: join(root, 'p/kits') }),
+    ).toEqual(['p/kits/tool']);
+  });
+
+  it('get another id when a file changes', () => {
+    const dir = kit('one', 'tool');
+    const ids = () =>
+      kitIds(resolve({ offered: offered(), project: { tool: {} } }));
+    const before = ids();
+    writeFileSync(join(dir, 'tool.dockerfile'), 'FROM scratch\nCOPY x /\n');
+    expect(ids()).not.toEqual(before);
+  });
+
+  it('are listed beside the others when a name is unknown', () => {
+    kit('bundled', 'ddev');
+    kit('one', 'tool');
+    kit('two', 'tool');
+    kit('p/kits', 'own');
+    expect(() =>
+      resolve({
+        offered: offered(),
+        project: { php: {} },
+        projectKits: join(root, 'p/kits'),
+      }),
+    ).toThrow(
+      `runtime-x: no kit php; bundled: ddev; of addons: tool (@a/two); in ${join(root, 'p/kits')}: own`,
+    );
+  });
+
+  it.each([
+    ['a missing folder', '/gone/tool', /no folder \/gone\/tool/],
+    ['a relative path', 'kits/tool', /kits\/tool is no absolute path/],
+    ['no path', undefined, /undefined is no absolute path/],
+    ['a folder of another name', '<other>', /other is not named tool/],
+    ['a broken descriptor', '<broken>', /schemaVersion/],
+  ])('with %s stop only the runs that chose them, whatever else has the name', (_, path, reason) => {
+    kit('bundled', 'tool');
+    kit('one', 'tool');
+    const broken = kit('broken', 'tool');
+    writeFileSync(join(broken, 'tool.yaml'), 'schemaVersion: "2"\n');
+    const at: Record<string, string> = {
+      '<other>': kit('two', 'other'),
+      '<broken>': broken,
+    };
+    const input = {
+      offered: [
+        ...offered(),
+        {
+          alias: 'tool',
+          kit: (at[path ?? ''] ?? path) as string,
+          addon: '@a/bad',
+        },
+      ],
+    };
+    expect(resolve(input)).toEqual([]);
+    const chosen = () => resolve({ ...input, project: { tool: {} } });
+    expect(chosen).toThrow(KitError);
+    expect(chosen).toThrow(/runtime-x: kit tool of addon @a\/bad: /);
+    expect(chosen).toThrow(reason);
+  });
+
+  it('follow the bundled ones in what the config offers', async () => {
+    const addonKit = { alias: 'tool', kit: '/k/tool', addon: '@a/one' };
+    const config = { config_path: join(root, '.bakers/project.config.js') };
+    expect((await projectKitsOf(config)).offered).toEqual(BUNDLED_KITS);
+    expect(
+      (await projectKitsOf({ ...config, addon_kits: [addonKit] })).offered,
+    ).toEqual([...BUNDLED_KITS, addonKit]);
+  });
+});
+
+it('lists every kit it ships', () => {
+  expect(BUNDLED_KITS.map(({ kit }) => kit).sort()).toEqual(
+    readdirSync(KITS)
+      .sort()
+      .map((name) => join(KITS, name)),
+  );
 });
 
 it('joins machine and project kits by name, the machine first', () => {
@@ -370,12 +495,29 @@ it('passes machine arguments verbatim and a project argument only where the mach
 it('ships ddev and node with a version argument each', () => {
   const kits = resolve({
     kits: ['ddev', 'node'],
-    bundledRoot: BUNDLED_KITS,
+    offered: BUNDLED_KITS,
   });
   for (const { args, descriptor } of kits) {
     expect(args.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(descriptor?.unsupported).toEqual([]);
   }
+});
+
+it('keeps the ids and link folder of the bundled kits, so no VM made earlier is held', () => {
+  const kits = resolveKits({
+    label: 'runtime-x',
+    kits: ['ddev', 'node'],
+    linkRoot: join(root, 'links'),
+    base: ['docker'],
+  });
+  expect(kitIds(kits)).toEqual(
+    kitIds(resolve({ kits: [join(KITS, 'ddev'), join(KITS, 'node')] })),
+  );
+  const links = createHash('sha256').update(KITS).digest('hex').slice(0, 8);
+  expect(kits.map((k) => k.ref)).toEqual([
+    join(root, 'links', links, 'ddev'),
+    join(root, 'links', links, 'node'),
+  ]);
 });
 
 it("adds each known DDEV site's name to the hosts file once", () => {
@@ -390,7 +532,7 @@ it("adds each known DDEV site's name to the hosts file once", () => {
   stub('sudo', 'shift; exec "$@"');
   writeFileSync(hosts, '127.0.0.1\tlocalhost shop.ddev.site.other\n');
   const [command, ...args] = (
-    parseKit(join(BUNDLED_KITS, 'ddev')).startup[0]?.command ?? []
+    parseKit(join(KITS, 'ddev')).startup[0]?.command ?? []
   ).map((part) => part.replaceAll('/etc/hosts', hosts));
   const run = () =>
     execFileSync(command as string, args, {

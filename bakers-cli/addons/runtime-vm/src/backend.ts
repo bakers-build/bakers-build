@@ -57,7 +57,10 @@ export interface VmDeps {
   /** The project's Git work tree on the host; the warm-up clones it. */
   projectRoot?: string | undefined;
   /** What the project says about kits ({@link projectKitsOf}). */
-  projectKits?: Pick<KitInput, 'project' | 'projectKits' | 'ddevConfig'>;
+  projectKits?: Pick<
+    KitInput,
+    'project' | 'projectKits' | 'ddevConfig' | 'offered'
+  >;
   /** The operator's home, which no mount may hold; default: this process's. */
   home?: string;
 }

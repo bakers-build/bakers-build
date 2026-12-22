@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -1137,6 +1138,30 @@ it('adds the kits of the project after those of the machine, their arguments by 
     '--kit-arg',
     'tool.version=2',
   ]);
+});
+
+it('gives a sandbox the kit of an addon, and holds its runs when that is broken', async () => {
+  withProjectKit();
+  const deps = (folder: string) => ({
+    projectKits: {
+      project: { tool: { version: '2' } },
+      offered: [
+        { alias: 'tool', kit: join(root, folder, 'tool'), addon: '@a/kits' },
+      ],
+    },
+  });
+  await start(runtime({}, deps('project-kits')), 'run-1');
+  const args = sbx('create')[0]?.args as string[];
+  const ref = args[args.indexOf('--kit') + 1] as string;
+  expect(realpathSync(ref)).toBe(realpathSync(join(root, 'project-kits/tool')));
+  expect(args).toContain('tool.version=2');
+  const err = await start(runtime({}, deps('gone')), 'run-2').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(
+    /kit tool of addon @a\/kits: no folder/,
+  );
 });
 
 it('refuses a sandbox whose kit arguments changed, and reuses one recorded without them', async () => {
