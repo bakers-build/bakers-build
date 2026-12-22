@@ -286,6 +286,7 @@ step 2
       $explanation->forRun($this->claimRun('expired', 1200, -600)),
     );
     self::assertNull($explanation->forRun($this->claimRun('running', 60, 600)));
+    self::assertNull($explanation->forRun($this->claimRun('running', 60, -600)), 'A running run past its lease is no lapsed claim.');
   }
 
 }

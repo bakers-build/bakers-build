@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
-use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
+use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Run\RunInterventions;
@@ -156,12 +156,17 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
       $parked = $this->seedAssignedTicket('working');
       $failed = [];
       for ($i = 0; $i < $failures; $i++) {
-        $failed[] = $this->seedRun($parked, 'working', 'failed');
+        $run = $this->seedRun($parked, 'working', 'failed');
+        $run->setErrorLog('ddev start failed');
+        $run->save();
+        $failed[] = $run;
       }
       $newest = array_pop($failed);
       self::assertTrue($breaker->isTripped($parked));
       self::assertSame($this->ids([$newest]), $this->ids($this->interventions->cancelForTicket($parked, $this->admin, 'stop', 'T-2')));
-      self::assertSame('cancelled', $this->reloadRun($newest)->getRunState());
+      $stored = $this->reloadRun($newest);
+      self::assertSame('cancelled', $stored->getRunState());
+      self::assertSame("ddev start failed\ncancelled by uid1-dummy: stop", $stored->getErrorLog());
       foreach ($failed as $older) {
         self::assertSame('failed', $this->reloadRun($older)->getRunState());
       }
@@ -229,7 +234,14 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
    */
   public function testCancelOnMachineLeavesOneTraceCommentPerTicket(): void {
     $this->installComments();
+    $label = $this->container->get('entity_type.manager')->getStorage('bb_term')->create([
+      'vid' => 'label',
+      'name' => 'keep-me',
+      'workspace_id' => $this->project()->getGroup()?->getWorkspace()?->id(),
+    ]);
+    $label->save();
     $ticket = $this->seedAssignedTicket('working');
+    $ticket->set('labels', [$label->id()])->save();
     $runs = [$this->seedRun($ticket, 'working', 'running'), $this->lapsedClaim($ticket)];
     $finished = $this->seedRun($ticket, 'working', 'done');
     [$elsewhere, $elsewhere_run] = $this->runInOtherProject();
@@ -244,6 +256,7 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
       self::assertSame($kept->getState()->getId(), $stored->getState()->getId());
       self::assertFalse($stored->isFrozen());
     }
+    self::assertSame([(int) $label->id()], array_map('intval', array_column($this->reloadTicket($ticket)->get('labels')->getValue(), 'target_id')));
     self::assertSame(2, $this->commentCount());
     $comments = $this->container->get('entity_type.manager')->getStorage('bb_comment')->loadByProperties(['ticket_id' => $ticket->id()]);
     $comment = reset($comments);
@@ -696,9 +709,9 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
   /**
    * The project of the base conductor.
    */
-  private function project(): ContentEntityInterface {
+  private function project(): BbProjectInterface {
     $project = $this->conductor->get('project_id')->entity;
-    assert($project instanceof ContentEntityInterface);
+    assert($project instanceof BbProjectInterface);
     return $project;
   }
 
