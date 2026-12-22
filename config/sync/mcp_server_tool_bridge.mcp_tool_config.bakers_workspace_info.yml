@@ -1,0 +1,7 @@
+uuid: 4d57d8b7-b1fb-4231-a395-afcef0f983fa
+langcode: en
+status: true
+dependencies: {  }
+id: bakers_workspace_info
+tool_id: bakers_workspace_info
+description: null

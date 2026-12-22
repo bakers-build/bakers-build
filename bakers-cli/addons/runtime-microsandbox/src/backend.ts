@@ -2,27 +2,29 @@ import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type {
-  BbRuntime,
-  RuntimeLaunch,
-  RuntimeRun,
-} from '@bakers-build/conductor/contract';
 import {
-  alive,
-  type ConductorLogger,
-  DispatchBlocked,
-  shellQuote,
-  stopOwned,
-  validateMountPlan,
-} from '@bakers-build/core';
+  buildWarm,
+  DEFAULT_CPUS,
+  DEFAULT_MEMORY,
+  type VmAgent,
+  type VmBackend,
+  type VmDeps,
+  type VmOptions,
+  type VmSpec,
+  vmRuntime,
+} from '@bakers-build/addon-runtime-vm';
+import type { BbRuntime } from '@bakers-build/conductor/contract';
+import { shellQuote } from '@bakers-build/core';
+import { netArgs } from './network.js';
 
-export interface MicrosandboxOptions {
+export interface MicrosandboxOptions extends VmOptions {
   /** Extra absolute host paths mounted read-only at the same path. */
   readPaths?: string[];
   /** Run clones borrow the parent's objects (`git clone --shared`). */
@@ -31,38 +33,59 @@ export interface MicrosandboxOptions {
   prompt?: string;
   /** msb's state directory; default `$MSB_HOME`. */
   msbHome?: string;
+  /** Size of the ext4 root disk; default `30g`. */
+  rootDisk?: string;
 }
 
-export interface MicrosandboxDeps {
-  /** `opts.env` is merged over the conductor's env for that one command. */
-  exec(
-    file: string,
-    args: string[],
-    opts?: { env?: Record<string, string> },
-  ): Promise<{ stdout: string }>;
-  env: Readonly<Record<string, string | undefined>>;
-  logger: ConductorLogger;
-  /** Private run homes, launch plans and tool sockets live here. */
-  cachePath: string;
-  /** The bakers CLI build, mounted read-only at its host path. */
-  cliRoot: string;
+export interface MicrosandboxDeps extends VmDeps {
   msbHome: string;
   /** runtime-docker's image version (package version + hash of its `image/`). */
   version: string;
-  /** runtime-docker's `image/`: the base every run image is built from. */
+  /** runtime-docker's `image/`: the base every VM image is built from. */
   dockerImageDir: string;
-  /** This package's `image/`: adds the guest relay and setpriv on top. */
+  /** This package's `image/`: adds Docker, DDEV and the relay on top. */
   imageDir: string;
-  /** Hash of this package's `image/`, so a change reloads the msb image. */
+  /** Hash of this package's `image/`, so a change builds another image. */
   imageHash: string;
   uid: number;
   gid: number;
+  /** The runner's PATH and home. */
+  hostPath: string;
+  home: string;
+  /** The project's config directory on the host; the Git config that applies there names the author of a run's commits. */
+  configDir: string;
+  /** A free loopback port of the host. */
+  freePort(): Promise<number>;
+  portIsFree(port: number): Promise<boolean>;
   /** The running bakers entry script; the run calls it as `bakers`. */
   bakersEntry?: string;
 }
 
-/** The image PATH (runtime-docker's), behind the run home's `bin` with the `bakers` shim. */
+/** Guest port of the tool server; the relay carries it over vsock to the host socket. */
+const TOOLS_PORT = 7777;
+/** Guest ports published at create, as msb adds none to a running VM; a relay inside connects them. */
+export const PORT_SLOTS = Array.from({ length: 8 }, (_, i) => 47001 + i);
+const DEFAULT_ROOT_DISK = '30g';
+/** Held shared by every command tool while it runs, so a restart can tell the VM is in use. */
+const COMMAND_LOCK = '/tmp/.bakers-commands';
+/** `bakers` ($2 is its entry script) in the run home $1. */
+const BAKERS_SCRIPT = `mkdir -p "$1/bin" && rm -f "$1/bin/bakers" && printf '#!/bin/sh\\nexec node "%s" "$@"\\n' "$2" > "$1/bin/bakers" && chmod 755 "$1/bin/bakers"`;
+/** The value of a credential nobody has brought yet: msb refuses to start with an unset one. */
+const UNSET = 'unset';
 const RUN_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+/** msb sets a HOME of its own. */
+const GUEST_HOME =
+  'export HOME="$(getent passwd "$(id -u)" | cut -d: -f6)" PATH=' +
+  shellQuote(RUN_PATH);
+/** `/run` is on the VM's disk: a pid file left by a stop can name a live process, and dockerd refuses. */
+const DOCKER_SCRIPT =
+  'pgrep -x dockerd >/dev/null || { rm -f /var/run/docker.pid /var/run/docker/containerd/containerd.pid; exec dockerd >/var/log/dockerd.log 2>&1; }';
+const RELAY_SCRIPT = `exec socat TCP-LISTEN:${TOOLS_PORT},bind=127.0.0.1,fork,reuseaddr VSOCK-CONNECT:2:${TOOLS_PORT}`;
+const DOCKER_READY =
+  "command -v dockerd >/dev/null && timeout 30 sh -c 'until docker info >/dev/null 2>&1; do sleep .1; done'";
+/** Nothing may write to the disk when it is saved. */
+const QUIET_SCRIPT =
+  'docker ps -q | xargs -r docker stop >/dev/null; sudo -n pkill -x dockerd; while pgrep -x dockerd >/dev/null; do sleep .2; done; sync';
 
 export const shortHash = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 12);
@@ -73,322 +96,567 @@ const launcher = fileURLToPath(
     import.meta.url,
   ),
 );
-/** Host values that mean nothing inside the VM. */
-const HOST_ONLY = (key: string) =>
-  key === 'PATH' ||
-  key === 'HOME' ||
-  key === 'TMPDIR' ||
-  key.startsWith('XDG_');
+const modelOf = ({ modelApi, credentials }: VmAgent) =>
+  modelApi
+    ? {
+        host: new URL(modelApi.target).hostname,
+        names: Object.keys(credentials),
+      }
+    : undefined;
 
-export function microsandboxRuntime(
+export const msbList =
+  (msb: (args: string[]) => Promise<{ stdout: string }>): VmBackend['list'] =>
+  async () =>
+    (
+      JSON.parse(
+        (await msb(['ls', '--format', 'json'])).stdout || '[]',
+      ) as Array<{ name: string; status: string }>
+    ).map(({ name, status }) => ({ name, running: status === 'Running' }));
+
+export function microsandboxBackend(
   options: MicrosandboxOptions,
   deps: MicrosandboxDeps,
-): BbRuntime {
-  const msbEnv = { MSB_HOME: deps.msbHome };
-  const msb = (args: string[]) => deps.exec('msb', args, { env: msbEnv });
-  const plainName = (uuid: string) => /^[A-Za-z0-9-]+$/.test(uuid);
-  const homeOf = (run: RuntimeRun) => {
-    if (!plainName(run.uuid))
-      throw new Error(
-        `runtime-microsandbox: invalid run uuid ${JSON.stringify(run.uuid)}`,
-      );
-    return join(deps.cachePath, run.uuid);
-  };
-  // One MSB_HOME can serve several conductors: names carry this conductor's scope.
-  const prefix = `bb-run-${shortHash(resolve(deps.cachePath)).slice(0, 8)}-`;
-  let toolsPort: number | undefined;
-  const imagesReady = new Map<string, Promise<string>>();
-
-  /** The runtime-docker image plus this package's layer, loaded into msb without a registry. */
-  const ensureImage = async (install: string) => {
-    const base = `bakers-runtime:${deps.version}-${shortHash(install)}`;
-    const tag = `${deps.version}-${shortHash(install)}-${deps.imageHash}`;
-    const image = `bakers-runtime-msb:${tag}`;
-    // shortcut: matches the tag anywhere in `msb image ls`; its format is undocumented.
-    if ((await msb(['image', 'ls'])).stdout.includes(tag)) return image;
+): VmBackend {
+  const label = 'runtime-microsandbox';
+  const msb = (
+    args: string[],
+    env: Record<string, string> = {},
+    input?: string,
+  ) =>
+    deps.exec('msb', args, {
+      env: { MSB_HOME: deps.msbHome, ...env },
+      ...(input === undefined ? {} : { input }),
+    });
+  const user = `${deps.uid}:${deps.gid}`;
+  const file = (name: string, kind: string) =>
+    join(deps.cachePath, `${name}.${kind}`);
+  // In msb's own directory: a socket path has room for 108 bytes, and the cache may lie deep.
+  const socketDir = join(deps.msbHome, 'bakers');
+  const socketOf = (name: string) => join(socketDir, `${name}.sock`);
+  const readRecord = <T>(path: string): T | undefined => {
     try {
-      await deps.exec('docker', ['image', 'inspect', base]);
+      return JSON.parse(readFileSync(path, 'utf8'));
     } catch {
-      deps.logger.info({ image: base }, 'building the run image');
-      await deps.exec('docker', [
-        'build',
-        '-t',
-        base,
-        '--build-arg',
-        `AGENT_INSTALL=${install}`,
-        deps.dockerImageDir,
-      ]);
+      return undefined;
     }
-    await deps.exec('docker', [
-      'build',
-      '-t',
-      image,
-      '--build-arg',
-      `BASE=${base}`,
-      deps.imageDir,
-    ]);
+  };
+  const writeRecord = (path: string, value: unknown) =>
+    writeFileSync(path, JSON.stringify(value), { mode: 0o600 });
+  /** This runner's tool server; a launch takes it along, as other runners share the cache directory. */
+  let toolsPort: number | undefined;
+  const secretValues = Object.fromEntries(
+    Object.entries(options.secrets ?? {}).map(([k, { value }]) => [k, value]),
+  );
+  /** The model credentials this runner started a VM with; a restarted runner learns them from the next run. */
+  const credentialsOf = new Map<string, Record<string, string>>();
+  /** VMs whose dockerd and tool relay this runner brought up. */
+  const booted = new Set<string>();
+
+  const list = msbList(msb);
+
+  const images = new Map<string, Promise<string>>();
+  const loadImage = async (image: string) => {
     mkdirSync(deps.cachePath, { recursive: true, mode: 0o700 });
-    const tar = join(deps.cachePath, `image-${tag}.tar`);
+    const tar = join(deps.cachePath, `image-${shortHash(image)}.tar`);
     try {
       await deps.exec('docker', ['save', '-o', tar, image]);
-      // unverified (msb 0.8.4, no KVM run yet): `msb load -i` imports a `docker save` tarball.
-      await msb(['load', '-i', tar]);
+      // Without `flat` msb calls the image "not cached" for an ext4 root disk.
+      await msb([
+        'load',
+        '-q',
+        '-i',
+        tar,
+        '--tag',
+        image,
+        '--materialize',
+        'flat',
+      ]);
     } finally {
       rmSync(tar, { force: true });
     }
+  };
+  /** The configured image, or runtime-docker's for this agent plus Docker and DDEV; loaded without a registry. */
+  const ensureImage = async (install: string | undefined) => {
+    if (!options.image && !install)
+      throw new Error(`${label}: the agent has no installCommand`);
+    const base = `bakers-runtime:${deps.version}-${shortHash(install ?? '')}`;
+    const image =
+      options.image ??
+      `bakers-runtime-msb:${deps.version}-${shortHash(install ?? '')}-${deps.imageHash}-${deps.uid}`;
+    const loaded = (
+      JSON.parse(
+        (await msb(['image', 'ls', '--format', 'json'])).stdout || '[]',
+      ) as Array<{ reference: string }>
+    ).some(({ reference }) => reference === image);
+    if (loaded) return image;
+    if (!options.image) {
+      deps.logger.info({ image }, `${label}: building the VM image`);
+      await deps
+        .exec('docker', ['image', 'inspect', base])
+        .catch(() =>
+          deps.exec('docker', [
+            'build',
+            '-t',
+            base,
+            '--build-arg',
+            `AGENT_INSTALL=${install}`,
+            deps.dockerImageDir,
+          ]),
+        );
+      await deps.exec('docker', [
+        'build',
+        '-t',
+        image,
+        '--build-arg',
+        `BASE=${base}`,
+        '--build-arg',
+        `RUN_UID=${deps.uid}`,
+        '--build-arg',
+        `RUN_GID=${deps.gid}`,
+        deps.imageDir,
+      ]);
+    }
+    await loadImage(image);
     return image;
   };
+  const imageFor = (install: string | undefined) => {
+    const key = options.image ?? install ?? '';
+    const found = images.get(key);
+    if (found) return found;
+    const made = ensureImage(install);
+    images.set(key, made);
+    made.catch(() => images.delete(key));
+    return made;
+  };
 
-  /** The `msb run` argv. */
-  const msbArgs = (
-    input: RuntimeLaunch,
-    home: string,
-    image: string,
-    secrets: string[],
-    guestScript: string,
+  /** `msb create`, for a ticket's VM and the warm-up's alike. */
+  const createVm = async (
+    name: string,
+    mounts: string[],
+    agent: VmAgent,
+    net: string[],
+    extra: string[],
+    template?: string,
   ) => {
-    const ws = resolve(input.workspacePath);
-    const gitDir = input.gitDir;
-    const { ro, rw, binds } = validateMountPlan({
-      workspace: ws,
-      home,
-      privateState: deps.cachePath,
-      cliRoot: deps.cliRoot,
-      gitDir,
-      sharedObjects: input.sharedObjects,
-      mounts: options.readPaths,
-      readPaths: input.readPaths,
-      writePaths: input.writePaths,
-      binds: input.bindPaths,
-      hostHome: deps.env.HOME,
+    const source = template
+      ? // It remembers the warm-up's own mount, which no ticket gets.
+        ['--from-snapshot', template, '--allow-missing-resources']
+      : [
+          '--pull',
+          'never',
+          '--root-disk',
+          `flat:${options.rootDisk ?? DEFAULT_ROOT_DISK}`,
+          await imageFor(agent.installCommand),
+        ];
+    await msb(
+      [
+        'create',
+        '-q',
+        '-n',
+        name,
+        '-m',
+        options.memory ?? DEFAULT_MEMORY,
+        '-c',
+        String(options.cpus ?? DEFAULT_CPUS),
+        ...net,
+        ...extra,
+        // Without an owner a mount belongs to root inside.
+        ...mounts.flatMap((mount) => {
+          const path = mount.replace(/:ro$/, '');
+          const ro = mount.endsWith(':ro') ? 'ro,' : '';
+          return ['-v', `${path}:${path}:${ro}uid=${deps.uid},gid=${deps.gid}`];
+        }),
+        ...source,
+      ],
+      envOf(name),
+    );
+  };
+
+  /** What msb reads its secrets' values from, at create and at every start. */
+  const envOf = (name: string): Record<string, string> => {
+    const { names = [] } =
+      readRecord<{ names: string[] }>(file(name, 'started')) ?? {};
+    return {
+      ...Object.fromEntries(names.map((n) => [n, UNSET])),
+      ...credentialsOf.get(name),
+      ...secretValues,
+    };
+  };
+  const digestOf = (name: string) => shortHash(JSON.stringify(envOf(name)));
+  const recordStart = (name: string) =>
+    writeRecord(file(name, 'started'), {
+      names: Object.keys(credentialsOf.get(name) ?? {}).concat(
+        credentialsOf.has(name)
+          ? []
+          : (readRecord<{ names: string[] }>(file(name, 'started'))?.names ??
+              []),
+      ),
+      digest: digestOf(name),
     });
-    const v = (from: string, to = from, readOnly = false) => [
-      '-v',
-      `${from}:${to}${readOnly ? ':ro' : ''}`,
-    ];
-    return [
-      'run',
-      '--name',
-      `${prefix}${input.run.uuid}`,
-      '-t',
-      // unverified (msb 0.8.4, no KVM run yet): `--net public` blocks host loopback; `--vsock` maps a guest port to a host socket; `--secret KEY@host` substitutes on egress.
-      // Public egress only: host loopback services stay unreachable (no `host` profile).
-      '--net',
-      'public',
-      ...(toolsPort ? ['--vsock', `${home}.tools.sock:${toolsPort}`] : []),
-      ...secrets.flatMap((s) => ['--secret', s]),
-      // Parents before what is laid over them, as runtime-bwrap sorts its binds.
-      ...[
-        ...ro.map((path) => [path, true] as const),
-        ...rw.map((path) => [path, false] as const),
-      ]
-        .sort(
-          ([a], [b]) =>
-            a.split(sep).length - b.split(sep).length || a.localeCompare(b),
-        )
-        .flatMap(([path, readOnly]) => v(path, path, readOnly)),
-      // unverified (msb 0.8.4, no KVM run yet): nested `-v` mounts lay over their parents.
-      // The only Git the run sees, over the worktree's `.git`; shared files over the home.
-      ...(gitDir ? v(gitDir, join(ws, '.git')) : []),
-      ...binds.flatMap(({ source, target }) => v(source, target)),
-      '-w',
-      ws,
-      image,
+
+  const isRunning = async (name: string) =>
+    (await list()).some((vm) => vm.name === name && vm.running);
+  const starting = new Map<string, Promise<void>>();
+  /** Running, with dockerd and the tool relay up; callers at the same time share one start. */
+  const up = (name: string) => {
+    const found = starting.get(name);
+    if (found) return found;
+    const made = bringUp(name).finally(() => starting.delete(name));
+    starting.set(name, made);
+    return made;
+  };
+  const bringUp = async (name: string) => {
+    const running = await isRunning(name);
+    if (running && booted.has(name)) return;
+    if (!running) {
+      booted.delete(name);
+      const ports = readRecord<Record<string, number>>(file(name, 'ports'));
+      for (const [guest, host] of Object.entries(ports ?? {})) {
+        if (await deps.portIsFree(host)) continue;
+        // A taken port would keep the VM from starting.
+        const next = await deps.freePort();
+        await msb([
+          'modify',
+          name,
+          '--port-rm',
+          `127.0.0.1:${host}`,
+          '-p',
+          `127.0.0.1:${next}:${guest}`,
+        ]);
+        writeRecord(file(name, 'ports'), { ...ports, [guest]: next });
+        (ports as Record<string, number>)[guest] = next;
+      }
+      try {
+        await msb(['start', name], envOf(name));
+        recordStart(name);
+      } catch (err) {
+        // Another process of this host may have started it since the listing.
+        if (!(await isRunning(name))) throw err;
+      }
+    }
+    // Detached: what `msb exec` puts in the background ends with it.
+    for (const script of [DOCKER_SCRIPT, RELAY_SCRIPT])
+      await msb(['exec', '-d', name, '--', 'sh', '-c', script]);
+    await msb([
+      'exec',
+      '--no-stdin',
+      name,
       '--',
       'sh',
       '-c',
-      guestScript,
-    ];
+      DOCKER_READY,
+    ]).catch((err: unknown) =>
+      deps.logger.warn(
+        { sandbox: name, err: String(err) },
+        `${label}: Docker does not answer in sandbox ${name}; provision_up will fail there`,
+      ),
+    );
+    booted.add(name);
   };
 
-  const runtime: BbRuntime = {
+  const stop = async (name: string) => {
+    booted.delete(name);
+    await msb(['stop', name]);
+  };
+  const remove = async (name: string) => {
+    booted.delete(name);
+    await msb(['rm', '-f', name]);
+    credentialsOf.delete(name);
+    rmSync(socketOf(name), { force: true });
+    if (!existsSync(deps.cachePath)) return;
+    // The state file and the ticket directory are the core's.
+    for (const left of readdirSync(deps.cachePath))
+      if (left.startsWith(`${name}.`) && left !== `${name}.json`)
+        rmSync(join(deps.cachePath, left), { force: true });
+  };
+  const exec: VmBackend['exec'] = async (name, script, ...args) => {
+    await up(name);
+    return msb([
+      'exec',
+      '--no-stdin',
+      '-u',
+      user,
+      name,
+      '--',
+      'sh',
+      '-c',
+      `${GUEST_HOME}\n${script}`,
+      ...(args.length ? ['sh', ...args] : []),
+    ]);
+  };
+  const netOf = (agent: VmAgent) => netArgs(options, modelOf(agent));
+  /** The VM has no Git user, and an uncommitted change is gone at the next run. */
+  const gitIdentity = async (): Promise<Record<string, string>> => {
+    const read = async (key: string) =>
+      (
+        await deps
+          .exec('git', ['-C', deps.configDir, 'config', key])
+          .catch(() => ({ stdout: '' }))
+      ).stdout.trim();
+    const name = await read('user.name');
+    const email = await read('user.email');
+    if (!name || !email)
+      deps.logger.warn(
+        {},
+        `${label}: the host's Git has no user.name and user.email, so \`git commit\` fails in the run; set both with \`git config --global\``,
+      );
+    return {
+      ...(name ? { GIT_AUTHOR_NAME: name, GIT_COMMITTER_NAME: name } : {}),
+      ...(email ? { GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_EMAIL: email } : {}),
+    };
+  };
+  const templateOf = (name: string) => `bakers-warm-${name}`;
+  const client = `MSB_HOME=${shellQuote(deps.msbHome)} msb`;
+
+  return {
     id: 'microsandbox',
-    async prepareRun(run) {
-      const homePath = homeOf(run);
-      mkdirSync(homePath, { recursive: true, mode: 0o700 });
-      return { homePath };
+    label,
+    cli: 'msb',
+    nodeHelp: 'put Node into the image',
+    list,
+    exists: async (name) => (await list()).some((vm) => vm.name === name),
+    async create({ name, mounts, agent, warm }: VmSpec) {
+      booted.delete(name);
+      credentialsOf.set(name, agent.credentials);
+      const ports: Record<string, number> = {};
+      for (const slot of PORT_SLOTS) {
+        let port = await deps.freePort();
+        // Nothing holds a port between two calls, so the system may offer it again.
+        while (Object.values(ports).includes(port))
+          port = await deps.freePort();
+        ports[slot] = port;
+      }
+      mkdirSync(socketDir, { recursive: true, mode: 0o700 });
+      await createVm(
+        name,
+        mounts,
+        agent,
+        netOf(agent),
+        [
+          '--vsock',
+          `${socketOf(name)}:${TOOLS_PORT}`,
+          ...Object.entries(ports).flatMap(([guest, host]) => [
+            '-p',
+            `127.0.0.1:${host}:${guest}`,
+          ]),
+        ],
+        warm && templateOf(warm),
+      );
+      writeRecord(file(name, 'ports'), ports);
+      recordStart(name);
     },
+    async start(name, agent) {
+      if (agent) {
+        credentialsOf.set(name, agent.credentials);
+        const started = readRecord<{ digest: string }>(file(name, 'started'));
+        // msb takes a secret's value only at a start.
+        if (started?.digest !== digestOf(name) && (await isRunning(name))) {
+          await exec(name, `flock -xn ${COMMAND_LOCK} true`).catch((err) => {
+            throw new Error(
+              `a command still runs in sandbox ${name}, which needs a restart for the new model credential`,
+              { cause: err },
+            );
+          });
+          await stop(name);
+        }
+      }
+      await up(name);
+    },
+    stop,
+    remove,
+    exec,
+    removeCommand: (name) => `MSB_HOME=${deps.msbHome} msb rm -f ${name}`,
+    removeHelp: (name) =>
+      `Run \`MSB_HOME=${deps.msbHome} msb rm -f ${name}\` once nothing uses it`,
+
+    // This runtime changes no network rule or secret of an existing VM.
+    record: ({ agent }) => ({ net: netOf(agent) }),
+    mismatch: (state, { agent }) =>
+      JSON.stringify(state.net) === JSON.stringify(netOf(agent))
+        ? undefined
+        : 'was created for other hosts or secrets',
+
     toolsUrl(hostUrl) {
-      const u = new URL(hostUrl);
-      toolsPort = Number(u.port);
-      // The guest relay listens on the same port and forwards over vsock to the host socket.
-      return `http://127.0.0.1:${u.port}${u.pathname === '/' ? '' : u.pathname}${u.search}`;
+      const url = new URL(hostUrl);
+      toolsPort = Number(url.port);
+      return `http://127.0.0.1:${TOOLS_PORT}${url.pathname === '/' ? '' : url.pathname}${url.search}`;
     },
-    async wrap(input) {
-      const home = homeOf(input.run);
-      if (input.homePath !== home)
-        throw new Error(
-          'runtime-microsandbox: private run home was not prepared',
-        );
-      const api = input.modelApi;
-      const credentials: Record<string, string> = {};
-      for (const key of Object.keys(api?.auth ?? {})) {
-        const value = input.secrets?.[key] ?? input.env[key];
-        if (value) credentials[key] = value;
-      }
-      if (api && Object.keys(credentials).length === 0)
-        // Env files are read at start: only a restart, which drops every hold, heals this.
-        throw new DispatchBlocked(
-          `runtime-microsandbox: ${api.credentialHint}`,
-          () => false,
-        );
-      const apiHost = api ? new URL(api.target).hostname : '';
-      // unverified (msb 0.8.4, no KVM run yet): msb injects a placeholder in the guest and the real value only toward this host.
-      const secrets = Object.keys(credentials).map((k) => `${k}@${apiHost}`);
-      if (!input.installCommand)
-        throw new Error(
-          `runtime-microsandbox: agent ${input.harness} has no installCommand`,
-        );
-      const install = input.installCommand;
-      if (!imagesReady.has(install))
-        imagesReady.set(
-          install,
-          ensureImage(install).catch((err) => {
-            imagesReady.delete(install);
-            throw err;
-          }),
-        );
-      const image = (await imagesReady.get(install)) as string;
-      if (deps.bakersEntry) {
-        mkdirSync(join(home, 'bin'), { recursive: true });
-        writeFileSync(
-          join(home, 'bin/bakers'),
-          `#!/bin/sh\nexec node ${shellQuote(deps.bakersEntry)} "$@"\n`,
-          { mode: 0o755 },
-        );
-      }
-      const guestEnv: Record<string, string> = {};
-      for (const [k, value] of Object.entries(input.env))
-        if (!HOST_ONLY(k) && !(k in credentials)) guestEnv[k] = value;
-      Object.assign(guestEnv, {
+    // msb swaps the placeholder for the value on its way to the model host.
+    agentEnv: (_agent, credentials) =>
+      Object.fromEntries(Object.keys(credentials).map((k) => [k, `$MSB_${k}`])),
+    async prepareLaunch(name, launch, env, credentials) {
+      const home = launch.homePath as string;
+      // From inside: the VM can change this directory, so the host would follow a link left there.
+      if (deps.bakersEntry)
+        await exec(name, BAKERS_SCRIPT, home, deps.bakersEntry);
+      const inside = { ...(await gitIdentity()), ...env };
+      // msb sets their placeholders in every process of the VM.
+      for (const k of [
+        ...Object.keys(credentials),
+        ...Object.keys(secretValues),
+      ])
+        delete inside[k];
+      return {
+        ...inside,
         HOME: home,
         PATH: `${home}/bin:${RUN_PATH}`,
         TMPDIR: '/tmp',
         XDG_CACHE_HOME: join(home, '.cache'),
         XDG_CONFIG_HOME: join(home, '.config'),
         XDG_DATA_HOME: join(home, '.local/share'),
-      });
-      const envFile = join(home, '.bb-run.env');
-      const guestScript = [
-        // Root reads the run env the launcher wrote, then removes it.
-        `set -a; . ${shellQuote(envFile)}; set +a; rm -f ${shellQuote(envFile)}`,
-        ...(toolsPort
-          ? [
-              // unverified (msb 0.8.4, no KVM run yet): the guest reaches the host vsock as CID 2.
-              `socat TCP-LISTEN:${toolsPort},bind=127.0.0.1,fork,reuseaddr VSOCK-CONNECT:2:${toolsPort} &`,
-            ]
-          : []),
-        // unverified (msb 0.8.4, no KVM run yet): setpriv ownership on msb mounts.
-        // msb has no user flag: drop to the host user, so files land owned by them.
-        `exec setpriv --reuid=${deps.uid} --regid=${deps.gid} --clear-groups --no-new-privs --inh-caps=-all --bounding-set=-all -- sh -c ${shellQuote(input.command)}`,
-      ].join('\n');
-      const argv = msbArgs(input, home, image, secrets, guestScript);
-      const planPath = `${home}.launch.json`;
-      writeFileSync(
-        planPath,
-        JSON.stringify({
-          argv,
-          image,
-          guestScript,
-          envFile,
-          hostPath: deps.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
-          // Names only: values travel in the launcher's env, never in a file on disk.
-          guestKeys: Object.keys(guestEnv),
-          clientKeys: ['MSB_HOME', ...Object.keys(credentials)],
-          ...(toolsPort
-            ? { tools: { socket: `${home}.tools.sock`, port: toolsPort } }
-            : {}),
-        }),
-        { mode: 0o600 },
-      );
-      return {
-        command: [process.execPath, launcher, planPath]
-          .map(shellQuote)
-          .join(' '),
-        env: { ...guestEnv, ...credentials, ...msbEnv },
       };
     },
-    async cleanup(run) {
-      if (!plainName(run.uuid)) {
-        deps.logger.warn(
-          { run: run.uuid },
-          'runtime cleanup skipped: invalid run uuid',
+    agentLine(name, { cwd, home, command }, env) {
+      const uuid = basename(home);
+      // On the VM's own disk; the launcher sends it in on stdin.
+      const envFile = `/tmp/.bb-run-${uuid}.env`;
+      // Beside the ticket directory, never in it: the VM must not change what the host runs.
+      const plan = file(name, `${uuid}.launch`);
+      writeRecord(plan, {
+        putEnv: [
+          'exec',
+          '--stream',
+          '-u',
+          user,
+          name,
+          '--',
+          'sh',
+          '-c',
+          'umask 077; rm -f "$1"; cat > "$1"',
+          'sh',
+          envFile,
+        ],
+        argv: [
+          'exec',
+          '-t',
+          '-u',
+          user,
+          '-w',
+          cwd,
+          name,
+          '--',
+          'sh',
+          '-c',
+          `set -a; . ${shellQuote(envFile)}; set +a; rm -f ${shellQuote(envFile)}\nexec sh -c ${shellQuote(command)}`,
+        ],
+        msbHome: deps.msbHome,
+        hostPath: deps.hostPath,
+        // Names only: values travel in the launcher's env.
+        guestKeys: Object.keys(env),
+        ...(toolsPort
+          ? { tools: { socket: socketOf(name), port: toolsPort } }
+          : {}),
+      });
+      return [process.execPath, launcher, plan].map(shellQuote).join(' ');
+    },
+    toolLine(name, cwd, envNames, command) {
+      const names = envNames.filter(
+        (n) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(n) && !(n in secretValues),
+      );
+      // Values go in on stdin: `msb exec -e` would show them in the host's process list.
+      const send = names
+        .map(
+          (n) =>
+            `[ -z "\${${n}+x}" ] || printf "${n}='%s'\\n" "$(printf %s "$${n}" | sed "s/'/'\\\\\\\\''/g")"; `,
+        )
+        .join('');
+      const inside = `${GUEST_HOME}\nset -a; eval "$(cat)"; set +a\nexec flock -s -o ${COMMAND_LOCK} sh -c ${shellQuote(command)} sh "$@"`;
+      return `{ ${send}:; } | ${client} exec --stream -u ${user} -w ${shellQuote(cwd)} ${name} -- sh -c ${shellQuote(inside)} sh "$@"`;
+    },
+    scriptLine: (name, script) =>
+      `${client} exec --no-stdin -u ${user} ${name} -- sh -c ${shellQuote(script)}`,
+    async cleanupRun(uuid) {
+      if (!existsSync(deps.cachePath)) return;
+      // Left by a launch that never started; the launcher removes its own.
+      for (const left of readdirSync(deps.cachePath))
+        if (left.endsWith(`.${uuid}.launch`))
+          rmSync(join(deps.cachePath, left), { force: true });
+    },
+
+    warm: {
+      // A snapshot fixes the disk and what the image brought.
+      variant: [
+        options.rootDisk ?? DEFAULT_ROOT_DISK,
+        ...(options.image
+          ? []
+          : [deps.version, deps.imageHash, String(deps.uid)]),
+      ],
+      // shortcut: claude only, and its version is as old as the template; widen with one template per agent.
+      supports: (workload) => workload === 'claude',
+      templateOf,
+      listed: async (name) =>
+        (
+          JSON.parse(
+            (await msb(['snapshot', 'list', '--format', 'json'])).stdout ||
+              '[]',
+          ) as Array<{ name: string }>
+        ).some((group) => group.name === templateOf(name)),
+      build: ({ sandbox, name, command, agent, ...w }) => {
+        const template = templateOf(name);
+        return buildWarm(
+          {
+            ...w,
+            name,
+            exec: deps.exec,
+            logger: deps.logger,
+            cachePath: deps.cachePath,
+          },
+          {
+            label,
+            template,
+            create: (dir) =>
+              createVm(
+                sandbox,
+                [dir],
+                agent,
+                // Without the model's credential: it runs no agent.
+                netArgs(options),
+                [],
+              ),
+            async provision(src) {
+              await exec(sandbox, 'cd "$1" && exec sh -c "$2"', src, command);
+            },
+            async pack() {
+              await exec(sandbox, QUIET_SCRIPT);
+            },
+            async save() {
+              await stop(sandbox);
+              // VMs made from the old one keep their disk (checked with msb 0.8.7).
+              // shortcut: a failed create leaves no template, and tickets start cold until the next build; use a new name per build once that hurts.
+              await msb(['snapshot', 'remove', template, '--all', '-q']).catch(
+                () => {},
+              );
+              await msb([
+                'snapshot',
+                'create',
+                template,
+                '--sandbox',
+                sandbox,
+                '-q',
+              ]);
+            },
+            remove: () => remove(sandbox),
+          },
         );
-        return;
-      }
-      await stopLauncher(`${homeOf(run)}.launch.json`);
-      let names: string[];
-      try {
-        names = [
-          ...new Set(
-            // unverified (msb 0.8.4, no KVM run yet): `msb ls` prints sandbox names.
-            (await msb(['ls'])).stdout.match(/\bbb-run-[A-Za-z0-9-]+/g),
-          ),
-        ].filter((name) => name.startsWith(prefix));
-      } catch (err) {
-        deps.logger.warn(
-          { run: run.uuid, err: String(err) },
-          'runtime sandbox cleanup failed',
-        );
-        return;
-      }
-      for (const name of names) {
-        const uuid = name.slice(prefix.length);
-        if (uuid !== run.uuid && launcherAlive(uuid)) continue;
-        try {
-          await msb(['rm', '-f', name]);
-        } catch (err) {
-          deps.logger.warn(
-            { run: uuid, err: String(err) },
-            'runtime sandbox cleanup failed',
-          );
-          if (uuid === run.uuid) return;
-        }
-      }
-      // Only this run's files: an ended run's own cleanup removes its files.
-      removeRunFiles(run.uuid);
+      },
     },
   };
-
-  const pidOf = (uuid: string) => {
-    try {
-      return Number(
-        readFileSync(join(deps.cachePath, `${uuid}.launch.json.pid`), 'utf8'),
-      );
-    } catch {
-      return undefined;
-    }
-  };
-  const launcherAlive = (uuid: string) => {
-    const pid = pidOf(uuid);
-    return pid !== undefined && pid > 1 && alive(pid);
-  };
-  const removeRunFiles = (uuid: string) => {
-    const home = join(deps.cachePath, uuid);
-    for (const path of [
-      `${home}.launch.json`,
-      `${home}.launch.json.pid`,
-      `${home}.tools.sock`,
-    ])
-      rmSync(path, { force: true });
-    rmSync(home, { recursive: true, force: true });
-  };
-  /** Stops this run's launcher (and with it the msb client), as runtime-bwrap does. */
-  const stopLauncher = async (planPath: string) => {
-    const pidPath = `${planPath}.pid`;
-    if (!existsSync(pidPath)) return;
-    const pid = Number(readFileSync(pidPath, 'utf8'));
-    if (!Number.isSafeInteger(pid) || pid < 2)
-      throw new Error('runtime-microsandbox: invalid launcher pid');
-    const stopped = await stopOwned(
-      pid,
-      ({ argv }) => argv[1] === launcher && argv[2] === planPath,
-      { graceMs: 2000, killMs: 1000 },
-    );
-    if (stopped === 'running')
-      throw new Error(
-        'runtime-microsandbox: launcher did not stop; retaining the home',
-      );
-  };
-  return runtime;
 }
+
+export const microsandboxRuntime = (
+  options: MicrosandboxOptions,
+  deps: MicrosandboxDeps,
+): BbRuntime => {
+  const runtime = vmRuntime(microsandboxBackend(options, deps), options, deps);
+  const { readPaths } = options;
+  return readPaths
+    ? {
+        ...runtime,
+        wrap: (launch) =>
+          runtime.wrap({
+            ...launch,
+            readPaths: [...(launch.readPaths ?? []), ...readPaths],
+          }),
+      }
+    : runtime;
+};

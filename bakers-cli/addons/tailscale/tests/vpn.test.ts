@@ -1,0 +1,550 @@
+import { execFile } from 'node:child_process';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RunnerContext } from '../../../conductor/src/plugins/executor.js';
+import { tailscaleHook } from '../src/index.js';
+
+vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
+vi.mock('node:os', async (original) => ({
+  ...(await original<typeof import('node:os')>()),
+  userInfo: () => ({ username: 'runner' }),
+}));
+
+const LOGIN = 'https://vpn.example.org';
+const SECRET = 'hskey-client-80e2ff517e73-0123456789abcdef';
+const KEY = 'hskey-auth-a6dec6fca1f5-fedcba9876543210';
+const logs: string[] = [];
+
+function context(login_server: string | null | undefined): RunnerContext {
+  const log = (_o: unknown, msg?: string) => {
+    logs.push(JSON.stringify([_o, msg]));
+  };
+  return {
+    conductorId: 'c',
+    home: '/tmp',
+    machineId: 'Box-1',
+    logger: { info: log, warn: log, error: log } as RunnerContext['logger'],
+    ...(login_server === undefined
+      ? {}
+      : { vpn: { session: async () => ({ login_server }) } }),
+  };
+}
+
+/** `tailscale <args…>` answers by its first argument(s); absent: ENOENT. */
+function tailscale(answers: Record<string, string | Error>) {
+  vi.mocked(execFile).mockImplementation(
+    (file: any, args: any, _options: any, callback: any) => {
+      const key = file === 'tailscale' ? args.slice(0, 2).join(' ') : file;
+      const answer =
+        answers[key] ??
+        answers[file === 'tailscale' ? args[0] : file] ??
+        Object.assign(new Error(`Command failed: ${file} ${args.join(' ')}`), {
+          code: 'ENOENT',
+        });
+      if (answer instanceof Error) callback(answer, '', 'stderr text');
+      else callback(null, answer, '');
+      return {} as any;
+    },
+  );
+}
+
+const status = (state: string, host = 'other', tags: string[] = []) =>
+  JSON.stringify({ BackendState: state, Self: { HostName: host, Tags: tags } });
+const prefs = (controlURL: string, operator = 'runner', loggedOut = true) =>
+  JSON.stringify({
+    ControlURL: controlURL,
+    OperatorUser: operator,
+    LoggedOut: loggedOut,
+  });
+
+/** A healthy machine, not joined yet. */
+const ready = {
+  version: '1.106.6',
+  'debug prefs': prefs('https://controlplane.tailscale.com'),
+  'status --json': status('NeedsLogin'),
+  up: '',
+  id: '1001',
+};
+
+const fetchMock = vi.fn();
+beforeEach(() => {
+  logs.length = 0;
+  vi.mocked(execFile).mockReset();
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+  clientSecret = SECRET;
+  vi.stubEnv('USER', undefined);
+  vi.spyOn(process, 'getuid').mockReturnValue(1000);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+let clientSecret: string | undefined;
+const hook = () =>
+  tailscaleHook(clientSecret ? { client_secret: clientSecret } : undefined);
+const check = async (login: string | null | undefined) =>
+  (await hook().runner_check?.(context(login))) ?? [];
+
+describe('VPN off', () => {
+  it.each([
+    undefined,
+    null,
+  ])('without a login server (%s) makes no call and reports vpn: off', async (login) => {
+    expect(await check(login)).toEqual([{ text: 'vpn: off', ok: true }]);
+    await hook().runner_started?.(context(login));
+    expect(execFile).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+function serverAnswers() {
+  fetchMock.mockImplementation(async (url: string) =>
+    String(url).endsWith('/api/v2/oauth/token')
+      ? new Response(JSON.stringify({ access_token: 'hskey-oauthtok-1-x' }))
+      : new Response(JSON.stringify({ key: KEY })),
+  );
+}
+
+describe('VPN join', () => {
+  it('mints a single-use 300 s key for tag:bb-machine and joins as bb-<machine_id>', async () => {
+    tailscale(ready);
+    serverAnswers();
+    await hook().runner_started?.(context(LOGIN));
+
+    const [tokenUrl, tokenInit] = fetchMock.mock.calls[0] as [string, any];
+    expect(tokenUrl).toBe(`${LOGIN}/api/v2/oauth/token`);
+    expect(Object.fromEntries(new URLSearchParams(tokenInit.body))).toEqual({
+      grant_type: 'client_credentials',
+      client_id: '80e2ff517e73',
+      client_secret: SECRET,
+    });
+    const [keyUrl, keyInit] = fetchMock.mock.calls[1] as [string, any];
+    expect(keyUrl).toBe(`${LOGIN}/api/v2/tailnet/-/keys`);
+    expect(keyInit.headers.Authorization).toBe('Bearer hskey-oauthtok-1-x');
+    expect(JSON.parse(keyInit.body)).toEqual({
+      capabilities: {
+        devices: {
+          create: {
+            reusable: false,
+            ephemeral: false,
+            preauthorized: true,
+            tags: ['tag:bb-machine'],
+          },
+        },
+      },
+      expirySeconds: 300,
+    });
+    expect(execFile).toHaveBeenCalledWith(
+      'tailscale',
+      [
+        'up',
+        '--reset',
+        '--login-server',
+        LOGIN,
+        '--auth-key',
+        KEY,
+        '--advertise-tags',
+        'tag:bb-machine',
+        '--ssh',
+        '--hostname',
+        'bb-box-1',
+      ],
+      expect.objectContaining({ timeout: 60000 }),
+      expect.any(Function),
+    );
+  });
+
+  it('already joined there as bb-<machine_id>: mints nothing, runs no up', async () => {
+    tailscale({
+      ...ready,
+      'debug prefs': prefs(`${LOGIN}/`),
+      'status --json': status('Running', 'bb-box-1', ['tag:bb-machine']),
+    });
+    await hook().runner_started?.(context(LOGIN));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(vi.mocked(execFile).mock.calls.map((c) => c[1]?.[0])).not.toContain(
+      'up',
+    );
+    expect(await check(LOGIN)).toEqual([
+      { text: 'vpn: ok — joined as bb-box-1', ok: true },
+    ]);
+  });
+
+  it.each([
+    'Running',
+    'Stopped',
+    'Starting',
+  ])('signed in to another control server (%s): reports it, changes nothing', async (state) => {
+    tailscale({
+      ...ready,
+      'debug prefs': prefs(
+        'https://controlplane.tailscale.com',
+        'runner',
+        false,
+      ),
+      'status --json': status(state),
+    });
+    await hook().runner_started?.(context(LOGIN));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(vi.mocked(execFile).mock.calls.map((c) => c[1]?.[0])).not.toContain(
+      'up',
+    );
+    const [row] = await check(LOGIN);
+    expect(row?.ok).toBe(false);
+    expect(row?.text).toContain('https://controlplane.tailscale.com');
+    expect(row?.text).toContain('rerun `bakers runner check`');
+  });
+});
+
+describe('VPN join without a client secret', () => {
+  const LOGIN_ID = 'hskey-authreq-9cfd90ecde1b1965d2174e7e';
+  const waiting = JSON.stringify({
+    BackendState: 'NeedsLogin',
+    AuthURL: `${LOGIN}/register/${LOGIN_ID}`,
+  });
+  const asking = (join: (id: string) => Promise<void>): RunnerContext => ({
+    ...context(LOGIN),
+    vpn: { session: async () => ({ login_server: LOGIN }), join },
+  });
+  beforeEach(() => {
+    clientSecret = undefined;
+    vi.useFakeTimers();
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  it('sends its waiting login to bakers and is joined once it carries the tag', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const join = vi.fn(async () => {
+      answers['status --json'] = status('Running', 'bb-box-1');
+      setTimeout(() => {
+        answers['status --json'] = status('Running', 'bb-box-1', [
+          'tag:bb-machine',
+        ]);
+      }, 10_000);
+    });
+    const started = hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(3_000);
+    answers['status --json'] = waiting;
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(logs).toEqual([]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await started;
+
+    expect(join.mock.calls).toEqual([[LOGIN_ID]]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(execFile).toHaveBeenCalledWith(
+      'tailscale',
+      [
+        'up',
+        '--reset',
+        '--login-server',
+        LOGIN,
+        '--ssh',
+        '--hostname',
+        'bb-box-1',
+      ],
+      expect.anything(),
+      expect.any(Function),
+    );
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain(`joined ${LOGIN} as bb-box-1`);
+  });
+
+  it('repeats the request, gives up after 3 minutes, and never logs the login ID', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const join = vi.fn(async (id: string) => {
+      throw new Error(`refused ${id}`);
+    });
+    const started = hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(1_000);
+    answers['status --json'] = waiting;
+    await vi.advanceTimersByTimeAsync(185_000);
+    await started;
+    expect(join.mock.calls.length).toBeGreaterThan(2);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('refused [redacted]');
+    expect(logs[0]).toContain('bakers tailscale sync');
+    expect(logs.join()).not.toContain(LOGIN_ID);
+  });
+
+  it('waits in the background and ends when the runner stops', async () => {
+    tailscale({ ...ready, 'status --json': waiting });
+    const join = vi.fn(async () => {});
+    const started = await hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(join).toHaveBeenCalledTimes(1);
+    const up = vi
+      .mocked(execFile)
+      .mock.calls.find((c) => c[1]?.[0] === 'up')?.[2] as {
+      signal: AbortSignal;
+    };
+    await started?.stop();
+    expect(up.signal.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(185_000);
+    expect(join).toHaveBeenCalledTimes(1);
+    expect(logs).toEqual([]);
+  });
+
+  it('a waiting `tailscale up` ends only after the 3 minutes, so the hint is logged', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const answer = vi.mocked(execFile).getMockImplementation() as any;
+    vi.mocked(execFile).mockImplementation(((
+      file: any,
+      args: any,
+      options: any,
+      callback: any,
+    ) => {
+      if (args[0] !== 'up') return answer(file, args, options, callback);
+      setTimeout(
+        () => callback(new Error('killed'), '', 'raw output'),
+        options.timeout,
+      );
+      return {};
+    }) as any);
+    await hook().runner_started?.(asking(async () => {}));
+    answers['status --json'] = waiting;
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('not admitted within 3 minutes');
+    expect(logs[0]).toContain('bakers tailscale sync');
+  });
+
+  it('never logs the login ID of an unexpected server', async () => {
+    tailscale(ready);
+    const answer = vi.mocked(execFile).getMockImplementation() as any;
+    vi.mocked(execFile).mockImplementation(((
+      file: any,
+      args: any,
+      options: any,
+      callback: any,
+    ) => {
+      if (args[0] !== 'up') return answer(file, args, options, callback);
+      callback(
+        new Error('failed'),
+        '',
+        `To authenticate, visit:\n\n\thttps://other.test/register/${LOGIN_ID}\n\nno route`,
+      );
+      return {};
+    }) as any);
+    await hook().runner_started?.(asking(async () => {}));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('no route');
+    expect(logs[0]).toContain('https://other.test/register/[redacted]');
+    expect(logs[0]).not.toContain(LOGIN_ID);
+  });
+
+  it('a machine signed in there under its name but not admitted is not ok', async () => {
+    tailscale({
+      ...ready,
+      'debug prefs': prefs(LOGIN, 'runner', false),
+      'status --json': status('Running', 'bb-box-1'),
+    });
+    const [row] = (await hook().runner_check?.(asking(async () => {}))) ?? [];
+    expect(row?.ok).toBe(false);
+    expect(row?.text).toContain('tag:bb-machine');
+    expect(row?.text).toContain('tailscale logout');
+  });
+
+  describe('on a server that names the machine by UUID', () => {
+    const TAGS = ['tag:bb-machine', 'tag:bb-m-uuid-new'];
+    const named = (join = async () => {}): RunnerContext => ({
+      ...context(LOGIN),
+      vpn: {
+        session: async () => ({
+          login_server: LOGIN,
+          machine_uuid: 'uuid-new',
+        }),
+        join,
+      },
+    });
+    const node = (tags: string[]) => ({
+      ...ready,
+      'debug prefs': prefs(LOGIN, 'runner', false),
+      'status --json': status('Running', 'bb-box-1', tags),
+    });
+
+    it('a node admitted for a removed machine of this name is not ok', async () => {
+      tailscale(node(['tag:bb-machine', 'tag:bb-m-uuid-old']));
+      const [row] = (await hook().runner_check?.(named())) ?? [];
+      expect(row?.ok).toBe(false);
+      expect(row?.text).toContain('tailscale logout');
+      await hook().runner_started?.(named());
+      expect(logs.join()).toContain('tailscale logout');
+    });
+
+    it.each([
+      ['admitted as this machine', TAGS],
+      ['joined with the client secret', ['tag:bb-machine']],
+    ])('a node %s is ok', async (_name, tags) => {
+      tailscale(node(tags));
+      expect(await hook().runner_check?.(named())).toEqual([
+        { text: 'vpn: ok — joined as bb-box-1', ok: true },
+      ]);
+    });
+
+    it('is not joined while its node still carries the old tag', async () => {
+      const answers: Record<string, string | Error> = { ...ready };
+      tailscale(answers);
+      const started = hook().runner_started?.(named());
+      await vi.advanceTimersByTimeAsync(1_000);
+      answers['status --json'] = status('Running', 'bb-box-1', [
+        'tag:bb-machine',
+        'tag:bb-m-uuid-old',
+      ]);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(logs).toEqual([]);
+      answers['status --json'] = status('Running', 'bb-box-1', TAGS);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await started;
+      expect(logs.join()).toContain(`joined ${LOGIN} as bb-box-1`);
+    });
+  });
+
+  it('never sends a login of another server', async () => {
+    const answers: Record<string, string | Error> = { ...ready };
+    tailscale(answers);
+    const join = vi.fn(async () => {});
+    const started = hook().runner_started?.(asking(join));
+    await vi.advanceTimersByTimeAsync(1_000);
+    answers['status --json'] = waiting.replace(LOGIN, 'https://other.test');
+    await vi.advanceTimersByTimeAsync(185_000);
+    await started;
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it('runner check explains who admits the machine, and names the secret as the other way', async () => {
+    tailscale(ready);
+    const rows = await hook().runner_check?.(asking(async () => {}));
+    expect(rows?.[0]?.ok).toBe(true);
+    expect(rows?.[0]?.text).toContain('bakers tailscale sync');
+    expect(rows?.[0]?.text).toContain('client_secret');
+  });
+});
+
+describe('VPN prerequisites', () => {
+  it.each([
+    ['the tailscale client', { version: undefined }, 'tailscale.com/download'],
+    [
+      'tailscaled',
+      { 'debug prefs': new Error('x') },
+      'systemctl enable --now tailscaled',
+    ],
+    [
+      'operator rights',
+      { 'debug prefs': prefs('', 'someone') },
+      'tailscale set --operator=runner',
+    ],
+    [
+      'the user bakers',
+      { id: new Error('no such user') },
+      'useradd --create-home bakers',
+    ],
+  ])('missing %s: one message with its fix, nothing changed, check fails', async (_name, change, fix) => {
+    const answers: Record<string, string | Error> = { ...ready };
+    for (const [k, v] of Object.entries(change))
+      if (v === undefined) delete answers[k];
+      else answers[k] = v;
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
+    tailscale(answers);
+    serverAnswers();
+    await hook().runner_started?.(context(LOGIN));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(vi.mocked(execFile).mock.calls.map((c) => c[1]?.[0])).not.toContain(
+      'up',
+    );
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain(fix);
+    const rows = await check(LOGIN);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.ok).toBe(false);
+    expect(rows[0]?.text).toContain(fix);
+    expect(rows[0]?.text).toContain('rerun `bakers runner check`');
+  });
+
+  it('unsupported OS: names Linux or macOS', async () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
+    tailscale(ready);
+    const [row] = await check(LOGIN);
+    expect(row?.ok).toBe(false);
+    expect(row?.text).toContain('Linux or macOS');
+    expect(execFile).not.toHaveBeenCalled();
+  });
+});
+
+describe('VPN secrets', () => {
+  it('keeps the secret, token and key out of logs and check rows when the join fails', async () => {
+    tailscale({
+      ...ready,
+      up: Object.assign(
+        new Error(`Command failed: tailscale up --auth-key ${KEY}`),
+        {
+          code: 1,
+        },
+      ),
+    });
+    serverAnswers();
+    await hook().runner_started?.(context(LOGIN));
+    const rows = await check(LOGIN);
+    const seen = [...logs, ...rows.map((r) => r.text)].join('\n');
+    expect(logs.join('\n')).toContain('join failed');
+    for (const secret of [SECRET, KEY, 'hskey-oauthtok-1-x'])
+      expect(seen).not.toContain(secret);
+  });
+
+  it('publishes no secret in the registration', async () => {
+    tailscale({
+      ...ready,
+      'status --json': status('Running', 'bb-box-1', ['tag:bb-machine']),
+    });
+    const machine: { connection_url?: string | null } = {};
+    await hook().before_conductor_start?.(machine, {
+      id: 'c',
+      project: 'p',
+      variant: 'conductor',
+    });
+    expect(JSON.stringify(machine)).not.toContain('hskey');
+  });
+});
+
+describe('VPN connection URL', () => {
+  const start = (machine: { connection_url?: string | null }) =>
+    hook().before_conductor_start?.(machine, {
+      id: 'c',
+      project: 'p',
+      variant: 'conductor',
+    });
+
+  it('joined: publishes ssh://bakers@bb-<machine_id>', async () => {
+    tailscale({
+      'status --json': status('Running', 'bb-box-1', ['tag:bb-machine']),
+    });
+    const machine: { connection_url?: string | null } = {};
+    await start(machine);
+    expect(machine.connection_url).toBe('ssh://bakers@bb-box-1');
+  });
+
+  it('a manual URL wins', async () => {
+    tailscale({
+      'status --json': status('Running', 'bb-box-1', ['tag:bb-machine']),
+    });
+    const machine = { connection_url: 'https://manual.example' };
+    await start(machine);
+    expect(machine.connection_url).toBe('https://manual.example');
+  });
+
+  it.each([
+    ['untagged', status('Running', 'bb-box-1')],
+    ['not running', status('NeedsLogin', 'bb-box-1', ['tag:bb-machine'])],
+  ])('%s: publishes nothing without ssh_user', async (_n, answer) => {
+    tailscale({ 'status --json': answer });
+    const machine: { connection_url?: string | null } = {};
+    await start(machine);
+    expect(machine).toEqual({});
+  });
+});

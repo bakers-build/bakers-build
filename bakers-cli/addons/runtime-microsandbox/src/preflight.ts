@@ -1,7 +1,7 @@
 import { dirname } from 'node:path';
 
 /** The one msb release this runtime is written against; msb is beta and its CLI moves. */
-export const MSB_VERSION = '0.8.4';
+export const MSB_VERSION = '0.8.7';
 
 export interface PreflightDeps {
   platform: NodeJS.Platform;
@@ -21,9 +21,10 @@ export function preflight(deps: PreflightDeps): void {
     throw new Error(`runtime-microsandbox: ${why}`);
   };
   // shortcut: Linux only; add darwin-arm64 (no /dev/kvm, HVF) once a Mac run is measured.
-  if (deps.platform !== 'linux')
+  // The VM image is built from amd64 packages.
+  if (deps.platform !== 'linux' || deps.arch !== 'x64')
     fail(
-      `requires Linux with KVM (this host is ${deps.platform}-${deps.arch})`,
+      `requires Linux with KVM on x64 (this host is ${deps.platform}-${deps.arch})`,
     );
   if (!deps.kvmAccess())
     fail('/dev/kvm is not readable and writable; add this user to group kvm');

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { alive } from '@bakers-build/core';
-import { lockWarm, unlockWarm } from './warm.js';
+import { lockWarm, unlockWarm } from './lock.js';
 
 /**
  * Host-wide bound on running sandboxes (`maxSandboxes`). A slot belongs to a sandbox, not a
@@ -34,15 +34,19 @@ const UNITS: Record<string, number> = { k: 1024, m: 1024 ** 2, g: GIB };
 const START_MS = 10_000;
 const LOCK_WAIT_MS = 120_000;
 
-/** `memory` as sbx create -m takes it (`8g`, `16384m`, bytes). */
-const bytesOf = (memory: string) => {
+/** `memory` as the runtimes take it (`8g`, `16384m`, bytes). */
+const bytesOf = (memory: string, label: string) => {
   const m = /^(\d+)([kmg]?)$/i.exec(memory);
-  if (!m) throw new Error(`runtime-sbx: invalid memory ${memory}`);
+  if (!m) throw new Error(`${label}: invalid memory ${memory}`);
   return Number(m[1]) * (UNITS[(m[2] as string).toLowerCase()] ?? 1);
 };
 
-export const defaultMaxSandboxes = (totalBytes: number, memory: string) =>
-  Math.max(1, Math.floor((totalBytes - HOST_RESERVE) / bytesOf(memory)));
+export const defaultMaxSandboxes = (
+  totalBytes: number,
+  memory: string,
+  label = 'runtime-vm',
+) =>
+  Math.max(1, Math.floor((totalBytes - HOST_RESERVE) / bytesOf(memory, label)));
 
 const fileOf = (dir: string) => join(dir, 'slots.json');
 const read = (dir: string): Slot[] => {
@@ -58,12 +62,13 @@ const write = (dir: string, slots: Slot[]) =>
 /** One claim at a time on the host: several conductors share the slots. */
 async function locked<T>(dir: string, fn: () => T | Promise<T>): Promise<T> {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // `dir` is the runtime's cache directory, named after it.
   const lock = join(dir, 'slots');
   const until = Date.now() + LOCK_WAIT_MS;
   while (!lockWarm(lock)) {
     if (Date.now() > until)
       throw new Error(
-        `runtime-sbx: the sandbox slot lock ${lock}.lock is held`,
+        `${basename(dir)}: the sandbox slot lock ${lock}.lock is held`,
       );
     await new Promise((r) => setTimeout(r, 20));
   }
@@ -125,7 +130,7 @@ export const ensureSlot = (
 
 /**
  * Marks a running `sandbox` busy without counting as use, so no claim stops it before the
- * caller's next sbx command shows; false, marking nothing, when it does not run.
+ * caller's next command in it shows; false, marking nothing, when it does not run.
  */
 export const holdSlot = (
   dir: string,

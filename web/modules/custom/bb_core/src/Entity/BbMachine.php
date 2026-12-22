@@ -72,6 +72,13 @@ use Drupal\bb_core\Form\BbRestartRunsForm;
   admin_permission: 'administer bakers',
   base_table: 'bb_machine',
   constraints: ['MachineConnectionUrl' => []],
+  additional: [
+    // The team condition (`id IN`) is unmappable by the entity module, so
+    // JSON:API filter access is granted here; query access bounds the rows,
+    // and the `bb_machine_access` query alter bounds filters through a machine
+    // reference.
+    'bb_jsonapi_filter_scope' => TRUE,
+  ],
 )]
 final class BbMachine extends BbContentEntityBase implements BbMachineInterface, EntityOwnerInterface {
 

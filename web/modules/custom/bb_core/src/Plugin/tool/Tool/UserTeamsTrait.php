@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Entity\EntityInterface;
 use Drupal\og\Og;
 use Drupal\og\OgMembershipInterface;
 use Drupal\user\UserInterface;
@@ -17,10 +16,7 @@ use Drupal\user\UserInterface;
  */
 trait UserTeamsTrait {
 
-  /**
-   * The workspace OG role prefix in front of a rank.
-   */
-  private const RANK_PREFIX = 'bb_workspace-bb_workspace-';
+  use WorkspaceRankTrait;
 
   /**
    * The user's teams the caller may read, with the user's workspace rank.
@@ -49,23 +45,11 @@ trait UserTeamsTrait {
         'uuid' => (string) $team->uuid(),
         'label' => (string) $team->label(),
         'workspace' => $workspace?->uuid(),
-        'role' => $workspace ? $this->rank($workspace, $user) : NULL,
+        'role' => $workspace ? $this->rank(Og::getMembership($workspace, $user)) : NULL,
       ];
     }
     usort($teams, static fn (array $a, array $b): int => strcmp($a['label'], $b['label']));
     return $teams;
-  }
-
-  /**
-   * The user's standard workspace rank (lead, contributor, guest), if any.
-   */
-  private function rank(EntityInterface $workspace, UserInterface $user): ?string {
-    foreach (Og::getMembership($workspace, $user)?->getRoles() ?? [] as $role) {
-      if ($role->getRoleType() === 'standard' && str_starts_with((string) $role->id(), self::RANK_PREFIX)) {
-        return substr((string) $role->id(), strlen(self::RANK_PREFIX));
-      }
-    }
-    return NULL;
   }
 
 }

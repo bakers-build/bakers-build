@@ -3,15 +3,12 @@
   "title": "Tailscale SSH options",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "ssh_user"
-  ],
   "properties": {
     "ssh_user": {
       "type": "string",
       "minLength": 1,
       "pattern": "^[^\\s\\u0000-\\u001f\\u007f:/?#@\\\\]+$",
-      "description": "Account in the published SSH connection URL."
+      "description": "Account in the published SSH connection URL; default bakers. Without it no Tailscale IPv4 address is published."
     },
     "ssh_port": {
       "type": "integer",
@@ -19,6 +16,24 @@
       "maximum": 65535,
       "default": 22,
       "description": "Port in the published SSH connection URL, from 1 through 65535."
+    },
+    "client_secret": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The runners' OAuth client secret of the Headscale, as env('BAKERS_VPN_CLIENT_SECRET'). Without it the machine asks to be admitted."
+    },
+    "sync": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["api_key"],
+      "description": "For the workspace's own Headscale, which `bakers tailscale sync` serves; only on the one machine that runs it.",
+      "properties": {
+        "api_key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "API key of the Headscale, as env('VPN_API_KEY')."
+        }
+      }
     }
   }
 }

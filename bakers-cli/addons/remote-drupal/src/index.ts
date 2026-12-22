@@ -30,6 +30,7 @@ import type {
   Ticket,
   TicketMetric,
   UncleanTicket,
+  VpnSession,
 } from '@bakers-build/conductor/contract';
 import {
   AmbiguousProjectNameError,
@@ -535,6 +536,22 @@ export class DrupalBbRemote implements BbRemote {
     if (!session || !('zone' in session))
       throw new Error('bakers/preview/session answered no session');
     return session;
+  }
+
+  async vpnSession(conductorId: string): Promise<VpnSession> {
+    const res = (await this.api.post('bakers/vpn/session', {
+      data: { attributes: { conductor_id: conductorId } },
+    })) as { data?: { attributes?: Partial<VpnSession> } };
+    const { login_server: login, machine_uuid } = res.data?.attributes ?? {};
+    if (login !== null && typeof login !== 'string')
+      throw new Error('bakers/vpn/session answered no login server');
+    return { login_server: login, ...(machine_uuid ? { machine_uuid } : {}) };
+  }
+
+  async vpnJoin(conductorId: string, loginId: string): Promise<void> {
+    await this.api.post('bakers/vpn/join', {
+      data: { attributes: { conductor_id: conductorId, login_id: loginId } },
+    });
   }
 
   async previewHost(

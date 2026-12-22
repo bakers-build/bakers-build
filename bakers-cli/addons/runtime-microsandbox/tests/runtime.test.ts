@@ -1,8 +1,10 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -10,364 +12,798 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RuntimeLaunch } from '@bakers-build/conductor/contract';
+import type {
+  BbRuntime,
+  RuntimeLaunch,
+  RuntimeRun,
+} from '@bakers-build/conductor/contract';
 import {
   createRunClone,
   isDispatchBlocked,
-  type RunClone,
+  loadRunClone,
 } from '@bakers-build/core';
-import { afterEach, beforeEach, expect, it } from 'vitest';
-import { type MicrosandboxDeps, microsandboxRuntime } from '../src/backend.js';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  type MicrosandboxDeps,
+  type MicrosandboxOptions,
+  microsandboxRuntime,
+} from '../src/backend.js';
+
+const TOKEN = 'run-token-0123456789';
+const OAUTH = 'oauth-secret-0123456789';
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
 
 let root: string;
-let ws: string;
-let clone: RunClone;
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync('git', args, { cwd, stdio: 'pipe' }).toString().trim();
+let parent: string;
+type Call = { file: string; args: string[]; env?: Record<string, string> };
+let calls: Call[];
+/** The VMs of the host's one MSB_HOME, by name. */
+let vms: Map<string, 'Running' | 'Stopped'>;
+let images: string[];
+let snapshots: Set<string>;
+let warnings: string[];
+/** VMs whose dockerd and tool relay are up; a stop ends them. */
+let booted: Set<string>;
+let busyPorts: Set<number>;
+let nextPort: number;
+let staleMount: boolean;
+let failOn: ((args: string[]) => boolean) | undefined;
+
+const branchOf = (id: string) => `bakers/${id.toLowerCase()}`;
+const workspaceOf = (id: string) =>
+  join(parent, '.bakers-worktrees', branchOf(id));
+const cloneOf = (id: string) => {
+  const clone = loadRunClone(workspaceOf(id));
+  if (!clone) throw new Error('no clone');
+  return clone;
+};
+/** Stands in for a workspace path on the VM's own disk. */
+const inVm = (path: string) => join(root, 'vm', path);
+
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'bb-msb-'));
-  const main = join(root, 'main');
-  ws = join(root, 'tree');
-  mkdirSync(main);
-  mkdirSync(join(root, 'cli'));
-  mkdirSync(join(root, 'docs-ro'));
-  mkdirSync(join(root, 'operator'));
-  git(main, 'init', '-q');
+  // Run clones keep their Git directories in the user's cache.
+  vi.stubEnv('XDG_CACHE_HOME', join(root, 'xdg'));
+  parent = join(root, 'parent');
+  mkdirSync(parent);
+  for (const dir of ['cli', 'docs-ro', 'operator']) mkdirSync(join(root, dir));
+  git(parent, 'init', '-q', '-b', 'main');
+  writeFileSync(join(parent, 'file'), 'base');
+  git(parent, 'add', '.');
   git(
-    main,
+    parent,
     '-c',
-    'user.name=test',
+    'user.name=t',
     '-c',
-    'user.email=test@test',
+    'user.email=t@t',
     'commit',
-    '-q',
-    '--allow-empty',
-    '-m',
+    '-qm',
     'base',
   );
-  git(main, 'branch', 'run');
-  clone = createRunClone({
-    parent: main,
-    workspace: ws,
-    gitDir: join(root, 'storage/run.git'),
-    branch: 'run',
-  });
+  calls = [];
+  vms = new Map();
+  images = [];
+  snapshots = new Set();
+  warnings = [];
+  booted = new Set();
+  busyPorts = new Set();
+  nextPort = 41000;
+  staleMount = false;
+  failOn = undefined;
+  for (const id of ['BB-63', 'BB-631']) refresh(id);
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
 
-type Call = { file: string; args: string[]; env?: Record<string, string> };
-/** A host where msb and docker answer from fixed state; records every call. */
-function host(
-  state: {
-    msbImages?: string;
-    dockerImage?: boolean;
-    ls?: string | Error;
-  } = {},
-) {
-  const calls: Call[] = [];
-  const warnings: string[] = [];
-  const exec: MicrosandboxDeps['exec'] = async (file, args, opts) => {
-    calls.push({ file, args, ...(opts?.env ? { env: opts.env } : {}) });
-    const cmd = `${file} ${args.join(' ')}`;
-    if (cmd === 'msb image ls') return { stdout: state.msbImages ?? '' };
-    if (cmd.startsWith('docker image inspect') && !state.dockerImage)
-      throw new Error('No such image');
-    if (cmd === 'msb ls') {
-      if (state.ls instanceof Error) throw state.ls;
-      return { stdout: state.ls ?? '' };
-    }
-    return { stdout: '' };
-  };
-  const deps: MicrosandboxDeps = {
-    exec,
-    env: { HOME: join(root, 'operator'), PATH: '/usr/bin:/bin' },
-    cachePath: join(root, 'cache'),
-    cliRoot: join(root, 'cli'),
-    msbHome: '/srv/msb',
-    version: '0.0.1-abc',
-    dockerImageDir: '/pkg/runtime-docker/image',
-    imageDir: '/pkg/runtime-microsandbox/image',
-    imageHash: 'img123',
-    uid: 1234,
-    gid: 5678,
-    logger: {
-      info: () => {},
-      warn: (_ctx: unknown, msg: string) => warnings.push(msg),
-      error: () => {},
-      debug: () => {},
-    } as unknown as MicrosandboxDeps['logger'],
-  };
-  return { calls, warnings, deps };
+/** What the workspace addon does before each run. */
+function refresh(id: string) {
+  if (!git(parent, 'branch', '--list', branchOf(id)))
+    git(parent, 'branch', branchOf(id));
+  return createRunClone({
+    parent,
+    workspace: workspaceOf(id),
+    branch: branchOf(id),
+  });
 }
 
-const run = { uuid: 'test-run', id: 1 };
-const claudeApi = {
+const exec: MicrosandboxDeps['exec'] = async (file, args, opts) => {
+  calls.push({ file, args, ...(opts?.env ? { env: opts.env } : {}) });
+  // The host's own Git: its config names the author.
+  if (file === 'git') return { stdout: git(root, ...args) };
+  if (file !== 'msb') return { stdout: '' };
+  if (failOn?.(args)) throw new Error(`msb ${args[0]} failed: broken`);
+  const verb = args[0] as string;
+  if (verb === 'ls')
+    return {
+      stdout: JSON.stringify(
+        [...vms].map(([name, status]) => ({ name, status })),
+      ),
+    };
+  if (verb === 'image')
+    return {
+      stdout: JSON.stringify(images.map((reference) => ({ reference }))),
+    };
+  if (verb === 'snapshot') {
+    if (args[1] === 'create') snapshots.add(args[2] as string);
+    if (args[1] === 'remove') snapshots.delete(args[2] as string);
+    return {
+      // As msb 0.8.7 lists groups (recorded).
+      stdout: JSON.stringify(
+        [...snapshots].map((name) => ({ count: 1, head: 'snap_1', name })),
+      ),
+    };
+  }
+  if (verb === 'load') images.push(args[args.indexOf('--tag') + 1] as string);
+  if (verb === 'create')
+    vms.set(args[args.indexOf('-n') + 1] as string, 'Running');
+  if (verb === 'start') {
+    // Two starters both see it stopped, as with a real boot.
+    await new Promise((done) => setTimeout(done, 20));
+    vms.set(args[1] as string, 'Running');
+  }
+  if (verb === 'stop') {
+    vms.set(args[1] as string, 'Stopped');
+    booted.delete(args[1] as string);
+    staleMount = false;
+  }
+  if (verb === 'rm') vms.delete(args.at(-1) as string);
+  if (verb === 'exec') {
+    const at = args.indexOf('--');
+    const name = args[at - 1] as string;
+    if (vms.get(name) !== 'Running') throw new Error(`${name} not running`);
+    const inside = args.slice(at + 1);
+    const text = inside.join(' ');
+    if (args.includes('-d')) {
+      if (text.includes('exec dockerd')) booted.add(name);
+      return { stdout: 'job_1' };
+    }
+    if (text.includes('docker info') && !booted.has(name))
+      throw new Error('no dockerd');
+    // Scripts that get a Git directory run for real, on the VM's disk.
+    const gitDir = ['BB-63', 'BB-631']
+      .map((id) => cloneOf(id).gitDir)
+      .find((dir) => inside.includes(dir));
+    if (gitDir) {
+      if (staleMount) throw new Error('fatal: not a git repository');
+      const ws = [workspaceOf('BB-63'), workspaceOf('BB-631')];
+      execFileSync(
+        inside[0] as string,
+        inside.slice(1).map((arg) => (ws.includes(arg) ? inVm(arg) : arg)),
+        { stdio: 'pipe' },
+      );
+    }
+  }
+  return { stdout: '' };
+};
+
+const deps = (over: Partial<MicrosandboxDeps> = {}): MicrosandboxDeps => ({
+  exec,
+  logger: {
+    debug() {},
+    info() {},
+    warn: (_ctx: unknown, msg: string) => warnings.push(msg),
+    error() {},
+  } as unknown as MicrosandboxDeps['logger'],
+  cachePath: join(root, 'cache'),
+  cliRoot: join(root, 'cli'),
+  msbHome: join(root, 'msb'),
+  version: '0.0.1-abc',
+  dockerImageDir: '/pkg/runtime-docker/image',
+  imageDir: '/pkg/runtime-microsandbox/image',
+  imageHash: 'img123',
+  uid: 1234,
+  gid: 5678,
+  freePort: async () => nextPort++,
+  portIsFree: async (port) => !busyPorts.has(port),
+  hostPath: '/usr/bin:/bin',
+  home: join(root, 'operator'),
+  configDir: parent,
+  ...over,
+});
+const runtime = (
+  options: MicrosandboxOptions = {},
+  over: Partial<MicrosandboxDeps> = {},
+) => microsandboxRuntime({ maxSandboxes: 10, ...options }, deps(over));
+
+const modelApi = {
   target: 'https://api.anthropic.com',
   baseUrlEnv: 'ANTHROPIC_BASE_URL',
   keyEnv: 'ANTHROPIC_API_KEY',
-  credentialHint: 'set ANTHROPIC_API_KEY',
-  auth: { ANTHROPIC_API_KEY: { set: { 'x-api-key': '{value}' } } },
+  auth: {
+    CLAUDE_CODE_OAUTH_TOKEN: { set: { authorization: 'Bearer {value}' } },
+  },
+  credentialHint: 'set CLAUDE_CODE_OAUTH_TOKEN',
 };
-const planOf = (uuid = 'test-run') =>
-  JSON.parse(readFileSync(join(root, 'cache', `${uuid}.launch.json`), 'utf8'));
+const runOf = (uuid: string, id = 'BB-63'): RuntimeRun => ({
+  uuid,
+  id: 1,
+  ticket: { uuid: `t-${id}`, identifier: id, worktreePath: workspaceOf(id) },
+});
 
-async function launch(
-  h: ReturnType<typeof host>,
+/** One run's start, as the conductor drives it: prepareRun, toolsUrl, wrap. */
+async function start(
+  rt: BbRuntime,
+  uuid: string,
+  id = 'BB-63',
   over: Partial<RuntimeLaunch> = {},
-  options = { readPaths: [join(root, 'docs-ro')] },
 ) {
-  const runtime = microsandboxRuntime(options, h.deps);
-  const context = await runtime.prepareRun!(run, {});
-  const result = await runtime.wrap({
-    command: 'claude --print hi',
-    env: { BAKERS_RUN_TOKEN: 'run-token', PATH: '/host/path' },
-    workspacePath: ws,
-    gitDir: clone.gitDir,
+  // What the launch reads.
+  for (const path of [join(workspaceOf(id), '.bakers'), join(root, 'docs-ro')])
+    mkdirSync(path, { recursive: true });
+  const run = runOf(uuid, id);
+  const agent = {
+    installCommand: 'npm i -g claude',
+    modelApi,
+    secrets: { CLAUDE_CODE_OAUTH_TOKEN: OAUTH },
+  };
+  const prepared = await rt.prepareRun?.(run, agent);
+  const url = rt.toolsUrl?.('http://127.0.0.1:47436/mcp?x=1');
+  const wrapped = await rt.wrap({
+    command: 'claude --go',
+    env: {
+      PATH: '/host/bin',
+      HOME: '/home/host',
+      BAKERS_CONDUCTOR_TOKEN: TOKEN,
+      CLAUDE_CODE_OAUTH_TOKEN: OAUTH,
+    },
+    workspacePath: workspaceOf(id),
+    gitDir: cloneOf(id).gitDir,
     run,
     harness: 'claude',
-    installCommand: 'npm i -g claude',
-    ...context,
+    ...agent,
+    ...(prepared ? { homePath: prepared.homePath } : {}),
+    readPaths: [join(workspaceOf(id), '.bakers'), join(root, 'docs-ro')],
     ...over,
   });
-  return { runtime, context, result };
+  return { run, prepared, url, wrapped };
 }
 
-it('prepares a private 0700 home and rejects unsafe run names', async () => {
-  const runtime = microsandboxRuntime({}, host().deps);
-  const { homePath } = await runtime.prepareRun!(run, {});
-  expect(homePath).toBe(join(root, 'cache/test-run'));
-  expect(statSync(homePath).mode & 0o777).toBe(0o700);
-  await expect(
-    runtime.prepareRun!({ uuid: '../escape', id: 1 }, {}),
-  ).rejects.toThrow(/uuid/);
+const msb = (verb: string) =>
+  calls.filter((c) => c.file === 'msb' && c.args[0] === verb);
+const values = (args: string[] | undefined, flag: string) =>
+  (args ?? []).flatMap((arg, i) => (args?.[i - 1] === flag ? [arg] : []));
+const nameOf = (id = 'BB-63') =>
+  [...vms.keys()].find((name) =>
+    name.endsWith(`-${id.toLowerCase()}`),
+  ) as string;
+const planOf = (uuid: string) =>
+  JSON.parse(
+    readFileSync(join(root, 'cache', `${nameOf()}.${uuid}.launch`), 'utf8'),
+  );
+const cacheText = () =>
+  readdirSync(join(root, 'cache'), { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile())
+    .map((f) => readFileSync(join(f.parentPath, f.name), 'utf8'))
+    .join('\n');
+
+it('creates one VM per ticket and reuses it for the next run and after a restart', async () => {
+  const rt = runtime();
+  const { prepared } = await start(rt, 'run-1');
+  expect(statSync(prepared?.homePath as string).mode & 0o777).toBe(0o700);
+  await rt.cleanup(runOf('run-1'));
+  expect(existsSync(prepared?.homePath as string)).toBe(false);
+  await start(rt, 'run-2');
+  await start(runtime(), 'run-3');
+  expect(msb('create')).toHaveLength(1);
+  expect(msb('rm')).toHaveLength(0);
+  expect([...vms]).toEqual([[nameOf(), 'Running']]);
+  expect(nameOf()).toMatch(/^bb-[0-9a-f]{8}-bb-63$/);
 });
 
-it('starts one named VM with the run clone mounted and the agent as the host user', async () => {
-  const h = host({ msbImages: 'bakers-runtime-msb 0.0.1-abc-x' });
-  const { context, result } = await launch(h);
-  const { argv, guestScript } = planOf();
-  const pairs = (flag: string) =>
-    argv.flatMap((a: string, i: number) => (argv[i - 1] === flag ? [a] : []));
-  // Named per conductor, so one conductor never reaps another's VMs in a shared MSB_HOME.
-  expect(argv.slice(0, 2)).toEqual(['run', '--name']);
-  expect(argv[2]).toMatch(/^bb-run-[0-9a-f]{8}-test-run$/);
-  expect(pairs('-v')).toEqual(
-    expect.arrayContaining([
-      `${ws}:${ws}`,
-      `${clone.gitDir}:${ws}/.git`,
-      `${join(root, 'cli')}:${join(root, 'cli')}:ro`,
-      `${join(root, 'docs-ro')}:${join(root, 'docs-ro')}:ro`,
-      `${context.homePath}:${context.homePath}`,
-    ]),
+it('creates it with an ext4 root disk, default sizes and its mounts owned by the run user', async () => {
+  const { prepared } = await start(runtime(), 'run-1');
+  const args = msb('create')[0]?.args as string[];
+  expect(values(args, '-m')).toEqual(['8g']);
+  expect(values(args, '-c')).toEqual(['4']);
+  expect(values(args, '--root-disk')).toEqual(['flat:30g']);
+  expect(values(args, '--pull')).toEqual(['never']);
+  const own = 'uid=1234,gid=5678';
+  const ticketDir = join(prepared?.homePath as string, '../..');
+  const { gitDir } = cloneOf('BB-63');
+  // The work tree lives on the VM's disk; a path inside it is no mount.
+  expect(values(args, '-v').sort()).toEqual(
+    [
+      `${ticketDir}:${ticketDir}:${own}`,
+      `${gitDir}:${gitDir}:${own}`,
+      `${join(root, 'cli')}:${join(root, 'cli')}:ro,${own}`,
+      `${join(root, 'docs-ro')}:${join(root, 'docs-ro')}:ro,${own}`,
+    ].sort(),
   );
-  // The worktree is mounted before the Git directory laid over its `.git`.
-  expect(pairs('-v').indexOf(`${ws}:${ws}`)).toBeLessThan(
-    pairs('-v').indexOf(`${clone.gitDir}:${ws}/.git`),
-  );
-  expect(pairs('-w')).toEqual([ws]);
-  expect(guestScript).toContain('setpriv --reuid=1234 --regid=5678');
-  // The agent can never regain root, so guest-side read-only mounts stay read-only.
-  expect(guestScript).toContain(
-    '--no-new-privs --inh-caps=-all --bounding-set=-all',
-  );
-  expect(guestScript).toContain('claude --print hi');
-  expect(result.command).toContain('launch.mjs');
-  expect(result.env.MSB_HOME).toBe('/srv/msb');
-  // msb is found on the conductor's PATH, not the guest's.
-  expect(planOf().hostPath).toBe('/usr/bin:/bin');
+  expect(msb('create')[0]?.env?.MSB_HOME).toBe(join(root, 'msb'));
 });
 
-it('never shares the host network; the tool server is reached over vsock only', async () => {
-  const h = host({ msbImages: '0.0.1-abc-x' });
-  const runtime = microsandboxRuntime({}, h.deps);
-  expect(runtime.toolsUrl!('http://127.0.0.1:47436/mcp?x=1')).toBe(
-    'http://127.0.0.1:47436/mcp?x=1',
+it('passes memory, cpus, rootDisk and image to new VMs', async () => {
+  images = ['team/vm:3'];
+  await start(
+    runtime({ memory: '12g', cpus: 2, rootDisk: '60g', image: 'team/vm:3' }),
+    'run-1',
   );
-  const context = await runtime.prepareRun!(run, {});
-  await runtime.wrap({
-    command: 'true',
-    env: {},
-    workspacePath: ws,
-    run,
-    harness: 'claude',
-    installCommand: 'i',
-    ...context,
+  const args = msb('create')[0]?.args as string[];
+  expect(values(args, '-m')).toEqual(['12g']);
+  expect(values(args, '-c')).toEqual(['2']);
+  expect(values(args, '--root-disk')).toEqual(['flat:60g']);
+  expect(args.at(-1)).toBe('team/vm:3');
+  expect(calls.some((c) => c.file === 'docker')).toBe(false);
+});
+
+it('loads a configured image from the runner Docker as a flat root disk', async () => {
+  await start(runtime({ image: 'team/vm:3' }), 'run-1');
+  const docker = calls.filter((c) => c.file === 'docker').map((c) => c.args);
+  expect(docker.map((a) => a[0])).toEqual(['save']);
+  expect(docker[0]?.at(-1)).toBe('team/vm:3');
+  // Without it msb calls the image "not cached" for a flat root disk.
+  expect(values(msb('load')[0]?.args, '--materialize')).toEqual(['flat']);
+});
+
+it('builds its own image once per agent, for the run user, without a registry pull', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  await start(rt, 'run-2', 'BB-631');
+  const builds = calls.filter(
+    (c) => c.file === 'docker' && c.args[0] === 'build',
+  );
+  expect(builds).toHaveLength(1);
+  expect(builds[0]?.args).toEqual(
+    expect.arrayContaining(['RUN_UID=1234', 'RUN_GID=5678']),
+  );
+  expect(msb('load')).toHaveLength(1);
+});
+
+it('checks the ticket branch out on the VM disk and marks the host copy stale', async () => {
+  await start(runtime(), 'run-1');
+  const ws = workspaceOf('BB-63');
+  expect(readFileSync(join(inVm(ws), 'file'), 'utf8')).toBe('base');
+  expect(readFileSync(join(inVm(ws), '.git'), 'utf8')).toBe(
+    `gitdir: ${cloneOf('BB-63').gitDir}\n`,
+  );
+  expect(cloneOf('BB-63').hostWorkspace).toBe(false);
+});
+
+it('restarts the VM once when its Git mount is stale, and holds the run when that does not help', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  staleMount = true;
+  await start(rt, 'run-2');
+  expect(msb('stop')).toHaveLength(1);
+  expect(booted.has(nameOf())).toBe(true);
+  failOn = (args) => args.includes(cloneOf('BB-63').gitDir);
+  const err = await start(rt, 'run-3').catch((e) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect(err.message).toContain(cloneOf('BB-63').gitDir);
+});
+
+it('starts a stopped VM with its secrets and brings dockerd and the tool relay up again', async () => {
+  const rt = runtime({
+    secrets: { TOKEN: { value: 'real-value', hosts: ['git.example.com'] } },
   });
-  const plan = planOf();
-  const net = plan.argv.flatMap((a: string, i: number) =>
-    plan.argv[i - 1] === '--net' ? [a] : [],
+  await start(rt, 'run-1');
+  expect(booted.has(nameOf())).toBe(true);
+  vms.set(nameOf(), 'Stopped');
+  booted.clear();
+  await start(rt, 'run-2');
+  expect(msb('create')).toHaveLength(1);
+  // msb reads a secret's value from the client's env at every start.
+  expect(msb('start')[0]?.env).toEqual({
+    MSB_HOME: join(root, 'msb'),
+    CLAUDE_CODE_OAUTH_TOKEN: OAUTH,
+    TOKEN: 'real-value',
+  });
+  expect(booted.has(nameOf())).toBe(true);
+  const jobs = msb('exec').filter((c) => c.args.includes('-d'));
+  expect(jobs.map((c) => c.args.at(-1)).join('\n')).toMatch(/VSOCK-CONNECT:2:/);
+  // A pid file kept on the VM's disk makes dockerd refuse to start.
+  expect(jobs.map((c) => c.args.at(-1)).join('\n')).toMatch(
+    /rm -f \/var\/run\/docker\.pid/,
   );
-  expect(net).toEqual(['public']);
-  expect(plan.argv).not.toContain('host');
-  expect(plan.argv).toContain(`${context.homePath}.tools.sock:47436`);
-  expect(plan.tools).toEqual({
-    socket: `${context.homePath}.tools.sock`,
-    port: 47436,
-  });
-  expect(plan.guestScript).toContain('VSOCK-CONNECT:2:47436');
 });
 
-it('keeps the model credential out of the VM: msb gets a secret placeholder', async () => {
-  const h = host({ msbImages: '0.0.1-abc-x' });
-  const { result } = await launch(h, {
-    modelApi: claudeApi,
-    secrets: { ANTHROPIC_API_KEY: 'sk-test-secret' },
-    env: { ANTHROPIC_API_KEY: 'sk-test-secret', BAKERS_RUN_TOKEN: 't' },
-  });
-  const plan = planOf();
-  expect(plan.argv).toContain('ANTHROPIC_API_KEY@api.anthropic.com');
-  expect(plan.guestKeys).not.toContain('ANTHROPIC_API_KEY');
-  expect(plan.guestKeys).toContain('BAKERS_RUN_TOKEN');
-  expect(plan.clientKeys).toContain('ANTHROPIC_API_KEY');
-  expect(JSON.stringify(plan)).not.toContain('sk-test-secret');
-  expect(result.command).not.toContain('sk-test-secret');
-  // The msb client on the host reads the value; the guest never gets it.
-  expect(result.env.ANTHROPIC_API_KEY).toBe('sk-test-secret');
+it('publishes distinct host ports even when the system offers one twice', async () => {
+  const offers = [41000, 41000, 41001, 41001];
+  await start(
+    runtime({}, { freePort: async () => offers.shift() ?? nextPort++ + 100 }),
+    'run-1',
+  );
+  const ports = values(msb('create')[0]?.args, '-p');
+  expect(new Set(ports.map((p) => p.split(':')[1])).size).toBe(ports.length);
 });
 
-it('refuses an agent whose model credential is missing', async () => {
-  const refusal = await launch(host({ msbImages: '0.0.1-abc-x' }), {
-    modelApi: claudeApi,
+it('gives a stopped VM another host port when one of its ports was taken', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const ports = values(msb('create')[0]?.args, '-p');
+  expect(ports.length).toBeGreaterThan(1);
+  expect(ports.every((p) => /^127\.0\.0\.1:\d+:\d+$/.test(p))).toBe(true);
+  const [, host, guest] = (ports[1] as string).split(':');
+  vms.set(nameOf(), 'Stopped');
+  busyPorts.add(Number(host));
+  await start(rt, 'run-2');
+  expect(msb('modify').map((c) => c.args)).toEqual([
+    [
+      'modify',
+      nameOf(),
+      '--port-rm',
+      `127.0.0.1:${host}`,
+      '-p',
+      `127.0.0.1:${nextPort - 1}:${guest}`,
+    ],
+  ]);
+});
+
+it('uses a changed model credential for the next run', async () => {
+  await start(runtime(), 'run-1');
+  const secrets = { CLAUDE_CODE_OAUTH_TOKEN: 'new-oauth' };
+  await start(runtime(), 'run-2', 'BB-63', { secrets });
+  expect(msb('stop')).toHaveLength(1);
+  expect(msb('start')[0]?.env?.CLAUDE_CODE_OAUTH_TOKEN).toBe('new-oauth');
+  await start(runtime(), 'run-3', 'BB-63', { secrets });
+  expect(msb('stop')).toHaveLength(1);
+});
+
+it('never stops a VM for a new credential while a command runs in it', async () => {
+  await start(runtime(), 'run-1');
+  failOn = (args) => args.join(' ').includes('flock -xn');
+  const held = await start(runtime(), 'run-2', 'BB-63', {
+    secrets: { CLAUDE_CODE_OAUTH_TOKEN: 'new-oauth' },
   }).catch((e) => e);
-  expect(refusal.message).toMatch(/set ANTHROPIC_API_KEY/);
-  // Held, not retried: env files are read at start, so only a restart heals it.
-  expect(isDispatchBlocked(refusal)).toBe(true);
-  expect(await refusal.recheck()).toBe(false);
+  expect(isDispatchBlocked(held)).toBe(true);
+  expect(held.message).toContain('a command still runs');
+  expect(msb('stop')).toHaveLength(0);
 });
 
-it('loads the runtime-docker image into msb once, without any registry pull', async () => {
-  const h = host();
-  const runtime = microsandboxRuntime({}, h.deps);
-  for (const uuid of ['run-a', 'run-b']) {
-    const r = { uuid, id: 1 };
-    const context = await runtime.prepareRun!(r, {});
-    await runtime.wrap({
-      command: 'true',
-      env: {},
-      workspacePath: ws,
-      run: r,
-      harness: 'claude',
-      installCommand: 'npm i -g claude',
-      ...context,
+it('starts a stopped VM once for two commands at the same time', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  vms.set(nameOf(), 'Stopped');
+  booted.clear();
+  const ws = workspaceOf('BB-63');
+  const restarted = runtime();
+  await Promise.all([
+    restarted.envCommand?.(ws, 'true', [], 'provision_up'),
+    restarted.envCommand?.(ws, 'true', [], 'link'),
+  ]);
+  expect(msb('start')).toHaveLength(1);
+});
+
+it('goes on when another process started the VM first', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = nameOf();
+  vms.set(name, 'Stopped');
+  failOn = (args) => {
+    if (args[0] !== 'start') return false;
+    vms.set(name, 'Running');
+    return true;
+  };
+  await runtime().envCommand?.(
+    workspaceOf('BB-63'),
+    'true',
+    [],
+    'provision_up',
+  );
+  expect(booted.has(name)).toBe(true);
+});
+
+it('writes nothing through the directory the VM can change', async () => {
+  const rt = runtime({}, { bakersEntry: '/cli/bin/bakers.js' });
+  const { prepared } = await start(rt, 'run-1');
+  expect(readdirSync(prepared?.homePath as string)).toEqual([]);
+  const put = msb('exec').find((c) => c.args.includes('/cli/bin/bakers.js'));
+  expect(values(put?.args, '-u')).toEqual(['1234:5678']);
+});
+
+it('builds another snapshot for another root disk or image', async () => {
+  const templates = async (options: MicrosandboxOptions, over = {}) => {
+    snapshots.clear();
+    const rt = runtime(
+      { warm: {}, ...options },
+      {
+        project: 'Site',
+        projectRoot: parent,
+        provisionUp: 'ddev start',
+        ...over,
+      },
+    );
+    await start(rt, 'run-1');
+    await vi.waitFor(() => expect(snapshots.size).toBe(1));
+    await vi.waitFor(() =>
+      expect([...vms.keys()].filter((n) => n.includes('warm'))).toEqual([]),
+    );
+    await rt.removeTicket?.({
+      uuid: 't',
+      identifier: 'BB-63',
+      worktreePath: workspaceOf('BB-63'),
     });
-  }
-  const cmds = h.calls.map((c) => `${c.file} ${c.args.join(' ')}`);
-  const builds = cmds.filter((c) => c.startsWith('docker build'));
-  expect(builds).toHaveLength(2);
-  expect(builds[0]).toContain('/pkg/runtime-docker/image');
-  expect(builds[0]).toMatch(/-t bakers-runtime:0\.0\.1-abc-\w{12} /);
-  expect(builds[1]).toContain('/pkg/runtime-microsandbox/image');
-  expect(cmds.filter((c) => c.startsWith('docker save'))).toHaveLength(1);
-  expect(cmds.filter((c) => c.startsWith('msb load -i'))).toHaveLength(1);
-  expect(cmds.some((c) => /\bpull\b/.test(c))).toBe(false);
-  expect(
-    h.calls
-      .filter((c) => c.file === 'msb')
-      .every((c) => c.env?.MSB_HOME === '/srv/msb'),
-  ).toBe(true);
-  expect(planOf('run-a').image).toBe(planOf('run-b').image);
+    refresh('BB-63');
+    return [...snapshots][0];
+  };
+  const names = [
+    await templates({}),
+    await templates({ rootDisk: '60g' }),
+    await templates({}, { imageHash: 'img456' }),
+  ];
+  expect(new Set(names).size).toBe(3);
 });
 
-it('skips every docker step when msb already holds the image', async () => {
-  const h = host();
-  const runtime = microsandboxRuntime({}, h.deps);
-  const context = await runtime.prepareRun!(run, {});
-  // First learn the tag, then present it as loaded.
-  h.calls.length = 0;
-  const probe = microsandboxRuntime({}, { ...h.deps });
-  await probe.wrap({
-    command: 'true',
-    env: {},
-    workspacePath: ws,
-    run,
-    harness: 'claude',
-    installCommand: 'i',
-    ...context,
+it('keeps every secret value out of argv, plan, state and command', async () => {
+  const rt = runtime({
+    secrets: { TOKEN: { value: 'real-value', hosts: ['git.example.com'] } },
   });
-  const tag = planOf().image as string;
-  const loaded = host({ msbImages: `${tag.replace(':', '   ')}\n` });
-  const again = microsandboxRuntime({}, loaded.deps);
-  await again.wrap({
-    command: 'true',
-    env: {},
-    workspacePath: ws,
-    run,
-    harness: 'claude',
-    installCommand: 'i',
-    ...context,
+  const { wrapped } = await start(rt, 'run-1');
+  const text = [
+    JSON.stringify(calls.map((c) => c.args)),
+    cacheText(),
+    wrapped.command,
+  ].join('\n');
+  expect(text).not.toContain(OAUTH);
+  expect(text).not.toContain('real-value');
+  expect(text).not.toContain(TOKEN);
+  expect(values(msb('create')[0]?.args, '--secret')).toEqual([
+    'CLAUDE_CODE_OAUTH_TOKEN@api.anthropic.com',
+    'TOKEN@git.example.com',
+  ]);
+  const plan = planOf('run-1');
+  expect(plan.guestKeys).toContain('BAKERS_CONDUCTOR_TOKEN');
+  expect(plan.guestKeys).not.toContain('CLAUDE_CODE_OAUTH_TOKEN');
+});
+
+it('runs the agent as the run user in the VM, with tools over vsock', async () => {
+  const { url, wrapped, prepared } = await start(runtime(), 'run-1');
+  const plan = planOf('run-1');
+  expect(plan.argv.slice(0, 2)).toEqual(['exec', '-t']);
+  expect(values(plan.argv, '-u')).toEqual(['1234:5678']);
+  expect(values(plan.argv, '-w')).toEqual([workspaceOf('BB-63')]);
+  expect(wrapped.env.HOME).toBe(prepared?.homePath);
+  expect(wrapped.env.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
+  // What the agent prepares its files with is the placeholder msb fills in.
+  expect(prepared?.env).toEqual({
+    CLAUDE_CODE_OAUTH_TOKEN: '$MSB_CLAUDE_CODE_OAUTH_TOKEN',
   });
-  expect(loaded.calls.some((c) => c.file === 'docker')).toBe(false);
+  expect(plan.argv).toContain(nameOf());
+  expect(plan.argv.at(-1)).toContain('claude --go');
+  expect(plan.argv.at(-1)).toContain('/tmp/.bb-run-run-1.env');
+  expect(wrapped.command).toContain('launch.mjs');
+  const vsock = values(msb('create')[0]?.args, '--vsock')[0] as string;
+  const [socket, port] = vsock.split(':');
+  expect(plan.tools.socket).toBe(socket);
+  // A socket path has room for 108 bytes; the cache may lie deep inside a checkout.
+  expect(socket).toBe(join(root, 'msb/bakers', `${nameOf()}.sock`));
+  // The guest's URL never changes, whatever port the runner's tool server has.
+  expect(url).toBe(`http://127.0.0.1:${port}/mcp?x=1`);
+  // Another runner on this host must not take over this run's tools.
+  runtime().toolsUrl?.('http://127.0.0.1:50000/');
+  expect(planOf('run-1').tools.port).toBe(47436);
+  expect(cacheText()).not.toContain('50000');
 });
 
-it('mounts parents before children, so a read-only ancestor never hides the worktree', async () => {
-  const h = host({ msbImages: '0.0.1-abc-x' });
-  // An operator home outside the granted ancestor, so the grant itself is not broad.
-  h.deps.env = { ...h.deps.env, HOME: '/nonexistent-operator-home' };
-  await launch(h, {}, { readPaths: [root] });
-  const v = planOf().argv.flatMap((a: string, i: number, all: string[]) =>
-    all[i - 1] === '-v' ? [a] : [],
+it("commits as the host's Git user, unless the run's env names another", async () => {
+  git(parent, 'config', 'user.name', "Ada O'Neil");
+  git(parent, 'config', 'user.email', 'ada@example.com');
+  const rt = runtime();
+  const { wrapped } = await start(rt, 'run-1');
+  const identity = {
+    GIT_AUTHOR_NAME: "Ada O'Neil",
+    GIT_AUTHOR_EMAIL: 'ada@example.com',
+    GIT_COMMITTER_NAME: "Ada O'Neil",
+    GIT_COMMITTER_EMAIL: 'ada@example.com',
+  };
+  expect(wrapped.env).toMatchObject(identity);
+  expect(planOf('run-1').guestKeys).toEqual(
+    expect.arrayContaining(Object.keys(identity)),
   );
-  expect(v.indexOf(`${root}:${root}:ro`)).toBeLessThan(
-    v.indexOf(`${ws}:${ws}`),
+  const own = await start(rt, 'run-2', 'BB-63', {
+    env: { GIT_AUTHOR_NAME: 'Bot' },
+  });
+  expect(own.wrapped.env).toMatchObject({
+    ...identity,
+    GIT_AUTHOR_NAME: 'Bot',
+  });
+});
+
+it('starts the run and warns when the host has no Git user', async () => {
+  vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null');
+  vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+  const { wrapped } = await start(runtime(), 'run-1');
+  expect(Object.keys(wrapped.env).join()).not.toContain('GIT_');
+  expect(warnings.join()).toContain('user.name and user.email');
+});
+
+it('starts over after a half-made VM', async () => {
+  const rt = runtime();
+  failOn = (args) => args[0] === 'create';
+  const err = await start(rt, 'run-1').catch((e) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  failOn = undefined;
+  await start(rt, 'run-2');
+  const name = nameOf();
+  rmSync(join(root, 'cache', `${name}.json`));
+  calls = [];
+  await start(rt, 'run-3');
+  expect(msb('rm').map((c) => c.args)).toEqual([['rm', '-f', name]]);
+  expect(msb('create')).toHaveLength(1);
+});
+
+it.each<[string, MicrosandboxOptions, Partial<RuntimeLaunch>]>([
+  ['mounts', { readPaths: ['OTHER'] }, {}],
+  ['hosts', { allowHosts: ['new.example.com'] }, {}],
+  ['agent', {}, { harness: 'codex' }],
+])('holds the run and names the command when the %s changed', async (_what, options, over) => {
+  await start(runtime(), 'run-1');
+  mkdirSync(join(root, 'other'));
+  const changed = options.readPaths
+    ? { readPaths: [join(root, 'other')] }
+    : options;
+  const err = await start(runtime(changed), 'run-2', 'BB-63', over).catch(
+    (e) => e,
   );
-  expect(v.indexOf(`${ws}:${ws}`)).toBeLessThan(
-    v.indexOf(`${clone.gitDir}:${ws}/.git`),
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect(err.message).toContain(
+    `MSB_HOME=${join(root, 'msb')} msb rm -f ${nameOf()}`,
   );
+  expect(vms.has(nameOf())).toBe(true);
 });
 
-it('refuses an unprepared home', async () => {
-  const runtime = microsandboxRuntime({}, host().deps);
-  await expect(
-    runtime.wrap({
-      command: 'true',
-      env: {},
-      workspacePath: ws,
-      run,
-      harness: 'claude',
-      installCommand: 'i',
-    }),
-  ).rejects.toThrow(/home was not prepared/);
+it("never touches another runner's VM of the same ticket in one MSB_HOME", async () => {
+  const mine = runtime();
+  const other = runtime({}, { cachePath: join(root, 'cache2') });
+  await start(mine, 'run-1');
+  await start(other, 'run-2');
+  expect(vms.size).toBe(2);
+  await other.removeTicket?.({
+    uuid: 't',
+    identifier: 'BB-63',
+    worktreePath: workspaceOf('BB-63'),
+  });
+  expect(vms.size).toBe(1);
+  await start(mine, 'run-3');
+  expect(msb('create')).toHaveLength(2);
 });
 
-it('refuses a write path the shared mount rules protect, before it writes a plan', async () => {
-  await expect(
-    launch(host({ msbImages: '0.0.1-abc-x' }), { writePaths: [clone.gitDir] }),
-  ).rejects.toMatchObject({ name: 'ProtectedPath' });
-  expect(existsSync(join(root, 'cache/test-run.launch.json'))).toBe(false);
+it('holds a run whose credential or login file cannot reach the VM', async () => {
+  const none = await start(runtime(), 'run-1', 'BB-63', {
+    secrets: {},
+    env: {},
+  }).catch((e) => e);
+  expect(none.message).toMatch(/set CLAUDE_CODE_OAUTH_TOKEN/);
+  expect(isDispatchBlocked(none)).toBe(true);
+  // Env files are read at start, so only a restart heals it.
+  expect(await none.recheck()).toBe(false);
+  const bound = await start(runtime(), 'run-2', 'BB-63', {
+    bindPaths: [{ source: join(root, 'cli'), target: '/x/auth.json' }],
+  }).catch((e) => e);
+  expect(isDispatchBlocked(bound)).toBe(true);
+  expect(bound.message).toContain('/x/auth.json');
+  expect(vms.size).toBe(0);
 });
 
-it("cleanup removes its own VM and home and reaps only its own ended runs' VMs", async () => {
-  const ls = { value: '' };
-  const h = host({ msbImages: '0.0.1-abc-x' });
-  const exec = h.deps.exec;
-  h.deps.exec = async (file, args, opts) =>
-    file === 'msb' && args.join(' ') === 'ls'
-      ? { stdout: ls.value }
-      : exec(file, args, opts);
-  const { runtime, context } = await launch(h);
-  const own = planOf().argv[2] as string;
-  const prefix = own.slice(0, -'test-run'.length);
-  ls.value = `NAME STATUS\n${own} running\n${prefix}stale stopped\n${prefix}live running\nbb-run-0badf00d-foreign running\nother-vm running\n`;
-  mkdirSync(join(root, 'cache/stale'));
-  mkdirSync(join(root, 'cache/live'));
-  // A live launcher: this test process's own pid.
-  writeFileSync(join(root, 'cache/live.launch.json.pid'), String(process.pid));
-  await runtime.cleanup(run);
-  const removed = h.calls
-    .filter((c) => c.file === 'msb' && c.args[0] === 'rm')
-    .map((c) => c.args.at(-1));
-  expect(removed.sort()).toEqual([`${prefix}stale`, own]);
-  expect(existsSync(context.homePath)).toBe(false);
-  expect(existsSync(join(root, 'cache/test-run.launch.json'))).toBe(false);
-  // Another run's files are left to that run's own cleanup.
-  expect(existsSync(join(root, 'cache/stale'))).toBe(true);
-  expect(existsSync(join(root, 'cache/live'))).toBe(true);
+it('refuses broad and protected paths before any VM starts', async () => {
+  const rt = runtime();
+  const operator = join(root, 'operator');
+  for (const [over, why] of [
+    [{ readPaths: ['/'] }, /broad/],
+    [{ readPaths: [operator] }, /broad/],
+    [{ readPaths: [join(root, 'missing')] }, /not an existing absolute path/],
+    [{ writePaths: [join(root, 'cli')] }, /protected write path/],
+    [{ writePaths: [cloneOf('BB-63').gitDir] }, /protected write path/],
+  ] as const)
+    await expect(
+      start(rt, 'run-1', 'BB-63', over as Partial<RuntimeLaunch>),
+    ).rejects.toThrow(why);
+  expect(msb('create')).toHaveLength(0);
 });
 
-it('cleanup keeps the home and warns when msb fails', async () => {
-  const h = host({ msbImages: '0.0.1-abc-x', ls: new Error('msb crashed') });
-  const { runtime, context } = await launch(h);
-  await runtime.cleanup(run);
-  expect(existsSync(context.homePath)).toBe(true);
-  expect(h.warnings.join('\n')).toMatch(/cleanup failed/);
+it('runs a command tool inside the VM, forwarding arguments and env by name', async () => {
+  const rt = runtime({
+    secrets: { TOKEN: { value: 'real-value', hosts: ['git.example.com'] } },
+  });
+  const ws = workspaceOf('BB-63');
+  await expect(rt.envCommand?.(ws, 'up', [])).rejects.toThrow(
+    `runtime-microsandbox: no sandbox for ${ws} yet`,
+  );
+  await start(rt, 'run-1');
+  const command = (await rt.envCommand?.(
+    ws,
+    'printf "%s|" "$1" "$2" "$ODD" "$TOKEN"; exit 7',
+    ['ODD', 'TOKEN'],
+    'link',
+  )) as string;
+  expect(command).not.toContain('real-value');
+  // A stand-in msb that runs what follows `--` here, with its argv recorded.
+  mkdirSync(join(root, 'bin'));
+  writeFileSync(
+    join(root, 'bin/msb'),
+    `#!/bin/sh\nprintf '%s\\n' "$*" > "${root}/argv"\nwhile [ "$1" != -- ]; do shift; done; shift\nTOKEN='$MSB_TOKEN' exec "$@"\n`,
+  );
+  chmodSync(join(root, 'bin/msb'), 0o755);
+  const odd = `it's "$HOME"\nline two`;
+  const ran = spawnSync('sh', ['-c', command, 'sh', 'one arg', 'two'], {
+    encoding: 'utf8',
+    env: {
+      PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+      ODD: odd,
+      TOKEN: 'host-value',
+    },
+  });
+  expect(ran.stdout).toBe(`one arg|two|${odd}|$MSB_TOKEN|`);
+  expect(ran.status).toBe(7);
+  const argv = readFileSync(join(root, 'argv'), 'utf8');
+  expect(argv).toContain(`-u 1234:5678 -w ${ws} ${nameOf()} --`);
+  expect(argv).not.toContain('line two');
+  // Nothing of the env stays on disk.
+  expect(cacheText()).not.toContain('line two');
+});
+
+it('starts a stopped VM for provision_up, but never for a tunnel recheck or a probe', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const ws = workspaceOf('BB-63');
+  vms.set(nameOf(), 'Stopped');
+  booted.clear();
+  await expect(rt.envCommand?.(ws, 'true', [], 'ports')).rejects.toThrow(
+    /is not running; start its site first/,
+  );
+  await rt.envCommand?.(ws, 'true', []);
+  expect(vms.get(nameOf())).toBe('Stopped');
+  await rt.envCommand?.(ws, 'true', [], 'provision_up');
+  expect(vms.get(nameOf())).toBe('Running');
+  expect(booted.has(nameOf())).toBe(true);
+});
+
+it('starts a stopped VM after a runner restart; the next run brings the credential back', async () => {
+  await start(runtime(), 'run-1');
+  vms.set(nameOf(), 'Stopped');
+  booted.clear();
+  const rt = runtime();
+  await rt.envCommand?.(workspaceOf('BB-63'), 'true', [], 'provision_up');
+  // msb refuses to start with an unset secret; the real one is unknown until a run brings it.
+  expect(msb('start')[0]?.env?.CLAUDE_CODE_OAUTH_TOKEN).toBe('unset');
+  await start(rt, 'run-2');
+  expect(msb('start').at(-1)?.env?.CLAUDE_CODE_OAUTH_TOKEN).toBe(OAUTH);
+});
+
+it('warns and goes on when the image brings no Docker', async () => {
+  const exec2: MicrosandboxDeps['exec'] = async (file, args, opts) => {
+    if (args.join(' ').includes('docker info')) throw new Error('not found');
+    return exec(file, args, opts);
+  };
+  await start(runtime({}, { exec: exec2 }), 'run-1');
+  expect(warnings.join('\n')).toMatch(/Docker does not answer/);
+});
+
+it('starts a new VM from the project snapshot and rebuilds it from a clean one', async () => {
+  const warmDeps = {
+    project: 'Site',
+    projectRoot: parent,
+    provisionUp: { test: 'ddev start' },
+    warmProfile: 'test',
+  };
+  // No template yet: the ticket starts cold and one is built behind it.
+  await start(runtime({ warm: {} }, warmDeps), 'run-1');
+  await vi.waitFor(() =>
+    expect(msb('snapshot').at(-1)?.args[1]).toBe('create'),
+  );
+  await vi.waitFor(() =>
+    expect([...vms.keys()].filter((n) => n.includes('warm'))).toEqual([]),
+  );
+  const [cold, build] = msb('create').map((c) => c.args) as [
+    string[],
+    string[],
+  ];
+  expect(cold).not.toContain('--from-snapshot');
+  // No agent home, credential value or ticket clone goes into it.
+  expect(values(build, '-v')).toHaveLength(1);
+  expect(values(build, '-v')[0]).toMatch(/warm-site-/);
+  expect(values(build, '--secret')).toEqual([]);
+  const snapshot = msb('snapshot').at(-1)?.args[2] as string;
+  await start(runtime({ warm: {} }, warmDeps), 'run-2', 'BB-631');
+  const warm = msb('create').at(-1)?.args as string[];
+  expect(values(warm, '--from-snapshot')).toEqual([snapshot]);
+  // The snapshot remembers the build VM's mount, which is gone.
+  expect(warm).toContain('--allow-missing-resources');
+  expect(warm).not.toContain('--root-disk');
+  expect(values(warm, '--secret')).toEqual([
+    'CLAUDE_CODE_OAUTH_TOKEN@api.anthropic.com',
+  ]);
 });

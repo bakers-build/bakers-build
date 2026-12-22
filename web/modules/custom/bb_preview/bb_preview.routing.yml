@@ -57,3 +57,40 @@ bb_preview.host:
   requirements:
     _permission: 'register bakers conductor'
     _csrf_request_header_token: 'TRUE'
+
+# A runner's VPN login server, its workspace's; only for the owner of an active
+# runner.
+bb_preview.vpn_session:
+  path: '/%jsonapi%/bakers/vpn/session'
+  methods: ['POST']
+  defaults:
+    _jsonapi_resource: Drupal\bb_preview\Resource\VpnSessionResource
+  requirements:
+    _permission: 'register bakers conductor'
+    _csrf_request_header_token: 'TRUE'
+
+# What the policy sync of a workspace's own Headscale reads: the machines the
+# account sees, their viewers and the active members, by UUID. The resource
+# refuses everyone who is no active member.
+bb_preview.vpn_sync:
+  path: '/%jsonapi%/bakers/vpn/sync'
+  methods: ['POST']
+  defaults:
+    _jsonapi_resource: Drupal\bb_preview\Resource\VpnSyncResource
+  requirements:
+    # Held by everyone, but not by a token without a bakers scope, such as the
+    # one a Headscale gets at each sign-in.
+    _permission: 'access content'
+    _user_is_logged_in: 'TRUE'
+    _csrf_request_header_token: 'TRUE'
+
+# A runner asks to join its workspace's Headscale; only for the owner of an
+# active runner.
+bb_preview.vpn_join:
+  path: '/%jsonapi%/bakers/vpn/join'
+  methods: ['POST']
+  defaults:
+    _jsonapi_resource: Drupal\bb_preview\Resource\VpnJoinResource
+  requirements:
+    _permission: 'register bakers conductor'
+    _csrf_request_header_token: 'TRUE'

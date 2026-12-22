@@ -105,8 +105,8 @@ export default {
       },
     },
   },
-  // A host runtime's run (docker, bwrap, microsandbox) sees these read-only,
-  // plus .bakers: the host runs code only from here. An sbx run runs commands
+  // A host runtime's run (docker, bwrap) sees these read-only, plus .bakers:
+  // the host runs code only from here. An sbx or microsandbox run runs commands
   // in its own VM, so it may change .ddev and .bakers. Risk: docker stays
   // enabled, so the next docker run executes such a change on the host
   // (ddev start reads .ddev/docker-compose.*.yaml, hooks call
@@ -114,8 +114,8 @@ export default {
   runtime: {
     docker: { locked: ['.ddev', '.github'] },
     bwrap: { locked: ['.ddev', '.github'] },
-    microsandbox: { locked: ['.ddev', '.github'] },
     // warm: the provision_up profile a machine with `warm` on builds the sandbox template from.
+    microsandbox: { locked: ['.github'], warm: 'recipe-test' },
     sbx: { locked: ['.github'], warm: 'recipe-test' },
   },
   // The agent plugins every run of this project gets, installed into a

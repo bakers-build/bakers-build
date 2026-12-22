@@ -111,3 +111,31 @@ Feature: Settings tabs edit their entity
     Given I lead a disposable workspace world
     When a stranger requests the project Settings
     Then the stranger is denied
+
+  Scenario: A workspace admin creates, replaces and revokes the VPN sign-in client
+    Given I lead a disposable workspace world
+    When I open the workspace Settings
+    Then no VPN sign-in client is offered
+    When I set "VPN login server" to "https://vpn.example.test" on the Settings
+    And I save the Settings
+    And I press "Create sign-in client" in the VPN sign-in client dialog
+    Then the VPN client ID and a new secret are shown
+    When I close the VPN sign-in client dialog
+    And I press "Replace secret" in the VPN sign-in client dialog
+    Then the VPN client ID and a new secret are shown
+    When I close the VPN sign-in client dialog
+    And I press "Revoke" in the VPN sign-in client dialog
+    Then a toast confirms "VPN sign-in client revoked."
+    And the VPN sign-in client dialog offers "Create sign-in client"
+
+  Scenario Outline: <account> gets <status> for the VPN sign-in client of Northside Bakery
+    Given I am signed in as "<account>"
+    When I request the VPN sign-in client page of "bakers"
+    Then the VPN sign-in client page answers <status>
+
+    Examples:
+      | account           | status |
+      | north-lead        | 200    |
+      | north-contributor | 403    |
+      | south-lead        | 403    |
+      | no-bakery         | 403    |

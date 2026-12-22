@@ -75,13 +75,34 @@ describe('conductor addons per scope', () => {
     const { warnings, result } = await captureWarnings(() =>
       loadConductorConfig(writeProject(projectConfig(entry))),
     );
-    expect(result.hookListeners ?? []).toEqual([]);
+    // Only the implicit machine entry: the project's is not loaded.
+    expect((result.hookListeners ?? []).map((hook) => hook.id)).toEqual([
+      'tailscale',
+    ]);
     expect(
       warnings.some(
         (warning) =>
           warning.includes('addon-tailscale') && warning.includes('not loaded'),
       ),
     ).toBe(true);
+  });
+
+  it('loads Tailscale implicitly when the machine lists none', async () => {
+    writeMachine(`export default { addons: ['@bakers-build/addon-codex'] };`);
+    const config = await loadConductorConfig(writeProject(projectConfig()));
+    const ids = (config.hookListeners ?? []).map((hook) => hook.id);
+    expect(ids).toEqual(['tailscale']);
+    expect(typeof config.hookListeners?.[0]?.runner_started).toBe('function');
+  });
+
+  it('an explicit machine Tailscale entry is the only one', async () => {
+    writeMachine(
+      `export default { addons: ['@bakers-build/addon-codex', { use: '@bakers-build/addon-tailscale', with: { ssh_user: 'christian' } }] };`,
+    );
+    const config = await loadConductorConfig(writeProject(projectConfig()));
+    expect((config.hookListeners ?? []).map((hook) => hook.id)).toEqual([
+      'tailscale',
+    ]);
   });
 
   it('agent harness from machine addons[] becomes a candidate', async () => {
@@ -112,7 +133,9 @@ describe('conductor addons per scope', () => {
     const { warnings, result } = await captureWarnings(() =>
       loadConductorConfig(writeProject(projectConfig())),
     );
-    expect(result.hookListeners ?? []).toEqual([]);
+    expect((result.hookListeners ?? []).map((hook) => hook.id)).toEqual([
+      'tailscale',
+    ]);
     const scopeWarn = warnings.filter((w) =>
       w.includes("'@bakers-build/addon-herdr' is not loaded"),
     );
@@ -313,9 +336,11 @@ describe('restart_on_change and the watched files', () => {
       machine,
       join(dirname(machine), '.bakers.env'),
     ]);
-    // The directory of the resolved addon module, not the package name.
-    expect(cfg.watch_paths?.dirs).toHaveLength(1);
+    // The directory of each resolved addon module, not the package name;
+    // the implicit Tailscale addon is loaded too.
+    expect(cfg.watch_paths?.dirs).toHaveLength(2);
     expect(cfg.watch_paths?.dirs[0]).toMatch(/codex.*[/\\](dist|src)$/);
+    expect(cfg.watch_paths?.dirs[1]).toMatch(/tailscale.*[/\\](dist|src)$/);
   });
 
   it('watches the secrets file under BAKERS_HOME', async () => {

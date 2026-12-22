@@ -320,6 +320,25 @@ services:
     arguments: ['@?og.membership_manager', '@?og.access', '@entity_type.manager', '@logger.channel.bb_core', '@bb_core.membership_resolution_guard', '@?simple_oauth.oauth2_scope.provider', '%security.enable_super_user%']
   Drupal\bb_core\Access\BbRankCapabilityInterface:
     alias: bb_core.rank_capability
+  bb_core.machine_visibility:
+    class: Drupal\bb_core\Access\MachineVisibility
+    arguments: ['@entity_type.manager']
+  Drupal\bb_core\Access\MachineVisibilityInterface:
+    alias: bb_core.machine_visibility
+  # Rewrites the private-network visibility file once at the end of a request
+  # that changed it.
+  bb_core.machine_visibility_export:
+    class: Drupal\bb_core\Access\MachineVisibilityExport
+    arguments:
+      - '@entity_type.manager'
+      - '@bb_core.machine_visibility'
+      - '@bb_core.workspace_resolver'
+      - '@entity.memory_cache'
+      - '@logger.channel.bb_core'
+    tags:
+      - { name: needs_destruction }
+  Drupal\bb_core\Access\MachineVisibilityExport:
+    alias: bb_core.machine_visibility_export
   # Rank permissions join the account's effective permission set through
   # core's Access Policy API.
   bb_core.rank_access_policy:
@@ -694,3 +713,15 @@ services:
     tags:
       # Above serializer.normalizer.timestamp, which handles the parent class.
       - { name: normalizer, priority: 21 }
+  Drupal\bb_core\Access\VpnMembers:
+    arguments: ['@entity_type.manager']
+  Drupal\bb_core\Access\VpnNetwork:
+    arguments: ['@entity_type.manager', '@bb_core.machine_visibility', '@Drupal\bb_core\Access\VpnMembers', '@keyvalue.expirable']
+  Drupal\bb_core\OpenIdConnect\VpnMembersOnly:
+    arguments: ['@current_user', '@entity.repository', '@Drupal\bb_core\Access\VpnMembers']
+    tags:
+      - { name: event_subscriber }
+  Drupal\bb_core\OpenIdConnect\OidcNonce:
+    arguments: ['@keyvalue.expirable', '@current_user']
+    tags:
+      - { name: event_subscriber }

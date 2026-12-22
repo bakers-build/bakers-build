@@ -657,6 +657,10 @@ importers:
         version: 5.9.3
 
   addons/runtime-microsandbox:
+    dependencies:
+      '@bakers-build/addon-runtime-vm':
+        specifier: workspace:^
+        version: link:../runtime-vm
     devDependencies:
       '@bakers-build/conductor':
         specifier: workspace:^
@@ -669,6 +673,22 @@ importers:
         version: 5.9.3
 
   addons/runtime-sbx:
+    dependencies:
+      '@bakers-build/addon-runtime-vm':
+        specifier: workspace:^
+        version: link:../runtime-vm
+    devDependencies:
+      '@bakers-build/conductor':
+        specifier: workspace:^
+        version: link:../../conductor
+      '@bakers-build/core':
+        specifier: workspace:^
+        version: link:../../core
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
+  addons/runtime-vm:
     devDependencies:
       '@bakers-build/conductor':
         specifier: workspace:^
@@ -681,6 +701,10 @@ importers:
         version: 5.9.3
 
   addons/tailscale:
+    dependencies:
+      commander:
+        specifier: ^12.1.0
+        version: 12.1.0
     devDependencies:
       '@bakers-build/conductor':
         specifier: workspace:^

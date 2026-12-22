@@ -7,6 +7,11 @@ export default defineConfig({
         './addons/fake/src/index.ts',
         import.meta.url,
       ).pathname,
+      // From source: a test's module mocks must reach it.
+      '@bakers-build/addon-runtime-vm': new URL(
+        './addons/runtime-vm/src/index.ts',
+        import.meta.url,
+      ).pathname,
     },
   },
   test: {

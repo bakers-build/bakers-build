@@ -25,6 +25,9 @@
     "@bakers-build/conductor": "workspace:^",
     "@bakers-build/core": "workspace:^"
   },
+  "dependencies": {
+    "@bakers-build/addon-runtime-vm": "workspace:^"
+  },
   "devDependencies": {
     "@bakers-build/conductor": "workspace:^",
     "@bakers-build/core": "workspace:^",
