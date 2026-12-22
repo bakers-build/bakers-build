@@ -581,7 +581,7 @@ final class TicketUpdate extends ToolBase {
       'identifier' => $saved->getIdentifier(),
       'title' => $saved->label(),
       'description' => $saved->get('description')->value,
-      'conductor' => $saved->get('conductor_id')->entity?->uuid(),
+      'conductor' => $saved->get('conductor_id')->entity?->access('view', $this->currentUser) ? $saved->get('conductor_id')->entity->uuid() : NULL,
       'labels' => array_map(static fn ($term) => $term->label(), $saved->get('labels')->referencedEntities()),
       'frozen' => $saved->isFrozen(),
       'priority' => $this->priorityOf($saved),
