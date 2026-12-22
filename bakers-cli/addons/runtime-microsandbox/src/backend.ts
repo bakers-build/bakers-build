@@ -13,6 +13,7 @@ import {
   buildWarm,
   DEFAULT_CPUS,
   DEFAULT_MEMORY,
+  SandboxInUse,
   type VmAgent,
   type VmBackend,
   type VmDeps,
@@ -22,7 +23,7 @@ import {
 } from '@bakers-build/addon-runtime-vm';
 import type { BbRuntime } from '@bakers-build/conductor/contract';
 import { shellQuote } from '@bakers-build/core';
-import { netArgs } from './network.js';
+import { netArgs, sameNet } from './network.js';
 
 export interface MicrosandboxOptions extends VmOptions {
   /** Extra absolute host paths mounted read-only at the same path. */
@@ -111,7 +112,11 @@ export const msbList =
       JSON.parse(
         (await msb(['ls', '--format', 'json'])).stdout || '[]',
       ) as Array<{ name: string; status: string }>
-    ).map(({ name, status }) => ({ name, running: status === 'Running' }));
+    ).map(({ name, status }) => ({
+      name,
+      running: status === 'Running',
+      crashed: status === 'Crashed',
+    }));
 
 function microsandboxBackend(
   options: MicrosandboxOptions,
@@ -384,6 +389,22 @@ function microsandboxBackend(
       ...(args.length ? ['sh', ...args] : []),
     ]);
   };
+  /** Not through `exec`, which would bring the VM up first. */
+  const commandRuns = async (name: string) =>
+    (
+      await msb([
+        'exec',
+        '--no-stdin',
+        '-u',
+        user,
+        name,
+        '--',
+        'sh',
+        '-c',
+        // Only a held lock exits 75; any other failure is msb's or the VM's.
+        `flock -xn -E 75 ${COMMAND_LOCK} true || { [ $? = 75 ] && echo held; }`,
+      ])
+    ).stdout.trim() === 'held';
   const netOf = (agent: VmAgent) => netArgs(options, modelOf(agent));
   /** The VM has no Git user, and an uncommitted change is gone at the next run. */
   const gitIdentity = async (): Promise<Record<string, string>> => {
@@ -451,12 +472,10 @@ function microsandboxBackend(
         const started = readRecord<{ digest: string }>(file(name, 'started'));
         // msb takes a secret's value only at a start.
         if (started?.digest !== digestOf(name) && (await isRunning(name))) {
-          await exec(name, `flock -xn ${COMMAND_LOCK} true`).catch((err) => {
-            throw new Error(
+          if (await commandRuns(name))
+            throw new SandboxInUse(
               `a command still runs in sandbox ${name}, which needs a restart for the new model credential`,
-              { cause: err },
             );
-          });
           await stop(name);
         }
       }
@@ -465,6 +484,7 @@ function microsandboxBackend(
     stop,
     remove,
     exec,
+    commandRuns,
     removeCommand: (name) => `MSB_HOME=${deps.msbHome} msb rm -f ${name}`,
     removeHelp: (name) =>
       `Run \`MSB_HOME=${deps.msbHome} msb rm -f ${name}\` once nothing uses it`,
@@ -472,7 +492,7 @@ function microsandboxBackend(
     // This runtime changes no network rule or secret of an existing VM.
     record: ({ agent }) => ({ net: netOf(agent) }),
     mismatch: (state, { agent }) =>
-      JSON.stringify(state.net) === JSON.stringify(netOf(agent))
+      sameNet(state.net as string[] | undefined, netOf(agent))
         ? undefined
         : 'was created for other hosts or secrets',
 

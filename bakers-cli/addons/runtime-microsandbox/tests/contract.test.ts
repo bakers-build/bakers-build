@@ -10,6 +10,7 @@ vmContract('microsandbox', () => {
     processes: [],
     cli: 'msb',
     failRemove: false,
+    replaces: true,
     unsupported: [],
     runtime: (options, deps) =>
       microsandboxRuntime(options, {

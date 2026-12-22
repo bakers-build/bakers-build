@@ -83,6 +83,14 @@ async function locked<T>(dir: string, fn: () => T | Promise<T>): Promise<T> {
 const marked = (slot: Slot, pid: number | undefined, now: number): Slot =>
   pid === undefined ? { ...slot, held: now } : { ...slot, busyPid: pid };
 
+/** A command was let in, and its own process may not show yet. */
+const starts = (slot: Slot, now: number) =>
+  slot.held !== undefined && now - slot.held < START_MS;
+
+/** Whether a command was let into `sandbox` just now. */
+export const commandStarts = (dir: string, sandbox: string, now = Date.now()) =>
+  read(dir).some((s) => s.sandbox === sandbox && starts(s, now));
+
 /** Marks `sandbox` used in its slot, adding one or taking those of idle sandboxes; `full` when too few are idle. */
 export const ensureSlot = (
   dir: string,
@@ -95,7 +103,7 @@ export const ensureSlot = (
     const now = deps.now();
     const busy = (s: Slot) =>
       (s.busyPid !== undefined && alive(s.busyPid)) ||
-      (s.held !== undefined && now - s.held < START_MS) ||
+      starts(s, now) ||
       running.get(s.sandbox) === true;
     // A busy record that does not run yet is a sandbox being created or started.
     const slots = read(dir).filter((s) => running.has(s.sandbox) || busy(s));
