@@ -43,4 +43,4 @@ Feature: Workspace API access
     Examples:
       | account    | status |
       | south-lead | 403    |
-      | anonymous  | 403    |
+      | anonymous  | 401    |
