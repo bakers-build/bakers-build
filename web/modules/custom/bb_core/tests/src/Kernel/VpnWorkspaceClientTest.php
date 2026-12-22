@@ -10,6 +10,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_api_key\Traits\RealOAuthTokenTrait;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Install\VpnConsumer;
+use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -64,7 +65,7 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
     $this->installSchema('user', ['users_data']);
     $this->installConfig(['system', 'user', 'simple_oauth', 'simple_oauth_server_metadata', 'simple_oauth_pkce']);
     $this->installOgScopeFixture();
-    user_role_grant_permissions('authenticated', ['grant simple_oauth codes']);
+    Role::load('authenticated')?->grantPermissions(['grant simple_oauth codes'])->save();
     $this->enableRealTokenSigning();
     // Uid 1 bypasses every check, so it stays out of the actors.
     $this->account('root');
