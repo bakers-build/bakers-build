@@ -10,7 +10,6 @@ export {
   type HereContext,
   isTicketIdentifier,
   isUuid,
-  normalizeRepoUrl,
   type ParsedTarget,
   parseTarget,
   parseTicketIdentifierFromBranch,

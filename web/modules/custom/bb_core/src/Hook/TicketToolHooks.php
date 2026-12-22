@@ -10,7 +10,7 @@ use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 
 /**
- * Adds the shared ticket fields to the ticket tools' output definitions.
+ * Adds the definitions the ticket tools share.
  */
 final class TicketToolHooks {
 
@@ -24,6 +24,12 @@ final class TicketToolHooks {
    */
   #[Hook('tool_info_alter')]
   public function toolInfoAlter(array &$definitions): void {
+    if (isset($definitions['bakers_ticket_create'], $definitions['bakers_ticket_import'])) {
+      // The import takes the create tool's inputs, in its order; its own win.
+      $import = $definitions['bakers_ticket_import'];
+      $shared = array_diff_key($definitions['bakers_ticket_create']->getInputDefinitions(), ['base_branch' => TRUE]);
+      $import->set('inputDefinitions', array_replace($shared, $import->getInputDefinitions()));
+    }
     foreach ($definitions as $id => $definition) {
       $fields = TicketOutputFields::definitions($id);
       $list = $id === 'bakers_ticket_list' ? $definition->getOutputDefinition('tickets') : NULL;

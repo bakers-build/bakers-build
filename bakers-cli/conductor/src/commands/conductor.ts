@@ -521,18 +521,31 @@ async function cmdPoll(deps: BbCliDeps, log: LogOpts = {}): Promise<void> {
   await conductor?.tick();
 }
 
-/** What runner hooks get: this conductor's id, `~/.bakers` and its server's preview calls. */
+/** What runner hooks get: this conductor's id, `~/.bakers` and its server's preview and VPN calls. */
 function runnerContext(
   config: ConductorFileConfig,
   remote: BbRemote,
   logger: RunnerContext['logger'],
 ): RunnerContext {
   const id = conductorIdOf(config);
-  const { previewSession, previewHost } = remote;
+  const { previewSession, previewHost, vpnSession, vpnJoin } = remote;
   return {
     conductorId: id,
     home: homeBbDir(),
     logger,
+    ...(config.host_key ? { machineId: config.host_key } : {}),
+    ...(vpnSession
+      ? {
+          vpn: {
+            session: () => vpnSession.call(remote, id),
+            ...(vpnJoin
+              ? {
+                  join: (loginId: string) => vpnJoin.call(remote, id, loginId),
+                }
+              : {}),
+          },
+        }
+      : {}),
     ...(previewSession && previewHost
       ? {
           preview: {
@@ -628,7 +641,7 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
       ),
     );
   const runtime = config.runtime;
-  const warning = runtimeSandboxWarning(runtime?.id, !!runtime?.preflight);
+  const warning = runtimeSandboxWarning(runtime);
   if (warning) console.warn(`warning: ${warning}`);
   const checked = runtime && (await runtime.preflight?.());
   if (checked) {
@@ -1454,10 +1467,7 @@ async function cmdStartBody(
   if (!(await ensureAuthenticated(config, logger))) return;
   // The loop withholds claims while this fails; say so before it starts.
   // Best-effort: an agent config the loop cannot load fails there, as before.
-  const warning = runtimeSandboxWarning(
-    config.runtime?.id,
-    !!config.runtime?.preflight,
-  );
+  const warning = runtimeSandboxWarning(config.runtime);
   if (warning) console.warn(`warning: ${warning}`);
   try {
     for (const line of await sandboxFailures(

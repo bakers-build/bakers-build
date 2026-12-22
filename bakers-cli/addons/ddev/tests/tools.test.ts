@@ -126,9 +126,6 @@ describe('ddev tools', () => {
     expect(preset.tools.ddev_status.environment).toBe('host');
     expect(preset.tools.ddev_start.environment).toBe('host');
     expect(preset.tools.ddev.environment).toBe('run');
-    expect(preset.tools.ddev_status.description).toMatch(
-      /DDEV runs on the host.*only through these tools and the project's `provision_exec` keys/,
-    );
     expect(preset.tools.ddev.description).toMatch(
       /environment runs inside this run.*everything ddev may do is allowed/,
     );

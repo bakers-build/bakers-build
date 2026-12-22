@@ -57,6 +57,8 @@ export function runtimeDocker(
     isolates: true,
     boundary: 'container',
     environment: 'host',
+    // The first launch probes the agent with the run's mounts.
+    probesAgent: true,
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],

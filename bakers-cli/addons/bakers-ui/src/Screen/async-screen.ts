@@ -19,7 +19,7 @@ export type { ListFilterBadge };
 export type AsyncScreenState = 'idle' | 'loading' | 'ready' | 'error';
 
 /** Above one healthy multi-page load, below dropsh's ≈122 s retry ceiling per request. */
-export const RELOAD_TIMEOUT_MS = 60_000;
+const RELOAD_TIMEOUT_MS = 60_000;
 const RELOAD_TIMEOUT_MESSAGE = `Timed out after ${RELOAD_TIMEOUT_MS / 1000} s.`;
 
 /**

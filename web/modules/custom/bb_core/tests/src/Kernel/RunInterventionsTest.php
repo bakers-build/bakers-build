@@ -9,10 +9,12 @@ use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
+use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Run\RunInterventions;
 use Drupal\filter\Entity\FilterFormat;
+use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -148,36 +150,171 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
     $runs = [$this->seedRun($ticket, 'working', 'running'), $this->lapsedClaim($ticket)];
     self::assertSame($this->ids($runs), $this->ids($this->interventions->cancelForTicket($ticket, $this->admin, 'stop', 'T-1')));
 
+    // Waiting after one failure, then parked after three.
+    $breaker = $this->container->get('bb_core.failed_run_circuit_breaker');
+    foreach ([1, 3] as $failures) {
+      $parked = $this->seedAssignedTicket('working');
+      $failed = [];
+      for ($i = 0; $i < $failures; $i++) {
+        $run = $this->seedRun($parked, 'working', 'failed');
+        $run->setErrorLog('ddev start failed');
+        $run->save();
+        $failed[] = $run;
+      }
+      $newest = array_pop($failed);
+      self::assertTrue($breaker->isTripped($parked));
+      self::assertSame($this->ids([$newest]), $this->ids($this->interventions->cancelForTicket($parked, $this->admin, 'stop', 'T-2')));
+      $stored = $this->reloadRun($newest);
+      self::assertSame('cancelled', $stored->getRunState());
+      self::assertSame("ddev start failed\ncancelled by uid1-dummy: stop", $stored->getErrorLog());
+      foreach ($failed as $older) {
+        self::assertSame('failed', $this->reloadRun($older)->getRunState());
+      }
+      self::assertFalse($breaker->isTripped($parked));
+      $this->assertRefused(fn () => $this->interventions->cancelForTicket($parked, $this->admin, 'stop', 'T-2'), 'Ticket T-2 has no active run');
+    }
+    self::assertSame(0, $this->commentCount());
+  }
+
+  /**
+   * Failed runs past their wait do not park the ticket: none is cancelled.
+   */
+  public function testCancelForTicketRefusesFailedRunsPastTheirWait(): void {
+    $ticket = $this->seedAssignedTicket('working');
+    $runs = [$this->seedRun($ticket, 'working', 'failed'), $this->seedRun($ticket, 'working', 'failed')];
+    $this->container->get('database')->update('bb_run')
+      ->fields(['changed' => $this->container->get('datetime.time')->getRequestTime() - 3600])
+      ->condition('ticket_id', $ticket->id())
+      ->execute();
+    $this->container->get('entity_type.manager')->getStorage('bb_run')->resetCache();
+
+    $this->assertRefused(fn () => $this->interventions->cancelForTicket($ticket, $this->admin, 'stop', 'T-1'), 'Ticket T-1 has no active run');
+    foreach ($runs as $run) {
+      self::assertSame('failed', $this->reloadRun($run)->getRunState());
+    }
+  }
+
+  /**
+   * A reader of the ticket ends neither its open nor its parked run.
+   */
+  public function testReaderCancelsNothing(): void {
+    $etm = $this->container->get('entity_type.manager');
+    $etm->getStorage('user_role')->create(['id' => 'viewer', 'label' => 'Viewer'])->save();
+    Role::load('viewer')->grantPermissions(['view bb_ticket', 'view bb_project'])->save();
+    $reader = $etm->getStorage('user')->create(['name' => 'reader', 'status' => 1, 'roles' => ['viewer']]);
+    assert($reader instanceof UserInterface);
+    $reader->save();
+    $this->addMembership($this->project()->get('teams')->entity, $reader);
+    $open = $this->seedAssignedTicket('working');
+    $running = $this->seedRun($open, 'working', 'running');
     [$parked, $failed] = $this->failedRun();
-    self::assertSame($this->ids([$failed]), $this->ids($this->interventions->cancelForTicket($parked, $this->admin, 'stop', 'T-2')));
-    $this->assertRefused(fn () => $this->interventions->cancelForTicket($parked, $this->admin, 'stop', 'T-2'), 'Ticket T-2 has no active run');
+    $this->actAs($reader);
+    self::assertTrue($open->access('view', $reader));
+
+    $this->assertRefused(fn () => $this->interventions->cancelForTicket($open, $reader, 'stop', 'T-1'), 'may not cancel run ' . $running->uuid());
+    $this->assertRefused(fn () => $this->interventions->cancelForTicket($parked, $reader, 'stop', 'T-2'), 'may not cancel run ' . $failed->uuid());
+    $this->assertRefused(fn () => $this->interventions->cancelSelected([$running], $reader, 'stop'), 'may not cancel run ' . $running->uuid());
+    self::assertSame('running', $this->reloadRun($running)->getRunState());
+    self::assertSame('failed', $this->reloadRun($failed)->getRunState());
+  }
+
+  /**
+   * An agent, acting as its conductor's owner, cancels its own run.
+   */
+  public function testOwnerCancelsItsOwnRun(): void {
+    $this->actAs($this->owner);
+    $ticket = $this->seedAssignedTicket('working');
+    $run = $this->seedRun($ticket, 'working', 'claimed');
+    $this->interventions->cancelForTicket($ticket, $this->owner, 'blocked', 'T-1');
+    self::assertSame('cancelled', $this->reloadRun($run)->getRunState());
   }
 
   /**
    * By machine: the caller's open runs end, with one trace comment per ticket.
    */
   public function testCancelOnMachineLeavesOneTraceCommentPerTicket(): void {
-    FilterFormat::create(['format' => 'bb_rich', 'name' => 'Rich'])->save();
-    $this->container->get('entity_type.manager')->getStorage('bb_comment_type')
-      ->create(['id' => 'bb_comment', 'label' => 'Comment'])->save();
-    $this->container->get('entity_type.bundle.info')->clearCachedBundles();
+    $this->installComments();
+    $label = $this->container->get('entity_type.manager')->getStorage('bb_term')->create([
+      'vid' => 'label',
+      'name' => 'keep-me',
+      'workspace_id' => $this->project()->getGroup()?->getWorkspace()?->id(),
+    ]);
+    $label->save();
     $ticket = $this->seedAssignedTicket('working');
+    $ticket->set('labels', [$label->id()])->save();
     $runs = [$this->seedRun($ticket, 'working', 'running'), $this->lapsedClaim($ticket)];
+    $finished = $this->seedRun($ticket, 'working', 'done');
+    [$elsewhere, $elsewhere_run] = $this->runInOtherProject();
     $this->machine->set('owner_user_id', $this->admin->id())->save();
 
     $cancelled = $this->interventions->cancelOnMachine('workstation', $this->admin, 'box restarted');
 
-    self::assertSame($this->ids($runs), $this->ids($cancelled));
-    self::assertSame(1, $this->commentCount());
+    self::assertSame($this->ids([...$runs, $elsewhere_run]), $this->ids($cancelled), 'Every project of the machine counts.');
+    self::assertSame('done', $this->reloadRun($finished)->getRunState());
+    foreach ([$ticket, $elsewhere] as $kept) {
+      $stored = $this->reloadTicket($kept);
+      self::assertSame($kept->getState()->getId(), $stored->getState()->getId());
+      self::assertFalse($stored->isFrozen());
+    }
+    self::assertSame([(int) $label->id()], array_map('intval', array_column($this->reloadTicket($ticket)->get('labels')->getValue(), 'target_id')));
+    self::assertSame(2, $this->commentCount());
     $comments = $this->container->get('entity_type.manager')->getStorage('bb_comment')->loadByProperties(['ticket_id' => $ticket->id()]);
     $comment = reset($comments);
     self::assertInstanceOf(BbCommentInterface::class, $comment);
+    self::assertSame('comment', $comment->get('type')->value);
+    self::assertSame((int) $this->admin->id(), (int) $comment->get('author')->target_id);
     $body = (string) $comment->get('body')->value;
     foreach ($runs as $run) {
       self::assertSame('cancelled', $this->reloadRun($run)->getRunState());
       self::assertStringContainsString('Run ' . $run->uuid() . ' cancelled by uid1-dummy: box restarted', $body);
     }
+    self::assertSame([], $this->interventions->cancelOnMachine('workstation', $this->admin, 'stop'), 'A repeat finds nothing.');
     self::assertSame([], $this->interventions->cancelOnMachine('no-such-box', $this->admin, 'stop'));
+  }
+
+  /**
+   * By machine: another owner's machine looks like an unknown one.
+   */
+  public function testCancelOnForeignMachineCancelsNothing(): void {
+    $run = $this->seedRun($this->seedAssignedTicket('working'), 'working', 'running');
+    self::assertSame([], $this->interventions->cancelOnMachine('workstation', $this->admin, 'stop'));
+    self::assertSame('running', $this->reloadRun($run)->getRunState());
+  }
+
+  /**
+   * By machine: a run whose ticket the owner may not edit is skipped.
+   */
+  public function testCancelOnMachineSkipsRunsWithoutAccess(): void {
+    $this->installComments();
+    Role::load('conductor_claim_base_owner')
+      ->grantPermissions(['view bb_comment', 'create bb_comment', 'use text format bb_rich'])->save();
+    $mine = $this->seedRun($this->seedAssignedTicket('working'), 'working', 'running');
+    // The owner is in no team of the other project.
+    [$ticket, $theirs] = $this->runInOtherProject();
+    self::assertFalse($ticket->access('update', $this->owner));
+    $this->actAs($this->owner);
+
+    self::assertSame($this->ids([$mine]), $this->ids($this->interventions->cancelOnMachine('workstation', $this->owner, 'stop')));
+    self::assertSame('cancelled', $this->reloadRun($mine)->getRunState());
+    self::assertSame('running', $this->reloadRun($theirs)->getRunState());
+  }
+
+  /**
+   * By machine: an account that may not comment cancels nothing.
+   */
+  public function testCancelOnMachineNeedsCommentAccess(): void {
+    $person = $this->container->get('entity_type.manager')->getStorage('user')->create([
+      'name' => 'machine-owner',
+      'status' => 1,
+    ]);
+    assert($person instanceof UserInterface);
+    $person->save();
+    $this->machine->set('owner_user_id', $person->id())->save();
+    $run = $this->seedRun($this->seedAssignedTicket('working'), 'working', 'running');
+
+    $this->assertRefused(fn () => $this->interventions->cancelOnMachine('workstation', $person, 'stop'), 'You may not comment on tickets.');
+    self::assertSame('running', $this->reloadRun($run)->getRunState());
+    self::assertSame(0, $this->commentCount());
   }
 
   /**
@@ -414,13 +551,17 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
     $this->seedRun($parked, 'plan', 'failed');
     $last_failed = $this->seedRun($parked, 'plan', 'failed');
     $left_out = $this->seedRun($this->seedAssignedTicket('plan'), 'plan', 'claimed');
+    $frozen = $this->seedAssignedTicket('working');
+    $frozen->setFrozen(TRUE)->save();
+    $frozen_run = $this->seedRun($frozen, 'working', 'running');
     $breaker = $this->container->get('bb_core.failed_run_circuit_breaker');
     self::assertTrue($breaker->isTripped($parked));
 
-    $restarted = $this->interventions->cancelSelected([$active, $last_failed], $this->owner, RunInterventions::restartReason($this->machine));
+    $restarted = $this->interventions->cancelSelected([$active, $last_failed, $frozen_run], $this->owner, RunInterventions::restartReason($this->machine));
 
-    self::assertSame($this->ids([$active, $last_failed]), $this->ids($restarted));
-    foreach ([$active, $last_failed] as $run) {
+    self::assertSame($this->ids([$active, $last_failed, $frozen_run]), $this->ids($restarted));
+    self::assertSame(0, $this->commentCount());
+    foreach ([$active, $last_failed, $frozen_run] as $run) {
       $reloaded = $this->reloadRun($run);
       self::assertSame('cancelled', $reloaded->getRunState());
       self::assertStringContainsString('cancelled by claim-base-owner: Restart runs (machine workstation)', (string) $reloaded->getErrorLog());
@@ -438,13 +579,11 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
   public function testOneRefusedRunCancelsNothing(): void {
     $active = $this->seedRun($this->seedAssignedTicket('working'), 'working', 'running');
     $done = $this->seedRun($this->seedAssignedTicket('working'), 'working', 'done');
+    [$ticket, $older_failed] = $this->failedRun();
+    $this->seedRun($ticket, 'working', 'failed');
 
-    try {
-      $this->interventions->cancelSelected([$active, $done], $this->owner, 'stop');
-      self::fail('A finished run must refuse the selection.');
-    }
-    catch (\InvalidArgumentException $e) {
-      self::assertStringContainsString((string) $done->uuid(), $e->getMessage());
+    foreach ([$done, $older_failed] as $refused) {
+      $this->assertRefused(fn () => $this->interventions->cancelSelected([$active, $refused], $this->owner, 'stop'), (string) $refused->uuid());
     }
     self::assertSame('running', $this->reloadRun($active)->getRunState());
   }
@@ -565,6 +704,50 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
    */
   private function conductorIdOf(BbTicketInterface $ticket): int {
     return (int) $this->reloadTicket($ticket)->get('conductor_id')->target_id;
+  }
+
+  /**
+   * The project of the base conductor.
+   */
+  private function project(): BbProjectInterface {
+    $project = $this->conductor->get('project_id')->entity;
+    assert($project instanceof BbProjectInterface);
+    return $project;
+  }
+
+  /**
+   * A run on the base machine for a project without a team.
+   *
+   * @return array{0: \Drupal\bb_core\Entity\BbTicketInterface, 1: \Drupal\bb_core\Entity\BbRunInterface}
+   *   The ticket and its running run.
+   */
+  private function runInOtherProject(): array {
+    $etm = $this->container->get('entity_type.manager');
+    $project = $etm->getStorage('bb_project')->create([
+      'name' => 'Elsewhere',
+      'group_id' => $this->project()->get('group_id')->target_id,
+    ]);
+    $project->save();
+    $conductor = $this->createConductor($this->owner, 'node-elsewhere');
+    $conductor->set('project_id', $project->id())->set('machine', $this->machine->id())->save();
+    $ticket = $etm->getStorage('bb_ticket')->create([
+      'title' => 'Elsewhere',
+      'workflow' => 'bb_work',
+      'project_id' => $project->id(),
+    ]);
+    assert($ticket instanceof BbTicketInterface);
+    $ticket->save();
+    return [$ticket, $this->seedRunOn($conductor, $ticket, 'running')];
+  }
+
+  /**
+   * Adds what a trace comment needs: its bundle and text format.
+   */
+  private function installComments(): void {
+    FilterFormat::create(['format' => 'bb_rich', 'name' => 'Rich'])->save();
+    $this->container->get('entity_type.manager')->getStorage('bb_comment_type')
+      ->create(['id' => 'bb_comment', 'label' => 'Comment'])->save();
+    $this->container->get('entity_type.bundle.info')->clearCachedBundles();
   }
 
   /**

@@ -36,7 +36,7 @@ const PARENT_QUERY_DEBOUNCE_MS = 150;
  * not by a second rule in the kernel: a substring of this string is a match on
  * either half. Exported so the pickers' own tests can state the rule once.
  */
-export const parentLabel = (row: ParentCandidate): string =>
+const parentLabel = (row: ParentCandidate): string =>
   `${row.identifier} · ${row.title}`;
 
 const toParentOption = (row: ParentCandidate): ParentOption => ({

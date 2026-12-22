@@ -22,6 +22,8 @@
     "test:watch": "vitest",
     "typecheck": "pnpm -r run build && pnpm -r run typecheck",
     "lint": "biome check core/src core/tests message/src message/tests host/src host/tests conductor/src conductor/tests ui/src ui/tests addons/*/src addons/*/tests addons/*/tests-bun addons/claude/measure addons/claude/trust",
+    "unused": "knip --check-suppressions",
+    "duplication": "cd .. && bakers-cli/node_modules/.bin/jscpd",
     "lint:fix": "biome check --write core/src core/tests message/src message/tests host/src host/tests conductor/src conductor/tests ui/src ui/tests addons/*/src addons/*/tests addons/*/tests-bun addons/claude/measure addons/claude/trust"
   },
   "devDependencies": {
@@ -47,6 +49,8 @@
     "@bakers-build/addon-workspace": "workspace:^",
     "@bakers-build/addon-workspace-git": "workspace:^",
     "@types/node": "^20.19.0",
+    "jscpd": "^5.4.4",
+    "knip": "^6.57.0",
     "tsx": "^4.21.0",
     "typescript": "^5.9.0",
     "vitest": "^4.1.0"

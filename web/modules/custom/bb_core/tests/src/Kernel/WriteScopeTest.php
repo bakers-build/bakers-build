@@ -11,6 +11,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -18,8 +19,9 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * Verifies WriteScopeService and related ticket access logic.
  *
  * An active run must grant write access to the claimed ticket and its full
- * descendant tree but not to foreign tickets. Expired or terminal runs grant
- * nothing. The sub-ticket parent_id constraint enforces the scope boundary.
+ * descendant tree but not to foreign tickets. Lapsed claims and terminal runs
+ * grant nothing. The sub-ticket parent_id constraint enforces the scope
+ * boundary.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -133,44 +135,79 @@ final class WriteScopeTest extends KernelTestBase {
   }
 
   /**
-   * Verifies that an active run grants write scope even after lease expiry.
+   * Only an active run grants write scope.
    *
-   * Scope must survive an expired claim_expires_at as long as the run is in
-   * an active state (claimed/running). Lease expiry is no longer a gate.
+   * @param string $state
+   *   The run state.
+   * @param int|null $lease
+   *   The lease end relative to now, NULL for none.
+   * @param bool $granted
+   *   Whether the run grants write scope.
    */
-  public function testScopeSurvivesExpiredLease(): void {
-    $user = $this->createUser('agent-expired');
+  #[DataProvider('leases')]
+  public function testLeaseDecidesOnlyForClaims(string $state, ?int $lease, bool $granted): void {
+    $user = $this->createUser('agent-lease');
     $ticket = $this->createTicket('GL-90');
-    $conductor = $this->createConductor($user, 'agent-node-expired');
+    $child = $this->createTicket('GL-91', ['parent_id' => $ticket->id()]);
+    $conductor = $this->createConductor($user, 'agent-node-lease');
     $this->container->get('entity_type.manager')->getStorage('bb_run')->create([
       'ticket_id' => $ticket->id(),
       'conductor_id' => $conductor->id(),
-      'state' => 'running',
-      'claim_expires_at' => $this->container->get('datetime.time')->getRequestTime() - 10,
+      'state' => $state,
+      'claim_expires_at' => $lease === NULL ? NULL : $this->container->get('datetime.time')->getRequestTime() + $lease,
     ])->save();
 
-    $this->assertTrue($this->container->get('bb_core.write_scope')->isTicketInScope($user, (int) $ticket->id()));
+    $scope = $this->container->get('bb_core.write_scope');
+    $this->assertSame($granted, $scope->isTicketInScope($user, (int) $ticket->id()));
+    $this->assertSame($granted, $scope->isTicketInScope($user, (int) $child->id()));
   }
 
   /**
-   * Verifies that an active run grants write scope regardless of lease expiry.
+   * Run states and leases.
    *
-   * Scope is now bound to run state, not claim_expires_at. An expired lease
-   * with a running state still grants access.
+   * @return array<string, array{string, int|null, bool}>
+   *   State, lease and whether it grants write scope.
    */
-  public function testExpiredLeaseWithActiveRunGrantsScope(): void {
-    $user = $this->createUser('agent2');
-    $ticket = $this->createTicket('GL-20');
-    $conductor = $this->createConductor($user, 'agent-node-2');
-    $this->container->get('entity_type.manager')->getStorage('bb_run')->create([
-      'ticket_id' => $ticket->id(),
-      'conductor_id' => $conductor->id(),
-      'state' => 'running',
-      'claim_expires_at' => $this->container->get('datetime.time')->getRequestTime() - 60,
-    ])->save();
+  public static function leases(): array {
+    return [
+      'lapsed claim' => ['claimed', -1, FALSE],
+      'claim ending now' => ['claimed', 0, TRUE],
+      'running past its lease' => ['running', -60, TRUE],
+      'running without a lease' => ['running', NULL, TRUE],
+    ];
+  }
 
-    $allowed = $this->container->get('bb_core.write_scope')->allowedTicketIds($user);
-    $this->assertContains((int) $ticket->id(), $allowed);
+  /**
+   * A late start by the run's owner is allowed and restores the write scope.
+   */
+  public function testLateStartRestoresScope(): void {
+    $this->createUser('uid1-dummy-late');
+    $this->container->get('entity_type.manager')->getStorage('user_role')
+      ->create(['id' => 'late_conductor', 'label' => 'Runner', 'permissions' => ['register bakers conductor']])->save();
+    $owner = $this->container->get('entity_type.manager')->getStorage('user')
+      ->create(['name' => 'late-agent', 'status' => 1, 'roles' => ['late_conductor']]);
+    $this->assertInstanceOf(UserInterface::class, $owner);
+    $owner->save();
+    $ticket = $this->createTicket('GL-92');
+    $run = $this->container->get('entity_type.manager')->getStorage('bb_run')->create([
+      'ticket_id' => $ticket->id(),
+      'conductor_id' => $this->createConductor($owner, 'late-node')->id(),
+      'state' => 'claimed',
+      'claim_expires_at' => $this->container->get('datetime.time')->getRequestTime() - 60,
+    ]);
+    $this->assertInstanceOf(ContentEntityInterface::class, $run);
+    $run->save();
+    $scope = $this->container->get('bb_core.write_scope');
+    $this->assertFalse($scope->isTicketInScope($owner, (int) $ticket->id()));
+
+    $this->assertTrue($run->access('update', $owner));
+    $this->assertTrue($run->get('state')->access('edit', $owner));
+    $this->container->get('current_user')->setAccount($owner);
+    $run->set('state', 'running');
+    $this->assertCount(0, $run->validate()->getByField('state'));
+    $run->save();
+
+    $this->assertTrue($scope->isTicketInScope($owner, (int) $ticket->id()));
   }
 
   /**

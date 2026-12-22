@@ -2,7 +2,10 @@ import { hostname } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
-import type { ConfigPlanOptions } from '@bakers-build/conductor/config';
+import type {
+  ConfigPlan,
+  ConfigPlanOptions,
+} from '@bakers-build/conductor/config';
 import type {
   BbCommandHost,
   BbConnectionSelection,
@@ -136,10 +139,7 @@ function notCheckedSummary(report: ConfigReport): string {
   return count ? `, ${count} value${count === 1 ? '' : 's'} not checked` : '';
 }
 
-export function renderConfigReport(
-  report: ConfigReport,
-  dryRun = false,
-): string {
+function renderConfigReport(report: ConfigReport, dryRun = false): string {
   const lines = [
     `bakers config ${report.operation}: ${report.result}${notCheckedSummary(report)}${dryRun ? ' (dry run; no files written)' : ''}`,
     `Scope: ${report.resolved_scopes.join(', ')}`,
@@ -196,6 +196,620 @@ export function renderConfigReport(
   return `${lines.join('\n')}\n`;
 }
 
+const PROJECT_SLOTS = ['server', 'executor', 'worktree'] as const;
+
+/** One invocation: its fixed surroundings and the plan input the steps fill. */
+interface ConfigRun {
+  operation: ConfigOperation;
+  options: ConfigOptions;
+  deps: ConfigCommandDeps;
+  conductor: typeof import('@bakers-build/conductor/config');
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+  /** An aborted prompt; the run then only reports. */
+  cancelled: boolean;
+  /** The same object as `planning.inputs`. */
+  inputs: NonNullable<ConfigPlanOptions['inputs']>;
+  planning: ConfigPlanOptions;
+}
+
+function defaultMachineLabel(): string | undefined {
+  return hostname().split('.')[0];
+}
+
+function inputsFromOptions(
+  options: ConfigOptions,
+  env: NodeJS.ProcessEnv,
+  interactive: boolean,
+): ConfigRun['inputs'] {
+  const inputs: ConfigRun['inputs'] = {};
+  for (const key of [
+    'label',
+    'baseUrl',
+    'clientId',
+    'workspaceId',
+    'workspace',
+  ] as const) {
+    const value = options[key];
+    if (value !== undefined) inputs[key] = value;
+  }
+  // Without a terminal to ask, the machine label is the short hostname.
+  const defaultLabel = defaultMachineLabel();
+  if (!interactive && inputs.label === undefined && defaultLabel)
+    inputs.label = defaultLabel;
+  const secret = options.secretEnv ? env[options.secretEnv] : undefined;
+  if (secret !== undefined) inputs.secret = secret;
+  if (options.authType)
+    inputs.authType =
+      options.authType === 'client_credentials'
+        ? 'oauth2_client_credentials'
+        : 'oauth2_device_code';
+  if (options.afterCreate !== undefined || options.afterDone !== undefined)
+    inputs.hooks = {
+      ...(options.afterCreate ? { after_create: options.afterCreate } : {}),
+      ...(options.afterDone ? { after_done: options.afterDone } : {}),
+    };
+  return inputs;
+}
+
+function planningFromOptions(
+  operation: ConfigOperation,
+  options: ConfigOptions,
+  deps: ConfigCommandDeps,
+  cwd: string,
+  inputs: ConfigRun['inputs'],
+  hiddenScope: string | undefined,
+): ConfigPlanOptions {
+  const planning: ConfigPlanOptions = {
+    operation,
+    cwd,
+    // Only forward an explicitly injected home; absent, core resolves the
+    // `.bakers` root itself and honours BAKERS_HOME.
+    ...(deps.home !== undefined ? { home: deps.home } : {}),
+    inputs,
+    // Addon option schemas resolve from this CLI install, as the loader's do.
+    addonBases: [import.meta.url],
+    // `bakers init` (hiddenScope !== undefined) never pulls the project
+    // layer in, even inside a project checkout (BB-496 finding 1).
+    ...(hiddenScope !== undefined ? { excludeProjectLayer: true } : {}),
+  };
+  for (const key of ['scope', 'path', 'project', 'machinePath'] as const) {
+    const value = options[key];
+    if (value !== undefined) planning[key] = value;
+  }
+  if (options.config !== undefined) planning.connectionPath = options.config;
+  else if (options.connection !== undefined) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(options.connection))
+      throw new Error(
+        '--connection must be an identifier containing letters, numbers, dot, underscore or hyphen.',
+      );
+    planning.connectionPath = join(
+      homeBbDir(deps.home),
+      'connections',
+      `${options.connection}.js`,
+    );
+  }
+  return planning;
+}
+
+/** The connection this run reads; undefined when it creates one or needs none. */
+async function selectConnection(
+  run: ConfigRun,
+): Promise<BbConnectionSelection | undefined> {
+  const { operation, options, deps } = run;
+  const initializesNamedConnection =
+    operation === 'init' &&
+    options.connection !== undefined &&
+    ['connection', 'all'].includes(options.scope ?? '');
+  if (initializesNamedConnection || options.scope === 'machine')
+    return undefined;
+  const selected = await resolveBbConnectionSelection({
+    cwd: run.cwd,
+    // Only forward an explicitly injected home; absent, core resolves
+    // the `.bakers` root itself and honours BAKERS_HOME (same rule as the
+    // `planningFromOptions` above — a stray `?? homedir()` here would
+    // resolve this command's connection selection under `~/.bakers` while
+    // the rest of it honours the override).
+    ...(deps.home !== undefined ? { home: deps.home } : {}),
+    env: run.env,
+    ...(options.config ? { explicit: options.config } : {}),
+    ...(options.connection ? { connection: options.connection } : {}),
+  });
+  run.planning.connectionPath = selected.path;
+  return selected;
+}
+
+/** Static inventory supplies package names; only preset modules are imported. */
+async function loadAddonFacts(run: ConfigRun): Promise<void> {
+  const { options, planning } = run;
+  const slots: NonNullable<ConfigPlanOptions['slots']> = {};
+  for (const slot of PROJECT_SLOTS)
+    if (options[slot] !== undefined) slots[slot] = options[slot];
+  planning.slots = slots;
+  const sources = inventoryConfig(planning).sources;
+  const projectBases = [
+    pathToFileURL(`${resolve(run.cwd, options.path ?? '.')}/`).href,
+    import.meta.url,
+  ];
+  const capabilities: NonNullable<ConfigPlanOptions['capabilities']> = {};
+  planning.capabilities = capabilities;
+  const runtimeKinds = {};
+  for (const [path, source] of sources) {
+    const specs = [...source.properties]
+      .filter(
+        ([key, property]) =>
+          /^addons\[\d+\](?:\.use)?$/.test(key) &&
+          typeof property.value === 'string',
+      )
+      .map(([, property]) => property.value as string);
+    const bases = [pathToFileURL(`${dirname(path)}/`).href, ...projectBases];
+    Object.assign(capabilities, await readAddonCapabilities(specs, bases));
+    // The protected-path check needs to know where each runtime runs commands.
+    const runtimeSpecs = [...source.properties]
+      .filter(
+        ([key, property]) =>
+          /^runtime\.catalog\[\d+\]\.use$/.test(key) &&
+          typeof property.value === 'string',
+      )
+      .map(([, property]) => property.value as string);
+    Object.assign(
+      runtimeKinds,
+      await readRuntimeKinds(
+        [
+          ...specs.filter((spec) => spec.includes('addon-runtime-')),
+          ...runtimeSpecs,
+        ],
+        bases,
+      ),
+    );
+  }
+  planning.runtimeKinds = runtimeKinds;
+  Object.assign(
+    capabilities,
+    await readAddonCapabilities(
+      [...Object.values(slots), run.conductor.DEFAULT_SLOT_ADDON],
+      projectBases,
+    ),
+  );
+}
+
+/** Plan with the values nobody has to be asked for. */
+function planWithDefaults(run: ConfigRun): {
+  plan: ConfigPlan;
+  freshConnection: boolean;
+} {
+  const { operation, options, inputs, planning } = run;
+  const { planConfig } = run.conductor;
+  let plan = planConfig(planning);
+  if (
+    operation === 'init' &&
+    options.project &&
+    !options.path &&
+    ['project', 'all'].includes(options.scope ?? '') &&
+    !plan.report.roots.project
+  ) {
+    planning.path = run.cwd;
+    plan = planConfig(planning);
+  }
+  const freshConnection =
+    operation === 'init' &&
+    plan.report.resolved_scopes.includes('connection') &&
+    plan.report.files.some(
+      (file) =>
+        file.kind === 'connection' && file.selected && file.state === 'absent',
+    );
+  // No sign-in question: device code is the only way `bakers config init`
+  // offers (BB-496). `--auth-type client_credentials` remains for the
+  // internal/CI path but is never interviewed for or invented outside
+  // it — this default applies whether or not a terminal is attached, so
+  // a non-interactive `bakers init --yes` gets the same secret-free
+  // connection an interactive run does. A caller who already supplied a
+  // secret (`--secret-env`) evidently wants client_credentials and is
+  // left alone rather than silently switched to device code.
+  if (
+    freshConnection &&
+    inputs.authType === undefined &&
+    inputs.secret === undefined
+  ) {
+    inputs.authType = 'oauth2_device_code';
+    plan = planConfig(planning);
+  }
+  return { plan, freshConnection };
+}
+
+/** Ask for each required value the plan still misses, replanning per answer. */
+async function promptMissingInputs(
+  run: ConfigRun,
+  initialPlan: ConfigPlan,
+  freshConnection: boolean,
+): Promise<ConfigPlan> {
+  const { inputs } = run;
+  const prompt = run.deps.prompt ?? promptInput;
+  let plan = initialPlan;
+  const deviceCode = inputs.authType === 'oauth2_device_code';
+  const fields = (
+    [
+      ['label', 'label', 'Machine label'],
+      ['baseUrl', 'site.base_url', 'Server base URL'],
+      ['clientId', 'client_id', 'OAuth client identifier'],
+      ['secret', 'client_secret', 'OAuth client secret'],
+      ['workspaceId', 'workspace_id', 'Workspace UUID'],
+      ['workspace', 'project.workspace', 'Workspace name'],
+    ] as const
+  ).filter(([input]) => !(deviceCode && input === 'secret'));
+  for (const [input, key, label] of fields) {
+    const requiredForFreshConnection =
+      freshConnection &&
+      (deviceCode
+        ? ['baseUrl', 'clientId']
+        : ['baseUrl', 'clientId', 'secret']
+      ).includes(input);
+    if (
+      inputs[input] !== undefined ||
+      (!requiredForFreshConnection &&
+        !plan.report.findings.some(
+          (f) =>
+            plan.report.resolved_scopes.includes(f.owner) &&
+            f.code === 'missing_required_key' &&
+            (f.key === key || f.key?.endsWith(`.${key}`)),
+        ))
+    )
+      continue;
+    try {
+      const suggested =
+        input === 'label'
+          ? defaultMachineLabel()
+          : input === 'baseUrl'
+            ? // Suggests keytec's own fleet instance so pressing Enter
+              // reaches a working setup with no site to look up first;
+              // it is a default, not a requirement — any base URL
+              // typed over it is used verbatim (BB-496).
+              'https://app.bakers.build'
+            : deviceCode && input === 'clientId'
+              ? 'bakers-cli'
+              : undefined;
+      const answer =
+        (await prompt(
+          `${label}${suggested ? ` [${suggested}]` : ''}`,
+          input === 'secret',
+        )) || suggested;
+      if (answer !== undefined) inputs[input] = answer;
+    } catch {
+      run.cancelled = true;
+      break;
+    }
+    plan = run.conductor.planConfig(run.planning);
+  }
+  return plan;
+}
+
+function reportCancelled(report: ConfigReport, cwd: string): void {
+  report.findings.push({
+    code: 'cancelled_selection',
+    severity: 'error',
+    stage: 'scope',
+    path: cwd,
+    key: null,
+    expected: 'Explicit setup input is required.',
+    observed: null,
+    owner: 'project',
+    related: [],
+    statically_determined: false,
+    remediation:
+      'Rerun bakers config init with an explicit --scope and required input flags.',
+    recheck: 'bakers config check --scope all',
+  });
+  report.result = 'blocked';
+}
+
+/** Write the plan, then report the state a fresh check finds on disk. */
+function applyPlan(run: ConfigRun, plan: ConfigPlan): ConfigReport {
+  const report = run.conductor.applyConfigPlan(plan);
+  if (!report.findings.some((f) => f.severity === 'error')) {
+    const current = run.conductor.planConfig({
+      ...run.planning,
+      operation: 'check',
+      slots: {},
+    }).report;
+    report.files = current.files;
+    report.findings = current.findings;
+    report.result = current.result;
+    report.verification = current.verification;
+    if (current.slot_sources) report.slot_sources = current.slot_sources;
+  }
+  return report;
+}
+
+/** The grant type the OAuth plugin of a connection file declares. */
+async function readConnectionGrant(path: string): Promise<unknown> {
+  try {
+    const fields = await reportLoadedBbConfigFields(path);
+    // Locate the OAuth plugin by identity. Its grant is the only one
+    // that says anything about signing in, and any plugin may carry a
+    // `with.type` of its own, so matching on field shape alone reads
+    // whichever happens to come first.
+    const prefix = fields
+      .find(
+        (field) =>
+          /^plugins\[\d+\]\.plugin$/.test(field.key) &&
+          field.value === '@dropsh/plugin-oauth2',
+      )
+      ?.key.replace(/\.plugin$/, '');
+    if (prefix === undefined) return undefined;
+    return fields.find((field) => field.key === `${prefix}.with.type`)?.value;
+  } catch {
+    // Inventory findings already describe an unreadable or malformed file.
+    return undefined;
+  }
+}
+
+/**
+ * A device-code connection authenticates from a session that sign-in
+ * creates, and nothing has signed in yet when `init` has only just
+ * written the file. Verifying here therefore reports
+ * `authentication_failure` on a perfectly correct machine — a symptom
+ * named in place of its cause, and the reason `bakers init` used to end
+ * `failed` on every fresh setup. Writing the connection and signing in
+ * are two steps, so `init` reports the second as outstanding instead.
+ * An explicit `--online` still verifies, so the deferral is gated on
+ * the whole predicate rather than on the file read alone — otherwise
+ * `--auth-type device` defers the very check the operator asked for.
+ * Read the grant off the connection that is about to be verified, not
+ * off `--auth-type`: a repeat `bakers init` supplies no flag and writes
+ * nothing, and keying on the input would leave exactly that run — the
+ * one an operator uses as a diagnostic — reporting a failure again. A
+ * read that fails falls through to the check, so a broken file is
+ * reported rather than quietly skipped.
+ */
+async function awaitsSignIn(run: ConfigRun): Promise<boolean> {
+  const { operation, options, inputs, planning } = run;
+  const connectionGrant =
+    operation === 'init' && planning.connectionPath
+      ? await readConnectionGrant(planning.connectionPath)
+      : undefined;
+  return (
+    !options.online &&
+    (inputs.authType === 'oauth2_device_code' ||
+      connectionGrant === 'oauth2_device_code')
+  );
+}
+
+function commandHost(run: ConfigRun): BbCommandHost {
+  return (
+    run.deps.host ?? {
+      resolveBases: [import.meta.url, pathToFileURL(`${run.cwd}/`).href],
+    }
+  );
+}
+
+/** Verify online access, or say in the report why that did not happen. */
+async function verifyOnline(
+  run: ConfigRun,
+  report: ConfigReport,
+  freshConnection: boolean,
+): Promise<ConfigReport> {
+  const { operation, options, deps, cwd, inputs } = run;
+  const signInPending = await awaitsSignIn(run);
+  if (options.dryRun || (operation !== 'init' && !options.online))
+    return report;
+  if (
+    !run.cancelled &&
+    !signInPending &&
+    !report.findings.some((f) => f.severity === 'error')
+  ) {
+    const { verifyConfigConnections } = await import('@bakers-build/core');
+    return verifyConfigConnections(report, {
+      cwd,
+      host: commandHost(run),
+      ...(deps.stateDir ? { stateDir: deps.stateDir } : {}),
+      // A fresh device-code connection cannot be verified without a
+      // human confirming the code, so it is left to the ordinary
+      // session-based check (which fails fast rather than polling
+      // forever for a confirmation that never arrives).
+      ...(freshConnection && inputs.authType !== 'oauth2_device_code'
+        ? { ephemeralClientCredentials: true }
+        : {}),
+    });
+  }
+  if (report.verification.online.status === 'not_applicable') return report;
+  const reason = signInPending
+    ? await signInReason(run)
+    : 'Online validation skipped because offline errors require repair or input was cancelled.';
+  report.verification.online.reason = reason;
+  report.verification.skipped.push({
+    path: report.roots.connection,
+    stage: 'online',
+    reason,
+  });
+  return report;
+}
+
+/**
+ * `bakers init` is also the diagnostic an operator re-runs on a finished
+ * setup. Naming sign-in as the next step there is the one instruction
+ * that is certainly wrong, so say which of the two situations this is.
+ */
+async function signInReason(run: ConfigRun): Promise<string> {
+  const { deps, planning } = run;
+  const { hasStoredBbSession } = await import('@bakers-build/core');
+  return (await hasStoredBbSession(commandHost(run), {
+    cwd: run.cwd,
+    ...(planning.connectionPath ? { explicit: planning.connectionPath } : {}),
+    ...(deps.stateDir ? { stateDir: deps.stateDir } : {}),
+  }))
+    ? 'A session for this connection already exists; verify it with bakers config check --scope connection --online.'
+    : 'Sign-in is the next step: run bakers auth login, then bakers config check --scope connection --online.';
+}
+
+async function reportConnectionResolution(
+  { options, planning }: ConfigRun,
+  report: ConfigReport,
+  selectedConnection: BbConnectionSelection | undefined,
+): Promise<void> {
+  const resolution =
+    selectedConnection ??
+    (planning.connectionPath
+      ? {
+          path: planning.connectionPath,
+          connectionId: options.connection ?? 'default',
+          selectionSource: options.connection
+            ? 'flag-connection'
+            : 'flag-config',
+        }
+      : undefined);
+  if (!resolution) return;
+  let fields: NonNullable<ConfigReport['connection_resolution']>['fields'] = [];
+  try {
+    fields = await reportLoadedBbConfigFields(resolution.path);
+  } catch {
+    // Inventory findings already describe an unreadable or malformed file.
+  }
+  report.connection_resolution = {
+    id: resolution.connectionId ?? 'default',
+    selected_by: resolution.selectionSource,
+    path: resolution.path,
+    fields,
+  };
+}
+
+async function runConfigCommand(
+  operation: ConfigOperation,
+  options: ConfigOptions,
+  deps: ConfigCommandDeps,
+  hiddenScope: string | undefined,
+): Promise<void> {
+  if (hiddenScope !== undefined && options.scope === undefined)
+    options.scope = hiddenScope;
+  const conductor = await import('@bakers-build/conductor/config');
+  if (options.projectConnection !== undefined)
+    throw new Error(
+      '--project-connection is retired; use --connection <id> or BAKERS_CONNECTION.',
+    );
+  const cwd = deps.cwd ?? process.cwd();
+  const env = deps.env ?? process.env;
+  const interactive =
+    (deps.isTTY ?? Boolean(process.stdin.isTTY && process.stdout.isTTY)) &&
+    !options.yes &&
+    !options.dryRun &&
+    !env.CI &&
+    options.format !== 'json';
+  let cancelled = false;
+  if (operation === 'init' && !options.scope && interactive) {
+    try {
+      options.scope = await (deps.prompt ?? promptInput)(
+        'Configuration scope (machine, connection, project, all)',
+      );
+    } catch {
+      cancelled = true;
+    }
+  }
+  const inputs = inputsFromOptions(options, env, interactive);
+  const run: ConfigRun = {
+    operation,
+    options,
+    deps,
+    conductor,
+    cwd,
+    env,
+    cancelled,
+    inputs,
+    planning: planningFromOptions(
+      operation,
+      options,
+      deps,
+      cwd,
+      inputs,
+      hiddenScope,
+    ),
+  };
+  const selectedConnection = await selectConnection(run);
+  await loadAddonFacts(run);
+  const { plan: defaultPlan, freshConnection } = planWithDefaults(run);
+  const plan =
+    interactive &&
+    operation !== 'check' &&
+    !run.cancelled &&
+    !defaultPlan.report.findings.some((f) => f.stage === 'scope')
+      ? await promptMissingInputs(run, defaultPlan, freshConnection)
+      : defaultPlan;
+  let report = plan.report;
+  if (run.cancelled) reportCancelled(report, cwd);
+  else if (operation === 'check') checkAddonScopes(report, run.planning);
+  else if (!options.dryRun) report = applyPlan(run, plan);
+  report = await verifyOnline(run, report, freshConnection);
+  await reportConnectionResolution(run, report, selectedConnection);
+  (deps.stdout ?? ((text) => process.stdout.write(text)))(
+    options.format === 'json'
+      ? `${JSON.stringify(report)}\n`
+      : renderConfigReport(report, options.dryRun),
+  );
+  if (report.result !== 'ok') process.exitCode = 1;
+}
+
+function addConfigOptions(command: Command, operation: ConfigOperation): void {
+  command
+    .option(
+      '--scope <scope>',
+      'machine | connection | project | all; init requires a scope',
+    )
+    .addOption(
+      new Option('--format <format>', 'report format; JSON disables prompts')
+        .choices(['text', 'json'])
+        .default('text'),
+    )
+    .option('--path <directory>', 'project root only')
+    .option('--project <name>', 'explicit project name for initialization')
+    .option('--machine-path <file>', 'override machine configuration path')
+    .option('--config <file>', 'override global connection configuration path')
+    .option('--connection <id>', 'named connection from ~/.bakers/connections')
+    .option('--yes', 'disable prompts and automatic selections')
+    .option(
+      '--online',
+      'authenticate and verify each selected workspace (project scopes); resolve addons[] entries to check their scopes',
+    );
+  if (operation === 'init')
+    for (const slot of PROJECT_SLOTS)
+      command.option(`--${slot} <package>`, `project ${slot} addon`);
+  if (operation !== 'check')
+    command
+      .option(
+        '--dry-run',
+        'report planned changes without config evaluation, network or writes',
+      )
+      .addOption(
+        new Option(
+          '--project-connection <choice>',
+          'retired; use --connection',
+        ),
+      )
+      .option(
+        '--label <name>',
+        'machine display label (default: the short hostname)',
+      )
+      .option('--base-url <url>', 'connection server URL')
+      .option('--client-id <id>', 'OAuth client identifier')
+      .option('--workspace-id <uuid>', 'explicit workspace UUID')
+      .option('--workspace <name>', 'committed project workspace name')
+      .option(
+        '--secret-env <name>',
+        'environment variable containing the OAuth secret',
+      )
+      .option(
+        '--after-create <command>',
+        "committed runner config's after_create hook; empty means none, bakers-cli names no provisioning tool",
+      )
+      .option(
+        '--after-done <command>',
+        "committed runner config's after_done hook; empty means none, bakers-cli names no provisioning tool",
+      )
+      .addOption(
+        new Option(
+          '--auth-type <type>',
+          'sign in with device code (default, no secret) or a client secret (internal/CI)',
+        ).choices(['client_credentials', 'device']),
+      );
+}
+
 /**
  * Attaches one `config <operation>` command to `parent` (either the `config`
  * group or, for the `bakers init` shortcut, `program` itself). `hiddenScope`
@@ -212,509 +826,20 @@ function buildConfigCommand(
   hiddenScope?: string,
   description?: string,
 ): void {
-  {
-    const command = parent
-      .command(operation)
-      .description(
-        description ??
-          (operation === 'init'
-            ? 'initialize or repair selected configuration and verify readiness'
-            : operation === 'upgrade'
-              ? 'migrate selected configuration without changing existing values'
-              : 'validate configuration offline; optionally verify online access'),
-      )
-      .option(
-        '--scope <scope>',
-        'machine | connection | project | all; init requires a scope',
-      )
-      .addOption(
-        new Option('--format <format>', 'report format; JSON disables prompts')
-          .choices(['text', 'json'])
-          .default('text'),
-      )
-      .option('--path <directory>', 'project root only')
-      .option('--project <name>', 'explicit project name for initialization')
-      .option('--machine-path <file>', 'override machine configuration path')
-      .option(
-        '--config <file>',
-        'override global connection configuration path',
-      )
-      .option(
-        '--connection <id>',
-        'named connection from ~/.bakers/connections',
-      )
-      .option('--yes', 'disable prompts and automatic selections')
-      .option(
-        '--online',
-        'authenticate and verify each selected workspace (project scopes); resolve addons[] entries to check their scopes',
-      );
-    if (operation === 'init')
-      for (const slot of ['server', 'executor', 'worktree'])
-        command.option(`--${slot} <package>`, `project ${slot} addon`);
-    if (operation !== 'check')
-      command
-        .option(
-          '--dry-run',
-          'report planned changes without config evaluation, network or writes',
-        )
-        .addOption(
-          new Option(
-            '--project-connection <choice>',
-            'retired; use --connection',
-          ),
-        )
-        .option(
-          '--label <name>',
-          'machine display label (default: the short hostname)',
-        )
-        .option('--base-url <url>', 'connection server URL')
-        .option('--client-id <id>', 'OAuth client identifier')
-        .option('--workspace-id <uuid>', 'explicit workspace UUID')
-        .option('--workspace <name>', 'committed project workspace name')
-        .option(
-          '--secret-env <name>',
-          'environment variable containing the OAuth secret',
-        )
-        .option(
-          '--after-create <command>',
-          "committed runner config's after_create hook; empty means none, bakers-cli names no provisioning tool",
-        )
-        .option(
-          '--after-done <command>',
-          "committed runner config's after_done hook; empty means none, bakers-cli names no provisioning tool",
-        )
-        .addOption(
-          new Option(
-            '--auth-type <type>',
-            'sign in with device code (default, no secret) or a client secret (internal/CI)',
-          ).choices(['client_credentials', 'device']),
-        );
-    command.action(async (options: ConfigOptions) => {
-      if (hiddenScope !== undefined && options.scope === undefined)
-        options.scope = hiddenScope;
-      const { applyConfigPlan, planConfig, DEFAULT_SLOT_ADDON } = await import(
-        '@bakers-build/conductor/config'
-      );
-      if (options.projectConnection !== undefined)
-        throw new Error(
-          '--project-connection is retired; use --connection <id> or BAKERS_CONNECTION.',
-        );
-      const cwd = deps.cwd ?? process.cwd();
-      const env = deps.env ?? process.env;
-      const interactive =
-        (deps.isTTY ?? Boolean(process.stdin.isTTY && process.stdout.isTTY)) &&
-        !options.yes &&
-        !options.dryRun &&
-        !env.CI &&
-        options.format !== 'json';
-      const prompt = deps.prompt ?? promptInput;
-      let cancelled = false;
-      if (operation === 'init' && !options.scope && interactive) {
-        try {
-          options.scope = await prompt(
-            'Configuration scope (machine, connection, project, all)',
-          );
-        } catch {
-          cancelled = true;
-        }
-      }
-      const inputs: NonNullable<ConfigPlanOptions['inputs']> = {};
-      for (const key of [
-        'label',
-        'baseUrl',
-        'clientId',
-        'workspaceId',
-        'workspace',
-      ] as const) {
-        const value = options[key];
-        if (value !== undefined) inputs[key] = value;
-      }
-      // Without a terminal to ask, the machine label is the short hostname.
-      const defaultLabel = hostname().split('.')[0];
-      if (!interactive && inputs.label === undefined && defaultLabel)
-        inputs.label = defaultLabel;
-      const secret = options.secretEnv ? env[options.secretEnv] : undefined;
-      if (secret !== undefined) inputs.secret = secret;
-      if (options.authType)
-        inputs.authType =
-          options.authType === 'client_credentials'
-            ? 'oauth2_client_credentials'
-            : 'oauth2_device_code';
-      if (options.afterCreate !== undefined || options.afterDone !== undefined)
-        inputs.hooks = {
-          ...(options.afterCreate ? { after_create: options.afterCreate } : {}),
-          ...(options.afterDone ? { after_done: options.afterDone } : {}),
-        };
-      const planning: ConfigPlanOptions = {
-        operation,
-        cwd,
-        // Only forward an explicitly injected home; absent, core resolves the
-        // `.bakers` root itself and honours BAKERS_HOME.
-        ...(deps.home !== undefined ? { home: deps.home } : {}),
-        inputs,
-        // Addon option schemas resolve from this CLI install, as the loader's do.
-        addonBases: [import.meta.url],
-        // `bakers init` (hiddenScope !== undefined) never pulls the project
-        // layer in, even inside a project checkout (BB-496 finding 1).
-        ...(hiddenScope !== undefined ? { excludeProjectLayer: true } : {}),
-      };
-      for (const key of ['scope', 'path', 'project', 'machinePath'] as const) {
-        const value = options[key];
-        if (value !== undefined) planning[key] = value;
-      }
-      if (options.config !== undefined)
-        planning.connectionPath = options.config;
-      else if (options.connection !== undefined) {
-        if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(options.connection))
-          throw new Error(
-            '--connection must be an identifier containing letters, numbers, dot, underscore or hyphen.',
-          );
-        planning.connectionPath = join(
-          homeBbDir(deps.home),
-          'connections',
-          `${options.connection}.js`,
-        );
-      }
-      let selectedConnection: BbConnectionSelection | undefined;
-      const initializesNamedConnection =
-        operation === 'init' &&
-        options.connection !== undefined &&
-        ['connection', 'all'].includes(options.scope ?? '');
-      if (!initializesNamedConnection && options.scope !== 'machine') {
-        selectedConnection = await resolveBbConnectionSelection({
-          cwd,
-          // Only forward an explicitly injected home; absent, core resolves
-          // the `.bakers` root itself and honours BAKERS_HOME (same rule as the
-          // `planning` object above — a stray `?? homedir()` here would
-          // resolve this command's connection selection under `~/.bakers` while
-          // the rest of it honours the override).
-          ...(deps.home !== undefined ? { home: deps.home } : {}),
-          env,
-          ...(options.config ? { explicit: options.config } : {}),
-          ...(options.connection ? { connection: options.connection } : {}),
-        });
-        planning.connectionPath = selectedConnection.path;
-      }
-      planning.slots = {};
-      for (const slot of ['server', 'executor', 'worktree'] as const)
-        if (options[slot] !== undefined) planning.slots[slot] = options[slot];
-      // Static inventory supplies package names; only preset modules are imported.
-      const sources = inventoryConfig(planning).sources;
-      const projectBases = [
-        pathToFileURL(`${resolve(cwd, options.path ?? '.')}/`).href,
-        import.meta.url,
-      ];
-      planning.capabilities = {};
-      const runtimeKinds = {};
-      for (const [path, source] of sources) {
-        const specs = [...source.properties]
-          .filter(
-            ([key, property]) =>
-              /^addons\[\d+\](?:\.use)?$/.test(key) &&
-              typeof property.value === 'string',
-          )
-          .map(([, property]) => property.value as string);
-        const bases = [
-          pathToFileURL(`${dirname(path)}/`).href,
-          ...projectBases,
-        ];
-        Object.assign(
-          planning.capabilities,
-          await readAddonCapabilities(specs, bases),
-        );
-        // The protected-path check needs to know where each runtime runs commands.
-        const runtimeSpecs = [...source.properties]
-          .filter(
-            ([key, property]) =>
-              /^runtime\.catalog\[\d+\]\.use$/.test(key) &&
-              typeof property.value === 'string',
-          )
-          .map(([, property]) => property.value as string);
-        Object.assign(
-          runtimeKinds,
-          await readRuntimeKinds(
-            [
-              ...specs.filter((spec) => spec.includes('addon-runtime-')),
-              ...runtimeSpecs,
-            ],
-            bases,
-          ),
-        );
-      }
-      planning.runtimeKinds = runtimeKinds;
-      Object.assign(
-        planning.capabilities,
-        await readAddonCapabilities(
-          [...Object.values(planning.slots), DEFAULT_SLOT_ADDON],
-          projectBases,
-        ),
-      );
-      let plan = planConfig(planning);
-      if (
-        operation === 'init' &&
-        options.project &&
-        !options.path &&
-        ['project', 'all'].includes(options.scope ?? '') &&
-        !plan.report.roots.project
-      ) {
-        planning.path = cwd;
-        plan = planConfig(planning);
-      }
-      const freshConnection =
-        operation === 'init' &&
-        plan.report.resolved_scopes.includes('connection') &&
-        plan.report.files.some(
-          (file) =>
-            file.kind === 'connection' &&
-            file.selected &&
-            file.state === 'absent',
-        );
-      // No sign-in question: device code is the only way `bakers config init`
-      // offers (BB-496). `--auth-type client_credentials` remains for the
-      // internal/CI path but is never interviewed for or invented outside
-      // it — this default applies whether or not a terminal is attached, so
-      // a non-interactive `bakers init --yes` gets the same secret-free
-      // connection an interactive run does. A caller who already supplied a
-      // secret (`--secret-env`) evidently wants client_credentials and is
-      // left alone rather than silently switched to device code.
-      if (
-        freshConnection &&
-        inputs.authType === undefined &&
-        inputs.secret === undefined
-      ) {
-        inputs.authType = 'oauth2_device_code';
-        plan = planConfig(planning);
-      }
-      if (
-        interactive &&
-        operation !== 'check' &&
-        !cancelled &&
-        !plan.report.findings.some((f) => f.stage === 'scope')
-      ) {
-        const deviceCode = inputs.authType === 'oauth2_device_code';
-        const fields = (
-          [
-            ['label', 'label', 'Machine label'],
-            ['baseUrl', 'site.base_url', 'Server base URL'],
-            ['clientId', 'client_id', 'OAuth client identifier'],
-            ['secret', 'client_secret', 'OAuth client secret'],
-            ['workspaceId', 'workspace_id', 'Workspace UUID'],
-            ['workspace', 'project.workspace', 'Workspace name'],
-          ] as const
-        ).filter(([input]) => !(deviceCode && input === 'secret'));
-        for (const [input, key, label] of fields) {
-          const requiredForFreshConnection =
-            freshConnection &&
-            (deviceCode
-              ? ['baseUrl', 'clientId']
-              : ['baseUrl', 'clientId', 'secret']
-            ).includes(input);
-          if (
-            inputs[input] !== undefined ||
-            (!requiredForFreshConnection &&
-              !plan.report.findings.some(
-                (f) =>
-                  plan.report.resolved_scopes.includes(f.owner) &&
-                  f.code === 'missing_required_key' &&
-                  (f.key === key || f.key?.endsWith(`.${key}`)),
-              ))
-          )
-            continue;
-          try {
-            const suggested =
-              input === 'label'
-                ? defaultLabel
-                : input === 'baseUrl'
-                  ? // Suggests keytec's own fleet instance so pressing Enter
-                    // reaches a working setup with no site to look up first;
-                    // it is a default, not a requirement — any base URL
-                    // typed over it is used verbatim (BB-496).
-                    'https://app.bakers.build'
-                  : deviceCode && input === 'clientId'
-                    ? 'bakers-cli'
-                    : undefined;
-            const answer =
-              (await prompt(
-                `${label}${suggested ? ` [${suggested}]` : ''}`,
-                input === 'secret',
-              )) || suggested;
-            if (answer !== undefined) inputs[input] = answer;
-          } catch {
-            cancelled = true;
-            break;
-          }
-          plan = planConfig(planning);
-        }
-      }
-      let report = plan.report;
-      if (cancelled) {
-        report.findings.push({
-          code: 'cancelled_selection',
-          severity: 'error',
-          stage: 'scope',
-          path: cwd,
-          key: null,
-          expected: 'Explicit setup input is required.',
-          observed: null,
-          owner: 'project',
-          related: [],
-          statically_determined: false,
-          remediation:
-            'Rerun bakers config init with an explicit --scope and required input flags.',
-          recheck: 'bakers config check --scope all',
-        });
-        report.result = 'blocked';
-      }
-      if (!cancelled && !options.dryRun && operation !== 'check') {
-        report = applyConfigPlan(plan);
-        if (!report.findings.some((f) => f.severity === 'error')) {
-          const current = planConfig({
-            ...planning,
-            operation: 'check',
-            slots: {},
-          }).report;
-          report.files = current.files;
-          report.findings = current.findings;
-          report.result = current.result;
-          report.verification = current.verification;
-          if (current.slot_sources) report.slot_sources = current.slot_sources;
-        }
-      }
-      if (!cancelled && operation === 'check')
-        checkAddonScopes(report, planning);
-      // A device-code connection authenticates from a session that sign-in
-      // creates, and nothing has signed in yet when `init` has only just
-      // written the file. Verifying here therefore reports
-      // `authentication_failure` on a perfectly correct machine — a symptom
-      // named in place of its cause, and the reason `bakers init` used to end
-      // `failed` on every fresh setup. Writing the connection and signing in
-      // are two steps, so `init` reports the second as outstanding instead.
-      // An explicit `--online` still verifies, so the deferral is gated on
-      // the whole predicate rather than on the file read alone — otherwise
-      // `--auth-type device` defers the very check the operator asked for.
-      // Read the grant off the connection that is about to be verified, not
-      // off `--auth-type`: a repeat `bakers init` supplies no flag and writes
-      // nothing, and keying on the input would leave exactly that run — the
-      // one an operator uses as a diagnostic — reporting a failure again. A
-      // read that fails falls through to the check, so a broken file is
-      // reported rather than quietly skipped.
-      let connectionGrant: unknown;
-      if (operation === 'init' && planning.connectionPath)
-        try {
-          const fields = await reportLoadedBbConfigFields(
-            planning.connectionPath,
-          );
-          // Locate the OAuth plugin by identity. Its grant is the only one
-          // that says anything about signing in, and any plugin may carry a
-          // `with.type` of its own, so matching on field shape alone reads
-          // whichever happens to come first.
-          const prefix = fields
-            .find(
-              (field) =>
-                /^plugins\[\d+\]\.plugin$/.test(field.key) &&
-                field.value === '@dropsh/plugin-oauth2',
-            )
-            ?.key.replace(/\.plugin$/, '');
-          if (prefix !== undefined)
-            connectionGrant = fields.find(
-              (field) => field.key === `${prefix}.with.type`,
-            )?.value;
-        } catch {
-          // Inventory findings already describe an unreadable or malformed file.
-        }
-      const awaitsSignIn =
-        !options.online &&
-        (inputs.authType === 'oauth2_device_code' ||
-          connectionGrant === 'oauth2_device_code');
-      if (
-        !cancelled &&
-        !options.dryRun &&
-        !awaitsSignIn &&
-        (operation === 'init' || options.online) &&
-        !report.findings.some((f) => f.severity === 'error')
-      ) {
-        const { verifyConfigConnections } = await import('@bakers-build/core');
-        report = await verifyConfigConnections(report, {
-          cwd,
-          host: deps.host ?? {
-            resolveBases: [import.meta.url, pathToFileURL(`${cwd}/`).href],
-          },
-          ...(deps.stateDir ? { stateDir: deps.stateDir } : {}),
-          // A fresh device-code connection cannot be verified without a
-          // human confirming the code, so it is left to the ordinary
-          // session-based check (which fails fast rather than polling
-          // forever for a confirmation that never arrives).
-          ...(freshConnection && inputs.authType !== 'oauth2_device_code'
-            ? { ephemeralClientCredentials: true }
-            : {}),
-        });
-      } else if (
-        !options.dryRun &&
-        (operation === 'init' || options.online) &&
-        report.verification.online.status !== 'not_applicable'
-      ) {
-        // `bakers init` is also the diagnostic an operator re-runs on a finished
-        // setup. Naming sign-in as the next step there is the one instruction
-        // that is certainly wrong, so say which of the two situations this is.
-        const { hasStoredBbSession } = await import('@bakers-build/core');
-        const reason = awaitsSignIn
-          ? (await hasStoredBbSession(
-              deps.host ?? {
-                resolveBases: [import.meta.url, pathToFileURL(`${cwd}/`).href],
-              },
-              {
-                cwd,
-                ...(planning.connectionPath
-                  ? { explicit: planning.connectionPath }
-                  : {}),
-                ...(deps.stateDir ? { stateDir: deps.stateDir } : {}),
-              },
-            ))
-            ? 'A session for this connection already exists; verify it with bakers config check --scope connection --online.'
-            : 'Sign-in is the next step: run bakers auth login, then bakers config check --scope connection --online.'
-          : 'Online validation skipped because offline errors require repair or input was cancelled.';
-        report.verification.online.reason = reason;
-        report.verification.skipped.push({
-          path: report.roots.connection,
-          stage: 'online',
-          reason,
-        });
-      }
-      const resolution =
-        selectedConnection ??
-        (planning.connectionPath
-          ? {
-              path: planning.connectionPath,
-              connectionId: options.connection ?? 'default',
-              selectionSource: options.connection
-                ? 'flag-connection'
-                : 'flag-config',
-            }
-          : undefined);
-      if (resolution) {
-        let fields: NonNullable<
-          ConfigReport['connection_resolution']
-        >['fields'] = [];
-        try {
-          fields = await reportLoadedBbConfigFields(resolution.path);
-        } catch {
-          // Inventory findings already describe an unreadable or malformed file.
-        }
-        report.connection_resolution = {
-          id: resolution.connectionId ?? 'default',
-          selected_by: resolution.selectionSource,
-          path: resolution.path,
-          fields,
-        };
-      }
-      (deps.stdout ?? ((text) => process.stdout.write(text)))(
-        options.format === 'json'
-          ? `${JSON.stringify(report)}\n`
-          : renderConfigReport(report, options.dryRun),
-      );
-      if (report.result !== 'ok') process.exitCode = 1;
-    });
-  }
+  const command = parent
+    .command(operation)
+    .description(
+      description ??
+        (operation === 'init'
+          ? 'initialize or repair selected configuration and verify readiness'
+          : operation === 'upgrade'
+            ? 'migrate selected configuration without changing existing values'
+            : 'validate configuration offline; optionally verify online access'),
+    );
+  addConfigOptions(command, operation);
+  command.action((options: ConfigOptions) =>
+    runConfigCommand(operation, options, deps, hiddenScope),
+  );
 }
 
 export function registerConfig(

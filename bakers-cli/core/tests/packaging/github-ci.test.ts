@@ -887,6 +887,8 @@ jq -r "$4" <<<"$body"
       'pnpm run build:all',
       'pnpm run typecheck',
       'pnpm run lint',
+      'pnpm run unused',
+      'pnpm run duplication',
       'pnpm run test:vitest',
     ],
     tui: ['pnpm run build:all', 'pnpm run test:tui'],

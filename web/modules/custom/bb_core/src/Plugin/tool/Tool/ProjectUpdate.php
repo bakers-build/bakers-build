@@ -14,10 +14,7 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
-use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
-use Drupal\tool\TypedData\MapOutputDefinition;
-use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * Changes a project's repository or identifier prefix; group and teams stay.
@@ -69,73 +66,6 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('The new identifier prefix, e.g. NEW: 2–10 uppercase letters or digits, starting with a letter. Only tickets created afterwards use it.'),
       required: FALSE,
       constraints: ['NotBlank' => []],
-    ),
-  ],
-  output_definitions: [
-    'uuid' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('UUID'),
-      description: new TranslatableMarkup('The project UUID.'),
-    ),
-    'key' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Identifier prefix'),
-      description: new TranslatableMarkup('The ticket identifier prefix, e.g. BAKERS.'),
-    ),
-    'name' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Name'),
-      description: new TranslatableMarkup('The project name.'),
-    ),
-    'description' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Description'),
-      description: new TranslatableMarkup('The description as Markdown source.'),
-      nullable: TRUE,
-    ),
-    'group' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Group'),
-      description: new TranslatableMarkup('The group UUID.'),
-      nullable: TRUE,
-    ),
-    'teams' => new ListOutputDefinition(
-      label: new TranslatableMarkup('Teams'),
-      description: new TranslatableMarkup('The UUIDs of the project’s teams.'),
-      item_definition: new OutputDefinition(
-        data_type: 'string',
-        label: new TranslatableMarkup('Team'),
-        description: new TranslatableMarkup('One team UUID.'),
-      ),
-    ),
-    'repository' => new MapOutputDefinition(
-      label: new TranslatableMarkup('Repository'),
-      description: new TranslatableMarkup('The repository; null when unset or not viewable.'),
-      nullable: TRUE,
-      property_definitions: [
-        'url' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('URL'),
-          description: new TranslatableMarkup('The clone URL.'),
-        ),
-        'default_branch' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Default branch'),
-          description: new TranslatableMarkup('The branch work bases on.'),
-        ),
-        'branch_convention' => new OutputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Branch convention'),
-          description: new TranslatableMarkup('The branch naming convention.'),
-          nullable: TRUE,
-        ),
-      ],
-    ),
-    'coder_config' => new OutputDefinition(
-      data_type: 'map',
-      label: new TranslatableMarkup('Coder config'),
-      description: new TranslatableMarkup('The coder configuration map; null when unset or not viewable.'),
-      nullable: TRUE,
     ),
   ],
 )]

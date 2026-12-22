@@ -81,7 +81,7 @@ export const TICKET_LIST_COLUMNS = [
 ] as const;
 
 /** Per web list display: its exposed filter identifier → the TUI key. */
-export const TICKET_LIST_FILTERS = {
+const TICKET_LIST_FILTERS = {
   my_work: { title: '/', state: 's', parent: 'p', project: 'r', closed: 'x' },
   project_tickets: {
     title: '/',

@@ -5,7 +5,8 @@ import type { RouteMetadata } from '../../../Routing/route.js';
 import type { FullScreenChrome } from '../../../Screen/full-screen.js';
 import { ListScreen } from '../../../Screen/list-screen.js';
 import type { ScreenContext } from '../../../Screen/screen.js';
-import type { Page } from '../../collection.js';
+import type { RendererServices } from '../../../types.js';
+import type { ListTable, Page } from '../../collection.js';
 import { resolveWhoCandidate } from '../../user/Data/users.js';
 import {
   CONDUCTOR_TABLE,
@@ -43,8 +44,9 @@ export class ConductorsScreen extends ListScreen<
     parent: 'machines',
   } satisfies RouteMetadata;
   readonly id: string = ConductorsScreen.route.id;
-  readonly frameId = 'conductors';
-  protected readonly table = CONDUCTOR_TABLE;
+  readonly frameId: string = 'conductors';
+  protected readonly table: ListTable<ConductorRow, ConductorListContext> =
+    CONDUCTOR_TABLE;
   /** BB-460 review — how `mine` failed to resolve. */
   private identityReason = '';
   private mine = DEFAULT_CONDUCTOR_MINE;
@@ -61,6 +63,24 @@ export class ConductorsScreen extends ListScreen<
     };
   }
 
+  /** The rows this list is about, before the `mine` filter. */
+  protected scope(context: ScreenContext): ConductorQuery {
+    if (!context.services) throw new Error('Runners requires services');
+    const machineId = context.params?.machineId;
+    return machineId ? { machineId } : {};
+  }
+
+  /** The names for the table's project column. */
+  protected loadProjectNames(
+    client: RendererServices['client'],
+  ): Promise<ReadonlyMap<string, string>> {
+    return listProjectNames(client);
+  }
+
+  protected title(_context: ScreenContext): string {
+    return 'bakers.build runners';
+  }
+
   /**
    * BB-460 D5 — the identity is resolved BEFORE the first read, because the
    * filter is on by default. Every way of failing to establish it loads the
@@ -71,32 +91,28 @@ export class ConductorsScreen extends ListScreen<
     context: ScreenContext,
     page: number,
   ): Promise<Page<ConductorRow>> {
-    if (!context.services) throw new Error('Runners requires services');
-    const client = context.services.client;
-    const host =
-      context.services.conductorProcess ?? createConductorProcessHost();
+    const scope = this.scope(context);
+    const services = context.services as RendererServices;
+    const client = services.client;
+    const host = services.conductorProcess ?? createConductorProcessHost();
     const [projectNames, thisHostKey] = await Promise.all([
-      listProjectNames(client),
+      this.loadProjectNames(client),
       host.thisHostKey(),
     ]);
     this.projectNames = projectNames;
     this.ownerId = undefined;
     this.identityReason = '';
     if (this.mine) {
-      const outcome = await this.identity.resolve(
-        client,
-        context.services.currentUser,
-      );
+      const outcome = await this.identity.resolve(client, services.currentUser);
       if (outcome.kind === 'resolved') {
         this.ownerId = outcome.id;
       } else {
         this.identityReason = outcome.reason;
       }
     }
-    const machineId = context.params?.machineId;
     const query: ConductorQuery = {
+      ...scope,
       ...(this.ownerId ? { ownerUserId: this.ownerId } : {}),
-      ...(machineId ? { machineId } : {}),
     };
     const rowCtx = {
       now: context.nowSeconds?.() ?? Math.floor(Date.now() / 1000),
@@ -111,7 +127,7 @@ export class ConductorsScreen extends ListScreen<
       !query.ownerUserId || rows.total === null
         ? null
         : ((total) => (total === null ? null : total - (rows.total ?? 0)))(
-            await countConductors(client, machineId ? { machineId } : {}),
+            await countConductors(client, scope),
           );
     return rows;
   }
@@ -124,12 +140,12 @@ export class ConductorsScreen extends ListScreen<
     return ['Loading runners…'];
   }
 
-  protected chrome(_context: ScreenContext): FullScreenChrome {
+  protected chrome(context: ScreenContext): FullScreenChrome {
     return {
       selectable: this.rows.length,
       selectedIndex: this.selectedIndex,
       rowIds: this.rowNodeIds,
-      title: 'bakers.build runners',
+      title: this.title(context),
       meta: [
         this.countLabel(),
         ...this.pagingSegments(),
@@ -142,8 +158,8 @@ export class ConductorsScreen extends ListScreen<
 
   protected actions() {
     return [
-      actionItem('conductors-enter', 'Enter', 'open'),
-      actionItem('conductors-tab', 'Tab', 'tabs'),
+      actionItem(`${this.frameId}-enter`, 'Enter', 'open'),
+      actionItem(`${this.frameId}-tab`, 'Tab', 'tabs'),
       ...this.pagingActionItems(),
     ];
   }

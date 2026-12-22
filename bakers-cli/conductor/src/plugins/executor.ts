@@ -95,15 +95,40 @@ export interface PreviewAccess {
   host(ticket: string, key: string): Promise<string>;
 }
 
+export interface VpnSession {
+  /** The workspace's VPN login server; null: the workspace names none. */
+  login_server: string | null;
+  /** This machine's UUID, which its own network tag carries; an older server sends none. */
+  machine_uuid?: string | null;
+}
+
+/** The runner's VPN calls on its bakers server, as this conductor. */
+export interface VpnAccess {
+  session(): Promise<VpnSession>;
+  /** Asks the workspace's VPN sync to admit this machine's waiting login; absent: not offered. */
+  join?(loginId: string): Promise<void>;
+}
+
 /** What `runner_started` and `runner_check` listeners get. */
 export interface RunnerContext {
   /** The conductor's registration id. */
   conductorId: string;
+  /** This machine's `machine_id`; absent when `machine.config.js` has none. */
+  machineId?: string;
+  /** Absent when the server slot offers no VPN call. */
+  vpn?: VpnAccess;
   /** `~/.bakers`. */
   home: string;
   /** Absent when the server slot offers no previews. */
   preview?: PreviewAccess;
   logger: Pick<ConductorLogger, 'info' | 'warn' | 'error'>;
+}
+
+/** What `daemon_started` listeners get. */
+export interface DaemonContext {
+  /** Where the running CLI resolves packages, for `loadBbConfig`. */
+  resolveBases: string[];
+  log: (line: string) => void;
 }
 
 /** One `runner check` row; `ok: false` fails the check. */
@@ -128,6 +153,12 @@ export type HookListener = { [K in HookName]?: HookListenerFn } & {
   expose_port?: ExposePort;
   /** Ends what `expose_port` started, once the service's tunnel is down. */
   unexpose_port?: UnexposePort;
+  /**
+   * Background work of `bakers daemon`, once per machine and only for addons in
+   * the machine config. It may run until the daemon's process ends; a rejection
+   * is logged and not retried.
+   */
+  daemon_started?: (ctx: DaemonContext) => void | Promise<void>;
   /** Starts what lives as long as the serving runner; `stop` runs on its way out. A failure is logged, never fatal. */
   runner_started?: (
     ctx: RunnerContext,

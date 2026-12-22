@@ -1,0 +1,20 @@
+engine biome(1.0)
+language js(typescript)
+
+// Kernel code (core/src, conductor/src) loads addons from config and never names one.
+or {
+  JsStringLiteralExpression(),
+  JsTemplateChunkElement(),
+  JsLiteralMemberName(),
+  TsImportType(),
+  TsStringLiteralType(),
+  TsTemplateChunkElement(),
+  JsModuleSource()
+} as $name where {
+  $name <: r"(?s).*addon-[a-z].*",
+  register_diagnostic(
+    span = $name,
+    message = "Kernel code names no addon: take it from the config or let the addon declare it. An intended default needs `biome-ignore lint/plugin: <reason>`.",
+    severity = "error"
+  )
+}

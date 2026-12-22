@@ -10,9 +10,45 @@
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2 },
-  "linter": { "enabled": true, "rules": { "recommended": true } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": true,
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": { "maxAllowedComplexity": 90 }
+        },
+        "noExcessiveLinesPerFunction": {
+          "level": "error",
+          "options": { "maxLines": 550 }
+        }
+      }
+    }
+  },
   "javascript": { "formatter": { "quoteStyle": "single" } },
   "overrides": [
+    {
+      "includes": ["core/src/**", "conductor/src/**"],
+      "plugins": ["./kernel.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@bakers-build/addon-*", "@bakers-build/addon-*/**"],
+                    "message": "The kernel imports no addon: addons depend on core and conductor, never the reverse."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     {
       "includes": ["**/tests/**", "**/tests-bun/**"],
       "linter": {
@@ -22,7 +58,11 @@
             "noTemplateCurlyInString": "off"
           },
           "style": { "noNonNullAssertion": "off" },
-          "complexity": { "noStaticOnlyClass": "off" }
+          "complexity": {
+            "noStaticOnlyClass": "off",
+            "noExcessiveCognitiveComplexity": "off",
+            "noExcessiveLinesPerFunction": "off"
+          }
         }
       }
     }

@@ -170,6 +170,11 @@ services:
     arguments: ['@entity_type.manager', '@bb_core.active_runs', '@bb_core.failed_run_circuit_breaker', '@bb_core.ticket_retry', '@plugin.manager.entity_reference_selection', '@current_user']
   Drupal\bb_core\Run\RunInterventions:
     alias: bb_core.run_interventions
+  bb_core.ticket_interventions:
+    class: Drupal\bb_core\Ticket\TicketInterventions
+    arguments: ['@entity_type.manager', '@account_switcher', '@current_user']
+  Drupal\bb_core\Ticket\TicketInterventions:
+    alias: bb_core.ticket_interventions
   bb_core.ticket_stall_reason:
     class: Drupal\bb_core\Claim\TicketStallReason
     arguments: ['@bb_core.ticket_run_deriver', '@bb_core.failed_run_circuit_breaker', '@bb_core.conductor_owner_access']
@@ -220,7 +225,7 @@ services:
     alias: bb_core.ticket_claim
   bb_core.write_scope:
     class: Drupal\bb_core\Access\BbWriteScope
-    arguments: ['@entity_type.manager']
+    arguments: ['@entity_type.manager', '@bb_core.active_runs']
   Drupal\bb_core\Access\BbWriteScope:
     alias: bb_core.write_scope
   # og_membership is itself scope-narrowed and the scope is resolved from it;
@@ -315,6 +320,25 @@ services:
     arguments: ['@?og.membership_manager', '@?og.access', '@entity_type.manager', '@logger.channel.bb_core', '@bb_core.membership_resolution_guard', '@?simple_oauth.oauth2_scope.provider', '%security.enable_super_user%']
   Drupal\bb_core\Access\BbRankCapabilityInterface:
     alias: bb_core.rank_capability
+  bb_core.machine_visibility:
+    class: Drupal\bb_core\Access\MachineVisibility
+    arguments: ['@entity_type.manager']
+  Drupal\bb_core\Access\MachineVisibilityInterface:
+    alias: bb_core.machine_visibility
+  # Rewrites the private-network visibility file once at the end of a request
+  # that changed it.
+  bb_core.machine_visibility_export:
+    class: Drupal\bb_core\Access\MachineVisibilityExport
+    arguments:
+      - '@entity_type.manager'
+      - '@bb_core.machine_visibility'
+      - '@bb_core.workspace_resolver'
+      - '@entity.memory_cache'
+      - '@logger.channel.bb_core'
+    tags:
+      - { name: needs_destruction }
+  Drupal\bb_core\Access\MachineVisibilityExport:
+    alias: bb_core.machine_visibility_export
   # Rank permissions join the account's effective permission set through
   # core's Access Policy API.
   bb_core.rank_access_policy:
@@ -605,6 +629,7 @@ services:
       - '@bb_core.rank_entity_fence'
       - '@entity.memory_cache'
       - '@bb_core.active_runs'
+      - '@datetime.time'
 
   # Per-type block, cascade and detach rules of an entity delete.
   bb_core.entity_delete_rules:
@@ -614,7 +639,7 @@ services:
 
   bb_core.ticket_health:
     class: Drupal\bb_core\Ticket\TicketHealth
-    arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_run_deriver', '@bb_core.conductor_owner_access']
+    arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_run_deriver', '@bb_core.conductor_owner_access', '@bb_core.active_runs']
   Drupal\bb_core\Ticket\TicketHealth:
     alias: bb_core.ticket_health
   Drupal\bb_core\Profile\Profiles:
@@ -688,3 +713,15 @@ services:
     tags:
       # Above serializer.normalizer.timestamp, which handles the parent class.
       - { name: normalizer, priority: 21 }
+  Drupal\bb_core\Access\VpnMembers:
+    arguments: ['@entity_type.manager']
+  Drupal\bb_core\Access\VpnNetwork:
+    arguments: ['@entity_type.manager', '@bb_core.machine_visibility', '@Drupal\bb_core\Access\VpnMembers', '@keyvalue.expirable']
+  Drupal\bb_core\OpenIdConnect\VpnMembersOnly:
+    arguments: ['@current_user', '@entity.repository', '@Drupal\bb_core\Access\VpnMembers']
+    tags:
+      - { name: event_subscriber }
+  Drupal\bb_core\OpenIdConnect\OidcNonce:
+    arguments: ['@keyvalue.expirable', '@current_user']
+    tags:
+      - { name: event_subscriber }

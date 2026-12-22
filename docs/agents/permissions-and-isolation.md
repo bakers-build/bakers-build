@@ -31,7 +31,7 @@ flowchart LR
 - **A shared or remote worker:** `sandbox`, after its [prerequisites](/provision/security/execution#sandbox-prerequisites).
 - **Stronger isolation:** a sandbox around the whole agent. [Three ways to run a ticket](#three-ways-to-run-a-ticket) compares host, Docker and VM. [Choose a sandbox](/provision/security/execution#choose-a-sandbox) ranks them, with the checks for each.
 
-The run prompt follows the runtime: on the host it tells the agent to install nothing and touch no file outside the worktree; an isolating runtime adds no such rule. Change it with the [runtime prompt](/configuration/slot-catalogs#runtime-prompt).
+The run prompt follows the runtime: on the host it tells the agent to touch no file outside the worktree and to install only the project's own dependencies, inside the worktree or its containers; an isolating runtime adds no such rule. Change it with the [runtime prompt](/configuration/slot-catalogs#runtime-prompt).
 
 ## Three ways to run a ticket
 

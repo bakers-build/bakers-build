@@ -60,7 +60,7 @@ export function eawRanges(): EawRange[] {
 
 /** The East_Asian_Width class of a code point. Unlisted code points default to
  *  `N` per the file's own `@missing: 0000..10FFFF; N` line. */
-export function eawClass(codePoint: number): string {
+function eawClass(codePoint: number): string {
   for (const r of eawRanges()) {
     if (codePoint >= r.lo && codePoint <= r.hi) return r.cls;
   }

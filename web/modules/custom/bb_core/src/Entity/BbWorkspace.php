@@ -147,6 +147,20 @@ final class BbWorkspace extends BbContentEntityBase implements BbWorkspaceInterf
         'weight' => 4,
         'settings' => ['display_label' => TRUE],
       ]);
+    // The workspace's own Headscale or Tailscale; runners join it. bakers
+    // stores no VPN key, only this address.
+    $fields['vpn_login_server'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('VPN login server'))
+      ->setDescription(new TranslatableMarkup('The Headscale or Tailscale login server every runner of this workspace joins, for example https://vpn.example.org. Leave empty for no private network.'))
+      ->setSetting('max_length', 255)
+      ->addPropertyConstraints('value', [
+        'Regex' => [
+          'pattern' => '/^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]{1,5})?$/iD',
+          'message' => 'The VPN login server is an https address with a host and an optional port only, for example https://vpn.example.org.',
+        ],
+      ])
+      ->setDisplayConfigurable('form', TRUE)
+      ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 5]);
 
     return $fields;
   }

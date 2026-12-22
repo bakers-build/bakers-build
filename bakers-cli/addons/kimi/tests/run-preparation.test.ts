@@ -1,4 +1,5 @@
 import {
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -85,6 +86,7 @@ it('lets a run or host API key win over the stored login', () => {
     { KIMI_MODEL_API_KEY: 'host', KIMI_MODEL_NAME: 'kimi-k2' },
   );
   expect(host.bindPaths).toBeUndefined();
+  expect(existsSync(join(homePath, '.kimi-code', 'credentials'))).toBe(false);
   expect(host.env).toMatchObject({
     KIMI_MODEL_API_KEY: 'host',
     KIMI_MODEL_NAME: 'kimi-k2',

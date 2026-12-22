@@ -157,7 +157,7 @@ const caretBlock = (field: FieldDecl, caret: FieldCaret): VNode =>
  * reordering a declaration must not patch one field's content onto another's
  * node (D4/R4).
  */
-export function renderWidget(ctx: WidgetContext): VNode {
+function renderWidget(ctx: WidgetContext): VNode {
   const widget = widgetFor(ctx.field);
   const rows = widget.render(ctx);
   const caret = ctx.active ? widget.caret?.(ctx) : undefined;

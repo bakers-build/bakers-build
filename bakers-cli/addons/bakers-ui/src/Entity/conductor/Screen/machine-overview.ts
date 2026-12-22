@@ -12,7 +12,7 @@ import { OwnerIdentity } from '../Data/own-rows.js';
 import { restartRunsRequest } from './restart-runs.js';
 
 /** `bakers.build machine — <name>` — the title every tab of the scope shares. */
-export const machineTitle = (machine: Pick<MachineRow, 'name'> | undefined) =>
+const machineTitle = (machine: Pick<MachineRow, 'name'> | undefined) =>
   `bakers.build machine — ${machine?.name ?? ''}`;
 
 const machineOverviewRows = (machine: MachineRow): string[] => [

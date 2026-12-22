@@ -15,8 +15,13 @@ import {
 } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import type { PortsTransport } from '@bakers-build/addon-ports/transport';
-import { processIdentity } from '@bakers-build/core';
 import {
+  type ProcessIdentity,
+  processIdentity,
+  stopOwned,
+} from '@bakers-build/core';
+import {
+  identityEquals,
   isOwnedArgv,
   type ManagedProcessIdentity,
   type QuickDeps,
@@ -44,6 +49,8 @@ export {
 
 const execFile = promisify(execFileCallback);
 const EXEC_TIMEOUT_MS = 5_000;
+/** A stopped cloudflared gets this long to end; it is never killed. */
+const STOP_WAIT_MS = 5_000;
 
 /** The `@bakers-build/addon-ports` entry's `with.transport.with` for this transport — empty:
  *  `cloudflared` is always resolved from `PATH` (BB-681 review I6/over-
@@ -86,15 +93,22 @@ function validateData(data: unknown): void {
   }
 }
 
+const managed = (
+  pid: number,
+  identity: ProcessIdentity,
+): ManagedProcessIdentity => ({
+  ...identity,
+  pid,
+  startTime: identity.startTime ?? -1,
+});
+
 /** An unreadable process is `null` like a gone one: never proven to be ours. */
 async function readProcIdentity(
   pid: number,
 ): Promise<ManagedProcessIdentity | null> {
   try {
     const identity = processIdentity(pid);
-    return identity
-      ? { ...identity, pid, startTime: identity.startTime ?? -1 }
-      : null;
+    return identity ? managed(pid, identity) : null;
   } catch {
     return null;
   }
@@ -215,30 +229,18 @@ export function createNodeDeps(): QuickDeps {
       }
     },
     getProcessIdentity: (pid) => readProcIdentity(pid),
-    kill: (pid) => {
-      try {
-        process.kill(pid, 'SIGTERM');
-      } catch {
-        // already gone
-      }
-    },
-    waitExit: async (pid, timeoutMs, signal) => {
-      const deadline = Date.now() + timeoutMs;
-      for (;;) {
-        if (signal?.aborted) return false;
-        const identity = await readProcIdentity(pid);
-        if (!identity) return true;
-        if (Date.now() >= deadline) return false;
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-    },
+    stop: (identity, signal) =>
+      stopOwned(
+        identity.pid,
+        (now) => identityEquals(managed(identity.pid, now), identity),
+        { graceMs: STOP_WAIT_MS, signal },
+      ),
     // The boot is the host's, so this process names it for every other.
     bootId: async () =>
       (await readProcIdentity(process.pid))?.bootId ?? 'unknown',
     env: process.env,
     urlWaitMs: 15_000,
     pollMs: 250,
-    killWaitMs: 5_000,
   };
 }
 

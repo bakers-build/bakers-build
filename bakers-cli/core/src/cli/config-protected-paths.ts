@@ -86,6 +86,7 @@ function enabledRuntimes(
   const kind = (use: unknown) => kinds[String(use)];
   const declared = [project, machine].flatMap((source) => [
     ...staticStrings(source, /^addons\[\d+\](\.use)?$/)
+      // biome-ignore lint/plugin: finds runtime entries in a config it only reads as text
       .filter((p) => String(p.value).includes('addon-runtime-'))
       .map((p) => ({ alias: kind(p.value)?.id, use: p.value })),
     ...staticStrings(source, /^runtime\.catalog\[\d+\]\.use$/).map((p) => {

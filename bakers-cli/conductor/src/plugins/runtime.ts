@@ -135,6 +135,8 @@ export interface RuntimePlugin {
   }): string | undefined;
   /** Whether runs can start on this machine; `bakers runner check` reports it. */
   preflight?(): Promise<SandboxPreflight>;
+  /** True when the runtime itself checks, before the first launch, that the agent can start inside it. */
+  readonly probesAgent?: boolean;
   createRuntime(
     config: ConductorFileConfig,
     deps: {
@@ -191,7 +193,7 @@ export const hostRuntime: RuntimePlugin = {
   boundary: 'none',
   environment: 'host',
   prompt:
-    'Not isolated: install nothing and touch no file outside the worktree.',
+    "Not isolated: touch no file outside the worktree. Install only the project's own dependencies, inside the worktree or its containers.",
   requiredModules: [],
   createRuntime: async () => ({
     id: 'host',

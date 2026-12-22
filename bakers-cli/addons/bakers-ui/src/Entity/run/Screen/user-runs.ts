@@ -17,7 +17,7 @@ import {
 } from '../Data/runs.js';
 
 /** Shared member run list behavior; subclasses own scope and loading. */
-export abstract class MemberRunsScreen extends ListScreen<RunRow, number> {
+abstract class MemberRunsScreen extends ListScreen<RunRow, number> {
   readonly frameId = 'user-runs';
   protected readonly table = RUN_TABLE;
   private criteria: RunCriteria = { ...DEFAULT_RUN_CRITERIA };

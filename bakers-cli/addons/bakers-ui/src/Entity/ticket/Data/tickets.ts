@@ -65,9 +65,7 @@ function indexIncluded(included: JsonApiResource[] | undefined): IncludedIndex {
 
 /** Read the id of a single-valued relationship linkage (`data` object), or
  *  null when the linkage is absent, null, or an (unexpected) array. */
-export function singleRelId(
-  rel: JsonApiRelationship | undefined,
-): string | null {
+function singleRelId(rel: JsonApiRelationship | undefined): string | null {
   const data = rel?.data;
   if (!data || Array.isArray(data)) return null;
   return data.id ?? null;
@@ -469,33 +467,6 @@ export async function loadUserTickets(
     page,
     window,
   );
-}
-
-/** Every open ticket assigned to one user, or an error instead of a prefix. */
-export async function loadAllUserTickets(
-  client: DropshClient,
-  userId: string,
-  criteria: TicketCriteria,
-): Promise<TicketPage> {
-  const rows: TicketRow[] = [];
-  let pageIndex = 0;
-  while (true) {
-    const page = await loadUserTickets(client, userId, criteria, pageIndex);
-    if (page.withheld) {
-      throw new Error('the control plane withheld assigned ticket rows');
-    }
-    rows.push(...page.rows);
-    if (!page.hasNext) {
-      return {
-        rows,
-        hasNext: false,
-        page: 0,
-        total: rows.length,
-        window: null,
-      };
-    }
-    pageIndex += 1;
-  }
 }
 
 /** The stall reason as people read it: the API keeps its conductor values. */

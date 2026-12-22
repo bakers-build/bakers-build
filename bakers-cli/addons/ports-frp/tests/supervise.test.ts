@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import type { ProcessProbe } from '@bakers-build/core';
 import { describe, expect, it } from 'vitest';
 import { type SuperviseDeps, superviseFrpc } from '../src/supervise.js';
 
@@ -16,13 +17,39 @@ class FakeChild extends EventEmitter {
   }
 }
 
-function harness(opts: { stalePid?: number; staleCmdline?: string } = {}) {
+function harness(
+  opts: {
+    stalePid?: number;
+    staleCmdline?: string;
+    /** What a signal to the leftover does; default: it dies. */
+    onKill?: () => void;
+  } = {},
+) {
   let clock = 0;
   let nextPid = 100;
   const timers: { at: number; fn: () => void; id: number }[] = [];
   const children: FakeChild[] = [];
   const files = new Map<string, string>();
-  const killed: string[] = [];
+  const events: string[] = [];
+  const warnings: string[] = [];
+  let staleCmdline = opts.staleCmdline;
+  const probe: ProcessProbe = {
+    identityOf: (pid) =>
+      pid === opts.stalePid && staleCmdline !== undefined
+        ? {
+            argv: [staleCmdline],
+            exe: '',
+            uid: 1,
+            startTime: null,
+            bootId: '',
+          }
+        : undefined,
+    send: (pid, signal) => {
+      events.push(`${pid}:${signal}`);
+      if (opts.onKill) opts.onKill();
+      else staleCmdline = undefined;
+    },
+  };
   if (opts.stalePid) files.set('/d/frpc.pid', String(opts.stalePid));
   const deps: SuperviseDeps = {
     spawn: (binary, args) => {
@@ -30,6 +57,7 @@ function harness(opts: { stalePid?: number; staleCmdline?: string } = {}) {
       expect(args).toEqual(['-c', '/d/frpc.json']);
       const child = new FakeChild(nextPid++);
       children.push(child);
+      events.push('spawn');
       return child;
     },
     now: () => clock,
@@ -45,8 +73,7 @@ function harness(opts: { stalePid?: number; staleCmdline?: string } = {}) {
     readFile: (path) => files.get(path),
     writeFile: (path, data) => void files.set(path, data),
     removeFile: (path) => void files.delete(path),
-    cmdline: (pid) => (pid === opts.stalePid ? opts.staleCmdline : undefined),
-    kill: (pid, signal) => void killed.push(`${pid}:${signal}`),
+    probe,
   };
   /** Advance the clock, firing due timers in order. */
   const advance = (ms: number) => {
@@ -66,23 +93,26 @@ function harness(opts: { stalePid?: number; staleCmdline?: string } = {}) {
       binary: '/bin/frpc',
       config: '/d/frpc.json',
       dir: '/d',
-      logger: { info() {}, warn() {}, error() {} },
+      logger: {
+        info() {},
+        warn: (_obj, msg) => void warnings.push(String(msg)),
+      },
       deps,
     });
-  return { children, files, killed, advance, sup };
+  return { children, files, events, warnings, advance, sup };
 }
 
 describe('superviseFrpc', () => {
-  it('starts frpc and records its pid', () => {
+  it('starts frpc and records its pid', async () => {
     const h = harness();
-    h.sup();
+    await h.sup();
     expect(h.children).toHaveLength(1);
     expect(h.files.get('/d/frpc.pid')).toBe('100');
   });
 
-  it('restarts an exited frpc with a doubling backoff capped at 30 s', () => {
+  it('restarts an exited frpc with a doubling backoff capped at 30 s', async () => {
     const h = harness();
-    h.sup();
+    await h.sup();
     const waits: number[] = [];
     for (let i = 0; i < 7; i++) {
       h.children.at(-1)?.exit();
@@ -98,9 +128,9 @@ describe('superviseFrpc', () => {
     expect(h.files.get('/d/frpc.pid')).toBe(String(h.children.at(-1)?.pid));
   });
 
-  it('resets the backoff after 10 minutes up', () => {
+  it('resets the backoff after 10 minutes up', async () => {
     const h = harness();
-    h.sup();
+    await h.sup();
     h.children.at(-1)?.exit();
     h.advance(1000);
     h.children.at(-1)?.exit();
@@ -115,7 +145,7 @@ describe('superviseFrpc', () => {
 
   it('stop sends SIGTERM, then SIGKILL after 5 s, and restarts nothing', async () => {
     const h = harness();
-    const s = h.sup();
+    const s = await h.sup();
     const child = h.children[0] as FakeChild;
     const stopped = s.stop();
     expect(child.signals).toEqual(['SIGTERM']);
@@ -130,7 +160,7 @@ describe('superviseFrpc', () => {
 
   it('a child that fails to launch is retried like an exit, and stop does not hang', async () => {
     const h = harness();
-    const s = h.sup();
+    const s = await h.sup();
     h.children[0]?.emit('error', new Error('spawn EACCES'));
     h.advance(1000);
     expect(h.children).toHaveLength(2);
@@ -142,7 +172,7 @@ describe('superviseFrpc', () => {
 
   it('stop resolves when the running child fails instead of exiting', async () => {
     const h = harness();
-    const s = h.sup();
+    const s = await h.sup();
     const stopped = s.stop();
     h.children[0]?.emit('error', new Error('kill ESRCH'));
     await stopped;
@@ -150,26 +180,42 @@ describe('superviseFrpc', () => {
 
   it('stop during a backoff wait starts nothing', async () => {
     const h = harness();
-    const s = h.sup();
+    const s = await h.sup();
     h.children[0]?.exit();
     await s.stop();
     h.advance(60_000);
     expect(h.children).toHaveLength(1);
   });
 
-  it("kills a crashed runner's frpc only when its cmdline names our config", () => {
-    const ours = harness({
-      stalePid: 42,
-      staleCmdline: '/bin/frpc\0-c\0/d/frpc.json\0',
-    });
-    ours.sup();
-    expect(ours.killed).toEqual(['42:SIGKILL']);
+  const LEFTOVER = { stalePid: 42, staleCmdline: '/bin/frpc -c /d/frpc.json' };
 
-    const reused = harness({
-      stalePid: 42,
-      staleCmdline: '/usr/bin/vim\0notes\0',
-    });
-    reused.sup();
-    expect(reused.killed).toEqual([]);
+  it("kills a crashed runner's frpc at once, before the new one starts", async () => {
+    const h = harness(LEFTOVER);
+    await h.sup();
+    expect(h.events).toEqual(['42:SIGKILL', 'spawn']);
+    expect(h.warnings).toEqual([]);
+  });
+
+  it('leaves a reused pid alone', async () => {
+    const h = harness({ stalePid: 42, staleCmdline: '/usr/bin/vim notes' });
+    await h.sup();
+    expect(h.events).toEqual(['spawn']);
+  });
+
+  it.each([
+    [
+      'refuses the signal',
+      () => {
+        throw new Error('EPERM');
+      },
+    ],
+    ['survives it', () => {}],
+  ])('warns and still starts frpc when the leftover %s', async (_how, onKill) => {
+    const h = harness({ ...LEFTOVER, onKill });
+    await h.sup();
+    expect(h.events).toEqual(['42:SIGKILL', 'spawn']);
+    expect(h.warnings).toEqual([
+      expect.stringContaining('leftover frpc (pid 42)'),
+    ]);
   });
 });

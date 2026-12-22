@@ -59,6 +59,11 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
   protected RunInterventions $runInterventions;
 
   /**
+   * Says whether the visitor may freeze, unfreeze or cancel the ticket.
+   */
+  protected TicketInterventions $ticketInterventions;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
@@ -66,6 +71,7 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
     $instance->localActions = $container->get('plugin.manager.menu.local_action');
     $instance->activeRuns = $container->get('bb_core.active_runs');
     $instance->runInterventions = $container->get('bb_core.run_interventions');
+    $instance->ticketInterventions = $container->get('bb_core.ticket_interventions');
     return $instance;
   }
 
@@ -85,7 +91,7 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
       ...$this->localActionItems($cache),
       ...$this->linkItems($ticket),
     ];
-    if (TicketInterventions::mayCancelTicket($ticket)) {
+    if ($this->ticketInterventions->mayCancelTicket($ticket)) {
       $items[] = ['tone' => 'danger'] + $this->dialogItem(
         (string) $this->t('Cancel ticket'),
         InterventionLinks::confirmationUrl($ticket, NULL, FALSE),
@@ -155,8 +161,8 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
    */
   private function freezeItems(BbTicketInterface $ticket): array {
     $freeze = match (TRUE) {
-      TicketInterventions::mayUnfreeze($ticket) => FALSE,
-      TicketInterventions::mayFreeze($ticket) => TRUE,
+      $this->ticketInterventions->mayUnfreeze($ticket) => FALSE,
+      $this->ticketInterventions->mayFreeze($ticket) => TRUE,
       default => NULL,
     };
     if ($freeze === NULL) {

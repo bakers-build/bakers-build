@@ -13,10 +13,7 @@ export interface RunCancelledResult {
 }
 
 /** `#<number>` of a run in `document`, or `''` when it is not included. */
-export const runNumber = (
-  document: TicketDetailDocument,
-  runId: string,
-): string => {
+const runNumber = (document: TicketDetailDocument, runId: string): string => {
   const run = runResource(document, runId);
   return run
     ? ` #${String(run.attributes?.drupal_internal__id ?? run.id)}`
@@ -27,7 +24,7 @@ export const runNumber = (
  * Cancel the run through `bakers_run_cancel` and return `document` with that
  * run's state patched, so the caller repaints without a refetch.
  */
-export const cancelRun = async (
+const cancelRun = async (
   context: ScreenContext,
   document: TicketDetailDocument,
   runId: string,

@@ -137,7 +137,7 @@ describe('layered env files', () => {
 
   it('lists the five files from general to specific', () => {
     expect(envsDir('/h')).toBe('/h/.bakers/envs');
-    expect(envLayerPaths(key, '/h')).toEqual([
+    expect(envLayerPaths(key, '/h/.bakers')).toEqual([
       '/h/.bakers/.bakers.env',
       '/h/.bakers/envs/project/.bakers-bakers.env',
       '/h/.bakers/envs/runtime/.bakers-system.env',
@@ -147,7 +147,7 @@ describe('layered env files', () => {
   });
 
   it('lists an alias equal to its harness once', () => {
-    expect(envLayerPaths({ ...key, alias: 'claude' }, '/h')).toEqual([
+    expect(envLayerPaths({ ...key, alias: 'claude' }, '/h/.bakers')).toEqual([
       '/h/.bakers/.bakers.env',
       '/h/.bakers/envs/project/.bakers-bakers.env',
       '/h/.bakers/envs/runtime/.bakers-system.env',
@@ -159,7 +159,7 @@ describe('layered env files', () => {
     expect(
       envLayerPaths(
         { project: '../x', runtime: '', harness: 'a\\b', alias: 'opus' },
-        '/h',
+        '/h/.bakers',
       ),
     ).toEqual([
       '/h/.bakers/.bakers.env',
@@ -220,7 +220,11 @@ describe('layered env files', () => {
     put(join(h, '.bakers/envs/runtime/.bakers-system.env'), 'C=r\nD=r\nE=r\n');
     put(join(h, '.bakers/envs/agent/.bakers-claude.env'), 'D=h\nE=h\n');
     put(join(h, '.bakers/envs/agent/.bakers-opus.env'), 'E=a\n');
-    const { values, sources } = layeredEnv(key, loadEnvFiles(h), h);
+    const { values, sources } = layeredEnv(
+      key,
+      loadEnvFiles(h),
+      join(h, '.bakers'),
+    );
     expect(values).toEqual({ A: 'm', B: 'p', C: 'r', D: 'h', E: 'a' });
     expect(sources).toEqual({
       A: join(h, '.bakers/.bakers.env'),
@@ -237,7 +241,7 @@ describe('layered env files', () => {
     put(join(h, '.bakers/envs/runtime/.bakers-docker.env'), 'R=x\n');
     put(join(h, '.bakers/envs/agent/.bakers-codex.env'), 'H=x\n');
     put(join(h, '.bakers/envs/agent/.bakers-sonnet.env'), 'S=x\n');
-    expect(layeredEnv(key, loadEnvFiles(h), h)).toEqual({
+    expect(layeredEnv(key, loadEnvFiles(h), join(h, '.bakers'))).toEqual({
       values: {},
       sources: {},
     });
@@ -251,13 +255,12 @@ describe('resolveRunEnv', () => {
     harness: 'claude',
     alias: 'opus',
   };
-  const machine = secretsFilePath();
-  const [project, runtime, harness, alias] = envLayerPaths(key).slice(1) as [
-    string,
-    string,
-    string,
-    string,
-  ];
+  const root = '/bakers';
+  const machine = '/bakers/.bakers.env';
+  const project = '/bakers/envs/project/.bakers-bakers.env';
+  const runtime = '/bakers/envs/runtime/.bakers-sbx.env';
+  const harness = '/bakers/envs/agent/.bakers-claude.env';
+  const alias = '/bakers/envs/agent/.bakers-opus.env';
   type Input = Parameters<typeof resolveRunEnv>[0];
   const rows: Array<
     [string, Partial<Input>, Partial<ReturnType<typeof resolveRunEnv>>]
@@ -280,16 +283,20 @@ describe('resolveRunEnv', () => {
     [
       'files of another project, runtime, harness or alias are ignored',
       {
-        files: Object.fromEntries(
-          envLayerPaths({
-            project: 'other',
-            runtime: 'docker',
-            harness: 'codex',
-            alias: 'sonnet',
-          })
-            .slice(1)
-            .map((path) => [path, { KEY: 'x' }]),
-        ),
+        files: {
+          '/bakers/envs/project/.bakers-other.env': { KEY: 'x' },
+          '/bakers/envs/runtime/.bakers-docker.env': { KEY: 'x' },
+          '/bakers/envs/agent/.bakers-codex.env': { KEY: 'x' },
+          '/bakers/envs/agent/.bakers-sonnet.env': { KEY: 'x' },
+        },
+      },
+      { secrets: {}, env: {}, sources: {} },
+    ],
+    [
+      'files below another root are ignored',
+      {
+        root: '/other',
+        files: { [machine]: { KEY: 'm' }, [alias]: { A: 'a' } },
       },
       { secrets: {}, env: {}, sources: {} },
     ],
@@ -380,6 +387,7 @@ describe('resolveRunEnv', () => {
     expect(
       resolveRunEnv({
         key,
+        root,
         files: {},
         shell: {},
         declared: [],

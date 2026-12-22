@@ -1,10 +1,10 @@
 # Addon API reference
 
-An addon is a JavaScript package whose preset declares contributions to bakers.build. The **preset** is a module with named exports that bakers.build recognizes, such as `tools` or `inbox`. Start with [Build your first addon](/addons/build/build-your-first-addon#how-bakers-loads-an-addon) for the package/module basics and a complete local example; this page defines the API.
+An addon is a JavaScript package whose preset declares contributions to bakers.build. The **preset** is a module with named exports that bakers.build recognizes, such as `tools` or `inbox`. Start with [Build your first addon](/addons/build/build-your-first-addon#how-bakers-loads-an-addon) for the basics and a complete local example.
 
 Expose a `./preset` entry in the package's `exports` so the loader can find your contributions. Packages under `bakers-cli/addons/` without a `./preset` (`docker-compose`, `name-refs`, the `ports-*` transports) are libraries another addon or the host loads; they never appear in an `addons` list. The shipped reference for a complete addon is [Ports](/addons/ports): preset, lazy `commands`, an `inbox` message and tests, in `bakers-cli/addons/ports` in a source checkout.
 
-To enable an addon, use [Addons](/addons/configure-addons); this page is for people who change or add addons.
+To enable an addon, use [Addons](/addons/configure-addons).
 
 <span id="addon-contracts"></span>
 
@@ -110,6 +110,10 @@ Validate the actual example through its loader and input/result validators, then
 ## Addon inbox messages
 
 An addon can offer messages that run on the runner's machine and are triggered from the message card inline in the ticket detail page's right column (web UI) or the ticket's own right-hand-column card in `bakers ui`. The preset exports them as `inbox` (contract 2): message definitions — a label, who may send it, an optional flat `input` — plus lazy `InboxMessageHandler`s or tool `bindings`, each giving one `{ markdown }` answer. Registration is unique per `(workspace, name, version)` and definition: two runners of one workspace registering an identical definition share one record, and a differing definition gets its own, so each runner's messages keep the access levels and input it declared. [Write an addon with inbox messages](/addons/build/messages) is the guide and holds the contract and the lifecycle.
+
+## Daemon work
+
+[`bakers daemon`](/addons/daemon) calls the `hooks` listener `daemon_started({ resolveBases, log })` of each machine addon.
 
 ## Before runner start
 

@@ -142,7 +142,7 @@ function runtimeAt(
 }
 
 /** What a host script needs instead of asking Git in a workspace without one. */
-export function envFor(
+function envFor(
   worktreePath: string,
   runtime: CommandRunnerOptions['runtime'],
 ): Record<string, string> {
@@ -165,7 +165,7 @@ export function runtimeEnv(traits: RuntimeTraits): Record<string, string> {
  * `sh -c` with stdout and stderr interleaved (stdout alone when asked), the tail kept. Its own process
  * group, killed whole at the timeout or abort, so no child outlives it.
  */
-export function shell(
+function shell(
   command: string,
   cwd: string,
   signal: AbortSignal,

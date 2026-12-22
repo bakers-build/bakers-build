@@ -12,6 +12,7 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\bb_core\TicketWriteBudget;
 use Drupal\bb_core\Workflow\TypeWorkflows;
+use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Cache\MemoryCache\MemoryCacheInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\ContentEntityInterface;
@@ -21,7 +22,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
 
 /**
- * Creates and updates tickets from user input, as the given user.
+ * Creates, imports and updates tickets from user input, as the given user.
  *
  * A write is saved whole or not at all: a refused input leaves no ticket, no
  * change and no term created on the way.
@@ -42,6 +43,11 @@ final class TicketWriter {
    */
   private readonly TicketChanges $changes;
 
+  /**
+   * Checks an import and gives the fields only an import sets.
+   */
+  private readonly TicketImportFields $importFields;
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     EntityFieldManagerInterface $entityFieldManager,
@@ -50,9 +56,11 @@ final class TicketWriter {
     BbRankEntityFence $fence,
     private readonly MemoryCacheInterface $memoryCache,
     private readonly ActiveRuns $activeRuns,
+    TimeInterface $time,
   ) {
     $this->references = new TicketReferences($entityTypeManager, $fence);
     $this->changes = new TicketChanges($this->references, $entityFieldManager);
+    $this->importFields = new TicketImportFields($entityTypeManager, $this->references, $time);
   }
 
   /**
@@ -102,9 +110,7 @@ final class TicketWriter {
    * returned ticket shows who was saved.
    *
    * @param array<string, mixed> $values
-   *   The inputs of the ticket_create tool. The extra key `import` holds
-   *   checked field values that win over them; it bypasses the rules of the
-   *   fields it sets, so never fill it from user input directly.
+   *   The inputs of the ticket_create tool.
    * @param \Drupal\Core\Session\AccountInterface $as
    *   Whose rights decide, whoever is logged in.
    *
@@ -114,31 +120,37 @@ final class TicketWriter {
    * @throws \Drupal\bb_core\Ticket\TicketInputException
    */
   public function create(array $values, AccountInterface $as): BbTicketInterface {
-    return $this->write($as, function () use ($values, $as): BbTicketInterface {
-      if (!$this->entityTypeManager->getAccessControlHandler('bb_ticket')->createAccess('bb_ticket', $as)) {
-        throw new TicketInputException('You may not create tickets.');
-      }
-      $project = $this->references->creatableProject($values['project'], $as);
-      TicketWriteBudget::check($values['description'] ?? '');
-      $import = $values['import'] ?? [];
-      $ticket = $this->entityTypeManager->getStorage('bb_ticket')->create($import + $this->newFields($project, $values, $as));
-      assert($ticket instanceof BbTicketInterface);
-      if (!empty($values['branch_name']) && !$ticket->get('branch_name')->access('edit', $as)) {
-        throw new TicketInputException('You may not set branch_name.');
-      }
-      if (!empty($values['assignee'])) {
-        $this->changes->assign($ticket, $values['assignee']);
-      }
-      foreach ($values['reviewers'] ?? [] as $uuid) {
-        $this->changes->addReviewer($ticket, $uuid);
-      }
-      $this->changes->addBlockers($ticket, $values['blocked_by'] ?? [], $as);
-      if ($import && TypeWorkflows::isTerminal($ticket->getWorkflow(), (string) $ticket->get('state')->value)) {
+    return $this->write($as, fn (): BbTicketInterface => $this->newTicket($values, [], $as));
+  }
+
+  /**
+   * Imports a ticket with its original times, state, number and author.
+   *
+   * Only a lead of the project's workspace may. People are left out as in
+   * create(); a parent or blocker that does not resolve is ignored and named.
+   *
+   * @param array<string, mixed> $values
+   *   The inputs of the ticket_import tool.
+   * @param \Drupal\Core\Session\AccountInterface $as
+   *   Whose rights decide, whoever is logged in.
+   *
+   * @return array{ticket: \Drupal\bb_core\Entity\BbTicketInterface, ignored_references: list<string>}
+   *   The saved ticket and the ignored references as given.
+   *
+   * @throws \Drupal\bb_core\Ticket\TicketInputException
+   */
+  public function import(array $values, AccountInterface $as): array {
+    $ignored = [];
+    $ticket = $this->write($as, function () use ($values, $as, &$ignored): BbTicketInterface {
+      [$fields, $ignored] = $this->importFields->resolve($this->references->project($values['project'], $as), $values, $as);
+      $ticket = $this->newTicket(['parent' => NULL, 'blocked_by' => [], 'base_branch' => NULL] + $values, $fields, $as);
+      if (TypeWorkflows::isTerminal($ticket->getWorkflow(), (string) $ticket->get('state')->value)) {
         // Closed back then, with no worktree here to clean up.
         $ticket->markClosed((int) $ticket->get('changed')->value)->markCleanedUp();
       }
       return $ticket;
     });
+    return ['ticket' => $ticket, 'ignored_references' => $ignored];
   }
 
   /**
@@ -231,6 +243,42 @@ final class TicketWriter {
       // Leaving the scope commits.
       return $ticket;
     });
+  }
+
+  /**
+   * A new, unsaved ticket.
+   *
+   * @param array<string, mixed> $values
+   *   The create inputs.
+   * @param array<string, mixed> $import
+   *   Checked field values of an import, which win over the inputs.
+   * @param \Drupal\Core\Session\AccountInterface $as
+   *   Whose rights decide.
+   *
+   * @return \Drupal\bb_core\Entity\BbTicketInterface
+   *   The ticket.
+   *
+   * @throws \Drupal\bb_core\Ticket\TicketInputException
+   */
+  private function newTicket(array $values, array $import, AccountInterface $as): BbTicketInterface {
+    if (!$this->entityTypeManager->getAccessControlHandler('bb_ticket')->createAccess('bb_ticket', $as)) {
+      throw new TicketInputException('You may not create tickets.');
+    }
+    $project = $this->references->creatableProject($values['project'], $as);
+    TicketWriteBudget::check($values['description'] ?? '');
+    $ticket = $this->entityTypeManager->getStorage('bb_ticket')->create($import + $this->newFields($project, $values, $as));
+    assert($ticket instanceof BbTicketInterface);
+    if (!empty($values['branch_name']) && !$ticket->get('branch_name')->access('edit', $as)) {
+      throw new TicketInputException('You may not set branch_name.');
+    }
+    if (!empty($values['assignee'])) {
+      $this->changes->assign($ticket, $values['assignee']);
+    }
+    foreach ($values['reviewers'] ?? [] as $uuid) {
+      $this->changes->addReviewer($ticket, $uuid);
+    }
+    $this->changes->addBlockers($ticket, $values['blocked_by'] ?? [], $as);
+    return $ticket;
   }
 
   /**

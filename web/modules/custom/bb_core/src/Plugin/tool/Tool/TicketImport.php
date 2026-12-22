@@ -4,17 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
-use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\Ticket\OriginUrl;
-use Drupal\bb_core\Ticket\TicketInputException;
-use Drupal\bb_core\Workflow\TypeWorkflows;
-use Drupal\bb_core\Workspace\WorkspaceProvisioner;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\og\Og;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -23,7 +17,6 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
-use Drupal\user\UserInterface;
 
 /**
  * Imports a ticket from another system with its original times and number.
@@ -35,72 +28,13 @@ use Drupal\user\UserInterface;
   operation: ToolOperation::Write,
   destructive: FALSE,
   permission: 'view bb_ticket',
+  // TicketToolHooks adds the inputs it shares with the create tool.
   input_definitions: [
-    'title' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Title'),
-      description: new TranslatableMarkup('The ticket title, stored verbatim.'),
-      constraints: ['NotBlank' => []],
-    ),
-    'workflow' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Workflow'),
-      description: new TranslatableMarkup('The workflow id, e.g. bb_work.'),
-      constraints: ['NotBlank' => []],
-    ),
-    'project' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Project'),
-      description: new TranslatableMarkup('Project identifier prefix (e.g. BAKERS) or UUID.'),
-      constraints: ['NotBlank' => []],
-    ),
-    'description' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Description'),
-      description: new TranslatableMarkup('Markdown source; raw HTML is stripped.'),
-      required: FALSE,
-      constraints: ['MediaType' => ['type' => 'text/markdown']],
-    ),
-    'type' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Type'),
-      description: new TranslatableMarkup('Ticket type name, e.g. feature or bug.'),
-      required: FALSE,
-    ),
-    'recipe' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Recipe'),
-      description: new TranslatableMarkup('Recipe name, e.g. matt.'),
-      required: FALSE,
-    ),
     'parent' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Parent'),
       description: new TranslatableMarkup('Parent ticket identifier or UUID of the same project, in any state; one that does not resolve is ignored and listed in ignored_references.'),
       required: FALSE,
-    ),
-    'branch_name' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Branch name'),
-      description: new TranslatableMarkup('Git branch for a carrier ticket, e.g. release/1.2; omit to derive it from the identifier and title. Fixed after creation.'),
-      required: FALSE,
-    ),
-    'assignee' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Assignee'),
-      description: new TranslatableMarkup('UUID of the user to assign, when they may be assigned in the project’s workspace.'),
-      required: FALSE,
-    ),
-    'reviewers' => new ListInputDefinition(
-      label: new TranslatableMarkup('Reviewers'),
-      description: new TranslatableMarkup('UUIDs of the users to add as reviewers, each when they may review in the project’s workspace.'),
-      required: FALSE,
-      item_definition: new InputDefinition(
-        data_type: 'string',
-        label: new TranslatableMarkup('Reviewer'),
-        description: new TranslatableMarkup('One user UUID.'),
-        constraints: ['NotBlank' => []],
-      ),
     ),
     'blocked_by' => new ListInputDefinition(
       label: new TranslatableMarkup('Blocked by'),
@@ -112,18 +46,6 @@ use Drupal\user\UserInterface;
         description: new TranslatableMarkup('One ticket identifier or UUID.'),
         constraints: ['NotBlank' => []],
       ),
-    ),
-    'priority' => new InputDefinition(
-      data_type: 'integer',
-      label: new TranslatableMarkup('Priority'),
-      description: new TranslatableMarkup('1 High, 2 Medium or 3 Low; omit for none. Any other value creates nothing.'),
-      required: FALSE,
-    ),
-    'time_estimate' => new InputDefinition(
-      data_type: 'integer',
-      label: new TranslatableMarkup('Time estimate'),
-      description: new TranslatableMarkup('Estimated effort in seconds, e.g. 23400 for 6h 30m; 0 or omitted for none. A negative value creates nothing.'),
-      required: FALSE,
     ),
     'origin' => new InputDefinition(
       data_type: 'string',
@@ -184,88 +106,10 @@ final class TicketImport extends ToolBase {
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
-    $project = $this->leadProject($values['project']);
-    $ignored = [];
-    $fields = $this->importFields($project, $values);
-    $references = array_filter([$values['parent'] ?? NULL]);
-    $fields['parent_id'] = $this->projectTickets($project, $references, $ignored)[0] ?? NULL;
-    $fields['blocked_by'] = $this->projectTickets($project, array_unique($values['blocked_by'] ?? []), $ignored);
-    $ticket = $this->writer()->create([
-      'project' => $project->uuid(),
-      'parent' => NULL,
-      'blocked_by' => [],
-      'import' => $fields,
-    ] + $values, $this->currentUser);
-    return $this->imported($ticket, $values, $ignored);
-  }
-
-  /**
-   * The fields only an import sets: times, origin, state, number, owner, audit.
-   *
-   * @param \Drupal\bb_core\Entity\BbProjectInterface $project
-   *   The project.
-   * @param array<string, mixed> $values
-   *   The tool inputs.
-   *
-   * @return array<string, mixed>
-   *   Field values.
-   *
-   * @throws \Drupal\bb_core\Ticket\TicketInputException
-   */
-  private function importFields(BbProjectInterface $project, array $values): array {
-    $now = $this->requestTime();
-    $created = $this->pastTime('created', $values['created'], $now);
-    $changed = empty($values['changed']) ? $created : $this->pastTime('changed', $values['changed'], $now);
-    if ($changed < $created) {
-      throw new TicketInputException('changed must not be before created.');
-    }
-    if (OriginUrl::clean($values['origin']) === '') {
-      throw new TicketInputException('origin is required: the absolute http(s) URL of the source ticket.');
-    }
-    $fields = [
-      'created' => $created,
-      'changed' => $changed,
-      'imported_by' => $this->currentUser->id(),
-      'imported_at' => $now,
-    ];
-    if (isset($values['number'])) {
-      $fields['number'] = $this->freeNumber($project, (int) $values['number']);
-    }
-    return $fields + $this->stateField($values['workflow'], $values['state'] ?? NULL) + $this->ownerFields($project, $values['author'] ?? NULL);
-  }
-
-  /**
-   * The given state as a field value; none keeps the initial state.
-   *
-   * Given on create, the state is the item's original value: no transition.
-   *
-   * @return array<string, string>
-   *   The state field, or nothing.
-   *
-   * @throws \Drupal\bb_core\Ticket\TicketInputException
-   */
-  private function stateField(string $workflow, ?string $state): array {
-    if ($state === NULL || $state === '') {
-      return [];
-    }
-    if (TypeWorkflows::stateMetadata($workflow, $state) === []) {
-      throw new TicketInputException(sprintf('state %s is not a state of workflow %s.', $state, $workflow));
-    }
-    return ['state' => $state];
-  }
-
-  /**
-   * The owner: a member author, else the importer with the author as text.
-   *
-   * @return array<string, mixed>
-   *   The owner and, for a non-member author, the kept name.
-   */
-  private function ownerFields(BbProjectInterface $project, ?string $author): array {
-    $member = $author ? $this->memberAuthor($project, $author) : NULL;
-    if ($member) {
-      return ['owner_user_id' => $member->id()];
-    }
-    return ['owner_user_id' => $this->currentUser->id()] + ($author ? ['imported_author' => mb_substr($author, 0, 255)] : []);
+    // The scoped lookup hides projects of other workspaces.
+    $project = $this->readableProject($values['project']);
+    $imported = $this->writer()->import(['project' => $project->uuid()] + $values, $this->currentUser);
+    return $this->imported($imported['ticket'], $values, $imported['ignored_references']);
   }
 
   /**
@@ -287,105 +131,6 @@ final class TicketImport extends ToolBase {
       $message = new TranslatableMarkup('@imported Not every reviewer was added: no such user can be a reviewer in this workspace.', ['@imported' => $message]);
     }
     return ExecutableResult::success($message, $this->ticketOutput($ticket) + ['ignored_references' => $ignored]);
-  }
-
-  /**
-   * The readable project whose workspace the caller leads.
-   *
-   * @throws \Drupal\bb_core\Ticket\TicketInputException
-   */
-  private function leadProject(string $project): BbProjectInterface {
-    $found = $this->readableProject($project);
-    $workspace = $found->getGroup()?->getWorkspace();
-    $account = $this->entities()->getStorage('user')->load($this->currentUser->id());
-    $membership = $workspace && $account instanceof UserInterface ? Og::getMembership($workspace, $account) : NULL;
-    if (!$membership?->hasRole(WorkspaceProvisioner::WORKSPACE_LEAD_ROLE)) {
-      throw new TicketInputException(sprintf('Only a lead of workspace %s may import tickets.', $workspace?->label() ?? '-'));
-    }
-    return $found;
-  }
-
-  /**
-   * A past ISO 8601 date-time with offset as a timestamp.
-   *
-   * @throws \Drupal\bb_core\Ticket\TicketInputException
-   */
-  private function pastTime(string $name, string $value, int $now): int {
-    // Source systems often export fractional seconds (GitLab, Jira).
-    $time = \DateTimeImmutable::createFromFormat(\DATE_ATOM, $value) ?: \DateTimeImmutable::createFromFormat('Y-m-d\TH:i:s.uP', $value);
-    // Overflowing parts such as month 13 parse, with a warning.
-    if ($time === FALSE || \DateTimeImmutable::getLastErrors()) {
-      throw new TicketInputException(sprintf('%s must be an ISO 8601 date-time with offset, e.g. 2024-03-01T09:30:00+01:00.', $name));
-    }
-    if ($time->getTimestamp() > $now) {
-      throw new TicketInputException(sprintf('%s must not be in the future.', $name));
-    }
-    return $time->getTimestamp();
-  }
-
-  /**
-   * The number when no ticket of the project holds it.
-   *
-   * The save claims it again under the row lock; this names the holder first.
-   *
-   * @throws \Drupal\bb_core\Ticket\TicketInputException
-   */
-  private function freeNumber(BbProjectInterface $project, int $number): int {
-    if ($number < 1) {
-      throw new TicketInputException('number must be 1 or more.');
-    }
-    $holder = $this->entities()->getStorage('bb_ticket')->loadByProperties([
-      'project_id' => $project->id(),
-      'number' => $number,
-    ]);
-    $holder = reset($holder);
-    if ($holder instanceof BbTicketInterface) {
-      throw new TicketInputException(sprintf('number %d is taken in project %s by %s; nothing was imported.', $number, $project->getKey(), $holder->getIdentifier()));
-    }
-    return $number;
-  }
-
-  /**
-   * The active account of this e-mail or username with an active membership.
-   */
-  private function memberAuthor(BbProjectInterface $project, string $author): ?UserInterface {
-    $workspace = $project->getGroup()?->getWorkspace();
-    $storage = $this->entities()->getStorage('user');
-    $field = str_contains($author, '@') ? 'mail' : 'name';
-    $accounts = $storage->loadByProperties([$field => $author, 'status' => 1]);
-    $account = reset($accounts);
-    return $workspace && $account instanceof UserInterface && Og::getMembership($workspace, $account) ? $account : NULL;
-  }
-
-  /**
-   * The ids of the readable tickets of this project, in any state.
-   *
-   * @param \Drupal\bb_core\Entity\BbProjectInterface $project
-   *   The project.
-   * @param array<string> $references
-   *   Identifiers or UUIDs.
-   * @param array<string> $ignored
-   *   Collects references that matched no ticket of the project.
-   *
-   * @return array<int|string|null>
-   *   Ticket ids, each once.
-   */
-  private function projectTickets(BbProjectInterface $project, array $references, array &$ignored): array {
-    $ids = [];
-    foreach ($references as $reference) {
-      try {
-        $ticket = $this->readableTicket($reference);
-      }
-      catch (TicketInputException) {
-        $ticket = NULL;
-      }
-      if ($ticket && (int) $ticket->get('project_id')->target_id === (int) $project->id()) {
-        $ids[] = $ticket->id();
-        continue;
-      }
-      $ignored[] = $reference;
-    }
-    return array_values(array_unique($ids));
   }
 
   /**

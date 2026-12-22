@@ -113,7 +113,7 @@ export const msbList =
       ) as Array<{ name: string; status: string }>
     ).map(({ name, status }) => ({ name, running: status === 'Running' }));
 
-export function microsandboxBackend(
+function microsandboxBackend(
   options: MicrosandboxOptions,
   deps: MicrosandboxDeps,
 ): VmBackend {
