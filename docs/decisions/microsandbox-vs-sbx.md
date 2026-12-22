@@ -40,7 +40,8 @@ images are built again. This was seen in one sandbox and not isolated in a test.
 
 - A runner with microsandbox claimed a ticket, Claude worked in the VM and changed the ticket's state,
   and the next run started in the same VM. After `msb stop` and a state change the runner started the VM
-  again; the site's database was still there.
+  again; the site's database was still there. The agent then called `provision_up` itself, and its commit
+  reached the host.
 - The site's preview link answered on the host.
 - The site's snapshot held none of the credentials used to build it.
 - An sbx sandbox made by release 0.30.0 kept working with the shared base: same sandbox, commit and
@@ -52,7 +53,7 @@ images are built again. This was seen in one sandbox and not isolated in a test.
   archive lay in the host's memory (`/tmp`).
 - sbx was slower than on 2026-12-07, when the `recipe-test` step took 124–137 s. The cause is unknown.
 - Not measured: cold starts, disk per sbx sandbox, macOS.
-- An agent did not call `provision_up` itself in the runner check; the site was started by hand in its VM.
+- The runner check used a small test project, not this repository's site, and without the `ddev` tool.
 
 ## Consequences
 
