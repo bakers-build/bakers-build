@@ -17,18 +17,33 @@ final class WorkspaceListToolTest extends BakersToolTestBase {
   use ForeignWorkspaceTrait;
 
   /**
-   * Each account sees only its own workspaces.
+   * Each account sees only its own workspaces, with their VPN login server.
    */
   public function testListsOnlyViewableWorkspaces(): void {
     [$foreign] = $this->foreignWorkspace();
+    $foreign->set('vpn_login_server', 'https://vpn.example.org')->save();
     self::assertSame([
-      'workspaces' => [['uuid' => $foreign->uuid(), 'name' => 'foreign', 'slug' => 'foreign']],
+      'workspaces' => [
+        [
+          'uuid' => $foreign->uuid(),
+          'name' => 'foreign',
+          'slug' => 'foreign',
+          'vpn_login_server' => 'https://vpn.example.org',
+        ],
+      ],
       'next_offset' => NULL,
     ], $this->outputs($this->runTool('bakers_workspace_list', [])));
 
     $this->container->get('current_user')->setAccount($this->actor);
     self::assertSame([
-      'workspaces' => [['uuid' => $this->workspace->uuid(), 'name' => 'tool-workspace', 'slug' => 'tool-workspace']],
+      'workspaces' => [
+        [
+          'uuid' => $this->workspace->uuid(),
+          'name' => 'tool-workspace',
+          'slug' => 'tool-workspace',
+          'vpn_login_server' => NULL,
+        ],
+      ],
       'next_offset' => NULL,
     ], $this->outputs($this->runTool('bakers_workspace_list', [])));
   }

@@ -3668,12 +3668,25 @@
                   "type": "string",
                   "description": "The workspace URL slug.",
                   "title": "Slug"
+                },
+                "vpn_login_server": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The https address of the workspace's VPN login server, or null when none is set.",
+                  "title": "VPN login server"
                 }
               },
               "required": [
                 "uuid",
                 "name",
-                "slug"
+                "slug",
+                "vpn_login_server"
               ],
               "description": "One workspace.",
               "title": "Workspace"
