@@ -98,8 +98,9 @@ pass "AC2 the runner joined as bb-$machine with tag:bb-machine"
 # --- AC1: people sign in with bakers; AC2: a person cannot take the machine tag.
 login north north-lead & north=$!
 login south south-lead & south=$!
-login claimer north-lead --advertise-tags=tag:bb-machine & claimer=$!
-wait $north || fail "north login"; wait $south || fail "south login"; wait $claimer || true
+wait $north || fail "north login"; wait $south || fail "south login"
+# After north: a sign-in voids the same account's other one-time login links.
+login claimer north-lead --advertise-tags=tag:bb-machine || true
 wait_for 20 on north tailscale status --peers=false || fail "AC1 north is not connected"
 wait_for 20 on south tailscale status --peers=false || fail "AC1 south is not connected"
 for persona in north south; do

@@ -56,6 +56,7 @@ describe('resolveCommands (registry + $BAKERS_COMMANDS override, AC-2)', () => {
       'daemon',
       'ports',
       'track',
+      'vpn-sync',
     ]);
   });
   it('honours a $BAKERS_COMMANDS JSON override', () => {
