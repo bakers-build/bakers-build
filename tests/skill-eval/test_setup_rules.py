@@ -9,6 +9,7 @@ CONVERSATION = SKILLS / 'bb-init/references/setup-conversation.md'
 TAKE_ALL = Path(__file__).resolve().parent / 'fixtures/setup/setup-blocks-take-all.json'
 OWN_DECISIONS = ['permission mode', 'grants', 'merge policy', 'forge authentication', 'server group']
 HOOKS = ['after_create', 'before_run', 'after_run', 'after_done', 'on_freeze', 'on_resume']
+EXECUTION = Path(__file__).resolve().parents[2] / 'docs/provision/security/execution.md'
 MATRICES = [SKILLS / 'bb-init/references/machine-setup.md', SKILLS / 'bb-init-project/references/project-setup.md']
 
 
@@ -129,11 +130,6 @@ class SetupRulesTest(unittest.TestCase):
         # The private credentials file is explained where the harness is registered.
         harness = next(row for row in blocks(MATRICES[0])['Machine'] if row['Decide'] == 'Agent harness to register')
         self.assertIn('.bakers.env', harness['Explain'])
-        # Both sandbox runtimes are offered with their prerequisites.
-        mode = next(row for row in blocks(MATRICES[0])['Permissions'] if 'Permission mode' in row['Decide'])
-        for runtime, check in [('runtime-bwrap', 'bwrap'), ('runtime-docker', 'docker info')]:
-            self.assertIn(runtime, mode['Recommend'])
-            self.assertIn(check, mode['Derive from'])
         # The flow ends by starting the conductor and offering a first ticket.
         self.assertNotIn('do not start ticket work', project_skill)
         self.assertIn('#start-the-session', project_skill)
@@ -151,6 +147,36 @@ class SetupRulesTest(unittest.TestCase):
         self.assertIn('git clone https://github.com/bakers-build/northbakery.git', repository)
         self.assertLess(project.index('## Check the repository first'), project.index('## Check worktree compatibility first'))
         self.assertIn('#check-the-repository-first', project_skill)
+
+    def test_skills_leave_the_sandbox_choice_to_the_docs(self):
+        machine = next(row for row in blocks(MATRICES[0])['Permissions'] if 'Permission mode' in row['Decide'])
+        project = next(row for row in blocks(MATRICES[1])['Environment'] if '`provision_exec`' in row['Decide'])
+        for row in [machine, project]:
+            self.assertIn('https://bakers.build/provision/security/execution.md#choose-a-sandbox', ' '.join(row.values()))
+        prerequisites = SKILLS / 'bb-init/references/sandbox-prerequisites.md'
+        for text in [*machine.values(), *project.values(), CONVERSATION.read_text(), prerequisites.read_text()]:
+            self.assertNotRegex(text, r'(?i)microsandbox|\bmsb\b|\bsbx\b|runtime-|docker|bubblewrap|bwrap')
+
+    def test_docs_rank_the_sandboxes_with_their_checks(self):
+        section = EXECUTION.read_text().split('## Choose a sandbox', 1)[1].split('\n## ', 1)[0]
+        rows = table_rows_of(section.splitlines())
+        expected = [
+            ('microsandbox', ['msb doctor', 'uname -sm', '0.8.7', 'MSB_HOME', '/dev/kvm', 'docker info'], '`ddev` tool'),
+            ('Docker', ['docker info'], '`provision_exec`'),
+            ('Bubblewrap', ['bwrap'], '`provision_exec`'),
+            ('sbx', ['sbx'], '`ddev` tool'),
+        ]
+        self.assertEqual(len(rows), len(expected))
+        for row, (name, checks, commands) in zip(rows, expected):
+            with self.subTest(sandbox=name):
+                self.assertIn(name, row['Sandbox'])
+                for check in checks:
+                    self.assertIn(check, row['Checks'])
+                self.assertIn(commands, row['Project commands'])
+                self.assertNotIn(row['If a check fails'], {'', '—'})
+                self.assertIn('@bakers-build/addon-runtime-', row['Configuration'])
+        self.assertIn("egress: 'allowlist'", rows[1]['Configuration'])
+        self.assertIn('Only on request', rows[3]['Choose it when'])
 
     def test_setup_cases_stay_few(self):
         quick = list(TAKE_ALL.parent.glob('get-started-*.json'))

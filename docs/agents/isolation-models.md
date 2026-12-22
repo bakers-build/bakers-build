@@ -30,7 +30,7 @@ The model names below describe boundaries, not addon packages or callable tools.
 | Container per run | Agent and children in their own container | Host on Linux; engine VM on macOS | Experimental: Docker runtime addon | Claude prepared only; macOS/rewritten allowlist Unverified |
 | Runner container | Runner and all runs in one container | Container host | Operator-provided | No automatic separation between those runs |
 | gVisor | Container processes behind user-space kernel | User-space kernel backed by host | Not integrated | Compatibility/performance need verification |
-| VM/microVM per run | Run and guest OS | Separate guest | Not integrated | Docker Sandboxes is distinct from ordinary Docker containers |
+| MicroVM per ticket | Agent, worktree and DDEV with their own guest OS | Separate guest | Experimental: microsandbox and sbx runtime addons | Linux with KVM; the runs of one ticket share its VM |
 | Dedicated VM/host | Entire execution machine | Guest/dedicated host | Operator-provided | No automatic assignment per run |
 
 Bubblewrap and Linux containers share their host kernel. Mounts, privileges, networking and sockets determine access; Docker alone is not stronger.
@@ -118,7 +118,4 @@ Remote MCP and host services enforce their own permissions; allowed requests can
 1. For trusted work, inspect `system` policy and tools.
 2. For untrusted tickets, use supported native `sandbox`; check prerequisites and read/network gaps.
 3. For host separation, provision a user, runner container or VM with scoped credentials. Assess separation between runs independently.
-4. If you explicitly want to evaluate an outer runtime, compare the Experimental limits above. Bubblewrap is the lightweight Linux process boundary; Docker supplies a per-run image and container environment. Neither closes the host-tool execution gap.
-5. For a separate guest kernel per run, a microVM backend is not integrated. Supply and verify that environment yourself.
-
-Setup skills should recommend Experimental runtimes only on request, citing status and limits.
+4. For a boundary around the whole agent, take the first runtime that passes in [Choose a sandbox](/provision/security/execution#choose-a-sandbox). All of them are Experimental: read their limits above.

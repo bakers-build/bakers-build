@@ -22,6 +22,22 @@ Set `permissions` in the harness entry's `with`. A `catalog` entry uses its own 
 
 Bypass flags: Claude `--dangerously-skip-permissions`; Codex `--sandbox danger-full-access --dangerously-bypass-approvals-and-sandbox --dangerously-bypass-hook-trust`; Grok `--permission-mode bypassPermissions`; OpenCode `--auto`. Other modes' flags, the `sandbox` keys and their defaults are on the [Claude](/addons/claude#security), [Codex](/addons/codex#security), [Grok](/addons/grok#security), [OpenCode](/addons/opencode#security) and [Pi](/addons/pi#security) pages; Grok and OpenCode reject `custom`. OpenCode and Pi have no OS sandbox, so an explicit `permissions: 'sandbox'` fails loading for them; Pi also rejects `yolo`. Loading fails for an unknown mode, `skip_permissions`, `security` (renamed `permissions`), `config` outside `custom`, `custom` without `config`, a `sandbox` block outside `sandbox` mode or an unknown `sandbox` key, so a typo never starts a run with rights you did not choose.
 
+## Choose a sandbox
+
+A sandbox here is a runtime around the whole agent process. Go through the rows from the top and take the first one whose checks all pass. Without a `runtime`, runs stay on the host.
+
+| Sandbox | Choose it when | Checks | If a check fails | Configuration | Project commands |
+|---|---|---|---|---|---|
+| [microsandbox](/addons/runtime-microsandbox): one VM per ticket | Default where it can run | `msb doctor` exits 0; `uname -sm` prints `Linux x86_64`; `msb --version` prints 0.8.7; `MSB_HOME` is set and `namei -l "$MSB_HOME"` shows no group- or world-writable directory; `test -r /dev/kvm -a -w /dev/kvm`; `docker info` | Name the check and its [fix](/addons/runtime-microsandbox#requirements), then try Docker | `runtime: { use: '@bakers-build/addon-runtime-microsandbox', with: { msbHome: '<MSB_HOME>' } }` | [`ddev` tool](/addons/ddev) inside the VM; no `provision_exec` |
+| [Docker](/addons/runtime-docker) with the allowlist: one container per run | microsandbox cannot run here | `docker info` | Name the check, then try Bubblewrap | `runtime: { use: '@bakers-build/addon-runtime-docker', with: { egress: 'allowlist' } }` | [`provision_exec`](/configuration/project/hooks#run-a-configured-command) keys on the host |
+| [Bubblewrap](/addons/runtime-bwrap): one process sandbox per run | Linux without a container engine; it shares the host's network | `bwrap --unshare-user --unshare-pid --ro-bind / / --proc /proc -- /bin/true` | Name the check; no sandbox can run here until one is fixed | `runtime: { use: '@bakers-build/addon-runtime-bwrap' }` | [`provision_exec`](/configuration/project/hooks#run-a-configured-command) keys on the host |
+| [sbx](/addons/runtime-sbx): one VM per ticket | Only on request, for a machine that already uses it | `sbx version`; `sbx ls`; `test -r /dev/kvm -a -w /dev/kvm` | Name the check, then start again from the top | `runtime: { use: '@bakers-build/addon-runtime-sbx' }` | [`ddev` tool](/addons/ddev) inside the VM; no `provision_exec` |
+
+- All four are [experimental](/agents/isolation-models#experimental-runtimes-known-limits).
+- With microsandbox or Docker keep the permission mode `system`: their images have no `bwrap`, so Claude's `sandbox` mode does not start there.
+- microsandbox and Docker with the allowlist need the agent's credential in the [secrets file](/configuration/machine#secrets-file); the run sees only a placeholder.
+- Hosts the project needs beyond the defaults go in [`network.allow`](/configuration/slot-catalogs#network).
+
 ## Sandbox prerequisites
 
 `sandbox` mode needs the harness's OS sandbox on the machine that runs the runner. Check every enabled agent with:
