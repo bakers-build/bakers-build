@@ -315,57 +315,24 @@ it('mounts parents before children, so a read-only ancestor never hides the work
   );
 });
 
-it('rejects unsafe launches before writing a plan', async () => {
-  const h = host({ msbImages: '0.0.1-abc-x' });
-  const runtime = microsandboxRuntime({}, h.deps);
-  const base = {
-    command: 'true',
-    env: {},
-    workspacePath: ws,
-    run,
-    harness: 'claude',
-    installCommand: 'i',
-  };
-  await expect(runtime.wrap(base)).rejects.toThrow(/home was not prepared/);
-  const context = await runtime.prepareRun!(run, {});
+it('refuses an unprepared home', async () => {
+  const runtime = microsandboxRuntime({}, host().deps);
   await expect(
     runtime.wrap({
-      ...base,
-      ...context,
-      workspacePath: h.deps.env.HOME as string,
+      command: 'true',
+      env: {},
+      workspacePath: ws,
+      run,
+      harness: 'claude',
+      installCommand: 'i',
     }),
-  ).rejects.toThrow(/broad/);
-  mkdirSync(join(ws, 'inner.git'));
+  ).rejects.toThrow(/home was not prepared/);
+});
+
+it('refuses a write path the shared mount rules protect, before it writes a plan', async () => {
   await expect(
-    runtime.wrap({ ...base, ...context, gitDir: join(ws, 'inner.git') }),
-  ).rejects.toThrow(/outside the workspace/);
-  await expect(
-    runtime.wrap({ ...base, ...context, readPaths: ['/'] }),
-  ).rejects.toThrow(/broad/);
-  await expect(
-    runtime.wrap({
-      ...base,
-      ...context,
-      readPaths: [h.deps.env.HOME as string],
-    }),
-  ).rejects.toThrow(/broad/);
-  await expect(
-    runtime.wrap({
-      ...base,
-      ...context,
-      gitDir: clone.gitDir,
-      writePaths: [clone.gitDir],
-    }),
-  ).rejects.toThrow(/protected write path/);
-  await expect(
-    runtime.wrap({
-      ...base,
-      ...context,
-      bindPaths: [
-        { source: join(root, 'cli'), target: join(root, 'elsewhere') },
-      ],
-    }),
-  ).rejects.toThrow(/outside the run home/);
+    launch(host({ msbImages: '0.0.1-abc-x' }), { writePaths: [clone.gitDir] }),
+  ).rejects.toMatchObject({ name: 'ProtectedPath' });
   expect(existsSync(join(root, 'cache/test-run.launch.json'))).toBe(false);
 });
 

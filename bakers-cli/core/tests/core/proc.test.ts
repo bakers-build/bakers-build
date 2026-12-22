@@ -2,12 +2,18 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  alive,
   defaultProcProbe,
   defaultRunProcessProbe,
   killRunProcesses,
+  type ProcessIdentity,
+  type ProcessProbe,
   type ProcProbe,
+  processIdentity,
   type RunProcessProbe,
   signalVerifiedProcess,
+  startTimeOf,
+  stopOwned,
   verifyConductorProcess,
 } from '../../src/core/proc.js';
 
@@ -585,4 +591,146 @@ describe('defaultProcProbe on macOS', () => {
     expect(defaultRunProcessProbe('darwin').supported).toBe(false);
     expect(defaultRunProcessProbe('linux').supported).toBe(true);
   });
+});
+
+describe('stopOwned', () => {
+  const OURS = ['node', 'launch.mjs', '/plans/a'];
+  const waits = { graceMs: 60, killMs: 60 };
+  const isOwned = ({ argv }: ProcessIdentity) => argv[2] === '/plans/a';
+  const errno = (code: string) => Object.assign(new Error(code), { code });
+
+  /** One pid 7 whose argv a signal may change; `undefined` is a gone process. */
+  function fake(
+    argv: string[] | undefined,
+    on: Partial<Record<string, () => string[] | undefined>> = {},
+  ) {
+    const sent: unknown[] = [];
+    let now = argv;
+    const probe: ProcessProbe = {
+      identityOf: () =>
+        now && { argv: now, exe: '', uid: 1, startTime: 1, bootId: 'b' },
+      send: (_pid, signal) => {
+        sent.push(signal);
+        const next = on[String(signal)];
+        if (next) now = next();
+      },
+    };
+    return { probe, sent };
+  }
+
+  it('sends nothing to a process that is already gone', async () => {
+    const { probe, sent } = fake(undefined);
+    expect(await stopOwned(7, isOwned, waits, probe)).toBe('gone');
+    expect(sent).toEqual([]);
+  });
+
+  it('sends nothing to a process that is not ours', async () => {
+    const { probe, sent } = fake(['vim']);
+    expect(await stopOwned(7, isOwned, waits, probe)).toBe('not-owned');
+    expect(sent).toEqual([]);
+  });
+
+  it('stops a process that ends on SIGTERM without a SIGKILL', async () => {
+    const { probe, sent } = fake(OURS, { SIGTERM: () => undefined });
+    expect(await stopOwned(7, isOwned, waits, probe)).toBe('stopped');
+    expect(sent).toEqual(['SIGTERM']);
+  });
+
+  it('kills a process that outlives the grace', async () => {
+    const { probe, sent } = fake(OURS, { SIGKILL: () => undefined });
+    expect(await stopOwned(7, isOwned, waits, probe)).toBe('stopped');
+    expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
+  });
+
+  it('never kills a pid that was recycled during the grace', async () => {
+    const { probe, sent } = fake(OURS, { SIGTERM: () => ['vim'] });
+    expect(await stopOwned(7, isOwned, waits, probe)).toBe('stopped');
+    expect(sent).toEqual(['SIGTERM']);
+  });
+
+  it('reports a process that survives SIGKILL', async () => {
+    const { probe, sent } = fake(OURS);
+    expect(await stopOwned(7, isOwned, waits, probe)).toBe('running');
+    expect(sent).toEqual(['SIGTERM', 'SIGKILL']);
+  });
+
+  it('counts a process that ends just before the signal as stopped', async () => {
+    const { probe } = fake(OURS);
+    let looks = 0;
+    const racing: ProcessProbe = {
+      identityOf: (pid) => (looks++ ? undefined : probe.identityOf(pid)),
+      send: () => {
+        throw errno('ESRCH');
+      },
+    };
+    expect(await stopOwned(7, isOwned, waits, racing)).toBe('stopped');
+  });
+
+  it('throws when the identity cannot be read, and when a signal is refused', async () => {
+    const { probe, sent } = fake(OURS);
+    const unreadable: ProcessProbe = {
+      ...probe,
+      identityOf: () => {
+        throw errno('EACCES');
+      },
+    };
+    await expect(stopOwned(7, isOwned, waits, unreadable)).rejects.toThrow(
+      'EACCES',
+    );
+    expect(sent).toEqual([]);
+    const refused: ProcessProbe = {
+      ...probe,
+      send: () => {
+        throw errno('EPERM');
+      },
+    };
+    await expect(stopOwned(7, isOwned, waits, refused)).rejects.toThrow(
+      'EPERM',
+    );
+  });
+});
+
+describe('alive', () => {
+  const answering = (code?: string): ProcessProbe => ({
+    identityOf: () => undefined,
+    send: () => {
+      if (code) throw Object.assign(new Error(code), { code });
+    },
+  });
+
+  it.each([
+    ['a process that takes the signal', undefined, true],
+    ["another user's process (EPERM)", 'EPERM', true],
+    ['a gone process (ESRCH)', 'ESRCH', false],
+  ])('%s', (_what, code, expected) => {
+    expect(alive(7, answering(code))).toBe(expected);
+  });
+
+  // 0 and negative numbers would address process groups.
+  it.each([0, -1, 1.5, Number.NaN])('pid %s is never alive', (pid) => {
+    expect(alive(pid, answering())).toBe(false);
+  });
+});
+
+describe('process identity', () => {
+  it('reads the start time as the 22nd stat field, whatever the name holds', () => {
+    const rest =
+      'S 1 1234 1234 0 -1 4194560 100 0 0 0 1 2 0 0 20 0 1 0 123456 0 0 17 2';
+    expect(startTimeOf(`1234 (cloudflared) ${rest}`)).toBe(123456);
+    expect(startTimeOf(`1234 (my (weird) cmd) ${rest}`)).toBe(123456);
+    expect(startTimeOf('garbage')).toBeNull();
+  });
+
+  it.runIf(process.platform === 'linux')(
+    'describes this very process, and no process as undefined',
+    () => {
+      const own = processIdentity(process.pid);
+      expect(own?.uid).toBe(process.getuid?.());
+      expect(own?.argv.length).toBeGreaterThan(0);
+      expect(own?.startTime).toBeGreaterThan(0);
+      expect(own?.bootId).toMatch(/^\d+$/);
+      // Above the kernel's largest pid.
+      expect(processIdentity(2 ** 22 + 1)).toBeUndefined();
+    },
+  );
 });

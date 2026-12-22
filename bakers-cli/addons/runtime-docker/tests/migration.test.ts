@@ -19,6 +19,7 @@ function fixture(options = {}) {
   const calls: string[][] = [];
   for (const path of [
     join(root, 'main'),
+    join(root, 'cli'),
     join(root, 'plugins'),
     join(root, 'transcripts'),
   ])
@@ -63,7 +64,7 @@ function fixture(options = {}) {
       HOME: join(root, 'home'),
     },
     logger: { info() {}, warn() {}, error() {}, debug() {} },
-    cliRoot: '/opt/cli',
+    cliRoot: join(root, 'cli'),
     packageDir: '/pkg',
     version: 'v1',
   });
@@ -140,35 +141,23 @@ it('checks an operator image without requiring installation or model API metadat
   expect(depsExec.some((args) => args[1] === 'build')).toBe(false);
 });
 
-it('refuses prepared grants that reopen the run Git directory or the host home', async () => {
+it('refuses a write path the shared mount rules protect, before it calls docker', async () => {
   const f = fixture();
   const context = await f.runtime.prepareRun!(f.run, f.metadata);
-  const input = {
-    command: 'true',
-    env: {},
-    workspacePath: f.ws,
-    gitDir: f.gitDir,
-    run: f.run,
-    harness: 'generic',
-    ...f.metadata,
-    ...context,
-  };
-  await expect(
-    f.runtime.wrap({ ...input, writePaths: [f.gitDir] }),
-  ).rejects.toThrow(/protected/);
-  await expect(
-    f.runtime.wrap({ ...input, writePaths: [join(context.homePath, '..')] }),
-  ).rejects.toThrow(/protected/);
   await expect(
     f.runtime.wrap({
-      ...input,
-      readPaths: [join(f.root, 'plugins')],
-      writePaths: [join(f.root, 'plugins')],
+      command: 'true',
+      env: {},
+      workspacePath: f.ws,
+      gitDir: f.gitDir,
+      run: f.run,
+      harness: 'generic',
+      ...f.metadata,
+      ...context,
+      writePaths: [f.gitDir],
     }),
-  ).rejects.toThrow(/protected/);
-  await expect(
-    f.runtime.wrap({ ...input, readPaths: [f.root] }),
-  ).rejects.toThrow(/broad/);
+  ).rejects.toMatchObject({ name: 'ProtectedPath' });
+  expect(f.calls).toEqual([]);
 });
 
 it('mounts a shared host file read-write over its target, after the run home', async () => {
@@ -192,33 +181,4 @@ it('mounts a shared host file read-write over its target, after the run home', a
   expect(home).toBeGreaterThan(-1);
   expect(shared).toBeGreaterThan(home);
   expect(out.command).not.toContain(`${source}:${target}:ro`);
-});
-
-it('refuses a shared file targeted outside the run home or sourced from a protected path', async () => {
-  const f = fixture();
-  const context = await f.runtime.prepareRun!(f.run, f.metadata);
-  const source = join(f.root, 'login.json');
-  writeFileSync(source, '{}');
-  const input = {
-    command: 'true',
-    env: {},
-    workspacePath: f.ws,
-    gitDir: f.gitDir,
-    run: f.run,
-    harness: 'generic',
-    ...f.metadata,
-    ...context,
-  };
-  await expect(
-    f.runtime.wrap({
-      ...input,
-      bindPaths: [{ source, target: join(f.ws, 'login.json') }],
-    }),
-  ).rejects.toThrow(/outside the run home/);
-  await expect(
-    f.runtime.wrap({
-      ...input,
-      bindPaths: [{ source: f.gitDir, target: join(context.homePath, 'g') }],
-    }),
-  ).rejects.toThrow(/protected/);
 });
