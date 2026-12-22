@@ -55,7 +55,7 @@ final class ConductorDeactivationReassigner {
       return;
     }
 
-    // A ticket whose run is still active stays; a lapsed claim does not hold it.
+    // A ticket with an active run stays; a lapsed claim does not hold it.
     $inFlight = $this->activeRuns->forTickets($ticketIds);
 
     $stranded = [];

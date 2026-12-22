@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
@@ -169,7 +170,9 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
     self::assertSame($this->ids($runs), $this->ids($cancelled));
     self::assertSame(1, $this->commentCount());
     $comments = $this->container->get('entity_type.manager')->getStorage('bb_comment')->loadByProperties(['ticket_id' => $ticket->id()]);
-    $body = (string) reset($comments)->get('body')->value;
+    $comment = reset($comments);
+    self::assertInstanceOf(BbCommentInterface::class, $comment);
+    $body = (string) $comment->get('body')->value;
     foreach ($runs as $run) {
       self::assertSame('cancelled', $this->reloadRun($run)->getRunState());
       self::assertStringContainsString('Run ' . $run->uuid() . ' cancelled by uid1-dummy: box restarted', $body);
@@ -475,7 +478,8 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
    */
   public function testRestartIsAllOrNothing(): void {
     // Owns the first ticket's machine and may edit no ticket.
-    $person = $this->container->get('entity_type.manager')->getStorage('user')->create(['name' => 'machine-owner', 'status' => 1]);
+    $person = $this->container->get('entity_type.manager')->getStorage('user')
+      ->create(['name' => 'machine-owner', 'status' => 1]);
     assert($person instanceof UserInterface);
     $person->save();
     $this->machine->set('owner_user_id', $person->id())->save();

@@ -144,8 +144,10 @@ final class ActiveRuns {
    *   The runs keyed by id.
    */
   private function load(QueryInterface $query): array {
+    $ids = $query->sort('id')->execute();
+    assert(is_array($ids));
     /** @var array<int|string, \Drupal\bb_core\Entity\BbRunInterface> $runs */
-    $runs = $this->entityTypeManager->getStorage('bb_run')->loadMultiple($query->sort('id')->execute());
+    $runs = $this->entityTypeManager->getStorage('bb_run')->loadMultiple($ids);
     return $runs;
   }
 
