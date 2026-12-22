@@ -91,6 +91,13 @@ signs in through the site: `ddev start` creates missing OAuth keys in the `oauth
 the recipe installers write the `headscale` client (`drush bb:vpn-client`). A Tailscale client on the `ddev_default` network that
 trusts the mkcert root logs in with
 `tailscale up --login-server https://vpn.<project>.ddev.site`.
+Headscale waits for `ddev init` to finish: a request during the install breaks the site's cache.
+
+`bash tests/e2e/vpn/run.sh` runs the whole flow on a `recipe-test` site in about two minutes: a runner
+joins `north-bot-runner`, `north-lead` signs in and gets SSH, `south-lead` does not, and leaving the
+team or a block ends access. It uses this host's `tailscale` binaries in containers, needs a built
+`bakers-cli`, and restores the site and the network. No CI job runs it, because CI has no Headscale
+with a trusted certificate; run it by hand for a change to the network, its login, sync or join.
 
 ## Config export check at commit
 
