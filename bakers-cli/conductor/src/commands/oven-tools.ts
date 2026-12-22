@@ -31,7 +31,7 @@ const processIo: OvenToolsIo = {
 };
 
 /** Exit codes mirror `bakers tools`. */
-export const EXIT = {
+const EXIT = {
   ok: 0,
   toolError: 1,
   rejected: 3,

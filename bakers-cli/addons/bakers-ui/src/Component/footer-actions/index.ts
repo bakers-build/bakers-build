@@ -115,12 +115,6 @@ export const withActionPipes = (
   return parts;
 };
 
-/** Pipe-joined chips from an action-item list (thin wrapper over {@link withActionPipes}). */
-export const footerActionChips = (
-  items: readonly ActionItem[],
-  sepIdPrefix = 'footer-actions-sep',
-): VNode[] => withActionPipes(sepIdPrefix, items);
-
 /**
  * Full screen-actions row: lead pad + piped action-items + width pad.
  * Returns `null` when `items` is empty — caller omits the row.
@@ -151,9 +145,6 @@ export const footerActions = (
     }),
   );
 };
-
-/** @deprecated Use {@link footerActions}. */
-export const footerActionsRow = footerActions;
 
 /**
  * Parse a legacy ladder string (`n new · e edit`) into action-items.

@@ -47,7 +47,7 @@ interface EditAssignmentInput {
   readonly document: TicketDetailDocument;
 }
 
-export const editAssignmentInputContext = defineContext<EditAssignmentInput>(
+const editAssignmentInputContext = defineContext<EditAssignmentInput>(
   'edit-assignment-input',
   'input',
 );

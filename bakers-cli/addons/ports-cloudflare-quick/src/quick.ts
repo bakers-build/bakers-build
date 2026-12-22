@@ -139,7 +139,7 @@ export function buildArgs(
  *  `--config <dir>/…` marker) is actually serving the DESIRED origin before
  *  trusting it (BB-681 review I2 remainder). `null` when the argv carries
  *  no `--url` at all (not one of ours, or a shape this parser predates). */
-export function originFromArgv(argv: readonly string[]): QuickOrigin | null {
+function originFromArgv(argv: readonly string[]): QuickOrigin | null {
   const urlIdx = argv.indexOf('--url');
   if (urlIdx === -1 || urlIdx + 1 >= argv.length) return null;
   const service = argv[urlIdx + 1] as string;

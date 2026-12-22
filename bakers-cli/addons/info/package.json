@@ -22,9 +22,6 @@
     "@bakers-build/conductor": "workspace:^",
     "@bakers-build/core": "workspace:^"
   },
-  "dependencies": {
-    "commander": "^12.1.0"
-  },
   "devDependencies": {
     "@bakers-build/conductor": "workspace:^",
     "@bakers-build/core": "workspace:^",

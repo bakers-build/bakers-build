@@ -18,7 +18,7 @@ export function parseJson(output: string, command: string): unknown {
   }
 }
 
-export function parsePaneSplit(output: string): string {
+function parsePaneSplit(output: string): string {
   const parsed = parseJson(output, 'pane split');
   const paneId = isRecord(parsed)
     ? (parsed.result as { pane?: { pane_id?: unknown } } | undefined)?.pane

@@ -1,11 +1,6 @@
-import {
-  defaultRootGitExec,
-  deriveCheckoutRoot,
-  type RootGitExec,
-} from '@bakers-build/core';
+import { deriveCheckoutRoot, type RootGitExec } from '@bakers-build/core';
 
 export type { RootGitExec };
-export { defaultRootGitExec };
 
 /**
  * herdr's own name for the shared checkout-root anchor (BB-177), kept as a

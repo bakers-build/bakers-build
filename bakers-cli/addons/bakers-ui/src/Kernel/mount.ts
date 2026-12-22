@@ -481,7 +481,7 @@ export const regionRoot = (region: string, ...children: VNode[]): VNode =>
  * `tests-bun/Kernel/project-overview-pin.test.ts` is a pinned picture and it
  * caught it the moment the projects screen converted.
  */
-export const BODY_INSET = 2;
+const BODY_INSET = 2;
 
 /**
  * The root a CONVERTED screen's body hangs under: {@link regionRoot}'s shape,

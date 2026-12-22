@@ -54,7 +54,7 @@ function str(value: unknown): string | undefined {
 }
 
 /** In the fieldset, or the sideloaded ticket stops resolving (spec fact 5). */
-export const RUN_LIST_RELATIONSHIPS = ['ticket_id'] as const;
+const RUN_LIST_RELATIONSHIPS = ['ticket_id'] as const;
 type RunListRelationship = (typeof RUN_LIST_RELATIONSHIPS)[number];
 
 /** Requested, rendered by no column: `closed` feeds the closed predicate in
@@ -68,7 +68,7 @@ const RUN_PREDICATE_ATTRIBUTES = ['closed'] as const;
  * `Ctx` is `nowSeconds`: STATE is the derived liveness status and STARTED the
  * relative start age, and both need a clock the row does not carry.
  */
-export const RUN_COLUMNS = [
+const RUN_COLUMNS = [
   {
     key: 'run',
     label: 'RUN',
@@ -229,7 +229,7 @@ export const CONDUCTOR_RUN_TICKET_INCLUDE_FIELDS: string[] = [
  * AGENT is dropped — the conductor is constant on this page, and so is its
  * agent-per-run detail of little use here.
  */
-export const CONDUCTOR_RUN_COLUMNS = [
+const CONDUCTOR_RUN_COLUMNS = [
   RUN_COLUMNS[0], // RUN
   RUN_COLUMNS[1], // TICKET
   {
@@ -394,7 +394,7 @@ export async function loadUserRuns(
  * include happened to send". A missing or unparseable start sorts LAST, so a
  * malformed row can never take the top slot and be the one Enter opens by default.
  */
-export function compareRunsNewestFirst(
+function compareRunsNewestFirst(
   a: JsonApiResource,
   b: JsonApiResource,
 ): number {

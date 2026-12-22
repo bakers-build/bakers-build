@@ -106,7 +106,7 @@ export function detectLibcFamily(probe: {
 }
 
 /** The real probe. Every leg is wrapped: an inconclusive read must not throw. */
-export function nodeLibcFamily(): LibcFamily {
+function nodeLibcFamily(): LibcFamily {
   return detectLibcFamily({
     platform: process.platform,
     readProcSelfMaps: () => {

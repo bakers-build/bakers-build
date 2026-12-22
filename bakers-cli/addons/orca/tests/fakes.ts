@@ -1,6 +1,6 @@
 import { OrcaError, type OrcaExec } from '../src/orca-cli.js';
 
-export const REACHABLE = { runtime: { reachable: true, state: 'ready' } };
+const REACHABLE = { runtime: { reachable: true, state: 'ready' } };
 
 /**
  * A scripted `orca`: records every call and answers by the first two argv

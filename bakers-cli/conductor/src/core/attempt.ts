@@ -31,7 +31,7 @@ export function attemptSessionId(runUuid: string, attempt: number): string {
 }
 
 /** Bound on how many re-dispatches of one run this family covers. */
-export const MAX_ATTEMPTS = 25;
+const MAX_ATTEMPTS = 25;
 
 /**
  * The full candidate sequence for a run, attempt 0 first. Both the dispatch

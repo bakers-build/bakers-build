@@ -114,7 +114,7 @@ export const msbList =
     ).map(({ name, status }) => ({ name, running: status === 'Running' }));
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: baseline: existing function over the limit
-export function microsandboxBackend(
+function microsandboxBackend(
   options: MicrosandboxOptions,
   deps: MicrosandboxDeps,
 ): VmBackend {

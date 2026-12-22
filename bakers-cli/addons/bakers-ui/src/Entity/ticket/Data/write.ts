@@ -6,7 +6,7 @@
 import type { DropshClient, ResourceWriteBody } from '../../../types.js';
 
 /** The JSON:API resource type every ticket write addresses. */
-export const TICKET_TYPE = 'bb_ticket--bb_ticket';
+const TICKET_TYPE = 'bb_ticket--bb_ticket';
 
 /**
  * PATCH a ticket's assignment (`assignee_user_id` / `conductor_id`).

@@ -51,7 +51,7 @@ export class LockTimeoutError extends Error {
 // way — only cross-process machine-wide reconciliation (`up`/`reap`) does,
 // so this scopes the degradation to exactly the Linux-only piece, not the
 // whole addon.
-export class UnsupportedPlatformError extends Error {
+class UnsupportedPlatformError extends Error {
   constructor(feature: string) {
     super(
       `${feature} requires Linux (uses flock/ss//proc) — not available on ` +

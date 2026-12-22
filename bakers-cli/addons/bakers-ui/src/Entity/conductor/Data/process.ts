@@ -118,7 +118,7 @@ export interface ConductorProcessHost {
  * against this machine's own — rather than on `isLocal`'s filesystem check,
  * which two machines whose checkouts share a path can both satisfy.
  */
-export async function defaultThisHostKey(): Promise<string> {
+async function defaultThisHostKey(): Promise<string> {
   const ctx = await readMachineContext(machineContextPath());
   return ctx.machine_id ?? '';
 }
