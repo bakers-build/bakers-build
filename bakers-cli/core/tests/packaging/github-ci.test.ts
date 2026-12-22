@@ -255,6 +255,24 @@ describe('GitHub migration checks', () => {
     );
   });
 
+  it('tui_musl takes only names from bun-runtime that it exports', async () => {
+    const script = parse(read('.github/workflows/checks.yml'))
+      .jobs.tui_musl.steps.map((step: { run?: string }) => step.run ?? '')
+      .join('\n');
+    const names = script
+      .match(/const \{([^}]*)\} = await import\(.*bun-runtime\.js/)?.[1]
+      .split(',')
+      .map((name: string) => name.trim())
+      .filter(Boolean);
+    expect(names).not.toHaveLength(0);
+    // Computed path: a literal import makes `pnpm unused` count every export as used.
+    const source = ['ui', 'src', 'bun-runtime.ts'].join('/');
+    const runtime = await import(
+      new URL(`../../../${source}`, import.meta.url).href
+    );
+    expect(Object.keys(runtime)).toEqual(expect.arrayContaining(names));
+  });
+
   it('requires a real Bubblewrap lifecycle probe outside the unit-test container', () => {
     const workflow = parse(read('.github/workflows/checks.yml'));
     const job = workflow.jobs.runtime_bwrap;

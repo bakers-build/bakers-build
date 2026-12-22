@@ -2429,6 +2429,17 @@ describe('slot catalogs for runtime, executor and workspace', () => {
       expect(cfg.watch_paths?.files.join()).toMatch(/\.ddev\/config\.yaml/);
     });
 
+    it("watches them too when the kits stand under the machine's addons[]", async () => {
+      const dir = writeMachine(
+        `addons: ['@bakers-build/addon-codex', { use: './vm.js', with: { kits: ['ddev'] } }],`,
+      );
+      writeFileSync(join(dir, 'vm.js'), vmRuntime);
+      const cfg = await load('', false);
+      const kits = join(dirname(cfg.config_path), 'kits');
+      expect(cfg.watch_paths?.dirs).toContain(kits);
+      expect(cfg.watch_paths?.files.join()).toMatch(/\.ddev\/config\.yaml/);
+    });
+
     it('watches no DDEV config or kit folder without kits', async () => {
       const cfg = await project('', true);
       expect(cfg.kits).toBeUndefined();

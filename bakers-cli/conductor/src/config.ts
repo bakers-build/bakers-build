@@ -1361,7 +1361,7 @@ async function loadEngineConfig(
   const kits = projectRuntime?.kits;
   const usesKits =
     kits ||
-    machineCtx.runtime?.catalog?.some(
+    [...(machineCtx.runtime?.catalog ?? []), ...(machineCtx.addons ?? [])].some(
       (entry) =>
         typeof entry !== 'string' &&
         (entry.with as { kits?: string[] } | undefined)?.kits,

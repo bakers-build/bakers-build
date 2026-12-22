@@ -76,9 +76,14 @@ export interface TicketState {
 export interface VmInfo {
   name: string;
   running: boolean;
+  /** It ended without a stop. */
+  crashed?: boolean;
   /** `<host path>:<path inside>[:ro]` each; absent when the listing shows none. */
   mounts?: string[] | undefined;
 }
+
+/** A sandbox must stay as it is while something works in it: the hold ends once it is free. */
+export class SandboxInUse extends Error {}
 
 /** The agent a sandbox is made or started for. */
 export interface VmAgent
@@ -175,9 +180,14 @@ export interface VmBackend {
   allow?(name: string, hosts: string[]): Promise<void>;
   /** Kept in the ticket's state, for {@link mismatch}. */
   record?(spec: VmSpec): Record<string, unknown>;
-  /** Why a recorded sandbox must not be touched at all, checked before anything else. */
+  /**
+   * Whether a command tool still works in the running sandbox; rejects when that cannot be told.
+   * Its presence lets the core replace an unused sandbox that crashed or no longer fits.
+   */
+  commandRuns?(name: string): Promise<boolean>;
+  /** Why a recorded sandbox must be neither used nor replaced, checked before anything else; says how to go on. */
   refuse?(state: TicketState, clone: RunClone): string | undefined;
-  /** Why a recorded sandbox no longer fits the options; the core adds how to recreate it. */
+  /** Why a recorded sandbox no longer fits the options; the core replaces it or says how to. */
   mismatch?(state: TicketState, spec: VmSpec): string | undefined;
   /** Why a closed ticket's sandbox must stay; the full message after the label. */
   keep?(vm: VmInfo): string | undefined;

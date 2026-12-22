@@ -18,6 +18,7 @@ import {
   kitGuard,
   kitIds,
   resolveKits,
+  SandboxInUse,
   type VmAgent,
   type VmBackend,
   type VmDeps,
@@ -27,7 +28,7 @@ import {
 } from '@bakers-build/addon-runtime-vm';
 import type { BbRuntime } from '@bakers-build/conductor/contract';
 import { shellQuote } from '@bakers-build/core';
-import { netArgs } from './network.js';
+import { netArgs, sameNet } from './network.js';
 
 export interface MicrosandboxOptions extends VmOptions {
   /** Extra absolute host paths mounted read-only at the same path. */
@@ -118,7 +119,11 @@ export const msbList =
       JSON.parse(
         (await msb(['ls', '--format', 'json'])).stdout || '[]',
       ) as Array<{ name: string; status: string }>
-    ).map(({ name, status }) => ({ name, running: status === 'Running' }));
+    ).map(({ name, status }) => ({
+      name,
+      running: status === 'Running',
+      crashed: status === 'Crashed',
+    }));
 
 /** The kits of machine and project, refusing what an image cannot hold. */
 function imageKits(
@@ -166,48 +171,14 @@ function imageKits(
   return { kits, ids, kitKeys };
 }
 
-function microsandboxBackend(
+/** Builds and loads each agent's VM image once; answers with its name. */
+function vmImages(
+  label: string,
   options: MicrosandboxOptions,
   deps: MicrosandboxDeps,
-): VmBackend {
-  const label = 'runtime-microsandbox';
-  const msb = (
-    args: string[],
-    env: Record<string, string> = {},
-    input?: string,
-  ) =>
-    deps.exec('msb', args, {
-      env: { MSB_HOME: deps.msbHome, ...env },
-      ...(input === undefined ? {} : { input }),
-    });
-  const { kits, ids, kitKeys } = imageKits(label, options, deps);
-  const user = `${deps.uid}:${deps.gid}`;
-  const file = (name: string, kind: string) =>
-    join(deps.cachePath, `${name}.${kind}`);
-  // In msb's own directory: a socket path has room for 108 bytes, and the cache may lie deep.
-  const socketDir = join(deps.msbHome, 'bakers');
-  const socketOf = (name: string) => join(socketDir, `${name}.sock`);
-  const readRecord = <T>(path: string): T | undefined => {
-    try {
-      return JSON.parse(readFileSync(path, 'utf8'));
-    } catch {
-      return undefined;
-    }
-  };
-  const writeRecord = (path: string, value: unknown) =>
-    writeFileSync(path, JSON.stringify(value), { mode: 0o600 });
-  /** This runner's tool server; a launch takes it along, as other runners share the cache directory. */
-  let toolsPort: number | undefined;
-  const secretValues = Object.fromEntries(
-    Object.entries(options.secrets ?? {}).map(([k, { value }]) => [k, value]),
-  );
-  /** The model credentials this runner started a VM with; a restarted runner learns them from the next run. */
-  const credentialsOf = new Map<string, Record<string, string>>();
-  /** VMs whose dockerd and tool relay this runner brought up. */
-  const booted = new Set<string>();
-
-  const list = msbList(msb);
-
+  msb: (args: string[]) => Promise<{ stdout: string }>,
+  { kits, ids, kitKeys }: ReturnType<typeof imageKits>,
+) {
   const images = new Map<string, Promise<string>>();
   const loadImage = async (image: string) => {
     mkdirSync(deps.cachePath, { recursive: true, mode: 0o700 });
@@ -307,7 +278,7 @@ function microsandboxBackend(
     await loadImage(image);
     return image;
   };
-  const imageFor = (install: string | undefined) => {
+  return (install: string | undefined) => {
     const key = options.image ?? install ?? '';
     const found = images.get(key);
     if (found) return found;
@@ -316,6 +287,52 @@ function microsandboxBackend(
     made.catch(() => images.delete(key));
     return made;
   };
+}
+
+function microsandboxBackend(
+  options: MicrosandboxOptions,
+  deps: MicrosandboxDeps,
+): VmBackend {
+  const label = 'runtime-microsandbox';
+  const msb = (
+    args: string[],
+    env: Record<string, string> = {},
+    input?: string,
+  ) =>
+    deps.exec('msb', args, {
+      env: { MSB_HOME: deps.msbHome, ...env },
+      ...(input === undefined ? {} : { input }),
+    });
+  const resolved = imageKits(label, options, deps);
+  const { kits, kitKeys } = resolved;
+  const user = `${deps.uid}:${deps.gid}`;
+  const file = (name: string, kind: string) =>
+    join(deps.cachePath, `${name}.${kind}`);
+  // In msb's own directory: a socket path has room for 108 bytes, and the cache may lie deep.
+  const socketDir = join(deps.msbHome, 'bakers');
+  const socketOf = (name: string) => join(socketDir, `${name}.sock`);
+  const readRecord = <T>(path: string): T | undefined => {
+    try {
+      return JSON.parse(readFileSync(path, 'utf8'));
+    } catch {
+      return undefined;
+    }
+  };
+  const writeRecord = (path: string, value: unknown) =>
+    writeFileSync(path, JSON.stringify(value), { mode: 0o600 });
+  /** This runner's tool server; a launch takes it along, as other runners share the cache directory. */
+  let toolsPort: number | undefined;
+  const secretValues = Object.fromEntries(
+    Object.entries(options.secrets ?? {}).map(([k, { value }]) => [k, value]),
+  );
+  /** The model credentials this runner started a VM with; a restarted runner learns them from the next run. */
+  const credentialsOf = new Map<string, Record<string, string>>();
+  /** VMs whose dockerd and tool relay this runner brought up. */
+  const booted = new Set<string>();
+
+  const list = msbList(msb);
+
+  const imageFor = vmImages(label, options, deps, msb, resolved);
 
   /** `msb create`, for a ticket's VM and the warm-up's alike. */
   const createVm = async (
@@ -502,6 +519,22 @@ function microsandboxBackend(
       ...(args.length ? ['sh', ...args] : []),
     ]);
   };
+  /** Not through `exec`, which would bring the VM up first. */
+  const commandRuns = async (name: string) =>
+    (
+      await msb([
+        'exec',
+        '--no-stdin',
+        '-u',
+        user,
+        name,
+        '--',
+        'sh',
+        '-c',
+        // Only a held lock exits 75; any other failure is msb's or the VM's.
+        `flock -xn -E 75 ${COMMAND_LOCK} true || { [ $? = 75 ] && echo held; }`,
+      ])
+    ).stdout.trim() === 'held';
   const netOf = (agent: VmAgent) => netArgs(options, modelOf(agent));
   /** The VM has no Git user, and an uncommitted change is gone at the next run. */
   const gitIdentity = async (): Promise<Record<string, string>> => {
@@ -524,6 +557,8 @@ function microsandboxBackend(
     };
   };
   const templateOf = (name: string) => `bakers-warm-${name}`;
+  const removeCommand = (name: string) =>
+    `MSB_HOME=${deps.msbHome} msb rm -f ${name}`;
   const client = `MSB_HOME=${shellQuote(deps.msbHome)} msb`;
 
   return {
@@ -569,14 +604,10 @@ function microsandboxBackend(
         const started = readRecord<{ digest: string }>(file(name, 'started'));
         // msb takes a secret's value only at a start.
         if (started?.digest !== digestOf(name) && (await isRunning(name))) {
-          // Apart from the lock check, which would call a failed start a running command.
-          await up(name);
-          await exec(name, `flock -xn ${COMMAND_LOCK} true`).catch((err) => {
-            throw new Error(
+          if (await commandRuns(name))
+            throw new SandboxInUse(
               `a command still runs in sandbox ${name}, which needs a restart for the new model credential`,
-              { cause: err },
             );
-          });
           await stop(name);
         }
       }
@@ -585,23 +616,26 @@ function microsandboxBackend(
     stop,
     remove,
     exec,
-    removeCommand: (name) => `MSB_HOME=${deps.msbHome} msb rm -f ${name}`,
-    removeHelp: (name) =>
-      `Run \`MSB_HOME=${deps.msbHome} msb rm -f ${name}\` once nothing uses it`,
+    commandRuns,
+    removeCommand,
+    removeHelp: (name) => `Run \`${removeCommand(name)}\` once nothing uses it`,
 
     // This runtime changes no network rule or secret of an existing VM.
     record: ({ agent }) => ({ net: netOf(agent), kits: kitKeys }),
-    mismatch(state, { agent }) {
-      if (JSON.stringify(state.net) !== JSON.stringify(netOf(agent)))
-        return 'was created for other hosts or secrets';
+    // Held, not replaced: a mistyped version would cost the ticket its data.
+    refuse(state) {
       const recorded = state.kits as string[] | undefined;
       const fits = recorded
         ? JSON.stringify(recorded) === JSON.stringify(kitKeys)
         : kits.every(({ name }) => BEFORE_KITS.includes(name));
       return fits
         ? undefined
-        : `was created with kits ${JSON.stringify(recorded ?? [])}, configured ${JSON.stringify(kitKeys)}`;
+        : `sandbox ${state.name} was created with kits ${JSON.stringify(recorded ?? [])}, configured ${JSON.stringify(kitKeys)}; restore them, or remove it with \`${removeCommand(state.name)}\` to recreate it, which loses its database and uncommitted work`;
     },
+    mismatch: (state, { agent }) =>
+      sameNet(state.net as string[] | undefined, netOf(agent))
+        ? undefined
+        : 'was created for other hosts or secrets',
 
     toolsUrl(hostUrl) {
       const url = new URL(hostUrl);

@@ -36,6 +36,8 @@ export interface VmHost {
   cli: string;
   /** Makes removing a sandbox fail while true. */
   failRemove: boolean;
+  /** It replaces an unused sandbox that no longer fits, instead of holding the run. */
+  replaces?: boolean;
   /** Options it refuses at start. */
   unsupported: (keyof VmOptions)[];
 }
@@ -166,12 +168,20 @@ export function vmContract(id: string, makeHost: () => VmHost) {
       expect(host.vms.size).toBe(2);
     });
 
-    it('holds a run whose sandbox lacks a mount and names the command that removes it', async () => {
+    it('replaces a sandbox that lacks a mount, or holds the run and names the command that removes it', async () => {
       const rt = runtime();
       await start(rt, 'run-1');
       const added = join(root, 'cli/new');
       mkdirSync(added);
       const again = start(rt, 'run-2', 'bb-7', { readPaths: [added] });
+      if (host.replaces) {
+        const creates = () => argv.filter((a) => a.includes(' create ')).length;
+        const before = creates();
+        await again;
+        expect(creates()).toBe(before + 1);
+        expect([...host.vms.keys()]).toEqual([nameOf('bb-7')]);
+        return;
+      }
       await expect(again).rejects.toThrow(DispatchBlocked);
       await expect(again).rejects.toThrow(
         /lacks \S+\/cli\/new:ro; remove it with `.*bb-7` to recreate it/,
