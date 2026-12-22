@@ -83,6 +83,23 @@ project rulesets. Other addon QA commands and generic snapshot, multisite and co
 machinery have been removed. The standalone playground uses its own `ddev init` for a minimal
 Drupal installation; it is not a full recipe-test control plane.
 
+### Private network (Headscale)
+
+DDEV runs Headscale with the `vpn` profile's config at `https://vpn.<project>.ddev.site`
+(`.ddev/docker-compose.headscale.yaml`; `tests/contract/compose.sh` keeps both configs equal). It
+signs in through the site: `ddev start` creates missing OAuth keys in the `oauth_keys` volume, and
+the recipe installers write the `headscale` client (`drush bb:vpn-client`). A Tailscale client on the `ddev_default` network that
+trusts the mkcert root logs in with
+`tailscale up --login-server https://vpn.<project>.ddev.site`.
+Headscale waits for `ddev init` to finish: a request during the install breaks the site's cache.
+
+`bash tests/e2e/vpn/run.sh` runs the whole flow on a `recipe-test` site in about five minutes: a runner
+joins `north-bot-runner`, `north-lead` signs in and gets SSH, `south-lead` does not, and leaving the
+team or a block ends access. It then does the same with a second Headscale as a workspace's own, through
+`bakers tailscale sync`; `run.sh site` or `run.sh own` runs one half. It uses this host's `tailscale` binaries in containers, needs a built
+`bakers-cli`, and restores the site and the network. No CI job runs it, because CI has no Headscale
+with a trusted certificate; run it by hand for a change to the network, its login, sync or join.
+
 ## Config export check at commit
 
 `.githooks/pre-commit` runs `scripts/check-config-export-clean.sh` in DDEV, only when the commit touches
@@ -158,7 +175,7 @@ section is absent on every other site.
 | Fixture account | Memberships or site role | Purpose |
 |---|---|---|
 | `fixture-agent` | Northside lead, Platform Crew, Southside member | Runner agent of `bakers-e2e-project` and the Runner test setup |
-| `fixture-automation` | Northside contributor service account, Automation Crew (no password) | Execution identity of the seeded monthly trigger on *Monthly Drupal update* |
+| `fixture-automation` | Northside contributor service account, Automation Crew (no password) | Execution identity of the seeded monthly trigger on *Monthly Drupal update*; owns the bot machine `north-bot-runner`, which `north-lead` sees through Automation Crew and `south-lead` does not |
 | `fixture-onboarding` | Northside lead, Design Crew; onboarding not completed (scenarios reset it) | Onboarding wizard's first-project step: Yes, Later, invalid input |
 | `fixture-onboarding-guest` | Northside guest; onboarding not completed (scenarios reset it) | Onboarding wizard without the first-project step |
 | `fixture-app` | Northside lead, North Crew | Registers runners, which grants it the app rank |

@@ -13,6 +13,7 @@ import {
   readCliVersion,
   readMachineContext,
 } from '@bakers-build/core';
+import { startAddons } from './addons.js';
 import type { DaemonDeps } from './install.js';
 import type { RunDeps } from './run.js';
 
@@ -49,6 +50,10 @@ export function nodeRunDeps(host?: BbCommandHost): RunDeps {
     statePath: d.statePath,
     remote: () => machineRemote(host),
     hostKey: d.hostKey,
+    startAddons: () =>
+      startAddons(host?.resolveBases ?? [import.meta.url], (line) =>
+        console.log(line),
+      ),
     spawn: spawnDetachedConductor,
     running: (row, hostKey) => classify(row, hostKey) !== 'offline',
     readVersion: () => readCliVersion(),

@@ -15,6 +15,8 @@ import { Drush } from '../../support/drush';
 import { join } from 'node:path';
 import type { Locator, Page, Request } from '@playwright/test';
 import { test, expect } from '../../bdd.fixtures';
+import { commandText } from '../../support/command-text';
+import { openDialog, openInDialog } from '../../support/dialog';
 import { RAIL_ISLAND } from '../../support/shell';
 
 const { Given, When, Then, After } = createBdd(test);
@@ -33,6 +35,7 @@ interface SettingsWorld {
 let world: SettingsWorld | undefined;
 let current: Surface = 'project';
 let strangerStatus: number | undefined;
+const vpnSecrets: string[] = [];
 
 function php(code: string): string {
   return Drush.exec(`php:eval '${code}'`).trim();
@@ -64,6 +67,7 @@ function removeWorld(slug: string): void {
 }
 
 After({ tags: '@feature:settings-tabs' }, async () => {
+  vpnSecrets.length = 0;
   if (!world) return;
   const { slug } = world;
   world = undefined;
@@ -382,4 +386,49 @@ Then(/^the rail row of the favorite project shows its (image|initials)$/, async 
   if (!world) throw new Error('No disposable Settings world was built.');
   expect((await page.goto(world.projectPage))?.status()).toBe(200);
   await expectMark(railMark(page, world.names.project), shown === 'image');
+});
+
+const VPN_CLIENT = 'VPN sign-in client';
+let vpnPageStatus = 0;
+
+async function openVpnClient(page: Page): Promise<Locator> {
+  await openInDialog(page, page.getByRole('link', { name: VPN_CLIENT }));
+  return openDialog(page);
+}
+
+Then('no VPN sign-in client is offered', async ({ page }) => {
+  await expect(page.getByRole('link', { name: VPN_CLIENT })).toHaveCount(0);
+});
+
+When('I press {string} in the VPN sign-in client dialog', async ({ page }, button: string) => {
+  const dialog = await openVpnClient(page);
+  for (const secret of vpnSecrets) await expect(dialog).not.toContainText(secret);
+  await dialog.getByRole('button', { name: button }).click();
+});
+
+Then('the VPN client ID and a new secret are shown', async ({ page }) => {
+  await expect(openDialog(page)).toContainText('shown once');
+  expect(await commandText(openDialog(page), 'Copy the client ID')).toMatch(/^headscale-[0-9a-f-]{36}$/);
+  const secret = await commandText(openDialog(page), 'Copy the secret');
+  expect(secret.length).toBeGreaterThan(30);
+  expect(vpnSecrets).not.toContain(secret);
+  vpnSecrets.push(secret);
+});
+
+When('I close the VPN sign-in client dialog', async ({ page }) => {
+  await openDialog(page).getByRole('link', { name: 'Done' }).click();
+  await expect(openDialog(page)).toHaveCount(0);
+});
+
+Then('the VPN sign-in client dialog offers {string}', async ({ page }, button: string) => {
+  const dialog = await openVpnClient(page);
+  await expect(dialog.getByRole('button', { name: button })).toBeVisible();
+});
+
+When('I request the VPN sign-in client page of {string}', async ({ page }, slug: string) => {
+  vpnPageStatus = (await page.goto(`/${slug}/vpn-client`))?.status() ?? 0;
+});
+
+Then('the VPN sign-in client page answers {int}', async ({}, status: number) => {
+  expect(vpnPageStatus).toBe(status);
 });

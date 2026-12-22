@@ -13,8 +13,9 @@ while [ "$#" -gt 0 ]; do
 done
 case "$provider" in existing-config|recipe|recipe-test) ;; *) echo 'Unsupported init provider' >&2; exit 1 ;; esac
 cd "${DDEV_APPROOT:-$(pwd)}"
-# Any reinstall invalidates `ddev provision`'s record of the installed provider.
-rm -f .ddev/.bakers-test/profile
+# Any reinstall invalidates `ddev provision`'s record of the installed provider, and keeps a
+# starting Headscale away from the site until it is installed (docker-compose.headscale.yaml).
+rm -f .ddev/.bakers-test/profile .ddev/.bakers-test/installed
 node .bakers/scripts/setup-worktree.mjs
 # Check the registry before startup: an existing name must belong to this exact root.
 ddev list -j | node --input-type=module -e '
@@ -47,6 +48,7 @@ case "$provider" in
   existing-config)
     mkdir -p tests/artifacts/bakers
     ddev drush site:install --existing-config -y 2>&1 | tee tests/artifacts/bakers/init-existing-config.log
+    ddev drush bb:vpn-client
     ;;
   recipe)
     ddev exec bash /var/www/html/.ddev/providers/recipe-install.sh recipe /var/www/html/.ddev/commands/web/bakers-init-playground
@@ -55,3 +57,5 @@ case "$provider" in
     ddev exec bash /var/www/html/.ddev/providers/recipe-install.sh recipe-test /var/www/html/.ddev/commands/web/bakers-init-test
     ;;
 esac
+mkdir -p .ddev/.bakers-test
+touch .ddev/.bakers-test/installed

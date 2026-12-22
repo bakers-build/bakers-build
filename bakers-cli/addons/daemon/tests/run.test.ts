@@ -106,6 +106,7 @@ describe('bakers daemon run', () => {
         },
       }),
       hostKey: async () => 'host-a',
+      startAddons: async () => {},
       spawn: async (req) => {
         spawns.push(req);
         const id = `id-${nameOf(req)}`;

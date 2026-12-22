@@ -3,6 +3,7 @@
 import { createBdd } from 'playwright-bdd';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../bdd.fixtures';
+import { commandText } from '../command-text';
 import { php } from '../drush';
 import { uidOf } from '../shell';
 
@@ -11,17 +12,6 @@ const { Given, When, Then, After } = createBdd(test);
 interface IssuedKey {
   clientId: string;
   secret: string;
-}
-
-/**
- * Reads the command text out of a `setup_command` copy item, located by its
- * Copy control's accessible label (Client ID and Secret are no longer plain
- * readonly fields, see ApiKeyCreateForm::buildResult()).
- */
-async function commandText(scope: Page | ReturnType<Page['locator']>, label: string): Promise<string> {
-  return scope
-    .locator(`xpath=.//div[@x-data][.//button[@aria-label="${label}"]]//code`)
-    .innerText();
 }
 
 let issuedKey: IssuedKey | undefined;
