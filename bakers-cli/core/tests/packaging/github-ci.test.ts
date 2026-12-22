@@ -16,7 +16,12 @@ const read = (path: string) =>
   readFileSync(new URL(`../../../../${path}`, import.meta.url), 'utf8');
 
 // Jobs that run after the merge (push) and before main, not on PRs into next.
-const AFTER_MERGE = ['image_gate', 'tui_musl', 'release_rehearsal'];
+const AFTER_MERGE = [
+  'composer_audit',
+  'image_gate',
+  'tui_musl',
+  'release_rehearsal',
+];
 // Run on every PR, whatever `changes` decides.
 const ALWAYS = ['branch_policy', 'mr_title', 'docs_pages'];
 // Only an explicit `false` skips; an empty output runs (and requires) everything.
@@ -435,6 +440,150 @@ describe('GitHub migration checks', () => {
       },
     });
     expect(result.status).toBe(status);
+  });
+
+  it.each([
+    ['advisory audit failed', 'failure', 'success', 0],
+    ['advisory audit cancelled', 'cancelled', 'success', 0],
+    ['advisory audit skipped', 'skipped', 'success', 0],
+    ['image_gate failed beside the audit', 'failure', 'failure', 1],
+  ])('required on a PR into main: %s', (_case, audit, gate, status) => {
+    const step = parse(read('.github/workflows/checks.yml')).jobs.required
+      .steps[0];
+    const result = spawnSync('sh', ['-c', step.run], {
+      env: {
+        ...process.env,
+        RESULTS: JSON.stringify({
+          composer_audit: { result: audit },
+          image_gate: { result: gate },
+          phpcs: { result: 'success' },
+        }),
+        CHECKS_REQUIRED: 'true',
+        AFTER_MERGE_REQUIRED: 'true',
+        ALWAYS_REQUIRED: 'true',
+      },
+    });
+    expect(result.status).toBe(status);
+  });
+
+  it('keeps the run green on an audit finding and passes the finding on', () => {
+    const job = parse(read('.github/workflows/checks.yml')).jobs.composer_audit;
+    const step = job.steps.find((s: { id?: string }) => s.id === 'audit');
+    expect(step['continue-on-error']).toBe(true);
+    // A hanging audit must end as a failed step; a job timeout would fail the run.
+    expect(step['timeout-minutes']).toBeLessThan(job['timeout-minutes']);
+    expect(step.run).toContain('composer audit --locked --abandoned=report');
+    expect(job.outputs).toEqual({
+      // `outcome`, not `conclusion`: the latter is success under continue-on-error.
+      audit: '${{ steps.audit.outcome }}',
+      check_run: '${{ job.check_run_id }}',
+    });
+  });
+
+  describe('reporting an audit finding', () => {
+    type Needs = Record<
+      string,
+      { result: string; outputs?: Record<string, string> }
+    >;
+    const needs = (audit: string, other = 'success'): Needs => ({
+      composer_audit: {
+        result: 'success',
+        outputs: { audit, check_run: '42' },
+      },
+      phpcs: { result: other },
+    });
+    const report = () =>
+      parse(read('.github/workflows/checks.yml')).jobs.report_failure;
+    // The operators used here mean the same in JavaScript; only the functions need a translation.
+    const evaluate = (
+      expression: string,
+      jobs: Needs,
+      event = 'push',
+      ref = 'refs/heads/next',
+    ) =>
+      new Function(
+        'needs',
+        'github',
+        `return ${expression
+          .replace(/^\$\{\{|\}\}$/g, '')
+          .replaceAll('always()', 'true')
+          .replaceAll(
+            "contains(needs.*.result, 'failure')",
+            "Object.values(needs).some((job) => job.result === 'failure')",
+          )}`,
+      )(jobs, { event_name: event, ref });
+
+    it.each([
+      ['finding on a next push', needs('failure'), 'push', 'next', true],
+      [
+        'finding on a next dispatch',
+        needs('failure'),
+        'workflow_dispatch',
+        'next',
+        true,
+      ],
+      ['clean audit in a green run', needs('success'), 'push', 'next', false],
+      ['finding on main', needs('failure'), 'push', 'main', false],
+      ['finding in a PR', needs('failure'), 'pull_request', 'next', false],
+      [
+        'finding beside a failed job',
+        needs('failure', 'failure'),
+        'push',
+        'next',
+        true,
+      ],
+      [
+        'failed job, clean audit',
+        needs('success', 'failure'),
+        'push',
+        'next',
+        true,
+      ],
+    ])('decides whether to run: %s', (_case, jobs, event, branch, runs) => {
+      expect(evaluate(report().if, jobs, event, `refs/heads/${branch}`)).toBe(
+        runs,
+      );
+    });
+
+    it('may fail without failing the run only when no job failed', () => {
+      const tolerate = report()['continue-on-error'];
+      expect(evaluate(tolerate, needs('failure'))).toBe(true);
+      expect(evaluate(tolerate, needs('failure', 'failure'))).toBe(false);
+    });
+
+    it.each([
+      [
+        'audit only',
+        needs('failure'),
+        'composer_audit (https://ci/runs/1/job/42)',
+      ],
+      [
+        'audit and a failed job',
+        needs('failure', 'failure'),
+        'composer_audit (https://ci/runs/1/job/42), phpcs',
+      ],
+      ['a failed job only', needs('success', 'failure'), 'phpcs'],
+    ])('names %s in FAILED_JOBS', (_case, jobs, expected) => {
+      const { run } = report().steps.find((s: { run?: string }) =>
+        s.run?.includes('FAILED_JOBS='),
+      );
+      const line = run
+        .split('\n')
+        .find((l: string) => l.startsWith('FAILED_JOBS='));
+      const result = spawnSync(
+        'sh',
+        ['-euc', `${line}\nprintf %s "$FAILED_JOBS"`],
+        {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            NEEDS: JSON.stringify(jobs),
+            RUN_URL: 'https://ci/runs/1',
+          },
+        },
+      );
+      expect(result.stdout).toBe(expected);
+    });
   });
 
   describe('the images a release deploys', () => {
