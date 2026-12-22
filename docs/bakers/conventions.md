@@ -88,6 +88,23 @@ After editing any bakers-CLI source: `cd bakers-cli && pnpm install && pnpm -r r
 enforced by `bakers-cli/scripts/assert-acyclic.mjs` through a vitest test; `bakers-cli/biome.json` is
 the formatter and linter and `pnpm lint` the gate.
 
+Static gates in the CI job `conductor`. Addon names and unused code that existed when they came are
+baselined, so only new findings fail; size and duplication have a limit instead, and anything under
+it passes. Fix a finding; extend a baseline or raise a limit only with a reason.
+
+- **No addon import in the kernel** (`core/src`, `conductor/src`): addons depend on the kernel, never
+  the reverse. `noRestrictedImports` in `bakers-cli/biome.json`.
+- **No addon name in a kernel string**: a name couples like an import; let the config or the addon
+  declare it. `bakers-cli/kernel.grit`; an intended default carries `biome-ignore lint/plugin: <reason>`.
+- **Functions stay within cognitive complexity 90 and 550 lines**, tests exempt: larger ones are hard
+  to review and test. `bakers-cli/biome.json`. The limits sit just above today's largest function and
+  are no target size: split a function rather than add an ignore, and lower the limits as they shrink.
+- **No unused file, export or dependency in the CLI**: dead code misleads readers and searches.
+  `pnpm unused`, `bakers-cli/knip.json`, baseline `bakers-cli/.knip-suppressions.json`; after removing
+  a baselined finding run `pnpm exec knip --prune-suppressions`.
+- **At most 3 % duplicated code** across CLI and Drupal modules: a copy misses the next fix. Reuse what
+  exists. `pnpm duplication`, `.jscpd.json`.
+
 A site tool that skills rely on and that is added to `SITE_TOOLS`
 (`bakers-cli/conductor/src/core/site-tools.ts`) raises `min_client_version` in both
 `bb_core.settings` homes to the first published `next` prerelease (`X.Y.Z-next.N`) that contains

@@ -77,7 +77,6 @@ import { urlRuns } from './hyperlink.js';
  * never truecolor for chrome or selection (BB-326 / BB-340).
  */
 export {
-  BACKGROUND,
   BACKGROUND_ACTIVE,
   BORDER,
   BORDER_EMPHASIS,
@@ -86,8 +85,6 @@ export {
   FOREGROUND,
   FOREGROUND_ACTIVE,
   FOREGROUND_HIGHLIGHT,
-  SPLASH_MS,
-  THEME_SLOTS,
 } from './theme.js';
 
 import {

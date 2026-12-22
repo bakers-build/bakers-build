@@ -29,7 +29,7 @@ export interface OrcaExecutorOptions {
   adopt_timeout_ms?: number;
 }
 
-export const DEFAULT_TAB_LABEL = '{identifier} · {state}';
+const DEFAULT_TAB_LABEL = '{identifier} · {state}';
 
 export function resolveTabLabel(
   options: OrcaExecutorOptions,

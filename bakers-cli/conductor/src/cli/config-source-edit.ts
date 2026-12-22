@@ -76,14 +76,6 @@ export class ConfigSourceEditor {
     this.text = `// @bakers-schema-version ${version}\n${this.text}`;
   }
 }
-export function sameValue(a: ConfigSourceProperty, b: ConfigSourceProperty) {
-  return (
-    a.staticallyDetermined &&
-    b.staticallyDetermined &&
-    a.value !== undefined &&
-    a.value === b.value
-  );
-}
 
 /** Hide all computed source and every credential-bearing statement in previews. */
 export function redactConfigSource(text: string): string {

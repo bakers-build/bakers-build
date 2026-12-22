@@ -12,7 +12,7 @@ import {
   type ForgeBackendFactory,
 } from './backend.js';
 
-export const FORGE_SPEC = '@bakers-build/addon-forge';
+const FORGE_SPEC = '@bakers-build/addon-forge';
 
 export const FORGE_NEEDS_BACKEND = `addons[${FORGE_SPEC}].with.backend.use must name a forge backend ('@bakers-build/addon-forge-github' or '@bakers-build/addon-forge-gitlab') in ~/.bakers/machine.config.js or .bakers/project.config.js; see docs/addons/forge`;
 

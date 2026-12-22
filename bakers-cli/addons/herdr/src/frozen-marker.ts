@@ -6,7 +6,7 @@ import { exec } from '@bakers-build/core';
 import { parseWorkspaceList } from './workspace-list.js';
 
 /** The sidebar token; operators show it with `$bb_frozen` in a row. */
-export const FROZEN_TOKEN = 'bb_frozen';
+const FROZEN_TOKEN = 'bb_frozen';
 
 async function reportOnWorktree(
   ctx: HookListenerContext,

@@ -49,7 +49,7 @@ export interface OpenLayout {
 }
 
 /** Max `{title}` length substituted into the overview **tab** label (BB-374). */
-export const OPEN_TAB_TITLE_MAX = 30;
+const OPEN_TAB_TITLE_MAX = 30;
 
 /** Cap overview-tab `{title}` and append `...` when truncated. */
 export function truncateOpenTabTitle(title: string): string {
@@ -60,9 +60,9 @@ export function truncateOpenTabTitle(title: string): string {
 }
 
 /** Default overview tab chrome (BB-374) — always-visible tab bar identity. */
-export const DEFAULT_OPEN_TAB_LABEL = '{identifier} · {title}';
+const DEFAULT_OPEN_TAB_LABEL = '{identifier} · {title}';
 /** Default overview pane/panel label template (BB-374). */
-export const DEFAULT_OPEN_PANEL_LABEL = '{identifier} · {title}';
+const DEFAULT_OPEN_PANEL_LABEL = '{identifier} · {title}';
 
 /**
  * The shipped default open layout (BB-234): a fresh worktree's initial pane

@@ -41,6 +41,7 @@ final class TimeRouteSubscriber extends RouteSubscriberBase {
       $parameters['user'] = ['type' => 'entity:user'];
       $personal->setOption('parameters', $parameters);
       $personal->setRequirement('_custom_access', TimeRouteAccess::class . '::personal');
+      $personal->setOption('_bb_user_area', TRUE);
       $personal->setRequirement('user', '\d+');
     }
     $team = $collection->get('view.worklog.team');

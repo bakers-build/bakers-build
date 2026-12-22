@@ -30,7 +30,7 @@ export const SPLASH_TEXT = 'bakers.build';
 /** Vertical padding inside the splash frame. */
 export const SPLASH_FRAME_PAD_Y = 2;
 /** Horizontal padding inside the splash frame. */
-export const SPLASH_FRAME_PAD_X = 4;
+const SPLASH_FRAME_PAD_X = 4;
 
 /** Logo, gap 3, horizontal padding and the two border columns around the mark. */
 const frameWidthFor = (markWidth: number): number =>

@@ -23,7 +23,7 @@ export interface WorkspaceContextValue {
   readonly name: string;
 }
 
-export const workspaceContext = defineContext<WorkspaceContextValue>(
+const workspaceContext = defineContext<WorkspaceContextValue>(
   'workspace',
   'scope',
 );

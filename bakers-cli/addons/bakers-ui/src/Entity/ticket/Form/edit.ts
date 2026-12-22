@@ -53,7 +53,7 @@ export const CANCELLED_STATE = 'cancelled';
  * The server's own definition (`TypeWorkflows::isTerminal` — "a state no
  * transition leaves") evaluates to exactly this pair for `bb_work`.
  */
-export const TERMINAL_TICKET_STATES: ReadonlySet<string> = new Set([
+const TERMINAL_TICKET_STATES: ReadonlySet<string> = new Set([
   'done',
   CANCELLED_STATE,
 ]);
@@ -231,7 +231,7 @@ const declareEditForm = (savable: boolean) =>
   });
 
 /** The ordinary popup: assignment, times, structure and Save. */
-export const EDIT_FORM = declareEditForm(true);
+const EDIT_FORM = declareEditForm(true);
 /**
  * A closed ticket's popup: read-only, no Save. The server freezes a ticket on
  * its stored `closed` flag and answers any PATCH with 403.
@@ -240,7 +240,7 @@ export const EDIT_FORM_CLOSED = declareEditForm(false);
 export type EditFormDeclaration = typeof EDIT_FORM;
 
 /** The ticket's state as the popup sees it; `''` when the read carried none. */
-export const ticketState = (document: TicketDetailDocument): string => {
+const ticketState = (document: TicketDetailDocument): string => {
   const value = document.data?.attributes?.state;
   return typeof value === 'string' ? value : '';
 };
@@ -266,8 +266,6 @@ export const isTicketCancellable = (document: TicketDetailDocument): boolean =>
 /** Field order in the popup, per declaration. */
 export const EDIT_FIELDS =
   EDIT_FORM.fields as unknown as FieldDef<EditFieldId>[];
-export const EDIT_FIELDS_CLOSED =
-  EDIT_FORM_CLOSED.fields as unknown as FieldDef<EditFieldId>[];
 
 export type EditFormState = FormState<EditValues>;
 

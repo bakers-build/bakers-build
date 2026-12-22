@@ -28,72 +28,13 @@ use Drupal\tool\TypedData\OutputDefinition;
   operation: ToolOperation::Write,
   destructive: FALSE,
   permission: 'view bb_ticket',
+  // TicketToolHooks adds the inputs it shares with the create tool.
   input_definitions: [
-    'title' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Title'),
-      description: new TranslatableMarkup('The ticket title, stored verbatim.'),
-      constraints: ['NotBlank' => []],
-    ),
-    'workflow' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Workflow'),
-      description: new TranslatableMarkup('The workflow id, e.g. bb_work.'),
-      constraints: ['NotBlank' => []],
-    ),
-    'project' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Project'),
-      description: new TranslatableMarkup('Project identifier prefix (e.g. BAKERS) or UUID.'),
-      constraints: ['NotBlank' => []],
-    ),
-    'description' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Description'),
-      description: new TranslatableMarkup('Markdown source; raw HTML is stripped.'),
-      required: FALSE,
-      constraints: ['MediaType' => ['type' => 'text/markdown']],
-    ),
-    'type' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Type'),
-      description: new TranslatableMarkup('Ticket type name, e.g. feature or bug.'),
-      required: FALSE,
-    ),
-    'recipe' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Recipe'),
-      description: new TranslatableMarkup('Recipe name, e.g. matt.'),
-      required: FALSE,
-    ),
     'parent' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Parent'),
       description: new TranslatableMarkup('Parent ticket identifier or UUID of the same project, in any state; one that does not resolve is ignored and listed in ignored_references.'),
       required: FALSE,
-    ),
-    'branch_name' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Branch name'),
-      description: new TranslatableMarkup('Git branch for a carrier ticket, e.g. release/1.2; omit to derive it from the identifier and title. Fixed after creation.'),
-      required: FALSE,
-    ),
-    'assignee' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Assignee'),
-      description: new TranslatableMarkup('UUID of the user to assign, when they may be assigned in the project’s workspace.'),
-      required: FALSE,
-    ),
-    'reviewers' => new ListInputDefinition(
-      label: new TranslatableMarkup('Reviewers'),
-      description: new TranslatableMarkup('UUIDs of the users to add as reviewers, each when they may review in the project’s workspace.'),
-      required: FALSE,
-      item_definition: new InputDefinition(
-        data_type: 'string',
-        label: new TranslatableMarkup('Reviewer'),
-        description: new TranslatableMarkup('One user UUID.'),
-        constraints: ['NotBlank' => []],
-      ),
     ),
     'blocked_by' => new ListInputDefinition(
       label: new TranslatableMarkup('Blocked by'),
@@ -105,18 +46,6 @@ use Drupal\tool\TypedData\OutputDefinition;
         description: new TranslatableMarkup('One ticket identifier or UUID.'),
         constraints: ['NotBlank' => []],
       ),
-    ),
-    'priority' => new InputDefinition(
-      data_type: 'integer',
-      label: new TranslatableMarkup('Priority'),
-      description: new TranslatableMarkup('1 High, 2 Medium or 3 Low; omit for none. Any other value creates nothing.'),
-      required: FALSE,
-    ),
-    'time_estimate' => new InputDefinition(
-      data_type: 'integer',
-      label: new TranslatableMarkup('Time estimate'),
-      description: new TranslatableMarkup('Estimated effort in seconds, e.g. 23400 for 6h 30m; 0 or omitted for none. A negative value creates nothing.'),
-      required: FALSE,
     ),
     'origin' => new InputDefinition(
       data_type: 'string',

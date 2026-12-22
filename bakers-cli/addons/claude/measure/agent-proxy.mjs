@@ -65,7 +65,7 @@ function forwardHeaders(headers, body) {
   return out;
 }
 
-export function createLogBasename() {
+function createLogBasename() {
   const stamp = new Date()
     .toISOString()
     .replace(/:/g, '-')

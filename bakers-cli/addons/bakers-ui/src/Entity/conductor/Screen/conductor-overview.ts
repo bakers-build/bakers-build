@@ -31,7 +31,7 @@ export function conductorTitle(
  * `renderReady` and `renderNonInteractive` draw from, so the piped output
  * cannot drift from the drawn tree.
  */
-export function conductorOverviewRows(
+function conductorOverviewRows(
   detail: ConductorDetail,
   nowSeconds: number = Math.floor(Date.now() / 1000),
 ): string[] {

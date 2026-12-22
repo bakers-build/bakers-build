@@ -18,10 +18,7 @@ import {
 import { TicketSearch } from './ticket-search.js';
 
 /** Shared member ticket list behavior; subclasses own scope and loading. */
-export abstract class MemberTicketsScreen extends ListScreen<
-  TicketRow,
-  number
-> {
+abstract class MemberTicketsScreen extends ListScreen<TicketRow, number> {
   readonly frameId = 'user-tickets';
   protected readonly table = TICKET_TABLE;
   private criteria: TicketCriteria = { ...DEFAULT_TICKET_CRITERIA };

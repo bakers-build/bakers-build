@@ -14,7 +14,6 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
-use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * Changes a project's environment, with the UI edit form's access.
@@ -58,35 +57,6 @@ use Drupal\tool\TypedData\OutputDefinition;
       label: new TranslatableMarkup('Base URL'),
       description: new TranslatableMarkup('The new environment URL.'),
       required: FALSE,
-    ),
-  ],
-  output_definitions: [
-    'uuid' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('UUID'),
-      description: new TranslatableMarkup('The environment UUID.'),
-    ),
-    'name' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Name'),
-      description: new TranslatableMarkup('The environment name.'),
-    ),
-    'branch' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Branch'),
-      description: new TranslatableMarkup('The branch it deploys.'),
-      nullable: TRUE,
-    ),
-    'base_url' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Base URL'),
-      description: new TranslatableMarkup('The environment URL.'),
-      nullable: TRUE,
-    ),
-    'project' => new OutputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('Project'),
-      description: new TranslatableMarkup('The project identifier prefix.'),
     ),
   ],
 )]

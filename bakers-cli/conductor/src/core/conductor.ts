@@ -810,10 +810,7 @@ export class Conductor {
         'addon registration failed',
       );
     }
-    const warning = runtimeSandboxWarning(
-      this.config.runtime?.id,
-      !!this.config.runtime?.preflight,
-    );
+    const warning = runtimeSandboxWarning(this.config.runtime);
     if (warning) this.logger.warn({ conductorId: this.id }, warning);
     if (Object.keys(this.runtimes.entries).join() === 'system')
       this.logger.info(

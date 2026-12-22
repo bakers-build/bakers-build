@@ -1,6 +1,6 @@
 // A git remote URL reduced to a comparable `host/path` identity, so the cwd's
-// `origin` can be matched against `bb_project.repository.url`. `ui/src/route.ts`
-// and `addons/bakers-ui/src/lib/repo-url.ts` keep their own mirrors.
+// `origin` can be matched against `bb_project.repository.url`:
+// git emits the scp form, the server stores `ssh://…`, and both must reduce to the same value.
 
 /**
  * `host/path`, with scheme, userinfo, port, a trailing `.git` and trailing

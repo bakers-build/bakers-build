@@ -18,8 +18,13 @@ the run), call the `ddev …` command directly through it, for example
 `WORKFLOW.md` › *bb-phase-provision*). On `system`, run the same `ddev` commands in the shell. On
 another host runtime, read the CI results through `forge_checks`.
 
+The static gates ([rules](conventions.md#bakers-cli)) run in the CI job `conductor`, also for a
+PHP-only pull request.
+
 | When | Command |
 |---|---|
+| CLI source, or PHP in `web/modules/custom` | `cd bakers-cli && pnpm duplication` (or `ddev jscpd`): copy-pasted code; needs only the `bakers-cli` dependencies |
+| CLI source | `cd bakers-cli && pnpm lint && pnpm unused` (or `ddev knip`): lint gates, unused code |
 | PHP implementation | `ddev exec ./vendor/bin/phpunit --configuration=phpunit.xml <path/to/AffectedTest.php> …` |
 | Web UI implementation or Playwright behavior changes | `cd tests/playwright && npm test -- --list <affected-generated-feature-path> … && npm test -- <affected-generated-feature-path> …` |
 
@@ -78,8 +83,8 @@ and `.ddev/.env.web` private; project setup no longer generates or reads them. D
 writes only `DOCKER_SOCK_GID` into `.ddev/.env`, keeps its other lines and makes it readable by its
 owner alone. Mixed local settings are never deleted automatically.
 
-The three retained QA commands (`phpcs`, `phpmd`, `phpstan`) use Composer's binaries and the
-project rulesets. Other addon QA commands and generic snapshot, multisite and config-feed
+The QA commands `phpcs`, `phpmd` and `phpstan` use Composer's binaries and the project rulesets;
+`jscpd` and `knip` run `pnpm duplication` and `pnpm unused` of `bakers-cli`. Other addon QA commands and generic snapshot, multisite and config-feed
 machinery have been removed. The standalone playground uses its own `ddev init` for a minimal
 Drupal installation; it is not a full recipe-test control plane.
 

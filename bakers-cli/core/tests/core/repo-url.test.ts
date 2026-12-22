@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeRepoUrl } from '../../src/index.js';
 
-// The same measured pairs as the mirrors in `ui/tests/route.test.ts`.
 describe('normalizeRepoUrl', () => {
   const CANONICAL = 'host/bakers-build/bakers-build';
 
@@ -16,6 +15,16 @@ describe('normalizeRepoUrl', () => {
     ['git@host:/bakers-build/bakers-build.git', CANONICAL],
   ])('normalises %s to %s', (raw, expected) => {
     expect(normalizeRepoUrl(raw)).toBe(expected);
+  });
+
+  it('bridges what git emits and what the server stores', () => {
+    expect(
+      normalizeRepoUrl('git@git.key-tec.de:bakers-build/bakers-build.git'),
+    ).toBe(
+      normalizeRepoUrl(
+        'ssh://git@git.key-tec.de/bakers-build/bakers-build.git',
+      ),
+    );
   });
 
   it('does not collapse two different repos on the same host', () => {

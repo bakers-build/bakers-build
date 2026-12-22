@@ -140,7 +140,7 @@ export async function reconcileTunnels(
  *  — this is the single comparison `bringUp`, `needsShare` and `reap` must
  *  all share, so a changed target is picked up consistently everywhere
  *  instead of only on an explicit `up <key>`. */
-export function sameOrigin(
+function sameOrigin(
   a: {
     readonly hostHeader?: string | undefined;
     readonly insecureTls?: boolean | undefined;

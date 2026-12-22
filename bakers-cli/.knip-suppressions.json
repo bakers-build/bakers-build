@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "suppressions": {
+    "addons/docker-compose/package.json": {
+      "devDependencies": {
+        "@bakers-build/core": {}
+      }
+    },
+    "addons/dropsh/package.json": {
+      "dependencies": {
+        "@dropsh/plugin-jsonapi-schema": {},
+        "@dropsh/plugin-oauth2": {}
+      }
+    },
+    "addons/fake/package.json": {
+      "devDependencies": {
+        "@bakers-build/core": {}
+      }
+    },
+    "addons/name-refs/package.json": {
+      "devDependencies": {
+        "@bakers-build/core": {}
+      }
+    },
+    "conductor/package.json": {
+      "dependencies": {
+        "@dropsh/plugin-jsonapi-schema": {},
+        "@dropsh/plugin-oauth2": {}
+      }
+    },
+    "core/package.json": {
+      "dependencies": {
+        "@dropsh/plugin-markdown": {}
+      }
+    },
+    "package.json": {
+      "devDependencies": {
+        "@dropsh/plugin-jsonapi-schema": {},
+        "@dropsh/plugin-oauth2": {}
+      }
+    }
+  }
+}

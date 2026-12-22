@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
-export const CODEX_FAMILIES = ['astra', 'sol', 'terra', 'luna'] as const;
+const CODEX_FAMILIES = ['astra', 'sol', 'terra', 'luna'] as const;
 export type CodexFamily = (typeof CODEX_FAMILIES)[number];
 
 interface CodexModel {

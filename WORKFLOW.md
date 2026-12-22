@@ -90,6 +90,8 @@ included in core tests. Ticket-specific functional checks apply separately.
 | `docs/**` or documentation links | `cd docs && pnpm build && node --test scripts/manual.test.mjs scripts/marketplace.test.mjs scripts/addon-options.test.mjs` |
 | bakers.build CLI, bakers.build skills, `WORKFLOW.md`, `scripts/**`, `.bakers/scripts/**`, `.bakers/provision.sh` or `tests/contract/**` | `cd bakers-cli && pnpm --filter @bakers-build/core test && pnpm lint` |
 | bakers.build CLI source | Dependencies installed (see provision), then `cd bakers-cli && pnpm -r run build` |
+| bakers.build CLI source | After the build: `cd bakers-cli && pnpm unused` |
+| bakers.build CLI source or PHP implementation | `cd bakers-cli && pnpm duplication` |
 | PHP implementation | PHP coding standards, mess detection and static analysis: `ddev(['phpcs'])`, `(['phpmd'])` and `(['phpstan'])`; on a host runtime the CI jobs through `forge_checks` |
 | Config in `config/sync/**` or a module's/recipe's `config/install`, `config/optional`, `config/` | `bash tests/config-sync/check-config-sync.sh` |
 | Update or post-update hooks (`*.install`, `*.post_update.php`), or entity/field schema changes | `bash scripts/ci/update-from-release.sh`: the latest release image (`ghcr.io/bakers-build/bakers-build/php:<version>`) with seeded content, then the branch's image, `drush updb -y`, `drush cim -y`, and the hook's data checks (values carried over, removed storage gone). The CI job `update_from_release` runs it on pull requests that touch these paths; a run without Docker reads that job through `forge_checks` |

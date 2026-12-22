@@ -28,7 +28,7 @@ const RELATIONSHIP_TYPES = {
 } as const;
 
 /** The instantiate body: `{}` without overrides, else a ticket document. */
-export function overrideDocument(
+function overrideDocument(
   overrides: TemplateOverrides,
 ): Record<string, unknown> {
   const attributes: Record<string, string> = {};

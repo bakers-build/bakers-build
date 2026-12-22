@@ -64,7 +64,7 @@ When('I create the webhook {string} for {string}', async ({ page }, name: string
 
 Then('the signing secret is shown once in a copy field', async ({ page }) => {
   await expect(page.getByText(/This signing secret is shown once\./).first()).toBeVisible();
-  // The `setup_command` copy item, as an API key's secret (ApiKeyCreateForm::buildResult()).
+  // The `setup_command` copy item, as an API key's secret (OneTimeKeyFormBase::buildResult()).
   const secret = await page
     .locator('xpath=//div[@x-data][.//button[@aria-label="Copy the secret"]]//code')
     .first()

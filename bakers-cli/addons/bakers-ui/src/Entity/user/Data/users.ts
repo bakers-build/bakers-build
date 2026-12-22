@@ -13,7 +13,7 @@ import { type ListOutcome, messageOf } from '../../transport.js';
  * `listAllUsers` walks the collection in pages of this size, the bound the
  * control plane applies anyway.
  */
-export const USER_LIST_PAGE_SIZE = 50;
+const USER_LIST_PAGE_SIZE = 50;
 
 /** One user of the control plane, as this renderer needs it. */
 export interface User {

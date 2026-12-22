@@ -89,7 +89,7 @@ export function charWidth(char: string): number {
  * (Ambiguous, one column on its own) plus U+FE0F (a combining mark, zero), which
  * measures 1 while every modern terminal renders it as 2.
  */
-export function clusterWidth(cluster: string): number {
+function clusterWidth(cluster: string): number {
   if (cluster === '') return 0;
   // A cluster made ENTIRELY of marks/format/control characters advances nothing.
   if (ZERO_WIDTH.test(cluster)) return 0;

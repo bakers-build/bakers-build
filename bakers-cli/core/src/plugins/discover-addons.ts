@@ -187,7 +187,9 @@ function routeByKind<T>(
  * written for an older release keeps loading after an update.
  */
 const RETIRED_ADDONS: Record<string, string> = {
+  // biome-ignore lint/plugin: a retired addon, kept so older configs still load
   '@bakers-build/addon-ports-ui':
+    // biome-ignore lint/plugin: its replacement, for the warning
     'the Ports panel now comes from @bakers-build/addon-ports in the runner config (the ticket Addons tab); remove the entry',
 };
 

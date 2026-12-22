@@ -12,7 +12,7 @@ import {
 
 /** Non-terminal run states — the ONLY states "currently held work" means.
  *  Never `closed`, which tracks something else entirely. */
-export const HELD_RUN_STATES = ['claimed', 'running'] as const;
+const HELD_RUN_STATES = ['claimed', 'running'] as const;
 
 /** The active filter criteria for the project run list. */
 export interface RunCriteria {

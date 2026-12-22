@@ -218,8 +218,8 @@ function transferRun(clone: RunClone): RunClone {
   return saved;
 }
 
-export const LOG_DEFAULT_BYTES = 16_384;
-export const LOG_MAX_BYTES = 262_144;
+const LOG_DEFAULT_BYTES = 16_384;
+const LOG_MAX_BYTES = 262_144;
 
 const json = (value: unknown): ToolResult => ({
   text: JSON.stringify(value, null, 2),
@@ -228,7 +228,7 @@ const json = (value: unknown): ToolResult => ({
 export type Overall = 'success' | 'failure' | 'pending' | 'no_required_checks';
 
 /** Required by the forge, or the aggregate check a workflow names `required`. */
-export const isRequired = (c: ForgeCheck): boolean =>
+const isRequired = (c: ForgeCheck): boolean =>
   c.required || c.name === 'required';
 
 const isRed = (c: ForgeCheck): boolean =>

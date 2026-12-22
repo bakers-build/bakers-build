@@ -1,0 +1,12 @@
+#!/bin/bash
+## Description: Find unused files, exports and dependencies in bakers-cli (config: bakers-cli/knip.json)
+## Usage: knip [args...]
+## Example: "ddev knip" or "ddev knip --workspace core"
+set -e
+cd "${DDEV_APPROOT:-/var/www/html}/bakers-cli"
+BIN=node_modules/.bin/knip
+if [ ! -x "${BIN}" ]; then
+  echo "knip not found at bakers-cli/${BIN}. Run: cd bakers-cli && pnpm install" >&2
+  exit 1
+fi
+exec "${BIN}" "$@"

@@ -240,7 +240,7 @@ function decodeProcNetAddress(hex: string): string {
   return bytes.reverse().join('.');
 }
 
-export function parseProcNetTcp(text: string): SocketListener[] {
+function parseProcNetTcp(text: string): SocketListener[] {
   const listeners: SocketListener[] = [];
   const lines = text.split('\n').slice(1); // header row
   for (const line of lines) {

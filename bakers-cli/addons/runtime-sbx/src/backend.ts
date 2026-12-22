@@ -43,7 +43,7 @@ export type SbxDeps = VmDeps;
  * decision/action/status says blocked or denied; host from host/domain/hostname,
  * port dropped; count from count/requests, else 1.
  */
-export function blockedCounts(json: string): Map<string, number> {
+function blockedCounts(json: string): Map<string, number> {
   const counts = new Map<string, number>();
   const verdict = /block|den/i;
   const visit = (node: unknown, blocked: boolean): void => {
@@ -96,7 +96,7 @@ export const sbxList = (exec: SbxDeps['exec']) => async (): Promise<VmInfo[]> =>
     }),
   );
 
-export function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
+function sbxBackend(options: SbxOptions, deps: SbxDeps): VmBackend {
   const label = 'runtime-sbx';
   const held = holds(label);
   const sbx = (args: string[], input?: string) =>

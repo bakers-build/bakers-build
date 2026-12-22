@@ -117,7 +117,7 @@ export async function registerRepo(
 }
 
 /** `git worktree list --porcelain` records; the main checkout comes first. */
-export function porcelainEntries(
+function porcelainEntries(
   output: string,
 ): { path: string; branch: string | null }[] {
   return output
