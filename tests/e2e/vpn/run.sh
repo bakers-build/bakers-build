@@ -212,16 +212,19 @@ join() {
   docker exec -i "$prefix-box" node --input-type=module - >"$work/own-join.log" 2>&1 <<JS
 import { createBbConnectionClient, loadBbConfig } from '/var/www/html/bakers-cli/core/dist/src/index.js';
 import { DrupalBbRemote } from '/var/www/html/bakers-cli/addons/remote-drupal/dist/src/index.js';
-import { joinVpn } from '/var/www/html/bakers-cli/addons/tailscale/dist/src/vpn.js';
+import { checkVpn, joinVpn } from '/var/www/html/bakers-cli/addons/tailscale/dist/src/vpn.js';
 const connection = await loadBbConfig({ resolveBases: ['/var/www/html/bakers-cli/host/'] }, { explicit: '$connection' });
 const remote = new DrupalBbRemote(await createBbConnectionClient(connection));
 const log = (_, text) => console.log(text);
-await joinVpn({
+const context = {
   vpn: { session: () => remote.vpnSession('vpn-e2e'), join: (id) => remote.vpnJoin('vpn-e2e', id) },
   machineId: '$machine', logger: { info: log, warn: log },
-}, 'bakers');
+};
+await joinVpn(context, 'bakers');
+// The runner waits in the background; this process ends once it has joined or given up.
+process.once('beforeExit', async () => log({}, (await checkVpn(context, 'bakers')).text));
 JS
-  grep -q "joined https://$domain as bb-$machine" "$work/own-join.log"
+  grep -q "joined https://$domain as bb-$machine" "$work/own-join.log" && grep -q "vpn: ok — joined as bb-$machine" "$work/own-join.log"
 }
 container sync -e VPN_API_URL="https://$domain" -e VPN_API_KEY="$own_key" \
   -- bash -c "$sign_in && exec node bakers-cli/bin/bakers vpn-sync '$(of workspace)' --config '$connection'"
@@ -229,7 +232,7 @@ on box bash -c "$sign_in" >"$work/own-auth.log" 2>&1 || fail "own: the runner ca
 join || fail "own: the machine did not join"
 machine_node() { nodes | jq -c --arg host "bb-$machine" '[.[] | select((.owner.tags // []) | index("tag:bb-machine"))] | if length == 1 and .[0].name == $host then .[0] else empty end'; }
 machine_node | jq -e --arg tag "tag:bb-m-$machine" '.owner.tags | index($tag)' >/dev/null || fail "own: no single node with the machine's tags"
-pass "own: the machine joined as bb-$machine with its tags, without a client secret"
+pass "own: the machine joined as bb-$machine with its tags, without a client secret; runner check: vpn: ok"
 
 # --- Only who sees the machine, only port 22.
 on box bash -c "node -e 'require(\"http\").createServer((q, r) => r.end(\"reached\")).listen(80)' >/dev/null 2>&1 &"
@@ -238,6 +241,16 @@ on box curl -s localhost | grep -q reached || fail "own: port 80 has no listener
 if ssh_ lead root || port80 lead; then fail "own: north-lead reaches more than ssh as bakers"; fi
 if ssh_ mate bakers || port80 mate; then fail "own: a member who does not see the machine reaches it"; fi
 pass "own: north-lead gets ssh as bakers only, a member who does not see the machine gets nothing"
+
+# --- A runner that takes another name gets its own back, and access follows the machine's tag.
+on box tailscale set --hostname bb-other-machine
+renamed() { nodes | jq -e 'any(.[]; .name == "bb-other-machine")'; }
+wait_for 10 renamed || fail "own: the machine did not take the other name"
+restored() { [ -n "$(machine_node)" ]; }
+wait_for 45 restored || fail "own: the machine keeps another name"
+hs policy get | grep -q other-machine && fail "own: the policy names the other machine"
+wait_for 45 ssh_ lead bakers || fail "own: no ssh after the name was corrected"
+pass "own: a renamed machine gets its own name back and no rule under the other"
 
 # --- Joining again replaces the machine's node.
 before=$(machine_node | jq -r .id)
