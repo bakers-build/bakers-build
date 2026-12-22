@@ -25,8 +25,8 @@ Anything missing: send **one** message that names
   new tools;
 - that they then re-run `bb-init` in the new session, which rechecks at *Sandbox prerequisites*;
 - the documentation link above;
-- that replying *continue without the sandbox* goes on, offering neither `sandbox` nor
-  `runtime-bwrap`.
+- that replying *continue without the sandbox* goes on, offering neither `sandbox`
+  nor a sandbox whose own checks fail.
 
 ## Resume
 

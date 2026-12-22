@@ -85,12 +85,12 @@ parent repository.
 
 ### When the protection applies
 
-`system` does not isolate, and [sbx](/addons/runtime-sbx) runs hooks, provision commands and links in
-its microVM: neither is a host runtime. A project that enables only such runtimes needs no wrapper:
+`system` does not isolate, and [microsandbox](/addons/runtime-microsandbox) and [sbx](/addons/runtime-sbx) run hooks,
+provision commands and links in their microVM: none of them is a host runtime. A project that enables only such runtimes needs no wrapper:
 
 ```js
 // VM-only project: no entry-point rule
-runtime: { enabled: ['sbx'], sbx: { locked: ['.github'] } },
+runtime: { enabled: ['microsandbox'], microsandbox: { locked: ['.github'] } },
 hooks: {
   after_create: 'ddev start',
   provision_up: { 'recipe-test': 'ddev drush site:install -y' },
@@ -102,9 +102,9 @@ A project with a host runtime, alone or mixed, keeps the rule for every hook:
 ```js
 // host runtime, alone or mixed
 runtime: {
-  enabled: ['sbx', 'docker'],
+  enabled: ['microsandbox', 'docker'],
   docker: { locked: ['.ddev', '.github'] },
-  sbx: { locked: ['.github'] },
+  microsandbox: { locked: ['.github'] },
 },
 hooks: {
   after_create: 'bash .bakers/ddev-init.sh',
@@ -114,20 +114,20 @@ hooks: {
 ```
 
 Each run mounts its own runtime's `locked` list read-only, and a host runtime's run also `.bakers/`;
-the run's prompt names them. An sbx run never gets another runtime's list. A sandbox `git merge`
+the run's prompt names them. A microsandbox or sbx run never gets another runtime's list. A sandbox `git merge`
 that cannot write a locked path stops the run, which reports it. `provision_exec` is offered only
 where commands run on the host (a host runtime or `system`); `bakers config check` warns when no
-enabled runtime offers it. Under sbx use the environment's own tools, such as the
+enabled runtime offers it. Under microsandbox and sbx use the environment's own tools, such as the
 [DDEV addon](/addons/ddev#agent-tools)'s `ddev`.
 
 Forge tools do not check locked paths. Two risks remain:
 
 - A host-runtime run can change a locked file through Git plumbing, without the read-only work
   tree, and push it. The next run's fresh clone executes it on the host, before review.
-- In a mixed project an sbx run can change `.bakers/` or `.ddev/` and push it. The next Docker run
+- In a mixed project a microsandbox or sbx run can change `.bakers/` or `.ddev/` and push it. The next Docker run
   executes it on the host.
 
-Review changes to locked paths before the next run, or enable only sbx.
+Review changes to locked paths before the next run, or enable only VM runtimes.
 
 `runtime.read_only` is removed: a config that still sets it fails to load, with an error naming
 `runtime.<alias>.locked`. The machine's `runtime.placement` is

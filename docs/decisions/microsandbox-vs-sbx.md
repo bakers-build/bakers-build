@@ -8,8 +8,9 @@
 ## Decision
 
 **microsandbox complements sbx and is the first choice on Linux with KVM.** It is faster, needs less
-memory and no Docker account. sbx stays supported for machines microsandbox does not cover. Both run
-on the [same base addon](isolated-vm-base-addon.md), so keeping sbx costs one backend.
+memory and no Docker account. sbx stays for machines that already use it. Both run on the
+[same base addon](isolated-vm-base-addon.md), so keeping sbx costs one backend. What a machine without
+microsandbox uses is decided in [microsandbox is the default sandbox](default-sandbox.md).
 
 ## Measured
 

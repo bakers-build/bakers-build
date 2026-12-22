@@ -73,6 +73,7 @@ export const SIDEBAR = {
     group("Security", [
       ["Permissions and isolation", "/agents/permissions-and-isolation"],
       ["Agent permissions", "/provision/security/execution"],
+      ["Native sandboxes", "/provision/security/native-sandboxes"],
       ["Isolation models", "/agents/isolation-models"],
       ["Configure permissions", "/provision/security/shared-settings"],
       ["Access and data", "/provision/security/access-and-data"],
@@ -141,6 +142,7 @@ export const SIDEBAR = {
       ["microsandbox runtime", "/addons/runtime-microsandbox"],
       ["microsandbox network", "/addons/runtime-microsandbox/network"],
       ["microsandbox warm start", "/addons/runtime-microsandbox/warm"],
+      ["microsandbox in Coder", "/addons/runtime-microsandbox/coder"],
       ["sbx runtime", "/addons/runtime-sbx"],
       ["sbx secrets", "/addons/runtime-sbx/secrets"],
       ["sbx kits", "/addons/runtime-sbx/kits"],

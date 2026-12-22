@@ -64,4 +64,4 @@ Under [Bubblewrap](/addons/runtime-bwrap) or [Docker](/addons/runtime-docker) th
 
 Runs reach the runner's [addon tools](build/tools.md) through `bakers tools` in Bash, so they work in sandbox mode although `MCPTool(*)` is denied.
 
-More: [Run security](/provision/security/execution#grok-in-sandbox-mode), [Choose agents](/agents/configure-and-select-agents).
+More: [Run security](/provision/security/native-sandboxes#grok-in-sandbox-mode), [Choose agents](/agents/configure-and-select-agents).
