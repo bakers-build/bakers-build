@@ -65,7 +65,7 @@ export interface SbxOptions {
   trimPageCache?: boolean;
   /** `sbx create -t`: the template image; it brings what the project needs inside. */
   image?: string;
-  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference; index.ts resolves bundled names). */
+  /** `sbx create --kit`, in order: mixin kits (absolute local directory, Git or OCI reference; index.ts links bundled names). */
   kits?: string[];
   /** `sbx create --kit-arg name=value`, one per entry. */
   kitArgs?: Record<string, string>;
@@ -75,7 +75,7 @@ export interface SbxOptions {
   prompt?: string;
   /** Per sandbox variable name: the real value and the hosts the sbx proxy puts it in headers for. */
   secrets?: Record<string, { value: string; hosts: string[] }>;
-  /** Runtime slot key: `allow` joins allowHosts; a denied host outside `ignore` fails the run. */
+  /** Runtime slot key: `allow` joins allowHosts; a denied host outside `ignore` is logged once per run. */
   network?: { allow?: string[]; ignore?: string[] };
   /** Start new ticket sandboxes from a warm per-project template; absent: cold. */
   warm?: WarmOptions;

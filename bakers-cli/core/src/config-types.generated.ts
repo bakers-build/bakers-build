@@ -141,7 +141,7 @@ export interface ProjectConfig {
     shared?: boolean;
     /** Appended to every run's prompt on this runtime: what a run may or may not do there, e.g. whether it may install software. Default: the runtime's own text; the host's is "Not isolated: install nothing and touch no file outside the worktree.", the isolating runtimes have none. An empty string adds nothing. */
     prompt?: string;
-    /** Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore fails the run with the fix in its error log. */
+    /** Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore is logged once per run with the fix; the run goes on. */
     network?: {
       /** Hosts the run may reach, exact or *.suffix. */
       allow?: Array<string>;
@@ -259,7 +259,7 @@ export interface MachineConfig {
     shared?: boolean;
     /** Appended to every run's prompt on this runtime: what a run may or may not do there, e.g. whether it may install software. Default: the runtime's own text; the host's is "Not isolated: install nothing and touch no file outside the worktree.", the isolating runtimes have none. An empty string adds nothing. */
     prompt?: string;
-    /** Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore fails the run with the fix in its error log. */
+    /** Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore is logged once per run with the fix; the run goes on. */
     network?: {
       /** Hosts the run may reach, exact or *.suffix. */
       allow?: Array<string>;

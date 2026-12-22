@@ -1,0 +1,7 @@
+Loading composer repositories with package information
+Updating dependencies
+Lock file operations: 0 installs, 1 update, 0 removals
+  - Upgrading league/commonmark (2.10.12 => 2.11.1)
+Writing lock file
+Package doctrine/common is abandoned, you should avoid using it. No replacement was suggested.
+No security vulnerability advisories found.

@@ -36,7 +36,7 @@ export interface RuntimeLaunch extends AgentRuntimeInfo {
   bindPaths?: RunBind[];
 }
 
-/** The run's `error_log` when its runtime blocked `host`: what to change, where. */
+/** The runner log's warning when a runtime blocked `host`: what to change, where. */
 export const blockedHostMessage = (host: string) =>
   `Network access to \`${host}\` blocked. Add it to \`.bakers/project.config.js\` under \`runtime.network.allow\` (or \`runtime.network.ignore\` if it is not needed), commit, and restart the runner.`;
 
@@ -63,7 +63,7 @@ export interface BbRuntime {
   cleanup(run: RuntimeRun): Promise<void>;
   /**
    * Hosts this runtime refused for the run since its launch, those matching
-   * `network.ignore` left out; polled each tick, the first one fails the run.
+   * `network.ignore` left out; polled each tick, each one logged once and never failing the run.
    */
   blockedHosts?(run: RuntimeRun): Promise<string[]>;
   /** URL the run uses for the tool server, given the host URL; absent = unchanged. */

@@ -1706,27 +1706,33 @@ describe('runtime slot — blocked network hosts', () => {
   const message =
     'Network access to `getcomposer.org` blocked. Add it to `.bakers/project.config.js` under `runtime.network.allow` (or `runtime.network.ignore` if it is not needed), commit, and restart the runner.';
 
-  it('fails the run once with the host and the fix, after stopping and cleaning it up', async () => {
-    const rec = { wraps: [], cleanups: [] };
-    const asked: string[] = [];
+  it('keeps the run open and warns once per blocked host with the fix', async () => {
+    let polls = 0;
     const ctx = setup((order) =>
-      recordingRuntime(order, rec, {
-        blockedHosts: async (run) => {
-          asked.push(run.uuid);
-          return ['getcomposer.org'];
+      recordingRuntime(
+        order,
+        { wraps: [], cleanups: [] },
+        {
+          blockedHosts: async () => {
+            polls += 1;
+            return polls < 3
+              ? ['getcomposer.org']
+              : ['getcomposer.org', 'github.com'];
+          },
         },
-      }),
+      ),
     );
     await ctx.run(async () => {
-      await ctx.conductor.tick();
-      await ctx.conductor.tick();
+      for (let i = 0; i < 4; i += 1) await ctx.conductor.tick();
     });
-    expect(ctx.remote.calls.markFailed).toEqual([
-      { runUuid: 'r-uuid', errorLog: message },
-    ]);
-    expect(asked).toEqual(['r-uuid']);
-    expect(rec.cleanups.map((r) => r.uuid)).toContain('r-uuid');
-    expect(ctx.logs.some((l) => l.msg === message)).toBe(true);
+    expect(polls).toBe(4);
+    expect(ctx.remote.calls.markFailed).toEqual([]);
+    expect(ctx.order.at(-1)).toBe('startRun');
+    expect(
+      ctx.logs
+        .map((l) => l.msg)
+        .filter((msg) => msg?.startsWith('Network access to')),
+    ).toEqual([message, message.replace('getcomposer.org', 'github.com')]);
   });
 
   it('keeps the run when none is blocked and only warns when the poll fails', async () => {
