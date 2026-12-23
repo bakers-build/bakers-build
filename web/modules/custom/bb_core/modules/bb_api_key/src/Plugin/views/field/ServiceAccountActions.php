@@ -14,11 +14,10 @@ use Drupal\views\ResultRow;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * One active row's actions menu: Profile, Manage API keys and Disable.
+ * One row's actions menu: Profile, Manage API keys, Disable and Delete.
  *
  * The same actions the account's profile offers, each where its route grants
- * it. A disabled account offers none (`ServiceAccountManager::issueKey()`
- * would refuse them anyway; this only keeps the controls off the row).
+ * it. A disabled account offers Delete alone.
  */
 #[ViewsField('bb_service_account_actions')]
 final class ServiceAccountActions extends FieldPluginBase {
@@ -51,20 +50,21 @@ final class ServiceAccountActions extends FieldPluginBase {
    */
   public function render(ResultRow $values) {
     $user = $this->getEntity($values);
-    $workspace = $user instanceof UserInterface && $user->isActive() ? $this->serviceAccountManager->workspace($user) : NULL;
+    $workspace = $user instanceof UserInterface ? $this->serviceAccountManager->workspace($user) : NULL;
     if ($workspace === NULL) {
       return '';
     }
     $list = Url::fromRoute('view.bb_service_accounts.settings', ['bb_workspace' => $workspace->getSlug()])->toString();
     $route = ['bb_workspace' => $workspace->getSlug(), 'user' => $user->id()];
-    $links = [
+    $links = $user->isActive() ? [
       [
         $this->t('Profile'),
         Url::fromRoute('bb_core.user.profile', ['user' => $user->id()], ['query' => ['destination' => $list]]),
       ],
       [$this->t('Manage API keys'), Url::fromRoute('view.bb_api_keys.page', ['user' => $user->id()])],
       [$this->t('Disable'), Url::fromRoute('bb_api_key.service_account.disable', $route)],
-    ];
+    ] : [];
+    $links[] = [$this->t('Delete'), Url::fromRoute('bb_api_key.service_account.delete', $route)];
     $cacheability = new CacheableMetadata();
     $items = [];
     foreach ($links as [$label, $url]) {
@@ -79,7 +79,7 @@ final class ServiceAccountActions extends FieldPluginBase {
       '#type' => 'component',
       '#component' => 'bb_theme:action_menu',
       '#props' => [
-        'label' => (string) $this->t('Actions for @name', ['@name' => $user->getAccountName()]),
+        'label' => (string) $this->t('Actions for @name', ['@name' => $user->getDisplayName()]),
         'items' => $items,
       ],
     ];

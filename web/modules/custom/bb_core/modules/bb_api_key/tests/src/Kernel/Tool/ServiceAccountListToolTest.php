@@ -20,7 +20,7 @@ final class ServiceAccountListToolTest extends ProvisionerToolTestBase {
   public function testListsOwnBotsOnly(): void {
     $created = $this->outputs($this->runTool('bakers_service_account_create', [
       'team' => $this->ownTeam->uuid(),
-      'name' => 'listed-bot',
+      'name' => 'Listed Bot',
       'workspace_role' => 'contributor',
       'team_role' => 'reporter',
       'expires' => $this->expiry(),
@@ -34,6 +34,8 @@ final class ServiceAccountListToolTest extends ProvisionerToolTestBase {
     $account = $accounts[0];
     self::assertSame($created['uuid'], $account['uuid']);
     self::assertSame($created['name'], $account['name']);
+    self::assertStringStartsWith('service-listed-bot-', $account['name']);
+    self::assertSame('Listed Bot', $account['display_name']);
     self::assertSame('contributor', $account['workspace_role']);
     self::assertSame([['uuid' => $this->ownTeam->uuid(), 'name' => 'Own crew', 'role' => 'reporter']], $account['teams']);
     self::assertCount(1, $account['keys']);

@@ -15,6 +15,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\consumers\Entity\ConsumerInterface;
 use Drupal\bb_api_key\Form\ServiceAccountCreateForm;
 use Drupal\bb_api_key\ServiceAccountCleanupException;
+use Drupal\bb_api_key\ServiceAccountDeletion;
 use Drupal\bb_api_key\ServiceAccountManager;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
@@ -438,6 +439,42 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
   }
 
   /**
+   * A delete that fails midway leaves a blocked, listed account to retry.
+   */
+  public function testDeleteFailureStaysBlockedAndRetryFinishes(): void {
+    foreach (['bb_machine', 'bb_conductor', 'bb_ticket', 'bb_comment', 'bb_run', 'bb_profile', 'bb_term'] as $type) {
+      $this->installEntitySchema($type);
+    }
+    $this->installSchema('user', ['users_data']);
+    $created = $this->manager()->create($this->workspace, $this->team, 'incident-bot', 'guest', 'reporter', $this->tomorrowPlus(10), $this->lead);
+    $uid = (int) $created['user']->id();
+    $calls = 0;
+    $sessions = $this->createMock(UserSessionRepositoryInterface::class);
+    $sessions->method('deleteAll')->willReturnCallback(function () use (&$calls): void {
+      if ($calls++ === 0) {
+        throw new \RuntimeException('Session store unavailable.');
+      }
+    });
+    $manager = $this->managerWith($this->container->get('lock'), $sessions);
+
+    $thrown = NULL;
+    try {
+      $manager->delete($created['user'], $this->lead);
+    }
+    catch (ServiceAccountCleanupException $error) {
+      $thrown = $error;
+    }
+    self::assertNotNull($thrown);
+    self::assertTrue($this->reloadUser($uid)->isBlocked());
+    self::assertTrue($manager->isServiceAccount($this->reloadUser($uid)));
+
+    $manager->delete($this->reloadUser($uid), $this->lead);
+
+    self::assertNull($this->container->get('entity_type.manager')->getStorage('user')->loadUnchanged($uid));
+    self::assertNull($this->container->get('entity_type.manager')->getStorage('consumer')->load($created['consumer']->id()));
+  }
+
+  /**
    * Submitting the same create form twice creates one account only.
    */
   public function testReplayedCreateSubmissionCreatesOneAccount(): void {
@@ -498,6 +535,7 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
       $this->container->get('bb_api_key.manager'),
       $this->container->get('account_switcher'),
       $this->container->get('bb_api_key.service_account_provisioner'),
+      $this->container->get(ServiceAccountDeletion::class),
     );
   }
 

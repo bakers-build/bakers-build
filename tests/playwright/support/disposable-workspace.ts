@@ -18,11 +18,9 @@ export async function removeWorkspace(slug: string): Promise<void> {
       'foreach ($etm->getStorage("bb_ticket")->loadByProperties(["project_id" => $p->id()]) as $tk) { $tk->delete(); }',
       '$p->delete(); }',
       '$g->delete(); }',
-      // A service account can never be deleted through the entity API
-      // (ServiceAccountHooks::userPredelete() fails closed by design —
-      // Disable is the sole lifecycle operation); this scenario-only
-      // cleanup removes its keys and memberships, then purges the raw rows
-      // instead of leaving a blocked account behind for every test run.
+      // ServiceAccountHooks::userPredelete() refuses a plain entity delete; this
+      // scenario-only cleanup removes keys and memberships, then purges the raw
+      // rows instead of leaving a blocked account behind for every test run.
       'foreach ($etm->getStorage("user")->getQuery()->accessCheck(FALSE)->condition("bb_service_workspace", $w->id())->execute() as $uid) {',
       'foreach ($etm->getStorage("consumer")->loadByProperties(["owner_id" => $uid]) as $c) { $c->delete(); }',
       '$u = $etm->getStorage("user")->load($uid);',

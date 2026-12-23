@@ -2,8 +2,7 @@
 # automation user through the real settings tab; the secret is shown exactly
 # once, a reload/second visit never recovers it, and only the workspace
 # administrator may manage it — an ordinary member and a foreign-workspace
-# visitor are both denied. Rotation (a second key) and Disable (the terminal
-# lifecycle action) are covered end to end through the same dialogs, and the
+# visitor are both denied. Rotation (a second key), Disable and Delete are covered end to end through the same dialogs, and the
 # issued key is exercised for real: it mints a token, files a ticket authored
 # by the service account, and stops working once the account is disabled.
 #
@@ -57,6 +56,24 @@ Feature: Workspace service accounts settings tab
     Then a toast confirms "Service account disabled."
     And the service account is listed as disabled
     And the service account offers no Manage API keys or Disable action
+
+  Scenario: The list shows the whole name given at creation
+    Given I am signed in as the workspace administrator
+    When I create a service account named "Nightly release pipeline reporter" expiring in 90 days
+    Then the service account row shows "Nightly release pipeline reporter" in full
+
+  Scenario: Deleting a service account removes it and keeps its ticket
+    Given I am signed in as the workspace administrator
+    And I have created a service account named "leaving-bot" through the Service Accounts screen
+    When the service account's credentials are exchanged for an access token
+    Then a ticket filed with that token in the team's project is authored by the service account and assigned to the member
+    When I choose Delete for that service account
+    Then the confirmation says that 1 ticket will show "Unknown user" and that it cannot be undone
+    When I confirm deleting that service account
+    Then no service account is listed
+    And the service account's access token is rejected on the next API request
+    And the service account's credentials cannot issue another token
+    And the filed ticket shows "Unknown user" as its author
 
   Scenario: The workspace administrator sets a service account's position and background
     Given I am signed in as the workspace administrator

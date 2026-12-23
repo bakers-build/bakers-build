@@ -33,6 +33,7 @@ interface IssuedServiceAccount {
 let world: ServiceAccountsWorld | undefined;
 let issued: IssuedServiceAccount | undefined;
 let accessToken: string | undefined;
+let ticketUuid: string | undefined;
 let requestStatus = 0;
 
 After({ tags: '@feature:service-accounts' }, async () => {
@@ -41,6 +42,7 @@ After({ tags: '@feature:service-accounts' }, async () => {
   world = undefined;
   issued = undefined;
   accessToken = undefined;
+  ticketUuid = undefined;
   await removeWorkspace(slug);
 });
 
@@ -196,10 +198,9 @@ When('I close the service account dialog', async ({ page }) => {
 function accountRow(page: Page) {
   // Each disposable per-scenario workspace only ever holds the one service
   // account this scenario creates, so the single row of the Service
-  // Accounts `bb_theme:list` IS that account. Neither the client ID (gone
-  // after Disable revokes every key) nor the generated name (server-
-  // truncated to a short ellipsis in the row) is a reliable row-matching
-  // text across this feature's whole lifecycle; sidebar navigation also
+  // Accounts `bb_theme:list` IS that account. The client ID is gone
+  // after Disable revokes every key, so it cannot match the row across this
+  // feature's whole lifecycle; sidebar navigation also
   // uses plain `<li>` elements, so the list must be scoped explicitly.
   return page.locator('[data-component-id="bb_theme:list"] > li').first();
 }
@@ -283,6 +284,48 @@ When('I disable that service account', async ({ page }) => {
   await page.getByRole('button', { name: 'Disable' }).click();
   // The API checks that follow must not race the submit.
   await expect(accountRow(page)).toContainText('Disabled');
+});
+
+Then('the service account row shows {string} in full', async ({ page }, name: string) => {
+  await page.goto(servicedAccountsPath());
+  // The key carries the same name in the meta line below the headline.
+  const headline = accountRow(page).getByText(name, { exact: true }).first();
+  await expect(headline).toBeVisible();
+  // Wrapped, not clipped: nothing of the text overflows its box.
+  expect(await headline.evaluate((el) => el.scrollWidth <= el.clientWidth || getComputedStyle(el).display === 'inline')).toBe(true);
+});
+
+When('I choose Delete for that service account', async ({ page }) => {
+  await page.goto(servicedAccountsPath());
+  await pickRowAction(page, 'Delete');
+});
+
+Then(
+  'the confirmation says that 1 ticket will show {string} and that it cannot be undone',
+  async ({ page }, author: string) => {
+    const main = page.getByRole('main');
+    await expect(main).toContainText(`${issued!.name} are revoked and the account is removed. This cannot be undone.`);
+    await expect(main).toContainText(`shows "${author}" as author: 1 ticket`);
+  },
+);
+
+When('I confirm deleting that service account', async ({ page }) => {
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+});
+
+Then('no service account is listed', async ({ page }) => {
+  await page.goto(servicedAccountsPath());
+  await expect(page.getByRole('link', { name: 'Create service account' }).first()).toBeVisible();
+  await expect(accountRow(page)).toHaveCount(0);
+});
+
+Then('the filed ticket shows {string} as its author', async ({ page }, author: string) => {
+  const path = php(
+    `print \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${ticketUuid}")->toUrl()->toString();`,
+  );
+  await page.goto(path);
+  await expect(page.getByRole('main').getByText(author).first()).toBeVisible();
 });
 
 const POSITION_LABEL = 'Position';
@@ -405,6 +448,7 @@ Then(
     });
     expect(response.status()).toBe(201);
     const ticket = (await response.json()).data;
+    ticketUuid = ticket.id;
     expect(ticket.relationships.owner_user_id.data.id).toBe(serviceUserUuid());
     expect(ticket.relationships.assignee_user_id.data.id).toBe(memberUuid);
   },

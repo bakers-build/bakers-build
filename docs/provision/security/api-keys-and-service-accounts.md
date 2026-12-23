@@ -55,13 +55,27 @@ The client id and secret are the two values the key dialog shows, joined by one 
 | Lifetime | The key's own: until it is revoked or disabled, its expiry date passes, or its owner is blocked. There is no 300-second token limit |
 | Refused | Every such case, a wrong secret and an unknown key get `401` with `error="invalid_token"`; nothing falls back to anonymous access |
 | Where | `/mcp` only. JSON:API and every other path still need an exchanged token |
-| Token exchange | Unchanged; clients that refresh tokens keep doing so |
 
-Every request checks the key again, so revoking it cuts the client off on its next call. Keep the header value as secret as the secret itself.
+Keep the header secret.
 
 ## Machine identities
 
-For automation managed by a workspace, an authorized workspace administrator can open **Service accounts** in workspace settings, create an account bound to that workspace and one team, and issue its key. The supported workspace ranks are Guest or Contributor, and team roles Member or Reporter. These accounts cannot sign in through the human login flow. Manage or disable them through the browser; a bearer key administers identities only as a workspace administrator's key, or as a [provisioner](#provisioner-service-accounts) key for its own bots. Disabling the account invalidates its access. A Reporter can create tickets in its team's projects without broader ticket-edit rights. A Contributor account can create teams, which it owns and joins; it never owns a workspace.
+For automation managed by a workspace, an authorized workspace administrator can open **Service accounts** in workspace settings, create an account bound to that workspace and one team, and issue its key. The supported workspace ranks are Guest or Contributor, and team roles Member or Reporter. These accounts cannot sign in through the human login flow. Manage, disable or delete them through the browser; a bearer key administers identities only as a workspace administrator's key, or as a [provisioner](#provisioner-service-accounts) key for its own bots. Disabling the account invalidates its access. A Reporter can create tickets in its team's projects without broader ticket-edit rights. A Contributor account can create teams, which it owns and joins; it never owns a workspace.
+
+### Delete a service account
+
+A workspace administrator permanently removes any account with **Delete** in its row menu or `bakers_service_account_delete`.
+
+| What | Happens |
+|---|---|
+| Keys and tokens | Revoked first |
+| What it wrote | Stays, with **Unknown user** as author |
+| Open tickets | Lose it as assignee, reviewer and runner |
+| Its machines | Deleted; disabled if they have run or ticket history |
+| Ticket triggers acting as it | Stop |
+| Teams, groups, projects and bots it created | Stay |
+
+An online runner or active run on its machines blocks the deletion. After a partial failure, delete it again.
 
 **Verify:** use the issued credentials for a read in the intended project and confirm an unrelated project is denied. Never test with an administrator's credentials in their place.
 
@@ -108,7 +122,7 @@ It also manages the webhooks of every group of its workspace through the JSON:AP
 | Projects | Placed only in teams it created or holds one of its bots in; teams are added, never removed |
 | Webhooks | Webhooks of every group of its bound workspace, whoever made the group; never project or workspace webhooks |
 | Accounts | Only bots it created; never humans, other service accounts or itself |
-| Not allowed | Disabling bots, changing workspace ranks, owning or administering the workspace |
+| Not allowed | Disabling or deleting bots, changing workspace ranks, owning or administering the workspace |
 | Further provisioning | Bots never carry the flag, so a bot cannot create bots |
 
 Secrets appear only in the results of `bakers_service_account_create` and `bakers_service_account_key_issue`.

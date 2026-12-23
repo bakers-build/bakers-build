@@ -24,8 +24,8 @@ use Drupal\user\UserInterface;
  * `bb_service_workspace` reference (ServiceAccountHooks declares and
  * guards that field). `isServiceAccount()`/`workspaceId()`/`belongsTo()`
  * are the single place that reads the marker, so no caller re-implements
- * the emptiness check. `create()`, `issueKey()`, `revokeKey()` and
- * `disable()` cover the application lifecycle added on top of
+ * the emptiness check. `create()`, `issueKey()`, `revokeKey()`,
+ * `disable()` and `delete()` cover the application lifecycle added on top of
  * `ApiKeyManager`'s key mechanics; `ogMembershipPresave()` in
  * `ServiceAccountHooks` is the fail-closed layer every one of these paths —
  * and any other write, however reached — still has to pass.
@@ -38,6 +38,11 @@ final class ServiceAccountManager {
    * The field that marks a user as a service account.
    */
   public const string MARKER_FIELD = 'bb_service_workspace';
+
+  /**
+   * The field holding the name exactly as its creator typed it.
+   */
+  public const string NAME_FIELD = 'bb_service_name';
 
   /**
    * Workspace rank choices a service account's create form offers.
@@ -68,6 +73,7 @@ final class ServiceAccountManager {
     private readonly ApiKeyManager $apiKeyManager,
     private readonly AccountSwitcherInterface $accountSwitcher,
     private readonly ServiceAccountProvisioner $provisioner,
+    private readonly ServiceAccountDeletion $deletion,
   ) {}
 
   /**
@@ -289,7 +295,7 @@ final class ServiceAccountManager {
   }
 
   /**
-   * Fail-closed, idempotent disable: the sole application lifecycle action.
+   * Fail-closed, idempotent disable.
    *
    * Blocks the account FIRST, before any fallible cleanup, so a failure
    * midway through never leaves an active account with a live key — the
@@ -309,35 +315,82 @@ final class ServiceAccountManager {
    */
   public function disable(UserInterface $user, AccountInterface $actor): void {
     $this->withUserLock((int) $user->id(), function () use ($user, $actor): void {
-      $user = $this->reload($user);
-      // Disabling stays with the workspace administrator, never a provisioner.
-      if (!$this->assertManageable($user, $actor)->access('update', $actor)) {
-        throw new \InvalidArgumentException("The acting account does not administer this service account's workspace.");
-      }
+      $this->shutDown($this->administered($user, $actor));
+    });
+  }
 
-      // IDEMPOTENT: a retry after a failed cleanup reaches here with the
-      // account already blocked and only finishes the remaining work.
-      if (!$user->isBlocked()) {
-        $user->block();
-        // Core's signal for a trusted internal write: the one legitimate
-        // exception `ServiceAccountHooks::userPresave()` carves out of its
-        // otherwise-absolute status-change guard.
-        $user->setSyncing(TRUE);
-        $user->save();
-      }
-
+  /**
+   * Deletes a service account; what it wrote moves to the unknown user.
+   *
+   * The account is shut down like `disable()` first and its user row goes
+   * last, so a failure midway leaves it blocked, listed and retryable.
+   *
+   * @throws \InvalidArgumentException
+   *   When the account is not a service account, the actor does not administer
+   *   its workspace, or a machine it owns is in use; nothing changed.
+   * @throws \Drupal\bb_api_key\ServiceAccountCleanupException
+   *   When the removal fails partway; the account stays blocked and a retry is
+   *   safe.
+   * @throws \RuntimeException
+   *   When another operation holds this account's lock; nothing changed.
+   */
+  public function delete(UserInterface $user, AccountInterface $actor): void {
+    $this->withUserLock((int) $user->id(), function () use ($user, $actor): void {
+      $user = $this->administered($user, $actor);
+      $this->deletion->assertIdle($user);
+      $this->shutDown($user);
       try {
-        $memberships = $this->entityTypeManager->getStorage('og_membership');
-        $memberships->delete($memberships->loadByProperties(['uid' => $user->id()]));
-        foreach ($this->managedConsumers($user) as $consumer) {
-          $this->apiKeyManager->revoke($consumer, $user);
-        }
-        $this->userSessions->deleteAll((int) $user->id());
+        $this->deletion->apply($user);
       }
       catch (\Throwable $error) {
-        throw new ServiceAccountCleanupException('The account is blocked, but its memberships or keys could not be fully revoked. Retry disable.', 0, $error);
+        throw new ServiceAccountCleanupException('The account is blocked, but it could not be deleted completely. Retry delete.', 0, $error);
       }
     });
+  }
+
+  /**
+   * The current account, for its workspace administrator only.
+   *
+   * @throws \InvalidArgumentException
+   *   For anyone else, a provisioner included.
+   */
+  private function administered(UserInterface $user, AccountInterface $actor): UserInterface {
+    $user = $this->reload($user);
+    if (!$this->assertManageable($user, $actor)->access('update', $actor)) {
+      throw new \InvalidArgumentException("The acting account does not administer this service account's workspace.");
+    }
+    return $user;
+  }
+
+  /**
+   * Blocks the account, then drops its memberships, keys and sessions.
+   *
+   * @throws \Drupal\bb_api_key\ServiceAccountCleanupException
+   *   When the cleanup fails partway; the account stays blocked.
+   */
+  private function shutDown(UserInterface $user): void {
+    // IDEMPOTENT: a retry after a failed cleanup reaches here with the
+    // account already blocked and only finishes the remaining work.
+    if (!$user->isBlocked()) {
+      $user->block();
+      // Core's signal for a trusted internal write: the one legitimate
+      // exception `ServiceAccountHooks::userPresave()` carves out of its
+      // otherwise-absolute status-change guard.
+      $user->setSyncing(TRUE);
+      $user->save();
+    }
+
+    try {
+      $memberships = $this->entityTypeManager->getStorage('og_membership');
+      $memberships->delete($memberships->loadByProperties(['uid' => $user->id()]));
+      foreach ($this->managedConsumers($user) as $consumer) {
+        $this->apiKeyManager->revoke($consumer, $user);
+      }
+      $this->userSessions->deleteAll((int) $user->id());
+    }
+    catch (\Throwable $error) {
+      throw new ServiceAccountCleanupException('The account is blocked, but its memberships or keys could not be fully revoked. Retry.', 0, $error);
+    }
   }
 
   /**
@@ -529,6 +582,7 @@ final class ServiceAccountManager {
         'name' => $candidate,
         'status' => 1,
         self::MARKER_FIELD => $workspace->id(),
+        self::NAME_FIELD => trim($name),
         ServiceAccountProvisioner::PROVISIONER_FIELD => $provisioner,
         ServiceAccountProvisioner::CREATOR_FIELD => $creator->id() ?: NULL,
       ]);

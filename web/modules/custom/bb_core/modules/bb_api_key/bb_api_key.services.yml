@@ -46,6 +46,9 @@ services:
       - '@bb_api_key.manager'
       - '@account_switcher'
       - '@bb_api_key.service_account_provisioner'
+      - '@Drupal\bb_api_key\ServiceAccountDeletion'
+  Drupal\bb_api_key\ServiceAccountDeletion:
+    arguments: ['@entity_type.manager', '@database', '@bb_core.machine_removal_guard', '@Drupal\bb_core\Account\UnknownUser']
   Drupal\bb_api_key\ServiceAccountManager: '@bb_api_key.service_account_manager'
   bb_api_key.service_account_provisioner:
     class: Drupal\bb_api_key\ServiceAccountProvisioner

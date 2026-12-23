@@ -105,6 +105,15 @@ final class ServiceAccountHooks {
       ->setDisplayConfigurable('view', FALSE)
       ->setDisplayConfigurable('form', FALSE);
 
+    $fields[ServiceAccountManager::NAME_FIELD] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Service account name'))
+      ->setDescription(new TranslatableMarkup('The name as typed at creation, shown wherever the account appears. Immutable once set.'))
+      ->setSetting('max_length', 255)
+      ->setTranslatable(FALSE)
+      ->setRevisionable(FALSE)
+      ->setDisplayConfigurable('view', FALSE)
+      ->setDisplayConfigurable('form', FALSE);
+
     return $fields;
   }
 
@@ -127,6 +136,9 @@ final class ServiceAccountHooks {
     }
 
     if ($workspaceTarget === NULL) {
+      if (!$user->get(ServiceAccountManager::NAME_FIELD)->isEmpty()) {
+        throw new EntityStorageException('Only a service account carries a service account name.');
+      }
       return;
     }
 
@@ -172,11 +184,15 @@ final class ServiceAccountHooks {
   }
 
   /**
-   * Rejects a change of the provisioner flag or the creator.
+   * Rejects a change of the name, the provisioner flag or the creator.
    *
    * Without this, an account could PATCH the flag onto itself.
    */
   private function assertProvisionerFieldsUnchanged(UserInterface $original, UserInterface $user): void {
+    $name = ServiceAccountManager::NAME_FIELD;
+    if ((string) $original->get($name)->value !== (string) $user->get($name)->value) {
+      throw new EntityStorageException('The name of a service account cannot be changed once set.');
+    }
     $flag = ServiceAccountProvisioner::PROVISIONER_FIELD;
     // Cast: storage added by an update hook reads NULL where new rows hold 0.
     if ((bool) $original->get($flag)->value !== (bool) $user->get($flag)->value
@@ -188,14 +204,15 @@ final class ServiceAccountHooks {
   /**
    * Implements hook_user_predelete().
    *
-   * Disable is the sole application lifecycle operation;
-   * ordinary user cancellation/deletion must never remove a service
-   * account's row, because that would anonymize or orphan ticket authorship.
+   * Ordinary user cancellation/deletion must never remove a service account's
+   * row, because that would orphan ticket authorship. Only
+   * `ServiceAccountManager::delete()`, which moves the authorship first, marks
+   * the entity syncing.
    */
   #[Hook('user_predelete')]
   public function userPredelete(UserInterface $user): void {
-    if ($this->serviceAccountManager->isServiceAccount($user)) {
-      throw new EntityStorageException('A service account cannot be deleted; disable it instead.');
+    if ($this->serviceAccountManager->isServiceAccount($user) && !$user->isSyncing()) {
+      throw new EntityStorageException('A service account cannot be deleted as a user; delete it in the service accounts list.');
     }
   }
 
@@ -316,6 +333,11 @@ final class ServiceAccountHooks {
       'help' => new TranslatableMarkup('Managed key metadata, one line per key.'),
       'field' => ['id' => 'bb_service_account_keys'],
     ];
+    $data['users_field_data']['bb_service_account_key_names'] = [
+      'title' => new TranslatableMarkup('Service account key names'),
+      'help' => new TranslatableMarkup('The names of the managed keys.'),
+      'field' => ['id' => 'bb_service_account_key_names'],
+    ];
     $data['users_field_data']['bb_service_account_status'] = [
       'title' => new TranslatableMarkup('Service account status'),
       'help' => new TranslatableMarkup('Active or Disabled, as a badge.'),
@@ -323,7 +345,7 @@ final class ServiceAccountHooks {
     ];
     $data['users_field_data']['bb_service_account_actions'] = [
       'title' => new TranslatableMarkup('Service account actions'),
-      'help' => new TranslatableMarkup('Profile, Manage API keys and Disable, as a row action menu.'),
+      'help' => new TranslatableMarkup('Profile, Manage API keys, Disable and Delete, as a row action menu.'),
       'field' => ['id' => 'bb_service_account_actions'],
     ];
   }
