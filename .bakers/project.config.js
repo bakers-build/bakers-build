@@ -119,6 +119,9 @@ export default {
     // warm: the provision_up profile a machine with `warm` on builds the sandbox template from.
     microsandbox: { locked: ['.github'], warm: 'recipe-test' },
     sbx: { locked: ['.github'], warm: 'recipe-test' },
+    // The DDEV playwright image's `playwright-cli install-browser` downloads Chrome from here.
+    // Risk: the bucket host serves any Google customer's data, so a run may also send data there.
+    network: { allow: ['storage.googleapis.com'] },
   },
   // The agent plugins every run of this project gets, installed into a
   // per-declaration agent home (~/.cache/bakers/agent-homes/<harness>/<hash>):
