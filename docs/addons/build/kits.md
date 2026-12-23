@@ -141,8 +141,8 @@ runtime: { kits: { ddev: {}, 'agency-tool': { version: '1.2.0' } } },
 ```
 
 - **Listing is not choosing:** a listed addon only offers its kits. A VM gets those that
-  `runtime.kits` or the machine's `kits` option names. The addon must be
-  [installed](/addons/configure-addons) on every runner's machine.
+  `runtime.kits` or the machine's `kits` option names. The runner
+  [installs the package](/configuration/guides/install-addon-packages) from beside the config.
 - **`kit`** is the absolute path of the folder, and the folder's name must be the `alias`.
 - **Two addons with one alias:** the last one wins, and a warning at start names both. A project's
   addon comes after a machine's; one listed in both keeps the machine's place.
