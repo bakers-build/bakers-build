@@ -42,10 +42,12 @@ afterwards.
 
 ### 2. Run the sync
 
-Choose the bakers.build account it runs as. The sync gets only the machines this account sees, and
-only those with a runner in the workspace, so a
+Choose the bakers.build account it runs as. The sync gets only this account's own machines and those
+of the service accounts in its teams, and only those with a runner in the workspace, so a
 [service account](/provision/security/api-keys-and-service-accounts) that is in every team whose
-machines belong to the network fits best. **A machine the account does not see gets no rule and cannot join.**
+machines belong to the network fits best. It needs the Contributor rank in the workspace and the
+Member role in each of these teams: as a Guest, or as a Reporter in a team, it gets none of that
+team's machines. **A machine the account does not get has no rule and cannot join.**
 Exactly one workspace of the account may name a *VPN login server*, or the sync stops.
 
 On a host that is always on, install the CLI, [connect it](/configuration/connection) as that

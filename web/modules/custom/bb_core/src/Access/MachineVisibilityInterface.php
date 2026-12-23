@@ -35,6 +35,18 @@ interface MachineVisibilityInterface {
   public function machineIds(AccountInterface $account): array;
 
   /**
+   * The machine ids the private-network policy sync of an account gets.
+   *
+   * For that sync alone: it grants no view of a machine. Unlike machineIds(),
+   * a bot's team seats count here as a developer's do.
+   *
+   * @return list<int>
+   *   Its own machines and those of the bots in the teams where it has a
+   *   developer's rights, ascending.
+   */
+  public function syncMachineIds(AccountInterface $account): array;
+
+  /**
    * Whether an account may see a machine.
    */
   public function canView(BbMachineInterface $machine, AccountInterface $account): bool;
