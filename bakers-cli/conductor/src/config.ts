@@ -28,6 +28,7 @@ import {
   resolveCliVersion,
   resolveConductorSlots,
   resolveModuleEslintStyle,
+  runnerInstallsInto,
   scanTopLevelProperties,
   scopeAddons,
   secretsFilePath,
@@ -1481,6 +1482,11 @@ async function loadEngineConfig(
         configPath,
         machineContextPath(),
         secretsFilePath(),
+        // A changed lock file of the addon packages beside either config.
+        ...[machineContextPath(), configPath]
+          .map((path) => dirname(path))
+          .filter(runnerInstallsInto)
+          .map((dir) => join(dir, 'package-lock.json')),
         // Its version constraint picks the DDEV kit's version.
         ...(usesKits
           ? [

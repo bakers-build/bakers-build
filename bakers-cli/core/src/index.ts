@@ -286,11 +286,13 @@ export {
   type AddonCapability,
   type AddonScopeFinding,
   type AddonScopeInput,
+  addonInstallHint,
   discoverScoped,
   type EffectiveAddon,
   readAddonCapabilities,
   readConfigAddons,
   readEffectiveAddon,
+  runnerInstallsInto,
   scopeAddons,
 } from './plugins/scoped-addons.js';
 export {
