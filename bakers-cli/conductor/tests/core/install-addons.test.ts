@@ -130,6 +130,7 @@ describe('with a fake npm', () => {
 echo "$@" >> '${calls}'
 if [ -n "$FAKE_NPM_SLEEP" ]; then sleep "$FAKE_NPM_SLEEP"; fi
 if [ -n "$FAKE_NPM_ERROR" ]; then echo "npm error $FAKE_NPM_ERROR" >&2; exit 1; fi
+if [ -n "$FAKE_NPM_NOTHING" ]; then exit 0; fi
 mkdir -p node_modules/addon
 cp package-lock.json node_modules/addon/installed-from.json
 `,
@@ -199,6 +200,14 @@ cp package-lock.json node_modules/addon/installed-from.json
     expect(await installAddons(dir)).toBe('installed');
     expect(installed(dir)).toBe(lockOf(dir));
     expect(leftovers(dir)).toEqual([]);
+  });
+
+  it('counts as installed when npm has nothing to install on this platform', async () => {
+    list(dir);
+    vi.stubEnv('FAKE_NPM_NOTHING', '1');
+    expect(await installAddons(dir)).toBe('installed');
+    expect(await installAddons(dir)).toBe('unchanged');
+    expect(npmCalls()).toHaveLength(1);
   });
 
   it('names the folder and how to create a missing lock file', async () => {
@@ -489,7 +498,8 @@ cp package-lock.json node_modules/addon/installed-from.json
       expect(installed(dir)).toBe(lockOf(dir));
     });
 
-    it('installs nothing in a linked worktree', async () => {
+    it('installs nothing in a linked worktree and says why', async () => {
+      const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
       const main = join(root, 'project');
       git(main, 'init', '-q');
       git(main, 'add', '.');
@@ -499,10 +509,22 @@ cp package-lock.json node_modules/addon/installed-from.json
 
       const linked = join(worktree, '.bakers/project.config.js');
       expect(await installConfiguredAddons(linked)).toBeUndefined();
+      expect(stderr.mock.calls).toEqual([
+        [expect.stringMatching(`${worktree}.*worktree`)],
+      ]);
       vi.mocked(process.cwd).mockReturnValue(worktree);
       expect(await installConfiguredAddons(config)).toBeUndefined();
 
       expect(npmCalls()).toEqual([]);
+    });
+
+    it('says nothing in a worktree when no package is missing', async () => {
+      await installAddons(home);
+      await installAddons(dir);
+      const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.stubEnv('BAKERS_WORKTREE_PATH', join(root, 'project'));
+      expect(await installConfiguredAddons(config)).toBeUndefined();
+      expect(stderr).not.toHaveBeenCalled();
     });
 
     it("installs nothing inside a run's own checkout", async () => {

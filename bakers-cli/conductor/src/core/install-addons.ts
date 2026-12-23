@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -50,6 +51,19 @@ function readPackageList(dir: string) {
     .update(JSON.stringify([manifest, lockFile]))
     .digest('hex');
   return { manifest, lockFile, hash };
+}
+
+const isInstalled = (dir: string, hash: string): boolean =>
+  readIfExists(join(dir, 'node_modules', INSTALLED)) === hash;
+
+/** Whether an installation into `dir` would do anything, or fail. */
+function isPending(dir: string): boolean {
+  try {
+    const list = readPackageList(dir);
+    return list !== undefined && !isInstalled(dir, list.hash);
+  } catch {
+    return true;
+  }
 }
 
 type Specs = Record<string, string>;
@@ -142,12 +156,10 @@ export async function installAddons(
   opts: { signal?: AbortSignal } = {},
 ): Promise<'none' | 'unchanged' | 'installed'> {
   const target = join(dir, 'node_modules');
-  const isInstalled = (hash: string) =>
-    readIfExists(join(target, INSTALLED)) === hash;
   try {
     const before = readPackageList(dir);
     if (!before) return 'none';
-    if (isInstalled(before.hash)) return 'unchanged';
+    if (isInstalled(dir, before.hash)) return 'unchanged';
     // Before the lock: another runner's installation can take minutes too.
     console.error(`installing addon packages in ${dir}`);
     const release = await lock(target, LOCK_MAX_AGE_MS, opts.signal);
@@ -155,7 +167,7 @@ export async function installAddons(
       // The list may have changed, or another runner installed it, meanwhile.
       const list = readPackageList(dir);
       if (!list) return 'none';
-      if (isInstalled(list.hash)) return 'unchanged';
+      if (isInstalled(dir, list.hash)) return 'unchanged';
       checkLockFile(list.manifest, list.lockFile);
       for (const name of readdirSync(dir))
         if (name.startsWith(STAGING))
@@ -168,6 +180,8 @@ export async function installAddons(
         if (existsSync(npmrc)) copyFileSync(npmrc, join(staging, '.npmrc'));
         await npmCi(staging, opts.signal);
         const fresh = join(staging, 'node_modules');
+        // npm creates none when no listed package fits this platform.
+        mkdirSync(fresh, { recursive: true });
         writeFileSync(join(fresh, INSTALLED), list.hash);
         if (existsSync(target)) renameSync(target, join(staging, 'old'));
         renameSync(fresh, target);
@@ -224,10 +238,18 @@ export async function installConfiguredAddons(
   opts: { signal?: AbortSignal } = {},
 ): Promise<string | undefined> {
   const project = dirname(resolve(configPath));
-  for (const dir of [project, process.cwd()])
-    if (existsSync(dir) && (await inTicketWorktree(dir))) return undefined;
+  const dirs = new Set([homeBbDir(), project].filter(runnerInstallsInto));
+  for (const place of [project, process.cwd()])
+    if (existsSync(place) && (await inTicketWorktree(place))) {
+      const pending = [...dirs].filter(isPending);
+      if (pending.length)
+        console.error(
+          `not installing addon packages in ${pending.join(' or ')}: ${place} is in a linked Git worktree or a run's checkout; start the runner from the project checkout`,
+        );
+      return undefined;
+    }
   const failures: string[] = [];
-  for (const dir of new Set([homeBbDir(), project].filter(runnerInstallsInto)))
+  for (const dir of dirs)
     await installAddons(dir, opts).catch((error: Error) => {
       failures.push(error.message);
     });

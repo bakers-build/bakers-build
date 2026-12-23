@@ -24,7 +24,7 @@ The addons in the [catalog](/addons/available-addons) ship with bakers.build. Fo
    }
    ```
 
-2. Create the lock file in the same folder, and again after every change to the list:
+2. Create the lock file in the same folder, and again after every change to the list. The runner refuses a lock file that does not match, but cannot see a change under `overrides`:
 
    ```sh
    npm install --package-lock-only --ignore-scripts
@@ -35,7 +35,7 @@ The addons in the [catalog](/addons/available-addons) ship with bakers.build. Fo
 
 ## When the runner installs
 
-The runner installs exactly the locked versions before it loads the config, at `bakers runner start` and `once`, and [again when the lock file changes](/cli/runner#restart-on-change). An unchanged lock file needs no npm and no network. `bakers config check`, `bakers ui` and `bakers runner start --dry-run` install nothing; they name a missing addon and its folder.
+The runner installs exactly the locked versions before it loads the config, at `bakers runner start` and `once`, and [again when the lock file changes](/cli/runner#restart-on-change). While `package.json` and the lock file are unchanged, it needs no npm and no network. `bakers config check`, `bakers ui` and `bakers runner start --dry-run` install nothing; they name a missing addon and its folder.
 
 ## Rules and limits
 
@@ -43,7 +43,7 @@ The runner installs exactly the locked versions before it loads the config, at `
 - **Built files:** install scripts do not run, so an addon from Git must have its built files committed.
 - **Local addons:** list their path in `addons`. A `file:` entry in `package.json` is refused.
 - **Other folders:** beside a config outside `.bakers`, the runner installs nothing; install its addons there yourself.
-- **Worktrees:** nothing is installed from a ticket's worktree. A changed list applies once it is in the project checkout.
+- **Worktrees:** nothing is installed from a ticket's worktree or any other linked Git worktree; the start says so. A changed list applies once it is in the project checkout.
 - **Failure:** the message names the folder and npm's reason, and packages installed earlier stay in place. An addon that still cannot be found follows the [usual rules](/addons/configure-addons#which-file-takes-addons): a project addon stops the start, a machine addon is skipped with a warning.
 
 ## Check
