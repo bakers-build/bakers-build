@@ -142,7 +142,7 @@ function imageKits(
   }).map(({ descriptor, dir, ...kit }) => {
     if (!descriptor || !dir)
       throw new KitError(
-        `${label}: kit ${kit.ref} is no bundled or project kit and no local directory with a v3 mixin`,
+        `${label}: kit ${kit.ref} is no kit of the project, an addon or bakers and no local directory with a v3 mixin`,
       );
     if (descriptor.unsupported.length)
       throw new KitError(

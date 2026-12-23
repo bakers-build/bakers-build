@@ -127,6 +127,7 @@ export {
 export {
   type ConductorAddonEntry,
   type ConductorContributions,
+  type KitCandidate,
   narrowConductorContributions,
   type Preset,
 } from './plugins/preset.js';

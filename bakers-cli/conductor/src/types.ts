@@ -19,6 +19,7 @@ import type {
   ResolvedAgent,
   WorkspacePlugin,
 } from './plugins/plugins.js';
+import type { KitCandidate } from './plugins/preset.js';
 import type { Ticket } from './plugins/remote.js';
 import type { RuntimePlugin, RuntimeTraits } from './plugins/runtime.js';
 import type { SlotCatalog } from './plugins/slot-catalog.js';
@@ -180,6 +181,8 @@ export interface ConductorFileConfig extends ConductorSettings {
   warm?: Record<string, string>;
   /** The project's `runtime.kits`: argument values by kit, for every VM runtime. */
   kits?: Record<string, Record<string, string>>;
+  /** The kits the machine's and the project's addons offer; the last of an alias wins. */
+  addon_kits?: KitCandidate[];
   /** The project's agent plugin marketplaces; empty when it declares none. */
   marketplaces: MarketplaceDeclaration[];
   /**

@@ -9,20 +9,29 @@ import {
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { KitCandidate } from '@bakers-build/conductor/contract';
 import { deriveCheckoutRoot } from '@bakers-build/core';
 import semver from 'semver';
 import { parse } from 'yaml';
 import { ddevVersion, rangeOf } from './kit-versions.js';
 
-/** A bare name in `kits` names a kit of the project or one shipped in this package's `kits/`. */
+/** A bare name in `kits` names a kit of the project, of an addon or one of {@link BUNDLED_KITS}. */
 const BARE_NAME = /^[a-z][a-z0-9-]*$/;
-/** The kits this package ships. */
-export const BUNDLED_KITS = fileURLToPath(
-  new URL(
-    import.meta.url.includes('/dist/') ? '../../kits' : '../kits',
-    import.meta.url,
+const bundled = (alias: string, description: string): KitCandidate => ({
+  alias,
+  description,
+  kit: fileURLToPath(
+    new URL(
+      `${import.meta.url.includes('/dist/') ? '../../kits' : '../kits'}/${alias}`,
+      import.meta.url,
+    ),
   ),
-);
+});
+/** The kits this package ships, offered as an addon offers its own. */
+export const BUNDLED_KITS: KitCandidate[] = [
+  bundled('ddev', 'DDEV and mkcert'),
+  bundled('node', 'Node.js with npm and corepack'),
+];
 const LIFECYCLE = 'com.docker.sandbox/lifecycle@1';
 
 /** Kits or arguments that do not work as configured; {@link kitGuard} keeps it to the runtime it concerns. */
@@ -71,7 +80,7 @@ export interface KitInput {
   kits?: string[] | undefined;
   kitArgs?: Record<string, string> | undefined;
   project?: ProjectKits | undefined;
-  /** The project's own kits; a kit here wins over a bundled one of the same name. */
+  /** The project's own kits; a kit here wins over an offered one of the same name. */
   projectKits?: string | undefined;
   /** The project's `.ddev/config.yaml`. */
   ddevConfig?: string | undefined;
@@ -81,15 +90,20 @@ export interface KitInput {
   base: string[];
   /** The image provides more than `base` names: a need nobody here names is left to the backend's own check. */
   openBase?: boolean;
-  bundledRoot?: string;
+  /** The kits a name may choose, the last of an alias winning; default: {@link BUNDLED_KITS}. */
+  offered?: KitCandidate[];
 }
 
 /** The project's part of {@link KitInput}, read beside its loaded config: never from a ticket's worktree. */
 export const projectKitsOf = async (config: {
   config_path: string;
   kits?: ProjectKits;
-}): Promise<Pick<KitInput, 'project' | 'projectKits' | 'ddevConfig'>> => ({
+  addon_kits?: KitCandidate[];
+}): Promise<
+  Pick<KitInput, 'project' | 'projectKits' | 'ddevConfig' | 'offered'>
+> => ({
   project: config.kits,
+  offered: [...BUNDLED_KITS, ...(config.addon_kits ?? [])],
   projectKits: join(dirname(config.config_path), 'kits'),
   ddevConfig: join(
     await deriveCheckoutRoot(config.config_path),
@@ -256,6 +270,47 @@ function meets(
   });
 }
 
+/** The folder a kit name means: the project's own, else the last one offered under it. */
+function namedKit(
+  name: string,
+  { label, projectKits, offered = BUNDLED_KITS }: KitInput,
+): { dir: string; title: string } {
+  if (projectKits && isDir(join(projectKits, name)))
+    return { dir: join(projectKits, name), title: `kit ${name}` };
+  const found = offered.filter(({ alias }) => alias === name).at(-1);
+  if (!found) {
+    const lists = {
+      bundled: offered.filter(({ addon }) => !addon).map(({ alias }) => alias),
+      'of addons': offered
+        .filter(
+          ({ alias, addon }, i) =>
+            addon && !offered.slice(i + 1).some((kit) => kit.alias === alias),
+        )
+        .map(({ alias, addon }) => `${alias} (${addon})`),
+      [`in ${projectKits}`]: projectKits ? kitsIn(projectKits) : [],
+    };
+    throw new KitError(
+      [
+        `${label}: no kit ${name}`,
+        ...Object.entries(lists)
+          .filter(([, names]) => names.length)
+          .map(([where, names]) => `${where}: ${names.join(', ')}`),
+      ].join('; '),
+    );
+  }
+  const { kit, addon } = found;
+  const title = `kit ${name}${addon ? ` of addon ${addon}` : ''}`;
+  // An addon in JavaScript may give anything.
+  const problem =
+    typeof kit !== 'string' || !isAbsolute(kit)
+      ? `${kit} is no absolute path`
+      : !isDir(kit)
+        ? `no folder ${kit}`
+        : basename(kit) !== name && `the folder ${kit} is not named ${name}`;
+  if (problem) throw new KitError(`${label}: ${title}: ${problem}`);
+  return { dir: kit, title };
+}
+
 /**
  * The kits of a runtime: the machine's, then the project's others in their order. A named kit is
  * handed out as a link below `linkRoot`: sbx cuts a path at `@` and names the kit after the segment
@@ -264,18 +319,9 @@ function meets(
  */
 // shortcut: a `linkRoot` that itself contains `@` still gives wrong names; pick another folder once someone has one.
 export function resolveKits(input: KitInput): Kit[] {
-  const { label, project = {}, projectKits } = input;
-  const bundledRoot = input.bundledRoot ?? BUNDLED_KITS;
+  const { label, project = {} } = input;
   const named = (name: string) => {
-    const dir = [projectKits, bundledRoot]
-      .map((root) => root && join(root, name))
-      .find((path) => path && isDir(path));
-    if (!dir) {
-      const own = projectKits ? kitsIn(projectKits) : [];
-      throw new KitError(
-        `${label}: no kit ${name}; bundled: ${kitsIn(bundledRoot).join(', ')}${own.length ? `; in ${projectKits}: ${own.join(', ')}` : ''}`,
-      );
-    }
+    const { dir, title } = namedKit(name, input);
     const links = join(input.linkRoot, sha8(dirname(dir)));
     const link = join(links, name);
     mkdirSync(links, { recursive: true, mode: 0o700 });
@@ -284,7 +330,7 @@ export function resolveKits(input: KitInput): Kit[] {
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
     }
-    return link;
+    return { ref: link, title };
   };
   const machine = (input.kits ?? []).map((kit) => ({
     name: BARE_NAME.test(kit) ? kit : nameOfRef(kit),
@@ -297,7 +343,7 @@ export function resolveKits(input: KitInput): Kit[] {
       .map((name) => ({ name, given: name })),
   ].map(({ name, given }): Kit => {
     const bare = BARE_NAME.test(given);
-    const ref = bare ? named(given) : given;
+    const { ref, title } = bare ? named(given) : { ref: given, title: '' };
     if (!bare && !(isAbsolute(ref) && isDir(ref)))
       return { name, ref, args: { ...project[name] } };
     let descriptor: KitDescriptor;
@@ -306,7 +352,7 @@ export function resolveKits(input: KitInput): Kit[] {
     } catch (err) {
       // sbx also takes formats this parser does not know.
       if (!bare) return { name, ref, dir: ref, args: { ...project[name] } };
-      throw new KitError(`${label}: kit ${name}: ${(err as Error).message}`);
+      throw new KitError(`${label}: ${title}: ${(err as Error).message}`);
     }
     const args = argsOf(name, descriptor, input);
     const filled = (text: string) =>
