@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import type { Locator, Page, Request } from '@playwright/test';
 import { test, expect } from '../../bdd.fixtures';
 import { commandText } from '../../support/command-text';
+import { removeWorkspace } from '../../support/disposable-workspace';
 import { openDialog, openInDialog } from '../../support/dialog';
 import { RAIL_ISLAND } from '../../support/shell';
 
@@ -51,31 +52,14 @@ function storedField(surface: Surface, field: string): string {
   );
 }
 
-function removeWorld(slug: string): void {
-  php(
-    [
-      '$etm = \\Drupal::entityTypeManager();',
-      `$w = current($etm->getStorage("bb_workspace")->loadByProperties(["slug" => "${slug}"]));`,
-      'if ($w) {',
-      'foreach ($etm->getStorage("bb_group")->loadByProperties(["workspace_id" => $w->id()]) as $g) {',
-      'foreach ($etm->getStorage("bb_project")->loadByProperties(["group_id" => $g->id()]) as $p) { $p->delete(); }',
-      '$g->delete(); }',
-      'foreach ($etm->getStorage("bb_team")->loadByProperties(["workspace_id" => $w->id()]) as $t) { $t->delete(); }',
-      '$owner = $w->get("owner_user_id")->target_id;',
-      '$w->delete();',
-      'if ($owner) { $etm->getStorage("user")->load($owner)?->delete(); } }',
-    ].join(' '),
-  );
-}
-
 After({ tags: '@feature:settings-tabs' }, async () => {
   vpnSecrets.length = 0;
-  if (guestSlug) removeWorld(guestSlug);
+  if (guestSlug) await removeWorkspace(guestSlug);
   guestSlug = undefined;
   if (!world) return;
   const { slug } = world;
   world = undefined;
-  removeWorld(slug);
+  await removeWorkspace(slug);
 });
 
 function nameField(page: Page) {
@@ -474,6 +458,10 @@ Given('{string} leads another workspace', async ({}, account: string) => {
       '\\Drupal\\og\\Og::createMembership($w, $lead)->setRoles([$etm->getStorage("og_role")->load("bb_workspace-bb_workspace-lead")])->save();',
     ].join(' '),
   );
+});
+
+Given("I am signed in as my workspace's admin", async ({ page, authProvider }) => {
+  await authProvider.login(page, world!.uid);
 });
 
 When('I create an invitation code for the other workspace', async ({ page }) => {

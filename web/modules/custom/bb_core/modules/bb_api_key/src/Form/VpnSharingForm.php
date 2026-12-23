@@ -25,12 +25,12 @@ final class VpnSharingForm extends VpnFormBase {
   /**
    * Who shares a network with whom.
    */
-  private VpnSharing $sharing;
+  protected VpnSharing $sharing;
 
   /**
    * Loads the service accounts and the workspace to detach.
    */
-  private EntityTypeManagerInterface $entityTypeManager;
+  protected EntityTypeManagerInterface $entityTypeManager;
 
   /**
    * {@inheritdoc}
@@ -86,8 +86,8 @@ final class VpnSharingForm extends VpnFormBase {
   /**
    * Checks the code, and at the confirmation the network it was shown for.
    *
-   * @param array<string, mixed> $form
-   *   The form.
+   * @param array $form
+   *   The form; ungenerified, because validateForm() takes it by reference.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The form state.
    */
@@ -151,6 +151,8 @@ final class VpnSharingForm extends VpnFormBase {
    *   The form.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The form state.
+   *
+   * @SuppressWarnings("PHPMD.UnusedFormalParameter")
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $workspace = $this->workspace($form_state);
@@ -277,7 +279,7 @@ final class VpnSharingForm extends VpnFormBase {
     $form['handle'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Workspace handle'),
-      '#description' => $this->t('The first part of the other workspace\'s address, for example acme in /acme/tickets.'),
+      '#description' => $this->t("The first part of the other workspace's address, for example acme in /acme/tickets."),
       '#maxlength' => 64,
       '#required' => TRUE,
       '#picker_region' => 'lines',
@@ -367,7 +369,11 @@ final class VpnSharingForm extends VpnFormBase {
    */
   private function serviceAccounts(BbWorkspaceInterface $workspace): array {
     $names = [];
-    foreach ($this->entityTypeManager->getStorage('user')->loadByProperties([ServiceAccountManager::MARKER_FIELD => $workspace->id(), 'status' => 1]) as $id => $account) {
+    $accounts = $this->entityTypeManager->getStorage('user')->loadByProperties([
+      ServiceAccountManager::MARKER_FIELD => $workspace->id(),
+      'status' => 1,
+    ]);
+    foreach ($accounts as $id => $account) {
       if ($account instanceof UserInterface) {
         $names[$id] = $account->getAccountName();
       }

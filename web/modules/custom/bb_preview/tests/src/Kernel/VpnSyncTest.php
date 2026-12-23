@@ -431,6 +431,7 @@ final class VpnSyncTest extends KernelTestBase {
     $viewers = array_column($data['machines'], 'viewers', 'machine_id');
     self::assertSame('https://vpn.example.org', $data['login_server']);
     self::assertSame(['b-box', 'b-own', 'bot-box'], array_keys($viewers));
+    self::assertSame(array_unique($data['members']), $data['members']);
     self::assertSame([$developer->uuid()], $viewers['b-own']);
     self::assertContains($developer->uuid(), $viewers['b-box']);
     self::assertNotContains($this->contributor->uuid(), $viewers['b-box']);
@@ -438,7 +439,6 @@ final class VpnSyncTest extends KernelTestBase {
     self::assertNotContains($developer->uuid(), $viewers['bot-box']);
     self::assertContains($this->guest->uuid(), $data['members']);
     self::assertContains($this->outsider->uuid(), $data['members']);
-    self::assertSame(array_unique($data['members']), $data['members']);
   }
 
   /**
@@ -488,7 +488,10 @@ final class VpnSyncTest extends KernelTestBase {
     $sync_bot = $this->serviceAccount('sync-bot');
     $side_b = $this->attach($sync_bot);
     $memberships = $this->container->get('entity_type.manager')->getStorage('og_membership');
-    $memberships->delete($memberships->loadByProperties(['entity_type' => 'bb_workspace', 'entity_id' => (string) $side_b->id()]));
+    $memberships->delete($memberships->loadByProperties([
+      'entity_type' => 'bb_workspace',
+      'entity_id' => (string) $side_b->id(),
+    ]));
 
     try {
       $this->sync($sync_bot);

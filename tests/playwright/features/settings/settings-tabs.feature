@@ -143,24 +143,24 @@ Feature: Settings tabs edit their entity
     When I confirm the network
     Then the VPN login server is locked to "https://vpn.example.test"
     And no VPN sign-in client is offered
-    Given I am signed in as "north-lead"
+    Given I am signed in as my workspace's admin
     When I open the workspace Settings
     Then the shared network lists the other workspace
-    Given I am signed in as "<admin>"
+    Given I am signed in as <admin>
     When I open <settings> Settings
     And I <detach>
     Then a toast confirms that the other workspace is detached
     Given I am signed in as "south-lead"
     When I open the other workspace Settings
     Then the VPN login server is empty and editable
-    Given I am signed in as "north-lead"
+    Given I am signed in as my workspace's admin
     When I open the workspace Settings
     Then the shared network lists no workspace
 
     Examples:
-      | side              | admin      | settings            | detach                  |
-      | attached admin    | south-lead | the other workspace | detach from the network |
-      | network's admin   | north-lead | the workspace       | detach the other workspace |
+      | side            | admin                | settings            | detach                     |
+      | attached admin  | "south-lead"         | the other workspace | detach from the network    |
+      | network's admin | my workspace's admin | the workspace       | detach the other workspace |
 
   Scenario Outline: <account> gets <status> for the VPN pages of Northside Bakery
     Given I am signed in as "<account>"

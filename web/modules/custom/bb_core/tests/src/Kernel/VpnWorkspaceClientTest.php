@@ -177,8 +177,12 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
    */
   public function testAttachedWorkspaceFollowsItsOwner(): void {
     $attached = $this->attached('beta');
-    $address = fn (): ?string => $this->container->get('entity_type.manager')->getStorage('bb_workspace')
-      ->loadUnchanged($attached->id())?->get('vpn_login_server')->value;
+    $stored = function () use ($attached): BbWorkspaceInterface {
+      $workspace = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->loadUnchanged($attached->id());
+      self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
+      return $workspace;
+    };
+    $address = fn (): ?string => $stored()->get('vpn_login_server')->value;
     self::assertSame('https://vpn.acme.test', $address());
 
     foreach (['https://new.acme.test', NULL, 'https://vpn.acme.test'] as $server) {
@@ -195,8 +199,7 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
 
     $this->workspace->delete();
     self::assertNull($address());
-    $stored = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->loadUnchanged($attached->id());
-    self::assertTrue($stored?->get('vpn_network')->isEmpty());
+    self::assertTrue($stored()->get('vpn_network')->isEmpty());
   }
 
   /**

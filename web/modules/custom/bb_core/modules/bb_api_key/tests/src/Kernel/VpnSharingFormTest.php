@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_api_key\Kernel;
 
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -138,8 +139,7 @@ final class VpnSharingFormTest extends KernelTestBase {
    * A code for another workspace is refused with the same words as a wrong one.
    */
   public function testCodeForAnotherWorkspaceIsRefused(): void {
-    $other = $this->createEntity('bb_workspace', ['name' => 'Third', 'slug' => 'third', 'owner_user_id' => $this->worldOwner->id()]);
-    self::assertInstanceOf(BbWorkspaceInterface::class, $other);
+    $this->third();
     $code = (string) $this->invite('third')->get('code');
 
     $refused = $this->submit('b', 'Continue', ['code' => $code])->getErrors();
@@ -170,7 +170,7 @@ final class VpnSharingFormTest extends KernelTestBase {
     $this->workspace('b')->set('vpn_login_server', NULL)->save();
 
     // The owner attached itself elsewhere after it gave the code out.
-    $third = $this->createEntity('bb_workspace', ['name' => 'Third', 'slug' => 'third', 'owner_user_id' => $this->worldOwner->id()]);
+    $third = $this->third();
     $this->workspace('a')->set('vpn_network', $third->id())->save();
     self::assertNotSame([], $this->submit('b', 'Continue', ['code' => $code])->getErrors());
     $this->workspace('a')->set('vpn_network', NULL)->save();
@@ -186,7 +186,7 @@ final class VpnSharingFormTest extends KernelTestBase {
    * The owner detaches one workspace; a repeated request detaches no other.
    */
   public function testOwnerDetachesOneWorkspace(): void {
-    $third = $this->createEntity('bb_workspace', ['name' => 'Third', 'slug' => 'third', 'owner_user_id' => $this->worldOwner->id()]);
+    $third = $this->third();
     $this->confirm('b', $this->code());
     $third->set('vpn_network', $this->workspace('a')->id())->set('vpn_login_server', self::SERVER)->save();
 
@@ -194,7 +194,7 @@ final class VpnSharingFormTest extends KernelTestBase {
     $seen = $this->build('a')['seen']['#value'];
     $this->submit('a', NULL, [$button => 'Detach', 'seen' => $seen]);
     $this->assertAttached(FALSE);
-    $attached = fn (): bool => !$this->container->get('entity_type.manager')->getStorage('bb_workspace')->loadUnchanged($third->id())?->get('vpn_network')->isEmpty();
+    $attached = fn (): bool => !$this->stored($third)->get('vpn_network')->isEmpty();
     self::assertTrue($attached());
 
     self::assertNotSame([], $this->submit('a', NULL, [$button => 'Detach', 'seen' => $seen])->getErrors());
@@ -226,7 +226,8 @@ final class VpnSharingFormTest extends KernelTestBase {
    * Asks for a code as an admin of side a.
    */
   private function invite(string $handle, ?string $sync_account = NULL): FormStateInterface {
-    return $this->submit('a', 'Create code', ['handle' => $handle, 'sync_account' => $sync_account ?? (string) $this->bot->id()]);
+    $sync_account ??= (string) $this->bot->id();
+    return $this->submit('a', 'Create code', ['handle' => $handle, 'sync_account' => $sync_account]);
   }
 
   /**
@@ -240,7 +241,27 @@ final class VpnSharingFormTest extends KernelTestBase {
    * A side's workspace as stored.
    */
   private function workspace(string $side): BbWorkspaceInterface {
-    $workspace = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->loadUnchanged($this->fixture($side, 'bb_workspace')->id());
+    return $this->stored($this->fixture($side, 'bb_workspace'));
+  }
+
+  /**
+   * A workspace as stored.
+   */
+  private function stored(EntityInterface $workspace): BbWorkspaceInterface {
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->loadUnchanged($workspace->id());
+    self::assertInstanceOf(BbWorkspaceInterface::class, $stored);
+    return $stored;
+  }
+
+  /**
+   * Creates a third workspace.
+   */
+  private function third(): BbWorkspaceInterface {
+    $workspace = $this->createEntity('bb_workspace', [
+      'name' => 'Third',
+      'slug' => 'third',
+      'owner_user_id' => $this->worldOwner->id(),
+    ]);
     self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
     return $workspace;
   }
@@ -249,7 +270,11 @@ final class VpnSharingFormTest extends KernelTestBase {
    * Creates a service account that is a member of a side.
    */
   private function serviceAccount(string $name, string $side): UserInterface {
-    $account = User::create(['name' => $name, 'status' => 1, 'bb_service_workspace' => $this->fixture($side, 'bb_workspace')->id()]);
+    $account = User::create([
+      'name' => $name,
+      'status' => 1,
+      'bb_service_workspace' => $this->fixture($side, 'bb_workspace')->id(),
+    ]);
     $account->save();
     $this->addMembership($this->fixture($side, 'bb_workspace'), $account, ['contributor']);
     return $account;
