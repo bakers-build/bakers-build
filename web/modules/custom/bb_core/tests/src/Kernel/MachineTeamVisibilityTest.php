@@ -157,6 +157,21 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
   }
 
   /**
+   * The private-network opt-in shows a machine to nobody else.
+   */
+  public function testNetworkOptInKeepsTheOwnerRule(): void {
+    $own = $this->machine('dev-box', $this->accounts['dev']);
+    $own->set('vpn_opt_in', TRUE)->save();
+
+    self::assertSame($this->ids(['dev']), $this->visibility()->viewerIds($own));
+    self::assertSame([(int) $this->botMachine->id(), (int) $own->id()], $this->visibility()->machineIds($this->accounts['dev']));
+    foreach (['lead', 'bot', 'bot2'] as $name) {
+      self::assertFalse($own->access('view', $this->accounts[$name]), $name);
+      self::assertNotContains((int) $own->id(), $this->visibility()->machineIds($this->accounts[$name]), $name);
+    }
+  }
+
+  /**
    * T6: service and entity access agree for every account.
    */
   public function testServiceAgreesWithEntityAccess(): void {

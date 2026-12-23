@@ -141,3 +141,14 @@ function bb_core_update_11009(): void {
     $manager->installFieldStorageDefinition('vpn_login_server', 'bb_workspace', 'bb_core', $definition);
   }
 }
+
+/**
+ * Installs the machine's private-network opt-in, off for existing machines.
+ */
+function bb_core_update_11010(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getFieldStorageDefinition('vpn_opt_in', 'bb_machine') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_machine')['vpn_opt_in'];
+    $manager->installFieldStorageDefinition('vpn_opt_in', 'bb_machine', 'bb_core', $definition);
+  }
+}

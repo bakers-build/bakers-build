@@ -52,7 +52,7 @@ final class AccessFenceHooks {
       'name', 'description', 'image', 'key', 'repository', 'env_vars',
       'coder_config', 'teams',
     ],
-    'bb_machine' => ['name', 'max_parallel', 'assignment'],
+    'bb_machine' => ['name', 'max_parallel', 'assignment', 'vpn_opt_in'],
     'bb_conductor' => ['label', 'active', 'states', 'assignment', 'autostart'],
   ];
 
@@ -158,7 +158,7 @@ final class AccessFenceHooks {
   }
 
   /**
-   * Owner-only settings: assignment and autostart, admins included.
+   * Owner-only settings: assignment, autostart, vpn_opt_in; admins included.
    *
    * Returns NULL when this rule does not apply or the account is the owner,
    * so the owner still passes the saved-row allowlist and the rank fence.
@@ -170,7 +170,7 @@ final class AccessFenceHooks {
     ?FieldItemListInterface $items,
   ): ?AccessResultInterface {
     $entity = $items?->getEntity();
-    if ($operation !== 'edit' || !in_array($field_definition->getName(), ['assignment', 'autostart'], TRUE) || !$entity instanceof EntityOwnerInterface) {
+    if ($operation !== 'edit' || !in_array($field_definition->getName(), ['assignment', 'autostart', 'vpn_opt_in'], TRUE) || !$entity instanceof EntityOwnerInterface) {
       return NULL;
     }
     if ((int) $account->id() !== 0 && (int) $entity->getOwnerId() === (int) $account->id()) {

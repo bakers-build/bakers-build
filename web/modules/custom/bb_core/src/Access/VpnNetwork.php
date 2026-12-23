@@ -15,8 +15,8 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 /**
  * The machines of a workspace's own private network, and who asks to join it.
  *
- * People are UUIDs. An account gets its own machines and those of the bots in
- * its teams.
+ * People are UUIDs. Which machines an account gets:
+ * MachineVisibilityInterface::syncMachineIds().
  */
 final class VpnNetwork {
 
@@ -59,10 +59,14 @@ final class VpnNetwork {
    * Offers a machine's waiting login to the sync; a newer one replaces it.
    *
    * @throws \DomainException
-   *   When the machine's ID is not unique in the workspace, or the login waits
-   *   for another machine: whoever gets that machine can read its login ID.
+   *   When the machine's owner did not opt in, its ID is not unique in the
+   *   workspace, or the login waits for another machine: whoever gets that
+   *   machine can read its login ID.
    */
   public function requestJoin(BbWorkspaceInterface $workspace, BbMachineInterface $machine, string $login_id): void {
+    if (!$this->visibility->mayJoinNetwork($machine)) {
+      throw new \DomainException("The owner of this machine did not put it into the private network; they tick 'Private network' in the machine's Settings.");
+    }
     if (!isset($this->unique($workspace)[(int) $machine->id()])) {
       throw new \DomainException('The machine ID of this runner is registered more than once in the workspace; give one machine another ID.');
     }

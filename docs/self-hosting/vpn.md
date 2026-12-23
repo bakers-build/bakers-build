@@ -42,12 +42,18 @@ afterwards.
 
 ### 2. Run the sync
 
-Choose the bakers.build account it runs as. The sync gets only this account's own machines and those
-of the service accounts in its teams, and only those with a runner in the workspace, so a
+Choose the bakers.build account it runs as. A
 [service account](/provision/security/api-keys-and-service-accounts) that is in every team whose
-machines belong to the network fits best. It needs the Contributor rank in the workspace and the
-Member role in each of these teams: as a Guest, or as a Reporter in a team, it gets none of that
-team's machines. **A machine the account does not get has no rule and cannot join.**
+machines belong to the network fits best. The sync gets only machines with a runner in the workspace:
+
+| The sync runs as | It gets |
+|---|---|
+| a service account | its own machines, those of the service accounts in its teams, and those that members of its teams [opted in](#a-person-s-machine) |
+| a person | their own opted-in machines and those of the service accounts in their teams, never another person's |
+
+The account needs the Contributor rank in the workspace and the Member role in each of these teams: as
+a Guest, or as a Reporter in a team, it gets none of that team's machines. **A machine the account does
+not get has no rule and cannot join.**
 Exactly one workspace of the account may name a *VPN login server*, or the sync stops.
 
 On a host that is always on, install the CLI, [connect it](/configuration/connection) as that
@@ -119,6 +125,21 @@ Each admitted machine carries `tag:bb-m-<uuid>`, with the UUID of its machine in
 only the sync can give. A rule follows that tag, so a new machine that takes the name of a removed one
 gets no rule to the old device. When the new machine joins, the sync renames the old device to `old-<id>`.
 
+#### A person's machine
+
+A service account's machine joins on its own. A person's machine joins only when its owner opts in:
+they open it under *Machines* in their account, tick **Private network** in its *Settings*, save, and
+restart its runner. Nobody else can set it, admins included. It is off by default, so a laptop with a
+runner stays out.
+
+Only the owner reaches such a machine, and who sees it in bakers.build stays the same. Every service
+account with the Contributor rank in the workspace and the Member role in one of the owner's teams can
+read the machine's ID and its waiting login, not only the one the sync runs as. Clearing the tick closes
+the machine within a minute, while the sync runs; its device stays in Headscale without a rule.
+
+**After an update from a version without this setting**, every person's machine is off. A sync that runs
+as a person served their own machines until then; they have no rule until the owner ticks the box.
+
 ## Reach a machine
 
 Install [Tailscale](https://tailscale.com/download) and the [bakers CLI](/provision/machine), then join:
@@ -127,12 +148,15 @@ Install [Tailscale](https://tailscale.com/download) and the [bakers CLI](/provis
 bakers tailscale up
 ```
 
-Then every machine you may see in bakers.build answers on its SSH port, as the user `bakers` and
-without a key:
+Then every machine in the network that you may see in bakers.build answers on its SSH port, as the user
+`bakers` and without a key:
 
 ```sh
 ssh bakers@bb-build
 ```
+
+Tailscale SSH accepts no other user. On your own server, sign in as `bakers` and switch to your account
+there, for example with `sudo -iu <you>`, if you allow `bakers` to.
 
 Nothing but SSH is open. When you lose sight of a machine in bakers.build, the sync closes it within a
 minute, and an account that leaves the workspace or is blocked loses its devices. After a change of email,

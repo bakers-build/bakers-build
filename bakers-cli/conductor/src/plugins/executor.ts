@@ -100,6 +100,8 @@ export interface VpnSession {
   login_server: string | null;
   /** This machine's UUID, which its own network tag carries; an older server sends none. */
   machine_uuid?: string | null;
+  /** False: this machine's owner did not opt in, so a request to join is refused; an older server sends none. */
+  may_join?: boolean;
 }
 
 /** The runner's VPN calls on its bakers server, as this conductor. */

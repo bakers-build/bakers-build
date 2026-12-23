@@ -128,6 +128,14 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setDefaultValue('forbid')
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'options_select', 'weight' => 4]);
+    // Owner-only (AccessFenceHooks); MachineVisibility::mayJoinNetwork().
+    $fields['vpn_opt_in'] = BaseFieldDefinition::create('boolean')
+      ->setLabel(new TranslatableMarkup('Private network'))
+      ->setDescription(new TranslatableMarkup("Whether this machine joins the workspace's private network, where only you reach it."))
+      ->setDefaultValue(FALSE)
+      // Fills the existing rows when bb_core_update_11010 installs the field.
+      ->setInitialValue(FALSE)
+      ->setDisplayConfigurable('form', TRUE);
     $fields['daemon'] = BaseFieldDefinition::create('list_string')
       ->setLabel(new TranslatableMarkup('Daemon'))
       ->setDescription(new TranslatableMarkup('Whether the runner daemon is installed or running on this machine, as the last heartbeat reported it.'))

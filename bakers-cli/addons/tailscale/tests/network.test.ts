@@ -205,6 +205,16 @@ describe('access rules', () => {
     expect(rules(w.s.policy)).toEqual([]);
   });
 
+  it('ends access when the machine is no longer in the answer', async () => {
+    const w = world({ data: data(), nodes: [box()] });
+    await w.sync();
+    expect(rules(w.s.policy)).toEqual(['ann@example.com bb-box:22']);
+    w.s.data = data({ machines: [] });
+    await w.sync();
+    expect(rules(w.s.policy)).toEqual([]);
+    expect(w.s.policy?.ssh).toEqual([]);
+  });
+
   it('gives no rule to a viewer who never signed in, or whose UUID comes from another issuer', async () => {
     const w = world({
       data: data(),

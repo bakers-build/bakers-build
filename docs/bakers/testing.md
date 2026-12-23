@@ -180,7 +180,7 @@ section is absent on every other site.
 | `fixture-lead` | Northside lead, North Crew | JSON:API lead matrix; lead of the disposable detail-card worlds |
 | `fixture-workspace-owner` | none; each scenario provisions and owns its own workspace | Deletes its own workspace from Settings |
 | `fixture-conductor-owner` | Northside contributor, only in Runner Owner Crew (not in API home's team) | Owns the edit and runner-properties runners and their machine |
-| `fixture-claim-owner` | Northside contributor in API home's team | Owns the assignable JSON:API contract runners and claims with them |
+| `fixture-claim-owner` | Northside contributor in API home's team | Owns the assignable JSON:API contract runners and claims with them; ticks *Private network* on its machine `forbid-assignment-host` |
 | `fixture-foreign-lead` | Northside member, North Crew, Southside lead | A lead rank in another workspace grants nothing here |
 | `fixture-api-machine` | site role `api_machine` | JSON:API machine registration matrix |
 | `fixture-api-machine-app` | site role `api_machine`, Northside lead | JSON:API machine registration matrix |
