@@ -75,14 +75,7 @@ final class VpnSyncTest extends KernelTestBase {
       ->set('vpn_login_server', 'https://vpn.example.org')
       ->save();
     Role::load('authenticated')?->grantPermission('register bakers conductor')->save();
-    // The binding makes it a service account; it is fixed at creation.
-    $this->bot = User::create([
-      'name' => 'bot',
-      'status' => 1,
-      'bb_service_workspace' => $this->fixture('a', 'bb_workspace')->id(),
-    ]);
-    $this->bot->save();
-    $this->workspaceMember('a', $this->bot, 'contributor');
+    $this->bot = $this->serviceAccount('bot');
     $this->botBox = $this->runner('bot-box', $this->bot);
   }
 
@@ -115,6 +108,58 @@ final class VpnSyncTest extends KernelTestBase {
     self::assertSame(['bot-box'], array_column($this->sync($this->contributor)['machines'], 'machine_id'));
     self::assertSame(['bot-box', 'own-box'], array_column($this->sync($this->conductorOwner)['machines'], 'machine_id'));
     self::assertSame([], $this->sync($this->guest)['machines']);
+  }
+
+  /**
+   * A service account gets its teams' bot machines without becoming a viewer.
+   */
+  public function testServiceAccountGetsItsTeamsBotMachines(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $this->runner('sync-box', $sync_bot);
+    // A person's machine stays its owner's alone.
+    $this->runner('own-box', $this->conductorOwner);
+
+    $machines = array_column($this->sync($sync_bot)['machines'], NULL, 'machine_id');
+    self::assertSame(['bot-box', 'sync-box'], array_keys($machines));
+    self::assertNotContains($sync_bot->uuid(), $machines['bot-box']['viewers']);
+    self::assertSame(
+      array_column($this->sync($this->contributor)['machines'], 'viewers', 'machine_id')['bot-box'],
+      $machines['bot-box']['viewers'],
+    );
+  }
+
+  /**
+   * Machines of other teams and other workspaces stay out.
+   */
+  public function testServiceAccountGetsNothingOfOtherTeamsOrWorkspaces(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $other_bot = $this->serviceAccount('other-bot');
+    Og::getMembership($this->fixture('a', 'bb_team'), $other_bot)?->delete();
+    $other_team = $this->createEntity('bb_team', [
+      'name' => 'Other team',
+      'workspace_id' => $this->fixture('a', 'bb_workspace')->id(),
+    ]);
+    $this->addMembership($other_team, $other_bot);
+    $this->runner('other-team-box', $other_bot);
+    $this->runner('side-b-box', $this->bot, project: $this->fixture('b', 'bb_project'));
+
+    self::assertSame(['bot-box'], array_column($this->sync($sync_bot)['machines'], 'machine_id'));
+  }
+
+  /**
+   * A Reporter-only seat or a Guest rank gives a service account no machine.
+   */
+  public function testServiceAccountNeedsDeveloperSeat(): void {
+    // Every seat comes first: a signed-in account may not change a bot's seat.
+    $contributor = $this->serviceAccount('contributor-bot');
+    $reporter = $this->serviceAccount('reporter-bot');
+    $this->addMembership($this->fixture('a', 'bb_team'), $reporter, ['reporter']);
+    $guest = $this->serviceAccount('guest-bot');
+    $this->addMembership($this->fixture('a', 'bb_workspace'), $guest, ['guest']);
+
+    self::assertSame(['bot-box'], array_column($this->sync($contributor)['machines'], 'machine_id'));
+    self::assertSame([], $this->sync($reporter)['machines'], 'Reporter-only');
+    self::assertSame([], $this->sync($guest)['machines'], 'Guest');
   }
 
   /**
@@ -297,15 +342,33 @@ final class VpnSyncTest extends KernelTestBase {
   }
 
   /**
-   * Creates a machine with a runner on the side-a project.
+   * Creates a service account in the team of side a, a Contributor there.
    */
-  private function runner(string $machine_id, UserInterface $owner, ?string $conductor_id = NULL): ContentEntityInterface {
+  private function serviceAccount(string $name): UserInterface {
+    // The binding makes it a service account; it is fixed at creation.
+    $account = User::create([
+      'name' => $name,
+      'status' => 1,
+      'bb_service_workspace' => $this->fixture('a', 'bb_workspace')->id(),
+    ]);
+    $account->save();
+    return $this->workspaceMember('a', $account, 'contributor');
+  }
+
+  /**
+   * Creates a machine with a runner, on the side-a project by default.
+   */
+  private function runner(string $machine_id, UserInterface $owner, ?string $conductor_id = NULL, ?ContentEntityInterface $project = NULL): ContentEntityInterface {
     $machine = $this->createEntity('bb_machine', [
       'name' => $machine_id,
       'host_key' => $machine_id,
       'owner_user_id' => $owner->id(),
     ]);
-    $this->createConductor($conductor_id ?? $machine_id, $owner)->set('machine', $machine->id())->save();
+    $runner = $this->createConductor($conductor_id ?? $machine_id, $owner)->set('machine', $machine->id());
+    if ($project !== NULL) {
+      $runner->set('project_id', $project->id());
+    }
+    $runner->save();
     return $machine;
   }
 

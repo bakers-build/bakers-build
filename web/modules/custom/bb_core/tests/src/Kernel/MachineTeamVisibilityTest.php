@@ -292,6 +292,26 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
   }
 
   /**
+   * A service account sees its own machine only, never a team bot's.
+   */
+  public function testServiceAccountSeesOnlyItsOwnMachine(): void {
+    $bot2 = $this->accounts['bot2'];
+    $own = $this->machine('bot2-box', $bot2);
+    $only_own = [(int) $own->id()];
+
+    self::assertSame($only_own, $this->visibility()->machineIds($bot2));
+    self::assertFalse($this->visibility()->canView($this->botMachine, $bot2));
+    self::assertFalse($this->botMachine->access('view', $bot2));
+    self::assertSame($only_own, $this->queryAs('bot2'));
+    self::assertSame($only_own, $this->jsonApiReadAs('bot2', 'bb_machine', 'name', ['bot-box', 'bot2-box', 'human-box']));
+
+    $this->container->get('current_user')->setAccount($bot2);
+    $result = $this->container->get('tool.runner')->run('bakers_machine_list', [])->getFormattedResult();
+    self::assertTrue($result->isSuccess(), (string) $result->getMessage());
+    self::assertSame(['host-bot2-box'], array_column($result->getContextValues()['machines'], 'machine_id'));
+  }
+
+  /**
    * Entity ids a JSON:API collection filtered by `path IN values` returns.
    *
    * Mirrors EntityResource::getCollectionQuery(): the guard applies the

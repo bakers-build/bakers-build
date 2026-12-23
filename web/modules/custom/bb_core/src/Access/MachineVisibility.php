@@ -56,7 +56,7 @@ final class MachineVisibility implements MachineVisibilityInterface {
       if ($this->isBot($owner)) {
         foreach ($this->teamSeats('uid', $owner) as $bot_seat) {
           foreach ($this->teamSeats('entity_id', $bot_seat->getGroupId()) as $seat) {
-            if ($this->isDeveloperSeat($seat)) {
+            if (!$this->isBot((int) $seat->getOwnerId()) && $this->hasDeveloperRights($seat)) {
               $ids[] = (int) $seat->getOwnerId();
             }
           }
@@ -75,25 +75,29 @@ final class MachineVisibility implements MachineVisibilityInterface {
     if ($uid === 0) {
       return [];
     }
-    if (!isset($this->machines[$uid])) {
-      $owners = [$uid];
-      foreach ($this->teamSeats('uid', $uid) as $seat) {
-        if (!$this->isDeveloperSeat($seat)) {
-          continue;
-        }
-        foreach ($this->teamSeats('entity_id', $seat->getGroupId()) as $other) {
-          if ($this->isBot((int) $other->getOwnerId())) {
-            $owners[] = (int) $other->getOwnerId();
-          }
+    return $this->machines[$uid] ??= $this->isBot($uid) ? $this->ownedBy([$uid]) : $this->syncMachineIds($account);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function syncMachineIds(AccountInterface $account): array {
+    $uid = (int) $account->id();
+    if ($uid === 0) {
+      return [];
+    }
+    $owners = [$uid];
+    foreach ($this->teamSeats('uid', $uid) as $seat) {
+      if (!$this->hasDeveloperRights($seat)) {
+        continue;
+      }
+      foreach ($this->teamSeats('entity_id', $seat->getGroupId()) as $other) {
+        if ($this->isBot((int) $other->getOwnerId())) {
+          $owners[] = (int) $other->getOwnerId();
         }
       }
-      $ids = $this->entityTypeManager->getStorage('bb_machine')->getQuery()
-        ->accessCheck(FALSE)
-        ->condition('owner_user_id', array_unique($owners), 'IN')
-        ->execute();
-      $this->machines[$uid] = $this->sorted($ids);
     }
-    return $this->machines[$uid];
+    return $this->ownedBy($owners);
   }
 
   /**
@@ -109,6 +113,22 @@ final class MachineVisibility implements MachineVisibilityInterface {
   public function reset(): void {
     $this->viewers = [];
     $this->machines = [];
+  }
+
+  /**
+   * The ids of the machines these users own, ascending.
+   *
+   * @param list<int> $owners
+   *   The user ids.
+   *
+   * @return list<int>
+   *   The machine ids.
+   */
+  private function ownedBy(array $owners): array {
+    return $this->sorted($this->entityTypeManager->getStorage('bb_machine')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('owner_user_id', array_unique($owners), 'IN')
+      ->execute());
   }
 
   /**
@@ -130,11 +150,14 @@ final class MachineVisibility implements MachineVisibilityInterface {
   }
 
   /**
-   * Whether a team seat belongs to a developer of that team.
+   * Whether a team seat carries a developer's rights, human or bot.
+   *
+   * Its holder is active, not Reporter-only in the team, and a Contributor or
+   * Admin of the team's workspace.
    */
-  private function isDeveloperSeat(OgMembershipInterface $seat): bool {
+  private function hasDeveloperRights(OgMembershipInterface $seat): bool {
     $user = $this->user((int) $seat->getOwnerId());
-    if ($user === NULL || !$user->isActive() || $this->isBot((int) $user->id())) {
+    if ($user === NULL || !$user->isActive()) {
       return FALSE;
     }
     $roles = $seat->getRolesIds();
