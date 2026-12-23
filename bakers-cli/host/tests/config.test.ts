@@ -1269,6 +1269,36 @@ it('reports an addon in a scope it does not allow', async () => {
   expect(finding.remediation).toContain('.bakers/project.config.js');
   expect(report.result).toBe('blocked');
 });
+it('names a listed addon package that is not installed, and its folder', async () => {
+  seed();
+  mkdirSync(join(cwd, '.bakers'));
+  const machine = join(home, '.bakers/machine.config.js');
+  const project = join(cwd, '.bakers/project.config.js');
+  writeFileSync(
+    machine,
+    "export default {schema_version:1,machine_id:'0b6f3c1e-9a2d-4e57-8c41-2f7d9e5a1b30',label:'operator',addons:['only-in-project']};",
+  );
+  writeFileSync(
+    project,
+    "export default {schema_version:1,project:{name:'p'},addons:['only-in-project',{use:'@agency/missing'},'./local.js']};",
+  );
+  const pkg = join(cwd, '.bakers/node_modules/only-in-project');
+  mkdirSync(pkg, { recursive: true });
+  writeFileSync(join(pkg, 'package.json'), '{"exports":{"./preset":"./p.js"}}');
+  writeFileSync(join(pkg, 'p.js'), 'exports.agents = (acc) => acc;');
+
+  const report = await run(['check', '--scope', 'all', '--format', 'json']);
+
+  const missing = report.findings.filter(
+    (f: { code: string }) => f.code === 'addon_not_installed',
+  );
+  expect(missing).toMatchObject([
+    { path: machine, observed: 'only-in-project', severity: 'warning' },
+    { path: project, observed: '@agency/missing', severity: 'warning' },
+  ]);
+  expect(missing[0].remediation).toContain(join(home, '.bakers/node_modules'));
+  expect(missing[1].remediation).toContain(join(cwd, '.bakers/node_modules'));
+});
 // Addon options are checked offline from the addon's
 // options.schema.json; the --online-only addon_with_invalid finding is gone.
 it('config check reports an invalid addon option at addons[0].with.services[0].key offline', async () => {

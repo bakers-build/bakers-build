@@ -200,6 +200,7 @@ export const SIDEBAR = {
     ]),
     group("Guides", [
       ["Update bakers.build", "/configuration/guides/update-bakers-build"],
+      ["Install addon packages", "/configuration/guides/install-addon-packages"],
       ["Switch to the bakers CLI", "/configuration/guides/switch-to-the-bakers-cli"],
       ["Get emails about ticket activity", "/configuration/guides/get-emails-about-ticket-activity"],
       ["Send ticket activity to a webhook", "/configuration/guides/send-ticket-activity-to-a-webhook"],

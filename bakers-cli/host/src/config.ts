@@ -13,6 +13,7 @@ import type {
   ConfigReport,
 } from '@bakers-build/core';
 import {
+  addonInstallHint,
   finalizeConfigReport,
   homeBbDir,
   inventoryConfig,
@@ -131,6 +132,33 @@ function checkAddonScopes(
   }
 }
 
+/** Name each listed addon package that is missing; only the runner installs. */
+function reportMissingAddons(
+  report: ConfigReport,
+  unresolved: ConfigRun['unresolvedAddons'],
+): void {
+  for (const { path, spec } of unresolved) {
+    const file = report.files.find((f) => f.selected && f.path === path);
+    const remediation = addonInstallHint(spec, path);
+    if (!remediation || (file?.kind !== 'machine' && file?.kind !== 'project'))
+      continue;
+    report.findings.push({
+      stage: 'schema',
+      key: 'addons',
+      related: [],
+      statically_determined: true,
+      recheck: 'bakers config check --scope all',
+      code: 'addon_not_installed',
+      severity: 'warning',
+      path,
+      expected: `'${spec}' is installed where ${path} can resolve it.`,
+      observed: spec,
+      owner: file.kind,
+      remediation: `'${spec}': ${remediation}.`,
+    });
+  }
+}
+
 /** `, N values not checked`: a passing result never hides what it skipped. */
 function notCheckedSummary(report: ConfigReport): string {
   const count = report.findings.filter(
@@ -211,6 +239,8 @@ interface ConfigRun {
   /** The same object as `planning.inputs`. */
   inputs: NonNullable<ConfigPlanOptions['inputs']>;
   planning: ConfigPlanOptions;
+  /** Listed addons that do not resolve from the config file naming them. */
+  unresolvedAddons: Array<{ path: string; spec: string }>;
 }
 
 function defaultMachineLabel(): string | undefined {
@@ -343,7 +373,10 @@ async function loadAddonFacts(run: ConfigRun): Promise<void> {
       )
       .map(([, property]) => property.value as string);
     const bases = [pathToFileURL(`${dirname(path)}/`).href, ...projectBases];
-    Object.assign(capabilities, await readAddonCapabilities(specs, bases));
+    const found = await readAddonCapabilities(specs, bases);
+    Object.assign(capabilities, found);
+    for (const spec of new Set(specs))
+      if (!found[spec]) run.unresolvedAddons.push({ path, spec });
     // The protected-path check needs to know where each runtime runs commands.
     const runtimeSpecs = [...source.properties]
       .filter(
@@ -713,6 +746,7 @@ async function runConfigCommand(
     env,
     cancelled,
     inputs,
+    unresolvedAddons: [],
     planning: planningFromOptions(
       operation,
       options,
@@ -734,8 +768,10 @@ async function runConfigCommand(
       : defaultPlan;
   let report = plan.report;
   if (run.cancelled) reportCancelled(report, cwd);
-  else if (operation === 'check') checkAddonScopes(report, run.planning);
-  else if (!options.dryRun) report = applyPlan(run, plan);
+  else if (operation === 'check') {
+    checkAddonScopes(report, run.planning);
+    reportMissingAddons(report, run.unresolvedAddons);
+  } else if (!options.dryRun) report = applyPlan(run, plan);
   report = await verifyOnline(run, report, freshConnection);
   await reportConnectionResolution(run, report, selectedConnection);
   (deps.stdout ?? ((text) => process.stdout.write(text)))(

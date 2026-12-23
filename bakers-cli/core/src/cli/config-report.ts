@@ -33,6 +33,7 @@ export type ConfigFindingCode =
   | 'cancelled_selection'
   | 'dead_key'
   | 'retired_key'
+  | 'addon_not_installed'
   | 'addon_scope_not_allowed'
   | 'addon_scope_skipped'
   | 'write_failure';

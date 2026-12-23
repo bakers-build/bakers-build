@@ -416,6 +416,26 @@ describe('bakers conductor start --force (BB-450 D10)', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it('tells the detached runner that the addon installation was tried', async () => {
+    const spawnConductor = fakeSpawn();
+    const installAddons = vi.fn(async () => 'npm error code E404');
+    const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await runConductorCli(
+        ['runner', 'start'],
+        makeDeps({}, { spawnConductor, installAddons }),
+      );
+      expect(stderr).toHaveBeenCalledWith('npm error code E404');
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(installAddons).toHaveBeenCalledTimes(1);
+    expect(
+      Number(spawnConductor.spawned[0]?.env.BAKERS_ADDONS_INSTALLED),
+    ).toBeGreaterThan(0);
+  });
+
   it('escalates to SIGKILL when the grace period elapses with the old pid still running', async () => {
     const remote = new ScriptedRemote([
       [runningRow()], // existing check: running, pid 4242
