@@ -409,7 +409,7 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
     self::assertSame([$this->bucket($parent, $parent . ' · t2', 2)], $out['facets']['parent']);
 
     // A user deleted after indexing drops its bucket, never fails.
-    $this->helper->delete();
+    $this->helper->setSyncing(TRUE)->delete();
     $out = $this->search(['facets' => ['assignee']]);
     self::assertSame([
       $this->bucket($this->actor->uuid(), 'actor', 5),
