@@ -15,7 +15,8 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 /**
  * The machines of a workspace's own private network, and who asks to join it.
  *
- * People are UUIDs, and an account gets only the machines it sees.
+ * People are UUIDs. An account gets its own machines and those of the bots in
+ * its teams.
  */
 final class VpnNetwork {
 
@@ -32,7 +33,7 @@ final class VpnNetwork {
   ) {}
 
   /**
-   * The workspace's machines an account sees, by machine_id.
+   * The workspace's machines the sync of an account gets, by machine_id.
    *
    * @return list<array{machine_id: string, uuid: string, viewers: list<string>, login_id: string|null}>
    *   Each machine with its viewers among the active members, as UUIDs, and
@@ -41,7 +42,7 @@ final class VpnNetwork {
   public function machines(BbWorkspaceInterface $workspace, AccountInterface $account): array {
     $members = $this->members->uuids($workspace);
     $machines = [];
-    foreach (array_intersect_key($this->unique($workspace), array_flip($this->visibility->machineIds($account))) as $machine) {
+    foreach (array_intersect_key($this->unique($workspace), array_flip($this->visibility->syncMachineIds($account))) as $machine) {
       $login_id = $this->joins()->get($this->joinKey($workspace, $machine));
       $machines[(string) $machine->get('host_key')->value] = [
         'machine_id' => (string) $machine->get('host_key')->value,
@@ -59,7 +60,7 @@ final class VpnNetwork {
    *
    * @throws \DomainException
    *   When the machine's ID is not unique in the workspace, or the login waits
-   *   for another machine: whoever sees that machine can read its login ID.
+   *   for another machine: whoever gets that machine can read its login ID.
    */
   public function requestJoin(BbWorkspaceInterface $workspace, BbMachineInterface $machine, string $login_id): void {
     if (!isset($this->unique($workspace)[(int) $machine->id()])) {

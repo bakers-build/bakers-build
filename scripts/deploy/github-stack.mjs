@@ -21,22 +21,32 @@ function source(config, expectedBranch) {
   if (config.git_provider !== 'github.com' || config.repo !== 'bakers-build/bakers-build' || config.branch !== expectedBranch)
     throw new Error('Komodo repository/branch does not match the GitHub cutover configuration');
 }
-if (mode === 'prepare') {
-  source((await api('read', 'GetResourceSync', { sync: 'bakers' })).config, 'next');
+async function syncStack() {
   const started = await api('execute', 'RunSync', { sync: 'bakers', resource_type: 'Stack', resources: [stack] });
   const id = started.id || started._id?.$oid;
   if (!id) throw new Error('RunSync returned no update ID');
-  let complete = false;
   for (let attempt = 0; attempt < 120; attempt++) {
     const update = await api('read', 'GetUpdate', { id });
     if (update.status === 'Complete') {
-      if (update.success !== true) throw new Error(`Resource Sync failed: ${id}`);
-      complete = true; break;
+      if (update.success === true) return true;
+      console.error(`Resource Sync failed: ${id}`);
+      // Job logs may be public: print only the failed entries.
+      for (const log of update.logs ?? [])
+        if (log.success === false) console.error(`${log.stage}: ${log.stderr || log.stdout}`);
+      return false;
     }
     if (!['Queued', 'InProgress'].includes(update.status)) throw new Error(`Unexpected sync status: ${update.status}`);
     await sleep(5000);
   }
-  if (!complete) throw new Error('Resource Sync timed out');
+  throw new Error('Resource Sync timed out');
+}
+if (mode === 'prepare') {
+  source((await api('read', 'GetResourceSync', { sync: 'bakers' })).config, 'next');
+  // Komodo runs one sync at a time and fails a second one, e.g. from an overlapping release of the other branch.
+  for (let attempt = 1; !(await syncStack()); attempt++) {
+    if (attempt === 3) throw new Error('Resource Sync failed 3 times');
+    await sleep(Number(process.env.SYNC_RETRY_SECONDS ?? 15) * 1000);
+  }
   const current = await api('read', 'GetStack', { stack });
   source(current.config, branch);
   const stackId = current.id || current._id?.$oid;
