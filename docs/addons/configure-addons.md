@@ -1,6 +1,6 @@
 # Configure addons
 
-Enable an existing addon without writing one. Choose it in the [catalog](/addons/available-addons), check its prerequisites, then append its entry to the correct file. Configuration does not install packages or their underlying tools.
+Enable an existing addon without writing one. Choose it in the [catalog](/addons/available-addons), check its prerequisites, then append its entry to the correct file. Addons outside the catalog are [installed by the runner](/configuration/guides/install-addon-packages); underlying tools are not.
 
 ## AI first
 

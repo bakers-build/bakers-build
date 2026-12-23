@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs';
-import { basename, dirname, isAbsolute, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   type AddonEntry,
@@ -9,6 +9,7 @@ import {
   assertValidConfig,
   type BbConnectionConfig,
   configExport,
+  deriveCheckoutRoot,
   discoverAddons,
   discoverScoped,
   envOptionNames,
@@ -27,6 +28,7 @@ import {
   resolveCliVersion,
   resolveConductorSlots,
   resolveModuleEslintStyle,
+  runnerInstallsInto,
   scanTopLevelProperties,
   scopeAddons,
   secretsFilePath,
@@ -64,6 +66,7 @@ import type {
 } from './plugins/plugins.js';
 import {
   type ConductorContributions,
+  type KitCandidate,
   narrowConductorContributions,
 } from './plugins/preset.js';
 import type { Ticket } from './plugins/remote.js';
@@ -873,6 +876,19 @@ async function discoverConfiguredAddons(
   return { effectiveAddons, discovered, wired };
 }
 
+/** Warns once per pair of addons that offer a kit under one alias. */
+function warnKitClashes(kits: KitCandidate[]): void {
+  const last = new Map<string, string | undefined>();
+  for (const { alias, addon } of kits) {
+    const before = last.get(alias);
+    if (before !== undefined && before !== addon)
+      console.warn(
+        `warning: kit '${alias}' comes from the addons ${before} and ${addon}; ${addon} wins`,
+      );
+    last.set(alias, addon);
+  }
+}
+
 /** The runtime catalog, the hooks its entries bring and the project's locked paths. */
 async function loadRuntimes(
   config: RawConfig,
@@ -887,6 +903,7 @@ async function loadRuntimes(
     | (Record<string, unknown> & {
         enabled?: string[];
         default?: string;
+        kits?: Record<string, Record<string, string>>;
       })
     | undefined;
   const catalogHooks: unknown[] = [];
@@ -1356,6 +1373,15 @@ async function loadEngineConfig(
     machineBases,
     slotKeyOptions,
   );
+  const kits = projectRuntime?.kits;
+  warnKitClashes(discovered.kits);
+  const usesKits =
+    kits ||
+    [...(machineCtx.runtime?.catalog ?? []), ...(machineCtx.addons ?? [])].some(
+      (entry) =>
+        typeof entry !== 'string' &&
+        (entry.with as { kits?: string[] } | undefined)?.kits,
+    );
   const defaultRuntime = runtimes.entries[runtimes.default] as RuntimePlugin;
   const hookListeners = validateHookListeners([
     ...discovered.hooks,
@@ -1439,6 +1465,8 @@ async function loadEngineConfig(
     ...(runtimes.default !== 'system' ? { runtime: defaultRuntime } : {}),
     locked,
     warm: warmByRuntime(projectRuntime),
+    ...(kits ? { kits } : {}),
+    ...(discovered.kits.length > 0 ? { addon_kits: discovered.kits } : {}),
     marketplaces,
     hookListeners,
     ...(inboxAddons.length > 0 ? { inboxAddons } : {}),
@@ -1466,7 +1494,23 @@ async function loadEngineConfig(
     config_path: configPath,
     restart_on_change: restartOnChange,
     watch_paths: {
-      files: [configPath, machineContextPath(), secretsFilePath()],
+      files: [
+        configPath,
+        machineContextPath(),
+        secretsFilePath(),
+        // A changed lock file of the addon packages beside either config.
+        ...[machineContextPath(), configPath]
+          .map((path) => dirname(path))
+          .filter(runnerInstallsInto)
+          .map((dir) => join(dir, 'package-lock.json')),
+        // Its version constraint picks the DDEV kit's version.
+        ...(usesKits
+          ? [
+              join(await deriveCheckoutRoot(configPath), '.ddev/config.yaml'),
+              join(dirname(configPath), 'kits'),
+            ]
+          : []),
+      ],
       // A retired entry keeps its spec as key; only resolved modules have a dir.
       dirs: [
         ...new Set(
@@ -1474,6 +1518,15 @@ async function loadEngineConfig(
             .filter((a) => isAbsolute(a.key))
             .map((a) => dirname(a.key)),
         ),
+        ...(usesKits
+          ? [
+              join(dirname(configPath), 'kits'),
+              // A path that is not absolute is refused once its kit is chosen.
+              ...discovered.kits
+                .map(({ kit }) => kit)
+                .filter((kit) => typeof kit === 'string' && isAbsolute(kit)),
+            ]
+          : []),
       ],
     },
   };

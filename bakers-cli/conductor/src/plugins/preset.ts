@@ -29,6 +29,17 @@ import type { Ticket } from './remote.js';
 import type { RuntimePlugin } from './runtime.js';
 import type { AddonTools, DiscoveredTools } from './tools.js';
 
+/** A kit an addon offers; a project or machine turns it on by its alias. */
+export interface KitCandidate {
+  /** The name `runtime.kits` uses; the folder must have the same. */
+  alias: string;
+  description?: string;
+  /** The absolute path of the kit's folder. */
+  kit: string;
+  /** The addon that brought it, set by discovery; absent for a kit bakers ships. */
+  addon?: string;
+}
+
 /**
  * The conductor surface's concrete contributions — the strongly-typed view of
  * the conductor accumulators `discoverAddons(entries, 'conductor', …)`
@@ -44,6 +55,8 @@ export interface ConductorContributions {
   hooks: HookListener[];
   /** Runtime plugins; the slot takes the last. */
   runtimes: RuntimePlugin[];
+  /** Kits for the VM runtimes, in accumulator order. */
+  kits: KitCandidate[];
   /** Addon `inbox` exports with their package name and version (contract 2, BB-661). */
   addonInbox: DiscoveredInbox[];
   /** Addon `tools` exports with their package name and version. */
@@ -98,6 +111,11 @@ export interface Preset<O = unknown> extends BbPreset<O> {
     acc: RuntimePlugin[],
     opts: O,
   ) => RuntimePlugin[] | Promise<RuntimePlugin[]>;
+  /** Offers kits only; `runtime.kits` chooses them. */
+  kits?: (
+    acc: KitCandidate[],
+    opts: O,
+  ) => KitCandidate[] | Promise<KitCandidate[]>;
   /** Addon inbox messages: contract 2, BB-661. */
   inbox?: InboxMessages;
   /** Agent tools served through the conductor's MCP server. */
@@ -120,6 +138,7 @@ export function narrowConductorContributions(
     | 'agents'
     | 'hooks'
     | 'runtimes'
+    | 'kits'
     | 'addonInbox'
     | 'addonTools'
   >,

@@ -3,6 +3,7 @@ import type {
   RuntimeLaunch,
 } from '@bakers-build/conductor/contract';
 import type { ConductorLogger, RunClone } from '@bakers-build/core';
+import type { KitInput } from './kits.js';
 import type { ProvisionUp, WarmOptions } from './warm.js';
 
 /** What every VM runtime takes; a backend's options extend it. */
@@ -17,6 +18,10 @@ export interface VmOptions {
   trimPageCache?: boolean;
   /** The image a sandbox starts from; it brings what the project needs inside. */
   image?: string;
+  /** Kits added to it, in order: bundled or project names, absolute local directories; a backend may take more. */
+  kits?: string[];
+  /** Values for the kits' arguments, `name` for every kit or `kit.name` for one; they win over the project's. */
+  kitArgs?: Record<string, string>;
   /** Per sandbox variable name: the real value and the hosts it is put in for. */
   secrets?: Record<string, { value: string; hosts: string[] }>;
   /** Runtime slot key: `allow` joins allowHosts; a denied host outside `ignore` is logged once per run. */
@@ -51,6 +56,11 @@ export interface VmDeps {
   warmProfile?: string | undefined;
   /** The project's Git work tree on the host; the warm-up clones it. */
   projectRoot?: string | undefined;
+  /** What the project says about kits ({@link projectKitsOf}). */
+  projectKits?: Pick<
+    KitInput,
+    'project' | 'projectKits' | 'ddevConfig' | 'offered'
+  >;
   /** The operator's home, which no mount may hold; default: this process's. */
   home?: string;
 }
@@ -178,7 +188,7 @@ export interface VmBackend {
    * Its presence lets the core replace an unused sandbox that crashed or no longer fits.
    */
   commandRuns?(name: string): Promise<boolean>;
-  /** Why a recorded sandbox must not be touched at all, checked before anything else. */
+  /** Why a recorded sandbox must be neither used nor replaced, checked before anything else; says how to go on. */
   refuse?(state: TicketState, clone: RunClone): string | undefined;
   /** Why a recorded sandbox no longer fits the options; the core replaces it or says how to. */
   mismatch?(state: TicketState, spec: VmSpec): string | undefined;

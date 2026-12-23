@@ -47,6 +47,8 @@ BAKERS_LOG_LEVEL=debug bakers runner once
 
 ### start
 
+`start` first installs the [addon packages](/configuration/guides/install-addon-packages) whose lock file changed.
+
 By default `start` launches the loop as a detached background process with its own session, so closing the shell does not end it; it logs to `.bakers/log.txt` in the checkout. `start` then waits for a fresh heartbeat. It ends with exactly one of three outcomes: **started** (naming the pid and host), **already running** (the live pid and the age of its heartbeat) or **failed** (the reason and the log file, with a non-zero exit status). The detached process does not survive a logout that ends all user processes or a reboot; for that, turn on [autostart](#autostart) and install the [daemon](/addons/daemon).
 
 - `--foreground` runs the loop in this process instead. It refuses to start while a verified live runner already serves the checkout. Every foreground start, and every CI or non-TTY start, prints an update notice only and never prompts. It restarts in place on a change ([Restart on change](#restart-on-change)).
@@ -61,8 +63,9 @@ A start on a machine where an enabled agent cannot start its sandbox prints `war
 
 #### Restart on change
 
-A running runner restarts itself when a file it loaded changes: `project.config.js` (or its variant), `~/.bakers/machine.config.js`, `~/.bakers/.bakers.env`, and the build directory of each configured addon (`pnpm build` counts). After 2 quiet seconds it checks the config with `bakers runner start --dry-run`. A `.bakers.env` change alone skips the check, or waits for a pending [upgrade](#restart-after-an-upgrade). A file changed during start-up or restart counts, unless copied with an older time stamp; an addon build does not.
+A running runner restarts itself when a file it loaded changes: `project.config.js` (or its variant), `~/.bakers/machine.config.js`, `~/.bakers/.bakers.env`, either `package-lock.json`, and the build directory of each configured addon (`pnpm build` counts). After 2 quiet seconds it installs changed addon packages, then checks the config with `bakers runner start --dry-run`. A `.bakers.env` change alone skips the check, or waits for a pending [upgrade](#restart-after-an-upgrade). A file changed during start-up or restart counts, unless copied with an older time stamp; an addon build does not.
 
+- the installation fails: the log shows `addon installation failed` and why; the next change retries.
 - the check passes: the log shows `config check passed; restarting runner`. It restarts at once, also with active runs: it drains its queue, stops its tools as on `SIGTERM`, writes no `offline`, and replaces itself in place: same pid and log.
 - the check fails: the log shows `config check failed; keeping the running runner` with the error, and the next change checks again.
 
@@ -70,7 +73,7 @@ While the daemon runs it exits 75 for the daemon to restart.
 
 Runs keep their tools: a tool gateway per runner holds their port. A call during the restart waits up to 120 seconds; one the runner already received returns `runner restarted during this call; call it again`.
 
-Set `restart_on_change: false` in `project.config.js` to switch it off. It needs Node 22.15 or later (`process.execve`); on an older Node the runner logs one warning and does not watch. Rebuilding addons from source is not part of it.
+Set `restart_on_change: false` in `project.config.js` to switch it off. It needs Node 22.15 or later (`process.execve`); on an older Node the runner logs one warning and does not watch.
 
 #### Restart after an upgrade
 
@@ -84,7 +87,7 @@ A failed step is logged as `config upgrade failed` or `config check failed` with
 
 ### once and clean
 
-`once` registers the runner, runs a single claim-and-run cycle and exits: the tool for diagnosing an idle runner. `clean` recovers worktrees that a live cycle missed, for example when the runner was down at `done`, restarted, or the ticket was reassigned.
+`once` installs addon packages like `start`, registers the runner, runs a single claim-and-run cycle and exits: the tool for diagnosing an idle runner. `clean` recovers worktrees that a live cycle missed, for example when the runner was down at `done`, restarted, or the ticket was reassigned.
 
 ### stop
 
@@ -104,7 +107,7 @@ Both print tab-separated columns, `status` only for this checkout's runner and `
 <label>	<liveness>	<project>	<workspace_root>	<autostart: yes|no>	<conductor_id>
 ```
 
-Liveness is derived and uses the three words of the cockpit and control plane: `online` (heartbeating within its lease), `stale` (registered as online, but the heartbeat is older than 600 seconds or the lease has lapsed, which is what a crash looks like) and `offline` (shut down cleanly). For a runner on this host whose recorded process no longer exists, the listing reports `offline`. With no runners, the output is `no runners on the control plane`. The `bakers runner ls --help` text says "on this machine"; the listing is not limited to it.
+Liveness is derived and uses the three words of the cockpit and control plane: `online` (heartbeating within its lease), `stale` (registered as online, but the heartbeat is older than 600 seconds or the lease has lapsed, which is what a crash looks like) and `offline` (shut down cleanly). For a runner on this host whose recorded process no longer exists, the listing reports `offline`. With no runners, the output is `no runners on the control plane`.
 
 ### tools
 
@@ -131,4 +134,4 @@ Liveness is derived and uses the three words of the cockpit and control plane: `
 | `BAKERS_LOG_LEVEL` | Default for `--log-level` |
 | `BAKERS_CONDUCTOR_LOG` | Default for `--log-sink` |
 
-Scoped setup is done by [`bakers config` and `bakers init`](/cli/); `runner init` no longer exists.
+Setup: [`bakers config` and `bakers init`](/cli/).

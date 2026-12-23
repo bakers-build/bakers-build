@@ -3,7 +3,7 @@ import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { projectRootOf } from '@bakers-build/addon-runtime-vm';
+import { projectKitsOf, projectRootOf } from '@bakers-build/addon-runtime-vm';
 import type {
   RuntimePlugin,
   SandboxPreflight,
@@ -13,7 +13,6 @@ import { type SbxDeps, type SbxOptions, sbxRuntime } from './backend.js';
 
 export { type SbxDeps, type SbxOptions, sbxRuntime } from './backend.js';
 
-import { resolveKits } from './kits.js';
 import { sbxPortHooks } from './ports.js';
 
 export interface PreflightDeps {
@@ -139,38 +138,27 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
       if (!checked.ok)
         throw new Error(`runtime-sbx: ${checked.cause} — ${checked.fix}`);
       const addonRoot = packageOf(fileURLToPath(import.meta.url));
-      return sbxRuntime(
-        options.kits
-          ? {
-              ...options,
-              kits: resolveKits(
-                options.kits,
-                join(addonRoot, 'kits'),
-                join(cachePath(), 'kits'),
-              ),
-            }
-          : options,
-        {
-          exec,
-          logger,
-          cachePath: cachePath(),
-          project: config.project,
-          provisionUp: config.hooks?.provision_up,
-          warmProfile,
-          projectRoot: options.warm
-            ? projectRootOf(config.config_path)
-            : undefined,
-          cliRoot: cliRootOf(
-            addonRoot,
-            packageOf(
-              fileURLToPath(
-                import.meta.resolve('@bakers-build/conductor/contract'),
-              ),
+      return sbxRuntime(options, {
+        projectKits: await projectKitsOf(config),
+        exec,
+        logger,
+        cachePath: cachePath(),
+        project: config.project,
+        provisionUp: config.hooks?.provision_up,
+        warmProfile,
+        projectRoot: options.warm
+          ? projectRootOf(config.config_path)
+          : undefined,
+        cliRoot: cliRootOf(
+          addonRoot,
+          packageOf(
+            fileURLToPath(
+              import.meta.resolve('@bakers-build/conductor/contract'),
             ),
-            realpathSync(homedir()),
           ),
-        },
-      );
+          realpathSync(homedir()),
+        ),
+      });
     },
   };
 }

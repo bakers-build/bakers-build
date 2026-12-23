@@ -7,7 +7,8 @@ not run this way yet.
 ## Layout
 
 - One Coder workspace per person or customer. The runner runs inside it, as it does without a sandbox.
-- Each ticket gets its own msb VM inside that workspace, with the agent, DDEV, the project's scripts and Git.
+- Each ticket gets its own msb VM inside that workspace, with the agent, the project's scripts and Git, and DDEV when
+  the project names the `ddev` [kit](/addons/build/kits).
 - The run token and the push rights stay in the workspace, outside the VM.
 
 ## Set it up

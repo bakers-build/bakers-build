@@ -321,6 +321,56 @@ describe('shared run permissions from the machine and project config', () => {
   });
 });
 
+describe('kits of addons', () => {
+  /** Writes `<name>.js` beside `config`, an addon whose kit `alias` is the folder `/<name>/<alias>`. */
+  const kitAddon = (config: string, name: string, alias = 'tool') => {
+    writeFileSync(
+      join(dirname(config), `${name}.js`),
+      `export const kits = (acc) => [...acc, { alias: '${alias}', description: 'A tool', kit: '/${name}/${alias}' }];`,
+    );
+    return `'./${name}.js'`;
+  };
+  const kit = (name: string, alias = 'tool') => ({
+    alias,
+    description: 'A tool',
+    kit: `/${name}/${alias}`,
+    addon: `./${name}.js`,
+  });
+
+  it('are offered from the project and the machine config, and chosen by neither', async () => {
+    const machine = writeMachine(
+      `export default { addons: ['@bakers-build/addon-codex', './m.js'] };`,
+    );
+    kitAddon(machine, 'm', 'one');
+    const project = writeProject(projectConfig(`'./p.js'`));
+    kitAddon(project, 'p', 'two');
+    const { warnings, result } = await captureWarnings(() =>
+      loadConductorConfig(project),
+    );
+    expect(result.addon_kits).toEqual([kit('m', 'one'), kit('p', 'two')]);
+    expect(result.kits).toBeUndefined();
+    expect(warnings).toEqual([]);
+    // No kit is named, so none is watched.
+    expect(result.watch_paths?.dirs).not.toContain('/m/one');
+  });
+
+  it("warn on one alias from two addons and put the project's last", async () => {
+    const machine = writeMachine(
+      `export default { addons: ['@bakers-build/addon-codex', './m.js'] };`,
+    );
+    kitAddon(machine, 'm');
+    const project = writeProject(projectConfig(`'./p.js'`));
+    kitAddon(project, 'p');
+    const { warnings, result } = await captureWarnings(() =>
+      loadConductorConfig(project),
+    );
+    expect(result.addon_kits).toEqual([kit('m'), kit('p')]);
+    expect(warnings).toEqual([
+      "warning: kit 'tool' comes from the addons ./m.js and ./p.js; ./p.js wins",
+    ]);
+  });
+});
+
 describe('restart_on_change and the watched files', () => {
   it('defaults restart_on_change to true and watches what was loaded', async () => {
     const machine = writeMachine(
@@ -335,6 +385,8 @@ describe('restart_on_change and the watched files', () => {
       project,
       machine,
       join(dirname(machine), '.bakers.env'),
+      join(dirname(machine), 'package-lock.json'),
+      join(dir, 'package-lock.json'),
     ]);
     // The directory of each resolved addon module, not the package name;
     // the implicit Tailscale addon is loaded too.
@@ -353,6 +405,19 @@ describe('restart_on_change and the watched files', () => {
     const cfg = await loadConductorConfig(writeProject(projectConfig()));
 
     expect(cfg.watch_paths?.files).toContain(join(bakersHome, '.bakers.env'));
+  });
+
+  it('watches no lock file beside a config outside .bakers', async () => {
+    writeMachine(`export default { addons: ['@bakers-build/addon-codex'] };`);
+    const app = mkdtempSync(join(tmpdir(), 'bakers-scope-app-'));
+    const config = join(app, 'project.config.js');
+    copyFileSync(writeProject(projectConfig()), config);
+    const cfg = await loadConductorConfig(config);
+
+    expect(cfg.watch_paths?.files).toContain(config);
+    expect(cfg.watch_paths?.files).not.toContain(
+      join(app, 'package-lock.json'),
+    );
   });
 
   it('honours restart_on_change: false', async () => {

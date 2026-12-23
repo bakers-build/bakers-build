@@ -42,16 +42,17 @@ Without one the runner refuses to start.
 - **Per ticket:** the first run creates the VM; later runs reuse or start it.
 - **Replacement:** an unused VM that crashed or was made for other mounts (a bakers update), hosts
   or secrets is replaced. The DDEV database, ignored files and uncommitted work are lost.
-- **Image:** the [Docker runtime](/addons/runtime-docker)'s image for the agent plus Docker Engine
-  and DDEV, built on the host, without a registry. An `image` of your own replaces it.
+- **Image:** the [Docker runtime](/addons/runtime-docker)'s image for the agent plus Docker Engine,
+  built on the host. Your own `image` replaces it.
+- **Tools:** [kits](/addons/build/kits), such as `ddev`; DDEV needs it.
 - **Runs:** the agent starts in a work tree on the VM's own disk, at the host's branch tip;
   uncommitted work does not carry over. It has `sudo`: the boundary is the VM, not the user.
-- **Provisioning:** `provision_up` and the `ddev` tool run inside the VM.
+- **Provisioning:** `provision_up` and `ddev` run inside.
 - **Tunnels:** `bakers ports` shares DDEV through ports published on the host's loopback, at most
   eight per VM.
 - **Commits:** kept in the host's Git directory, under its `user.name` and `user.email`.
 - **Holds:** a failed setup holds the ticket 5 minutes with msb's error; a VM in use or made for
-  another agent, until it is free or gone.
+  another agent or other kits, until it is free or gone.
 - **Removal:** with the ticket, after `after_done`; an hourly sweep takes leftovers.
 
 ## More

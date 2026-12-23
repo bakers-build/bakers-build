@@ -46,7 +46,7 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "Mixin kits layered on the claude kit of each new ticket sandbox, one sbx create --kit each, in order; experimental in sbx 0.51. Unlike image, they combine and need no image built and loaded per host. A bare name (ddev, node) is a kit shipped with this addon, used from its installed directory and updated with the CLI; any other reference is an OCI image (e.g. docker.io/sbx/playwright), a Git reference or an absolute local directory; mixins must match the claude kit's spec version (v3). sbx's settings kit.allowedSources (default docker.io/, dhi.io/), kit.allowLocalKits and kit.requireSignature decide which it accepts."
+      "description": "Mixin kits layered on the claude kit of each new ticket sandbox, one sbx create --kit each, in order, before those the project names in runtime.kits; experimental in sbx 0.51. Unlike image, they combine and need no image built and loaded per host. A bare name is a kit of the project (its folder in kits/ beside the project config), else of a listed addon, else a bundled one (ddev, node), updated with the CLI; any other reference is an OCI image (e.g. docker.io/sbx/playwright), a Git reference or an absolute local directory; mixins must match the claude kit's spec version (v3). sbx's settings kit.allowedSources (default docker.io/, dhi.io/), kit.allowLocalKits and kit.requireSignature decide which it accepts."
     },
     "kitArgs": {
       "type": "object",
@@ -57,7 +57,7 @@
         "type": "string",
         "description": "The value of the kit argument named by the key."
       },
-      "description": "Arguments the kits declare, one sbx create --kit-arg name=value each."
+      "description": "Arguments the kits declare, one sbx create --kit-arg each: name for every kit, or kit.name for one, e.g. ddev.version. They win over the project's runtime.kits."
     },
     "secrets": {
       "type": "object",

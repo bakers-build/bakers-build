@@ -60,7 +60,7 @@ keeps its behaviour:
 - An option a backend cannot honour is refused by name when the runner starts. The one exception
   is `network.ignore`: the key belongs to the slot and is shared by every runtime of a machine, so
   microsandbox, which reports no blocked host, accepts it without effect.
-- What only one product needs stays in its backend: sbx's policy, kits, MCP gateway and proxy setup;
+- What only one product needs stays in its backend: sbx's policy, MCP gateway and proxy setup;
   msb's image load, vsock relay, published port set and placeholder secrets.
 
 ## Rejected

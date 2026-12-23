@@ -104,6 +104,39 @@ describe('runtime.<alias>.locked', () => {
   });
 });
 
+describe('runtime.kits', () => {
+  const kits = (value: unknown) => () =>
+    assertValidConfig(
+      'project',
+      { ...project, runtime: { kits: value } },
+      'config',
+    );
+
+  it('takes argument values per kit, or none', () => {
+    expect(kits({ ddev: { version: '1.25.6' }, 'my-tool': {} })).not.toThrow();
+  });
+
+  it.each([
+    [['ddev']],
+    [{ ddev: '1.25.6' }],
+    [{ ddev: { version: 1.25 } }],
+    [{ '../x': {} }],
+    [{ ddev: { 'a.b': 'x' } }],
+  ])('rejects %j', (value) => {
+    expect(kits(value)).toThrow(/runtime/);
+  });
+
+  it('is no key of the machine config, whose kits are a runtime option', () => {
+    expect(() =>
+      assertValidConfig(
+        'machine',
+        { ...machine, runtime: { kits: { ddev: {} } } },
+        'config',
+      ),
+    ).toThrow(/runtime/);
+  });
+});
+
 describe('slot keys', () => {
   const valid = (kind: 'project' | 'machine', config: object) => () =>
     assertValidConfig(

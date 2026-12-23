@@ -261,9 +261,10 @@ function mergeGlobals(globals: unknown, own: unknown): unknown {
 }
 
 /** Run one preset's surface accumulators into `acc`, attaching `priority` to any
- *  newly appended agent candidates. */
+ *  newly appended agent candidates and the addon's name to its kits. */
 async function applyPreset(
   preset: BbPreset,
+  spec: string,
   opts: unknown,
   priority: AddonPriority | undefined,
   alias: string | undefined,
@@ -283,8 +284,13 @@ async function applyPreset(
     if (typeof fn !== 'function') continue;
     const before = key === 'agents' ? acc.agents.length : 0;
     const keyOpts = key === 'agents' ? agentOpts : opts;
+    const known = new Set(key === 'kits' ? acc.kits : []);
     // biome-ignore lint/suspicious/noExplicitAny: heterogeneous per-key arrays
     (acc as any)[key] = await fn((acc as any)[key], keyOpts);
+    if (key === 'kits')
+      acc.kits = acc.kits.map((kit) =>
+        known.has(kit) ? kit : { ...(kit as object), addon: spec },
+      );
     if (key === 'agents' && alias !== undefined) {
       const added = acc.agents.slice(before) as PrioritizedCandidate[];
       const selected = added.filter((c) => c.alias === alias);
@@ -400,6 +406,7 @@ export async function discoverAddons(
       const presetOpts = mergeGlobals(opts.globals, withOpts);
       await applyPreset(
         preset,
+        spec,
         presetOpts,
         priority,
         alias,

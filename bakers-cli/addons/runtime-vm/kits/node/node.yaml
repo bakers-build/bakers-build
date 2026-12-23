@@ -5,4 +5,10 @@ displayName: Node.js
 description: Node.js LTS with npm and corepack, from the checksummed official tarball
 sourceUrl: https://nodejs.org
 licenses: [MIT]
-provides: ["node@24.24.0"]
+args:
+  version:
+    description: Node.js release without the leading v
+    default: "24.24.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    buildArg: NODE_VERSION
+provides: ["node@${{ kit.args.version }}"]

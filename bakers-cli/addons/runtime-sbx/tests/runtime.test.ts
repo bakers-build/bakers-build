@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -31,7 +32,12 @@ import {
   transferIsolatedCommit,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { type SbxDeps, sbxRuntime } from '../src/backend.js';
+import {
+  type SbxDeps,
+  STARTUP_FAILURE_SCRIPT,
+  STARTUP_LOG,
+  sbxRuntime,
+} from '../src/backend.js';
 import {
   DDEV_PROXY_SCRIPT,
   DDEV_ROUTER_BIND_SCRIPT,
@@ -72,6 +78,8 @@ let failCleanup: boolean;
 let noNode: boolean;
 let failSetCustom: boolean;
 let failOn: ((args: string[]) => boolean) | undefined;
+/** What the sandbox's startup log says of a failed kit command. */
+let startupFailure: string;
 let warnings: unknown[][];
 /** `sbx policy log --json` output; unverified shape (sbx documents no fields). */
 let policyLog: string;
@@ -117,6 +125,7 @@ beforeEach(() => {
   noNode = false;
   failSetCustom = false;
   failOn = undefined;
+  startupFailure = '';
   warnings = [];
   policyLog = '{"allowed":[],"blocked":[]}';
 });
@@ -170,6 +179,8 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
   if (args[0] === 'template' && args[1] === 'save')
     templates.add(args[3] as string);
   if (args[0] === 'stop' && staleMount === 'until-stop') staleMount = undefined;
+  if (args[0] === 'exec' && args.at(-1) === STARTUP_FAILURE_SCRIPT)
+    return { stdout: startupFailure };
   if (args[0] === 'exec' && args[1] !== '-w') {
     if (!sandboxes.has(args[1] as string))
       throw new Error(`sbx exec failed: no sandbox ${args[1]}`);
@@ -1083,6 +1094,206 @@ it('reuses a sandbox recorded with a local kit before kits carried their hash', 
   expect(sbx('create')).toHaveLength(1);
 });
 
+/** A project with a kit of its own that takes a version and runs `startup` at each boot. */
+const withProjectKit = (version?: string): Partial<SbxDeps> => {
+  const dir = join(root, 'project-kits', 'tool');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, 'tool.yaml'),
+    `schemaVersion: "3"
+kind: mixin
+args: { version: { default: "1", buildArg: V } }
+provides: ["tool@1"]
+requires: ["docker"]
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config: { startup: [{ command: "true" }] }
+`,
+  );
+  writeFileSync(join(dir, 'tool.dockerfile'), 'FROM scratch\n');
+  return {
+    projectKits: {
+      project: { tool: version ? { version } : {} },
+      projectKits: join(root, 'project-kits'),
+    },
+  };
+};
+
+it('adds the kits of the project after those of the machine, their arguments by kit', async () => {
+  await start(
+    runtime(
+      { kits: ['docker.io/sbx/node'], kitArgs: { mode: 'ci' } },
+      withProjectKit('2'),
+    ),
+    'run-1',
+  );
+  const args = sbx('create')[0]?.args as string[];
+  expect(args.slice(args.indexOf('--kit'), args.indexOf('claude'))).toEqual([
+    '--kit',
+    'docker.io/sbx/node',
+    '--kit',
+    expect.stringMatching(/\/cache\/kits\/[0-9a-f]{8}\/tool$/),
+    '--kit-arg',
+    'mode=ci',
+    '--kit-arg',
+    'tool.version=2',
+  ]);
+});
+
+it('gives a sandbox the kit of an addon, and holds its runs when that is broken', async () => {
+  withProjectKit();
+  const deps = (folder: string) => ({
+    projectKits: {
+      project: { tool: { version: '2' } },
+      offered: [
+        { alias: 'tool', kit: join(root, folder, 'tool'), addon: '@a/kits' },
+      ],
+    },
+  });
+  await start(runtime({}, deps('project-kits')), 'run-1');
+  const args = sbx('create')[0]?.args as string[];
+  const ref = args[args.indexOf('--kit') + 1] as string;
+  expect(realpathSync(ref)).toBe(realpathSync(join(root, 'project-kits/tool')));
+  expect(args).toContain('tool.version=2');
+  const err = await start(runtime({}, deps('gone')), 'run-2').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(
+    /kit tool of addon @a\/kits: no folder/,
+  );
+});
+
+it('refuses a sandbox whose kit arguments changed, and reuses one recorded without them', async () => {
+  await start(runtime({}, withProjectKit('1')), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const err = await start(runtime({}, withProjectKit('2')), 'run-2').catch(
+    (e: unknown) => e,
+  );
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(
+    /kit arguments \["tool\.version=1"\], configured \["tool\.version=2"\].*sbx rm/,
+  );
+  const file = join(root, 'cache', `${name}.json`);
+  const { kitArgs, ...older } = JSON.parse(readFileSync(file, 'utf8'));
+  expect(kitArgs).toEqual(['tool.version=1']);
+  writeFileSync(file, JSON.stringify(older));
+  await start(runtime({}, withProjectKit('2')), 'run-3');
+  expect(sbx('create')).toHaveLength(1);
+});
+
+it('reuses a sandbox when the default of a kit argument is written out', async () => {
+  // Beside a kit whose arguments only sbx knows.
+  const o = { kits: ['docker.io/sbx/node'], kitArgs: { mode: 'ci' } };
+  await start(runtime(o, withProjectKit()), 'run-1');
+  await start(runtime(o, withProjectKit('1')), 'run-2');
+  expect(sbx('create')).toHaveLength(1);
+  const err = await start(
+    runtime({ ...o, kitArgs: { mode: 'dev' } }, withProjectKit()),
+    'run-3',
+  ).catch((e: unknown) => e);
+  expect((err as Error).message).toMatch(/"mode=ci".*"mode=dev"/);
+});
+
+it('keeps the runtime alive with a broken kit config: runs are held, closed tickets still go', async () => {
+  await start(runtime(), 'run-1');
+  const name = [...sandboxes][0] as string;
+  const rt = runtime({ kits: ['nope'] });
+  const err = await start(rt, 'run-2').catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(/runtime-sbx: no kit nope; bundled/);
+  await expect(rt.envCommand?.(workspace, 'up', [], 'ddev')).rejects.toThrow(
+    /no kit nope/,
+  );
+  expect(JSON.stringify(warnings)).toMatch(/no kit nope/);
+  await rt.removeTicket?.(closed());
+  expect(sandboxes.has(name)).toBe(false);
+});
+
+it('makes no sandbox from kit files that changed since it recorded them', async () => {
+  const over = withProjectKit();
+  const rt = runtime({}, over);
+  writeFileSync(join(root, 'project-kits/tool/tool.dockerfile'), 'FROM x\n');
+  await expect(start(rt, 'run-1')).rejects.toThrow(
+    /kit files changed.*restart the runner/,
+  );
+  expect(sbx('create')).toHaveLength(0);
+});
+
+it('checks the startup commands again after a restart for a stale mount', async () => {
+  const rt = runtime({}, withProjectKit());
+  await start(rt, 'run-1');
+  staleMount = 'until-stop';
+  const checks = () =>
+    calls.filter((c) => c.args.at(-1) === STARTUP_FAILURE_SCRIPT).length;
+  const before = checks();
+  await start(rt, 'run-2');
+  expect(checks()).toBe(before + 2);
+});
+
+it('stops a run and a command when a startup command of a kit failed, naming the kit', async () => {
+  startupFailure =
+    'fail /etc/durable-startup.d/002-startup-tool/000-cmd.sh exit=1: no such site\n';
+  const rt = runtime({}, withProjectKit());
+  const err = await start(rt, 'run-1').catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  const failed = /kit tool: its startup command failed.*no such site/s;
+  expect((err as Error).message).toMatch(failed);
+  // The next try boots it again, which runs the command again.
+  expect(sbx('stop')).toHaveLength(1);
+  await expect(rt.envCommand?.(workspace, 'up', [], 'ddev')).rejects.toThrow(
+    failed,
+  );
+  // A command never stops the sandbox: an agent may work in it.
+  expect(sbx('stop')).toHaveLength(1);
+  startupFailure = '';
+  await start(rt, 'run-2');
+  expect(sbx('create')).toHaveLength(1);
+});
+
+it("starts despite a failure in sbx's own claude kit, but not one of a configured kit before it", async () => {
+  const claude =
+    'fail /etc/durable-startup.d/001-startup-claude/000-cmd.sh exit=1: offline\n';
+  startupFailure = claude;
+  const rt = runtime({}, withProjectKit());
+  await start(rt, 'run-1');
+  expect(sbx('stop')).toHaveLength(0);
+  startupFailure = `fail /etc/durable-startup.d/000-startup-tool/000-cmd.sh exit=1: no such site\n${claude}`;
+  await expect(start(rt, 'run-2')).rejects.toThrow(
+    /kit tool: its startup command failed.*no such site/s,
+  );
+});
+
+it('reads every failure of the last boot from the startup log', () => {
+  const log = join(root, 'startup.log');
+  const read = (text: string) => {
+    writeFileSync(log, text);
+    return execFileSync(
+      'sh',
+      ['-c', STARTUP_FAILURE_SCRIPT.replaceAll(STARTUP_LOG, log)],
+      { encoding: 'utf8' },
+    );
+  };
+  const boot = (end: string) =>
+    `=== dispatcher run 2026-12-22T20:59:01Z ===\n> /etc/x/000-cmd.sh\n# tool: x\nnope\n${end}\n`;
+  const failed =
+    'fail /etc/durable-startup.d/002-startup-tool/000-cmd.sh exit=1';
+  expect(read(boot(failed))).toBe(`${failed}: nope\n`);
+  const other = failed.replace('tool', 'claude');
+  expect(read(`${boot(failed)}why\n${other}\n`)).toBe(
+    `${failed}: nope\n${other}: why\n`,
+  );
+  // An earlier boot's failure is over.
+  expect(read(boot(failed) + boot('ok /etc/x/000-cmd.sh')).trim()).toBe('');
+  rmSync(log);
+  expect(
+    execFileSync('sh', [
+      '-c',
+      STARTUP_FAILURE_SCRIPT.replaceAll(STARTUP_LOG, log),
+    ]).toString(),
+  ).toBe('');
+});
+
 /** addon-claude's launch: claude-trust.mjs through the sandbox's `node`. */
 const nodeLaunch: Partial<RuntimeLaunch> = {
   command: "node '/cli/claude-trust.mjs' && claude --go",
@@ -1495,13 +1706,24 @@ const warmRuntime = (options = {}) =>
       warmProfile: 'recipe-test',
     },
   );
-const warmNameOf = (o: { image?: string; kits?: string[] } = {}) =>
-  warmName(PROJECT, o.image, o.kits ?? [], parent, 'recipe-test');
+interface Variant {
+  image?: string;
+  kits?: string[];
+  kitArgs?: Record<string, string>;
+}
+const warmNameOf = (o: Variant = {}) =>
+  warmName(
+    PROJECT,
+    o.image,
+    [
+      ...(o.kits ?? []),
+      ...Object.entries(o.kitArgs ?? {}).map(([k, v]) => `${k}=${v}`),
+    ],
+    parent,
+    'recipe-test',
+  );
 /** A template sbx lists and the host recorded, `ageDays` old, with an image archive. */
-const seedTemplate = (
-  ageDays = 1,
-  o: { image?: string; kits?: string[] } = {},
-) => {
+const seedTemplate = (ageDays = 1, o: Variant = {}) => {
   const cache = join(root, 'cache');
   const name = warmNameOf(o);
   mkdirSync(warmDir(cache, name), { recursive: true });
@@ -1684,6 +1906,36 @@ it('names another template when image or kits differ', async () => {
       `bakers-warm/${warmNameOf({ kits: ['docker.io/sbx/node'] })}`,
     ),
   ).toBe(true);
+});
+
+it('names another template when a kit argument differs', async () => {
+  const kits = ['docker.io/sbx/node'];
+  seedTemplate(1, { kits, kitArgs: { version: '1' } });
+  await start(warmRuntime({ kits, kitArgs: { version: '2' } }), 'run-1');
+  expect(ticketCreates()[0]?.args).not.toContain('--pull');
+  await warmUpDone();
+});
+
+it('names the same template when the default of a kit argument is written out', async () => {
+  const deps = {
+    project: PROJECT,
+    provisionUp: PROVISION,
+    projectRoot: parent,
+    warmProfile: 'recipe-test',
+  };
+  await start(runtime({ warm: {} }, { ...deps, ...withProjectKit() }), 'run-1');
+  await warmUpDone();
+  const [template] = templates;
+  expect(template).toMatch(/^bakers-warm\//);
+  // Another ticket's first run, now with the default as an explicit value.
+  sandboxes.clear();
+  calls.length = 0;
+  await start(
+    runtime({ warm: {} }, { ...deps, ...withProjectKit('1') }),
+    'run-2',
+  );
+  const args = ticketCreates()[0]?.args as string[];
+  expect(args[args.indexOf('-t') + 1]).toBe(template);
 });
 
 it('creates a codex ticket sandbox cold while a template exists', async () => {

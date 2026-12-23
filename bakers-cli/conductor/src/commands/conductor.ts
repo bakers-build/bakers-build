@@ -44,6 +44,7 @@ import { authStatus } from 'dropsh';
 import { resolveBbProjectContext } from '../bakers-project-context.js';
 import { composeConductorConfig, loadConductorConfig } from '../config.js';
 import { type Conductor, registrationOf } from '../core/conductor.js';
+import { installConfiguredAddons } from '../core/install-addons.js';
 import { openConductor } from '../core/open-conductor.js';
 import { watchForRestart } from '../core/self-restart.js';
 import type {
@@ -148,6 +149,8 @@ export interface BbCliDeps {
   runBb?: (args: string[]) => Promise<void>;
   /** The self-restart file watcher behind `start --foreground`. */
   watchForRestart?: typeof watchForRestart;
+  /** Installs the addon packages listed beside the configs; resolves the failures. */
+  installAddons?: typeof installConfiguredAddons;
   /** Checks the changed config; resolves an error message, or undefined when it loads. */
   checkConfig?: () => Promise<string | undefined>;
   /** Replaces this process (`process.execve`). A test MUST inject a fake. */
@@ -275,6 +278,36 @@ async function resolveConfig(
     ...(await composeConductorConfig(engine, connection)),
     resolved_bakers: context,
   };
+}
+
+/** Install the listed addon packages; resolves why some are missing, with no secret in it. */
+async function installListedAddons(
+  deps: BbCliDeps,
+  configPath: string,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  // An injected config (tests) has no folder to install for.
+  if (deps.config && !deps.installAddons) return undefined;
+  const failure = await (deps.installAddons ?? installConfiguredAddons)(
+    configPath,
+    signal ? { signal } : {},
+  );
+  return failure === undefined ? undefined : hideEnvValues(failure);
+}
+
+/**
+ * `resolveConfig` of a runner start: installs the listed addon packages first.
+ * A failure is printed; loading then decides whether the start can go on.
+ */
+async function installAndResolveConfig(
+  deps: BbCliDeps,
+): Promise<ConductorFileConfig> {
+  const failure = await installListedAddons(
+    deps,
+    deps.config?.config_path ?? resolveConfigPath(),
+  );
+  if (failure !== undefined) console.error(failure);
+  return resolveConfig(deps, undefined, true);
 }
 
 async function resolveRemote(
@@ -505,8 +538,8 @@ export async function ensureAuthenticated(
 async function openOneShot(
   deps: BbCliDeps,
   log: LogOpts,
+  config: ConductorFileConfig,
 ): Promise<Conductor | undefined> {
-  const config = await resolveConfig(deps, undefined, true);
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
   const envFiles = loadSecretsOrFail(logger, config);
@@ -516,7 +549,8 @@ async function openOneShot(
 }
 
 async function cmdPoll(deps: BbCliDeps, log: LogOpts = {}): Promise<void> {
-  const conductor = await openOneShot(deps, log);
+  const config = await installAndResolveConfig(deps);
+  const conductor = await openOneShot(deps, log, config);
   await conductor?.start();
   await conductor?.tick();
 }
@@ -698,7 +732,8 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
 }
 
 async function cmdReap(deps: BbCliDeps, log: LogOpts = {}): Promise<void> {
-  const conductor = await openOneShot(deps, log);
+  const config = await resolveConfig(deps, undefined, true);
+  const conductor = await openOneShot(deps, log, config);
   await conductor?.reap();
 }
 
@@ -794,8 +829,14 @@ async function cmdStartForeground(
 ): Promise<void> {
   // A watched file changed after this instant was not loaded: the watcher restarts on it.
   // A self-restart hands over when its watcher stopped looking, so a write during its drain counts.
-  const loadedAt = Number(process.env.BAKERS_RESTART_SINCE) || Date.now();
-  const config = await resolveConfig(deps, undefined, true);
+  // A detached start's parent already tried the installation, at that instant:
+  // a second failing try could outlast its wait for the first heartbeat.
+  const installedAt = Number(process.env.BAKERS_ADDONS_INSTALLED);
+  const loadedAt =
+    Number(process.env.BAKERS_RESTART_SINCE) || installedAt || Date.now();
+  const config = installedAt
+    ? await resolveConfig(deps, undefined, true)
+    : await installAndResolveConfig(deps);
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
   // A supervisor reads this as "stopped on purpose, do not restart"; a start clears it.
@@ -832,6 +873,7 @@ async function cmdStartForeground(
     );
   }
   delete process.env.BAKERS_RESTART_SINCE;
+  delete process.env.BAKERS_ADDONS_INSTALLED; // A self-restart installs again.
   // Every start path ends here: detached child, self-restart and update re-exec.
   const secrets = loadSecretsOrFail(logger, config);
   if (!secrets) return;
@@ -980,6 +1022,21 @@ async function cmdStartForeground(
             { path },
             `restart_on_change: ${path} changed; checking config`,
           );
+          // Before the check: it only reads, and would miss a new addon.
+          const failure = await installListedAddons(
+            deps,
+            config.config_path,
+            controller.signal,
+          );
+          if (controller.signal.aborted) return;
+          if (failure !== undefined) {
+            for (const p of configPaths) heldBack.add(p);
+            logger.error(
+              { path, err: failure },
+              `addon installation failed; keeping the running runner until the next change: ${failure}`,
+            );
+            return;
+          }
           const error = await check();
           // A stop requested while the check ran stays a stop.
           if (controller.signal.aborted) return;
@@ -1461,7 +1518,8 @@ async function cmdStartBody(
   force = false,
   choice: TakeoverChoice = {},
 ): Promise<void> {
-  const config = await resolveConfig(deps, undefined, true);
+  const installedAt = Date.now();
+  const config = await installAndResolveConfig(deps);
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
   if (!(await ensureAuthenticated(config, logger))) return;
@@ -1587,7 +1645,11 @@ async function cmdStartBody(
     child = await (deps.spawnConductor ?? spawnDetachedConductor)({
       argv,
       cwd: checkoutRoot,
-      env: { ...process.env, BAKERS_CONDUCTOR_LOG: 'file' },
+      env: {
+        ...process.env,
+        BAKERS_CONDUCTOR_LOG: 'file',
+        BAKERS_ADDONS_INSTALLED: String(installedAt),
+      },
       logPath,
     });
     logger.info({ id, pid: child.pid }, 'started runner detached');

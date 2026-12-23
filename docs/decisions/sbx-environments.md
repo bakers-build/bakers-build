@@ -13,7 +13,7 @@ Tools come from **kits**, never from an image per project; memory behaviour belo
 | Layer | What | Owner |
 |---|---|---|
 | `runtime-sbx` addon | defaults `memory: '8g'`, `cpus: 4` (overridable); drops the guest page cache after each run and after `provision_up` (`trimPageCache`, on by default) | bakers |
-| Kits | tools: `ddev`, `node` in `bakers-cli/addons/runtime-sbx/kits/`, versioned with the repository | bakers |
+| Kits | tools: `ddev`, `node` in `bakers-cli/addons/runtime-vm/kits/`, shared with microsandbox (amended 2026-12-22); a project picks their versions and may bring its own ([kits](/addons/build/kits)) | bakers, project |
 | Project | `.ddev/` and the `provision_up` profiles, as before | project |
 | Warm template | per project, built by the addon from the `provision_up` profile the project names (`runtime.sbx.warm`); the machine opts in with `warm` | bakers |
 
@@ -53,8 +53,8 @@ sbx's in-place resize is unknown.
 
 - A kit is a small, versioned layer (`kind: mixin`, sbx kit spec v3); kits combine on the claude kit
   in `kits` order. An image per project needs a build and a load on every host per change.
-- DDEV and Node are the same for every project; what differs per project, `.ddev/` and the
-  provisioning profiles, stays in the project.
+- DDEV and Node come from one recipe for every project; only the version is an argument the project
+  may set. `.ddev/` and the provisioning profiles stay in the project.
 - A warm template per project shortens the start; it changes nothing above (see below).
 
 Before, the kits lived unversioned in a directory outside the repository on one host, where no
@@ -66,7 +66,7 @@ A template per stack would still pull and build each project's own images. A tem
 project, built from its own `provision_up` profile, holds them, and stays generic: the addon runs
 the profile, never a stack command. Projects never share one (customers), so its name hashes the
 project name with its Git root (the main clone; a name is unique only per workspace, the host's template store is
-shared), `image`, `kits` and the profile.
+shared), `image`, the kits with their arguments and the profile.
 
 Docker's [template docs](https://docs.docker.com/ai/sandboxes/customize/templates/) exclude mounted
 paths from a saved template, the Docker store `/var/lib/docker` included. So the addon saves the

@@ -43,7 +43,26 @@
     },
     "image": {
       "$ref": "https://bakers.build/schema/runtime-options.schema.json#/properties/image",
-      "description": "The image each new ticket VM is created from, taken from the runner's Docker; it must bring the agent CLI, Docker, DDEV, socat, sudo and a user with the runner's uid. Default: an image the addon builds."
+      "description": "The image each new ticket VM is created from, taken from the runner's Docker; it must bring the agent CLI, Docker, socat, sudo and a user with the runner's uid. Kits are layered on top. Default: an image the addon builds."
+    },
+    "kits": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Kits layered onto the image of each new ticket VM, in order, before those the project names in runtime.kits; built once per combination on this host. A bare name is a kit of the project (its folder in kits/ beside the project config), else of a listed addon, else a bundled one (ddev, node), updated with the CLI; anything else is an absolute local directory. Without a ddev kit the VM has no DDEV."
+    },
+    "kitArgs": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9_.-]+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "description": "The value of the kit argument named by the key."
+      },
+      "description": "Arguments the kits declare: name for every kit, or kit.name for one, e.g. ddev.version. They win over the project's runtime.kits."
     },
     "allowHosts": {
       "type": "array",
