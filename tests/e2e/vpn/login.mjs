@@ -14,7 +14,10 @@ try {
   const authorize = new URL((await sent).url()).searchParams;
   console.log(`pkce=${authorize.get('code_challenge_method')} redirect=${authorize.get('redirect_uri')}`);
   const confirm = page.getByRole('button', { name: /confirm/i });
-  await confirm.click({ timeout: 15000 });
+  await confirm.click({ timeout: 15000 }).catch(async (error) => {
+    console.log(`${page.url().split('?')[0]}: ${(await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)}`);
+    throw error;
+  });
   await page.waitForLoadState();
   console.log((await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300));
 } finally {
