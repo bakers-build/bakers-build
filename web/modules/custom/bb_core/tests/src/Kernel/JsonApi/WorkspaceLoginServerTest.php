@@ -67,6 +67,23 @@ final class WorkspaceLoginServerTest extends KernelTestBase {
   }
 
   /**
+   * Not even an admin reads whose network it is and which account syncs it.
+   */
+  public function testSharingIsNotExposed(): void {
+    $lead = $this->createAccount('lead');
+    $workspace = $this->fixture('a', 'bb_workspace');
+    $this->addMembership($workspace, $lead, ['lead']);
+    $network = $this->fixture('b', 'bb_workspace');
+    $workspace->set('vpn_network', $network->id())->set('vpn_sync_account', $lead->id())->save();
+
+    $body = (string) $this->get(self::COLLECTION . '/' . $workspace->uuid(), $lead)->getContent();
+    self::assertStringContainsString('vpn_login_server', $body);
+    self::assertStringNotContainsString('vpn_network', $body);
+    self::assertStringNotContainsString('vpn_sync_account', $body);
+    self::assertStringNotContainsString((string) $network->uuid(), $body);
+  }
+
+  /**
    * An outsider gets neither the workspace nor its address.
    */
   public function testOutsiderReadsNothing(): void {

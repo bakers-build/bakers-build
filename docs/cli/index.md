@@ -111,7 +111,7 @@ It reads the *VPN login server* of your workspace with your bakers.build sign-in
 
 | Option | Meaning |
 |---|---|
-| `--workspace <name\|uuid>` | The workspace whose network to join. Default: `workspace_id` of the [connection](/configuration/connection#fields), else your only workspace with a login server |
+| `--workspace <name\|uuid>` | The workspace whose network to join. Default: `workspace_id` of the [connection](/configuration/connection#fields), else the only login server your workspaces name; workspaces that [share a network](/self-hosting/vpn#share-the-network-with-another-workspace) name the same one |
 | `--config <path>`, `--connection <id>` | The connection to use |
 
 What it does depends on this computer:

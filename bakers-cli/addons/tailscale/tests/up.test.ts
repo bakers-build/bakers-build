@@ -208,6 +208,12 @@ describe('the workspace', () => {
     joined(other);
   });
 
+  it('needs no choice when several share one network', async () => {
+    workspaces({ ...two, [BETA]: { name: 'Beta', vpn: LOGIN } });
+    await run();
+    joined(LOGIN);
+  });
+
   it('must be chosen when several have a login server', async () => {
     workspaces(two);
     await expect(run()).rejects.toThrow(

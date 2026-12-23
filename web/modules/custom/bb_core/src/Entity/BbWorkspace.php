@@ -161,6 +161,16 @@ final class BbWorkspace extends BbContentEntityBase implements BbWorkspaceInterf
       ])
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 5]);
+    // Written by VpnSharing only. Set: this workspace is attached to that
+    // one's network, and vpn_login_server is a copy of its address.
+    $fields['vpn_network'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Owner of the shared private network'))
+      ->setSetting('target_type', 'bb_workspace')
+      ->setInternal(TRUE);
+    $fields['vpn_sync_account'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Sync account of the shared private network'))
+      ->setSetting('target_type', 'user')
+      ->setInternal(TRUE);
 
     return $fields;
   }

@@ -126,3 +126,19 @@ bb_api_key.vpn_client:
         type: 'entity:bb_workspace'
     no_cache: TRUE
     _auth: ['cookie']
+
+# Several workspaces on one private network: invite, attach and detach.
+bb_api_key.vpn_sharing:
+  path: '/_workspace/{bb_workspace}/vpn-sharing'
+  defaults:
+    _form: '\Drupal\bb_api_key\Form\VpnSharingForm'
+    _title: 'Shared private network'
+    _description: 'Share one private network between workspaces.'
+  requirements:
+    _entity_access: 'bb_workspace.update'
+  options:
+    parameters:
+      bb_workspace:
+        type: 'entity:bb_workspace'
+    no_cache: TRUE
+    _auth: ['cookie']

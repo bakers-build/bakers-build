@@ -6,6 +6,8 @@ namespace Drupal\Tests\bb_preview\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_inbox\Kernel\InboxWorldTrait;
+use Drupal\bb_core\Access\VpnSharing;
+use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_preview\Resource\VpnSessionResource;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\jsonapi\JsonApiResource\ResourceObject;
@@ -60,6 +62,25 @@ final class VpnSessionTest extends KernelTestBase {
   public function testWorkspaceLoginServer(): void {
     $this->fixture('a', 'bb_workspace')->set('vpn_login_server', 'https://vpn.example.org')->save();
     self::assertSame('https://vpn.example.org', $this->loginServer($this->conductorOwner));
+  }
+
+  /**
+   * A runner of an attached workspace gets the address of the network's owner.
+   */
+  public function testAttachedWorkspaceLoginServer(): void {
+    $owner = $this->fixture('b', 'bb_workspace');
+    $attached = $this->fixture('a', 'bb_workspace');
+    self::assertInstanceOf(BbWorkspaceInterface::class, $owner);
+    self::assertInstanceOf(BbWorkspaceInterface::class, $attached);
+    $owner->set('vpn_login_server', 'https://vpn.example.org')->set('vpn_sync_account', $this->worldOwner->id())->save();
+    $attached->set('slug', 'side-a')->save();
+    $sharing = $this->container->get(VpnSharing::class);
+
+    $sharing->attach($attached, $sharing->invite($owner, $attached->getSlug()));
+    self::assertSame('https://vpn.example.org', $this->loginServer($this->conductorOwner));
+
+    $sharing->detach($attached);
+    self::assertNull($this->loginServer($this->conductorOwner));
   }
 
   /**

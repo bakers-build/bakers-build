@@ -14,6 +14,7 @@ use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
 use Drupal\bb_core\Access\BbRankEntityFence;
+use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Onboarding\OnboardingDestination;
 use Drupal\bb_core\RunLog\RunLogPolicy;
 use Drupal\og\OgAccess;
@@ -115,6 +116,11 @@ final class AccessFenceHooks {
       return $run_log;
     }
 
+    $attached = $this->attachedFieldAccess($operation, $field_definition, $items);
+    if ($attached !== NULL) {
+      return $attached;
+    }
+
     $assignment = $this->assignmentFieldAccess($operation, $field_definition, $account, $items);
     if ($assignment !== NULL) {
       return $assignment;
@@ -155,6 +161,25 @@ final class AccessFenceHooks {
       return AccessResult::forbidden('Run-log storage is disabled by this deployment.');
     }
     return NULL;
+  }
+
+  /**
+   * An attached workspace's login server is its network owner's, for everyone.
+   *
+   * Returns NULL when this rule does not apply.
+   */
+  private function attachedFieldAccess(
+    string $operation,
+    FieldDefinitionInterface $field_definition,
+    ?FieldItemListInterface $items,
+  ): ?AccessResultInterface {
+    $entity = $items?->getEntity();
+    if ($operation !== 'edit' || $field_definition->getName() !== 'vpn_login_server'
+      || !$entity instanceof BbWorkspaceInterface || $entity->get('vpn_network')->isEmpty()) {
+      return NULL;
+    }
+    return AccessResult::forbidden('The workspace that owns the private network sets the VPN login server.')
+      ->addCacheableDependency($entity);
   }
 
   /**
