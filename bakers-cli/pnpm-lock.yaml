@@ -691,6 +691,13 @@ importers:
         version: 5.9.3
 
   addons/runtime-vm:
+    dependencies:
+      semver:
+        specifier: ^7.6.0
+        version: 7.8.5
+      yaml:
+        specifier: ^2.7.0
+        version: 2.9.0
     devDependencies:
       '@bakers-build/conductor':
         specifier: workspace:^
@@ -698,11 +705,18 @@ importers:
       '@bakers-build/core':
         specifier: workspace:^
         version: link:../../core
+      '@types/semver':
+        specifier: ^7.5.8
+        version: 7.7.1
       typescript:
         specifier: ^5.9.0
         version: 5.9.3
 
   addons/tailscale:
+    dependencies:
+      open:
+        specifier: ^11.0.0
+        version: 11.0.0
     devDependencies:
       '@bakers-build/conductor':
         specifier: workspace:^

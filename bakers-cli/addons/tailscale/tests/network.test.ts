@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type NetworkData, Stop, syncNetworkOnce } from '../src/network.js';
 
 const ANN = '7ec10a10-9703-4f6b-8ae1-7087315d2471';
@@ -57,6 +57,10 @@ function world(state: {
   /** The host name of the machine whose login waits. */
   waitingName?: string;
   down?: string;
+  /** The request that gets no answer until it is aborted. */
+  stall?: string;
+  /** Answers a policy write instead of applying it. */
+  put?: (policy: Record<string, any>) => Response;
 }) {
   const s = {
     nodes: [] as FakeNode[],
@@ -82,6 +86,12 @@ function world(state: {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push(call);
     hosts.add(new URL(String(input)).host);
+    if (s.stall && call.includes(s.stall))
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(init.signal?.reason),
+        );
+      });
     if (s.down && call.includes(s.down)) return json({ message: 'down' }, 500);
     if (call === 'GET /api/v1/node') return json({ nodes: s.nodes });
     if (call === 'GET /api/v1/user') return json({ users: s.users });
@@ -96,6 +106,8 @@ function world(state: {
             { message: 'loading ACL from database: acl policy not found' },
             500,
           );
+    if (call === 'PUT /api/v1/policy' && s.put)
+      return s.put(JSON.parse(body.policy));
     if (call === 'PUT /api/v1/policy') {
       s.policy = JSON.parse(body.policy);
       return json({});
@@ -240,6 +252,113 @@ describe('access rules', () => {
   });
 });
 
+describe('policy writes', () => {
+  const seenBy = (viewer: string) =>
+    data({
+      machines: [
+        { machine_id: 'box', uuid: BOX, viewers: [viewer], login_id: null },
+      ],
+    });
+  const leaver = () => box({ id: '9', tags: [], user: person(BOB, 'bob') });
+  const grant = (event: string, account: string, extra = {}) => ({
+    event,
+    account,
+    machine: 'box',
+    time: expect.any(String),
+    ...extra,
+  });
+  const events = (lines: string[]) => lines.map((line) => JSON.parse(line));
+
+  it('treats a key-order difference as unchanged', async () => {
+    const w = world({ data: data(), nodes: [box()] });
+    await w.sync();
+    w.s.policy = Object.fromEntries(Object.entries(w.s.policy ?? {}).reverse());
+    w.calls.length = 0;
+    await w.sync();
+    expect(w.writes()).toEqual([]);
+  });
+
+  it('logs a refused write with its status and body, and still deletes the devices of leavers', async () => {
+    const w = world({
+      data: data({ members: [ANN] }),
+      nodes: [box(), leaver()],
+      put: () => new Response('bad policy', { status: 400 }),
+    });
+    await w.sync();
+    expect(w.lines).toEqual([
+      'policy write rejected: /policy answered 400 bad policy',
+    ]);
+    expect(w.s.nodes.map((n) => n.id)).toEqual(['7']);
+  });
+
+  it.each([
+    [
+      'is lost',
+      () => {
+        throw new Error('timed out');
+      },
+    ],
+    [
+      'is a gateway error',
+      () => new Response('gateway timeout', { status: 504 }),
+    ],
+  ])('logs the grants as unconfirmed when a write is applied but its answer %s', async (_name, answer) => {
+    const w = world({ data: data(), nodes: [box()] });
+    await w.sync();
+    w.lines.length = 0;
+    w.s.data = seenBy(BOB);
+    w.s.put = (policy) => {
+      w.s.policy = policy;
+      return answer();
+    };
+    await w.sync();
+    await w.sync();
+    expect(w.lines[0]).toMatch(/^policy write unconfirmed: /);
+    expect(events(w.lines.slice(1))).toEqual([
+      grant('grant_added', 'bob@example.com', { unconfirmed: true }),
+      grant('grant_removed', 'ann@example.com', { unconfirmed: true }),
+    ]);
+  });
+
+  it('logs one JSON line per added and removed grant on a write, and none without one', async () => {
+    const w = world({ data: data(), nodes: [box()] });
+    await w.sync();
+    await w.sync();
+    w.s.data = seenBy(BOB);
+    await w.sync();
+    expect(events(w.lines)).toEqual([
+      grant('grant_added', 'ann@example.com'),
+      grant('grant_added', 'bob@example.com'),
+      grant('grant_removed', 'ann@example.com'),
+    ]);
+    for (const { time } of events(w.lines))
+      expect(new Date(time).toISOString()).toBe(time);
+  });
+
+  it('replaces a live rule that has no source or destination', async () => {
+    const w = world({
+      data: data({ members: [ANN] }),
+      nodes: [box(), leaver()],
+      policy: { acls: [{ action: 'accept' }] },
+    });
+    await w.sync();
+    expect(rules(w.s.policy)).toEqual(['ann@example.com bb-box:22']);
+    expect(events(w.lines)).toEqual([grant('grant_added', 'ann@example.com')]);
+    expect(w.s.nodes.map((n) => n.id)).toEqual(['7']);
+  });
+
+  it('writes nothing when a machine has an address outside the tailnet', async () => {
+    const w = world({
+      data: data(),
+      nodes: [box({ ipAddresses: ['10.0.0.1'] })],
+    });
+    await w.sync();
+    expect(w.writes()).toEqual([]);
+    expect(w.lines).toHaveLength(1);
+    expect(w.lines[0]).toContain('policy unchanged');
+  });
+});
+
 describe('failed reads', () => {
   it.each([
     ['no object', null],
@@ -281,6 +400,21 @@ describe('failed reads', () => {
     await w.sync();
     expect(w.writes()).toEqual([]);
     expect(w.lines).toHaveLength(1);
+  });
+});
+
+describe('a stalled request', () => {
+  it('ends by the timeout and changes nothing', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new Error('timed out')), 5);
+      return controller.signal;
+    });
+    onTestFinished(() => timeout.mockRestore());
+    const w = world({ data: data(), nodes: [box()], stall: '/node' });
+    await w.sync();
+    expect(w.writes()).toEqual([]);
+    expect(w.lines).toEqual(['sync skipped, policy unchanged: timed out']);
   });
 });
 

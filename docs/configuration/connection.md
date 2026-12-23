@@ -34,7 +34,7 @@ export default {
 | `site` | Required object naming the server. |
 | `site.base_url` | Required absolute `http` or `https` URL of the server. |
 | `site.jsonapi_prefix` | API path prefix, default `/jsonapi`. |
-| `workspace_id` | Optional workspace UUID. Only `bakers ui` reads it, to focus its picker; `bakers ui --workspace <name|uuid>` overrides it for one run. It does not scope API calls and does not replace `project.workspace` in the [project file](/configuration/project). |
+| `workspace_id` | Optional workspace UUID. `bakers ui` reads it to focus its picker, and `bakers tailscale up` to choose the network; `--workspace <name|uuid>` of either command overrides it for one run. It does not scope API calls and does not replace `project.workspace` in the [project file](/configuration/project). |
 | `plugins` | dropsh plugin descriptors `{ plugin, export?, with?, options? }` or constructed plugins. `@bakers-build/addon-essentials` supplies the Markdown renderer and the JSON:API schema, so keep it. The sign-in profile goes here. |
 | `plugins[].plugin`, `plugins[].export`, `plugins[].with`, `plugins[].options` | A descriptor's package name, the named export to load (default export when absent), and its options: `with`, or `options` when `with` is absent. Other keys in a descriptor fail. |
 | `addons` | Optional package entries: a name or `{ use, alias?, with? }`. Contributions are appended after `plugins`. UI addons add tabs to `bakers ui`; see [Addons](/addons/configure-addons). An entry that cannot be resolved is an error here. |

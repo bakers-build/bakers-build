@@ -2352,9 +2352,14 @@ describe('slot catalogs for runtime, executor and workspace', () => {
   describe('host protection and locked paths per runtime', () => {
     const vmRuntime = `export const runtimes = acc => [...acc, { kind: 'runtime', id: 'vm', isolates: true, environment: 'run', requiredModules: [] }];`;
     // The machine catalogs `vm` (commands in its environment); a `mixed` project adds the host runtime `preset`.
-    const project = (body: string, mixed = false, machineRuntime = '') => {
+    const project = (
+      body: string,
+      mixed = false,
+      machineRuntime = '',
+      vm = '',
+    ) => {
       const dir = writeMachine(
-        `runtime: { ${machineRuntime} catalog: [{ alias: 'vm', use: './vm.js' }] },`,
+        `runtime: { ${machineRuntime} catalog: [{ alias: 'vm', use: './vm.js'${vm} }] },`,
       );
       writeFileSync(join(dir, 'vm.js'), vmRuntime);
       return mixed ? load(body) : load(body, false);
@@ -2394,6 +2399,51 @@ describe('slot catalogs for runtime, executor and workspace', () => {
         true,
       );
       expect(cfg.warm).toEqual({ vm: 'site' });
+    });
+
+    it("keeps the project's kits, reads none as a runtime alias and watches what they come from", async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const cfg = await project(
+        `runtime: { kits: { ddev: { version: '1.25.5' }, own: {} } },`,
+        true,
+      );
+      expect(cfg.kits).toEqual({ ddev: { version: '1.25.5' }, own: {} });
+      expect(cfg.locked).toEqual({});
+      expect(cfg.warm).toEqual({});
+      expect(warn.mock.calls.flat().join('\n')).not.toMatch(/kits/);
+      warn.mockRestore();
+      const kits = join(dirname(cfg.config_path), 'kits');
+      expect(cfg.watch_paths?.dirs).toEqual(expect.arrayContaining([kits]));
+      // Also when the folder appears later.
+      expect(cfg.watch_paths?.files).toContain(kits);
+      expect(cfg.watch_paths?.files).toContainEqual(
+        expect.stringMatching(/\/\.ddev\/config\.yaml$/),
+      );
+    });
+
+    it('watches the DDEV config and the kit folder when only the machine names kits', async () => {
+      const cfg = await project('', true, '', `, with: { kits: ['ddev'] }`);
+      expect(cfg.kits).toBeUndefined();
+      const kits = join(dirname(cfg.config_path), 'kits');
+      expect(cfg.watch_paths?.dirs).toContain(kits);
+      expect(cfg.watch_paths?.files.join()).toMatch(/\.ddev\/config\.yaml/);
+    });
+
+    it("watches them too when the kits stand under the machine's addons[]", async () => {
+      const dir = writeMachine(
+        `addons: ['@bakers-build/addon-codex', { use: './vm.js', with: { kits: ['ddev'] } }],`,
+      );
+      writeFileSync(join(dir, 'vm.js'), vmRuntime);
+      const cfg = await load('', false);
+      const kits = join(dirname(cfg.config_path), 'kits');
+      expect(cfg.watch_paths?.dirs).toContain(kits);
+      expect(cfg.watch_paths?.files.join()).toMatch(/\.ddev\/config\.yaml/);
+    });
+
+    it('watches no DDEV config or kit folder without kits', async () => {
+      const cfg = await project('', true);
+      expect(cfg.kits).toBeUndefined();
+      expect(cfg.watch_paths?.files.join()).not.toMatch(/\.ddev/);
     });
 
     it('does not accept a command in a locked path of a runtime that runs commands in its environment', async () => {

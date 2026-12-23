@@ -114,6 +114,8 @@ export default {
   runtime: {
     docker: { locked: ['.ddev', '.github'] },
     bwrap: { locked: ['.ddev', '.github'] },
+    // The tools of a ticket VM (sbx, microsandbox); the kit's default version must satisfy .ddev/config.yaml.
+    kits: { ddev: {} },
     // warm: the provision_up profile a machine with `warm` on builds the sandbox template from.
     microsandbox: { locked: ['.github'], warm: 'recipe-test' },
     sbx: { locked: ['.github'], warm: 'recipe-test' },

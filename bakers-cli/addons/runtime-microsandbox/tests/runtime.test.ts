@@ -36,7 +36,12 @@ const git = (cwd: string, ...args: string[]) =>
 
 let root: string;
 let parent: string;
-type Call = { file: string; args: string[]; env?: Record<string, string> };
+type Call = {
+  file: string;
+  args: string[];
+  env?: Record<string, string>;
+  input?: string;
+};
 let calls: Call[];
 /** The VMs of the host's one MSB_HOME, by name. */
 let vms: Map<string, 'Running' | 'Stopped' | 'Crashed'>;
@@ -118,7 +123,7 @@ function refresh(id: string) {
 }
 
 const exec: MicrosandboxDeps['exec'] = async (file, args, opts) => {
-  calls.push({ file, args, ...(opts?.env ? { env: opts.env } : {}) });
+  calls.push({ file, args, ...opts });
   // The host's own Git: its config names the author.
   if (file === 'git') return { stdout: git(root, ...args) };
   if (file === 'ps') return { stdout: processes.join('\n') };
@@ -366,6 +371,221 @@ it('builds its own image once per agent, for the run user, without a registry pu
   expect(msb('load')).toHaveLength(1);
 });
 
+/** The kit `name` of the project, its startup command `boot-<name>`. */
+const projectKit = (name = 'tool', more = '') => {
+  const dir = join(root, 'project-kits', name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, `${name}.yaml`),
+    `schemaVersion: "3"
+kind: mixin
+args: { version: { default: "1", buildArg: TOOL_VERSION } }
+provides: ["${name}@1"]
+requires: ["docker", "node"]
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config: { startup: [{ command: [boot-${name}, --now] }, { command: [as-root], user: "0" }] }
+${more}`,
+  );
+  writeFileSync(join(dir, `${name}.dockerfile`), 'FROM scratch\n');
+  return dir;
+};
+const withKits = (
+  project: Record<string, Record<string, string>>,
+  over: Partial<MicrosandboxDeps> = {},
+): Partial<MicrosandboxDeps> => ({
+  projectKits: { project, projectKits: join(root, 'project-kits') },
+  ...over,
+});
+const docker = (verb: string) =>
+  calls.filter((c) => c.file === 'docker' && c.args[0] === verb);
+const startups = () =>
+  msb('exec')
+    .filter((c) => c.args.some((arg) => /^(boot-|as-root)/.test(arg)))
+    .map((c) => [values(c.args, '-u')[0], ...c.args.slice(-2)]);
+
+it('layers the kits onto its image, once per combination and without a registry', async () => {
+  const dir = projectKit();
+  const rt = runtime({}, withKits({ tool: { version: '2' } }));
+  await start(rt, 'run-1');
+  const [base, kit, final] = docker('build') as [Call, Call, Call];
+  expect(docker('build')).toHaveLength(3);
+  const tagOf = (c: Call) => values(c.args, '-t')[0] as string;
+  expect(values(kit.args, '--build-arg')).toEqual(['TOOL_VERSION=2']);
+  const context = kit.args.at(-1) as string;
+  expect(values(kit.args, '-f')).toEqual([join(context, 'tool.dockerfile')]);
+  expect(readdirSync(context)).toEqual(readdirSync(dir));
+  expect(final.args.at(-1)).toBe('-');
+  expect(final.input).toBe(
+    `FROM ${tagOf(base)}\nCOPY --from=${tagOf(kit)} / /\n`,
+  );
+  expect(msb('create')[0]?.args.at(-1)).toBe(tagOf(final));
+  expect(values(msb('load')[0]?.args, '--tag')).toEqual([tagOf(final)]);
+  expect(docker('pull')).toEqual([]);
+  // Loaded: the next VM, also of a new runner, builds and saves nothing.
+  calls = [];
+  await start(
+    runtime({}, withKits({ tool: { version: '2' } })),
+    'run-2',
+    'BB-631',
+  );
+  expect(calls.filter((c) => c.file === 'docker')).toEqual([]);
+});
+
+it('names the image by its base, kit files and arguments, not by a README', async () => {
+  const dir = projectKit();
+  let run = 0;
+  const imageOf = async (
+    args: Record<string, string> = {},
+    over: Partial<MicrosandboxDeps> = {},
+    options: MicrosandboxOptions = {},
+  ) => {
+    vms.clear();
+    rmSync(join(root, 'cache'), { recursive: true, force: true });
+    await start(
+      runtime(options, withKits({ tool: args }, over)),
+      `run-${++run}`,
+    );
+    return msb('create').at(-1)?.args.at(-1) as string;
+  };
+  const first = await imageOf();
+  expect(first).toMatch(/^bakers-runtime-msb:[\w.-]{1,128}$/);
+  writeFileSync(join(dir, 'README.md'), 'notes');
+  expect(await imageOf()).toBe(first);
+  const others = [
+    first,
+    await imageOf({ version: '2' }),
+    await imageOf({}, { imageHash: 'img456' }),
+    await imageOf({}, {}, { image: 'team/vm:3' }),
+    await imageOf({}, {}, { image: 'team/vm:4' }),
+  ];
+  writeFileSync(join(dir, 'tool.dockerfile'), 'FROM scratch\nCOPY x /\n');
+  others.push(await imageOf());
+  expect(new Set(others).size).toBe(6);
+});
+
+it('layers kits onto a configured image without building one of its own', async () => {
+  projectKit();
+  await start(runtime({ image: 'team/vm:3' }, withKits({ tool: {} })), 'run-1');
+  expect(docker('build')).toHaveLength(2);
+  expect(docker('build')[1]?.input).toMatch(/^FROM team\/vm:3\n/);
+});
+
+it('brings DDEV only with its kit', async () => {
+  expect(
+    readFileSync(new URL('../image/Dockerfile', import.meta.url), 'utf8'),
+  ).not.toMatch(/ddev/i);
+  await start(runtime({ kits: ['ddev'] }), 'run-1');
+  expect(
+    docker('build').flatMap((c) => values(c.args, '--build-arg')),
+  ).toContainEqual(expect.stringMatching(/^DDEV_VERSION=\d+\.\d+\.\d+$/));
+});
+
+it('runs the startup commands at every start, after Docker, as the run user unless told otherwise', async () => {
+  projectKit();
+  const rt = runtime({}, withKits({ tool: {} }));
+  await start(rt, 'run-1');
+  const once = [
+    ['1234:5678', 'boot-tool', '--now'],
+    ['0', 'sh', 'as-root'],
+  ];
+  expect(startups()).toEqual(once);
+  const at = (part: string) =>
+    calls.findIndex((c) => c.args.join(' ').includes(part));
+  expect(at('docker info')).toBeLessThan(at('boot-tool'));
+  await start(rt, 'run-2');
+  expect(startups()).toEqual(once);
+  vms.set(nameOf(), 'Stopped');
+  await start(rt, 'run-3');
+  expect(startups()).toEqual([...once, ...once]);
+});
+
+it('holds the run when a startup command fails, names the kit and repeats it at the next try', async () => {
+  projectKit();
+  const rt = runtime({}, withKits({ tool: {} }));
+  failOn = (args) => args.includes('boot-tool');
+  const err = await start(rt, 'run-1').catch((e: unknown) => e);
+  expect(isDispatchBlocked(err)).toBe(true);
+  expect((err as Error).message).toMatch(
+    /kit tool: its startup command failed in sandbox .*broken/,
+  );
+  expect(msb('rm')).toHaveLength(0);
+  failOn = undefined;
+  await start(rt, 'run-2');
+  expect(startups()).toHaveLength(3);
+  expect(msb('create')).toHaveLength(1);
+});
+
+it('refuses a kit only sbx can apply, naming kit and reason', async () => {
+  projectKit('net', '  - type: com.docker.sandbox/network@1\n');
+  await expect(
+    start(runtime({}, withKits({ net: {} })), 'run-1'),
+  ).rejects.toThrow(
+    /runtime-microsandbox: kit net uses com\.docker\.sandbox\/network@1/,
+  );
+  await expect(
+    start(runtime({ kits: ['docker.io/sbx/playwright'] }), 'run-2'),
+  ).rejects.toThrow(
+    /runtime-microsandbox: kit docker\.io\/sbx\/playwright .*local directory/,
+  );
+});
+
+it('runs in a VM only the startup commands of the kits it was made with', async () => {
+  projectKit();
+  await start(runtime(), 'run-1');
+  // The project adds a kit and the runner restarts while the agent works.
+  const later = runtime({}, withKits({ tool: {} }));
+  await later.envCommand?.(workspaceOf('BB-63'), 'true', [], 'provision_up');
+  expect(startups()).toEqual([]);
+});
+
+it('loads no image whose kit files changed while it was built', async () => {
+  const dir = projectKit();
+  const changing: MicrosandboxDeps['exec'] = async (file, args, opts) => {
+    if (args[0] === 'build' && args.includes('-f'))
+      writeFileSync(join(dir, 'tool.dockerfile'), 'FROM x\n');
+    return exec(file, args, opts);
+  };
+  await expect(
+    start(runtime({}, withKits({ tool: {} }, { exec: changing })), 'run-1'),
+  ).rejects.toThrow(/kit files changed.*restart the runner/);
+  expect(msb('load')).toEqual([]);
+});
+
+it('warns about a machine kit argument no kit here takes', async () => {
+  await start(
+    runtime({
+      kits: ['ddev'],
+      kitArgs: { versoin: '1.25.5', 'ddev.version': '1.25.5' },
+    }),
+    'run-1',
+  );
+  expect(warnings.join('\n')).toMatch(/kitArgs versoin/);
+  expect(warnings.join('\n')).not.toMatch(/ddev\.version/);
+});
+
+it('holds a VM whose kits or arguments changed, and one from before kits only for a kit its image lacked', async () => {
+  projectKit();
+  const messageOf = (rt: BbRuntime, uuid: string) =>
+    start(rt, uuid).then(
+      () => 'reused',
+      (e: Error) => e.message,
+    );
+  await start(runtime({}, withKits({ tool: {} })), 'run-1');
+  expect(
+    await messageOf(runtime({}, withKits({ tool: { version: '2' } })), 'run-2'),
+  ).toMatch(/was created with kits .*msb rm/);
+  expect(await messageOf(runtime(), 'run-3')).toMatch(/was created with kits/);
+  const file = join(root, 'cache', `${nameOf()}.json`);
+  const { kits, ...older } = JSON.parse(readFileSync(file, 'utf8'));
+  expect(kits).toHaveLength(1);
+  writeFileSync(file, JSON.stringify(older));
+  expect(await messageOf(runtime({ kits: ['ddev'] }), 'run-4')).toBe('reused');
+  expect(await messageOf(runtime({}, withKits({ tool: {} })), 'run-5')).toMatch(
+    /was created with kits/,
+  );
+});
+
 it('checks the ticket branch out on the VM disk and marks the host copy stale', async () => {
   await start(runtime(), 'run-1');
   const ws = workspaceOf('BB-63');
@@ -467,6 +687,20 @@ it('never stops a VM for a new credential while a command runs in it', async () 
   expect(msb('stop')).toHaveLength(0);
 });
 
+it('names the kit when a startup command fails before a restart for a new credential', async () => {
+  projectKit();
+  const kits = withKits({ tool: {} });
+  await start(runtime({}, kits), 'run-1');
+  failOn = (args) => args.includes('boot-tool');
+  // A new runner: it has not seen the VM boot.
+  const held = await start(runtime({}, kits), 'run-2', 'BB-63', {
+    secrets: { CLAUDE_CODE_OAUTH_TOKEN: 'new-oauth' },
+  }).catch((e) => e);
+  expect(isDispatchBlocked(held)).toBe(true);
+  expect(held.message).toMatch(/kit tool: its startup command failed/);
+  expect(held.message).not.toContain('a command still runs');
+});
+
 it('starts a stopped VM once for two commands at the same time', async () => {
   const rt = runtime();
   await start(rt, 'run-1');
@@ -537,8 +771,10 @@ it('builds another snapshot for another root disk or image', async () => {
     await templates({}),
     await templates({ rootDisk: '60g' }),
     await templates({}, { imageHash: 'img456' }),
+    await templates({ kits: ['node'] }),
+    await templates({ kits: ['node'], kitArgs: { version: '24.0.0' } }),
   ];
-  expect(new Set(names).size).toBe(3);
+  expect(new Set(names).size).toBe(5);
 });
 
 it('keeps every secret value out of argv, plan, state and command', async () => {
@@ -761,6 +997,53 @@ it('holds a run of another agent on the VM, even a crashed one, and names the co
   }
   expect(msb('rm')).toHaveLength(0);
 });
+
+it.each<[string, () => BbRuntime]>([
+  [
+    'a kit argument changed',
+    () => runtime({}, withKits({ tool: { version: '2' } })),
+  ],
+  ['a kit was dropped', () => runtime()],
+  [
+    'hosts changed along with a kit',
+    () =>
+      runtime(
+        { allowHosts: ['new.example.com'] },
+        withKits({ tool: { version: '2' } }),
+      ),
+  ],
+  [
+    'the new kit cannot be built',
+    () => {
+      failOn = (args) => args[0] === 'build';
+      return runtime({}, withKits({ tool: { version: 'none' } }));
+    },
+  ],
+])('keeps an unused VM, even a crashed one, when %s, until it is gone', (_what, later) =>
+  withClock(async () => {
+    projectKit();
+    await start(runtime({}, withKits({ tool: {} })), 'run-1');
+    const name = nameOf();
+    for (const status of ['Running', 'Stopped', 'Crashed'] as const) {
+      vms.set(name, status);
+      const err = await heldBy(start(later(), 'run-2'));
+      expect(err.message).toContain('was created with kits');
+      expect(err.message).toContain(
+        `MSB_HOME=${join(root, 'msb')} msb rm -f ${name}`,
+      );
+      expect(msb('rm')).toHaveLength(0);
+      expect(await err.recheck()).toBe(false);
+      vms.delete(name);
+      expect(await err.recheck()).toBe(true);
+      vms.set(name, status);
+    }
+    // With the old kits back, the same VM serves the ticket.
+    failOn = undefined;
+    vms.set(name, 'Stopped');
+    await start(runtime({}, withKits({ tool: {} })), 'run-3');
+    expect(msb('rm')).toHaveLength(0);
+    expect(msb('create')).toHaveLength(1);
+  }));
 
 const changed = { allowHosts: ['new.example.com'] };
 const failLock = (args: string[]) => args.join(' ').includes('flock -xn');

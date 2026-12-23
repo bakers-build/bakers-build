@@ -18,6 +18,10 @@ const OWN_TAG = 'tag:bb-m-';
 const ADMISSION =
   "the workspace's `bakers tailscale sync` must be running to admit it, or the addon's client_secret set";
 const RERUN = 'then rerun `bakers runner check`';
+export const INSTALL =
+  process.platform === 'linux'
+    ? 'install it: curl -fsSL https://tailscale.com/install.sh | sh (https://tailscale.com/download)'
+    : 'install it from https://tailscale.com/download';
 
 type VpnState =
   | { kind: 'off' }
@@ -210,29 +214,20 @@ async function vpnState(
       'use a Linux or macOS machine (https://tailscale.com/kb/1193/tailscale-ssh)',
     );
   if (!(await tailscale(['version'])).ok)
-    return missing(
-      'the tailscale client is not installed',
-      darwin
-        ? 'install it from https://tailscale.com/download'
-        : 'install it: curl -fsSL https://tailscale.com/install.sh | sh (https://tailscale.com/download)',
-    );
-  const prefs = json(await tailscale(['debug', 'prefs']));
-  const status = json(await tailscale(['status', '--json']));
-  if (!prefs || !status)
+    return missing('the tailscale client is not installed', INSTALL);
+  const local = await localState(login);
+  if ('error' in local)
     return missing(
       'tailscaled is not running',
       darwin
         ? 'start the Tailscale app'
         : 'start it: sudo systemctl enable --now tailscaled',
     );
-  const control = String(prefs.ControlURL ?? '').replace(/\/+$/, '');
+  const { prefs, status, running, other } = local;
   const self = (status.Self ?? {}) as { HostName?: unknown; Tags?: unknown };
-  const running = status.BackendState === 'Running';
-  // Stopped or Starting keeps the sign-in; only a logged-out machine is free to join.
-  const signedIn = running || prefs.LoggedOut === false;
-  if (signedIn && control.toLowerCase() !== login.toLowerCase())
+  if (other !== undefined)
     return missing(
-      `this machine is signed in to ${control}, not ${login}`,
+      `this machine is signed in to ${other}, not ${login}`,
       'run `tailscale logout` to let the runner join',
     );
   if (!(await run('id', ['-u', sshUser])).ok)
@@ -268,6 +263,38 @@ async function vpnState(
       "set it in ~/.bakers/machine.config.js to the runners' OAuth client secret from your VPN operator",
     );
   return { kind: 'join', login, host, uuid, ...(secret ? { secret } : {}) };
+}
+
+type Json = Record<string, unknown>;
+
+/** Where the local client is signed in, seen from `login`; `error` is its own message when it does not answer. */
+export async function localState(login: string): Promise<
+  | { error: string }
+  | {
+      prefs: Json;
+      status: Json;
+      running: boolean;
+      signedIn: boolean;
+      /** The control server it is signed in to, when that is not `login`. */
+      other: string | undefined;
+    }
+> {
+  const answers = [
+    await tailscale(['debug', 'prefs']),
+    await tailscale(['status', '--json']),
+  ];
+  const [prefs, status] = answers.map(json);
+  if (!prefs || !status)
+    return { error: answers.find(({ ok }) => !ok)?.stderr.trim() ?? '' };
+  const control = String(prefs.ControlURL ?? '').replace(/\/+$/, '');
+  const running = status.BackendState === 'Running';
+  // Stopped or Starting keeps the sign-in; only a logged-out machine is free to join.
+  const signedIn = running || prefs.LoggedOut === false;
+  const other =
+    signedIn && control.toLowerCase() !== login.toLowerCase()
+      ? control
+      : undefined;
+  return { prefs, status, running, signedIn, other };
 }
 
 /** A single-use key for {@link TAG} that expires after 300 s. */
@@ -334,7 +361,7 @@ interface Ran {
   stderr: string;
 }
 
-function tailscale(
+export function tailscale(
   args: string[],
   timeout = 3000,
   signal?: AbortSignal,
@@ -360,13 +387,11 @@ function run(
   });
 }
 
-function json(ran: Ran): Record<string, unknown> | undefined {
+function json(ran: Ran): Json | undefined {
   if (!ran.ok) return undefined;
   try {
     const value = JSON.parse(ran.stdout) as unknown;
-    return value && typeof value === 'object'
-      ? (value as Record<string, unknown>)
-      : undefined;
+    return value && typeof value === 'object' ? (value as Json) : undefined;
   } catch {
     return undefined;
   }

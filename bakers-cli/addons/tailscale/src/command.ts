@@ -13,6 +13,7 @@ import {
 import type { TailscaleOptions } from './index.js';
 import { Stop, syncNetworkOnce } from './network.js';
 import { type Log, message, TIMEOUT_MS } from './sync.js';
+import { runUp } from './up.js';
 
 const ADDON = '@bakers-build/addon-tailscale';
 
@@ -21,11 +22,34 @@ type Sync = NonNullable<TailscaleOptions['sync']>;
 const tailscaleCommand: BbCommandPlugin = {
   kind: 'command',
   name: 'tailscale',
-  describe: "a workspace's own Headscale",
+  describe: "the workspace's private network",
   register(program, host) {
-    program
+    const tailscale = program
       .command('tailscale')
-      .description("Serve a workspace's own Headscale")
+      .description(
+        "Join the workspace's private network, or serve its Headscale",
+      );
+    tailscale
+      .command('up')
+      .description(
+        "Join this computer to the workspace's private network: runs `tailscale up` with the address from the workspace and opens the sign-in in the browser. Needs the tailscale client, no key.",
+      )
+      .option(
+        '--workspace <name|uuid>',
+        'workspace whose network to join (default: workspace_id of the connection, else the only one with a network)',
+      )
+      .option('--config <path>', 'connection config path')
+      .option('--connection <id>', 'named connection')
+      .action(
+        async (options: {
+          workspace?: string;
+          config?: string;
+          connection?: string;
+        }) => {
+          await runUp(host, (line) => console.log(line), options);
+        },
+      );
+    tailscale
       .command('sync')
       .description(
         `Write access rules, admit machines and remove leavers' devices in the workspace's own Headscale, until stopped. Reads with.sync of ${ADDON} in the machine config; \`bakers daemon\` does the same in the background.`,

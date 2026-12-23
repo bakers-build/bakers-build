@@ -1,14 +1,7 @@
 # The VM image of @bakers-build/addon-runtime-microsandbox: runtime-docker's image for the agent
-# (BASE, built locally, never pulled) plus Docker, DDEV and the relay a ticket's VM needs.
+# (BASE, built locally, never pulled) plus Docker and the relay every ticket's VM needs. Other
+# tools come as kits, in layers on top (@bakers-build/addon-runtime-vm).
 ARG BASE
-FROM alpine:3.22 AS ddev
-ARG DDEV_VERSION=v1.25.6
-ARG DDEV_SHA256=6bb2e9f136f34d13c1a2b3d96d2e52e9cadc76c10e6962ec5f65ec9db4570f4f
-RUN set -eu; \
- wget -qO /tmp/ddev.tgz "https://github.com/ddev/ddev/releases/download/${DDEV_VERSION}/ddev_linux-amd64.${DDEV_VERSION}.tar.gz"; \
- echo "${DDEV_SHA256}  /tmp/ddev.tgz" | sha256sum -c -; \
- mkdir /out; tar -xzf /tmp/ddev.tgz -C /out ddev ddev-hostname mkcert
-
 FROM ${BASE}
 USER root
 ARG RUN_UID=1000
@@ -28,4 +21,3 @@ RUN set -eu; \
  groupmod -o -g "$RUN_GID" node; usermod -o -u "$RUN_UID" -g "$RUN_GID" -aG docker node; \
  chown -R "$RUN_UID:$RUN_GID" /home/node; \
  echo 'node ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/node
-COPY --from=ddev /out/ /usr/local/bin/

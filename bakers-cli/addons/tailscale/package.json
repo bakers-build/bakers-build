@@ -1,7 +1,7 @@
 {
   "name": "@bakers-build/addon-tailscale",
   "version": "0.0.1",
-  "description": "Joins a machine to its workspace's private network, publishes its SSH address, and keeps a workspace's own Headscale in step with bakers.build (`bakers tailscale sync`).",
+  "description": "Joins a machine or a person's computer (`bakers tailscale up`) to its workspace's private network, publishes its SSH address, and keeps a workspace's own Headscale in step with bakers.build (`bakers tailscale sync`).",
   "type": "module",
   "license": "MIT",
   "exports": {
@@ -20,6 +20,9 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "dependencies": {
+    "open": "^11.0.0"
   },
   "peerDependencies": {
     "@bakers-build/conductor": "workspace:^",
