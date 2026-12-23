@@ -69,7 +69,7 @@ function attr(attributes: Record<string, unknown>, key: string): string {
  * `full` never reaches here — the screen renders the tabbed detail for it — but
  * it is accepted and treated as `teaser` so the function is total.
  */
-export function ticketTeaserRows(
+function ticketTeaserRows(
   document: TicketDetailDocument,
   mode: UiViewMode,
 ): TeaserRow[] {

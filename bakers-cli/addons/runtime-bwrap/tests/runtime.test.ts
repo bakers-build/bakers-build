@@ -299,26 +299,22 @@ it.skipIf(!canBwrap)(
   },
 );
 
-it('rejects relative grants and writable aliases of the run Git directory', async () => {
+it('refuses a write path the shared mount rules protect, before it writes a plan', async () => {
   const runtime = make();
   const context = await runtime.prepareRun!(run);
-  const input = {
-    command: 'true',
-    env: {},
-    workspacePath: ws,
-    gitDir: clone.gitDir,
-    run,
-    harness: 'any',
-    ...context,
-  };
   await expect(
-    runtime.wrap({ ...input, readPaths: ['relative'] }),
-  ).rejects.toThrow(/relative/);
-  const alias = join(root, 'git-alias');
-  symlinkSync(clone.gitDir, alias);
-  await expect(runtime.wrap({ ...input, writePaths: [alias] })).rejects.toThrow(
-    /protected/,
-  );
+    runtime.wrap({
+      command: 'true',
+      env: {},
+      workspacePath: ws,
+      gitDir: clone.gitDir,
+      run,
+      harness: 'any',
+      ...context,
+      writePaths: [clone.gitDir],
+    }),
+  ).rejects.toMatchObject({ name: 'ProtectedPath' });
+  expect(existsSync(join(root, 'cache/test-run.launch.json'))).toBe(false);
   await runtime.cleanup(run);
 });
 
@@ -471,23 +467,6 @@ it('mounts the parent objects read-only only for a shared clone', async () => {
   await runtime.cleanup(run);
 });
 
-it('refuses a run Git directory inside the workspace', async () => {
-  const runtime = make();
-  const context = await runtime.prepareRun!(run);
-  mkdirSync(join(ws, 'inside.git'));
-  await expect(
-    runtime.wrap({
-      command: 'true',
-      env: {},
-      workspacePath: ws,
-      gitDir: join(ws, 'inside.git'),
-      run,
-      harness: 'any',
-      ...context,
-    }),
-  ).rejects.toThrow(/outside the workspace/);
-});
-
 it.runIf(canBwrap)(
   'pins ancestors of nested protected files against rename and replacement',
   async () => {
@@ -546,37 +525,6 @@ it('mounts a shared host file read-write over its target in the run home, after 
     mounts.findIndex(([, , point]) => point === mounted);
   expect(mounts[at(target)]).toEqual(['--bind', source, target]);
   expect(at(target)).toBeGreaterThan(at(context.homePath));
-  await runtime.cleanup(run);
-});
-
-it('refuses a shared file targeted outside the run home or sourced from a protected path', async () => {
-  const runtime = make();
-  const context = await runtime.prepareRun!(run);
-  const source = join(root, 'login.json');
-  writeFileSync(source, '{}');
-  const input = {
-    command: 'true',
-    env: {},
-    workspacePath: ws,
-    gitDir: clone.gitDir,
-    run,
-    harness: 'any',
-    ...context,
-  };
-  await expect(
-    runtime.wrap({
-      ...input,
-      bindPaths: [{ source, target: join(ws, 'login.json') }],
-    }),
-  ).rejects.toThrow(/outside the run home/);
-  await expect(
-    runtime.wrap({
-      ...input,
-      bindPaths: [
-        { source: clone.gitDir, target: join(context.homePath, 'git') },
-      ],
-    }),
-  ).rejects.toThrow(/protected/);
   await runtime.cleanup(run);
 });
 

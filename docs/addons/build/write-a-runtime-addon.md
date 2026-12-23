@@ -24,7 +24,7 @@ Declare two traits. `boundary` is the boundary between the agent and the host: `
 | host (no runtime) | `none` | `host` |
 | [Docker](/addons/runtime-docker) | `container` | `host` |
 | [Bubblewrap](/addons/runtime-bwrap) | `container` | `host` |
-| [microsandbox](/addons/runtime-microsandbox) | `microvm` | `host` |
+| [microsandbox](/addons/runtime-microsandbox) | `microvm` | `run` |
 | [sbx](/addons/runtime-sbx) | `microvm` | `run` |
 
 | Member | Your responsibility |
@@ -48,13 +48,33 @@ The runtime does not own project lifecycle hooks or worktree creation. Those rem
 
 The interface is launch plumbing, not a sandbox implementation. Decide and implement:
 
-- **Filesystem:** expose the workspace, `gitDir`, temporary/home paths and declared agent paths explicitly; never mount the parent repository. Mount every `readPaths` entry read-only, including the protected project paths. Validate canonical paths and symlinks. Read/write declarations do not mount themselves.
+- **Filesystem:** expose the workspace, `gitDir`, temporary/home paths and declared agent paths explicitly; never mount the parent repository. Mount every `readPaths` entry read-only, including the protected project paths. Pass every path to `validateMountPlan` from `@bakers-build/core` before you create anything: it applies the shared mount rules to real paths, throws a `MountPlanError` named after the broken rule, and returns the paths to mount. Read/write declarations do not mount themselves.
 - **Processes:** contain and stop children as well as the launcher before removing resources. Preserve transcripts for collection; scope resource names and cleanup to the run identity.
 - **Credentials/environment:** pass only required variables. Keep tokens out of command arguments and logs; private credential files need restrictive permissions. Model metadata is not permission to expose the runner's secrets.
 - **Network/tools:** define egress and runner connectivity separately. Keep the run-bound tool token, URL and authorization intact. Additional listening addresses expose the server to another network and require deliberate review.
-- **Native policy:** preserve the configured agent permission mode. Inner sandbox tools and namespace support must exist inside your environment. Host-only preflight does not establish that they work there.
+- **Native policy:** preserve the configured agent permission mode. Inner sandbox tools and namespace support must exist inside your environment; the runner warns unless you implement `preflight`, or `wrap` probes the agent and `probesAgent` is `true`.
 
 [Command tools](/provision/tools-and-integrations#where-tools-run) (hooks, `provision_up`, `provision_exec`, links, addon command tools) run where your runtime places them; code tools stay on the host. Implement `envCommand(worktreePath, command, envNames, key)`: return, or resolve to, a command that `sh -c` runs on the host to run `command` in the run's environment, forwarding `"$@"` and each named environment variable by name, never its value. Throw while that environment does not exist. Without `key` the call is a probe that runs nothing, so start and reserve nothing for it. Never return the command unchanged. Without `envCommand` every command tool runs on the host. Under a runtime with `envCommand` the shell part of `after_create` and `before_run` runs after `wrap`, so `wrap` creates the environment. With `isolates: true` and `environment` `host` the runner accepts only project commands that start in a locked path, but it checks only that entry point, not what the script calls; containers those commands reach, such as DDEV's web container, are as untrusted as the run. [Tools across boundaries](/provision/tools-and-integrations#work-across-permissions-and-isolation) explains the separate authority.
+
+## One VM per ticket: write a backend instead
+
+For a VM or sandbox that holds the whole ticket environment, do not implement `BbRuntime` yourself.
+`@bakers-build/addon-runtime-vm` is the base of the sbx and microsandbox runtimes and knows neither.
+It owns the ticket's lifecycle: reuse, the work tree on the VM's disk, holds, `maxSandboxes`, the
+removal and sweep, the schedule of warm starts and the `expose_port` rules.
+
+- Implement `VmBackend` (`bakers-cli/addons/runtime-vm/src/backend.ts`): list, create, stop, remove
+  and run a script in a sandbox, and the host command line that starts the agent or a command tool
+  in it. Return `vmRuntime(backend, options, deps)` from `createRuntime`, with `environment: 'run'`.
+- Add the optional parts your VM can honour: `warm`, `blocked`, `start`, `mismatch`. List an option
+  you cannot honour in `unsupported`; the runner then refuses to start with it, by name.
+- For preview links pass a `VmPorts` to `vmPortHooks` and contribute the result as a `hooks` listener.
+- Run the shared contract against a stand-in for your client:
+  `vmContract('<id>', makeHost)` from `bakers-cli/addons/runtime-vm/tests/contract.ts`.
+
+The sandbox's user needs passwordless `sudo`, `git`, `node` and, for site work, Docker and DDEV.
+A backend package in this repository also needs its entry in `PERMITTED_SIBLINGS`
+(`bakers-cli/scripts/assert-acyclic.mjs`).
 
 ## Package and register it
 
@@ -78,15 +98,15 @@ This fragment registers your implementation; it supplies no isolation by itself.
 Make the package resolvable from the machine config or CLI installation, then select it in `~/.bakers/machine.config.js`:
 
 ```js
-runtime: { use: 'my-runtime-addon' },
+addons: ['my-runtime-addon'],
 ```
 
 The package name is your addon's name, not a tool name. Use one selected runtime per machine; `with` passes backend options. The default runtime is the host. See [runtime selection](/addons/slots#runtime-where-a-run-starts).
 
 ## Verify before claiming support
 
-Test through the runtime's public methods: private home preparation, declared mounts, command/environment wrapping, tool URL reachability, rejected prerequisites, partial failures and idempotent cleanup. Keep credentials out of recordings. Inspect the shipped `runtime-bwrap` and `runtime-docker` sources/tests plus `conductor/tests/core/conductor-runtime.test.ts` for integration examples.
+Test through the runtime's public methods: private home preparation, declared mounts, command/environment wrapping, tool URL reachability, rejected prerequisites, partial failures and idempotent cleanup. Keep credentials out of recordings. Examples: `runtime-bwrap` and `runtime-docker` sources and tests, `conductor/tests/core/conductor-runtime.test.ts`.
 
-Then run the **real backend and target agent**: demonstrate allowed work and denied access through file tools and children, successful runner tool calls, transcript collection, stopping and cleanup. Verify each claimed platform/network mode; CLI stubs, a type check or host preflight are insufficient. Keep unsupported combinations Unverified and document residual limits.
+Then run the **real backend and target agent**: demonstrate allowed work and denied access through file tools and children, runner tool calls, transcript collection, stopping and cleanup, on each claimed platform/network mode; stubs, type checks or host preflight are insufficient. Keep unsupported combinations Unverified and document residual limits.
 
 Record the result per platform in the package's `package.json` as `bakers.platforms` (`linux`, `windows`, `macos`, each `supported`, `experimental`, `unverified` or `not-integrated`), and put `<!-- @platforms <package> -->` under the page title; the docs build renders the badges from it.

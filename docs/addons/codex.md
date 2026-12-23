@@ -43,7 +43,7 @@ Runs default to `system`; `permissions: 'sandbox'` starts the OS sandbox. [Execu
 
 | Key | Default | Becomes |
 |---|---|---|
-| `allow_write` | `[]` | Extra workspace roots, `~/` expanded; `.git` is dropped ([Git metadata](/provision/security/execution#git-metadata-in-codex-and-claude-sandboxes)) |
+| `allow_write` | `[]` | Extra workspace roots, `~/` expanded; `.git` is dropped ([Git metadata](/provision/security/native-sandboxes#git-metadata-in-codex-and-claude-sandboxes)) |
 | `network` | `['*']` | network on when not empty; Codex has no host list, so any non-empty value allows every host |
 | `mcp_servers` | `{}` | the names of servers from your Codex config that stay enabled; [`bakers`](/addons/build/tools) is added at launch |
 | `trusted_commands` | `[]` | One Codex `prefix_rule` with `decision="allow"` per entry, outside the sandbox without a prompt; see [Trusted commands](/addons/codex/trusted-commands) |

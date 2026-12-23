@@ -9,6 +9,15 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  ensureSlot,
+  lockWarm,
+  sandboxFor,
+  sandboxPrefix,
+  warmDir,
+  warmName,
+  writeWarm,
+} from '@bakers-build/addon-runtime-vm';
 import type {
   BbRuntime,
   RuntimeLaunch,
@@ -28,8 +37,7 @@ import {
   DDEV_ROUTER_BIND_SCRIPT,
   DDEV_WEB_BIND_SCRIPT,
 } from '../src/ddev-proxy.js';
-import { ensureSlot } from '../src/slots.js';
-import { archiveOf, warmDir, warmName, writeWarm } from '../src/warm.js';
+import { archiveOf } from '../src/warm.js';
 
 const TOKEN = 'run-token-0123456789';
 const git = (cwd: string, ...args: string[]) =>
@@ -50,6 +58,8 @@ let calls: Array<{
   input?: string;
 }>;
 let sandboxes: Set<string>;
+/** What `sbx ls --json` reports as a sandbox's mounts. */
+let mountsOf: Record<string, string[] | null>;
 /** Those `sbx ls` reports as stopped. */
 let stoppedNames: Set<string>;
 /** The host's command lines, as `ps` prints them. */
@@ -86,11 +96,19 @@ beforeEach(() => {
   git(parent, 'branch', 'bakers/bb-7');
   workspace = join(parent, '.bakers-worktrees/bakers/bb-7');
   ({ gitDir } = refresh());
+  // The CLI build and what the launches read and write.
+  for (const path of [
+    join(root, 'cli'),
+    join(root, 'codex-home/sessions'),
+    join(workspace, '.bakers'),
+  ])
+    mkdirSync(path, { recursive: true });
   vm = join(root, 'vm');
   staleMount = undefined;
   calls = [];
   sandboxes = new Set();
   stoppedNames = new Set();
+  mountsOf = {};
   processes = [];
   templates = new Set();
   failCreate = false;
@@ -119,6 +137,7 @@ const exec: SbxDeps['exec'] = async (file, args, opts) => {
             [...sandboxes].map((name) => ({
               name,
               status: stoppedNames.has(name) ? 'stopped' : 'running',
+              mounts: name in mountsOf ? mountsOf[name] : [],
             })),
           )
         : [...sandboxes].join('\n'),
@@ -195,6 +214,11 @@ const ticket = () => ({
   uuid: 't-7',
   identifier: 'BB-7',
   worktreePath: workspace,
+});
+const closed = (identifier = 'BB-7', worktreePath = workspace) => ({
+  uuid: 't-7',
+  identifier,
+  worktreePath,
 });
 const runOf = (uuid: string): RuntimeRun => ({ uuid, id: 1, ticket: ticket() });
 const agent = { secrets: { CLAUDE_CODE_OAUTH_TOKEN: 'oauth-secret' } };
@@ -298,12 +322,118 @@ it('removes the sandbox and its ticket files when the ticket is removed', async 
   const rt = runtime();
   const { prepared } = await start(rt, 'run-1');
   const name = [...sandboxes][0] as string;
-  await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
+  await rt.removeTicket?.(closed());
   expect(sbx('rm').map((c) => c.args)).toEqual([['rm', '-f', name]]);
   expect(existsSync(prepared?.homePath as string)).toBe(false);
   await expect(rt.envCommand?.(workspace, 'up', [])).rejects.toThrow(
     `runtime-sbx: no sandbox for ${workspace} yet`,
   );
+});
+
+it('removes a sandbox without a state file by its exact name only', async () => {
+  const prefix = sandboxPrefix(join(root, 'cache'));
+  sandboxes = new Set(
+    ['bb-63', 'bb-631', 'bb-6'].map((key) => `${prefix}${key}`),
+  );
+  await runtime().removeTicket?.(closed('BB-63', ''));
+  expect([...sandboxes]).toEqual([`${prefix}bb-631`, `${prefix}bb-6`]);
+});
+
+it('keeps a sandbox of the same name that is recorded for another worktree', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  await rt.removeTicket?.(closed('BB-7', '/elsewhere/bb-7'));
+  await rt.removeTicket?.(closed('BB-7', ''));
+  expect(sbx('rm')).toEqual([]);
+  expect(sandboxes.size).toBe(1);
+});
+
+it('only cleans the files of a sandbox that is already gone', async () => {
+  const rt = runtime();
+  const { prepared } = await start(rt, 'run-1');
+  sandboxes.clear();
+  await rt.removeTicket?.(closed());
+  expect(sbx('rm')).toEqual([]);
+  expect(existsSync(prepared?.homePath as string)).toBe(false);
+  expect(sandboxFor(join(root, 'cache'), workspace)).toBeUndefined();
+});
+
+it('keeps the record of a sandbox sbx cannot remove and names the operator command', async () => {
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const name = [...sandboxes][0] as string;
+  failOn = (args) => args[0] === 'rm';
+  const failure = String(
+    await rt.removeTicket?.(closed()).catch((err: unknown) => err),
+  );
+  expect(failure).toContain(name);
+  expect(failure).toContain('sbx rm failed: exit status 1');
+  expect(failure).toContain(`sbx rm -f ${name}`);
+  expect(failure).toContain('sbx daemon restart');
+  expect(sandboxFor(join(root, 'cache'), workspace)).toBe(name);
+  failOn = undefined;
+  await rt.removeTicket?.(closed());
+  expect(sandboxes.size).toBe(0);
+});
+
+it('keeps a sandbox that holds its commits in a clone of its own and names the command that saves them', async () => {
+  const name = `${sandboxPrefix(join(root, 'cache'))}bb-7`;
+  sandboxes = new Set([name]);
+  mountsOf[name] = ['/projects/shop:/run/sandbox/source:ro'];
+  await expect(runtime().removeTicket?.(closed())).rejects.toThrow(
+    `sbx exec ${name} true && git -C '/projects/shop' fetch sandbox-${name} 'refs/heads/*:refs/heads/backup/${name}/*' && sbx rm -f ${name}`,
+  );
+  expect(sandboxes.has(name)).toBe(true);
+});
+
+it('keeps a sandbox whose listing does not show its mounts', async () => {
+  const name = `${sandboxPrefix(join(root, 'cache'))}bb-7`;
+  sandboxes = new Set([name]);
+  mountsOf[name] = null;
+  await expect(runtime().removeTicket?.(closed())).rejects.toThrow(
+    `sbx rm -f ${name}`,
+  );
+  expect(sandboxes.has(name)).toBe(true);
+});
+
+it('sweeps warm-ups nobody holds and lists the idle ticket sandboxes of its own prefix', async () => {
+  const cache = join(root, 'cache');
+  const prefix = sandboxPrefix(cache);
+  const rt = runtime();
+  await start(rt, 'run-1');
+  const held = `${prefix}warm-shop-0123abcd`;
+  const left = `${prefix}warm-shop-4567cdef`;
+  for (const name of [
+    held,
+    left,
+    `${prefix}bb-8`,
+    `${prefix}bb-9`,
+    `${prefix}warm-12`,
+    'bb-ffffffff-bb-10',
+    'someone-elses',
+  ])
+    sandboxes.add(name);
+  processes = [`sbx exec -it ${prefix}bb-9 sh -c claude`];
+  expect(lockWarm(warmDir(cache, 'shop-0123abcd'))).toBe(true);
+
+  expect(await rt.sweepLeftovers?.()).toEqual([
+    { identifier: 'bb-7', worktreePath: workspace },
+    { identifier: 'bb-8' },
+    // A project may have the key WARM.
+    { identifier: 'warm-12' },
+  ]);
+  expect(sbx('rm').map((c) => c.args)).toEqual([['rm', '-f', left]]);
+});
+
+it('warns once about a warm-up sandbox it cannot remove, and still lists the others', async () => {
+  const prefix = sandboxPrefix(join(root, 'cache'));
+  sandboxes = new Set([`${prefix}warm-shop-4567cdef`, `${prefix}bb-8`]);
+  failOn = (args) => args[0] === 'rm';
+  const rt = runtime();
+  await rt.sweepLeftovers?.();
+  expect(await rt.sweepLeftovers?.()).toEqual([{ identifier: 'bb-8' }]);
+  expect(sbx('rm')).toHaveLength(2);
+  expect(warnings).toHaveLength(1);
 });
 
 it('sets nothing up inside the sandbox and allows the configured hosts', async () => {
@@ -838,6 +968,14 @@ it('holds a run whose login must be bound from the host, never releasing it', as
     /\/run\/auth\.json bound from the host/,
   );
   expect(sbx('create')).toHaveLength(0);
+});
+
+it('refuses a write path the shared mount rules protect, before it makes a sandbox', async () => {
+  await expect(
+    start(runtime(), 'run-1', 'claude', { writePaths: [gitDir] }),
+  ).rejects.toMatchObject({ name: 'ProtectedPath' });
+  expect(sbx('create')).toHaveLength(0);
+  expect(existsSync(join(root, 'cache/slots.json'))).toBe(false);
 });
 
 it('holds a ticket whose sandbox runs another workload, naming sbx rm', async () => {
@@ -1568,7 +1706,7 @@ const startTwice = async (warmProfile?: string) => {
     },
   );
   await start(rt, 'run-1');
-  await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
+  await rt.removeTicket?.(closed());
   await start(rt, 'run-2');
   expect(sbx('template')).toEqual([]);
   expect(warmCreates()).toEqual([]);
@@ -1593,11 +1731,11 @@ it('warns on a failed warm-up and retries no sooner than an hour later', async (
     await start(rt, 'run-1');
     await warmUpDone();
     expect(String(warnings[0]?.[1])).toMatch(/warm-up .* failed/);
-    await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
+    await rt.removeTicket?.(closed());
     await start(rt, 'run-2');
     expect(calls.filter((c) => c.args[0] === 'clone')).toHaveLength(1);
     vi.setSystemTime(Date.now() + 61 * 60_000);
-    await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
+    await rt.removeTicket?.(closed());
     await start(rt, 'run-3');
     await vi.waitFor(() =>
       expect(calls.filter((c) => c.args[0] === 'clone')).toHaveLength(2),
@@ -1613,7 +1751,7 @@ it('creates cold without another rebuild within an hour of a failed warm create'
   const rt = warmRuntime();
   await start(rt, 'run-1');
   await warmUpDone();
-  await rt.removeTicket?.({ uuid: 't-7', worktreePath: workspace });
+  await rt.removeTicket?.(closed());
   await start(rt, 'run-2');
   // One failed warm create and one rebuild, not one per ticket.
   expect(ticketCreates().filter((c) => c.args.includes('--pull'))).toHaveLength(

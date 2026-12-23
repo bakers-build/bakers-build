@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace Drupal\bb_preview\Resource;
 
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Conductor\ConductorRegistrar;
-use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_inbox\Resource\PlainResourceTrait;
 use Drupal\bb_preview\PreviewNames;
 use Drupal\bb_preview\PreviewSettings;
@@ -26,13 +24,11 @@ use Symfony\Component\Routing\Route;
  */
 final class PreviewHostResource extends ResourceBase implements ContainerInjectionInterface {
 
-  use OwnConductorTrait;
   use PlainResourceTrait;
 
   private const TYPE = 'bb_preview_host';
 
   public function __construct(
-    private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly AccountInterface $currentUser,
     private readonly ConductorRegistrar $registrar,
     private readonly PreviewSettings $settings,
@@ -44,7 +40,6 @@ final class PreviewHostResource extends ResourceBase implements ContainerInjecti
    */
   public static function create(ContainerInterface $container): static {
     return new static(
-      $container->get('entity_type.manager'),
       $container->get('current_user'),
       $container->get('bb_core.conductor_registrar'),
       $container->get(PreviewSettings::class),
@@ -64,16 +59,16 @@ final class PreviewHostResource extends ResourceBase implements ContainerInjecti
    */
   public function process(Request $request): ResourceResponse {
     $attributes = $this->requestAttributes($request);
-    $conductor = $this->ownConductor($attributes['conductor_id'] ?? NULL);
+    $id = $attributes['conductor_id'] ?? NULL;
+    $conductor = $this->registrar->callerConductor(is_string($id) ? $id : '', $this->currentUser);
     $domain = $this->settings->domain() ?? throw new NotFoundHttpException('This server offers no previews.');
     $key = $attributes['key'] ?? NULL;
     $identifier = $attributes['ticket'] ?? NULL;
     if (!is_string($key) || preg_match('/^[a-z0-9_-]{1,40}$/i', $key) !== 1 || !is_string($identifier) || $identifier === '') {
       throw new UnprocessableEntityHttpException('A ticket identifier and a service key are required.');
     }
-    $tickets = $this->entityTypeManager->getStorage('bb_ticket')->loadByProperties(['identifier' => strtoupper($identifier)]);
-    $ticket = reset($tickets);
-    if (!$ticket instanceof BbTicketInterface || $ticket->getConductor()?->id() !== $conductor->id()) {
+    $ticket = $this->names->ticket($identifier);
+    if ($ticket === NULL || $ticket->getConductor()?->id() !== $conductor->id()) {
       throw new AccessDeniedHttpException('The ticket is not on this runner.');
     }
     try {

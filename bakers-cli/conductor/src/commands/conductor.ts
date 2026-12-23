@@ -27,7 +27,6 @@ import {
   type ProcProbe,
   printVersionLine,
   readCliVersion,
-  readMachineContext,
   resolveCliVersion,
   resolveConfigPath,
   secretsFilePath,
@@ -44,7 +43,8 @@ import { Command } from 'commander';
 import { authStatus } from 'dropsh';
 import { resolveBbProjectContext } from '../bakers-project-context.js';
 import { composeConductorConfig, loadConductorConfig } from '../config.js';
-import { Conductor, registrationOf } from '../core/conductor.js';
+import { type Conductor, registrationOf } from '../core/conductor.js';
+import { openConductor } from '../core/open-conductor.js';
 import { watchForRestart } from '../core/self-restart.js';
 import type {
   BbExecutor,
@@ -308,15 +308,6 @@ function conductorIdOf(config: ConductorFileConfig): string {
   return id;
 }
 
-/**
- * Where a conductor keeps the frozen tickets it has observed, beside its
- * config file, so freeze hooks survive a restart and a one-shot poll.
- */
-function frozenStateFileOf(config: ConductorFileConfig): string {
-  const file = config.config_path;
-  return join(dirname(file), `${basename(file, '.js')}.frozen.json`);
-}
-
 /** CLI-supplied logging overrides; beat env vars in createLogger. */
 interface LogOpts {
   level?: string;
@@ -510,46 +501,51 @@ export async function ensureAuthenticated(
   return true;
 }
 
-async function cmdPoll(deps: BbCliDeps, log: LogOpts = {}): Promise<void> {
+/** The conductor of a one-shot command, or undefined after printing why there is none. */
+async function openOneShot(
+  deps: BbCliDeps,
+  log: LogOpts,
+): Promise<Conductor | undefined> {
   const config = await resolveConfig(deps, undefined, true);
   const checkoutRoot = await checkoutRootOf(config);
   const logger = loggerFor(checkoutRoot, log);
-  const secrets = loadSecretsOrFail(logger, config);
-  if (!secrets) return;
-  if (!(await ensureAuthenticated(config, logger))) return;
-  const remote = await resolveRemote(deps, config);
-  const executor = deps.executor ?? (await selectExecutor(config, logger));
-  const workspace = deps.workspace ?? (await selectWorkspace(config, logger));
-  const agents = deps.agents ?? (await selectAgents(config));
-  const conductor = new Conductor(
-    config,
-    remote,
-    executor,
-    workspace,
-    agents,
-    logger,
-    checkoutRoot,
-    frozenStateFileOf(config),
-    undefined,
-    () => readMachineContext(undefined, { project: config.project }),
-    secrets,
-  );
-  await conductor.start();
-  await conductor.tick();
+  const envFiles = loadSecretsOrFail(logger, config);
+  if (!envFiles) return undefined;
+  if (!(await ensureAuthenticated(config, logger))) return undefined;
+  return openConductor(config, { ...deps, checkoutRoot, logger, envFiles });
 }
 
-/** What runner hooks get: this conductor's id, `~/.bakers` and its server's preview calls. */
+async function cmdPoll(deps: BbCliDeps, log: LogOpts = {}): Promise<void> {
+  const conductor = await openOneShot(deps, log);
+  await conductor?.start();
+  await conductor?.tick();
+}
+
+/** What runner hooks get: this conductor's id, `~/.bakers` and its server's preview and VPN calls. */
 function runnerContext(
   config: ConductorFileConfig,
   remote: BbRemote,
   logger: RunnerContext['logger'],
 ): RunnerContext {
   const id = conductorIdOf(config);
-  const { previewSession, previewHost } = remote;
+  const { previewSession, previewHost, vpnSession, vpnJoin } = remote;
   return {
     conductorId: id,
     home: homeBbDir(),
     logger,
+    ...(config.host_key ? { machineId: config.host_key } : {}),
+    ...(vpnSession
+      ? {
+          vpn: {
+            session: () => vpnSession.call(remote, id),
+            ...(vpnJoin
+              ? {
+                  join: (loginId: string) => vpnJoin.call(remote, id, loginId),
+                }
+              : {}),
+          },
+        }
+      : {}),
     ...(previewSession && previewHost
       ? {
           preview: {
@@ -645,7 +641,7 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
       ),
     );
   const runtime = config.runtime;
-  const warning = runtimeSandboxWarning(runtime?.id, !!runtime?.preflight);
+  const warning = runtimeSandboxWarning(runtime);
   if (warning) console.warn(`warning: ${warning}`);
   const checked = runtime && (await runtime.preflight?.());
   if (checked) {
@@ -702,24 +698,8 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
 }
 
 async function cmdReap(deps: BbCliDeps, log: LogOpts = {}): Promise<void> {
-  const config = await resolveConfig(deps, undefined, true);
-  const checkoutRoot = await checkoutRootOf(config);
-  const logger = loggerFor(checkoutRoot, log);
-  if (!(await ensureAuthenticated(config, logger))) return;
-  const remote = await resolveRemote(deps, config);
-  const executor = deps.executor ?? (await selectExecutor(config, logger));
-  const workspace = deps.workspace ?? (await selectWorkspace(config, logger));
-  const agents = deps.agents ?? (await selectAgents(config));
-  const conductor = new Conductor(
-    config,
-    remote,
-    executor,
-    workspace,
-    agents,
-    logger,
-    checkoutRoot,
-  );
-  await conductor.reap();
+  const conductor = await openOneShot(deps, log);
+  await conductor?.reap();
 }
 
 /**
@@ -869,22 +849,13 @@ async function cmdStartForeground(
     last_pid: process.pid,
   };
   if (!(await settleTakeover(deps, remote, serve, choice))) return;
-  const executor = deps.executor ?? (await selectExecutor(config, logger));
-  const workspace = deps.workspace ?? (await selectWorkspace(config, logger));
-  const agents = deps.agents ?? (await selectAgents(config));
-  const conductor = new Conductor(
-    config,
+  const conductor = await openConductor(config, {
+    ...deps,
     remote,
-    executor,
-    workspace,
-    agents,
-    logger,
     checkoutRoot,
-    frozenStateFileOf(config),
-    undefined,
-    () => readMachineContext(undefined, { project: config.project }),
-    secrets,
-  );
+    logger,
+    envFiles: secrets,
+  });
   // This process IS the conductor, so it may report its own pid and config
   // name — the two values a cockpit needs to stop it later. poll/reap build a
   // Conductor too but never claim, so they cannot overwrite this pid.
@@ -1496,10 +1467,7 @@ async function cmdStartBody(
   if (!(await ensureAuthenticated(config, logger))) return;
   // The loop withholds claims while this fails; say so before it starts.
   // Best-effort: an agent config the loop cannot load fails there, as before.
-  const warning = runtimeSandboxWarning(
-    config.runtime?.id,
-    !!config.runtime?.preflight,
-  );
+  const warning = runtimeSandboxWarning(config.runtime);
   if (warning) console.warn(`warning: ${warning}`);
   try {
     for (const line of await sandboxFailures(

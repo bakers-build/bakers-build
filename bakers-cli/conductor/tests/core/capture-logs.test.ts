@@ -100,15 +100,15 @@ async function finalizeWith(
       },
     ],
   });
-  const conductor = new Conductor(
-    makeConfig({ capture_logs: captureLogs }),
+  const conductor = new Conductor({
+    config: makeConfig({ capture_logs: captureLogs }),
     remote,
-    new FakeExecutor(),
-    new FakeWorkspace(),
-    resolved(agentReturning(transcript)),
-    spyLogger(),
-    CHECKOUT,
-  );
+    executor: new FakeExecutor(),
+    workspace: new FakeWorkspace(),
+    agents: resolved(agentReturning(transcript)),
+    logger: spyLogger(),
+    checkoutRoot: CHECKOUT,
+  });
   await conductor.start();
   await conductor.tick();
   return remote;
@@ -192,15 +192,15 @@ describe('server run-log policy', () => {
         },
       ],
     });
-    const conductor = new Conductor(
-      makeConfig(),
+    const conductor = new Conductor({
+      config: makeConfig(),
       remote,
-      new FakeExecutor(),
-      new FakeWorkspace(),
-      resolved(agentReturning(NON_ZERO_TRANSCRIPT)),
-      spyLogger(),
-      CHECKOUT,
-    );
+      executor: new FakeExecutor(),
+      workspace: new FakeWorkspace(),
+      agents: resolved(agentReturning(NON_ZERO_TRANSCRIPT)),
+      logger: spyLogger(),
+      checkoutRoot: CHECKOUT,
+    });
     await conductor.start();
     await conductor.tick();
     expect(remote.calls.finalizeRun.map((c) => c.log)).toEqual(['']);

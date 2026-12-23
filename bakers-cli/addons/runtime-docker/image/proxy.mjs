@@ -42,7 +42,7 @@ function splitHostPort(target) {
  *   ports?: { egress?: number, api?: number, tools?: number },
  *   print?: (line: string) => void }} o
  * `print` gets one JSON line `{"denied":host,"from":ip}` per refused CONNECT (default: stdout),
- * which the runtime reads back to fail the run that asked.
+ * which the runtime reads back to report the hosts a run was refused.
  */
 export async function startProxy(o) {
   const bind = o.host ?? '0.0.0.0';

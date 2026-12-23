@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "include": ["files", "exports", "dependencies"],
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.mjs"],
+      "ignoreDependencies": ["@bakers-build/addon-.+", "jscpd"]
+    },
+    "host": { "ignoreDependencies": ["@bakers-build/addon-.+"] },
+    "ui": { "entry": ["tests/fixtures/pty-renderer.mjs"] },
+    "addons/bakers-ui": {
+      "entry": ["tests/pty/*.mjs", "tests-bun/fixtures/*.ts"]
+    },
+    "addons/codex": { "entry": ["src/trusted-launch.ts"] },
+    "addons/grok": { "entry": ["src/managed-launch.ts"] },
+    "addons/runtime-bwrap": { "entry": ["launch.mjs"] }
+  }
+}

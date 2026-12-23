@@ -5,7 +5,7 @@ description: Detail page comparing native agent sandboxes, outer runtimes and op
 
 # Isolation models
 
-This page compares isolation boundaries in detail. How they combine with agent permissions and tools is explained in [Agent permissions and isolation](/agents/permissions-and-isolation).
+This page compares isolation boundaries in detail. For a short comparison of host, Docker and VM start with [Agent permissions and isolation](/agents/permissions-and-isolation#three-ways-to-run-a-ticket), which also explains how they combine with permissions and tools.
 
 ## Status words
 
@@ -30,7 +30,7 @@ The model names below describe boundaries, not addon packages or callable tools.
 | Container per run | Agent and children in their own container | Host on Linux; engine VM on macOS | Experimental: Docker runtime addon | Claude prepared only; macOS/rewritten allowlist Unverified |
 | Runner container | Runner and all runs in one container | Container host | Operator-provided | No automatic separation between those runs |
 | gVisor | Container processes behind user-space kernel | User-space kernel backed by host | Not integrated | Compatibility/performance need verification |
-| VM/microVM per run | Run and guest OS | Separate guest | Not integrated | Docker Sandboxes is distinct from ordinary Docker containers |
+| MicroVM per ticket | Agent, worktree and DDEV with their own guest OS | Separate guest | Experimental: microsandbox and sbx runtime addons | Linux with KVM; the runs of one ticket share its VM |
 | Dedicated VM/host | Entire execution machine | Guest/dedicated host | Operator-provided | No automatic assignment per run |
 
 Bubblewrap and Linux containers share their host kernel. Mounts, privileges, networking and sockets determine access; Docker alone is not stronger.
@@ -43,8 +43,7 @@ Bubblewrap and Linux containers share their host kernel. Mounts, privileges, net
 | Outer process sandbox | [Bubblewrap runtime addon](/addons/runtime-bwrap) | Select that machine runtime; example below |
 | Container per run | [Docker runtime addon](/addons/runtime-docker) | Select that machine runtime; Podman CLI configurable, not separately live verified here |
 | Own user, runner container, dedicated VM/host | Operator provisions the environment | Start the runner there with scoped credentials |
-| MicroVM per run | [microsandbox runtime addon](/addons/runtime-microsandbox) | Select that machine runtime; Linux/KVM, not yet live verified |
-| MicroVM per ticket, DDEV inside | [sbx runtime addon](/addons/runtime-sbx) | Select that machine runtime; not yet live verified |
+| MicroVM per ticket, DDEV inside | [microsandbox](/addons/runtime-microsandbox) or [sbx](/addons/runtime-sbx) runtime addon | Select that machine runtime; Linux/KVM |
 | Another per-run backend | No shipped gVisor backend | [Write a runtime addon](/addons/build/write-a-runtime-addon); implement and verify the boundary yourself |
 
 ## Native sandbox vs. outer runtime
@@ -60,10 +59,12 @@ Combine them for a restricted process filesystem plus finer shell policy, given 
 The [`runtime` slot](/addons/slots#runtime-where-a-run-starts) selects execution location (default: host); the executor selects the terminal. Select one runtime in `~/.bakers/machine.config.js`:
 
 ```js
-// Add one runtime to the existing machine configuration.
-runtime: { use: '@bakers-build/addon-runtime-bwrap' },
-// Or: runtime: { use: '@bakers-build/addon-runtime-docker' },
-// Or: runtime: { use: '@bakers-build/addon-runtime-microsandbox', with: { msbHome: '/srv/msb' } },
+addons: [
+  // Add one runtime to the existing entries.
+  { use: '@bakers-build/addon-runtime-microsandbox', with: { msbHome: '/srv/msb' } },
+  // Or: { use: '@bakers-build/addon-runtime-docker', with: { egress: 'allowlist' } },
+  // Or: { use: '@bakers-build/addon-runtime-bwrap' },
+],
 ```
 
 [Bubblewrap options](/addons/runtime-bwrap#options) and [Docker options](/addons/runtime-docker#options) describe explicit path grants and network choices. Neither runtime changes `permissions` or fixes missing native sandbox prerequisites.
@@ -92,11 +93,11 @@ Release alone does not remove Experimental status. Existing Linux runs provide l
 | Runtime | Known limits |
 |---|---|
 | Bubblewrap | Linux only; requires `bwrap` and allowed user namespaces, including inside a Coder container. Requires a workspace that provides a run clone. Shares networking, including localhost; no egress allowlist or separate resource limits. Every agent addon has run preparation; only Claude's is backed by live runs. User hooks fail inside the runtime. |
-| microsandbox | Linux/KVM only; needs msb 0.8.4 and a root-created `MSB_HOME`. No live run recorded: the vsock tool route, the secret placeholder, nested mounts, `setpriv` ownership and herdr detection follow the msb docs and are unverified. Every agent addon has an installation command for the image; none is backed by a live run. No egress allowlist; default msb limits (1 vCPU, 512 MiB). User hooks fail inside the runtime. |
-| sbx | Linux/KVM, `sbx` and a Docker account. No live run recorded. Claude only, its credential inside. [Limits](/addons/runtime-sbx#limits). |
+| microsandbox | Linux/KVM only; needs x64, msb 0.8.7 and a root-created `MSB_HOME`. Every agent addon has an installation command for the image; only Claude's is backed by a live check. Refused hosts are not reported. [Limits](/addons/runtime-microsandbox#limits). |
+| sbx | Linux/KVM, `sbx` and a Docker account. Live runs recorded only in a test setup. Claude only, its credential inside. [Limits](/addons/runtime-sbx#limits). |
 | Docker | Every agent addon has run preparation and an installation command for the default image; only Claude's and Codex's are backed by live runs. Rewritten allowlist mode has no live check. macOS is untested; host networking cannot reach the host there. User hooks fail inside the runtime. The default image lacks `bwrap`/`socat`: native sandbox mode fails closed and consumes retries unless an operator image supplies the tools and working nested namespaces. |
 
-These runtimes work in a fresh clone of the ticket branch: uncommitted changes to tracked files return only as a stash, and only checked commits come back ([isolated Git delivery](/provision/security/shared-settings#isolated-git-delivery)). Runner tools and project hooks run on the host; under these runtimes each must start in a locked path, but only that entry point is checked. User hooks inside runtimes have separate limits. Read mounts expose contents; write grants allow deletion. Review mounts and credentials.
+These runtimes work in a fresh clone of the ticket branch: uncommitted changes to tracked files return only as a stash, and only checked commits come back ([isolated Git delivery](/provision/security/shared-settings#isolated-git-delivery)). With Docker and Bubblewrap, project hooks and command tools run on the host; each must start in a locked path, but only that entry point is checked. With microsandbox and sbx they run in the VM ([where runner tools run](/provision/tools-and-integrations)). User hooks inside runtimes have separate limits. Read mounts expose contents; write grants allow deletion. Review mounts and credentials.
 
 `bakers runner check` probes only the host; its runtime warning does not block dispatch. Missing outer prerequisites prevent launch; missing inner prerequisites fail the protected run without switching modes.
 
@@ -119,7 +120,4 @@ Remote MCP and host services enforce their own permissions; allowed requests can
 1. For trusted work, inspect `system` policy and tools.
 2. For untrusted tickets, use supported native `sandbox`; check prerequisites and read/network gaps.
 3. For host separation, provision a user, runner container or VM with scoped credentials. Assess separation between runs independently.
-4. If you explicitly want to evaluate an outer runtime, compare the Experimental limits above. Bubblewrap is the lightweight Linux process boundary; Docker supplies a per-run image and container environment. Neither closes the host-tool execution gap.
-5. For a separate guest kernel per run, a microVM backend is not integrated. Supply and verify that environment yourself.
-
-Setup skills should recommend Experimental runtimes only on request, citing status and limits.
+4. For a boundary around the whole agent, take the first runtime that passes in [Choose a sandbox](/provision/security/execution#choose-a-sandbox). All of them are Experimental: read their limits above.

@@ -13,6 +13,7 @@ import {
   loadSecretsFile,
   parseSecretsFile,
   pickSecrets,
+  resolveRunEnv,
   secretsFilePath,
 } from '../../src/index.js';
 
@@ -136,7 +137,7 @@ describe('layered env files', () => {
 
   it('lists the five files from general to specific', () => {
     expect(envsDir('/h')).toBe('/h/.bakers/envs');
-    expect(envLayerPaths(key, '/h')).toEqual([
+    expect(envLayerPaths(key, '/h/.bakers')).toEqual([
       '/h/.bakers/.bakers.env',
       '/h/.bakers/envs/project/.bakers-bakers.env',
       '/h/.bakers/envs/runtime/.bakers-system.env',
@@ -146,7 +147,7 @@ describe('layered env files', () => {
   });
 
   it('lists an alias equal to its harness once', () => {
-    expect(envLayerPaths({ ...key, alias: 'claude' }, '/h')).toEqual([
+    expect(envLayerPaths({ ...key, alias: 'claude' }, '/h/.bakers')).toEqual([
       '/h/.bakers/.bakers.env',
       '/h/.bakers/envs/project/.bakers-bakers.env',
       '/h/.bakers/envs/runtime/.bakers-system.env',
@@ -158,7 +159,7 @@ describe('layered env files', () => {
     expect(
       envLayerPaths(
         { project: '../x', runtime: '', harness: 'a\\b', alias: 'opus' },
-        '/h',
+        '/h/.bakers',
       ),
     ).toEqual([
       '/h/.bakers/.bakers.env',
@@ -219,7 +220,11 @@ describe('layered env files', () => {
     put(join(h, '.bakers/envs/runtime/.bakers-system.env'), 'C=r\nD=r\nE=r\n');
     put(join(h, '.bakers/envs/agent/.bakers-claude.env'), 'D=h\nE=h\n');
     put(join(h, '.bakers/envs/agent/.bakers-opus.env'), 'E=a\n');
-    const { values, sources } = layeredEnv(key, loadEnvFiles(h), h);
+    const { values, sources } = layeredEnv(
+      key,
+      loadEnvFiles(h),
+      join(h, '.bakers'),
+    );
     expect(values).toEqual({ A: 'm', B: 'p', C: 'r', D: 'h', E: 'a' });
     expect(sources).toEqual({
       A: join(h, '.bakers/.bakers.env'),
@@ -236,10 +241,161 @@ describe('layered env files', () => {
     put(join(h, '.bakers/envs/runtime/.bakers-docker.env'), 'R=x\n');
     put(join(h, '.bakers/envs/agent/.bakers-codex.env'), 'H=x\n');
     put(join(h, '.bakers/envs/agent/.bakers-sonnet.env'), 'S=x\n');
-    expect(layeredEnv(key, loadEnvFiles(h), h)).toEqual({
+    expect(layeredEnv(key, loadEnvFiles(h), join(h, '.bakers'))).toEqual({
       values: {},
       sources: {},
     });
+  });
+});
+
+describe('resolveRunEnv', () => {
+  const key = {
+    project: 'bakers',
+    runtime: 'sbx',
+    harness: 'claude',
+    alias: 'opus',
+  };
+  const root = '/bakers';
+  const machine = '/bakers/.bakers.env';
+  const project = '/bakers/envs/project/.bakers-bakers.env';
+  const runtime = '/bakers/envs/runtime/.bakers-sbx.env';
+  const harness = '/bakers/envs/agent/.bakers-claude.env';
+  const alias = '/bakers/envs/agent/.bakers-opus.env';
+  type Input = Parameters<typeof resolveRunEnv>[0];
+  const rows: Array<
+    [string, Partial<Input>, Partial<ReturnType<typeof resolveRunEnv>>]
+  > = [
+    [
+      'the most specific file wins a declared name, which goes to secrets only',
+      {
+        isolated: true,
+        declared: ['KEY'],
+        files: {
+          [machine]: { KEY: 'm' },
+          [project]: { KEY: 'p' },
+          [runtime]: { KEY: 'r' },
+          [harness]: { KEY: 'h' },
+          [alias]: { KEY: 'a' },
+        },
+      },
+      { secrets: { KEY: 'a' }, env: {}, sources: { KEY: alias } },
+    ],
+    [
+      'files of another project, runtime, harness or alias are ignored',
+      {
+        files: {
+          '/bakers/envs/project/.bakers-other.env': { KEY: 'x' },
+          '/bakers/envs/runtime/.bakers-docker.env': { KEY: 'x' },
+          '/bakers/envs/agent/.bakers-codex.env': { KEY: 'x' },
+          '/bakers/envs/agent/.bakers-sonnet.env': { KEY: 'x' },
+        },
+      },
+      { secrets: {}, env: {}, sources: {} },
+    ],
+    [
+      'files below another root are ignored',
+      {
+        root: '/other',
+        files: { [machine]: { KEY: 'm' }, [alias]: { A: 'a' } },
+      },
+      { secrets: {}, env: {}, sources: {} },
+    ],
+    [
+      'a non-empty shell value wins, declared or not, and an isolated run gets a copy',
+      {
+        isolated: true,
+        declared: ['KEY'],
+        files: { [alias]: { KEY: 'a', OPEN: 'a' } },
+        shell: { KEY: 's-key', OPEN: 's-open' },
+      },
+      {
+        secrets: { KEY: 's-key' },
+        env: { OPEN: 's-open' },
+        sources: { KEY: 'shell', OPEN: 'shell' },
+      },
+    ],
+    [
+      'a host run inherits the shell values, so env adds none',
+      {
+        declared: ['KEY'],
+        files: { [alias]: { KEY: 'a', OPEN: 'a' } },
+        shell: { KEY: 's-key', OPEN: 's-open' },
+      },
+      {
+        secrets: { KEY: 's-key' },
+        env: {},
+        sources: { KEY: 'shell', OPEN: 'shell' },
+      },
+    ],
+    [
+      'an empty shell value does not win',
+      {
+        declared: ['KEY'],
+        files: { [alias]: { KEY: 'a', OPEN: 'a' } },
+        shell: { KEY: '', OPEN: '' },
+      },
+      { secrets: { KEY: 'a' }, env: { KEY: 'a', OPEN: 'a' } },
+    ],
+    [
+      'an undeclared name reaches env, but not one only the machine file sets',
+      {
+        isolated: true,
+        files: { [machine]: { MACHINE: 'm' }, [project]: { OPEN: 'p' } },
+      },
+      { secrets: {}, env: { OPEN: 'p' }, sources: { OPEN: project } },
+    ],
+    [
+      'an opted-out runtime file yields only the model credential',
+      {
+        isolated: true,
+        declared: ['MODEL', 'KEY'],
+        modelAuthNames: ['MODEL'],
+        runtimeOptsOutOfEnvFile: true,
+        files: {
+          [machine]: { KEY: 'm' },
+          [runtime]: { MODEL: 'r-model', KEY: 'r', OPEN: 'r' },
+        },
+      },
+      {
+        secrets: { MODEL: 'r-model', KEY: 'm' },
+        env: {},
+        sources: { MODEL: runtime, KEY: machine },
+      },
+    ],
+    [
+      "an undeclared name never replaces the run's own value",
+      { own: { OPEN: 'own' }, files: { [project]: { OPEN: 'p' } } },
+      { env: {}, sources: {} },
+    ],
+    [
+      "a declared file value replaces the run's own value on a host run",
+      {
+        own: { KEY: 'own' },
+        declared: ['KEY'],
+        files: { [project]: { KEY: 'p' } },
+      },
+      { env: { KEY: 'p' }, sources: { KEY: project } },
+    ],
+    [
+      'a declared name set nowhere is unset',
+      { declared: ['KEY'] },
+      { secrets: {}, env: {}, sources: { KEY: 'unset' } },
+    ],
+  ];
+
+  it.each(rows)('%s', (_rule, input, expected) => {
+    expect(
+      resolveRunEnv({
+        key,
+        root,
+        files: {},
+        shell: {},
+        declared: [],
+        runtimeOptsOutOfEnvFile: false,
+        modelAuthNames: [],
+        ...input,
+      }),
+    ).toEqual(expect.objectContaining(expected));
   });
 });
 

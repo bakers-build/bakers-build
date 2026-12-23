@@ -71,6 +71,16 @@ final class AddonResourceTest extends KernelTestBase {
   }
 
   /**
+   * An inactive runner still registers its addons.
+   */
+  public function testInactiveRunnerRegistersAddons(): void {
+    $this->conductor->set('active', FALSE)->save();
+    [$status, $data] = $this->registerAddons($this->conductor, [self::portsDefinition()]);
+    self::assertSame(200, $status);
+    self::assertCount(1, $data['accepted']);
+  }
+
+  /**
    * An owner removed from the conductor's workspace registers no addons there.
    */
   public function testRemovedOwnerRegistersNoAddons(): void {

@@ -7,9 +7,9 @@ namespace Drupal\bb_core\Derive;
 use Drupal\bb_core\Access\WorkspaceResolverInterface;
 use Drupal\bb_core\Entity\BbProfileInterface;
 use Drupal\bb_core\Profile\Profiles;
+use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
@@ -29,14 +29,6 @@ use Drupal\user\UserInterface;
 final class TicketRunDeriver {
 
   /**
-   * Run states that count as an in-progress lease on a ticket.
-   *
-   * Mirrors the claimed/running states of the bb_run workflow; done
-   * is terminal and never represents an active run.
-   */
-  private const ACTIVE_RUN_STATES = ['claimed', 'running'];
-
-  /**
    * Per-ticket cache of the resolved latest active run (FALSE = none).
    *
    * @var array<int, \Drupal\bb_core\Entity\BbRunInterface|false>
@@ -49,6 +41,7 @@ final class TicketRunDeriver {
     private readonly BbDate $date,
     private readonly WorkspaceResolverInterface $workspaceResolver,
     private readonly Profiles $profiles,
+    private readonly ActiveRuns $activeRuns,
   ) {
   }
 
@@ -67,13 +60,7 @@ final class TicketRunDeriver {
   }
 
   /**
-   * Returns the latest non-expired active run for the ticket, or NULL.
-   *
-   * Sorts by claim_expires_at DESC to get the run with the furthest-future
-   * expiry, which represents the "youngest" active lease for the ticket. This
-   * ordering ensures that if multiple active runs overlap (e.g. after a retry),
-   * the most recently claimed run — and therefore the most up-to-date state —
-   * is used for display and rank computation.
+   * The ticket's newest active run (highest id), or NULL.
    */
   public function latestActiveRun(BbTicketInterface $ticket): ?BbRunInterface {
     $id = $ticket->id();
@@ -84,29 +71,16 @@ final class TicketRunDeriver {
       $hit = $this->runCache[(int) $id];
       return $hit === FALSE ? NULL : $hit;
     }
-    $storage = $this->entityTypeManager->getStorage('bb_run');
-    $ids = $storage->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('ticket_id', $id)
-      ->condition('state', self::ACTIVE_RUN_STATES, 'IN')
-      ->condition('claim_expires_at', $this->time->getRequestTime(), '>')
-      ->sort('claim_expires_at', 'DESC')
-      ->range(0, 1)
-      ->execute();
-    $run = NULL;
-    if ($ids !== []) {
-      $loaded = $storage->load(reset($ids));
-      $run = $loaded instanceof BbRunInterface ? $loaded : NULL;
-    }
-    $this->runCache[(int) $id] = $run ?? FALSE;
-    return $run;
+    $runs = $this->activeRuns->forTickets([$id])[(int) $id] ?? [];
+    $run = end($runs);
+    $this->runCache[(int) $id] = $run;
+    return $run === FALSE ? NULL : $run;
   }
 
   /**
    * Whether the ticket currently carries a live run.
    *
-   * Matches TicketClaimService::countLiveRunsOnMachine: running is always
-   * live; claimed is live only with claim_expires_at 0 or still unexpired.
+   * Live means active, as ActiveRuns decides it.
    */
   public function hasLiveRun(BbTicketInterface $ticket): bool {
     $id = $ticket->id();
@@ -132,29 +106,8 @@ final class TicketRunDeriver {
       ->accessCheck(FALSE)
       ->condition('ticket_id', $ticketIds, 'IN');
     /** @var array<int, array<string, int|string>> $rows */
-    $rows = $this->live($query)->groupBy('ticket_id')->execute();
+    $rows = $this->activeRuns->narrow($query)->groupBy('ticket_id')->execute();
     return array_values(array_map(static fn (array $row): int => (int) $row['ticket_id'], $rows));
-  }
-
-  /**
-   * Narrows a run query to live runs: running, or claimed within its lease.
-   *
-   * @param T $query
-   *   A bb_run entity or aggregate query.
-   *
-   * @return T
-   *   The same query.
-   *
-   * @template T of \Drupal\Core\Entity\Query\QueryInterface
-   */
-  public function live(QueryInterface $query): QueryInterface {
-    return $query->condition($query->orConditionGroup()
-      ->condition('state', 'running')
-      ->condition($query->andConditionGroup()
-        ->condition('state', 'claimed')
-        ->condition($query->orConditionGroup()
-          ->condition('claim_expires_at', 0)
-          ->condition('claim_expires_at', $this->time->getRequestTime(), '>='))));
   }
 
   /**

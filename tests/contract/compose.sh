@@ -225,10 +225,10 @@ case "$1" in
 esac
 """)
 os.chmod(stub, 0o755)
-def run(db_up, tables, has_config, admin="admin@example.test", fail_on=""):
+def run(db_up, tables, has_config, admin="admin@example.test", fail_on="", vpn=""):
     open(log, "w").close()
     env = {"PATH": os.environ["PATH"], "DRUSH": stub, "LOG": log, "OAUTH_KEYS": f"{work}/keys",
-           "DB_UP": db_up, "TABLES": tables, "HAS_CONFIG": has_config, "ADMIN_EMAIL": admin, "DOMAIN": "app.example.test", "FAIL_ON": fail_on}
+           "DB_UP": db_up, "TABLES": tables, "HAS_CONFIG": has_config, "ADMIN_EMAIL": admin, "DOMAIN": "app.example.test", "FAIL_ON": fail_on, "VPN_DOMAIN": vpn}
     r = subprocess.run(["sh", "scripts/deploy/site-deploy.sh"], env=env, capture_output=True, text=True)
     if r.returncode == 0:
         out = r.stdout + r.stderr
@@ -262,6 +262,10 @@ r, calls = run("1", "57", "1")
 assert "pm:uninstall" not in calls, calls
 r, calls = run("1", "3", "0")
 assert r.returncode != 0 and "site:install" not in calls and "-y deploy" not in calls, calls
+# No private network login client is written, even on a stack that still sets VPN_DOMAIN.
+for args in (("1", "57", "1"), ("1", "0", "0")):
+    r, calls = run(*args, vpn="vpn.example.test")
+    assert r.returncode == 0 and "vpn" not in calls, calls
 PYTEST
 pass "site-deploy.sh installs only an empty database and updates only an installed site"
 
@@ -270,7 +274,7 @@ pass "site-deploy.sh installs only an empty database and updates only an install
 overlays="$(ls docker-compose.*.yml | tr '\n' ' ')"
 [ "$overlays" = "docker-compose.previews.yml docker-compose.traefik.yml " ] \
   || fail "expected docker-compose.traefik.yml as the only ingress overlay (plus the preview routes), found: $overlays"
-[ "$(grep -oE 'docker-compose\.[a-z]+\.yml' komodo/bakers.toml | grep -v '^docker-compose.previews.yml$' | sort -u)" = "docker-compose.traefik.yml" ] \
+[ "$(grep -oE 'docker-compose\.[a-z]+\.yml' komodo/bakers.toml | grep -vE '^docker-compose.previews.yml$' | sort -u)" = "docker-compose.traefik.yml" ] \
   || fail "komodo/bakers.toml must name docker-compose.traefik.yml as its only ingress overlay"
 grep -oE '"docker-compose\.traefik\.yml", "docker-compose\.previews\.yml"' komodo/bakers.toml >/dev/null \
   || fail "komodo/bakers.toml layers the preview routes without the Traefik overlay beneath them"
@@ -442,6 +446,31 @@ shutil.rmtree(work)
 PYTEST
 pass "previews profile: frps http-only behind the nginx gate, wildcard routes, prod on its own zone"
 
+# bakers ships no Headscale: a workspace brings its own. No stack renders one or a part of it, and
+# the `vpn` profile adds nothing, even with the variables of the removed one set.
+shipped="$(git ls-files -co --exclude-standard -- 'docker-compose*.yml' docker komodo Dockerfile scripts/deploy)"
+for f in $shipped; do
+  [ ! -f "$f" ] || ! grep -niE 'headscale|vpn|tailnet' "$f" || fail "$f names a private network part"
+done
+own_work="$(mktemp -d)"
+cp docker/compose/docker-compose.yml docker/compose/traefik.yml "$own_work"
+# The example leaves the required values empty.
+sed -E 's/^([A-Z_]+)=$/\1=dummy/' docker/compose/.env.example > "$own_work/.env"
+self_hosted() {
+  docker compose --project-directory "$own_work" -p bakers-operator -f "$own_work/docker-compose.yml" -f "$own_work/traefik.yml" "$@" config
+}
+(
+  export VPN_DOMAIN=vpn.example.test VPN_BASE_DOMAIN=vpn.internal VPN_OIDC_CLIENT_SECRET=dummy VPN_API_KEY=dummy VPN_VISIBILITY_FILE=/dummy
+  for stack in "render docker-compose.traefik.yml" self_hosted; do
+    off="$($stack)" || fail "$stack does not render"
+    on="$($stack --profile vpn)" || fail "$stack --profile vpn does not render"
+    [ "$on" = "$off" ] || fail "$stack: the vpn profile adds something"
+    ! grep -niE 'headscale|vpn|tailnet|3478' <<<"$on" || fail "$stack renders a private network part"
+  done
+)
+rm -rf "$own_work"
+pass "no shipped stack, overlay, image stage or variable of a private network"
+
 # The merge gate's e2e overlay: no host port anywhere, the recipe world never runs
 # `drush deploy` (it imports config/sync), and the runner is opt-in by profile.
 out="$(render docker/e2e/compose.yml --profile e2e)"
@@ -505,6 +534,10 @@ if [ -n "$nginx_image" ] && command -v docker >/dev/null \
     [ "$code" = 404 ] || fail "$path answered ${code:-nothing}, want 404"
   done
   pass "the web installer answers 404 in the baked nginx config"
+  # OIDC clients (Headscale) read the discovery document from Drupal, not a static file.
+  code="$(status_of /.well-known/openid-configuration)"
+  [ "$code" = 502 ] || fail "/.well-known/openid-configuration answered ${code:-nothing}, want 502 (handed to PHP)"
+  pass "the OIDC discovery document reaches Drupal"
 else
   echo "SKIP: nginx request check (no docker/image)"
 fi

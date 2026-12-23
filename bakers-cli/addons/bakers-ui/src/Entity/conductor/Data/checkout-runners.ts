@@ -28,10 +28,7 @@ export function isLinkedWorktree(checkoutRoot: string): boolean {
  * shortcut: reads `project.name` statically, so a config that computes it
  * (e.g. `env()`) is not listed; evaluate the config if that case appears.
  */
-export function checkoutVariants(
-  bakersDir: string,
-  projectName: string,
-): string[] {
+function checkoutVariants(bakersDir: string, projectName: string): string[] {
   return readdirSync(bakersDir)
     .filter((file) => {
       if (stemForConfigFile(file) === undefined) return false;

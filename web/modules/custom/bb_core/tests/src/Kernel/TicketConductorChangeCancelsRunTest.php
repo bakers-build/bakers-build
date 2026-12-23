@@ -34,15 +34,17 @@ final class TicketConductorChangeCancelsRunTest extends ClaimKernelTestBase {
   }
 
   /**
-   * Clearing the conductor cancels the active run too.
+   * Clearing the conductor cancels the active run and a lapsed claim too.
    */
   public function testClearingConductorCancelsRun(): void {
     $ticket = $this->seedAssignedTicket('working');
     $run = $this->seedRun($ticket, 'working', 'claimed');
+    $lapsed = $this->seedRun($ticket, 'working', 'claimed', 1);
 
     $this->reloadTicket($ticket)->setConductor(NULL)->save();
 
     self::assertSame('cancelled', $this->reloadRun($run)->getRunState());
+    self::assertSame('cancelled', $this->reloadRun($lapsed)->getRunState());
   }
 
   /**

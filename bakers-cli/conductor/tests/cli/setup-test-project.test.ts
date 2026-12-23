@@ -106,6 +106,8 @@ esac
         'runtime-bwrap',
         'runtime-docker',
         'runtime-sbx',
+        'runtime-vm',
+        'runtime-microsandbox',
       ].map((n) => `addons/${n}`),
     ]) {
       mkdirSync(join(root, 'bakers-cli', unit, 'src'), { recursive: true });

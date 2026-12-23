@@ -64,7 +64,7 @@ export function readConfigSchemaVersion(path: string): number {
 }
 
 /** Strip a leading `// @bakers-schema-version <N>` header line, if present. */
-export function stripVersionHeader(text: string): string {
+function stripVersionHeader(text: string): string {
   return text.replace(HEADER_LINE_RE, '');
 }
 

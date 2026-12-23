@@ -27,16 +27,17 @@ final class TicketFreezeCancelsRunTest extends ClaimKernelTestBase {
   }
 
   /**
-   * Freezing cancels every active run with a note naming the account.
+   * Freezing cancels every open run with a note naming the account.
    */
   public function testFreezeCancelsActiveRuns(): void {
     $ticket = $this->seedAssignedTicket('working');
     $running = $this->seedRun($ticket, 'working', 'running');
     $claimed = $this->seedRun($ticket, 'working', 'claimed');
+    $lapsed = $this->seedRun($ticket, 'working', 'claimed', 1);
 
     $this->reloadTicket($ticket)->setFrozen(TRUE)->save();
 
-    foreach ([$running, $claimed] as $run) {
+    foreach ([$running, $claimed, $lapsed] as $run) {
       $run = $this->reloadRun($run);
       self::assertSame('cancelled', $run->getRunState());
       self::assertStringEndsWith('frozen by freezer', (string) $run->getErrorLog());

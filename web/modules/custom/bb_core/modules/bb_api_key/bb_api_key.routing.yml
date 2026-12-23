@@ -9,6 +9,7 @@ bb_api_key.add:
     _custom_access: 'Drupal\bb_api_key\Access\ApiKeyAccess::personal'
     user: '\d+'
   options:
+    _bb_user_area: TRUE
     parameters:
       user:
         type: 'entity:user'
@@ -26,6 +27,7 @@ bb_api_key.delete:
     _custom_access: 'Drupal\bb_api_key\Access\ApiKeyAccess::revoke'
     user: '\d+'
   options:
+    _bb_user_area: TRUE
     parameters:
       user:
         type: 'entity:user'
@@ -107,4 +109,20 @@ bb_api_key.service_account.disable:
         type: 'entity:bb_workspace'
       user:
         type: 'entity:user'
+    _auth: ['cookie']
+
+# The sign-in client of the workspace's own VPN login server.
+bb_api_key.vpn_client:
+  path: '/_workspace/{bb_workspace}/vpn-client'
+  defaults:
+    _form: '\Drupal\bb_api_key\Form\VpnClientForm'
+    _title: 'VPN sign-in client'
+    _description: 'Let members sign in to this workspace''s VPN with bakers.build.'
+  requirements:
+    _entity_access: 'bb_workspace.update'
+  options:
+    parameters:
+      bb_workspace:
+        type: 'entity:bb_workspace'
+    no_cache: TRUE
     _auth: ['cookie']

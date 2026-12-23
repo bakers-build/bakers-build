@@ -257,7 +257,8 @@ container; only checked commits come back.
    repository), `git status` and `git diff` run what that config names, registered or not. The
    stub's index follows the branch tip at run start and after each transfer. The
    parent repository is not mounted in the run. The clone carries the target branch as
-   `origin/<target>`; nothing is merged. Tracked files are reset; untracked and ignored
+   `origin/<target>`; nothing is merged. Its `origin` URL is the nonexistent path
+   `/use-the-forge-tools`, so a Git network call on `origin` fails locally (amended 2026-12-22). Tracked files are reset; untracked and ignored
    files (`node_modules`, `vendor`) are kept, because only the Git directory carries what the
    host must not run (amended 2026-12-06; untracked files were removed before). Uncommitted changes to tracked
    files return as `stash@{0}` on the previous run's tip, built in the new Git directory. herdr opens

@@ -1,11 +1,12 @@
 {
   "name": "@bakers-build/addon-tailscale",
   "version": "0.0.1",
-  "description": "Discover a machine SSH connection address from local Tailscale at conductor start.",
+  "description": "Joins a machine to its workspace's private network, publishes its SSH address, and keeps a workspace's own Headscale in step with bakers.build (`bakers tailscale sync`).",
   "type": "module",
   "license": "MIT",
   "exports": {
     ".": "./dist/src/index.js",
+    "./command": "./dist/src/command.js",
     "./preset": "./dist/src/preset.js",
     "./options.schema.json": "./options.schema.json"
   },

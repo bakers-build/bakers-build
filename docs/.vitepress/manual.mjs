@@ -73,6 +73,7 @@ export const SIDEBAR = {
     group("Security", [
       ["Permissions and isolation", "/agents/permissions-and-isolation"],
       ["Agent permissions", "/provision/security/execution"],
+      ["Native sandboxes", "/provision/security/native-sandboxes"],
       ["Isolation models", "/agents/isolation-models"],
       ["Configure permissions", "/provision/security/shared-settings"],
       ["Access and data", "/provision/security/access-and-data"],
@@ -138,10 +139,14 @@ export const SIDEBAR = {
       ["Docker runtime", "/addons/runtime-docker"],
       ["Bubblewrap runtime", "/addons/runtime-bwrap"],
       ["microsandbox runtime", "/addons/runtime-microsandbox"],
+      ["microsandbox network", "/addons/runtime-microsandbox/network"],
+      ["microsandbox warm start", "/addons/runtime-microsandbox/warm"],
+      ["microsandbox in Coder", "/addons/runtime-microsandbox/coder"],
       ["sbx runtime", "/addons/runtime-sbx"],
       ["sbx secrets", "/addons/runtime-sbx/secrets"],
       ["sbx kits", "/addons/runtime-sbx/kits"],
       ["sbx memory", "/addons/runtime-sbx/memory"],
+      ["sbx sandbox removal", "/addons/runtime-sbx/removal"],
       ["sbx warm template", "/addons/runtime-sbx/warm"],
     ]),
     group("Runtimes", [
@@ -230,6 +235,7 @@ export const SIDEBAR = {
       ["Server", "/self-hosting/server"],
       ["Reverse proxy", "/self-hosting/reverse-proxy"],
       ["Preview server", "/self-hosting/previews"],
+      ["Private network", "/self-hosting/vpn"],
     ]),
   ],
 }

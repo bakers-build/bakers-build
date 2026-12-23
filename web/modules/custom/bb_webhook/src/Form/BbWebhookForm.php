@@ -130,7 +130,7 @@ final class BbWebhookForm extends BbContentEntityFormBase {
   /**
    * The one-time secret, rendered in place of the form fields.
    *
-   * The same shape as an API key's (ApiKeyCreateForm::buildResult()): in the
+   * The same shape as an API key's (OneTimeKeyFormBase::buildResult()): in the
    * dialog the whole hull is swapped, so Save becomes Done, which reloads the
    * list.
    *

@@ -148,6 +148,11 @@ services:
   logger.channel.bb_core:
     parent: logger.channel_base
     arguments: ['bb_core']
+  bb_core.active_runs:
+    class: Drupal\bb_core\Run\ActiveRuns
+    arguments: ['@entity_type.manager', '@datetime.time']
+  Drupal\bb_core\Run\ActiveRuns:
+    alias: bb_core.active_runs
   bb_core.ticket_retry:
     class: Drupal\bb_core\Run\TicketRetry
     arguments: ['@keyvalue', '@datetime.time', '@cache_tags.invalidator']
@@ -160,6 +165,16 @@ services:
   bb_core.failed_run_circuit_breaker:
     class: Drupal\bb_core\Claim\FailedRunCircuitBreaker
     arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_retry']
+  bb_core.run_interventions:
+    class: Drupal\bb_core\Run\RunInterventions
+    arguments: ['@entity_type.manager', '@bb_core.active_runs', '@bb_core.failed_run_circuit_breaker', '@bb_core.ticket_retry', '@plugin.manager.entity_reference_selection', '@current_user']
+  Drupal\bb_core\Run\RunInterventions:
+    alias: bb_core.run_interventions
+  bb_core.ticket_interventions:
+    class: Drupal\bb_core\Ticket\TicketInterventions
+    arguments: ['@entity_type.manager', '@account_switcher', '@current_user']
+  Drupal\bb_core\Ticket\TicketInterventions:
+    alias: bb_core.ticket_interventions
   bb_core.ticket_stall_reason:
     class: Drupal\bb_core\Claim\TicketStallReason
     arguments: ['@bb_core.ticket_run_deriver', '@bb_core.failed_run_circuit_breaker', '@bb_core.conductor_owner_access']
@@ -167,15 +182,15 @@ services:
     alias: bb_core.ticket_stall_reason
   bb_core.ticket_claim:
     class: Drupal\bb_core\Claim\TicketClaimService
-    arguments: ['@entity_type.manager', '@datetime.time', '@lock', '@database', '@bb_core.failed_run_circuit_breaker', '@event_dispatcher', '@bb_core.conductor_owner_access']
+    arguments: ['@entity_type.manager', '@datetime.time', '@lock', '@database', '@bb_core.failed_run_circuit_breaker', '@event_dispatcher', '@bb_core.conductor_owner_access', '@bb_core.active_runs']
   bb_core.conductor_deactivation_reassigner:
     class: Drupal\bb_core\Conductor\ConductorDeactivationReassigner
-    arguments: ['@entity_type.manager', '@logger.channel.bb_core', '@datetime.time', '@bb_core.conductor_owner_access']
+    arguments: ['@entity_type.manager', '@logger.channel.bb_core', '@bb_core.active_runs', '@bb_core.conductor_owner_access']
   Drupal\bb_core\Conductor\ConductorDeactivationReassigner:
     alias: bb_core.conductor_deactivation_reassigner
   bb_core.machine_removal_guard:
     class: Drupal\bb_core\Conductor\MachineRemovalGuard
-    arguments: ['@entity_type.manager', '@datetime.time']
+    arguments: ['@entity_type.manager', '@bb_core.active_runs']
   Drupal\bb_core\Conductor\MachineRemovalGuard:
     alias: bb_core.machine_removal_guard
   bb_core.conductor_owner_access:
@@ -210,7 +225,7 @@ services:
     alias: bb_core.ticket_claim
   bb_core.write_scope:
     class: Drupal\bb_core\Access\BbWriteScope
-    arguments: ['@entity_type.manager']
+    arguments: ['@entity_type.manager', '@bb_core.active_runs']
   Drupal\bb_core\Access\BbWriteScope:
     alias: bb_core.write_scope
   # og_membership is itself scope-narrowed and the scope is resolved from it;
@@ -305,6 +320,11 @@ services:
     arguments: ['@?og.membership_manager', '@?og.access', '@entity_type.manager', '@logger.channel.bb_core', '@bb_core.membership_resolution_guard', '@?simple_oauth.oauth2_scope.provider', '%security.enable_super_user%']
   Drupal\bb_core\Access\BbRankCapabilityInterface:
     alias: bb_core.rank_capability
+  bb_core.machine_visibility:
+    class: Drupal\bb_core\Access\MachineVisibility
+    arguments: ['@entity_type.manager']
+  Drupal\bb_core\Access\MachineVisibilityInterface:
+    alias: bb_core.machine_visibility
   # Rank permissions join the account's effective permission set through
   # core's Access Policy API.
   bb_core.rank_access_policy:
@@ -457,7 +477,7 @@ services:
   # and bb_conductor. They are JSON:API surface read by bakers-cli.
   bb_core.ticket_run_deriver:
     class: Drupal\bb_core\Derive\TicketRunDeriver
-    arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.date', '@bb_core.workspace_resolver', '@Drupal\bb_core\Profile\Profiles']
+    arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.date', '@bb_core.workspace_resolver', '@Drupal\bb_core\Profile\Profiles', '@bb_core.active_runs']
   Drupal\bb_core\Derive\TicketRunDeriver:
     alias: bb_core.ticket_run_deriver
   bb_core.project_health:
@@ -524,7 +544,7 @@ services:
   # Read-only formatting for the canonical run inspector.
   bb_core.run_inspector_rows:
     class: Drupal\bb_core\Run\BbRunInspectorRows
-    arguments: ['@bb_core.date', '@Drupal\bb_core\Run\RunExplanation']
+    arguments: ['@bb_core.date', '@Drupal\bb_core\Run\RunExplanation', '@bb_core.run_interventions']
   Drupal\bb_core\Run\BbRunInspectorRows:
     alias: bb_core.run_inspector_rows
 
@@ -581,6 +601,22 @@ services:
       - '@account_switcher'
       - '@bb_core.workspace_resolver'
 
+  bb_core.ticket_payload:
+    class: Drupal\bb_core\Ticket\TicketPayload
+    arguments: ['@entity_type.manager', '@plugin.manager.field.field_type', '@account_switcher']
+
+  bb_core.ticket_writer:
+    class: Drupal\bb_core\Ticket\TicketWriter
+    arguments:
+      - '@entity_type.manager'
+      - '@entity_field.manager'
+      - '@database'
+      - '@account_switcher'
+      - '@bb_core.rank_entity_fence'
+      - '@entity.memory_cache'
+      - '@bb_core.active_runs'
+      - '@datetime.time'
+
   # Per-type block, cascade and detach rules of an entity delete.
   bb_core.entity_delete_rules:
     class: Drupal\bb_core\Entity\EntityDeleteRules
@@ -589,7 +625,7 @@ services:
 
   bb_core.ticket_health:
     class: Drupal\bb_core\Ticket\TicketHealth
-    arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_run_deriver', '@bb_core.conductor_owner_access']
+    arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_run_deriver', '@bb_core.conductor_owner_access', '@bb_core.active_runs']
   Drupal\bb_core\Ticket\TicketHealth:
     alias: bb_core.ticket_health
   Drupal\bb_core\Profile\Profiles:
@@ -617,7 +653,7 @@ services:
     alias: bb_core.workspace_transfer
   bb_core.workspace_transfer.group:
     class: Drupal\bb_core\Workspace\Transfer\Step\GroupStep
-    arguments: ['@database']
+    arguments: ['@database', '@entity_type.manager', '@bb_core.active_runs']
     tags:
       - { name: bb_core.workspace_transfer_step, priority: 100 }
   bb_core.workspace_transfer.team:
@@ -663,3 +699,15 @@ services:
     tags:
       # Above serializer.normalizer.timestamp, which handles the parent class.
       - { name: normalizer, priority: 21 }
+  Drupal\bb_core\Access\VpnMembers:
+    arguments: ['@entity_type.manager']
+  Drupal\bb_core\Access\VpnNetwork:
+    arguments: ['@entity_type.manager', '@bb_core.machine_visibility', '@Drupal\bb_core\Access\VpnMembers', '@keyvalue.expirable']
+  Drupal\bb_core\OpenIdConnect\VpnMembersOnly:
+    arguments: ['@current_user', '@entity.repository', '@Drupal\bb_core\Access\VpnMembers']
+    tags:
+      - { name: event_subscriber }
+  Drupal\bb_core\OpenIdConnect\OidcNonce:
+    arguments: ['@keyvalue.expirable', '@current_user']
+    tags:
+      - { name: event_subscriber }

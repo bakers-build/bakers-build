@@ -15,6 +15,8 @@ Pick one mode. If `auto` and one `human-*` label are both present, the human mod
 
 Under the human modes, the assignee or any reviewer decides unresolved criteria, confirms the verdict and authorizes the merge; a service-account assignee cannot confirm. If nobody is eligible, the run asks for a reviewer. Any custom recipe gates still need a person. A change to dependencies, data models, public interfaces, authentication, permissions or build/deployment configuration counts as risky. An unplanned risky change stops automated work as a technical problem.
 
+In every mode, `auto` included, a person must approve merging a commit that has no CI checks at all. The approval counts for that commit only. A CI run that still waits for approval looks like no checks, so look at the pull request first.
+
 ## Example: approve every spec
 
 Remove any automation label from a small ticket and keep its normal approval gates. Let it reach plan.

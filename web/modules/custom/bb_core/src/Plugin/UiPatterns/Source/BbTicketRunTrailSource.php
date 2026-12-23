@@ -146,7 +146,7 @@ final class BbTicketRunTrailSource extends SourcePluginBase implements Container
       'tone' => BbRun::STATE_MARKS[$state][1] ?? 'neutral',
       'url' => $run->toUrl()->toString(),
     ];
-    if ($state === 'running' || $state === 'claimed') {
+    if (in_array($state, BbRun::ACTIVE_STATES, TRUE)) {
       $args = [
         '@time' => $started > 0 ? $this->date->label($started) : '',
         '@conductor' => $run->get('conductor_id')->entity?->label(),

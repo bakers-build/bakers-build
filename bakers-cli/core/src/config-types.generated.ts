@@ -139,9 +139,9 @@ export interface ProjectConfig {
     image?: string;
     /** Run clones borrow the parent repository's objects (git clone --shared) instead of copying them, for every workspace addon. Faster and smaller, but never prune or repack the parent with -d while a run is open. */
     shared?: boolean;
-    /** Appended to every run's prompt on this runtime: what a run may or may not do there, e.g. whether it may install software. Default: the runtime's own text; the host's is "Not isolated: install nothing and touch no file outside the worktree.", the isolating runtimes have none. An empty string adds nothing. */
+    /** Appended to every run's prompt on this runtime: what a run may or may not do there, e.g. whether it may install software. Default: the runtime's own text; the host's is "Not isolated: touch no file outside the worktree. Install only the project's own dependencies, inside the worktree or its containers.", the isolating runtimes have none. An empty string adds nothing. */
     prompt?: string;
-    /** Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore fails the run with the fix in its error log. */
+    /** Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore is logged once per run with the fix; the run goes on. */
     network?: {
       /** Hosts the run may reach, exact or *.suffix. */
       allow?: Array<string>;
@@ -257,9 +257,9 @@ export interface MachineConfig {
     image?: string;
     /** Run clones borrow the parent repository's objects (git clone --shared) instead of copying them, for every workspace addon. Faster and smaller, but never prune or repack the parent with -d while a run is open. */
     shared?: boolean;
-    /** Appended to every run's prompt on this runtime: what a run may or may not do there, e.g. whether it may install software. Default: the runtime's own text; the host's is "Not isolated: install nothing and touch no file outside the worktree.", the isolating runtimes have none. An empty string adds nothing. */
+    /** Appended to every run's prompt on this runtime: what a run may or may not do there, e.g. whether it may install software. Default: the runtime's own text; the host's is "Not isolated: touch no file outside the worktree. Install only the project's own dependencies, inside the worktree or its containers.", the isolating runtimes have none. An empty string adds nothing. */
     prompt?: string;
-    /** Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore fails the run with the fix in its error log. */
+    /** Network access of every run on an isolating runtime that reads it. Machine and project lists are unioned, never replaced. A blocked host outside ignore is logged once per run with the fix; the run goes on. */
     network?: {
       /** Hosts the run may reach, exact or *.suffix. */
       allow?: Array<string>;

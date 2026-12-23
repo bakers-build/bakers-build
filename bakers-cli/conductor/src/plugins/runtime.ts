@@ -36,9 +36,17 @@ export interface RuntimeLaunch extends AgentRuntimeInfo {
   bindPaths?: RunBind[];
 }
 
-/** The run's `error_log` when its runtime blocked `host`: what to change, where. */
+/** The runner log's warning when a runtime blocked `host`: what to change, where. */
 export const blockedHostMessage = (host: string) =>
   `Network access to \`${host}\` blocked. Add it to \`.bakers/project.config.js\` under \`runtime.network.allow\` (or \`runtime.network.ignore\` if it is not needed), commit, and restart the runner.`;
+
+/** What a runtime still keeps for one ticket. */
+export interface RuntimeLeftover {
+  /** The ticket's identifier in any case. */
+  identifier: string;
+  /** The worktree it was made for, when recorded. */
+  worktreePath?: string;
+}
 
 export interface BbRuntime {
   id: string;
@@ -55,7 +63,7 @@ export interface BbRuntime {
   cleanup(run: RuntimeRun): Promise<void>;
   /**
    * Hosts this runtime refused for the run since its launch, those matching
-   * `network.ignore` left out; polled each tick, the first one fails the run.
+   * `network.ignore` left out; polled each tick, each one logged once and never failing the run.
    */
   blockedHosts?(run: RuntimeRun): Promise<string[]>;
   /** URL the run uses for the tool server, given the host URL; absent = unchanged. */
@@ -63,10 +71,22 @@ export interface BbRuntime {
   /** Extra addresses the tool server also listens on; absent = 127.0.0.1 only. */
   toolServerHosts?(): Promise<string[]>;
   /**
-   * Remove what the runtime keeps per ticket; called once the ticket's worktree
-   * is torn down (`removed` or `already_absent`), for every runtime entry.
+   * Remove what the runtime keeps for a closed ticket, for every runtime entry;
+   * called after `after_done` and the commit backup, whatever became of the
+   * worktree (`worktreePath` is '' when unknown). A rejection is retried later
+   * and reported with its message, so that names what an operator can do.
    */
-  removeTicket?(ticket: { uuid: string; worktreePath: string }): Promise<void>;
+  removeTicket?(ticket: {
+    uuid: string;
+    identifier: string;
+    worktreePath: string;
+  }): Promise<void>;
+  /**
+   * What this runtime still keeps for tickets, idle ones only; it also removes
+   * its own leftovers that belong to no ticket. The conductor removes those of
+   * closed tickets with {@link removeTicket}, at start and hourly.
+   */
+  sweepLeftovers?(): Promise<RuntimeLeftover[]>;
   /**
    * A command tool of the worktree (a hook, `provision_up`, `provision_exec`, a
    * link, an addon command tool), rewritten to run where the run's environment
@@ -115,6 +135,8 @@ export interface RuntimePlugin {
   }): string | undefined;
   /** Whether runs can start on this machine; `bakers runner check` reports it. */
   preflight?(): Promise<SandboxPreflight>;
+  /** True when the runtime itself checks, before the first launch, that the agent can start inside it. */
+  readonly probesAgent?: boolean;
   createRuntime(
     config: ConductorFileConfig,
     deps: {
@@ -171,7 +193,7 @@ export const hostRuntime: RuntimePlugin = {
   boundary: 'none',
   environment: 'host',
   prompt:
-    'Not isolated: install nothing and touch no file outside the worktree.',
+    "Not isolated: touch no file outside the worktree. Install only the project's own dependencies, inside the worktree or its containers.",
   requiredModules: [],
   createRuntime: async () => ({
     id: 'host',

@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   type ForgeBackend,
   type ForgeCheck,
+  type ForgeChecks,
   type ForgePr,
   type IssueLabel,
   tail,
@@ -39,7 +40,9 @@ function fakeBackend(options: {
   /** Issue fork mode: the fork's remote and branch. */
   fork?: { remote: string; branch: string };
   prs?: ForgePr[];
-  checks?: ForgeCheck[];
+  checks?: ForgeChecks;
+  /** What `allRuns` shows, when it differs. */
+  allChecks?: ForgeChecks;
   blocker?: string;
   failWith?: string;
   createFail?: string;
@@ -108,7 +111,9 @@ function fakeBackend(options: {
       calls.push(
         `checks:${ref}:${base}${opts?.allRuns ? ':all' : ''}${opts?.fork ? `@${opts.fork.path}` : ''}`,
       );
-      return options.checks ?? [];
+      return (
+        (opts?.allRuns ? options.allChecks : undefined) ?? options.checks ?? []
+      );
     },
     mergeBlocker: async () => options.blocker,
     merge: async (pr, o) => {
@@ -211,6 +216,13 @@ const green: ForgeCheck[] = [
   row('required', 'success', true),
   row('optional', 'failure', false),
 ];
+
+const RULES = 'unavailable (403): Upgrade to GitHub Pro';
+/** Checks of a forge that could not read the branch rules: every row is required. */
+const noRules = (...rows: ForgeCheck[]): ForgeChecks =>
+  Object.assign(rows, { rulesUnavailable: RULES });
+const skipped = (name: string) =>
+  row(name, 'success', true, { conclusion: 'skipped' });
 
 describe('forge tools', () => {
   it('serves the nine tools through the preset', () => {
@@ -706,6 +718,114 @@ describe('forge tools', () => {
       await expect(tools.forge_merge!(request(args))).rejects.toThrow(error);
       expect(calls.some((c) => c.startsWith('merge:'))).toBe(false);
     }
+  });
+
+  it('forge_checks says that the branch rules were unavailable, and only then', async () => {
+    const result = async (checks: ForgeChecks) => {
+      const { backend } = fakeBackend({ prs: [pr()], checks });
+      const tools = forgeTools({ backend: async () => backend, settings: {} });
+      return JSON.parse((await tools.forge_checks!(request({}))).text);
+    };
+    expect(await result(noRules(row('ci', 'success', true)))).toMatchObject({
+      overall: 'success',
+      rules: RULES,
+    });
+    expect(await result(noRules())).toMatchObject({
+      overall: 'no_required_checks',
+      rules: RULES,
+      checks: [],
+    });
+    expect(await result(green)).not.toHaveProperty('rules');
+  });
+
+  const SHA = 'a'.repeat(40);
+  const OTHER = 'b'.repeat(40);
+  const merge = async (
+    options: Parameters<typeof fakeBackend>[0],
+    args: Record<string, unknown> = {},
+  ) => {
+    const { backend, calls } = fakeBackend({
+      prs: [pr({ headSha: SHA })],
+      ...options,
+    });
+    const tools = forgeTools({ backend: async () => backend, settings: {} });
+    const error = await tools.forge_merge!(request(args)).then(
+      () => undefined,
+      (e: Error) => e.message,
+    );
+    return { error, merged: calls.some((c) => c.startsWith('merge:')) };
+  };
+
+  it('forge_merge judges every check when the branch rules are unavailable', async () => {
+    expect(
+      await merge({
+        checks: noRules(row('build', 'success', true), skipped('deploy')),
+      }),
+    ).toEqual({ error: undefined, merged: true });
+
+    const refused = await merge({
+      checks: noRules(
+        row('build', 'success', true),
+        skipped('deploy'),
+        row('lint', 'failure', true),
+        row('e2e', 'pending', true),
+      ),
+    });
+    expect(refused.merged).toBe(false);
+    expect(refused.error).toMatch(
+      /not green: lint \(failure\), e2e \(pending\)$/,
+    );
+  });
+
+  it.each([
+    ['plain', []],
+    ['without branch rules', noRules()],
+  ])('forge_merge merges a head without checks only when approved for that head (%s)', async (_, checks) => {
+    const missing = await merge({ checks });
+    expect(missing.merged).toBe(false);
+    expect(missing.error).toContain(`${SHA} has no checks`);
+
+    const other = await merge({ checks }, { approved_without_checks: OTHER });
+    expect(other.merged).toBe(false);
+    expect(other.error).toContain(SHA);
+    expect(other.error).toContain(OTHER);
+
+    expect(await merge({ checks }, { approved_without_checks: SHA })).toEqual({
+      error: undefined,
+      merged: true,
+    });
+  });
+
+  it.each([
+    [
+      'a failed check',
+      { checks: [row('ci', 'failure', true)] },
+      /ci \(failure\)/,
+    ],
+    [
+      'an optional check',
+      { checks: [row('ci', 'success', false)] },
+      /no required checks reported/,
+    ],
+    [
+      'only checks of earlier runs',
+      { checks: [], allChecks: [row('ci', 'success', true)] },
+      /earlier runs: ci/,
+    ],
+  ])('forge_merge ignores the approval on a head with %s', async (_, options, error) => {
+    const out = await merge(options, { approved_without_checks: SHA });
+    expect(out.merged).toBe(false);
+    expect(out.error).toMatch(error);
+  });
+
+  it('forge_merge accepts only a full SHA as approval', () => {
+    const { input } = FORGE_TOOL_DEFINITIONS.forge_merge!;
+    expect(validateArgs(input, { approved_without_checks: SHA })).toEqual(
+      validateArgs(input, {}),
+    );
+    expect(validateArgs(input, { approved_without_checks: 'abc' })).not.toEqual(
+      validateArgs(input, {}),
+    );
   });
 
   it('forge_merge sends the rule explicitly with Merged-by and the final ref: line, and keeps a source others target', async () => {
@@ -1388,6 +1508,17 @@ describe('overall', () => {
   it('counts a check named required as required even when unflagged', () => {
     expect(overall([row('required', 'failure', false)])).toBe('failure');
     expect(overall([row('required', 'success', false)])).toBe('success');
+  });
+
+  it.each([
+    ['failure', [row('a', 'failure', true), row('b', 'pending', true)]],
+    ['pending', [row('a', 'pending', true), skipped('b')]],
+    ['success', [row('a', 'success', true), skipped('b')]],
+    ['failure', [skipped('a'), skipped('b')]],
+    ['failure', [row('a', 'success', true), skipped('required')]],
+    ['no_required_checks', []],
+  ] as const)('is %s without branch rules (case %#)', (want, rows) => {
+    expect(overall(noRules(...rows))).toBe(want);
   });
 
   it('is success when every required check is green, whatever the others say', () => {

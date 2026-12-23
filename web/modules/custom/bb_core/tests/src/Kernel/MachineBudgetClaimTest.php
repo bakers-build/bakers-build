@@ -215,7 +215,7 @@ final class MachineBudgetClaimTest extends KernelTestBase {
    * Counts the machine's live runs — the figure the budget must bound.
    *
    * A `claimed` run whose lease has already lapsed is excluded, mirroring
-   * `TicketClaimService::countLiveRunsOnMachine()`: it is an abandoned claim,
+   * `ActiveRuns::onMachine()`: it is an abandoned claim,
    * not a live occupant of a budget slot (BB-464 AC 6).
    */
   private function liveRunsOnMachine(BbMachineInterface $machine): int {

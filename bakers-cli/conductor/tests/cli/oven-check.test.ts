@@ -178,6 +178,7 @@ describe('bakers conductor check / start sandbox report', () => {
     kind: 'runtime',
     id: 'docker',
     isolates: true,
+    probesAgent: true,
     requiredModules: [],
     createRuntime: async () => {
       throw new Error('check must not create the runtime');

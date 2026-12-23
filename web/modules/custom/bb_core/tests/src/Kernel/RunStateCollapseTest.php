@@ -44,7 +44,7 @@ final class RunStateCollapseTest extends KernelTestBase {
    *
    * This is a hand-mirrored run-state list, a sibling of `STATE_MARKS`,
    * `CANCELLABLE_RUN_STATES`, `bb_run.transitions.cancel.from` and
-   * `RunLeaseGuardConstraintValidator::TERMINAL_STATES` — widen all of them
+   * `BbRunInterface::TERMINAL_STATES` — widen all of them
    * together when a state is added.
    */
   public function testRunStatesAreClaimedRunningDoneExpiredFailedCancelled(): void {

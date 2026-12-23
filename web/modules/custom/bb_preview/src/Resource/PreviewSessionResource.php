@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\bb_preview\Resource;
 
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Conductor\ConductorRegistrar;
 use Drupal\bb_inbox\Resource\PlainResourceTrait;
@@ -24,7 +23,6 @@ use Symfony\Component\Routing\Route;
  */
 final class PreviewSessionResource extends ResourceBase implements ContainerInjectionInterface {
 
-  use OwnConductorTrait;
   use PlainResourceTrait;
 
   private const TYPE = 'bb_preview_session';
@@ -32,7 +30,6 @@ final class PreviewSessionResource extends ResourceBase implements ContainerInje
   private const FIELDS = ['zone', 'server_addr', 'server_port', 'protocol', 'token'];
 
   public function __construct(
-    private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly AccountInterface $currentUser,
     private readonly ConductorRegistrar $registrar,
     private readonly PreviewSettings $settings,
@@ -44,7 +41,6 @@ final class PreviewSessionResource extends ResourceBase implements ContainerInje
    */
   public static function create(ContainerInterface $container): static {
     return new static(
-      $container->get('entity_type.manager'),
       $container->get('current_user'),
       $container->get('bb_core.conductor_registrar'),
       $container->get(PreviewSettings::class),
@@ -64,7 +60,8 @@ final class PreviewSessionResource extends ResourceBase implements ContainerInje
    */
   public function process(Request $request): ResourceResponse {
     $attributes = $this->requestAttributes($request);
-    $conductor = $this->ownConductor($attributes['conductor_id'] ?? NULL);
+    $id = $attributes['conductor_id'] ?? NULL;
+    $conductor = $this->registrar->callerConductor(is_string($id) ? $id : '', $this->currentUser);
     $zone = $this->settings->domain();
     $values = [
       'zone' => $zone,

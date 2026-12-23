@@ -38,6 +38,11 @@ final class ConductorRegistrar {
    */
   private readonly ConductorTakeover $takeover;
 
+  /**
+   * Finds an account's conductor by its registration id.
+   */
+  private readonly ConductorLookup $lookup;
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly TimeInterface $time,
@@ -48,6 +53,7 @@ final class ConductorRegistrar {
   ) {
     $this->registration = new HeartbeatRegistrationResolver($entityTypeManager, $readScope, $rankCapability, $workspaceResolver);
     $this->takeover = new ConductorTakeover($entityTypeManager);
+    $this->lookup = new ConductorLookup($entityTypeManager, $this->registration);
   }
 
   /**
@@ -83,8 +89,30 @@ final class ConductorRegistrar {
    * keeps the conductor row, not its inbox or addon registration.
    */
   public function serves(BbConductorInterface $conductor, AccountInterface $account): bool {
-    $projectId = (int) $conductor->get('project_id')->target_id;
-    return $conductor->isOwnedBy($account) && $projectId > 0 && $this->registration->mayRegister($account, $projectId);
+    return $this->lookup->serves($conductor, $account);
+  }
+
+  /**
+   * The caller's own conductor with that registration id.
+   *
+   * @param string $registrationId
+   *   The conductor's `conductor_id`.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The caller.
+   * @param bool $requireActive
+   *   Whether an inactive conductor is refused. Pass FALSE for work in flight,
+   *   or where the caller answers an inactive conductor itself.
+   *
+   * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
+   *   When the id is empty or nobody holds it.
+   * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+   *   When the caller does not serve the conductor, or it is inactive and an
+   *   active one is required.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
+   */
+  public function callerConductor(string $registrationId, AccountInterface $account, bool $requireActive = TRUE): BbConductorInterface {
+    return $this->lookup->forCaller($registrationId, $account, $requireActive);
   }
 
   /**
@@ -130,7 +158,7 @@ final class ConductorRegistrar {
    *   Registration attributes.
    */
   private function register(AccountInterface $owner, string $conductorId, string $hostKey, int $projectId, array $attrs): BbConductorInterface {
-    $existing = $this->load($owner, $conductorId);
+    $existing = $this->lookup->owned($owner, $conductorId);
     if ($existing === NULL) {
       $this->takeover->refuseForeignConductorId($owner, $conductorId);
       $match = $this->takeover->match($owner, $hostKey, $projectId, $attrs);
@@ -254,24 +282,6 @@ final class ConductorRegistrar {
       $this->recomputeMachineLoad($machine);
     }
     return $conductor;
-  }
-
-  /**
-   * Loads the owner's conductor by conductor_id, or NULL when none exists.
-   */
-  private function load(AccountInterface $owner, string $conductorId): ?BbConductorInterface {
-    $storage = $this->entityTypeManager->getStorage('bb_conductor');
-    $ids = $storage->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('owner_user_id', $owner->id())
-      ->condition('conductor_id', $conductorId)
-      ->range(0, 1)
-      ->execute();
-    if ($ids === []) {
-      return NULL;
-    }
-    $conductor = $storage->load(reset($ids));
-    return $conductor instanceof BbConductorInterface ? $conductor : NULL;
   }
 
   /**

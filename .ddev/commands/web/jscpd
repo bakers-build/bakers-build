@@ -1,0 +1,12 @@
+#!/bin/bash
+## Description: Find copy-pasted TypeScript and PHP code (config: .jscpd.json)
+## Usage: jscpd [args...]
+## Example: "ddev jscpd" or "ddev jscpd --reporters json --output /tmp/jscpd"
+set -e
+cd "${DDEV_APPROOT:-/var/www/html}"
+BIN=bakers-cli/node_modules/.bin/jscpd
+if [ ! -x "${BIN}" ]; then
+  echo "jscpd not found at ${BIN}. Run: cd bakers-cli && pnpm install" >&2
+  exit 1
+fi
+exec "${BIN}" "$@"

@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import type { TunnelDesiredRecord } from '@bakers-build/addon-ports/transport';
 import { upsertRecord } from '@bakers-build/addon-ports/transport';
+import type { stopOwned } from '@bakers-build/core';
 
 /** The nonsecret identity fields a live/recorded process is matched on. A
  *  bare PID is NEVER sufficient — PIDs get reused — so every comparison
@@ -139,7 +140,7 @@ export function buildArgs(
  *  `--config <dir>/…` marker) is actually serving the DESIRED origin before
  *  trusting it (BB-681 review I2 remainder). `null` when the argv carries
  *  no `--url` at all (not one of ours, or a shape this parser predates). */
-export function originFromArgv(argv: readonly string[]): QuickOrigin | null {
+function originFromArgv(argv: readonly string[]): QuickOrigin | null {
   const urlIdx = argv.indexOf('--url');
   if (urlIdx === -1 || urlIdx + 1 >= argv.length) return null;
   const service = argv[urlIdx + 1] as string;
@@ -239,20 +240,16 @@ export interface QuickDeps {
    *  pid now belongs to an unrelated process (PID reuse is the caller's
    *  concern via `identityEquals`, not this method's). */
   getProcessIdentity(pid: number): Promise<ManagedProcessIdentity | null>;
-  kill(pid: number): void;
-  /** Resolves once the pid is confirmed gone, or `signal` aborts/deadline
-   *  elapses — termination is only reported back once ACTUALLY confirmed,
-   *  never merely "signal sent". */
-  waitExit(
-    pid: number,
-    timeoutMs: number,
+  /** Core's `stopOwned` on this exact process: asks it to end and waits for
+   *  that, or until `signal` aborts. `running`: not confirmed. */
+  stop(
+    identity: ManagedProcessIdentity,
     signal?: AbortSignal,
-  ): Promise<boolean>;
+  ): ReturnType<typeof stopOwned>;
   bootId(): Promise<string>;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly urlWaitMs: number;
   readonly pollMs: number;
-  readonly killWaitMs: number;
 }
 
 interface OneResult {
@@ -264,23 +261,21 @@ function dataOf(record: TunnelDesiredRecord): QuickRouteData | undefined {
   return record.data as QuickRouteData | undefined;
 }
 
-/** Returns `true` only once the process is CONFIRMED gone (already gone, or
- *  killed and `waitExit` confirmed it) — `false` when a kill was sent but
- *  exit never confirmed within the deadline. BB-681 review I2 (remainder):
- *  callers must not spawn a fresh generation while an old one might still be
- *  alive, racing to route the same key. */
+/** Returns `true` only once the process is CONFIRMED gone, or its pid belongs
+ *  to something else. BB-681 review I2 (remainder): callers must not spawn a
+ *  fresh generation while an old one might still be alive, racing to route the
+ *  same key. */
 async function terminateOwned(
   deps: QuickDeps,
   identity: ManagedProcessIdentity,
   signal: AbortSignal | undefined,
 ): Promise<boolean> {
-  // Revalidate immediately before signalling — never trust a remembered pid
-  // alone; a PID-reuse scenario (same number, different identity) must read
-  // as "already gone", never as permission to kill whatever runs there now.
-  const fresh = await deps.getProcessIdentity(identity.pid);
-  if (!fresh || !identityEquals(fresh, identity)) return true;
-  deps.kill(identity.pid);
-  return deps.waitExit(identity.pid, deps.killWaitMs, signal);
+  try {
+    return (await deps.stop(identity, signal)) !== 'running';
+  } catch {
+    // Unreadable, or the signal was refused: it may still run.
+    return false;
+  }
 }
 
 /** Finds this route's single owned process, if any — the authoritative
@@ -531,11 +526,7 @@ async function reconcileOnePresent(
   if (!resolvedUrl) {
     // Bounded timeout: terminate ONLY the process just established by THIS
     // spawn — never an unrelated process.
-    const fresh = await deps.getProcessIdentity(data.pid);
-    if (fresh && identityEquals(fresh, data)) {
-      deps.kill(data.pid);
-      await deps.waitExit(data.pid, deps.killWaitMs, context.signal);
-    }
+    await terminateOwned(deps, data, context.signal);
     return {
       record: {
         ...record,
@@ -592,20 +583,16 @@ async function reconcileOneAbsent(
     }
   }
 
-  if (target) {
-    await terminateOwned(deps, target, context.signal);
-    const stillThere = await deps.getProcessIdentity(target.pid);
-    if (stillThere && identityEquals(stillThere, target)) {
-      // Termination not yet confirmed — keep the tombstone, don't drop it.
-      return {
-        record: {
-          ...record,
-          applied: 'error',
-          error: 'termination not yet confirmed',
-        },
-        ok: false,
-      };
-    }
+  if (target && !(await terminateOwned(deps, target, context.signal))) {
+    // Keep the tombstone, don't drop it.
+    return {
+      record: {
+        ...record,
+        applied: 'error',
+        error: 'termination not yet confirmed',
+      },
+      ok: false,
+    };
   }
   // Confirmed gone (or never existed) — safe to drop the tombstone entirely.
   return {

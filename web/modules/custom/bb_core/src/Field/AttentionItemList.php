@@ -56,7 +56,7 @@ final class AttentionItemList extends FieldItemList {
       return 'review_submitted';
     }
     $state = $ticket->get('state')->value;
-    if ($state === 'plan' && $this->hasPlanAndNoOpenRun($ticket)) {
+    if ($state === 'plan' && $this->hasPlanAndNoActiveRun($ticket)) {
       return 'plan_ready';
     }
     return $state === 'review' ? 'review' : '';
@@ -88,11 +88,10 @@ final class AttentionItemList extends FieldItemList {
   }
 
   /**
-   * Whether a plan comment exists and no run is claimed or running.
+   * Whether a plan comment exists and no run is active.
    */
-  private function hasPlanAndNoOpenRun(BbTicketInterface $ticket): bool {
-    $etm = \Drupal::entityTypeManager();
-    $plans = $etm->getStorage('bb_comment')->getQuery()
+  private function hasPlanAndNoActiveRun(BbTicketInterface $ticket): bool {
+    $plans = \Drupal::entityTypeManager()->getStorage('bb_comment')->getQuery()
       ->accessCheck(FALSE)
       ->condition('ticket_id', $ticket->id())
       ->condition('type', 'plan')
@@ -101,13 +100,7 @@ final class AttentionItemList extends FieldItemList {
     if (!$plans) {
       return FALSE;
     }
-    $openRuns = $etm->getStorage('bb_run')->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('ticket_id', $ticket->id())
-      ->condition('state', ['claimed', 'running'], 'IN')
-      ->count()
-      ->execute();
-    return !$openRuns;
+    return !\Drupal::service('bb_core.active_runs')->has($ticket);
   }
 
 }

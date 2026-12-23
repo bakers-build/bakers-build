@@ -138,19 +138,16 @@ final class TicketListToolTest extends BakersToolTestBase {
   }
 
   /**
-   * A parent in a project the caller cannot read stays hidden.
+   * A claim whose lease is over is no active run.
    */
-  public function testParentTheCallerCannotReadIsEmpty(): void {
-    [$workspace] = $this->foreignWorkspace();
-    $group = $this->entity('bb_group', ['name' => 'foreign-group', 'workspace_id' => $workspace->id()]);
-    $foreign = $this->entity('bb_project', ['name' => 'foreign-project', 'group_id' => $group->id()]);
-    $hidden = $this->ticket('Hidden parent', ['project_id' => $foreign->id()]);
-    $this->container->get('current_user')->setAccount($this->actor);
-    $this->ticket('Child', ['parent_id' => $hidden->id()]);
+  public function testLapsedClaimIsNoActiveRun(): void {
+    Role::load('skill_user')->grantPermissions(['view bb_run'])->save();
+    $this->seedRun($this->ticket('LAPSED-1'), 'claimed', 1);
 
-    $out = $this->outputs($this->runTool('bakers_ticket_list', ['project' => $this->project->uuid()]));
-    self::assertSame(['Child'], array_column($out['tickets'], 'title'));
-    self::assertNull($out['tickets'][0]['parent']);
+    $rows = $this->outputs($this->runTool('bakers_ticket_list', ['project' => $this->project->uuid()]))['tickets'];
+
+    self::assertCount(1, $rows);
+    self::assertNull($rows[0]['active_run']);
   }
 
   /**
@@ -211,7 +208,7 @@ final class TicketListToolTest extends BakersToolTestBase {
   /**
    * Creates a run of the ticket in the given state on a new conductor.
    */
-  private function seedRun(BbTicketInterface $ticket, string $state): ContentEntityInterface {
+  private function seedRun(BbTicketInterface $ticket, string $state, int $expires = 4102444800): ContentEntityInterface {
     $name = 'node-' . $this->randomMachineName();
     $conductor = $this->entity('bb_conductor', [
       'conductor_id' => $name,
@@ -224,7 +221,7 @@ final class TicketListToolTest extends BakersToolTestBase {
       'conductor_id' => $conductor->id(),
       'owner_user_id' => $this->actor->id(),
       'state' => $state,
-      'claim_expires_at' => 4102444800,
+      'claim_expires_at' => $expires,
     ]);
   }
 

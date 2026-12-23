@@ -15,7 +15,11 @@ Supply [remote base check](prior-art-build.md) context.
 2. **Pipeline green:** latest MR pipeline succeeded, including required manual jobs.
    Red, running or pending required jobs block. For GitHub, require checks at the expected head;
    skipped required checks also block. With forge tools: `forge_checks` `overall` is `success`;
-   `no_required_checks` blocks. A row's `conclusion` tells `cancelled`/`timed_out` from failure;
+   `no_required_checks` blocks, except on a head with zero checks (`checks` empty, also with
+   `all_runs`) once a person passed [`no-checks`](gates.md) for its current SHA; a ship stays
+   blocked. Ask naming that SHA, cite the answer under `### Gates`, then pass the SHA to
+   `forge_merge` as `approved_without_checks`. A new head needs a new answer.
+   A row's `conclusion` tells `cancelled`/`timed_out` from failure;
    superseded runs are left out unless `all_runs`.
 3. No merge conflict; MR mergeable against its target.
    Verify the MR target equals the ticket's resolved `base_branch`; a target mismatch blocks.

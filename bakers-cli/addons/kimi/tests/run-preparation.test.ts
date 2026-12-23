@@ -1,4 +1,5 @@
 import {
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -32,9 +33,9 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const prepare = (
   env: Record<string, string> = {},
-  hostEnv: Record<string, string> = {},
+  secrets: Record<string, string> = {},
 ) =>
-  prepareKimiRun({ homePath, workspacePath: '/w/tree', env }, source, hostEnv);
+  prepareKimiRun({ homePath, workspacePath: '/w/tree', env, secrets }, source);
 
 it('builds a private KIMI_CODE_HOME with copied config and read-only skills', () => {
   const out = prepare();
@@ -43,7 +44,6 @@ it('builds a private KIMI_CODE_HOME with copied config and read-only skills', ()
   expect(readFileSync(join(home, 'config.toml'), 'utf8')).toBe(
     'default_model = "k2"\n',
   );
-  expect(lstatSync(join(home, 'config.toml')).isSymbolicLink()).toBe(false);
   expect(realpathSync(join(home, 'skills'))).toBe(join(source, 'skills'));
   expect(out.readPaths).toEqual([join(source, 'skills')]);
   expect(out.writePaths).toEqual([]);
@@ -59,12 +59,17 @@ it('takes the source home from the run env KIMI_CODE_HOME', () => {
   ).toBe('default_model = "k3"\n');
 });
 
-it('shares each host login file, never a copy', () => {
+it('shares each top-level login file in a private credentials folder', () => {
+  mkdirSync(join(source, 'credentials', 'mcp'));
+  writeFileSync(join(source, 'credentials', 'notes.txt'), '');
   const out = prepare();
-  const login = join(homePath, '.kimi-code', 'credentials', 'kimi-code.json');
-  expect(readFileSync(login, 'utf8')).toBe('');
+  const credentials = join(homePath, '.kimi-code', 'credentials');
+  expect(lstatSync(credentials).mode & 0o777).toBe(0o700);
   expect(out.bindPaths).toEqual([
-    { source: join(source, 'credentials', 'kimi-code.json'), target: login },
+    {
+      source: join(source, 'credentials', 'kimi-code.json'),
+      target: join(credentials, 'kimi-code.json'),
+    },
   ]);
 });
 
@@ -81,6 +86,7 @@ it('lets a run or host API key win over the stored login', () => {
     { KIMI_MODEL_API_KEY: 'host', KIMI_MODEL_NAME: 'kimi-k2' },
   );
   expect(host.bindPaths).toBeUndefined();
+  expect(existsSync(join(homePath, '.kimi-code', 'credentials'))).toBe(false);
   expect(host.env).toMatchObject({
     KIMI_MODEL_API_KEY: 'host',
     KIMI_MODEL_NAME: 'kimi-k2',

@@ -18,7 +18,7 @@ import type {
   RuntimeLaunch,
   RuntimeRun,
 } from '@bakers-build/conductor/contract';
-import { shellQuote } from '@bakers-build/core';
+import { shellQuote, stopOwned, validateMountPlan } from '@bakers-build/core';
 
 export interface BwrapOptions {
   readPaths?: string[];
@@ -59,8 +59,6 @@ const launcher = fileURLToPath(
     import.meta.url,
   ),
 );
-const within = (path: string, root: string) =>
-  path === root || path.startsWith(root + sep);
 
 function softwarePaths(env: BwrapDeps['env']): string[] {
   const paths = [dirname(process.execPath)];
@@ -110,83 +108,26 @@ function argv(
 ): string[] {
   const ws = resolve(input.workspacePath);
   const gitDir = input.gitDir;
-  if (gitDir && within(realpathSync(gitDir), realpathSync(ws)))
-    throw new Error(
-      'runtime-bwrap: the run Git directory must stay outside the workspace',
-    );
-  const protectedPaths = [
-    resolve(deps.cachePath),
-    ...(gitDir ? [gitDir] : []),
-    ...(input.sharedObjects ? [input.sharedObjects] : []),
-    join(ws, '.git'),
-    deps.cliRoot,
-    ...(options.readPaths ?? []),
-    ...(input.readPaths ?? []),
-  ];
-  const binds = input.bindPaths ?? [];
-  for (const { target } of binds)
-    if (!within(resolve(target), resolve(input.homePath as string)))
-      throw new Error(
-        `runtime-bwrap: shared file target outside the run home ${target}`,
-      );
-  for (const path of [
-    ...(input.writePaths ?? []),
-    ...binds.map(({ source }) => source),
-  ]) {
-    if (
-      !isAbsolute(path) ||
-      protectedPaths.some(
-        (root) =>
-          within(
-            realpathSync(path),
-            existsSync(root) ? realpathSync(root) : resolve(root),
-          ) ||
-          within(
-            existsSync(root) ? realpathSync(root) : resolve(root),
-            realpathSync(path),
-          ),
-      )
-    )
-      throw new Error(`runtime-bwrap: protected write path ${path}`);
-  }
-  const mounts = new Map<string, boolean>();
-  const check = (path: string) => {
-    if (
-      !isAbsolute(path) ||
-      path === '/' ||
-      (deps.env.HOME && within(deps.env.HOME, path))
-    )
-      throw new Error(`runtime-bwrap: refusing broad or relative path ${path}`);
-    if (!existsSync(path))
-      throw new Error(`runtime-bwrap: required path is missing: ${path}`);
-    const actual = realpathSync(path);
-    if (
-      actual === '/' ||
-      (deps.env.HOME && within(realpathSync(deps.env.HOME), actual))
-    )
-      throw new Error(`runtime-bwrap: refusing broad path ${path}`);
-  };
-  const mount = (path: string, write: boolean) => {
-    check(path);
-    mounts.set(path, write);
-  };
-  for (const { source } of binds) check(source);
-  for (const path of [
-    ...SYSTEM.filter(existsSync),
-    ...softwarePaths(deps.env),
-    deps.cliRoot,
-    ...(input.sharedObjects ? [input.sharedObjects] : []),
-    ...(options.readPaths ?? []),
-    ...(input.readPaths ?? []),
-  ])
-    mount(path, false);
-  for (const path of [
-    ws,
-    input.homePath as string,
-    ...(input.writePaths ?? []),
-  ])
-    mount(path, true);
-  mount(deps.cliRoot, false);
+  const { ro, rw, binds } = validateMountPlan({
+    workspace: ws,
+    home: input.homePath as string,
+    privateState: deps.cachePath,
+    cliRoot: deps.cliRoot,
+    gitDir,
+    sharedObjects: input.sharedObjects,
+    mounts: options.readPaths,
+    readPaths: input.readPaths,
+    writePaths: input.writePaths,
+    binds: input.bindPaths,
+    toolPaths: [...SYSTEM.filter(existsSync), ...softwarePaths(deps.env)],
+    hostHome: deps.env.HOME,
+  });
+  // A path named twice is writable, but the CLI build never is.
+  const mounts = new Map<string, boolean>([
+    ...ro.map((path) => [path, false] as const),
+    ...rw.map((path) => [path, true] as const),
+    [deps.cliRoot, false],
+  ]);
   const bindings = [...mounts].sort(
     ([a], [b]) =>
       a.split(sep).length - b.split(sep).length || a.localeCompare(b),
@@ -257,12 +198,6 @@ export function bwrapRuntime(
         XDG_CONFIG_HOME: join(homePath, '.config'),
         XDG_DATA_HOME: join(homePath, '.local/share'),
       };
-      if (
-        within(realpathSync(deps.cachePath), realpathSync(input.workspacePath))
-      )
-        throw new Error(
-          'runtime-bwrap: private state must stay outside the worktree',
-        );
       const planPath = `${homePath}.launch.json`;
       writeFileSync(
         planPath,
@@ -289,27 +224,15 @@ export function bwrapRuntime(
         const pid = Number(readFileSync(pidPath, 'utf8'));
         if (!Number.isSafeInteger(pid) || pid < 2)
           throw new Error('runtime-bwrap: invalid launcher pid');
-        let owned = false;
-        try {
-          const command = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split(
-            '\0',
+        const stopped = await stopOwned(
+          pid,
+          ({ argv }) => argv[1] === launcher && argv[2] === planPath,
+          { graceMs: 1000, killMs: 1000 },
+        );
+        if (stopped === 'running')
+          throw new Error(
+            'runtime-bwrap: launcher did not stop; retaining the home',
           );
-          owned = command[1] === launcher && command[2] === planPath;
-        } catch (err) {
-          if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-        }
-        if (owned) {
-          process.kill(pid, 'SIGTERM');
-          for (let i = 0; i < 20 && existsSync(`/proc/${pid}`); i++)
-            await new Promise((done) => setTimeout(done, 50));
-          if (existsSync(`/proc/${pid}`)) process.kill(pid, 'SIGKILL');
-          for (let i = 0; i < 20 && existsSync(`/proc/${pid}`); i++)
-            await new Promise((done) => setTimeout(done, 50));
-          if (existsSync(`/proc/${pid}`))
-            throw new Error(
-              'runtime-bwrap: launcher did not stop; retaining the home',
-            );
-        }
       }
       rmSync(planPath, { force: true });
       rmSync(homePath, { recursive: true, force: true });

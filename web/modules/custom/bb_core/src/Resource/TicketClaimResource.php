@@ -9,6 +9,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Claim\ClaimConflictException;
 use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Conductor\ConductorRegistrar;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\jsonapi\ResourceResponse;
 use Drupal\jsonapi_resources\Resource\EntityResourceBase;
@@ -21,25 +22,27 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  */
 final class TicketClaimResource extends EntityResourceBase implements ContainerInjectionInterface {
 
-  use ConductorResolverTrait;
+  use ConductorRequestTrait;
 
   /**
    * Constructs a TicketClaimResource.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
    *   The entity type manager.
-   * @param \Drupal\Core\Session\AccountInterface $current_user
+   * @param \Drupal\Core\Session\AccountInterface $currentUser
    *   The current user account.
    * @param \Drupal\bb_core\Claim\TicketClaimService $ticketClaim
    *   The ticket claim service used to create a run for the given ticket.
+   * @param \Drupal\bb_core\Conductor\ConductorRegistrar $registrar
+   *   Resolves the caller's runner; the claim answers an inactive one itself.
    */
   public function __construct(
     EntityTypeManagerInterface $entity_type_manager,
-    AccountInterface $current_user,
+    private readonly AccountInterface $currentUser,
     private readonly TicketClaimService $ticketClaim,
+    private readonly ConductorRegistrar $registrar,
   ) {
     $this->entityTypeManager = $entity_type_manager;
-    $this->currentUser = $current_user;
   }
 
   /**
@@ -50,6 +53,7 @@ final class TicketClaimResource extends EntityResourceBase implements ContainerI
       $container->get('entity_type.manager'),
       $container->get('current_user'),
       $container->get('bb_core.ticket_claim'),
+      $container->get('bb_core.conductor_registrar'),
     );
   }
 
@@ -74,7 +78,7 @@ final class TicketClaimResource extends EntityResourceBase implements ContainerI
     try {
       $run = $this->ticketClaim->claim(
         $bb_ticket,
-        $this->resolveConductor($request),
+        $this->registrar->callerConductor($this->registrationId($request), $this->currentUser, FALSE),
         $this->leaseSeconds($request),
       );
     }

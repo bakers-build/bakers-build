@@ -36,8 +36,11 @@ them from the installed package, so they move with the CLI version:
   a kit, an existing sandbox is held (below) and the [warm template](./warm.md) is rebuilt under a
   new name; a moved install path (a Node upgrade) or a switch from a path to the bundled name of the
   same kit changes nothing.
+- **Links:** the runner hands sbx each bundled kit as a link,
+  `~/.cache/bakers/runtime-sbx/kits/<installation>/<kit>` (below `$XDG_CACHE_HOME` when set). sbx
+  names a local kit after its path and cuts that path at `@`, which npm's `@bakers-build` folder has.
 - **Own kits:** any other entry is passed to sbx as given: an absolute local directory (also
-  hashed), a Git reference or an OCI image.
+  hashed; its path must not contain `@`), a Git reference or an OCI image.
 - **Existing sandboxes** were created with the kits of their time. A sandbox whose recorded `kits`
   differ from the configured ones (another list, or a local kit whose files changed) is held,
   naming `sbx rm <name>`.

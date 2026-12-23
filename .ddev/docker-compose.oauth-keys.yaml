@@ -1,0 +1,7 @@
+# The site's OAuth signing keys outlive a restart, as in the stack (oauth_keys).
+services:
+  web:
+    volumes:
+      - oauth_keys:/var/www/oauth-keys
+volumes:
+  oauth_keys:

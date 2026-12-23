@@ -3,8 +3,8 @@
 //
 // This is the module a conductor-surface addon (`addons/remote-drupal`,
 // `addons/workspace-git`, `addons/herdr`, `addons/claude`, …) imports. It carries
-// ONLY the surface interfaces, the config contract, the preset view, and the two
-// tiny runtime helpers (`emptyAgentFootprint`, the `select*` slot selectors) — it
+// ONLY the surface interfaces, the config contract, the preset view, and small
+// runtime helpers (such as `stageHome` and the `select*` slot selectors) — it
 // imports NO engine, NO commander, NO dropsh runtime. Importing it therefore
 // costs an addon nothing at boot, unlike the package main (`@bakers-build/conductor`),
 // which pulls the whole run engine + the `conductor` command plugin.
@@ -70,6 +70,7 @@ export type { CommandRunOptions, EnvCommand } from './plugins/commands.js';
 export type {
   BbExecutor,
   ConductorStartContext,
+  DaemonContext,
   ExecutorCapabilities,
   HookContext,
   HookListener,
@@ -85,6 +86,8 @@ export type {
   RunnerContext,
   SpawnedSession,
   SpawnRunInput,
+  VpnAccess,
+  VpnSession,
   WorktreeTeardown,
 } from './plugins/executor.js';
 export type {
@@ -141,6 +144,7 @@ export type {
   FrozenTicket,
   InboxMessage,
   InboxSnapshot,
+  LeftoverTicket,
   RunMetrics,
   RunWriteAttributes,
   SiteToolClient,
@@ -149,12 +153,14 @@ export type {
   UncleanTicket,
 } from './plugins/remote.js';
 export { ConductorTakeoverRequired } from './plugins/remote.js';
+export { type RunHomeLayout, stageHome } from './plugins/run-home.js';
 export {
   type BbRuntime,
   hostRuntime,
   type RuntimeBoundary,
   type RuntimeEnvironment,
   type RuntimeLaunch,
+  type RuntimeLeftover,
   type RuntimePlugin,
   type RuntimeRun,
   type RuntimeTraits,

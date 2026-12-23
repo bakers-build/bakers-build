@@ -23,7 +23,7 @@ In every other case, a failed lookup included, the test jobs run. The lookup use
 token and the Actions API. `next` itself is never skipped: its push run builds and tests the images
 that both releases deploy.
 
-The `required` aggregate fails if any prerequisite fails or is cancelled, or is skipped for any
+The `required` aggregate ignores `composer_audit`. It fails if any other prerequisite fails or is cancelled, or is skipped for any
 other reason than these two or the event rules under [Runner selection](#runner-selection). It must be a required status check on `main` **and** on `next`: the PR
 into `next` is the only run of the PR checks for a release that reuses its `next` tree. Neither
 branch requires up-to-date branches, so two PRs that pass alone but break together are caught only
@@ -83,7 +83,7 @@ to its WarpBuild label when the variable is unset:
 |---|---|---|---|
 | checks | `RUNNER_CHECKS` | `warp-ubuntu-latest-x64-2x` | every `checks.yml` job except the after-merge jobs, including `required` and `report_failure`; `report_failure` in `release.yml` |
 | image gate | `RUNNER_IMAGE_GATE` | `warp-ubuntu-latest-x64-16x` | `image_gate` in `checks.yml` (PHPUnit with 16 processes, Playwright with 6 workers) |
-| after-merge | `RUNNER_AFTER_MERGE` | `warp-ubuntu-latest-x64-4x` | `tui_musl`, `release_rehearsal` in `checks.yml`; `release` in `release.yml`; `registry` and `transfer` in `registry-rehearsal.yml` |
+| after-merge | `RUNNER_AFTER_MERGE` | `warp-ubuntu-latest-x64-4x` | `composer_audit`, `tui_musl`, `release_rehearsal` in `checks.yml`; `release` in `release.yml`; `registry` and `transfer` in `registry-rehearsal.yml` |
 
 The variable holds a JSON label or label array. To send a tier back to the self-hosted
 `github-runner-1` (Docker via dind, one job at a time), set its variable; deleting it returns the
@@ -101,24 +101,32 @@ installs, restores and wipes a self-host stack and needs a disposable runner.
 
 PHPUnit, browser/integration tests and config import continue using the images built
 once by `scripts/ci/github-image-gate.sh` in `image_gate`. `image_gate`, `tui_musl` (musl
-compatibility) and `release_rehearsal` (package and release notes) are after-merge jobs. They run:
+compatibility), `release_rehearsal` (package and release notes) and `composer_audit` (advisories
+for locked Composer packages) are after-merge jobs. They run:
 
 - on every push to `next` and `main` and on manual dispatch, except a push to `main` whose tree
   already passed on `next` ([Checks](#checks)). A push runs only these: the other
   checks already passed in the PR on the same tree. The push run exports the tested images that
   `release.yml` deploys (`next` to develop, `main` to app);
-- on every PR into `main` whose tree has not passed on `next`. There, the aggregate `required` check fails when one of them fails or
-  is skipped;
+- on every PR into `main` whose tree has not passed on `next`. There, the aggregate `required` check fails when one of them
+  except `composer_audit` fails or is skipped;
 - not on PRs into `next`. There, `required` passes with them skipped, so their failures show up on
-  the push to `next` and block that deployment.
+  the push to `next` and, except for `composer_audit` findings, block that deployment.
 
-When a push or dispatch run on `next` has a failed job, `report_failure` runs
+An audit finding blocks nothing: when the audit step finds an advisory or cannot finish, its job and the
+run stay green, so `release.yml` still starts. A failure before that step (runner, container, checkout)
+fails the run like any other job. `required` ignores the job's result either way. On `next` the finding
+is filed as a ticket (below); on `main` and in PRs into `main` it is only in the job log. Abandoned
+packages are reported in the log and file nothing.
+
+When a push or dispatch run on `next` has a failed job or an audit finding, `report_failure` runs
 `scripts/ci/github-failure-ticket.sh`. It signs in to `https://app.bakers.build` as a service
 account and comments on the open BAKERS ticket titled `CI failure: GitHub checks on next`, or
 creates that ticket as a `bug` with recipe `superpowers` (workflow `bb_work`) when none is open
 and assigns it to the `cw-framework` runner with the label `auto`, so the runner carries it
 to `done` without approvals; a comment on an open ticket leaves its labels alone. The comment or ticket names the failed jobs, the
-commit and the run. When the `release` job of `release.yml` fails on `next` or `main`, the
+commit and the run; for an audit finding it links the `composer_audit` job log, which names the
+advisories. If only the audit found something, a failed report leaves the run green too. When the `release` job of `release.yml` fails on `next` or `main`, the
 `report_failure` job of `release.yml` runs the same script for its own ticket,
 `CI failure: GitHub release on <branch>`, so release and checks failures never share a ticket.
 Both jobs need repository secrets `BB_CI_CLIENT_ID` and `BB_CI_CLIENT_SECRET` (the service

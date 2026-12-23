@@ -21,7 +21,6 @@ use Drupal\jsonapi\ResourceResponse;
 use Drupal\jsonapi_resources\Resource\ResourceBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Route;
 
@@ -85,7 +84,7 @@ final class AddonsRegisterResource extends ResourceBase implements ContainerInje
     // Decoded as objects: an associative decode cannot tell {} from [].
     $body = json_decode($request->getContent());
     $attributes = is_object($body) && isset($body->data->attributes) ? $body->data->attributes : new \stdClass();
-    $conductor = $this->ownConductor((string) ($attributes->conductor_id ?? ''));
+    $conductor = $this->registrar->callerConductor((string) ($attributes->conductor_id ?? ''), $this->currentUser, FALSE);
     $workspace = $this->workspaceResolver->resolve($conductor);
     if (!$workspace instanceof BbWorkspaceInterface) {
       throw new NotFoundHttpException('The runner has no resolvable workspace.');
@@ -231,22 +230,6 @@ final class AddonsRegisterResource extends ResourceBase implements ContainerInje
         $addon->removeConductor($conductor)->save();
       }
     }
-  }
-
-  /**
-   * The conductor with that registration id, owned by the current user.
-   */
-  private function ownConductor(string $conductor_id): BbConductorInterface {
-    $conductors = $conductor_id === '' ? [] : $this->entityTypeManager->getStorage('bb_conductor')
-      ->loadByProperties(['conductor_id' => $conductor_id]);
-    $conductor = reset($conductors);
-    if (!$conductor instanceof BbConductorInterface) {
-      throw new NotFoundHttpException('No such runner.');
-    }
-    if (!$this->registrar->serves($conductor, $this->currentUser)) {
-      throw new AccessDeniedHttpException('Only the runner owner registers its addons.');
-    }
-    return $conductor;
   }
 
 }

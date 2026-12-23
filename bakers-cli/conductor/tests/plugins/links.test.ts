@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import { validateMessageDefinition } from '@bakers-build/message';
 import { describe, expect, it, vi } from 'vitest';
 import { commandRunner, type EnvCommand } from '../../src/plugins/commands.js';
@@ -362,12 +364,18 @@ describe('runLink', () => {
   it('redacts URLs in the error of a timeout', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     try {
+      const where = await ctx();
       const running = runLink(
-        login('echo "https://host.example/a?t=SECRET"; sleep 60'),
+        login(
+          'echo "https://host.example/a?t=SECRET"; touch printed; sleep 60',
+        ),
         'login',
         { user: 'lead' },
-        await ctx(),
+        where,
       ).catch((e: Error) => e.message);
+      // On a busy machine the shell prints late; a kill before that leaves no URL to redact.
+      const printed = join(where.worktreePath, 'printed');
+      while (!existsSync(printed)) await setImmediate();
       await vi.advanceTimersByTimeAsync(LINK_TIMEOUT_MS);
       const err = await running;
       expect(err).toMatch(/killed/);

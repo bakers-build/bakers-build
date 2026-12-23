@@ -15,7 +15,7 @@ import { type ListOutcome, messageOf } from '../../transport.js';
 import type { ParentCandidate } from './parents.js';
 
 /** A page of candidates for the My work parent picker. */
-export const MY_WORK_PARENT_PAGE_SIZE = 50;
+const MY_WORK_PARENT_PAGE_SIZE = 50;
 
 const toCandidate = (item: JsonApiResource): ParentCandidate => {
   const id = item.id ?? '';

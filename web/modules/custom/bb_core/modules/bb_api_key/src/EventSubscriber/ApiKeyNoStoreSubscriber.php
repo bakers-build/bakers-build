@@ -9,7 +9,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * Marks every create-API-key/service-account response `no-store`.
+ * Marks every response with a one-time secret `no-store`.
  *
  * The creating POST's response carries a one-time secret. A render
  * attachment cannot set this header: core's FinishResponseSubscriber rewrites
@@ -26,6 +26,7 @@ final class ApiKeyNoStoreSubscriber implements EventSubscriberInterface {
     'bb_api_key.add',
     'bb_api_key.service_account.add',
     'bb_api_key.service_account.key_add',
+    'bb_api_key.vpn_client',
   ];
 
   /**

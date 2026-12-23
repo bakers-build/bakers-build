@@ -21,7 +21,7 @@ export interface WorktreeEntry {
   open_workspace_id?: string;
 }
 
-export function parseWorktreeList(output: string): WorktreeEntry[] {
+function parseWorktreeList(output: string): WorktreeEntry[] {
   const parsed = parseJson(output, 'worktree list');
   const worktrees = isRecord(parsed)
     ? (parsed.result as { worktrees?: unknown } | undefined)?.worktrees
@@ -113,7 +113,7 @@ export async function listWorktrees(
  * or a plain workspace labelled with the branch that a run opened before the
  * host registered its clone as a worktree.
  */
-export async function cloneWorkspaceId(
+async function cloneWorkspaceId(
   execHerdr: HerdrExec,
   root: string | undefined,
   branch: string,

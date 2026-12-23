@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\bb_core\Plugin\Condition\BbUserAreaRoute;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Yaml\Yaml;
@@ -140,11 +139,6 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
       $account_emitted['conditions']['bb_user_area_route']['enabled'] ?? FALSE,
       'The account shell is selected by the bb_user_area_route condition.',
     );
-    self::assertContains(
-      'entity.bb_track_submission.canonical',
-      BbUserAreaRoute::ROUTES,
-      'The submission canonical route is in the user area the account shell covers.',
-    );
     self::assertLessThan($this->emitted['weight'], $account_emitted['weight'], 'The account shell is selected ahead of bb_shell.');
     foreach (['/time/submission/6b0f6a52-5e6d-4b9e-8f43-0c6a1f9d2a11', '/user/6/cancel'] as $path) {
       self::assertTrue($this->container->get('path.matcher')->matchPath($path, $this->emittedRequestPathPattern()), $path);
@@ -227,7 +221,6 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
    * renders on it.
    */
   public function testApiKeyCreateActionIsInTheAccountShell(): void {
-    self::assertContains('view.bb_api_keys.page', BbUserAreaRoute::ROUTES);
     $actions = static function (string $profile): array {
       $data = Yaml::parseFile(dirname(__DIR__, 7) . "/config/sync/island.profile.$profile.yml");
       return array_column($data['placements']['shell_page_header']['configuration']['component']['slots']['actions']['sources'], 'source_id');

@@ -100,6 +100,14 @@ final class InboxResourceTest extends KernelTestBase {
   }
 
   /**
+   * An inactive runner still reads its inbox: that is work in flight.
+   */
+  public function testInactiveRunnerReadsItsInbox(): void {
+    $this->conductor->set('active', FALSE)->save();
+    self::assertSame([], $this->pendingData($this->conductorOwner, (string) $this->conductor->get('conductor_id')->value)['messages']);
+  }
+
+  /**
    * A message left running past the answer window is failed by the inbox.
    */
   public function testStaleRunningMessageIsFailed(): void {

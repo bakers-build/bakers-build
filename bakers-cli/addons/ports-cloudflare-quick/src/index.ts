@@ -12,11 +12,16 @@ import {
   open as fsOpen,
   readdir as fsReaddir,
   readFile as fsReadFile,
-  readlink as fsReadlink,
 } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import type { PortsTransport } from '@bakers-build/addon-ports/transport';
 import {
+  type ProcessIdentity,
+  processIdentity,
+  stopOwned,
+} from '@bakers-build/core';
+import {
+  identityEquals,
   isOwnedArgv,
   type ManagedProcessIdentity,
   type QuickDeps,
@@ -44,6 +49,8 @@ export {
 
 const execFile = promisify(execFileCallback);
 const EXEC_TIMEOUT_MS = 5_000;
+/** A stopped cloudflared gets this long to end; it is never killed. */
+const STOP_WAIT_MS = 5_000;
 
 /** The `@bakers-build/addon-ports` entry's `with.transport.with` for this transport — empty:
  *  `cloudflared` is always resolved from `PATH` (BB-681 review I6/over-
@@ -86,45 +93,25 @@ function validateData(data: unknown): void {
   }
 }
 
+const managed = (
+  pid: number,
+  identity: ProcessIdentity,
+): ManagedProcessIdentity => ({
+  ...identity,
+  pid,
+  startTime: identity.startTime ?? -1,
+});
+
+/** An unreadable process is `null` like a gone one: never proven to be ours. */
 async function readProcIdentity(
   pid: number,
 ): Promise<ManagedProcessIdentity | null> {
   try {
-    const [exeLink, cmdlineRaw, statusRaw, statRaw] = await Promise.all([
-      fsReadlink(`/proc/${pid}/exe`).catch(() => ''),
-      fsReadFile(`/proc/${pid}/cmdline`, 'utf8'),
-      fsReadFile(`/proc/${pid}/status`, 'utf8'),
-      fsReadFile(`/proc/${pid}/stat`, 'utf8'),
-    ]);
-    const argv = cmdlineRaw.split('\0').filter((s) => s.length > 0);
-    const uidMatch = /^Uid:\s+(\d+)/m.exec(statusRaw);
-    const uid = uidMatch?.[1] ? Number(uidMatch[1]) : -1;
-    const afterComm = statRaw.slice(statRaw.lastIndexOf(')') + 2);
-    const startTime = Number(afterComm.split(' ')[19]);
-    return {
-      pid,
-      exe: exeLink.replace(/ \(deleted\)$/, ''),
-      argv,
-      uid,
-      startTime: Number.isFinite(startTime) ? startTime : -1,
-      bootId: await readBootId(),
-    };
+    const identity = processIdentity(pid);
+    return identity ? managed(pid, identity) : null;
   } catch {
     return null;
   }
-}
-
-let cachedBootId: string | null = null;
-async function readBootId(): Promise<string> {
-  if (cachedBootId) return cachedBootId;
-  try {
-    const stat = await fsReadFile('/proc/stat', 'utf8');
-    const match = /^btime (\d+)/m.exec(stat);
-    cachedBootId = match?.[1] ?? 'unknown';
-  } catch {
-    cachedBootId = 'unknown';
-  }
-  return cachedBootId;
 }
 
 async function listProcPids(): Promise<number[]> {
@@ -242,28 +229,18 @@ export function createNodeDeps(): QuickDeps {
       }
     },
     getProcessIdentity: (pid) => readProcIdentity(pid),
-    kill: (pid) => {
-      try {
-        process.kill(pid, 'SIGTERM');
-      } catch {
-        // already gone
-      }
-    },
-    waitExit: async (pid, timeoutMs, signal) => {
-      const deadline = Date.now() + timeoutMs;
-      for (;;) {
-        if (signal?.aborted) return false;
-        const identity = await readProcIdentity(pid);
-        if (!identity) return true;
-        if (Date.now() >= deadline) return false;
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-    },
-    bootId: readBootId,
+    stop: (identity, signal) =>
+      stopOwned(
+        identity.pid,
+        (now) => identityEquals(managed(identity.pid, now), identity),
+        { graceMs: STOP_WAIT_MS, signal },
+      ),
+    // The boot is the host's, so this process names it for every other.
+    bootId: async () =>
+      (await readProcIdentity(process.pid))?.bootId ?? 'unknown',
     env: process.env,
     urlWaitMs: 15_000,
     pollMs: 250,
-    killWaitMs: 5_000,
   };
 }
 

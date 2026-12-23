@@ -1,6 +1,14 @@
 /** Supplies the executor and the worktree slot through its preset. */
+// biome-ignore lint/plugin: the default a new project config starts with
 export const DEFAULT_SLOT_ADDON = '@bakers-build/addon-herdr';
-export const DEFAULT_CONDUCTOR_AGENT_ADDONS = `['${DEFAULT_SLOT_ADDON}']`;
+/** The server a connection gets when neither it nor the project names one. */
+// biome-ignore lint/plugin: the default server
+export const DEFAULT_SERVER_ADDON = '@bakers-build/addon-remote-drupal';
+// biome-ignore lint/plugin: named in a comment of the generated machine config
+const EXAMPLE_EXECUTOR_ADDON = '@bakers-build/addon-herdr-core';
+// biome-ignore lint/plugin: every generated connection loads it
+export const ESSENTIALS_ADDON = '@bakers-build/addon-essentials';
+const DEFAULT_CONDUCTOR_AGENT_ADDONS = `['${DEFAULT_SLOT_ADDON}']`;
 
 export type ConnectionAuthType =
   | 'oauth2_client_credentials'
@@ -39,7 +47,7 @@ export default {
   site: { base_url: ${JSON.stringify(inputs.baseUrl)}, jsonapi_prefix: '/jsonapi' },
 ${inputs.workspaceId ? `  workspace_id: ${JSON.stringify(inputs.workspaceId)},\n` : ''}
   plugins: [
-    { plugin: '@bakers-build/addon-essentials' },
+    { plugin: '${ESSENTIALS_ADDON}' },
     { plugin: '@dropsh/plugin-oauth2', export: 'oauth2Plugin', with: {
       id: 'bakers', default: true, type: ${type}, scope: 'bb:session',
       ${credential}
@@ -56,7 +64,7 @@ export function renderHostMachine(inputs: {
   return `// @bakers-schema-version 1
 // Local host identity. The run budget is set on the machine in the backend;
 // server credentials belong to the connection (connections/default.js). An
-// \`executor\` slot here (e.g. \`{ use: '@bakers-build/addon-herdr-core' }\`)
+// \`executor\` slot here (e.g. \`{ use: '${EXAMPLE_EXECUTOR_ADDON}' }\`)
 // overrides every project's executor on this machine.
 /** @type {import('@bakers-build/core').MachineConfig} */
 export default {
@@ -84,7 +92,7 @@ export function renderCommittedConfig(inputs: {
 //
 // Each addon in \`addons\` fills its slots through its preset: herdr supplies
 // the executor and the worktree. The server comes from the connection,
-// by default @bakers-build/addon-remote-drupal.
+// by default ${DEFAULT_SERVER_ADDON}.
 
 /** @type {import('@bakers-build/core').ProjectConfig} */
 export default {

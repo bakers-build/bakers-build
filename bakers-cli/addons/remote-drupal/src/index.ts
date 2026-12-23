@@ -21,6 +21,7 @@ import type {
   FinalizableRun,
   FrozenTicket,
   InboxSnapshot,
+  LeftoverTicket,
   PreviewSession,
   RemotePlugin,
   RunMetrics,
@@ -29,6 +30,7 @@ import type {
   Ticket,
   TicketMetric,
   UncleanTicket,
+  VpnSession,
 } from '@bakers-build/conductor/contract';
 import {
   AmbiguousProjectNameError,
@@ -237,8 +239,8 @@ export class DrupalBbRemote implements BbRemote {
       data: {
         attributes: {
           lease_seconds: c.leaseSeconds,
-          // Server (`ConductorResolverTrait`) narrows to the caller's conductor
-          // by conductor_id (legacy machine_id still accepted).
+          // The server resolves the caller's own conductor by conductor_id
+          // (legacy machine_id still accepted).
           conductor_id: c.conductorId,
           ...(c.excludeTickets?.length
             ? { exclude_tickets: c.excludeTickets }
@@ -534,6 +536,22 @@ export class DrupalBbRemote implements BbRemote {
     if (!session || !('zone' in session))
       throw new Error('bakers/preview/session answered no session');
     return session;
+  }
+
+  async vpnSession(conductorId: string): Promise<VpnSession> {
+    const res = (await this.api.post('bakers/vpn/session', {
+      data: { attributes: { conductor_id: conductorId } },
+    })) as { data?: { attributes?: Partial<VpnSession> } };
+    const { login_server: login, machine_uuid } = res.data?.attributes ?? {};
+    if (login !== null && typeof login !== 'string')
+      throw new Error('bakers/vpn/session answered no login server');
+    return { login_server: login, ...(machine_uuid ? { machine_uuid } : {}) };
+  }
+
+  async vpnJoin(conductorId: string, loginId: string): Promise<void> {
+    await this.api.post('bakers/vpn/join', {
+      data: { attributes: { conductor_id: conductorId, login_id: loginId } },
+    });
   }
 
   async previewHost(
@@ -920,7 +938,13 @@ export class DrupalBbRemote implements BbRemote {
     // relationship carries the assigned conductor's `machine_id` — the same
     // nested filter the sibling reaper queries (`fetchFinalizableRuns` etc.)
     // use.
-    const fields = ['branch_name', 'state', 'base_branch', 'links'];
+    const fields = [
+      'identifier',
+      'branch_name',
+      'state',
+      'base_branch',
+      'links',
+    ];
     const uncleaned = await this.api
       .collection('bb_ticket')
       .where('conductor_id.conductor_id', '=', id)
@@ -944,6 +968,7 @@ export class DrupalBbRemote implements BbRemote {
     return Promise.all(
       [...byUuid.values()].map(async (r) => ({
         ticketUuid: r.id,
+        identifier: r.attr<string>('identifier') ?? '',
         branchName: r.attr<string>('branch_name') ?? '',
         state: r.attr<string>('state') ?? '',
         baseBranch: r.attr<string>('base_branch') ?? '',
@@ -1088,6 +1113,33 @@ export class DrupalBbRemote implements BbRemote {
       return null;
     }
     return { uuid: t.id, title: t.attr<string>('title') ?? '' };
+  }
+
+  async findLeftoverTicket(
+    project: string,
+    identifier: string,
+  ): Promise<LeftoverTicket | null> {
+    const t = await this.api
+      .collection('bb_ticket')
+      .where('identifier', '=', identifier)
+      .where('project_id.id', '=', await this.projectUuid(project))
+      .fields(['identifier', 'closed', 'cleaned_up'])
+      .first();
+    if (!t) return null;
+    const active = await this.api
+      .collection('bb_run')
+      .where('ticket_id.id', '=', t.id)
+      .whereIn('state', ACTIVE)
+      .fields(['drupal_internal__id'])
+      .first();
+    return {
+      ticketUuid: t.id,
+      identifier: t.attr<string>('identifier') ?? '',
+      closed: t.attr<unknown>('closed') === true,
+      cleanedUp: t.attr<unknown>('cleaned_up') === true,
+      active: active !== null,
+      ...(await this.latestRun(t.id)),
+    };
   }
 
   private readonly projectUuidCache = new Map<string, string>();

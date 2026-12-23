@@ -6,7 +6,6 @@ namespace Drupal\bb_core\Plugin\UiPatterns\Source;
 
 use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\Core\Cache\CacheableMetadata;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Menu\LocalActionManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
@@ -17,6 +16,9 @@ use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Form\BbRestartRunsForm;
+use Drupal\bb_core\Form\InterventionLinks;
+use Drupal\bb_core\Run\ActiveRuns;
+use Drupal\bb_core\Run\RunInterventions;
 use Drupal\bb_core\Ticket\TicketInterventions;
 use Drupal\ui_patterns\Attribute\Source;
 use Drupal\ui_patterns\SourcePluginBase;
@@ -47,9 +49,19 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
   protected LocalActionManagerInterface $localActions;
 
   /**
-   * Loads the ticket's active runs.
+   * Finds the ticket's open runs.
    */
-  protected EntityTypeManagerInterface $entityTypeManager;
+  protected ActiveRuns $activeRuns;
+
+  /**
+   * Says which run actions the visitor may take.
+   */
+  protected RunInterventions $runInterventions;
+
+  /**
+   * Says whether the visitor may freeze, unfreeze or cancel the ticket.
+   */
+  protected TicketInterventions $ticketInterventions;
 
   /**
    * {@inheritdoc}
@@ -57,7 +69,9 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->localActions = $container->get('plugin.manager.menu.local_action');
-    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->activeRuns = $container->get('bb_core.active_runs');
+    $instance->runInterventions = $container->get('bb_core.run_interventions');
+    $instance->ticketInterventions = $container->get('bb_core.ticket_interventions');
     return $instance;
   }
 
@@ -77,11 +91,11 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
       ...$this->localActionItems($cache),
       ...$this->linkItems($ticket),
     ];
-    if (TicketInterventions::mayCancelTicket($ticket)) {
+    if ($this->ticketInterventions->mayCancelTicket($ticket)) {
       $items[] = ['tone' => 'danger'] + $this->dialogItem(
         (string) $this->t('Cancel ticket'),
-        TicketInterventions::confirmationUrl($ticket, NULL, FALSE),
-        TicketInterventions::confirmationUrl($ticket, NULL, TRUE),
+        InterventionLinks::confirmationUrl($ticket, NULL, FALSE),
+        InterventionLinks::confirmationUrl($ticket, NULL, TRUE),
       );
     }
     $build['edit'] = $this->editButton($ticket);
@@ -117,21 +131,21 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
     if ($review->access()) {
       $items[] = ['label' => (string) $this->t('Write review'), 'url' => $review->toString()];
     }
-    if (TicketInterventions::mayRestartTicket($ticket)) {
+    if ($this->runInterventions->mayRestartTicket($ticket)) {
       $items[] = [
         'label' => (string) $this->t('Restart runs'),
         'url' => BbRestartRunsForm::confirmationUrl($ticket, FALSE)->toString(),
         'attributes' => BbRestartRunsForm::dialogAttributes($ticket)->toArray(),
       ];
     }
-    $active = TicketInterventions::activeRuns($ticket, $this->entityTypeManager);
-    krsort($active);
-    foreach ($active as $run) {
-      if (TicketInterventions::mayCancelActiveRun($run, $ticket)) {
+    $open = $this->activeRuns->openRuns($ticket);
+    krsort($open);
+    foreach ($open as $run) {
+      if ($this->runInterventions->allowed(RunInterventions::CANCEL, $run)) {
         $items[] = $this->dialogItem(
           (string) $this->t('Cancel run'),
-          TicketInterventions::confirmationUrl($ticket, $run, FALSE),
-          TicketInterventions::confirmationUrl($ticket, $run, TRUE),
+          InterventionLinks::confirmationUrl($ticket, $run, FALSE),
+          InterventionLinks::confirmationUrl($ticket, $run, TRUE),
         );
         break;
       }
@@ -147,8 +161,8 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
    */
   private function freezeItems(BbTicketInterface $ticket): array {
     $freeze = match (TRUE) {
-      TicketInterventions::mayUnfreeze($ticket) => FALSE,
-      TicketInterventions::mayFreeze($ticket) => TRUE,
+      $this->ticketInterventions->mayUnfreeze($ticket) => FALSE,
+      $this->ticketInterventions->mayFreeze($ticket) => TRUE,
       default => NULL,
     };
     if ($freeze === NULL) {
@@ -158,8 +172,8 @@ final class BbTicketInterventionsSource extends SourcePluginBase implements Cont
     return [
       $this->dialogItem(
         (string) $label,
-        TicketInterventions::freezeUrl($ticket, $freeze, FALSE),
-        TicketInterventions::freezeUrl($ticket, $freeze, TRUE),
+        InterventionLinks::freezeUrl($ticket, $freeze, FALSE),
+        InterventionLinks::freezeUrl($ticket, $freeze, TRUE),
       ),
     ];
   }

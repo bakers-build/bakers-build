@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * A runner fetches its preview transport settings, token and host names.
@@ -136,6 +137,64 @@ final class PreviewSessionTest extends KernelTestBase {
     $other = $this->createConductor('node-other', $this->conductorOwner);
     $this->expectException(AccessDeniedHttpException::class);
     $this->host($this->conductorOwner, $this->ticket->getIdentifier(), 'web', $other);
+  }
+
+  /**
+   * The identifier matches in any case.
+   */
+  public function testHostAcceptsLowercaseIdentifier(): void {
+    self::assertSame(
+      $this->host($this->conductorOwner, $this->ticket->getIdentifier(), 'web'),
+      $this->host($this->conductorOwner, strtolower($this->ticket->getIdentifier()), 'web'),
+    );
+  }
+
+  /**
+   * An inactive runner gets no host, and a malformed key is unprocessable.
+   */
+  public function testHostRefusals(): void {
+    $valid = [
+      'conductor_id' => $this->conductor->getConductorId(),
+      'ticket' => $this->ticket->getIdentifier(),
+      'key' => 'web',
+    ];
+    $malformed = ['key' => 'not a key'] + $valid;
+    self::assertSame(422, $this->refusal(PreviewHostResource::class, $malformed));
+    $this->conductor->set('active', FALSE)->save();
+    self::assertSame(403, $this->refusal(PreviewHostResource::class, $valid));
+    // Deactivating also unassigns the ticket, a 403 of its own; the runner is
+    // checked before the key, so only its refusal turns this 422 into a 403.
+    self::assertSame(403, $this->refusal(PreviewHostResource::class, $malformed));
+  }
+
+  /**
+   * An unknown, missing or malformed runner id is not found on both endpoints.
+   */
+  public function testUnknownConductor404(): void {
+    foreach ([PreviewSessionResource::class, PreviewHostResource::class] as $class) {
+      self::assertSame(404, $this->refusal($class, ['conductor_id' => 'node-unknown']));
+      self::assertSame(404, $this->refusal($class, []));
+      self::assertSame(404, $this->refusal($class, ['conductor_id' => ['node-inbox']]));
+    }
+  }
+
+  /**
+   * The HTTP status a resource refuses the runner's owner with.
+   *
+   * @param class-string<\Drupal\bb_preview\Resource\PreviewSessionResource|\Drupal\bb_preview\Resource\PreviewHostResource> $class
+   *   The resource class.
+   * @param array<string, mixed> $attributes
+   *   The request attributes.
+   */
+  private function refusal(string $class, array $attributes): int {
+    $this->container->get('current_user')->setAccount($this->conductorOwner);
+    try {
+      $this->resource($class)->process($this->jsonRequest($attributes));
+    }
+    catch (HttpException $e) {
+      return $e->getStatusCode();
+    }
+    self::fail('The request was expected to be refused.');
   }
 
   /**

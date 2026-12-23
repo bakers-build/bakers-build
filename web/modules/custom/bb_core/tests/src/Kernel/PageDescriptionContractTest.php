@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Plugin\Condition\BbUserAreaRoute;
+use Drupal\Core\Routing\RouteMatch;
 use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -13,6 +14,8 @@ use Symfony\Component\Yaml\Yaml;
 
 /**
  * Every shell page route carries a one-sentence `_description` default.
+ *
+ * Also which of them the account shell covers.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -159,6 +162,35 @@ final class PageDescriptionContractTest extends KernelTestBase {
     }
     return str_contains($route->getPath(), '{bb_ticket}')
       && !str_starts_with($name, 'entity.bb_run.');
+  }
+
+  /**
+   * The account shell covers exactly these routes, each declared by its owner.
+   */
+  public function testUserAreaRoutes(): void {
+    $matched = [];
+    foreach ($this->container->get('router.route_provider')->getAllRoutes() as $name => $route) {
+      $condition = new BbUserAreaRoute(['enabled' => TRUE], 'bb_user_area_route', [], new RouteMatch($name, $route));
+      if ($condition->evaluate()) {
+        $matched[] = $name;
+      }
+    }
+    sort($matched);
+    self::assertSame([
+      'bb_activity.notifications',
+      'bb_api_key.add',
+      'bb_api_key.delete',
+      'bb_core.user.profile',
+      'bb_track.schedule',
+      'entity.bb_machine.canonical',
+      'entity.bb_track_submission.canonical',
+      'entity.user.canonical',
+      'entity.user.edit_form',
+      'view.bb_api_keys.page',
+      'view.conductors.user_list',
+      'view.machines.user_list',
+      'view.worklog.personal',
+    ], $matched);
   }
 
   /**

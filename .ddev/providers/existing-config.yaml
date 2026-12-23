@@ -7,7 +7,7 @@ db_import_command:
     (
       set -ex
       drush site:install --existing-config -y
-    ) >"${LOG}" 2>&1
+    )>"${LOG}" 2>&1
     rc=$?
     cat "${LOG}" || true
     exit "${rc}"

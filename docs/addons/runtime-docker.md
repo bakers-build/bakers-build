@@ -60,7 +60,7 @@ point, not what that script calls. See [residual risks](/provision/security/shar
 ## Allowlist mode
 
 With `egress: 'allowlist'`, runs join the internal network `bb-runtime-<conductorKey>`.
-Each runner’s proxy is its runs’ only way out: HTTPS to [`network.allow`](/configuration/slot-catalogs#network) hosts (others get `403` and fail the run), the agent's model API with the
+Each runner’s proxy is its runs’ only way out: HTTPS to [`network.allow`](/configuration/slot-catalogs#network) hosts (others get `403` and are logged), the agent's model API with the
 real credential added by the proxy, and the runner tool server. The run holds a placeholder key.
 Each runner's proxy serves one model API. The host's `127.0.0.1` is not
 reachable; use the runner tools for DDEV and ports.

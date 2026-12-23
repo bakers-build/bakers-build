@@ -20,6 +20,7 @@ import type {
   AddonEnv,
   ForgeBackend,
   ForgeCheck,
+  ForgeChecks,
   ForgePr,
   ForkTarget,
   ReviewerResult,
@@ -217,8 +218,8 @@ function transferRun(clone: RunClone): RunClone {
   return saved;
 }
 
-export const LOG_DEFAULT_BYTES = 16_384;
-export const LOG_MAX_BYTES = 262_144;
+const LOG_DEFAULT_BYTES = 16_384;
+const LOG_MAX_BYTES = 262_144;
 
 const json = (value: unknown): ToolResult => ({
   text: JSON.stringify(value, null, 2),
@@ -227,19 +228,54 @@ const json = (value: unknown): ToolResult => ({
 export type Overall = 'success' | 'failure' | 'pending' | 'no_required_checks';
 
 /** Required by the forge, or the aggregate check a workflow names `required`. */
-export const isRequired = (c: ForgeCheck): boolean =>
+const isRequired = (c: ForgeCheck): boolean =>
   c.required || c.name === 'required';
 
 const isRed = (c: ForgeCheck): boolean =>
   c.status === 'failure' || c.conclusion === 'skipped';
 
+/**
+ * The required checks that are not green. Without branch rules every check is
+ * required, so a skipped one passes there unless it is named `required` or
+ * nothing but skipped checks exists.
+ */
+function blocking(checks: ForgeChecks): ForgeCheck[] {
+  const skipPasses =
+    checks.rulesUnavailable !== undefined &&
+    checks.some((c) => c.conclusion !== 'skipped');
+  return checks.filter(
+    (c) =>
+      isRequired(c) &&
+      (isRed(c) || c.status !== 'success') &&
+      !(skipPasses && c.conclusion === 'skipped' && c.name !== 'required'),
+  );
+}
+
 /** Failure first, then pending, over the required checks; none required is never green. */
-export function overall(checks: readonly ForgeCheck[]): Overall {
-  const required = checks.filter(isRequired);
-  if (required.length === 0) return 'no_required_checks';
-  if (required.some(isRed)) return 'failure';
-  if (required.some((c) => c.status !== 'success')) return 'pending';
-  return 'success';
+export function overall(checks: ForgeChecks): Overall {
+  if (!checks.some(isRequired)) return 'no_required_checks';
+  const open = blocking(checks);
+  if (open.some(isRed)) return 'failure';
+  return open.length > 0 ? 'pending' : 'success';
+}
+
+/**
+ * Why a PR whose newest runs show no check may not merge; undefined once
+ * `approved` names its head and no run, earlier ones included, has a check.
+ */
+async function withoutChecksBlocker(
+  b: ForgeBackend,
+  pr: ForgePr,
+  approved: unknown,
+): Promise<string | undefined> {
+  const earlier = await b.checks(pr.headSha, pr.base, { allRuns: true });
+  if (earlier.length > 0)
+    return `its head ${pr.headSha} has only checks of earlier runs: ${earlier.map((c) => c.name).join(', ')}`;
+  if (approved === undefined)
+    return `its head ${pr.headSha} has no checks; once a person approved merging that commit without checks, pass it as approved_without_checks`;
+  if (approved !== pr.headSha)
+    return `approved_without_checks names ${approved}, but its head is ${pr.headSha}; a person must approve that commit`;
+  return undefined;
 }
 
 export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
@@ -445,7 +481,15 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         allRuns: req.args.all_runs === true,
         ...(fork ? { fork } : {}),
       });
-      return json({ ref, base, overall: overall(checks), checks });
+      return json({
+        ref,
+        base,
+        overall: overall(checks),
+        ...(checks.rulesUnavailable === undefined
+          ? {}
+          : { rules: checks.rulesUnavailable }),
+        checks,
+      });
     },
 
     forge_merge: async (req) => {
@@ -473,13 +517,18 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const blocker = await b.mergeBlocker(pr);
       if (blocker) throw new Error(`PR/MR ${pr.url} cannot merge: ${blocker}`);
       const checks = await b.checks(pr.headSha, pr.base);
-      if (overall(checks) === 'no_required_checks')
+      if (checks.length === 0) {
+        const why = await withoutChecksBlocker(
+          b,
+          pr,
+          req.args.approved_without_checks,
+        );
+        if (why) throw new Error(`PR/MR ${pr.url} cannot merge: ${why}`);
+      } else if (overall(checks) === 'no_required_checks')
         throw new Error(
           `PR/MR ${pr.url} cannot merge: no required checks reported`,
         );
-      const notGreen = checks.filter(
-        (c) => isRequired(c) && (isRed(c) || c.status !== 'success'),
-      );
+      const notGreen = blocking(checks);
       if (notGreen.length > 0)
         throw new Error(
           `PR/MR ${pr.url} has required checks that are not green: ${notGreen.map((c) => `${c.name} (${c.conclusion ?? c.status})`).join(', ')}`,

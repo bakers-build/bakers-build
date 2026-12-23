@@ -7,8 +7,10 @@
 // behaviour; this file only wires them to `child_process` and `/proc`.
 
 import { execFile as execFileCallback } from 'node:child_process';
+import { existsSync, readlinkSync } from 'node:fs';
 import { readFile, readlink, stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
+import { type ProcessIdentity, processIdentity } from '@bakers-build/core';
 import type { HttpProbe } from './claims.js';
 import type { HostDiscoveryDeps } from './discovery.js';
 import { nodeLockDeps } from './lock.js';
@@ -99,31 +101,26 @@ export const nodeDiscoveryDeps: HostDiscoveryDeps = {
   },
 };
 
-/**
- * AC6 — `/proc/<pid>/stat`'s 22nd field (start time, in clock ticks since
- * boot): a stronger PID-reuse guard than cmdline/deleted-cwd alone, which
- * could coincidentally match a reused pid running a similar-looking process.
- * Pure and exported so the field-counting (the 2nd field is `(comm)`, which
- * may itself contain spaces/parens) is directly testable without `/proc`.
- */
-export function parseProcStatStartTime(stat: string): number | null {
-  const afterComm = stat.slice(stat.lastIndexOf(')') + 2);
-  const fields = afterComm.split(' ');
-  // Field 3 is state (already consumed above as field 2's successor is index
-  // 0 here); starttime is the 22nd field overall, i.e. index 19 of this
-  // remainder (22 - 3 = 19, since fields 1-2 are `pid`/`comm`).
-  const startTime = Number(fields[19]);
-  return Number.isFinite(startTime) ? startTime : null;
+/** Whether a process's working directory was removed; `undefined` when the
+ *  process is gone or unreadable. */
+export function cwdDeleted(pid: number): boolean | undefined {
+  try {
+    return (
+      readlinkSync(`/proc/${pid}/cwd`).endsWith(' (deleted)') ||
+      !existsSync(`/proc/${pid}/cwd`)
+    );
+  } catch {
+    return undefined;
+  }
 }
 
-/** `null` when the process is gone or the field cannot be parsed — no
- *  process to compare a start time against either way. */
-export async function processStartTime(pid: number): Promise<number | null> {
-  try {
-    return parseProcStatStartTime(await readFile(`/proc/${pid}/stat`, 'utf8'));
-  } catch {
-    return null;
-  }
+/** A running `cloudflared` as listed, with what identifies it later. */
+export interface CloudflaredProcess {
+  readonly pid: number;
+  readonly cwd: string;
+  readonly deleted: boolean;
+  readonly cmdline: string;
+  readonly identity: ProcessIdentity;
 }
 
 /**
@@ -155,38 +152,33 @@ export function isPluggableTransportManaged(cmdline: string): boolean {
  * a pluggable transport's own managed process, never generic reap's to kill.
  */
 export async function listCloudflaredProcesses(): Promise<
-  {
-    pid: number;
-    cwd: string;
-    deleted: boolean;
-    cmdline: string;
-    startTime: number | null;
-  }[]
+  CloudflaredProcess[]
 > {
   const { stdout } = await execFile('ps', ['-eo', 'pid,comm'], {
     timeout: EXEC_TIMEOUT_MS,
   }).catch(() => ({
     stdout: '',
   }));
-  const processes: {
-    pid: number;
-    cwd: string;
-    deleted: boolean;
-    cmdline: string;
-    startTime: number | null;
-  }[] = [];
+  const processes: CloudflaredProcess[] = [];
   for (const line of stdout.split('\n')) {
     if (!/cloudflared/.test(line)) continue;
     const pid = Number(line.trim().split(/\s+/)[0]);
     if (!Number.isInteger(pid) || pid <= 0) continue;
     const info = await nodeDiscoveryDeps.processInfo(pid);
-    if (info && !isPluggableTransportManaged(info.cmdline))
+    if (!info || isPluggableTransportManaged(info.cmdline)) continue;
+    let identity: ProcessIdentity | undefined;
+    try {
+      identity = processIdentity(pid);
+    } catch {
+      // Unreadable: never ours to stop.
+    }
+    if (identity)
       processes.push({
         pid,
         cwd: info.path,
         deleted: info.deleted,
         cmdline: info.cmdline,
-        startTime: await processStartTime(pid),
+        identity,
       });
   }
   return processes;
@@ -207,26 +199,6 @@ export async function readLegacyTunnelPids(
 ): Promise<ReadonlySet<number>> {
   const state = await readTunnelState(worktree, nodeStateDeps);
   return new Set(state.tunnels.map((t) => t.pid));
-}
-
-/**
- * Is `pid` owned by this process's own user? Legacy reap must never kill
- * another user's process (plan review focus 4) — even an own-user match is
- * re-validated by the caller against fresh `processInfo` immediately before
- * `SIGTERM`, to close the PID-reuse race between listing and killing.
- */
-export async function isOwnedByCurrentUser(pid: number): Promise<boolean> {
-  try {
-    const status = await readFile(`/proc/${pid}/status`, 'utf8');
-    const match = /^Uid:\s+(\d+)/m.exec(status);
-    return (
-      match !== undefined &&
-      match !== null &&
-      Number(match[1]) === process.getuid?.()
-    );
-  } catch {
-    return false;
-  }
 }
 
 /** BB-676 Task 4 — a bounded, non-redirecting Storybook probe over real `fetch`. */

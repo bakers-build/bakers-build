@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import type { RuntimePlugin } from './runtime.js';
 
 /** Whether an agent's sandbox can start on this machine; see {@link BbAgent.sandboxPreflight}. */
 export type SandboxPreflight =
@@ -17,13 +18,11 @@ export interface SandboxHost {
 }
 
 export function runtimeSandboxWarning(
-  runtime = 'host',
-  /** The runtime declares its own preflight. */
-  checked = false,
+  runtime?: Pick<RuntimePlugin, 'id' | 'preflight' | 'probesAgent'>,
 ): string | undefined {
-  // runtime-docker probes its agent with a run's mounts before the first launch.
-  if (checked || runtime === 'host' || runtime === 'docker') return;
-  return `Sandbox preflight checks the host only; runtime ${runtime} is not checked. Sandbox tools and namespace support must be available inside the runtime; permissions remain unchanged.`;
+  if (!runtime || runtime.id === 'host') return;
+  if (runtime.preflight || runtime.probesAgent) return;
+  return `Sandbox preflight checks the host only; runtime ${runtime.id} is not checked. Sandbox tools and namespace support must be available inside the runtime; permissions remain unchanged.`;
 }
 
 export function systemSandboxHost(env = process.env): SandboxHost {

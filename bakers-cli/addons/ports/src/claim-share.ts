@@ -6,7 +6,7 @@
 import type { ClaimedDiscovery, ClaimedService } from './claims.js';
 
 /** Eligible = a healthy (or prepared-Drupal-passthrough) claim with a rule. */
-export function eligible(service: ClaimedService): boolean {
+function eligible(service: ClaimedService): boolean {
   return service.rules.length > 0;
 }
 

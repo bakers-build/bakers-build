@@ -1,0 +1,324 @@
+{
+    "assignee": {
+        "type": "map",
+        "label": "Assignee",
+        "description": "The saved account.",
+        "required": true,
+        "nullable": true,
+        "constraints": [],
+        "properties": {
+            "mail": {
+                "type": "string",
+                "label": "Mail",
+                "description": "The e-mail address, null without mail view access.",
+                "required": true,
+                "nullable": true,
+                "constraints": []
+            },
+            "name": {
+                "type": "string",
+                "label": "Name",
+                "description": "The display name.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "service_account": {
+                "type": "boolean",
+                "label": "Service account",
+                "description": "Whether the account is a workspace service account, not a person.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "uuid": {
+                "type": "string",
+                "label": "UUID",
+                "description": "The user UUID.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            }
+        }
+    },
+    "base_branch": {
+        "type": "string",
+        "label": "Base branch",
+        "description": "The branch the ticket’s work is based on.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "blocked_by": {
+        "type": "list",
+        "label": "Blocked by",
+        "description": "The readable tickets this one waits for; unreadable blockers are omitted.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Blocker",
+            "description": "One blocking ticket.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "identifier": {
+                    "type": "string",
+                    "label": "Identifier",
+                    "description": "The ticket identifier, e.g. BAKERS-15.",
+                    "required": true,
+                    "nullable": true,
+                    "constraints": []
+                },
+                "state": {
+                    "type": "string",
+                    "label": "State",
+                    "description": "The ticket’s workflow state id.",
+                    "required": true,
+                    "nullable": true,
+                    "constraints": []
+                },
+                "title": {
+                    "type": "string",
+                    "label": "Title",
+                    "description": "The ticket title.",
+                    "required": true,
+                    "nullable": true,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "conductor": {
+        "type": "string",
+        "label": "Conductor",
+        "description": "The saved conductor UUID.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "description": {
+        "type": "string",
+        "label": "Description",
+        "description": "The saved description as Markdown source.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "environments": {
+        "type": "list",
+        "label": "Environments",
+        "description": "The saved environment names.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "string",
+            "label": "Environment",
+            "description": "One environment name.",
+            "required": true,
+            "nullable": false,
+            "constraints": []
+        }
+    },
+    "frozen": {
+        "type": "boolean",
+        "label": "Frozen",
+        "description": "Whether the ticket is frozen.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "identifier": {
+        "type": "string",
+        "label": "Identifier",
+        "description": "The ticket identifier, e.g. BAKERS-15.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "labels": {
+        "type": "list",
+        "label": "Labels",
+        "description": "The saved label names.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "string",
+            "label": "Label",
+            "description": "One label name.",
+            "required": true,
+            "nullable": false,
+            "constraints": []
+        }
+    },
+    "links": {
+        "type": "list",
+        "label": "Links",
+        "description": "The saved links.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Link",
+            "description": "One link.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "label": "Title",
+                    "description": "The link text.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "uri": {
+                    "type": "string",
+                    "label": "URI",
+                    "description": "The link target.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "origin": {
+        "type": "string",
+        "label": "Origin",
+        "description": "The saved origin URL, null when absent or not readable.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "parent": {
+        "type": "map",
+        "label": "Parent",
+        "description": "The readable parent ticket, null when none.",
+        "required": true,
+        "nullable": true,
+        "constraints": [],
+        "properties": {
+            "identifier": {
+                "type": "string",
+                "label": "Identifier",
+                "description": "The ticket identifier, e.g. BAKERS-15.",
+                "required": true,
+                "nullable": true,
+                "constraints": []
+            },
+            "state": {
+                "type": "string",
+                "label": "State",
+                "description": "The ticket’s workflow state id.",
+                "required": true,
+                "nullable": true,
+                "constraints": []
+            },
+            "title": {
+                "type": "string",
+                "label": "Title",
+                "description": "The ticket title.",
+                "required": true,
+                "nullable": true,
+                "constraints": []
+            }
+        }
+    },
+    "priority": {
+        "type": "integer",
+        "label": "Priority",
+        "description": "1 High, 2 Medium, 3 Low; null for none.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "referenced_tickets": {
+        "type": "list",
+        "label": "Referenced tickets",
+        "description": "The saved referenced ticket identifiers.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "string",
+            "label": "Ticket",
+            "description": "One ticket identifier.",
+            "required": true,
+            "nullable": false,
+            "constraints": []
+        }
+    },
+    "reviewers": {
+        "type": "list",
+        "label": "Reviewers",
+        "description": "The readable reviewers.",
+        "required": true,
+        "nullable": false,
+        "constraints": [],
+        "item": {
+            "type": "map",
+            "label": "Reviewer",
+            "description": "The saved account.",
+            "required": true,
+            "nullable": false,
+            "constraints": [],
+            "properties": {
+                "mail": {
+                    "type": "string",
+                    "label": "Mail",
+                    "description": "The e-mail address, null without mail view access.",
+                    "required": true,
+                    "nullable": true,
+                    "constraints": []
+                },
+                "name": {
+                    "type": "string",
+                    "label": "Name",
+                    "description": "The display name.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "service_account": {
+                    "type": "boolean",
+                    "label": "Service account",
+                    "description": "Whether the account is a workspace service account, not a person.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "uuid": {
+                    "type": "string",
+                    "label": "UUID",
+                    "description": "The user UUID.",
+                    "required": true,
+                    "nullable": false,
+                    "constraints": []
+                }
+            }
+        }
+    },
+    "time_estimate": {
+        "type": "integer",
+        "label": "Time estimate",
+        "description": "Estimated effort in seconds; null for none.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    },
+    "title": {
+        "type": "string",
+        "label": "Title",
+        "description": "The saved title.",
+        "required": true,
+        "nullable": true,
+        "constraints": []
+    }
+}

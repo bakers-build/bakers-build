@@ -23,6 +23,8 @@ export type RunDeps = {
   /** Rejects with a fix hint when the machine connection or its login is missing. */
   remote: () => Promise<Pick<BbRemote, 'listConductors'>>;
   hostKey: () => Promise<string>;
+  /** Starts the background work of the machine's addons inside this process, so it ends with it. */
+  startAddons: () => Promise<void>;
   spawn: (req: DetachedSpawnRequest) => Promise<DetachedChild>;
   /** Whether the conductor's process is alive, as `bakers conductor ls` sees it. */
   running: (row: ConductorStatus, hostKey: string) => boolean;
@@ -78,6 +80,11 @@ export async function run(d: RunDeps): Promise<void> {
   }
   // Until a signal records a shutdown, a crash must read as one that keeps the markers.
   writeState(d.statePath, { pid: d.pid, last_exit: 'restart' });
+  void d
+    .startAddons()
+    .catch((err) =>
+      d.log(`bakers daemon: could not start the addons: ${message(err)}`),
+    );
   const startVersion = d.readVersion();
   let lastVersion: string | undefined;
   /** Conductor id → pid of the live child this daemon started. */
