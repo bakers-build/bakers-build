@@ -132,9 +132,10 @@ they open it under *Machines* in their account, tick **Private network** in its 
 restart its runner. Nobody else can set it, admins included. It is off by default, so a laptop with a
 runner stays out.
 
-Only the owner reaches such a machine, and who sees it in bakers.build stays the same. The account the
-sync runs as learns the machine's ID and its waiting login. Clearing the tick closes the machine within
-a minute, while the sync runs; its device stays in Headscale without a rule.
+Only the owner reaches such a machine, and who sees it in bakers.build stays the same. Every service
+account with the Contributor rank in the workspace and the Member role in one of the owner's teams can
+read the machine's ID and its waiting login, not only the one the sync runs as. Clearing the tick closes
+the machine within a minute, while the sync runs; its device stays in Headscale without a rule.
 
 **After an update from a version without this setting**, every person's machine is off. A sync that runs
 as a person served their own machines until then; they have no rule until the owner ticks the box.

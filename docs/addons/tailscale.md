@@ -2,8 +2,8 @@
 
 `@bakers-build/addon-tailscale` joins this machine to its workspace's private
 network and publishes an SSH connection URL at registration.
-It works only in machine scope; every runner loads it.
-On your own computer, run [`bakers tailscale up`](/cli/#bakers-tailscale-up).
+It works only in machine scope; every runner loads it without an entry.
+On your computer, run [`bakers tailscale up`](/cli/#bakers-tailscale-up).
 
 ## Private network
 

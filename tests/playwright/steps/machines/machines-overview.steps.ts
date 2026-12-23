@@ -126,7 +126,7 @@ Then('the machine Overview shows its host key, max parallel and current load', a
 });
 
 After({ tags: '@machine-network' }, async () => {
-  php('$m = current(\\Drupal::entityTypeManager()->getStorage("bb_machine")->loadByProperties(["name" => "e2e default host"]));' +
+  php('$m = current(\\Drupal::entityTypeManager()->getStorage("bb_machine")->loadByProperties(["name" => "forbid-assignment-host"]));' +
     ' $m->set("vpn_opt_in", FALSE)->save();');
 });
 

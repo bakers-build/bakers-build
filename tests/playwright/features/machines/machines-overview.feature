@@ -57,18 +57,18 @@ Feature: User Machines listing and View
 
   @machine-network
   Scenario: The owner puts the machine into the private network and takes it out again
-    Given I am signed in as a member of the "bakers" workspace
-    When I visit the machine "e2e default host"
+    Given I am logged in as the account "fixture-claim-owner"
+    When I visit the machine "forbid-assignment-host"
     And I click the tab "Settings"
     Then the Settings show "Private network" unticked
     When I tick "Private network" on the Settings
     And I save the Settings
-    And I visit the machine "e2e default host"
+    And I visit the machine "forbid-assignment-host"
     And I click the tab "Settings"
     Then the Settings show "Private network" ticked
     When I untick "Private network" on the Settings
     And I save the Settings
-    And I visit the machine "e2e default host"
+    And I visit the machine "forbid-assignment-host"
     And I click the tab "Settings"
     Then the Settings show "Private network" unticked
 
