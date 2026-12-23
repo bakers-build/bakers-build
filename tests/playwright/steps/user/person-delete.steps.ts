@@ -64,8 +64,8 @@ When('I choose Delete for that person in the people list', async ({ page }) => {
   const { uid } = requirePerson();
   await page.goto('/admin/people');
   const row = page.getByRole('row').filter({ has: page.locator(`a[href="/user/${uid}"]`) });
-  await row.getByText('Actions').click();
-  await row.getByRole('menuitem', { name: 'Delete' }).click();
+  await row.getByLabel(/^Actions/).click();
+  await row.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/user/${uid}/cancel`));
 });
 
