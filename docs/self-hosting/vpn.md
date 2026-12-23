@@ -119,10 +119,10 @@ gets no rule to the old device. When the new machine joins, the sync renames the
 
 ## Reach a machine
 
-Install [Tailscale](https://tailscale.com/download) and sign in once, with the address of your Headscale:
+Install [Tailscale](https://tailscale.com/download) and the [bakers CLI](/provision/machine), then join:
 
 ```sh
-tailscale up --login-server https://vpn.example.org
+bakers tailscale up
 ```
 
 Then every machine you may see in bakers.build answers on its SSH port, as the user `bakers` and

@@ -91,11 +91,12 @@ Drupal installation; it is not a full recipe-test control plane.
 ### Private network (Headscale)
 
 `bash tests/e2e/vpn/run.sh` tests a workspace's own Headscale on a running `recipe-test` site. It starts
-a Headscale of its own (`tests/e2e/vpn/headscale.yaml`), test use only: members sign in,
-`north-bot-runner` joins through `bakers tailscale sync`, `north-lead` gets SSH, others do not, and
-leaving the team or a block ends access. It uses this host's `tailscale` binaries in containers, needs a
-built `bakers-cli`, and restores the site. No CI job runs it, because CI has no Headscale with a trusted
-certificate; run it by hand for a change to the network, its login, sync or join.
+a Headscale of its own (`tests/e2e/vpn/headscale.yaml`), test use only: members sign in, `north-lead`
+through `bakers tailscale up`, `north-bot-runner` joins through `bakers tailscale sync`, `north-lead`
+gets SSH, others do not, and leaving the team or a block ends access. It uses this host's `tailscale`
+binaries in containers, needs a built `bakers-cli`, and restores the site. No CI job runs it, because CI
+has no Headscale with a trusted certificate; run it by hand for a change to the network, its login, sync
+or join.
 
 ## Config export check at commit
 

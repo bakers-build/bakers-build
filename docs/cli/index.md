@@ -28,6 +28,7 @@ Run `bakers <command> --help` for the options available in your installed versio
 | `bakers agents` | Print the locally resolved agent catalog as JSON |
 | `bakers info` | Print the resolved project and workspace context as JSON |
 | `bakers ports` | List a ticket worktree's running services and share them over a tunnel |
+| `bakers tailscale up` | Join this computer to the workspace's private network: [bakers tailscale up](#bakers-tailscale-up) |
 | `bakers tailscale sync` | Keep a workspace's own Headscale in step with bakers.build: [Private network](/self-hosting/vpn) |
 | `bakers help [command]` | Show help |
 
@@ -99,3 +100,27 @@ bakers info
 ## bakers ports
 
 `bakers ports` works on the worktree you stand in. `list` shows every service an addon has claimed (a Storybook, a site of your project's runtime), `status` this worktree's tunnel records, `up [service-key]` shares one claimed service, or every eligible one when no key is given, `down [service-key]` takes it down, and `reap` reconciles the machine's tunnel records and kills orphaned tunnel processes. Only claimed services are shared, never a raw port. The transport (a named Cloudflare tunnel, a Cloudflare quick tunnel or frp) is configured on the machine and documented with the [Ports](/addons/ports) addon; tunnel state lives machine-wide in `~/.bakers/tunnels.json`.
+
+## bakers tailscale up
+
+```sh
+bakers tailscale up
+```
+
+It reads the *VPN login server* of your workspace with your bakers.build sign-in and runs `tailscale up --login-server <address>` on this computer. The sign-in opens in the browser; without one, open the printed link on any device. It needs the [Tailscale client](https://tailscale.com/download), but no key and no entry in the machine config.
+
+| Option | Meaning |
+|---|---|
+| `--workspace <name\|uuid>` | The workspace whose network to join. Default: `workspace_id` of the [connection](/configuration/connection#fields), else your only workspace with a login server |
+| `--config <path>`, `--connection <id>` | The connection to use |
+
+What it does depends on this computer:
+
+| This computer is | Result |
+|---|---|
+| signed out | joins after the browser sign-in |
+| connected to this network, also as a runner's machine | changes nothing |
+| signed in to this network, but stopped | reconnects with its own settings |
+| signed in to another network, also while stopped | stops; run `tailscale logout` first |
+
+When `tailscale` itself refuses, for example without the right to run it ([prerequisites](/addons/tailscale#prerequisites)), its own message says what to do. bakers never resets your Tailscale settings.

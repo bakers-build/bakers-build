@@ -3,6 +3,7 @@
 `@bakers-build/addon-tailscale` joins this machine to its workspace's private
 network and publishes an SSH connection URL at registration.
 It works only in machine scope; every runner loads it without an entry.
+On your own computer, run [`bakers tailscale up`](/cli/#bakers-tailscale-up).
 
 ## Private network
 
@@ -11,15 +12,15 @@ start:
 
 1. It asks the bakers.build server for that address; bakers.build stores no VPN key.
 2. It runs `tailscale up --reset --login-server <server> --ssh --hostname
-   bb-<machine_id>`. `--reset` drops the machine's earlier local Tailscale
-   settings, which would block it.
+   bb-<machine_id>`. `--reset` drops earlier local Tailscale settings,
+   which would block it.
 3. It sends the ID of the waiting login to bakers.build, which keeps it for two
    minutes. The [workspace's `bakers tailscale sync`](../self-hosting/vpn.md#_2-run-the-sync)
    admits the machine and tags it. The runner waits up to three minutes in the
    background, else asks again at its next start.
 
-A machine already joined there joins nothing again. A machine still signed in
-to another control server, even while stopped, is reported and left unchanged. Once joined, the next runner
+A machine already joined stays. One signed in to another control server, even
+while stopped, is reported and left unchanged. Once joined, the next runner
 start publishes `ssh://bakers@bb-<machine_id>` (`ssh_user` names another local
 user). A manual `connection_url` takes precedence.
 
@@ -60,8 +61,8 @@ server yourself:
 ```
 
 `tailscale ip -4` runs without a shell, with a three-second limit. Anything
-other than one IPv4 address leaves registration unchanged. Restart the runner
-after address or user changes.
+but one IPv4 address leaves registration unchanged. Restart the runner after
+address or user changes.
 
 ## Secrets
 

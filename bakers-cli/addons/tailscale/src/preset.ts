@@ -7,7 +7,7 @@ export const commands: Preset['commands'] = (acc) => [
   {
     name: 'tailscale',
     plugin: '@bakers-build/addon-tailscale/command',
-    describe: "a workspace's own Headscale",
+    describe: "the workspace's private network",
   },
 ];
 export const hooks: Preset['hooks'] = (acc, options) => [
