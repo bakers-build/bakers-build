@@ -100,10 +100,10 @@ final class VpnSyncTest extends KernelTestBase {
   }
 
   /**
-   * A machine only its owner sees is in the owner's answer alone.
+   * An opted-in machine is in its owner's answer, in no teammate's.
    */
   public function testMachinesFollowTheAccountsSight(): void {
-    $this->runner('own-box', $this->conductorOwner);
+    $this->optIn($this->runner('own-box', $this->conductorOwner));
 
     self::assertSame(['bot-box'], array_column($this->sync($this->contributor)['machines'], 'machine_id'));
     self::assertSame(['bot-box', 'own-box'], array_column($this->sync($this->conductorOwner)['machines'], 'machine_id'));
@@ -126,6 +126,71 @@ final class VpnSyncTest extends KernelTestBase {
       array_column($this->sync($this->contributor)['machines'], 'viewers', 'machine_id')['bot-box'],
       $machines['bot-box']['viewers'],
     );
+  }
+
+  /**
+   * With the opt-in a service account of the owner's team gets the machine.
+   *
+   * Only the owner is a viewer, and the runner's login reaches the sync.
+   */
+  public function testServiceAccountGetsAnOptedInMachineOfItsTeam(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $own = $this->optIn($this->runner('own-box', $this->conductorOwner));
+    $this->join($this->conductorOwner, 'own-box');
+
+    $machines = array_column($this->sync($sync_bot)['machines'], NULL, 'machine_id');
+    self::assertSame(['bot-box', 'own-box'], array_keys($machines));
+    self::assertSame([
+      'machine_id' => 'own-box',
+      'uuid' => $own->uuid(),
+      'viewers' => [$this->conductorOwner->uuid()],
+      'login_id' => self::LOGIN,
+    ], $machines['own-box']);
+  }
+
+  /**
+   * Without the opt-in a person's machine is in no answer and cannot join.
+   */
+  public function testPersonsMachineStaysOutWithoutTheOptIn(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $this->runner('own-box', $this->conductorOwner);
+
+    foreach ([$sync_bot, $this->conductorOwner] as $account) {
+      self::assertSame(['bot-box'], array_column($this->sync($account)['machines'], 'machine_id'));
+    }
+    $this->expectException(ConflictHttpException::class);
+    $this->expectExceptionMessage('Private network');
+    $this->join($this->conductorOwner, 'own-box');
+  }
+
+  /**
+   * Clearing the opt-in takes the machine out of the next answer.
+   */
+  public function testClearingTheOptInShowsInTheNextAnswer(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $own = $this->optIn($this->runner('own-box', $this->conductorOwner));
+    $this->join($this->conductorOwner, 'own-box');
+    self::assertSame(['bot-box', 'own-box'], array_column($this->sync($sync_bot)['machines'], 'machine_id'));
+
+    $own->set('vpn_opt_in', FALSE)->save();
+    self::assertSame(['bot-box'], array_column($this->sync($sync_bot)['machines'], 'machine_id'));
+  }
+
+  /**
+   * An opted-in machine needs a shared team and a runner in the workspace.
+   */
+  public function testOptedInMachineNeedsSharedTeamAndRunner(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $this->optIn($this->createEntity('bb_machine', [
+      'name' => 'idle',
+      'host_key' => 'idle',
+      'owner_user_id' => $this->conductorOwner->id(),
+    ]));
+    $this->optIn($this->runner('own-box', $this->conductorOwner));
+    self::assertSame(['bot-box', 'own-box'], array_column($this->sync($sync_bot)['machines'], 'machine_id'));
+
+    Og::getMembership($this->fixture('a', 'bb_team'), $this->conductorOwner)?->delete();
+    self::assertSame(['bot-box'], array_column($this->sync($sync_bot)['machines'], 'machine_id'));
   }
 
   /**
@@ -287,7 +352,7 @@ final class VpnSyncTest extends KernelTestBase {
    * A login that waits for one machine cannot admit another one.
    */
   public function testLoginOfAnotherMachineIsRefused(): void {
-    $this->runner('own-box', $this->conductorOwner);
+    $this->optIn($this->runner('own-box', $this->conductorOwner));
     $this->join($this->bot, 'bot-box');
     // The runner repeats its own request.
     $this->join($this->bot, 'bot-box');
@@ -369,6 +434,14 @@ final class VpnSyncTest extends KernelTestBase {
       $runner->set('project_id', $project->id());
     }
     $runner->save();
+    return $machine;
+  }
+
+  /**
+   * Puts a person's machine into the private network, as its owner does.
+   */
+  private function optIn(ContentEntityInterface $machine): ContentEntityInterface {
+    $machine->set('vpn_opt_in', TRUE)->save();
     return $machine;
   }
 

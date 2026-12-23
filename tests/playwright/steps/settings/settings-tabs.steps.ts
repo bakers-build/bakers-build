@@ -326,8 +326,16 @@ When('I tick {string} on the Settings', async ({ page }, label: string) => {
   await settingsForm(page).getByLabel(label, { exact: true }).check();
 });
 
+When('I untick {string} on the Settings', async ({ page }, label: string) => {
+  await settingsForm(page).getByLabel(label, { exact: true }).uncheck();
+});
+
 Then('the Settings show {string} ticked', async ({ page }, label: string) => {
   await expect(settingsForm(page).getByLabel(label, { exact: true })).toBeChecked();
+});
+
+Then('the Settings show {string} unticked', async ({ page }, label: string) => {
+  await expect(settingsForm(page).getByLabel(label, { exact: true })).not.toBeChecked();
 });
 
 Then('the Settings do not offer {string}', async ({ page }, label: string) => {

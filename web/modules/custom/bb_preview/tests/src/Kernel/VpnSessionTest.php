@@ -9,6 +9,7 @@ use Drupal\Tests\bb_inbox\Kernel\InboxWorldTrait;
 use Drupal\bb_preview\Resource\VpnSessionResource;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\jsonapi\JsonApiResource\ResourceObject;
+use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -33,7 +34,7 @@ final class VpnSessionTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine',
     'link', 'text', 'field', 'filter', 'og', 'file', 'image',
     'serialization', 'jsonapi', 'jsonapi_resources',
-    'island', 'ui_patterns', 'bb_core', 'bb_inbox', 'bb_addon', 'bb_preview',
+    'consumers', 'simple_oauth', 'island', 'ui_patterns', 'bb_core', 'bb_api_key', 'bb_inbox', 'bb_addon', 'bb_preview',
   ];
 
   /**
@@ -41,6 +42,8 @@ final class VpnSessionTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->installEntitySchema('consumer');
+    $this->installEntitySchema('oauth2_token');
     $this->buildInboxWorld();
   }
 
@@ -71,6 +74,32 @@ final class VpnSessionTest extends KernelTestBase {
     ]);
     $this->conductor->set('machine', $machine->id())->save();
     self::assertSame($machine->uuid(), $this->session($this->conductorOwner)->getField('machine_uuid'));
+  }
+
+  /**
+   * A person's machine may join with the opt-in, a service account's always.
+   */
+  public function testMayJoin(): void {
+    self::assertTrue($this->session($this->conductorOwner)->getField('may_join'), 'no machine yet');
+    $machine = $this->createEntity('bb_machine', [
+      'name' => 'box',
+      'host_key' => 'box',
+      'owner_user_id' => $this->conductorOwner->id(),
+    ]);
+    $this->conductor->set('machine', $machine->id())->save();
+    self::assertFalse($this->session($this->conductorOwner)->getField('may_join'));
+
+    $machine->set('vpn_opt_in', TRUE)->save();
+    self::assertTrue($this->session($this->conductorOwner)->getField('may_join'));
+
+    $bot = User::create([
+      'name' => 'bot',
+      'status' => 1,
+      'bb_service_workspace' => $this->fixture('a', 'bb_workspace')->id(),
+    ]);
+    $bot->save();
+    $machine->set('vpn_opt_in', FALSE)->set('owner_user_id', $bot->id())->save();
+    self::assertTrue($this->session($this->conductorOwner)->getField('may_join'), 'service account');
   }
 
   /**
@@ -121,6 +150,8 @@ final class VpnSessionTest extends KernelTestBase {
    * Asks for the VPN session as the given account.
    */
   private function session(AccountInterface $account): ResourceObject {
+    // Each request loads the conductor and its machine anew.
+    $this->container->get('entity_type.manager')->getStorage('bb_conductor')->resetCache();
     $this->container->get('current_user')->setAccount($account);
     $resource = VpnSessionResource::create($this->container);
     $resource->setResourceResponseFactory($this->container->get('jsonapi_resources.resource_response_factory'));

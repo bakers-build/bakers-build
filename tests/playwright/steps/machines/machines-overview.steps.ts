@@ -125,6 +125,11 @@ Then('the machine Overview shows its host key, max parallel and current load', a
   await expect(cardRow(page, 'Identity', 'Current load')).toBeVisible();
 });
 
+After({ tags: '@machine-network' }, async () => {
+  php('$m = current(\\Drupal::entityTypeManager()->getStorage("bb_machine")->loadByProperties(["name" => "e2e default host"]));' +
+    ' $m->set("vpn_opt_in", FALSE)->save();');
+});
+
 let connectionHost: string | undefined;
 let connectionMachine: { url: string; uuid: string; name: string } | undefined;
 

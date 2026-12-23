@@ -101,6 +101,9 @@ Feature: Entity edit access across browser, session token and CLI
       | fixture-lead          | machine.edit    | /jsonapi/bb_machine/bb_machine      | {machine.edit}    | bb_machine--bb_machine     | max_parallel | 9                           | 4                     |
       | fixture-foreign-lead  | machine.edit    | /jsonapi/bb_machine/bb_machine      | {machine.edit}    | bb_machine--bb_machine     | max_parallel | 9                           | 4                     |
       | no-bakery      | machine.edit    | /jsonapi/bb_machine/bb_machine      | {machine.edit}    | bb_machine--bb_machine     | max_parallel | 9                           | 4                     |
+      | north-lead        | machine.edit    | /jsonapi/bb_machine/bb_machine      | {machine.edit}    | bb_machine--bb_machine     | vpn_opt_in   | true                        | false                 |
+      | site-admin        | machine.edit    | /jsonapi/bb_machine/bb_machine      | {machine.edit}    | bb_machine--bb_machine     | vpn_opt_in   | true                        | false                 |
+      | north-contributor | e2e default host | /jsonapi/bb_machine/bb_machine     | dbe00000-0000-4000-8000-000000000001 | bb_machine--bb_machine | vpn_opt_in | true                 | false                 |
       | north-contributor        | conductor.edit  | /jsonapi/bb_conductor/bb_conductor  | {conductor.edit}  | bb_conductor--bb_conductor | label        | "peer must not write"       | "API edit conductor"  |
       | fixture-lead          | conductor.edit  | /jsonapi/bb_conductor/bb_conductor  | {conductor.edit}  | bb_conductor--bb_conductor | label        | "lead must not write"       | "API edit conductor"  |
       | no-bakery      | conductor.edit  | /jsonapi/bb_conductor/bb_conductor  | {conductor.edit}  | bb_conductor--bb_conductor | label        | "stranger must not write"   | "API edit conductor"  |
