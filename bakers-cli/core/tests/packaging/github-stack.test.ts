@@ -12,10 +12,11 @@ const script = new URL(
   import.meta.url,
 ).pathname;
 
-it('syncs versioned configuration before pinning the tested commit, and fails closed on sync or runtime mismatch', async () => {
+it('syncs versioned configuration before pinning the tested commit, retries a failed sync, and fails closed on sync or runtime mismatch', async () => {
   const calls: string[] = [];
   const syncRequests: unknown[] = [];
-  let failSync = false;
+  let failingSyncs = 0;
+  let stderr = '';
   let wrongRuntime = false;
   const server = createServer(async (req, res) => {
     let text = '';
@@ -34,10 +35,28 @@ it('syncs versioned configuration before pinning the tested commit, and fails cl
       };
     else if (type === 'RunSync') {
       syncRequests.push(params);
-      result = { id: 'update1' };
-    } else if (type === 'GetUpdate')
-      result = { status: 'Complete', success: !failSync };
-    else if (type === 'GetStack')
+      result = { id: `update${syncRequests.length}` };
+    } else if (type === 'GetUpdate') {
+      const success = failingSyncs === 0;
+      if (!success) failingSyncs--;
+      result = {
+        status: 'Complete',
+        success,
+        logs: [
+          { stage: 'Clone Repo', success: true, stdout: 'cloned fine' },
+          ...(success
+            ? []
+            : [
+                {
+                  stage: 'Task Error',
+                  success: false,
+                  stdout: '',
+                  stderr: 'Resource is busy',
+                },
+              ]),
+        ],
+      };
+    } else if (type === 'GetStack')
       result = {
         id: 'stack1',
         config: {
@@ -87,10 +106,15 @@ it('syncs versioned configuration before pinning the tested commit, and fails cl
             KOMODO_URL: `http://127.0.0.1:${address.port}`,
             KOMODO_API_KEY: 'fixture-key',
             KOMODO_API_SECRET: 'fixture-secret',
+            SYNC_RETRY_SECONDS: '0',
           },
-          stdio: 'ignore',
+          stdio: ['ignore', 'ignore', 'pipe'],
         },
       );
+      stderr = '';
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk;
+      });
       child.on('error', reject);
       child.on('close', resolve);
     });
@@ -102,10 +126,26 @@ it('syncs versioned configuration before pinning the tested commit, and fails cl
       resources: ['bakers-develop'],
     });
     expect(calls.indexOf('RunSync')).toBeLessThan(calls.indexOf('UpdateStack'));
-    failSync = true;
+
+    const count = (type: string) =>
+      calls.filter((call) => call === type).length;
     calls.length = 0;
+    failingSyncs = 1;
+    expect(await run('prepare')).toBe(0);
+    expect(count('RunSync')).toBe(2);
+    expect(count('UpdateStack')).toBe(1);
+    expect(stderr).toContain('update2');
+    expect(stderr).toContain('Task Error: Resource is busy');
+    expect(stderr).not.toContain('Clone Repo');
+    expect(stderr).not.toContain('cloned fine');
+
+    calls.length = 0;
+    failingSyncs = Number.POSITIVE_INFINITY;
     expect(await run('prepare')).not.toBe(0);
+    expect(count('RunSync')).toBe(3);
+    expect(stderr.match(/Task Error: Resource is busy/g)).toHaveLength(3);
     expect(calls).not.toContain('UpdateStack');
+
     expect(await run('verify')).toBe(0);
     wrongRuntime = true;
     expect(await run('verify')).not.toBe(0);
