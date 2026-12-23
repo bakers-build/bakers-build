@@ -78,6 +78,7 @@ export const SIDEBAR = {
       ["Configure permissions", "/provision/security/shared-settings"],
       ["Access and data", "/provision/security/access-and-data"],
       ["API keys and service accounts", "/provision/security/api-keys-and-service-accounts"],
+      ["Delete a person", "/provision/security/delete-a-person"],
     ]),
   ],
   "/agents/": [

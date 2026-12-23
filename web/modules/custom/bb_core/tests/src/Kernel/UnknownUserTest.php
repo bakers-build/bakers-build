@@ -64,7 +64,7 @@ final class UnknownUserTest extends ClaimKernelTestBase {
     $ticket = $this->seedAssignedTicket('plan');
     $ticket->set('owner_user_id', $author->id())->save();
     $this->unknown()->takeOver((int) $author->id());
-    $author->delete();
+    $author->setSyncing(TRUE)->delete();
 
     $editor = $this->conductor->get('owner_user_id')->entity;
     self::assertInstanceOf(UserInterface::class, $editor);
@@ -114,30 +114,30 @@ final class UnknownUserTest extends ClaimKernelTestBase {
   }
 
   /**
-   * Every user reference column in the database that still holds the uid.
+   * Every user reference column of the tested types that still holds the uid.
    *
-   * Reads the schema itself, not the field definitions the service walks.
+   * Lists the tables and columns the database has, not the field definitions
+   * the service walks; an account column is named after its field.
    *
    * @return list<string>
    *   Columns as table.column.
    */
   private function columnsHolding(int $uid): array {
+    $connection = $this->connection();
     $found = [];
-    $tables = [
-      'bb_ticket' => ['owner_user_id', 'assignee_user_id'],
-      'bb_ticket__reviewers' => ['reviewers_target_id'],
-      'bb_comment' => ['author'],
-      'bb_run' => ['owner_user_id'],
-      'bb_conductor' => ['owner_user_id'],
-    ];
-    foreach ($tables as $table => $columns) {
-      foreach ($columns as $column) {
-        self::assertTrue($this->connection()->schema()->fieldExists($table, $column), "$table.$column");
-        if ($this->connection()->select($table)->condition($column, $uid)->countQuery()->execute()?->fetchField()) {
-          $found[] = "$table.$column";
+    $checked = 0;
+    foreach (['bb_ticket', 'bb_comment', 'bb_run', 'bb_conductor'] as $prefix) {
+      foreach ($connection->schema()->findTables($prefix . '%') as $table) {
+        $row = $connection->select($table, 't')->fields('t')->range(0, 1)->execute()?->fetchAssoc() ?: [];
+        foreach (preg_grep('/^(author|reviewers_target_id|.*_user_id|decided_by|.*uid)$/', array_keys($row)) ?: [] as $column) {
+          $checked++;
+          if ($connection->select($table)->condition($column, $uid)->countQuery()->execute()?->fetchField()) {
+            $found[] = "$table.$column";
+          }
         }
       }
     }
+    self::assertGreaterThanOrEqual(5, $checked, 'the check found the account columns');
     return $found;
   }
 

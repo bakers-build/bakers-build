@@ -29,10 +29,14 @@ final class ServiceAccountProfileAccessHooks {
    * Implements hook_ENTITY_TYPE_access() for user.
    *
    * Grants only `edit profile`; neutral for humans, disabled accounts and
-   * every other operation.
+   * every other operation. `delete`, a site administrator's right on people,
+   * is refused: the service accounts list deletes them.
    */
   #[Hook('user_access')]
   public function userAccess(UserInterface $user, string $operation, AccountInterface $account): AccessResultInterface {
+    if ($operation === 'delete') {
+      return AccessResult::forbiddenIf($this->serviceAccountManager->isServiceAccount($user), 'A service account is deleted in the service accounts list of its workspace.')->addCacheableDependency($user);
+    }
     if ($operation !== 'edit profile') {
       return AccessResult::neutral();
     }

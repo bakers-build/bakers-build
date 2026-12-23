@@ -188,7 +188,7 @@ final class BbProfileTest extends KernelTestBase {
     $this->setDefaultProfile($account, 'Product Lead', 'I ship Drupal.');
     $uid = (int) $account->id();
 
-    $account->delete();
+    $account->setSyncing(TRUE)->delete();
 
     self::assertNull($this->container->get('user.data')->get('bb_core', $uid, 'default_profile'));
   }

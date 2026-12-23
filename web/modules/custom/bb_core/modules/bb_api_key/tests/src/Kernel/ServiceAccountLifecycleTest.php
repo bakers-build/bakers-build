@@ -14,9 +14,10 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\consumers\Entity\ConsumerInterface;
 use Drupal\bb_api_key\Form\ServiceAccountCreateForm;
-use Drupal\bb_api_key\ServiceAccountCleanupException;
-use Drupal\bb_api_key\ServiceAccountDeletion;
 use Drupal\bb_api_key\ServiceAccountManager;
+use Drupal\bb_core\Account\AccountCleanupException;
+use Drupal\bb_core\Account\AccountDeletion;
+use Drupal\bb_core\Account\UnknownUser;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\og\Entity\OgMembership;
@@ -225,6 +226,21 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
   }
 
   /**
+   * A name the field cannot store is refused, though its stem would fit.
+   */
+  public function testTooLongNameCreatesNothing(): void {
+    $usersBefore = $this->userCount();
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('255 characters or fewer');
+    try {
+      $this->manager()->create($this->workspace, $this->team, 'bot' . str_repeat('!', 253), 'guest', 'reporter', $this->tomorrowPlus(10), $this->lead);
+    }
+    finally {
+      self::assertSame($usersBefore, $this->userCount());
+    }
+  }
+
+  /**
    * A non-administering actor is denied, and nothing is created.
    */
   public function testWrongActorIsDeniedAndCreatesNothing(): void {
@@ -398,7 +414,7 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
         $thrown = $error;
       }
       self::assertInstanceOf(\RuntimeException::class, $thrown, $operation);
-      self::assertNotInstanceOf(ServiceAccountCleanupException::class, $thrown, $operation);
+      self::assertNotInstanceOf(AccountCleanupException::class, $thrown, $operation);
       self::assertStringContainsString('in progress', $thrown->getMessage());
     }
 
@@ -424,7 +440,7 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
     try {
       $manager->disable($created['user'], $this->lead);
     }
-    catch (ServiceAccountCleanupException $error) {
+    catch (AccountCleanupException $error) {
       $thrown = $error;
     }
     self::assertNotNull($thrown);
@@ -435,42 +451,6 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
     self::assertSame(2, $calls, 'the retry ran the cleanup again');
     self::assertTrue($this->reloadUser($uid)->isBlocked());
     self::assertSame(0, $this->membershipCount($uid));
-    self::assertNull($this->container->get('entity_type.manager')->getStorage('consumer')->load($created['consumer']->id()));
-  }
-
-  /**
-   * A delete that fails midway leaves a blocked, listed account to retry.
-   */
-  public function testDeleteFailureStaysBlockedAndRetryFinishes(): void {
-    foreach (['bb_machine', 'bb_conductor', 'bb_ticket', 'bb_comment', 'bb_run', 'bb_profile', 'bb_term'] as $type) {
-      $this->installEntitySchema($type);
-    }
-    $this->installSchema('user', ['users_data']);
-    $created = $this->manager()->create($this->workspace, $this->team, 'incident-bot', 'guest', 'reporter', $this->tomorrowPlus(10), $this->lead);
-    $uid = (int) $created['user']->id();
-    $calls = 0;
-    $sessions = $this->createMock(UserSessionRepositoryInterface::class);
-    $sessions->method('deleteAll')->willReturnCallback(function () use (&$calls): void {
-      if ($calls++ === 0) {
-        throw new \RuntimeException('Session store unavailable.');
-      }
-    });
-    $manager = $this->managerWith($this->container->get('lock'), $sessions);
-
-    $thrown = NULL;
-    try {
-      $manager->delete($created['user'], $this->lead);
-    }
-    catch (ServiceAccountCleanupException $error) {
-      $thrown = $error;
-    }
-    self::assertNotNull($thrown);
-    self::assertTrue($this->reloadUser($uid)->isBlocked());
-    self::assertTrue($manager->isServiceAccount($this->reloadUser($uid)));
-
-    $manager->delete($this->reloadUser($uid), $this->lead);
-
-    self::assertNull($this->container->get('entity_type.manager')->getStorage('user')->loadUnchanged($uid));
     self::assertNull($this->container->get('entity_type.manager')->getStorage('consumer')->load($created['consumer']->id()));
   }
 
@@ -530,12 +510,18 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
     return new ServiceAccountManager(
       $this->container->get('entity_type.manager'),
       $this->container->get('database'),
-      $lock,
-      $sessions,
       $this->container->get('bb_api_key.manager'),
       $this->container->get('account_switcher'),
       $this->container->get('bb_api_key.service_account_provisioner'),
-      $this->container->get(ServiceAccountDeletion::class),
+      new AccountDeletion(
+        $this->container->get('entity_type.manager'),
+        $this->container->get('database'),
+        $lock,
+        $sessions,
+        $this->container->get('bb_core.machine_removal_guard'),
+        $this->container->get('bb_core.membership_writer'),
+        $this->container->get(UnknownUser::class),
+      ),
     );
   }
 

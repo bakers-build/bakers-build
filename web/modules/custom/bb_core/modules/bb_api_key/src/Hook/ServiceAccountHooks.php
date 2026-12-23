@@ -30,11 +30,11 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * A service account is a user carrying a nonempty `bb_service_workspace`
  * reference. This class is the single owner of every invariant that makes
  * that marker trustworthy: once set it cannot change, a marked user can
- * hold no site roles/email/password, cannot be deleted, and its OG
+ * hold no site roles/email/password, and its OG
  * memberships cannot escape the role/group allowlist the spec fixes
  * (workspace Guest/Contributor, team Member/Reporter, one workspace only,
  * teams only inside that workspace). Entity validation covers the UI/API
- * paths; these presave/predelete guards are the fail-closed layer that also
+ * paths; these presave guards are the fail-closed layer that also
  * rejects a direct `->save()` that skips validation.
  *
  * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
@@ -108,7 +108,7 @@ final class ServiceAccountHooks {
     $fields[ServiceAccountManager::NAME_FIELD] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('Service account name'))
       ->setDescription(new TranslatableMarkup('The name as typed at creation, shown wherever the account appears. Immutable once set.'))
-      ->setSetting('max_length', 255)
+      ->setSetting('max_length', ServiceAccountManager::MAX_NAME_LENGTH)
       ->setTranslatable(FALSE)
       ->setRevisionable(FALSE)
       ->setDisplayConfigurable('view', FALSE)
@@ -198,21 +198,6 @@ final class ServiceAccountHooks {
     if ((bool) $original->get($flag)->value !== (bool) $user->get($flag)->value
       || $this->provisioner->creatorId($original) !== $this->provisioner->creatorId($user)) {
       throw new EntityStorageException('The provisioner flag and the creator of a service account cannot be changed once set.');
-    }
-  }
-
-  /**
-   * Implements hook_user_predelete().
-   *
-   * Ordinary user cancellation/deletion must never remove a service account's
-   * row, because that would orphan ticket authorship. Only
-   * `ServiceAccountManager::delete()`, which moves the authorship first, marks
-   * the entity syncing.
-   */
-  #[Hook('user_predelete')]
-  public function userPredelete(UserInterface $user): void {
-    if ($this->serviceAccountManager->isServiceAccount($user) && !$user->isSyncing()) {
-      throw new EntityStorageException('A service account cannot be deleted as a user; delete it in the service accounts list.');
     }
   }
 

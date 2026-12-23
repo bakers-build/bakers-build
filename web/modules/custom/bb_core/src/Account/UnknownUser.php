@@ -93,7 +93,8 @@ final class UnknownUser {
    * such as billed worklogs, move too.
    *
    * shortcut: runs in the request, move it to a queue when an account with
-   * very many records times out.
+   * very many records times out. A request that loaded an entity earlier may
+   * write the old uid back, move once more after the commit if that happens.
    */
   public function takeOver(int $uid): void {
     $target = (int) $this->ensure()->id();
