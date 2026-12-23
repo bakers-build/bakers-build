@@ -56,7 +56,7 @@ The client id and secret are the two values the key dialog shows, joined by one 
 | Refused | Every such case, a wrong secret and an unknown key get `401` with `error="invalid_token"`; nothing falls back to anonymous access |
 | Where | `/mcp` only. JSON:API and every other path still need an exchanged token |
 
-Keep the header secret.
+Revoking it cuts the client off on its next call. Keep the header secret.
 
 ## Machine identities
 
@@ -64,7 +64,7 @@ For automation managed by a workspace, an authorized workspace administrator can
 
 ### Delete a service account
 
-A workspace administrator permanently removes any account with **Delete** in its row menu or `bakers_service_account_delete`.
+A workspace administrator uses **Delete** in the row menu or `bakers_service_account_delete`.
 
 | What | Happens |
 |---|---|
@@ -75,7 +75,7 @@ A workspace administrator permanently removes any account with **Delete** in its
 | Ticket triggers acting as it | Stop |
 | Teams, groups, projects and bots it created | Stay |
 
-An online runner or active run on its machines blocks the deletion. After a partial failure, delete it again.
+An online runner or active run blocks it. After partial failure, delete again.
 
 **Verify:** use the issued credentials for a read in the intended project and confirm an unrelated project is denied. Never test with an administrator's credentials in their place.
 
