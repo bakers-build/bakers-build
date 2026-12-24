@@ -46,6 +46,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         property_definitions: [
           'uuid' => new OutputDefinition('string', new TranslatableMarkup('UUID'), new TranslatableMarkup('User UUID.')),
           'name' => new OutputDefinition('string', new TranslatableMarkup('Name'), new TranslatableMarkup('The username.')),
+          'display_name' => new OutputDefinition('string', new TranslatableMarkup('Display name'), new TranslatableMarkup('The name the web UI shows; for a service account the name typed at creation.')),
           'full_name' => new OutputDefinition('string', new TranslatableMarkup('Full name'), new TranslatableMarkup('The full name, or null without one.'), nullable: TRUE),
           'open_submissions' => new OutputDefinition('integer', new TranslatableMarkup('Open submissions'), new TranslatableMarkup('Proposed submissions awaiting review, any date.')),
           'last_recorded_date' => new OutputDefinition('string', new TranslatableMarkup('Last recorded date'), new TranslatableMarkup('Latest recorded or approved date up to `to`, or null.'), nullable: TRUE),
@@ -119,6 +120,7 @@ final class TeamTimeStatus extends ToolBase {
       $members[$user->getAccountName()] = [
         'uuid' => (string) $user->uuid(),
         'name' => $user->getAccountName(),
+        'display_name' => (string) $user->getDisplayName(),
         'full_name' => $full_name === NULL || $full_name === '' ? NULL : (string) $full_name,
         'open_submissions' => $totals['open'][$uid] ?? 0,
         'last_recorded_date' => $totals['last'][$uid] ?? NULL,

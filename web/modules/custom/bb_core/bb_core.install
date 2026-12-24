@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 
+use Drupal\bb_core\Account\UnknownUser;
 use Drupal\bb_core\Install\CliConsumer;
 use Drupal\bb_core\Install\DefaultWorkspace;
 use Drupal\Core\Utility\UpdateException;
@@ -20,6 +21,7 @@ use Drupal\Core\Utility\UpdateException;
 function bb_core_install(): void {
   DefaultWorkspace::ensure();
   CliConsumer::ensure();
+  \Drupal::service(UnknownUser::class)->ensure();
 }
 
 /**

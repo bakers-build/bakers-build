@@ -92,6 +92,11 @@ use Drupal\tool\TypedData\OutputDefinition;
             label: new TranslatableMarkup('Name'),
             description: new TranslatableMarkup('The username, as bakers_user_read takes it.'),
           ),
+          'display_name' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Display name'),
+            description: new TranslatableMarkup('The name the web UI shows; for a service account the name typed at creation.'),
+          ),
           'full_name' => new OutputDefinition(
             data_type: 'string',
             label: new TranslatableMarkup('Full name'),
@@ -144,6 +149,7 @@ final class WorkspaceInfo extends ToolBase {
       $members[] = [
         'uuid' => (string) $user->uuid(),
         'name' => $user->getAccountName(),
+        'display_name' => (string) $user->getDisplayName(),
         'full_name' => $user->get('field_full_name')->value,
         'rank' => $this->rank($membership),
       ];

@@ -149,7 +149,8 @@ final class ServiceAccountListingTest extends KernelTestBase {
    */
   public function testListIsScopedToTheArgumentWorkspaceAndIncludesDisabled(): void {
     $expires = date('Y-m-d', $this->container->get('datetime.time')->getCurrentTime() + 86400 * 10);
-    $own = $this->manager()->create($this->workspace, $this->team, 'incident-bot', 'guest', 'reporter', $expires, $this->lead);
+    $own = $this->manager()->create($this->workspace, $this->team, 'Incident Bot of the nightly releases', 'guest', 'reporter', $expires, $this->lead, 'Nightly key');
+    $this->manager()->issueKey($own['user'], $expires, $this->lead, 'Spare key');
 
     $foreignTeam = $this->container->get('entity_type.manager')->getStorage('bb_team')->create([
       'name' => 'Other team',
@@ -185,7 +186,7 @@ final class ServiceAccountListingTest extends KernelTestBase {
     $names = array_map(static fn ($row): string => (string) $row->_entity->label(), $view->result);
     sort($names);
     self::assertSame(
-      [$own['user']->getAccountName(), $disabled['user']->getAccountName()],
+      ['Incident Bot of the nightly releases', 'retired-bot'],
       $names,
     );
 
@@ -194,14 +195,21 @@ final class ServiceAccountListingTest extends KernelTestBase {
     self::assertStringNotContainsString($own['secret'], $rendered, 'The one-time secret must never be serialized into the listing.');
     self::assertStringNotContainsString($disabled['secret'], $rendered);
     self::assertStringContainsString('Guest', $rendered, 'the workspace role must be listed');
-    self::assertStringContainsString('1 key · until ', $rendered, 'each account must summarize its keys');
+    self::assertStringContainsString('2 keys · until ', $rendered, 'each account must summarize its keys');
+    self::assertStringContainsString('Incident Bot of the nightly releases', $rendered, 'the typed name is shown in full');
+    self::assertStringContainsString($own['user']->getAccountName(), $rendered, 'the account name is shown in full');
+    self::assertStringContainsString('Nightly key', $rendered);
+    self::assertStringContainsString('Spare key', $rendered);
     // The name opens no page; an active row's menu manages it in place.
     self::assertStringNotContainsString('href="/user/' . $own['user']->id() . '/profile"', $rendered, 'the account name links nowhere');
     self::assertStringContainsString('Manage API keys', $rendered, 'an active account must link to its API keys page');
     self::assertStringContainsString('/user/' . $own['user']->id() . '/api-keys', $rendered);
     self::assertStringContainsString('/service-accounts/' . $own['user']->id() . '/disable', $rendered, 'an active account must offer Disable');
-    self::assertStringNotContainsString('/service-accounts/' . $disabled['user']->id() . '/disable', $rendered, 'a disabled account offers no actions');
-    self::assertSame(1, substr_count($rendered, 'data-action-menu'), 'one menu, on the active row');
+    self::assertStringNotContainsString('/service-accounts/' . $disabled['user']->id() . '/disable', $rendered, 'a disabled account cannot be disabled again');
+    foreach ([$own, $disabled] as $account) {
+      self::assertStringContainsString('/service-accounts/' . $account['user']->id() . '/delete', $rendered, 'every account offers Delete');
+    }
+    self::assertSame(2, substr_count($rendered, 'data-action-menu'), 'one menu per row');
     self::assertStringContainsString('>Disabled<', $rendered, 'the status badge stays');
   }
 

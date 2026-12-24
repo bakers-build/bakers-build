@@ -105,7 +105,7 @@ final class TeamTimeStatusToolTest extends TimeToolTestBase {
     self::assertSame([600, 0], array_column($l['days'], 'proposed_seconds'));
     self::assertSame([0, 0], array_column($l['days'], 'recorded_seconds'));
     foreach ($outputs['members'] as $member) {
-      self::assertSame(['uuid', 'name', 'full_name', 'open_submissions', 'last_recorded_date', 'days'], array_keys($member));
+      self::assertSame(['uuid', 'name', 'display_name', 'full_name', 'open_submissions', 'last_recorded_date', 'days'], array_keys($member));
       foreach ($member['days'] as $day) {
         self::assertSame(['work_date', 'schedule_seconds', 'recorded_seconds', 'proposed_seconds'], array_keys($day));
       }

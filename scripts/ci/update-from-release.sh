@@ -78,6 +78,8 @@ $log = function (string $date, string $kind) use ($types, $member, $project, $ac
   $entry->save();
   return $entry;
 };
+// A service account as the release stores it: no field for the name its creator typed.
+$types->getStorage("user")->create(["name" => "service-incident-bot-1a2b3c4d", "status" => 1, "bb_service_workspace" => $workspace->id()])->save();
 $log("2026-01-05", "open");
 if ($types->hasDefinition("bb_track_billing_sheet")) {
   $draft = $log("2026-01-06", "draft");
@@ -96,6 +98,9 @@ if grep -q 'Allowed memory size' "$out/deploy.log"; then echo "deploy ran out of
 drush php:eval '
 $types = \Drupal::entityTypeManager();
 user_load_by_name("update-member") ?: throw new \RuntimeException("member lost");
+// The update derives the typed name and creates the author of deleted accounts.
+(string) user_load_by_name("service-incident-bot-1a2b3c4d")->getDisplayName() === "incident-bot" ?: throw new \RuntimeException("service account name not derived");
+user_load_by_name("Unknown user")?->isBlocked() ?: throw new \RuntimeException("unknown user missing");
 $types->getStorage("bb_project")->loadByProperties(["key" => "UPD"]) ?: throw new \RuntimeException("project lost");
 $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]) ?: throw new \RuntimeException("account lost");
 // The import removed the displays of the detail pages that no longer exist.

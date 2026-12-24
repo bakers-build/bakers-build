@@ -36,6 +36,10 @@ services:
     class: Drupal\bb_core\Routing\PageDescriptionRouteSubscriber
     tags:
       - { name: event_subscriber }
+  bb_core.person_delete_route_subscriber:
+    class: Drupal\bb_core\Routing\PersonDeleteRouteSubscriber
+    tags:
+      - { name: event_subscriber }
   bb_core.front_end_route_subscriber:
     class: Drupal\bb_core\Routing\FrontEndRouteSubscriber
     tags:
@@ -628,6 +632,10 @@ services:
     arguments: ['@entity_type.manager', '@datetime.time', '@bb_core.ticket_run_deriver', '@bb_core.conductor_owner_access', '@bb_core.active_runs']
   Drupal\bb_core\Ticket\TicketHealth:
     alias: bb_core.ticket_health
+  Drupal\bb_core\Account\UnknownUser:
+    arguments: ['@entity_type.manager', '@entity.last_installed_schema.repository', '@database', '@cache_tags.invalidator', '@?search_api.entity_datasource.tracking_manager']
+  Drupal\bb_core\Account\AccountDeletion:
+    arguments: ['@entity_type.manager', '@database', '@lock', '@Drupal\Core\Session\UserSessionRepositoryInterface', '@bb_core.machine_removal_guard', '@bb_core.membership_writer', '@Drupal\bb_core\Account\UnknownUser']
   Drupal\bb_core\Profile\Profiles:
     autowire: true
   Drupal\bb_core\Ticket\ReadyToTestLabel:

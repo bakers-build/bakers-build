@@ -79,11 +79,7 @@ final class BbMachineDisableForm extends ContentEntityConfirmFormBase {
       $form_state->setRebuild();
       return;
     }
-    foreach ($this->guard->conductors($machine) as $conductor) {
-      if ($conductor->get('active')->value) {
-        $conductor->set('active', FALSE)->save();
-      }
-    }
+    $this->guard->disable($machine);
     $this->messenger()->addStatus($this->t('Disabled %label.', ['%label' => $machine->label()]));
     $form_state->setRedirectUrl($this->getCancelUrl());
   }

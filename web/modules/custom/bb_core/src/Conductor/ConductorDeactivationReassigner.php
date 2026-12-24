@@ -49,7 +49,7 @@ final class ConductorDeactivationReassigner {
     $query = $ticketStorage->getQuery()
       ->accessCheck(FALSE)
       ->condition('conductor_id', $conductor->id());
-    $this->addNonTerminalCondition($query);
+    self::addNonTerminalCondition($query);
     $ticketIds = $query->execute();
     if ($ticketIds === []) {
       return;
@@ -97,7 +97,7 @@ final class ConductorDeactivationReassigner {
    * long-lived conductor's deactivation from loading its entire closed
    * ticket history inside one synchronous request (D4, F14).
    */
-  private function addNonTerminalCondition(QueryInterface $query): void {
+  public static function addNonTerminalCondition(QueryInterface $query): void {
     $terminal = TypeWorkflows::terminalTicketStates();
     if ($terminal === []) {
       return;

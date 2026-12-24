@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
 use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
+use Drupal\bb_core\Account\AccountNameMatch;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -26,7 +27,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'bakers_user_search',
   label: new TranslatableMarkup('Search users'),
-  description: new TranslatableMarkup("Finds users you can see by part of their full name or username, any case; several matches return all, none an empty list. Use it to get a person's uuid before assigning, mentioning or adding reviewers."),
+  description: new TranslatableMarkup("Finds users you can see by part of their full name, username or service account name, any case; several matches return all, none an empty list. Use it to get a person's uuid before assigning, mentioning or adding reviewers."),
   operation: ToolOperation::Read,
   input_definitions: [
     'query' => new InputDefinition(
@@ -65,6 +66,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
             data_type: 'string',
             label: new TranslatableMarkup('Name'),
             description: new TranslatableMarkup('The username, as bakers_user_read takes it.'),
+          ),
+          'display_name' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Display name'),
+            description: new TranslatableMarkup('The name the web UI shows; for a service account the name typed at creation.'),
           ),
           'full_name' => new OutputDefinition(
             data_type: 'string',
@@ -157,9 +163,7 @@ final class UserSearch extends ToolBase {
       ->condition('uid', $this->readScope->peopleIds($this->currentUser), 'IN')
       ->sort('name')
       ->sort('uid');
-    $query->condition($query->orConditionGroup()
-      ->condition('field_full_name', $text, 'CONTAINS')
-      ->condition('name', $text, 'CONTAINS'));
+    AccountNameMatch::narrow($query, $text, 'CONTAINS', ['field_full_name']);
     [$ids, $next] = $this->page($query, $values);
     $users = [];
     foreach ($storage->loadMultiple($ids) as $user) {
@@ -167,6 +171,7 @@ final class UserSearch extends ToolBase {
       $users[] = [
         'uuid' => (string) $user->uuid(),
         'name' => $user->getAccountName(),
+        'display_name' => (string) $user->getDisplayName(),
         'full_name' => $user->get('field_full_name')->value,
         'mail' => $user->get('mail')->access('view', $this->currentUser) ? $user->getEmail() : NULL,
         'teams' => $this->teams($user),

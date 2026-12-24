@@ -35,7 +35,7 @@ bb_api_key.delete:
         type: 'entity:consumer'
     _auth: ['cookie']
 
-# Workspace-administered service accounts. All four routes sit
+# Workspace-administered service accounts. These routes sit
 # under the `/_workspace/{bb_workspace}` prefix, so BbWorkspaceRouteSubscriber
 # applies the slug converter and `_bb_workspace_match`; the custom access
 # checks below additionally require `bb_workspace.update` plus the marker
@@ -100,6 +100,23 @@ bb_api_key.service_account.disable:
     _form: '\Drupal\bb_api_key\Form\ServiceAccountDisableForm'
     _title: 'Disable service account'
     _description: 'Confirm disabling this service account for good.'
+  requirements:
+    _custom_access: 'Drupal\bb_api_key\Access\ServiceAccountAccess::manageAccount'
+    user: '\d+'
+  options:
+    parameters:
+      bb_workspace:
+        type: 'entity:bb_workspace'
+      user:
+        type: 'entity:user'
+    _auth: ['cookie']
+
+bb_api_key.service_account.delete:
+  path: '/_workspace/{bb_workspace}/service-accounts/{user}/delete'
+  defaults:
+    _form: '\Drupal\bb_api_key\Form\ServiceAccountDeleteForm'
+    _title: 'Delete service account'
+    _description: 'Confirm deleting this service account for good.'
   requirements:
     _custom_access: 'Drupal\bb_api_key\Access\ServiceAccountAccess::manageAccount'
     user: '\d+'
