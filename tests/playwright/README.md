@@ -97,7 +97,7 @@ and steps, with complementary tag expressions (`not @nojs` / `@nojs`) and separa
 
 **`@cross-browser` adds Firefox and WebKit, in CI only.** When `CI` is set (the e2e image sets
 it and ships all three engines), the config adds `firefox` and `webkit` projects that run only
-scenarios tagged `@cross-browser`. DDEV's web container ships Chromium alone, so locally these
+scenarios tagged `@cross-browser`. The ticket VM's kit ships Chromium alone, so there these
 scenarios run in Chromium only.
 
 ## Runtime prerequisites
@@ -142,7 +142,7 @@ npm ci --registry=https://registry.npmjs.org
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:9 npm test -- --list
 npm run typecheck
 npm run test:unit               # pure helper checks, no browser or Drupal
-npx playwright install chromium
+npx playwright install chromium # not in a ticket VM: its kit has the browser (docs/bakers/testing.md#setup)
 npm test -- --list cli-refresh   # generate specs and verify a non-empty selection
 npm test -- cli-refresh          # run the same affected selection
 # The CI merge gate runs the full suite.

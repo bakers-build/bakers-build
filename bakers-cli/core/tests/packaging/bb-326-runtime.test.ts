@@ -105,7 +105,9 @@ describe('BB-326 runtime packaging', () => {
     // ticket); it sets no `engines`.
     // 44 since `@bakers-build/addon-runtime-vm` (the base of the VM runtimes);
     // it sets no `engines`.
-    expect(dirs).toHaveLength(44);
+    // 45 since `@bakers-build/addon-playwright` (the kit `playwright`); it sets
+    // no `engines`.
+    expect(dirs).toHaveLength(45);
     for (const dir of dirs) {
       const engines = manifestOf(dir).engines?.node;
       if (engines !== undefined)

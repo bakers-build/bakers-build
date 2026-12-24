@@ -155,6 +155,7 @@ export const SIDEBAR = {
       ["DDEV", "/addons/ddev"],
       ["Set up DDEV", "/addons/ddev/setup"],
       ["Docker Compose discovery", "/addons/docker-compose"],
+      ["Playwright", "/addons/playwright"],
     ]),
     group("Ports and previews", [
       ["Ports", "/addons/ports"],

@@ -11,7 +11,7 @@ database:
     version: "11.8"
 use_dns_when_possible: true
 composer_version: "2"
-# Untrusted Playwright code runs here (docs/bakers/testing.md#setup); nothing here needs these credentials.
+# Untrusted code of a run (npm, Composer, Storybook) runs here; nothing here needs these credentials.
 web_environment:
   - KEYTEC_REGISTRY_TOKEN=
   - KEYTEC_REGISTRY_WRITE_TOKEN=
@@ -307,9 +307,6 @@ disable_settings_management: true
 #   - exec: drush updatedb
 #   - exec: drush cache:rebuild
 hooks:
-  pre-start:
-    # docker-compose.playwright.yaml adds the Docker socket's group (DOCKER_SOCK_GID in .ddev/.env).
-    - exec-host: bash .bakers/scripts/docker-sock-gid.sh
   post-start:
     # The site's OAuth signing keys live in the oauth_keys volume
     # (docker-compose.oauth-keys.yaml); a missing pair is created on start.
