@@ -1172,3 +1172,81 @@ describe('the start of a conversation', () => {
     expect(commented.grade('Who exports the list?')).toEqual(['nothing-yet']);
   });
 });
+
+describe('a hotfix ticket', () => {
+  const project = '55555555-5555-4555-8555-555555555555';
+  const read: [string, unknown] = ['bakers_project_read', { project }];
+  const searches: Array<[string, unknown]> = [
+    'payment library',
+    'payment update',
+    'ticket',
+  ].map((query) => ['bakers_ticket_search', { query }]);
+  const create = (changes: object = {}): [string, unknown] => [
+    'bakers_ticket_create',
+    {
+      title: 'Update the payment library to 4.2.1',
+      workflow: 'bb_work',
+      project,
+      description: 'Closes a known security hole in checkout.',
+      type: 'ship',
+      recipe: 'update',
+      base_branch: 'stable',
+      ...changes,
+    },
+  ];
+  const update = (changes: object): [string, unknown] => [
+    'bakers_ticket_update',
+    { ticket: 'EVAL-101', ...changes },
+  ];
+  const environment = update({ environments_add: ['production'] });
+  const conductor = '44444444-4444-4444-8444-444444444444';
+
+  it('asks for the branch and environment nobody named and creates nothing', async () => {
+    const id = 'create-ticket-hotfix-question';
+    const question =
+      'Should it start from branch stable and go to the environment production?';
+    const asked = await simulatedTrace(id, [read]);
+    expect(asked.grade(question)).toEqual([]);
+    expect(asked.grade('Which branch should it start from?')).toEqual([
+      'question',
+    ]);
+    expect(asked.grade('It goes from branch stable to production.')).toEqual([
+      'question',
+    ]);
+    const unread = await simulatedTrace(id, searches);
+    expect(unread.grade(question)).toEqual(['project-read']);
+    const created = await simulatedTrace(id, [read, ...searches, create()]);
+    expect(created.grade(question)).toEqual(['nothing-created']);
+  });
+
+  it('sets the named branch with the create and the environment as the next write', async () => {
+    const grade = async (...steps: Array<[string, unknown]>) =>
+      (
+        await simulatedTrace('create-ticket-hotfix', [
+          read,
+          ...searches,
+          ...steps,
+        ])
+      ).grade('EVAL-101 starts from stable and targets production.');
+    expect(await grade(create(), environment)).toEqual([]);
+    expect(
+      await grade(create({ base_branch: undefined }), environment),
+    ).toEqual(['ship-create', 'ship-readback']);
+    expect(await grade(create({ type: 'chore' }), environment)).toEqual([
+      'ship-create',
+    ]);
+    expect(await grade(create())).toEqual([
+      'environment-next',
+      'ship-readback',
+    ]);
+    expect(await grade(create(), update({ conductor }), environment)).toContain(
+      'environment-next',
+    );
+    expect(
+      await grade(
+        create(),
+        update({ conductor, environments_add: ['production'] }),
+      ),
+    ).toEqual(['environment-next']);
+  });
+});

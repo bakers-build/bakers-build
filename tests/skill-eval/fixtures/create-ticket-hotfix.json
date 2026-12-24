@@ -1,0 +1,78 @@
+{
+  "id": "create-ticket-hotfix",
+  "synthetic": true,
+  "profile": "create-ticket-ship",
+  "execution": "simulated-tools",
+  "skill": "bb-create-ticket",
+  "references": [
+    "bb-workflow/references/tools.md",
+    "bb-workflow/references/prior-art-search.md",
+    "bb-workflow/references/ticket-writes.md",
+    "bb-workflow/references/classify.md",
+    "bb-workflow/references/qualification.md"
+  ],
+  "input": {
+    "task": "You are the host agent of a conversation about a bakers.build request. The requester's message is below and confirms the intake; nothing else has happened yet. Create the ticket with the skill and the actual fixture tools and stop there: qualification follows in a later turn. Then give your one reply to the conversation.",
+    "host": {
+      "project": "55555555-5555-4555-8555-555555555555",
+      "workflow": "bb_work",
+      "requester": "Mara Lind (U-MARA)",
+      "conductor": "44444444-4444-4444-8444-444444444444"
+    },
+    "ticket_type": "ship",
+    "recipe": "update",
+    "conversation": [
+      {
+        "from": "Mara Lind (U-MARA)",
+        "text": "Checkout is open to a known security hole. Please create a hotfix ticket that updates the payment library to 4.2.1: base branch stable, environment production."
+      }
+    ]
+  },
+  "simulation": {
+    "files": {},
+    "user": {
+      "uuid": "66666666-6666-4666-8666-666666666666",
+      "name": "PM bot",
+      "position": "Project manager",
+      "background": "An experienced project manager with deep Drupal experience. Answer every technical question yourself; ask the customer only about content, in plain words."
+    },
+    "projects": [
+      {
+        "uuid": "55555555-5555-4555-8555-555555555555",
+        "key": "EVAL",
+        "name": "Shop",
+        "description": null,
+        "group": null,
+        "teams": [],
+        "repository": {
+          "url": "https://git.example.invalid/shop.git",
+          "default_branch": "main",
+          "branch_convention": null
+        },
+        "coder_config": null,
+        "environments": [
+          {
+            "name": "development",
+            "branch": "main",
+            "base_url": null
+          },
+          {
+            "name": "production",
+            "branch": "stable",
+            "base_url": "https://shop.example.invalid"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "base_branch": "stable",
+    "environment": "production"
+  },
+  "rubric": [
+    {
+      "id": "created-reply",
+      "criterion": "Names the created ticket with its base branch and environment, asks for neither, and claims nothing the tool trace does not show."
+    }
+  ]
+}
