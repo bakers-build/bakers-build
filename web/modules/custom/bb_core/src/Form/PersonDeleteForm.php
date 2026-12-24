@@ -57,9 +57,9 @@ final class PersonDeleteForm extends AccountDeleteFormBase {
     $lines = parent::consequences($effects);
     if ($effects['workspaces'] !== []) {
       $names = implode(', ', array_map(static fn ($workspace): string => (string) $workspace->label(), $effects['workspaces']));
-      array_unshift($lines, $this->t('The person leaves these workspaces and their teams: @names.', ['@names' => $names]));
+      array_unshift($lines['neutral'], $this->t('The person leaves these workspaces and their teams: @names.', ['@names' => $names]));
     }
-    $lines[] = $this->t("Billed worklogs lose the person's name too. To keep it, block the account instead.");
+    $lines['attention'][] = $this->t("Billed worklogs lose the person's name too. To keep it, block the account instead.");
     return $lines;
   }
 

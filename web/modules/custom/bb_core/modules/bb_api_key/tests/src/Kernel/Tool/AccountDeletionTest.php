@@ -10,6 +10,7 @@ use Drupal\Core\Form\FormState;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\Session\UserSessionRepositoryInterface;
+use Drupal\bb_api_key\Form\ServiceAccountDeleteForm;
 use Drupal\bb_core\Account\AccountCleanupException;
 use Drupal\bb_core\Account\AccountDeletion;
 use Drupal\bb_core\Account\UnknownUser;
@@ -17,11 +18,13 @@ use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Form\PersonDeleteForm;
 use Drupal\consumers\Entity\ConsumerInterface;
 use Drupal\user\AccountCancellation;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
+use Drupal\user\UserDataInterface;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -76,13 +79,16 @@ final class AccountDeletionTest extends ProvisionerToolTestBase {
       'user_id' => $uid,
     ]);
     $client->save();
-    $this->storage('oauth2_token')->create([
-      'bundle' => 'access_token',
-      'auth_user_id' => $uid,
-      'client' => $client->id(),
-      'value' => 'sign-in-token',
-      'expire' => $this->container->get('datetime.time')->getRequestTime() + 300,
-    ])->save();
+    // Blocking alone already drops access tokens, not refresh tokens.
+    foreach (['access_token', 'refresh_token'] as $bundle) {
+      $this->storage('oauth2_token')->create([
+        'bundle' => $bundle,
+        'auth_user_id' => $uid,
+        'client' => $client->id(),
+        'value' => 'sign-in-' . $bundle,
+        'expire' => $this->container->get('datetime.time')->getRequestTime() + 300,
+      ])->save();
+    }
     self::assertNotSame([], $this->manager()->managedConsumers($user));
 
     $this->deletion()->delete($user, $this->admin);
@@ -204,6 +210,53 @@ final class AccountDeletionTest extends ProvisionerToolTestBase {
   }
 
   /**
+   * A failure at the last step undoes the move to the unknown user.
+   */
+  #[DataProvider('kinds')]
+  public function testFailureAtTheLastStepRollsBackAndRetryFinishes(string $kind): void {
+    $user = $this->accountOf($kind);
+    $uid = (int) $user->id();
+    $ticket = $this->ticket('T-1', ['owner_user_id' => $uid]);
+    // Core clears the user's data after it deleted the row.
+    $userData = $this->container->get('user.data');
+    $failing = $this->createMock(UserDataInterface::class);
+    $failing->method('delete')->willThrowException(new \RuntimeException('User data unavailable.'));
+    $this->container->set('user.data', $failing);
+    $failed = FALSE;
+    try {
+      $this->deletion()->delete($user, $this->admin);
+    }
+    catch (AccountCleanupException) {
+      $failed = TRUE;
+    }
+    $this->container->set('user.data', $userData);
+
+    self::assertTrue($failed);
+    $stored = $this->stored($user);
+    self::assertTrue($stored->isBlocked());
+    self::assertSame($uid, (int) $this->reload($ticket)->get('owner_user_id')->target_id);
+
+    $this->deletion()->delete($stored, $this->admin);
+    self::assertNull($this->storage('user')->loadUnchanged($uid));
+    self::assertSame('Unknown user', (string) $this->reload($ticket)->get('owner_user_id')->entity?->label());
+  }
+
+  /**
+   * A shared private network loses its sync account and asks for another.
+   */
+  public function testReleasesTheSyncAccountOfPrivateNetwork(): void {
+    $bot = $this->accountOf('service account');
+    $this->workspace->set('vpn_sync_account', $bot->id())->save();
+    self::assertStringContainsString('private network of ' . $this->workspace->label(), $this->confirmation($bot)['attention']);
+
+    $this->deletion()->delete($bot, $this->admin);
+
+    $workspace = $this->storage('bb_workspace')->loadUnchanged($this->workspace->id());
+    self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
+    self::assertTrue($workspace->get('vpn_sync_account')->isEmpty());
+  }
+
+  /**
    * A workspace keeps its owner and its last admin; the refusal names it.
    */
   public function testRefusesWorkspaceOwnerAndLastAdmin(): void {
@@ -225,7 +278,12 @@ final class AccountDeletionTest extends ProvisionerToolTestBase {
     $this->addMembership($led, $chief, ['lead']);
     $this->assertRefused($chief, $this->admin, 'Led Bakery');
 
-    $this->addMembership($led, $this->account('second-chief'), ['lead']);
+    $second = $this->account('second-chief');
+    $this->addMembership($led, $second, ['lead']);
+    $second->block()->save();
+    $this->assertRefused($chief, $this->admin, 'Led Bakery');
+
+    $second->activate()->save();
     $this->deletion()->delete($chief, $this->admin);
     self::assertNull($this->storage('user')->loadUnchanged($chief->id()));
   }
@@ -291,15 +349,54 @@ final class AccountDeletionTest extends ProvisionerToolTestBase {
 
     self::assertStringContainsString('person', (string) $form->getQuestion());
     self::assertStringContainsString('cannot be undone', (string) $form->getDescription());
-    $lines = implode("\n", array_map('strval', $built['consequences']['effects']['#slots']['body']['#items']));
-    foreach (['tool-workspace', '1 open ticket', '"Unknown user" as author: 1 ticket', 'Billed worklogs lose'] as $text) {
-      self::assertStringContainsString($text, $lines);
+    self::assertNotFalse($built['actions']['submit']['#access'] ?? TRUE);
+    $lines = $this->confirmation($person);
+    foreach (['tool-workspace', '1 open ticket'] as $text) {
+      self::assertStringContainsString($text, $lines['neutral']);
+    }
+    foreach (['"Unknown user" as author: 1 ticket', 'Billed worklogs lose'] as $text) {
+      self::assertStringContainsString($text, $lines['attention']);
     }
 
     $this->runner($this->machine('build box', $person), 'online');
     $built = $form->buildForm([], new FormState(), $person);
     self::assertFalse($built['actions']['submit']['#access']);
-    self::assertArrayNotHasKey('effects', $built['consequences']);
+    self::assertArrayNotHasKey('attention', $built['consequences']);
+    self::assertArrayNotHasKey('neutral', $built['consequences']);
+  }
+
+  /**
+   * A private project is announced: only a site administrator opens it later.
+   */
+  #[DataProvider('kinds')]
+  public function testConfirmationWarnsAboutPrivateProjects(string $kind): void {
+    $user = $this->accountOf($kind);
+    $this->project('TEAM', $this->foreignTeam)->set('owner_user_id', $user->id())->save();
+    self::assertStringNotContainsString('private project', $this->confirmation($user)['attention']);
+
+    $project = $this->project('OWN', NULL)->set('owner_user_id', $user->id());
+    $project->save();
+    self::assertStringContainsString('1 private project stays, but only the site administrator can open it', $this->confirmation($user)['attention']);
+
+    $this->deletion()->delete($user, $this->admin);
+    $kept = $this->storage('bb_project')->loadUnchanged($project->id());
+    self::assertNotNull($kept);
+    self::assertFalse($kept->access('view', $this->lead));
+  }
+
+  /**
+   * The confirmation's sentences, joined per note.
+   *
+   * @return array<string, string>
+   *   Text keyed by the note's tone.
+   */
+  private function confirmation(UserInterface $user): array {
+    $class = $this->manager()->isServiceAccount($user) ? ServiceAccountDeleteForm::class : PersonDeleteForm::class;
+    $built = $class::create($this->container)->buildForm([], new FormState(), $user);
+    return array_map(
+      static fn (array $note): string => implode("\n", array_map('strval', $note['#slots']['body']['#items'])),
+      array_intersect_key($built['consequences'], ['attention' => TRUE, 'neutral' => TRUE]),
+    );
   }
 
   /**

@@ -79,6 +79,8 @@ final class UnknownUserHooks {
     if (!$access->isAllowed()) {
       return [];
     }
+    // A plain link: core's people list renders without the shell, so there is
+    // no overlay to open the dialog in.
     return [
       'delete' => [
         'title' => new TranslatableMarkup('Delete'),

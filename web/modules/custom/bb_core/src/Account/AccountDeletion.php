@@ -12,6 +12,7 @@ use Drupal\Core\Session\UserSessionRepositoryInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Conductor\ConductorDeactivationReassigner;
 use Drupal\bb_core\Conductor\MachineRemovalGuard;
+use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Members\MembershipWriter;
 use Drupal\user\UserInterface;
 
@@ -86,9 +87,11 @@ final class AccountDeletion {
   /**
    * What deleting the account changes elsewhere.
    *
-   * @return array{workspaces: array<int|string, \Drupal\Core\Entity\ContentEntityInterface>, tickets: array<int|string, \Drupal\bb_core\Entity\BbTicketInterface>, deleted_machines: array<int|string, \Drupal\bb_core\Entity\BbMachineInterface>, disabled_machines: array<int|string, \Drupal\bb_core\Entity\BbMachineInterface>, triggers: array<int|string, \Drupal\Core\Entity\ContentEntityInterface>, authored: array<string, int>}
+   * @return array{workspaces: array<int|string, \Drupal\Core\Entity\ContentEntityInterface>, tickets: array<int|string, \Drupal\bb_core\Entity\BbTicketInterface>, deleted_machines: array<int|string, \Drupal\bb_core\Entity\BbMachineInterface>, disabled_machines: array<int|string, \Drupal\bb_core\Entity\BbMachineInterface>, triggers: array<int|string, \Drupal\Core\Entity\ContentEntityInterface>, networks: array<int|string, \Drupal\Core\Entity\ContentEntityInterface>, private_projects: array<int|string, \Drupal\Core\Entity\ContentEntityInterface>, authored: array<string, int>}
    *   `workspaces` it leaves; `tickets` are the open ones it is assignee,
-   *   reviewer or runner owner of; `authored` counts per type.
+   *   reviewer or runner owner of; `networks` are the workspaces whose shared
+   *   private network it syncs; `private_projects` only it could open;
+   *   `authored` counts per type.
    */
   public function effects(UserInterface $user): array {
     $uid = (int) $user->id();
@@ -108,6 +111,11 @@ final class AccountDeletion {
       'deleted_machines' => array_diff_key($machines, $disabled),
       'disabled_machines' => $disabled,
       'triggers' => $this->ownedBy('bb_ticket_trigger', 'actor_uid', $uid),
+      'networks' => $this->ownedBy('bb_workspace', 'vpn_sync_account', $uid),
+      'private_projects' => array_filter(
+        $this->ownedBy('bb_project', 'owner_user_id', $uid),
+        static fn ($project): bool => $project instanceof BbProjectInterface && $project->isPrivate(),
+      ),
       'authored' => $authored,
     ];
   }
@@ -245,6 +253,11 @@ final class AccountDeletion {
     }
     foreach ($effects['triggers'] as $trigger) {
       $trigger->set('enabled', FALSE)->set('actor_uid', NULL)->save();
+    }
+    foreach ($effects['networks'] as $workspace) {
+      // Empty, not the unknown user: the settings then ask for another one.
+      // Syncing keeps `changed`, so a settings form open elsewhere still saves.
+      $workspace->set('vpn_sync_account', NULL)->setSyncing(TRUE)->save();
     }
     array_map($this->machineGuard->disable(...), $effects['disabled_machines']);
     foreach ($effects['deleted_machines'] as $machine) {

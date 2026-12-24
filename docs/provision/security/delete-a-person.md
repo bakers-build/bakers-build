@@ -15,6 +15,10 @@ Afterwards nobody can tell what the person wrote. To keep the name, for example 
 2. Choose **Delete** in the person's operations.
 3. Read what goes with the account and confirm with **Delete**.
 
+## What goes and what stays
+
+The same holds for a service account.
+
 | What | Happens |
 |---|---|
 | Sessions, API keys and tokens | End first |
@@ -24,11 +28,14 @@ Afterwards nobody can tell what the person wrote. To keep the name, for example 
 | Their machines | Deleted; disabled if they have run or ticket history |
 | Ticket triggers acting as them | Stop |
 | Teams, groups and projects they own | Stay |
+| Their private projects, those without a team | Stay, but only the site administrator can open them and their tickets |
+| Service accounts they created | Stay |
+| A [private network](/self-hosting/vpn#share-the-network-with-another-workspace) a service account syncs | Its sync stops until an Admin chooses another sync account |
 
-The page refuses, and changes nothing, while:
+The confirmation refuses, and changes nothing, while:
 
 - a runner of their machines is online or has an active run: stop it first;
-- the person owns a workspace or is its last Admin: the page names the workspace;
+- the person owns a workspace or is its last Admin whose account is not blocked: it names the workspace;
 - the account is your own, the site's first account or **Unknown user**.
 
 If a delete fails partway, the account stays blocked. Delete it again.

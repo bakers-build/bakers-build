@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createBdd } from 'playwright-bdd';
 import type { Response } from '@playwright/test';
 import { test, expect } from '../../bdd.fixtures';
+import { removeWorkspace } from '../../support/disposable-workspace';
 import { php } from '../../support/drush';
 
 const { Given, When, Then, After } = createBdd(test);
@@ -16,11 +17,15 @@ interface Person {
 
 let person: Person | undefined;
 let response: Response | null = null;
+let ownedSlug: string | undefined;
 
 After({ tags: '@feature:person-delete' }, async () => {
   if (!person) return;
   const { uid, ticketId } = person;
   person = undefined;
+  // Removes its owner, the person, too.
+  if (ownedSlug) await removeWorkspace(ownedSlug);
+  ownedSlug = undefined;
   php(
     [
       '$etm = \\Drupal::entityTypeManager();',
@@ -56,8 +61,12 @@ Given('a person of the Northside workspace who wrote a ticket', async () => {
   person = { name, ...(JSON.parse(out) as Omit<Person, 'name'>) };
 });
 
-Given('I am signed in as the site administrator', async ({ page, authProvider }) => {
-  await authProvider.login(page, '1');
+Given('that person owns a workspace', async () => {
+  const { uid, name } = requirePerson();
+  ownedSlug = `${name}-shop`;
+  php(
+    `\\Drupal::entityTypeManager()->getStorage("bb_workspace")->create(["name" => "${name} shop", "slug" => "${ownedSlug}", "owner_user_id" => ${uid}])->save();`,
+  );
 });
 
 When('I choose Delete for that person in the people list', async ({ page }) => {
@@ -85,6 +94,11 @@ Then(
     await expect(main).toContainText("Billed worklogs lose the person's name too.");
   },
 );
+
+Then('the page names that workspace as the reason and offers no Delete', async ({ page }) => {
+  await expect(page.getByRole('main')).toContainText(`${requirePerson().name} shop`);
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+});
 
 When('I confirm deleting that person', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete', exact: true }).click();

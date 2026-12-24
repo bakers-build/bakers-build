@@ -11,6 +11,7 @@ import { createBdd } from 'playwright-bdd';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../bdd.fixtures';
 import { commandText } from '../../support/command-text';
+import { openDialog, openInDialog } from '../../support/dialog';
 import { php } from '../../support/drush';
 import { removeWorkspace } from '../../support/disposable-workspace';
 
@@ -34,6 +35,7 @@ let world: ServiceAccountsWorld | undefined;
 let issued: IssuedServiceAccount | undefined;
 let accessToken: string | undefined;
 let ticketUuid: string | undefined;
+let busyMachine: string | undefined;
 let requestStatus = 0;
 
 /** A key's end: days from today, or no end at all. */
@@ -46,6 +48,16 @@ After({ tags: '@feature:service-accounts' }, async () => {
   issued = undefined;
   accessToken = undefined;
   ticketUuid = undefined;
+  if (busyMachine) {
+    php(
+      [
+        '$etm = \\Drupal::entityTypeManager();',
+        `foreach ($etm->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "${slug}-runner"]) as $c) { $c->delete(); }`,
+        `foreach ($etm->getStorage("bb_machine")->loadByProperties(["name" => "${busyMachine}"]) as $m) { $m->delete(); }`,
+      ].join(' '),
+    );
+  }
+  busyMachine = undefined;
   await removeWorkspace(slug);
 });
 
@@ -237,7 +249,7 @@ Then('the service account is listed as active without its secret', async ({ page
  *
  * Create API key, Revoke and Disable live in a `bb_theme:action_menu`: menu items,
  * hidden until its trigger discloses them. They are plain links (no htmx
- * dialog wiring, unlike the page-header "Create service account" plus), so
+ * dialog wiring, unlike Delete and the page-header "Create service account" plus), so
  * each opens its full-page form, never a modal.
  */
 async function pickRowAction(page: Page, name: string | RegExp): Promise<void> {
@@ -321,21 +333,47 @@ Then('the service account row shows {string} in full', async ({ page }, name: st
 
 When('I choose Delete for that service account', async ({ page }) => {
   await page.goto(servicedAccountsPath());
-  await pickRowAction(page, 'Delete');
+  const row = accountRow(page);
+  await row.getByLabel(/^Actions for /).click();
+  await openInDialog(page, row.getByRole('menuitem', { name: 'Delete', exact: true }));
+});
+
+Given('a runner of that service account is online', async () => {
+  const { slug, projectUuid } = requireWorld();
+  php(
+    [
+      '$etm = \\Drupal::entityTypeManager();',
+      `$w = current($etm->getStorage("bb_workspace")->loadByProperties(["slug" => "${slug}"]));`,
+      '$u = current($etm->getStorage("user")->loadByProperties(["bb_service_workspace" => $w->id()]));',
+      `$p = current($etm->getStorage("bb_project")->loadByProperties(["uuid" => "${projectUuid}"]));`,
+      `$m = $etm->getStorage("bb_machine")->create(["name" => "${slug}-box", "host_key" => "${slug}-box", "max_parallel" => 1, "owner_user_id" => $u->id()]); $m->save();`,
+      `$etm->getStorage("bb_conductor")->create(["conductor_id" => "${slug}-runner", "label" => "${slug}-runner", "owner_user_id" => $u->id(), "status" => "online", "project_id" => $p->id(), "states" => ["working"], "machine" => $m->id()])->save();`,
+    ].join(' '),
+  );
+  busyMachine = `${slug}-box`;
+});
+
+Then('the dialog names its machine and offers only Close', async ({ page }) => {
+  const dialog = openDialog(page);
+  await expect(dialog).toContainText(busyMachine!);
+  await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+  await dialog.locator('[data-dialog-cancel]').filter({ hasText: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(accountRow(page)).toContainText('Active');
 });
 
 Then(
   'the confirmation says that 1 ticket will show {string} and that it cannot be undone',
   async ({ page }, author: string) => {
-    const main = page.getByRole('main');
-    await expect(main).toContainText(`${issued!.name} are revoked and the account is removed. This cannot be undone.`);
-    await expect(main).toContainText(`shows "${author}" as author: 1 ticket`);
+    const dialog = openDialog(page);
+    await expect(dialog).toContainText(`${issued!.name} are revoked and the account is removed. This cannot be undone.`);
+    await expect(dialog).toContainText(`shows "${author}" as author: 1 ticket`);
   },
 );
 
 When('I confirm deleting that service account', async ({ page }) => {
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+  await openDialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(openDialog(page)).toHaveCount(0);
 });
 
 Then('no service account is listed', async ({ page }) => {

@@ -83,6 +83,13 @@ Feature: Workspace service accounts settings tab
     And the service account's credentials cannot issue another token
     And the filed ticket shows "Unknown user" as its author
 
+  Scenario: A service account whose runner is online cannot be deleted
+    Given I am signed in as the workspace administrator
+    And I have created a service account named "busy-bot" through the Service Accounts screen
+    And a runner of that service account is online
+    When I choose Delete for that service account
+    Then the dialog names its machine and offers only Close
+
   Scenario: The workspace administrator sets a service account's position and background
     Given I am signed in as the workspace administrator
     And I have created a service account named "profile-bot" through the Service Accounts screen

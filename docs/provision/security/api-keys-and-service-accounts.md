@@ -64,18 +64,7 @@ For automation managed by a workspace, an authorized workspace administrator can
 
 ### Delete a service account
 
-A workspace administrator uses **Delete** in the row menu or `bakers_service_account_delete`.
-
-| What | Happens |
-|---|---|
-| Keys and tokens | Revoked first |
-| What it wrote | Stays, with **Unknown user** as author |
-| Open tickets | Lose it as assignee, reviewer and runner |
-| Its machines | Deleted; disabled if they have run or ticket history |
-| Ticket triggers acting as it | Stop |
-| Teams, groups, projects and bots it created | Stay |
-
-An online runner or active run blocks it. After partial failure, delete again.
+A workspace administrator uses **Delete** in the row menu or `bakers_service_account_delete`. [What goes and stays](/provision/security/delete-a-person#what-goes-and-what-stays).
 
 **Verify:** use the issued credentials for a read in the intended project and confirm an unrelated project is denied. Never test with an administrator's credentials in their place.
 

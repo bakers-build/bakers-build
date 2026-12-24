@@ -7,6 +7,7 @@ namespace Drupal\bb_api_key\Plugin\views\field;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Url;
 use Drupal\bb_api_key\ServiceAccountManager;
+use Drupal\bb_core\Form\OverlayTrigger;
 use Drupal\user\UserInterface;
 use Drupal\views\Attribute\ViewsField;
 use Drupal\views\Plugin\views\field\FieldPluginBase;
@@ -64,14 +65,16 @@ final class ServiceAccountActions extends FieldPluginBase {
       [$this->t('Manage API keys'), Url::fromRoute('view.bb_api_keys.page', ['user' => $user->id()])],
       [$this->t('Disable'), Url::fromRoute('bb_api_key.service_account.disable', $route)],
     ] : [];
-    $links[] = [$this->t('Delete'), Url::fromRoute('bb_api_key.service_account.delete', $route)];
+    $delete = Url::fromRoute('bb_api_key.service_account.delete', $route);
+    $links[] = [$this->t('Delete'), $delete, OverlayTrigger::attributes($delete)];
     $cacheability = new CacheableMetadata();
     $items = [];
-    foreach ($links as [$label, $url]) {
+    foreach ($links as $link) {
+      [$label, $url] = $link;
       $access = $url->access(NULL, TRUE);
       $cacheability->addCacheableDependency($access);
       if ($access->isAllowed()) {
-        $items[] = ['label' => (string) $label, 'url' => $url->toString()];
+        $items[] = ['label' => (string) $label, 'url' => $url->toString()] + (isset($link[2]) ? ['attributes' => $link[2]] : []);
       }
     }
     // Status is read from the user, which core does not tag here.
