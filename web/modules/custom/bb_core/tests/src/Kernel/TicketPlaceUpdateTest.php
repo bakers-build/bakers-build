@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
@@ -20,9 +21,14 @@ final class TicketPlaceUpdateTest extends ClaimKernelTestBase {
     $this->installEntitySchema('bb_machine');
     $etm = $this->container->get('entity_type.manager');
     $owner = $this->conductor->get('owner_user_id')->entity;
+    self::assertInstanceOf(UserInterface::class, $owner);
     $machines = $conductors = [];
     foreach (['old', 'new'] as $name) {
-      $machine = $etm->getStorage('bb_machine')->create(['name' => $name, 'host_key' => $name, 'owner_user_id' => $owner->id()]);
+      $machine = $etm->getStorage('bb_machine')->create([
+        'name' => $name,
+        'host_key' => $name,
+        'owner_user_id' => $owner->id(),
+      ]);
       $machine->save();
       $machines[$name] = (int) $machine->id();
       $conductors[$name] = $this->createConductor($owner, 'node-' . $name);
@@ -52,16 +58,16 @@ final class TicketPlaceUpdateTest extends ClaimKernelTestBase {
     require_once __DIR__ . '/../../../bb_core.post_update.php';
     bb_core_post_update_ticket_places();
 
-    $places = array_map(function (BbTicketInterface $ticket): ?int {
-      $place = $this->reloadTicket($ticket)->get('place_machine')->target_id;
-      return $place === NULL ? NULL : (int) $place;
-    }, $tickets);
+    $places = array_map(
+      fn (BbTicketInterface $ticket): int => (int) $this->reloadTicket($ticket)->get('place_machine')->target_id,
+      $tickets,
+    );
     self::assertSame([
       'moved' => $machines['new'],
       'expired' => $machines['old'],
-      'frozen' => NULL,
-      'closed' => NULL,
-      'never' => NULL,
+      'frozen' => 0,
+      'closed' => 0,
+      'never' => 0,
     ], $places);
     self::assertSame($changed, (int) $this->reloadTicket($tickets['moved'])->get('changed')->value);
   }

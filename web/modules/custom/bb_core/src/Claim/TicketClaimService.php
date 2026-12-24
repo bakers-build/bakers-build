@@ -358,10 +358,10 @@ final class TicketClaimService {
    *
    * The machine's own `max_parallel` bounds the tickets it has taken on,
    * across its conductors, not their runs. A ticket that already holds a place
-   * here passes, also above the limit. A machine-scoped lock is held across the count-and-mint so two
-   * concurrent claims on the same machine cannot both pass the count. A
-   * conductor with no linked machine is
-   * unbounded, matching today's behaviour.
+   * here passes, also above the limit. A machine-scoped lock is held across
+   * the count-and-mint so two concurrent claims on the same machine cannot
+   * both pass the count. A conductor with no linked machine is unbounded,
+   * matching today's behaviour.
    *
    * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
    *   The freshly reloaded ticket to claim.
@@ -410,7 +410,10 @@ final class TicketClaimService {
       ->fields(['place_machine' => $place])
       ->condition('id', $ticket->id())
       ->execute();
-    Cache::invalidateTags(Cache::mergeTags($ticket->getCacheTagsToInvalidate(), $ticket->getEntityType()->getListCacheTags()));
+    Cache::invalidateTags([
+      ...array_values($ticket->getCacheTagsToInvalidate()),
+      ...array_values($ticket->getEntityType()->getListCacheTags()),
+    ]);
   }
 
   /**
@@ -448,8 +451,9 @@ final class TicketClaimService {
    * its `claim_expires_at` lapse. Nothing else enforces the lease, so such a
    * run would sit `claimed` forever, blocking its ticket via the
    * single-active-run gate. Flipping it to the terminal `expired` state frees
-   * the ticket, which keeps its place on the machine. Only `claimed` runs are touched — a `running` run is genuinely
-   * live; with no lease-renewal path its lease says nothing about liveness.
+   * the ticket, which keeps its place on the machine. Only `claimed` runs are
+   * touched — a `running` run is genuinely live; with no lease-renewal path
+   * its lease says nothing about liveness.
    *
    * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
    *   The conductor whose stale claims to reap.

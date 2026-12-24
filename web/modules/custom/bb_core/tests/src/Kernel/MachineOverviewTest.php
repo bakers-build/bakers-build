@@ -270,6 +270,38 @@ final class MachineOverviewTest extends KernelTestBase {
   }
 
   /**
+   * The Overview names the readable tickets with a place, and counts the rest.
+   */
+  public function testOverviewShowsWhichTicketsHoldThePlaces(): void {
+    $this->installOverviewDisplay();
+    $this->installShippedView('views.view.conductor_tickets');
+    $this->labelled->set('max_parallel', 2)->save();
+    $away = $this->create('bb_workspace', ['name' => 'Away', 'slug' => 'away']);
+
+    $this->actAs($this->accounts['lead']);
+    self::assertStringContainsString('0 of 2 places taken', $this->renderFull($this->labelled));
+
+    // Not the lead's own: an owner sees their tickets everywhere.
+    $this->actAs($this->accounts['contributor']);
+    $held = $this->ticketWithPlace($this->home, 'HOME', 'Readable ticket', 'review');
+    $hidden = $this->ticketWithPlace($away, 'AWAY', 'Secret ticket', 'working');
+    $this->actAs($this->accounts['lead']);
+    $html = $this->renderFull($this->labelled);
+    self::assertStringContainsString('2 of 2 places taken', $html);
+    self::assertStringContainsString('Readable ticket', $html);
+    self::assertStringContainsString((string) $held->get('identifier')->value, $html);
+    self::assertMatchesRegularExpression('/review/i', $html);
+    self::assertStringContainsString('1 more ticket you may not see', $html);
+    self::assertStringNotContainsString('Secret ticket', $html);
+    self::assertStringNotContainsString((string) $hidden->get('identifier')->value, $html);
+
+    $held->set('frozen', TRUE)->save();
+    $html = $this->renderFull($this->labelled);
+    self::assertStringContainsString('1 of 2 places taken', $html);
+    self::assertStringNotContainsString('Readable ticket', $html);
+  }
+
+  /**
    * The Overview lists the machine's conductors, Restart runs for the owner.
    */
   public function testOverviewListsConductorsWithRestartRunsForTheOwner(): void {
@@ -508,6 +540,27 @@ final class MachineOverviewTest extends KernelTestBase {
     self::assertInstanceOf(ContentEntityInterface::class, $entity);
     $entity->save();
     return $entity;
+  }
+
+  /**
+   * Creates a ticket that holds a place on the machine.
+   */
+  private function ticketWithPlace(ContentEntityInterface $workspace, string $prefix, string $title, string $state): ContentEntityInterface {
+    $group = $this->create('bb_group', ['name' => $prefix, 'workspace_id' => $workspace->id()]);
+    $team = $this->create('bb_team', ['name' => $prefix, 'workspace_id' => $workspace->id()]);
+    $project = $this->create('bb_project', [
+      'name' => $prefix,
+      'ticket_prefix' => $prefix,
+      'group_id' => $group->id(),
+      'teams' => [$team->id()],
+    ]);
+    return $this->create('bb_ticket', [
+      'title' => $title,
+      'state' => $state,
+      'workflow' => 'bb_work',
+      'project_id' => $project->id(),
+      'place_machine' => $this->labelled->id(),
+    ]);
   }
 
   /**

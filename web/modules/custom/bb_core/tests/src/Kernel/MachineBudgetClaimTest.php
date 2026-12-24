@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * `max_parallel` bounds the tickets a machine has taken on, not their runs.
+ * The limit `max_parallel` bounds the tickets a machine has, not their runs.
  *
  * A ticket takes a place with its first claim on the machine and keeps it
  * between its runs until it is closed or frozen. These tests drive the service
@@ -356,7 +356,7 @@ final class MachineBudgetClaimTest extends KernelTestBase {
   /**
    * An unfrozen ticket waits for a free place, behind a higher priority.
    */
-  public function testUnfrozenTicketNeedsAFreePlace(): void {
+  public function testUnfrozenTicketNeedsFreePlace(): void {
     [$machine, $conductor, $first, $second] = $this->fullMachine();
     $urgent = $this->createAssignedTicket('URGENT', $conductor);
     $urgent->set('priority', 1)->save();
@@ -433,7 +433,9 @@ final class MachineBudgetClaimTest extends KernelTestBase {
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_machine');
     $taken = static function () use ($storage, $machine): int {
       $storage->resetCache();
-      return (int) $storage->load($machine->id())->get('tickets_taken')->value;
+      $fresh = $storage->load($machine->id());
+      assert($fresh instanceof BbMachineInterface);
+      return $fresh->getTicketsTaken();
     };
     $this->assertSame(2, $taken());
     $this->reload($first)->set('frozen', TRUE)->save();

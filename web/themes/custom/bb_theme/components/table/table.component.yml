@@ -299,7 +299,7 @@ props:
               covers that, because a guard nothing renders is closed but not
               covered. `meter` is a load against a capacity (BAKERS-55 Active
               runners): a 120 px bar filled to `share` and the caller's `label`
-              ("2 / 3 parallel runs"); without `share` only the label ("Unknown
+              ("2 / 3 tickets"); without `share` only the label ("Unknown
               capacity"). `stack` is the eleventh: several facts of one column
               on lines of their own, such as a ticket's title and stall badge
               above its identifier, owner and runs. Each part is a cell of
