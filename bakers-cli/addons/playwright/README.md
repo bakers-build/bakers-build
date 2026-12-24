@@ -14,7 +14,8 @@ for a ticket VM of the sbx and microsandbox runtimes, without a container. Use:
 - **`/usr/local/bin/playwright-cli`:** `@playwright/cli` with `PLAYWRIGHT_MCP_EXECUTABLE_PATH` set to
   that Chromium, because its own playwright-core expects another revision. A wrapper, because
   microsandbox refuses a kit that sets `ENV`.
-- **`/usr/share/fonts/playwright`:** the image's fonts.
+- **`/usr/share/fonts/playwright`:** the image's fonts. `/opt/playwright/fontconfig` is its
+  `/etc/fonts`, which the VM lacks; the wrappers set `FONTCONFIG_PATH` to it.
 
 `preset.js` is plain JavaScript, so a project can list this folder by path without a build.
 
@@ -24,9 +25,9 @@ The image version, `@playwright/test` of the suite and `playwright` of the theme
 `@playwright/cli` has versions of its own and only has to drive that Chromium.
 
 1. Set the version in `playwright.dockerfile` (`FROM`), in `provides` of `playwright.yaml`, in
-   `tests/playwright/package.json`, in `web/themes/custom/bb_theme/package.json` and in
-   `docker/e2e/Dockerfile`; update both lock files. For a new `@playwright/cli`, set it in
-   `playwright.dockerfile`.
+   `tests/playwright/package.json`, in `web/themes/custom/bb_theme/package.json`, in
+   `docker/e2e/Dockerfile` and in `docs/addons/playwright.md`; update both lock files. For a new
+   `@playwright/cli`, set it in `playwright.dockerfile`.
 2. Build it: `docker build -t kit-playwright -f playwright.dockerfile .` in `kits/playwright`. The
    build fails when a library or a browser is missing.
 3. In a ticket VM, unpack `/opt`, `/usr/local/bin` and `/usr/share` of that image into `/`, then run

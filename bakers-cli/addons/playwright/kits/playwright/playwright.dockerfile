@@ -22,12 +22,15 @@ RUN mkdir browsers lib; \
           case "$library" in /opt/playwright/*) continue ;; esac; \
           grep -qxF "$(basename "$library")" /tmp/glibc || cp -L "$library" lib/; \
         done
-# The libraries stay private: only these wrappers point the browsers at them.
-RUN for name in chrome chrome-headless-shell ffmpeg-linux; do \
+# The VM has no /etc/fonts, and without one every generic family renders as monospace.
+RUN cp -rL /etc/fonts fontconfig
+# Libraries and font configuration stay private: only these wrappers point the browsers at them.
+# On arm64 Playwright names the headless shell headless_shell.
+RUN for name in chrome 'chrome-headless-shell|headless_shell' ffmpeg-linux; do \
       found=0; \
-      for binary in $(find /opt/playwright/browsers -type f -name "$name"); do \
+      for binary in $(find /opt/playwright/browsers -type f -regextype posix-extended -regex ".*/($name)"); do \
         mv "$binary" "$binary.bin"; \
-        printf '#!/bin/sh\nLD_LIBRARY_PATH=/opt/playwright/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} exec %s.bin "$@"\n' "$binary" > "$binary"; \
+        printf '#!/bin/sh\nexport FONTCONFIG_PATH="${FONTCONFIG_PATH:-/opt/playwright/fontconfig}"\nLD_LIBRARY_PATH=/opt/playwright/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} exec %s.bin "$@"\n' "$binary" > "$binary"; \
         chmod 755 "$binary"; found=1; \
       done; \
       [ "$found" = 1 ] || { echo "playwright kit: no $name in the image" >&2; exit 1; }; \

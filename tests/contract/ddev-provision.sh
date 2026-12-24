@@ -318,13 +318,15 @@ done
 case=playwright-image
 kit="$root/bakers-cli/addons/playwright/kits/playwright"
 image="$(sed -nE 's|^FROM mcr\.microsoft\.com/playwright:v([0-9.]+)-jammy AS .*|\1|p' "$kit/playwright.dockerfile" 2>/dev/null || true)"
-cli="$(sed -nE 's|.*[ "]@playwright/cli@([0-9.]+).*|\1|p' "$kit/playwright.dockerfile" 2>/dev/null || true)"
+cli="$(sed -nE 's|.*[ "]@playwright/cli@([^ ;"]+).*|\1|p' "$kit/playwright.dockerfile" 2>/dev/null || true)"
 # The pair tried together: @playwright/cli bundles an alpha playwright-core that must drive the
 # image's Chromium. Change it only after the check in the addon's README.
 [ "$image $cli" = '1.61.1 0.1.23' ] || fail "the kit's image and @playwright/cli are '$image $cli', not the tested pair"
 grep -qF "provides: [\"playwright@$image\"]" "$kit/playwright.yaml" 2>/dev/null || fail "the kit does not provide playwright@$image"
 suite="$(node -p 'require(process.argv[1]).packages["node_modules/@playwright/test"].version' "$root/tests/playwright/package-lock.json")"
 [ "$image" = "$suite" ] || fail "the kit's image is '$image', the suite's @playwright/test $suite"
+grep -qxF "FROM mcr.microsoft.com/playwright:v$image-noble" "$root/docker/e2e/Dockerfile" || fail "the CI runner's image is not Playwright $image"
+grep -qF "belongs to Playwright $image." "$root/docs/addons/playwright.md" || fail "the addon's page does not name Playwright $image"
 grep -qxF "  playwright@$image:" "$root/web/themes/custom/bb_theme/pnpm-lock.yaml" || fail "the theme does not lock playwright $image"
 node --input-type=module -e '
 const { runtime, addons } = (await import(process.argv[1])).default;

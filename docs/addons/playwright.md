@@ -14,6 +14,8 @@ addons: ['@bakers-build/addon-playwright'],
 runtime: { kits: { playwright: {} } },
 ```
 
+The addon has no options.
+
 The kit needs Node: microsandbox has it, sbx takes it from the [`node` kit](/addons/runtime-sbx/kits).
 
 ## Use it in a run
