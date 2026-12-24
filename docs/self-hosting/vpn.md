@@ -107,14 +107,14 @@ run no agents there, because a run without isolation can read it.
 - **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
   hand, so two syncs on one Headscale would undo each other's work. For several workspaces,
   [share the network](#share-the-network-with-another-workspace).
-- A cycle runs every 15 seconds. A person gets their rules in the first one after signing in, and
-  losing sight of a machine ends access within a minute.
-- When a cycle fails, the rules stay and the sync logs it. **While the sync is stopped or failing,
-  nobody loses access either.**
+- A cycle runs every 15 seconds. People get their rules in the first after signing in. Losing sight
+  of a machine ends access within a minute.
+- When a cycle fails, the sync logs it. **While the sync is stopped or failing, the rules stay and nobody
+  loses access.**
 - Devices of people who left or are blocked are deleted.
   Local Headscale users and their devices stay.
-- The sync logs every access it adds or removes. An entry marked `unconfirmed` belongs to a write whose
-  answer was lost, so Headscale may or may not have applied it.
+- The sync logs every access it adds or removes. For an entry marked `unconfirmed`, the answer was
+  lost: Headscale may not have applied it.
 
 ### 3. Let the machines join
 
