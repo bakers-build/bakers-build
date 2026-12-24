@@ -154,7 +154,7 @@ the machines they see in bakers.build.
    gets no answer, and its sync changes nothing.
 2. **The owner's admin** opens *Share this network* below *VPN login server*, chooses that *Sync account*
    and enters the other workspace's handle (`acme` in `/acme/tickets`). The code is shown once and works
-   once, for 24 hours, for that workspace only. An unknown handle gets a code too, which opens nothing.
+   once, for 24 hours, for that workspace only. An unknown handle gets a useless code.
 3. **The other admin** opens *Join another workspace's network* below the empty *VPN login server*, enters
    the code, sees whose network it is and confirms. The field then shows the owner's address, locked.
 4. Its members [sign in](#reach-a-machine), and its runners join at their next start.

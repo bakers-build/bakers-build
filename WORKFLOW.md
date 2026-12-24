@@ -35,10 +35,11 @@ theme-relative paths and full `http` URLs (`OUT=<file>` before `bash` keeps long
 Storybook itself, and Designbook steps that call `drush`, run in web:
 `ddev(['exec', '--raw', '--', 'bash', '.bakers/scripts/designbook-cli.sh', …])` with
 `storybook start --port 6006 --force`, `stop`, `status`, and `storybook build`; the VM reaches it at
-`http://<site>:6005`. Its plan, task-list
-and result files live under `web/themes/custom/bb_theme/designbook/`, paths relative to the theme.
-Captures of Drupal (`sync-verify`'s actual side) sign a persona in first, in the theme directory, with
-`PLAYWRIGHT_BROWSERS_PATH=/opt/playwright/browsers node ../../../../.bakers/scripts/designbook-session.mjs "$(ddev drush uli --name <persona> --uri http://<site> --no-browser)" designbook/sessions/<persona>.json`
+`http://<site>:6005`. Designbook's plan, task-list and result files live under `web/themes/custom/bb_theme/designbook/`, paths relative to the theme.
+Captures of Drupal (`sync-verify`'s actual side) sign a persona in first:
+`ddev(['drush', 'uli', '--name', <persona>, '--uri', 'http://<site>', '--no-browser'])` prints a link; in the
+theme directory run
+`PLAYWRIGHT_BROWSERS_PATH=/opt/playwright/browsers node ../../../../.bakers/scripts/designbook-session.mjs '<link>' designbook/sessions/<persona>.json`
 and name `--session <persona>` with `--url http://<site>/<path>`. A host runtime (docker, bwrap)
 gets no `ddev` tool: its PHPCS, PHPMD, PHPStan, PHPUnit and Playwright results come from CI through
 `forge_checks`, and Designbook and `playwright-cli` work needs sbx or microsandbox.
