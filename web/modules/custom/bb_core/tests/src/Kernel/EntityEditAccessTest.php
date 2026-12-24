@@ -406,9 +406,9 @@ final class EntityEditAccessTest extends KernelTestBase {
     foreach ([$lead, $admin] as $account) {
       self::assertFalse($address->access('edit', $account), $account->getAccountName());
       self::assertTrue($home['workspace']->get('name')->access('edit', $account));
+      self::assertFalse($home['workspace']->get('vpn_network')->access('edit', $account), $account->getAccountName());
+      self::assertFalse($home['workspace']->get('vpn_sync_account')->access('edit', $account), $account->getAccountName());
     }
-    self::assertFalse($home['workspace']->get('vpn_network')->access('edit', $lead));
-    self::assertFalse($home['workspace']->get('vpn_sync_account')->access('edit', $lead));
   }
 
   /**

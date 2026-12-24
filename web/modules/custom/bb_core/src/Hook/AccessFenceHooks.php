@@ -164,7 +164,11 @@ final class AccessFenceHooks {
   }
 
   /**
-   * An attached workspace's login server is its network owner's, for everyone.
+   * Who shares a private network stays hidden, and its owner sets the address.
+   *
+   * The sharing fields are closed to everyone, admins included, also without
+   * items: JSON:API asks that way before it filters by a field. VpnSharing and
+   * its form read and write them directly.
    *
    * Returns NULL when this rule does not apply.
    */
@@ -173,6 +177,10 @@ final class AccessFenceHooks {
     FieldDefinitionInterface $field_definition,
     ?FieldItemListInterface $items,
   ): ?AccessResultInterface {
+    if ($field_definition->getTargetEntityTypeId() === 'bb_workspace'
+      && in_array($field_definition->getName(), ['vpn_network', 'vpn_sync_account'], TRUE)) {
+      return AccessResult::forbidden('The sharing of a private network is managed in the workspace settings.');
+    }
     $entity = $items?->getEntity();
     if ($operation !== 'edit' || $field_definition->getName() !== 'vpn_login_server'
       || !$entity instanceof BbWorkspaceInterface || $entity->get('vpn_network')->isEmpty()) {
