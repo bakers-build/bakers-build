@@ -56,6 +56,11 @@ a Guest, or as a Reporter in a team, it gets none of that team's machines. **A m
 not get has no rule and cannot join.**
 Exactly one workspace of the account may name a *VPN login server*, or the sync stops.
 
+For a service account, let a workspace administrator issue a key that
+[never expires](/provision/security/api-keys-and-service-accounts#keys-that-never-expire). When a key with
+an end date runs out, the sync can change nothing and the last rules stay: people who left keep their
+access.
+
 On a host that is always on, install the CLI, [connect it](/configuration/connection) as that
 account, and create an API key in your Headscale with `headscale api keys create --expiry 365d`. Put
 the key into the [secrets file](/configuration/machine#secrets-file) `~/.bakers/.bakers.env`:
@@ -91,8 +96,8 @@ Run it again after you change the entry or the key. The daemon's log shows the s
 (`journalctl --user -u bakers-daemon -f`). `bakers tailscale sync` runs it in the foreground;
 never run both.
 
-Renew the API key before it expires. The key can change every rule: keep it on this one host, and run
-no agents there, because a run without isolation can read the file.
+The Headscale API key expires all the same: renew it before then. It can change every rule: keep it on
+this one host, and run no agents there, because a run without isolation can read the file.
 
 - **The key goes only to the address the sync first got**, kept in `~/.bakers/vpn-sync.json`. When the
   workspace settings name another one, the sync logs it and changes nothing. To accept it, set
