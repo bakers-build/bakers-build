@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Entity;
 
 use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
+use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\bb_core\Field\MachineAvailabilityItemList;
@@ -140,6 +141,22 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       // Fills the existing rows when bb_core_update_11010 installs the field.
       ->setInitialValue(FALSE)
       ->setDisplayConfigurable('form', TRUE);
+    // MachineVisibility::maySetSshUser() decides who sets it. The VPN sync
+    // repeats the pattern, as it must not trust this check.
+    $fields['ssh_user'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('SSH user'))
+      ->setDescription(new TranslatableMarkup('The local user SSH signs in as over the private network.'))
+      ->setSetting('max_length', 32)
+      ->addPropertyConstraints('value', [
+        'Regex' => [
+          'pattern' => '/^(?!root$)[a-z_][a-z0-9._-]{0,31}$/iD',
+          'message' => 'The SSH user is a plain local user name other than root: a letter or _, then letters, digits, ., _ or -.',
+        ],
+      ])
+      ->setDefaultValue('bakers')
+      // Fills the existing rows when bb_core_update_11012 installs the field.
+      ->setInitialValue('bakers')
+      ->setDisplayConfigurable('form', TRUE);
     $fields['daemon'] = BaseFieldDefinition::create('list_string')
       ->setLabel(new TranslatableMarkup('Daemon'))
       ->setDescription(new TranslatableMarkup('Whether the runner daemon is installed or running on this machine, as the last heartbeat reported it.'))
@@ -168,6 +185,19 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setInternal(TRUE);
 
     return $fields;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * The old owner's SSH user must not open the new owner's machine.
+   */
+  public function preSave(EntityStorageInterface $storage): void {
+    parent::preSave($storage);
+    $original = $this->getOriginal();
+    if ($original instanceof self && (int) $original->getOwnerId() !== (int) $this->getOwnerId()) {
+      $this->set('ssh_user', 'bakers');
+    }
   }
 
   /**
@@ -255,6 +285,13 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
    */
   public function getAssignment(): string {
     return (string) $this->get('assignment')->value;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getSshUser(): string {
+    return (string) $this->get('ssh_user')->value ?: 'bakers';
   }
 
 }

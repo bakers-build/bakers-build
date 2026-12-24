@@ -140,9 +140,9 @@ const context = {
   vpn: { session: () => remote.vpnSession('$runner'), join: (id) => remote.vpnJoin('$runner', id) },
   machineId: '$machine', logger: { info: log, warn: log },
 };
-await joinVpn(context, 'bakers');
+await joinVpn(context);
 // The runner waits in the background; this process ends once it has joined or given up.
-process.once('beforeExit', async () => log({}, (await checkVpn(context, 'bakers')).text));
+process.once('beforeExit', async () => log({}, (await checkVpn(context)).text));
 JS
   grep -q "joined https://$domain as bb-$machine" "$work/own-join.log" && grep -q "vpn: ok — joined as bb-$machine" "$work/own-join.log"
 }
@@ -168,6 +168,20 @@ on box curl -s localhost | grep -q reached || fail "port 80 has no listener"
 if ssh_ lead root || port80 lead; then fail "north-lead reaches more than ssh as bakers"; fi
 if ssh_ mate bakers || port80 mate; then fail "a member who does not see the machine reaches it"; fi
 pass "north-lead gets ssh as bakers only, a member who does not see the machine gets nothing"
+
+# --- SSH user: a set user gets in and bakers no longer, within 60 s.
+on box useradd --create-home coder
+start=$SECONDS
+world ssh-user coder
+only_coder() { ssh_ lead coder && ! ssh_ lead bakers; }
+wait_for 60 only_coder || fail "north-lead does not get in as coder alone"
+took=$((SECONDS - start)); [ $took -lt 60 ] || fail "the SSH user took $took s"
+if ssh_ lead root || ssh_ mate coder; then fail "the SSH user opens more than its own sign-in"; fi
+logged ssh_user_changed || fail "the changed SSH user is not logged"
+world ssh-user bakers
+only_bakers() { ssh_ lead bakers && ! ssh_ lead coder; }
+wait_for 60 only_bakers || fail "north-lead does not get in as bakers alone again"
+pass "the machine's SSH user gets in after $took s and bakers is refused, setting it back restores bakers"
 
 # --- Southside attaches: its member reaches its machine through the same sync, others gain nothing.
 south_own=$(world attach)

@@ -79,7 +79,7 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_machine', 'bb_conductor', 'consumer', 'oauth2_token',
+      'bb_project', 'bb_ticket', 'bb_machine', 'bb_conductor', 'consumer', 'oauth2_token',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -194,6 +194,41 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
     self::assertContains('user', $result->getCacheContexts());
     self::assertFalse($this->botMachine->access('update', $this->accounts['dev']));
     self::assertFalse($this->botMachine->access('delete', $this->accounts['dev']));
+  }
+
+  /**
+   * An admin of the account's workspace sets its machine's SSH user only.
+   *
+   * With or without a team seat; nobody else does, the account included.
+   */
+  public function testWorkspaceAdminSetsOnlyTheSshUserOfTheBotsMachine(): void {
+    $seatless = $this->human('seatless');
+    $this->addMembership($this->workspace, $seatless, ['lead']);
+    $foreign = $this->human('foreign');
+    $this->addMembership($this->create('bb_workspace', ['name' => 'Other', 'slug' => 'other']), $foreign, ['lead']);
+    $this->container->get('entity_type.manager')->getStorage('user_role')
+      ->create(['id' => 'site_admin', 'label' => 'Admin', 'permissions' => ['administer bakers']])->save();
+    $this->human('siteadmin')->addRole('site_admin')->save();
+
+    foreach (['lead', 'seatless'] as $name) {
+      $account = $this->accounts[$name];
+      self::assertTrue($this->botMachine->access('update', $account), $name);
+      self::assertTrue($this->botMachine->get('ssh_user')->access('edit', $account), $name);
+      self::assertFalse($this->botMachine->access('delete', $account), $name);
+      foreach (['name', 'max_parallel', 'assignment', 'vpn_opt_in', 'owner_user_id', 'host_key'] as $field) {
+        self::assertFalse($this->botMachine->get($field)->access('edit', $account), "$name $field");
+      }
+      self::assertFalse($this->humanMachine->access('update', $account), $name);
+      self::assertFalse($this->humanMachine->get('ssh_user')->access('edit', $account), $name);
+    }
+    foreach (['dev', 'reporter', 'guest', 'outsider', 'bot', 'bot2', 'foreign', 'siteadmin'] as $name) {
+      self::assertFalse($this->botMachine->get('ssh_user')->access('edit', $this->accounts[$name]), $name);
+    }
+    foreach (['dev', 'bot2', 'foreign'] as $name) {
+      self::assertFalse($this->botMachine->access('update', $this->accounts[$name]), $name);
+    }
+    // Probe: the account keeps the other settings of its machine.
+    self::assertTrue($this->botMachine->get('name')->access('edit', $this->accounts['bot']));
   }
 
   /**

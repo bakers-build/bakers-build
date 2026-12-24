@@ -2279,6 +2279,21 @@ describe('preview session and host (zero-config previews)', () => {
     expect(await remote.vpnSession('runner-1')).toEqual(attributes);
   });
 
+  it.each([
+    ['coder', { ssh_user: 'coder' }],
+    [null, {}],
+    [undefined, {}],
+  ])('vpnSession returns the SSH user %s as %j', async (ssh_user, expected) => {
+    const post = vi.fn(async () => ({
+      data: { attributes: { login_server: null, ssh_user } },
+    }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    expect(await remote.vpnSession('runner-1')).toEqual({
+      login_server: null,
+      ...expected,
+    });
+  });
+
   it('vpnSession refuses an answer without a login server field', async () => {
     const post = vi.fn(async () => ({ data: { attributes: {} } }));
     const remote = new DrupalBbRemote(fakeClient({ post }));

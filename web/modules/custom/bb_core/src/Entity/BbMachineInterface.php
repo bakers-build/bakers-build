@@ -65,4 +65,12 @@ interface BbMachineInterface extends BbContentEntityInterface {
    */
   public function getAssignment(): string;
 
+  /**
+   * Returns the local user SSH signs in as over the private network.
+   *
+   * @return string
+   *   The user name, `bakers` when none is set.
+   */
+  public function getSshUser(): string;
+
 }

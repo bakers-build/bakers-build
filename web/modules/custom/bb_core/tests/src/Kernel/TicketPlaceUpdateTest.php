@@ -54,7 +54,7 @@ final class TicketPlaceUpdateTest extends ClaimKernelTestBase {
     $updates = $this->container->get('entity.definition_update_manager');
     $updates->uninstallFieldStorageDefinition($updates->getFieldStorageDefinition('place_machine', 'bb_ticket'));
     $this->container->get('module_handler')->loadInclude('bb_core', 'install');
-    bb_core_update_11012();
+    bb_core_update_11013();
     require_once __DIR__ . '/../../../bb_core.post_update.php';
     bb_core_post_update_ticket_places();
 

@@ -139,7 +139,8 @@ final class VpnSyncTest extends KernelTestBase {
    */
   public function testServiceAccountGetsAnOptedInMachineOfItsTeam(): void {
     $sync_bot = $this->serviceAccount('sync-bot');
-    $own = $this->optIn($this->runner('own-box', $this->conductorOwner));
+    $own = $this->optIn($this->runner('own-box', $this->conductorOwner))->set('ssh_user', 'cw');
+    $own->save();
     $this->join($this->conductorOwner, 'own-box');
 
     $machines = array_column($this->sync($sync_bot)['machines'], NULL, 'machine_id');
@@ -149,7 +150,9 @@ final class VpnSyncTest extends KernelTestBase {
       'uuid' => $own->uuid(),
       'viewers' => [$this->conductorOwner->uuid()],
       'login_id' => self::LOGIN,
+      'ssh_user' => 'cw',
     ], $machines['own-box']);
+    self::assertSame('bakers', $machines['bot-box']['ssh_user']);
   }
 
   /**

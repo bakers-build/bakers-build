@@ -4,8 +4,9 @@ Feature: User Machines listing and View
   Machines. Machines is this account's machines. Opening a row shows
   View at `/user/{user}/machine/{id}`: the Tickets that hold its places and
   the Activities of its conductors' runs beside one read-only Identity card. The owner's Settings tab edits
-  name, max parallel, assignment and the private-network opt-in, and the old
-  edit address leads to the View. Navigation
+  name, max parallel, assignment, the private-network opt-in and the SSH user;
+  a service account's machine offers a workspace admin the SSH user alone. The
+  old edit address leads to the View. Navigation
   runs inside the content island, so a navigating
   scenario clicks twice.
 
@@ -80,6 +81,78 @@ Feature: User Machines listing and View
     And I visit the machine "forbid-assignment-host"
     And I click the tab "Settings"
     Then the Settings show "Private network" unticked
+
+  @machine-ssh-user
+  Scenario: The owner sets the SSH user of their machine
+    Given I am logged in as the account "fixture-claim-owner"
+    When I visit the machine "forbid-assignment-host"
+    And I click the tab "Settings"
+    Then the Settings show "SSH user" as "bakers"
+    When I set "SSH user" to "claimer" on the Settings
+    And I save the Settings
+    And I visit the machine "forbid-assignment-host"
+    And I click the tab "Settings"
+    Then the Settings show "SSH user" as "claimer"
+    When I set "SSH user" to "root" on the Settings
+    And I save the Settings
+    Then the page says "The SSH user is a plain local user name other than root"
+
+  @machine-ssh-user
+  Scenario: A workspace admin sets only the SSH user of a service account's machine
+    Given I am logged in as the account "north-lead"
+    When I visit the machine "north-bot-runner"
+    And I click the tab "Settings"
+    Then the Settings show "SSH user" as "bakers"
+    And the Settings say "Everyone who sees this machine signs in as this user and gets its rights, including access to the runners' tokens."
+    And the Settings do not offer "Name"
+    And the Settings do not offer "Max parallel"
+    And the Settings do not offer "Assignment"
+    And the Settings do not offer "Private network"
+    And the Settings do not offer the action "Delete machine"
+    And the Settings do not offer the action "Disable machine"
+    When I set "SSH user" to "coder" on the Settings
+    And I save the Settings
+    And I visit the machine "north-bot-runner"
+    And I click the tab "Settings"
+    Then the Settings show "SSH user" as "coder"
+
+  @machine-ssh-user
+  Scenario: A workspace admin PATCHes only the SSH user of a service account's machine
+    Given the API client is "north-lead"
+    When the API client sends "PATCH" to "/jsonapi/bb_machine/bb_machine/b0770000-0000-4000-8000-000000000001":
+      """
+      {"data":{"type":"bb_machine--bb_machine","id":"b0770000-0000-4000-8000-000000000001","attributes":{"ssh_user":"root"}}}
+      """
+    Then the API response status is 422
+    When the API client sends "PATCH" to "/jsonapi/bb_machine/bb_machine/b0770000-0000-4000-8000-000000000001":
+      """
+      {"data":{"type":"bb_machine--bb_machine","id":"b0770000-0000-4000-8000-000000000001","attributes":{"name":"admin must not write"}}}
+      """
+    Then the API response status is 403
+    When the API client sends "PATCH" to "/jsonapi/bb_machine/bb_machine/b0770000-0000-4000-8000-000000000001":
+      """
+      {"data":{"type":"bb_machine--bb_machine","id":"b0770000-0000-4000-8000-000000000001","attributes":{"ssh_user":"coder"}}}
+      """
+    Then the API response status is 200
+    And the API document contains:
+      """
+      {"data":{"attributes":{"ssh_user":"coder","name":"north-bot-runner"}}}
+      """
+
+  @machine-ssh-user
+  Scenario Outline: <account> cannot PATCH the SSH user of a service account's machine
+    Given the API client is "<account>"
+    When the API client sends "PATCH" to "/jsonapi/bb_machine/bb_machine/b0770000-0000-4000-8000-000000000001":
+      """
+      {"data":{"type":"bb_machine--bb_machine","id":"b0770000-0000-4000-8000-000000000001","attributes":{"ssh_user":"intruder"}}}
+      """
+    Then the API response status is 403
+
+    Examples:
+      | account           |
+      | north-contributor |
+      | south-lead        |
+      | site-admin        |
 
   Scenario: A machine lists the claims of its conductors' runs
     Given I am signed in as a member of the "bakers" workspace

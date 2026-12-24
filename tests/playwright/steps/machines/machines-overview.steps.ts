@@ -155,6 +155,11 @@ After({ tags: '@machine-network' }, async () => {
     ' $m->set("vpn_opt_in", FALSE)->save();');
 });
 
+After({ tags: '@machine-ssh-user' }, async () => {
+  php('foreach (\\Drupal::entityTypeManager()->getStorage("bb_machine")->loadByProperties(["name" => ["forbid-assignment-host", "north-bot-runner"]]) as $m)' +
+    ' { $m->set("ssh_user", "bakers")->save(); }');
+});
+
 let connectionHost: string | undefined;
 let connectionMachine: { url: string; uuid: string; name: string } | undefined;
 

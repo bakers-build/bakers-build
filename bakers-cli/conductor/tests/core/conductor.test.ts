@@ -396,6 +396,33 @@ async function startedConductor(
 }
 
 describe('Conductor', () => {
+  it('gives start hooks the VPN session of this conductor', async () => {
+    const remote = Object.assign(new FakeBbRemote(), {
+      vpnSession: vi.fn(async () => ({
+        login_server: null,
+        ssh_user: 'coder',
+      })),
+    });
+    let user: string | undefined;
+    const conductor = await testConductor({
+      config: makeConfig({
+        hookListeners: [
+          {
+            async before_conductor_start(_machine, { vpn }) {
+              user = (await vpn?.session())?.ssh_user;
+            },
+          },
+        ],
+      }),
+      remote,
+      ...recorded(new RecordingExecutor(), new FakeWorkspace()),
+    });
+    conductor.claimServeProcess();
+    await conductor.start();
+    expect(user).toBe('coder');
+    expect(remote.vpnSession).toHaveBeenCalledWith('bakers-test-conductor');
+  });
+
   it.each([
     false,
     true,
