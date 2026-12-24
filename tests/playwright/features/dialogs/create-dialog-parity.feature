@@ -38,6 +38,10 @@ Feature: Create dialogs share dismissal and submission behavior
       | ticket  |
       | project |
 
+  Scenario: A field the user chooses while a create dialog opens keeps the focus
+    When I open the "project" create dialog and choose a later field as it arrives
+    Then focus stays in the later field of the "project" create dialog
+
   # AC6's third consequence: where the action row renders, and the mechanism
   # that lets it render there at all.
   #

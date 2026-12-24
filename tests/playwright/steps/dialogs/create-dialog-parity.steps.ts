@@ -266,6 +266,39 @@ Then('focus is in the first field of the {string} create dialog', async ({ page 
   await expect(first, 'Focus did not land in the dialog\'s first field').toBeFocused();
 });
 
+/**
+ * Focuses the dialog's last field in the moment its markup arrives, as a quick
+ * click does: a click from the test itself would usually come too late.
+ */
+When('I open the {string} create dialog and choose a later field as it arrives', async ({ page }, name: string) => {
+  const target = surface(name);
+  await page.goto(target.screen());
+  await page.evaluate((form) => {
+    new MutationObserver((_, observer) => {
+      const fields = [
+        ...document.querySelectorAll<HTMLElement>(
+          `dialog[data-dialog][open] ${form} :is(input:not([type="hidden"]), textarea):not(:disabled)`,
+        ),
+      ].filter((el) => el.checkVisibility());
+      if (fields.length > 1) {
+        observer.disconnect();
+        const later = fields[fields.length - 1];
+        later.focus();
+        later.toggleAttribute('data-test-chosen', document.activeElement === later);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }, target.form);
+  await clickTrigger(page, name);
+});
+
+Then('focus stays in the later field of the {string} create dialog', async ({ page }, name: string) => {
+  const dialog = openHull(page, surface(name));
+  await expect(dialog.locator('[data-test-chosen]'), 'No later field took the focus as the dialog arrived').toHaveCount(1);
+  // The initial focus marks the field it handled; before that, nothing is proven.
+  await expect(dialog.locator('[data-once~="island-dialog-focus"]'), 'The initial focus never ran').toHaveCount(1);
+  await expect(dialog.locator('[data-test-chosen]'), 'The dialog took the focus back').toBeFocused();
+});
+
 Then('the {string} create dialog offers a close control', async ({ page }, name: string) => {
   const target = surface(name);
   await expect(
