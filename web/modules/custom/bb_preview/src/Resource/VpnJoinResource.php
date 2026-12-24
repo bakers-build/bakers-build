@@ -22,7 +22,7 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\Routing\Route;
 
 /**
- * A runner asks to join its workspace's own Headscale.
+ * A runner asks to join the Headscale of its workspace's private network.
  *
  * It names the ID of its waiting login, which the operator's policy sync then
  * admits. The ID admits nothing by itself and is never logged. The machine is

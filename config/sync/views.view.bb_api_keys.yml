@@ -134,7 +134,7 @@ display:
           admin_label: ''
           entity_type: consumer
           entity_field: bb_expires
-          plugin_id: field
+          plugin_id: bb_api_key_expires
           label: Expires
           exclude: false
           alter:

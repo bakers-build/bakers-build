@@ -93,7 +93,9 @@ Drupal installation; it is not a full recipe-test control plane.
 `bash tests/e2e/vpn/run.sh` tests a workspace's own Headscale on a running `recipe-test` site. It starts
 a Headscale of its own (`tests/e2e/vpn/headscale.yaml`), test use only: members sign in, `north-lead`
 through `bakers tailscale up`, `north-bot-runner` joins through `bakers tailscale sync`, `north-lead`
-gets SSH, others do not, and leaving the team or a block ends access. It uses this host's `tailscale`
+gets SSH, others do not, and leaving the team or a block ends access. Then Southside attaches: its member
+reaches its machine through the same sync, and a detach removes access and devices, except those of
+`both-bakeries`. It uses this host's `tailscale`
 binaries in containers, needs a built `bakers-cli`, and restores the site. No CI job runs it, because CI
 has no Headscale with a trusted certificate; run it by hand for a change to the network, its login, sync
 or join.
@@ -179,8 +181,9 @@ section is absent on every other site.
 | `fixture-app` | Northside lead, North Crew | Registers runners, which grants it the app rank |
 | `fixture-lead` | Northside lead, North Crew | JSON:API lead matrix; lead of the disposable detail-card worlds |
 | `fixture-workspace-owner` | none; each scenario provisions and owns its own workspace | Deletes its own workspace from Settings |
+| `fixture-vpn-guest` | none (no password); each scenario makes it lead of its own workspace | Attaches that workspace to another one's private network and detaches it |
 | `fixture-conductor-owner` | Northside contributor, only in Runner Owner Crew (not in API home's team) | Owns the edit and runner-properties runners and their machine |
-| `fixture-claim-owner` | Northside contributor in API home's team | Owns the assignable JSON:API contract runners and claims with them |
+| `fixture-claim-owner` | Northside contributor in API home's team | Owns the assignable JSON:API contract runners and claims with them; ticks *Private network* on its machine `forbid-assignment-host` |
 | `fixture-foreign-lead` | Northside member, North Crew, Southside lead | A lead rank in another workspace grants nothing here |
 | `fixture-api-machine` | site role `api_machine` | JSON:API machine registration matrix |
 | `fixture-api-machine-app` | site role `api_machine`, Northside lead | JSON:API machine registration matrix |

@@ -162,6 +162,49 @@ final class ConductorAssignmentSettingTest extends KernelTestBase {
   }
 
   /**
+   * Only the owner may edit the private-network opt-in, admins included.
+   */
+  public function testNetworkOptInIsOwnerOnly(): void {
+    $owner = $this->createUser('owner');
+    $machine = $this->heartbeat($owner)->getMachine();
+    $this->assertInstanceOf(BbMachineInterface::class, $machine);
+    $manager = $this->container->get('entity_type.manager');
+    $lead = $this->createUser('lead');
+    foreach ($manager->getStorage('bb_workspace')->loadMultiple() as $workspace) {
+      $this->addMembership($workspace, $lead, ['lead']);
+    }
+    $manager->getStorage('user_role')
+      ->create(['id' => 'site_admin', 'label' => 'Admin', 'permissions' => ['administer bakers']])->save();
+    $admin = $this->createUser('admin');
+    $admin->addRole('site_admin')->save();
+
+    $this->assertTrue($machine->get('vpn_opt_in')->access('edit', $owner));
+    foreach ([$lead, $admin] as $account) {
+      $this->assertFalse($machine->get('vpn_opt_in')->access('edit', $account), $account->getAccountName());
+    }
+    // Probe: the admin may write another field of this machine.
+    $this->assertTrue($machine->get('max_parallel')->access('edit', $admin));
+    $this->installSettingsFormDisplay('bb_machine');
+    $this->assertNotNull(EntityFormDisplay::collectRenderDisplay($machine, 'settings')->getComponent('vpn_opt_in'));
+  }
+
+  /**
+   * The update installs the opt-in; existing machines stay out of the network.
+   */
+  public function testNetworkOptInUpdate(): void {
+    $machine_id = $this->heartbeat($this->createUser('owner'))->getMachine()?->id();
+    $updates = $this->container->get('entity.definition_update_manager');
+    $updates->uninstallFieldStorageDefinition($updates->getFieldStorageDefinition('vpn_opt_in', 'bb_machine'));
+
+    $this->container->get('module_handler')->loadInclude('bb_core', 'install');
+    bb_core_update_11010();
+
+    $this->assertNotNull($updates->getFieldStorageDefinition('vpn_opt_in', 'bb_machine'));
+    $this->container->get('entity_type.manager')->getStorage('bb_machine')->resetCache();
+    $this->assertSame('0', (string) BbMachine::load($machine_id)?->get('vpn_opt_in')->value);
+  }
+
+  /**
    * The update installs the columns; the post-update fills existing rows.
    */
   public function testUpdates(): void {

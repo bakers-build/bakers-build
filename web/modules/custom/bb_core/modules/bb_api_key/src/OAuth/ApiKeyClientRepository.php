@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_api_key\OAuth;
 
-use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\consumers\Entity\ConsumerInterface;
 use Drupal\bb_api_key\ApiKeyManager;
@@ -29,7 +28,6 @@ final class ApiKeyClientRepository implements ClientRepositoryInterface {
     private readonly ClientRepositoryInterface $inner,
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly ApiKeyManager $apiKeyManager,
-    private readonly TimeInterface $time,
   ) {}
 
   /**
@@ -79,20 +77,10 @@ final class ApiKeyClientRepository implements ClientRepositoryInterface {
    */
   private function isValidManagedKey(ConsumerInterface $consumer, string $grantType): bool {
     return $this->apiKeyManager->isManaged($consumer)
-      && $this->hasValidLifecycle($consumer)
+      && (bool) $consumer->get('status')->value
+      && !$this->apiKeyManager->isExpired($consumer)
       && $this->hasFixedShape($consumer, $grantType)
       && $this->hasConsistentActiveOwner($consumer);
-  }
-
-  /**
-   * Enabled and not yet past its chosen expiry.
-   */
-  private function hasValidLifecycle(ConsumerInterface $consumer): bool {
-    if ((bool) $consumer->get('status')->value !== TRUE) {
-      return FALSE;
-    }
-    $expires = $consumer->get('bb_expires')->value;
-    return $expires !== NULL && $expires !== '' && (int) $expires > $this->time->getCurrentTime();
   }
 
   /**

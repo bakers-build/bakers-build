@@ -75,7 +75,7 @@ final class MachineVisibility implements MachineVisibilityInterface {
     if ($uid === 0) {
       return [];
     }
-    return $this->machines[$uid] ??= $this->isBot($uid) ? $this->ownedBy([$uid]) : $this->syncMachineIds($account);
+    return $this->machines[$uid] ??= $this->ownedBy($this->isBot($uid) ? [$uid] : [$uid, ...$this->teamBots($uid)]);
   }
 
   /**
@@ -86,18 +86,19 @@ final class MachineVisibility implements MachineVisibilityInterface {
     if ($uid === 0) {
       return [];
     }
-    $owners = [$uid];
-    foreach ($this->teamSeats('uid', $uid) as $seat) {
-      if (!$this->hasDeveloperRights($seat)) {
-        continue;
-      }
-      foreach ($this->teamSeats('entity_id', $seat->getGroupId()) as $other) {
-        if ($this->isBot((int) $other->getOwnerId())) {
-          $owners[] = (int) $other->getOwnerId();
-        }
-      }
-    }
-    return $this->ownedBy($owners);
+    $ids = $this->ownedBy([$uid, ...($this->isBot($uid) ? $this->teammates($uid) : $this->teamBots($uid))]);
+    $machines = array_filter(
+      $this->entityTypeManager->getStorage('bb_machine')->loadMultiple($ids),
+      fn ($machine): bool => $machine instanceof BbMachineInterface && $this->mayJoinNetwork($machine),
+    );
+    return $this->sorted(array_keys($machines));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function mayJoinNetwork(BbMachineInterface $machine): bool {
+    return $this->isBot((int) $machine->get('owner_user_id')->target_id) || (bool) $machine->get('vpn_opt_in')->value;
   }
 
   /**
@@ -113,6 +114,35 @@ final class MachineVisibility implements MachineVisibilityInterface {
   public function reset(): void {
     $this->viewers = [];
     $this->machines = [];
+  }
+
+  /**
+   * Everyone with a seat in the teams where a user has a developer's rights.
+   *
+   * @return list<int>
+   *   The user ids, unsorted and possibly repeated.
+   */
+  private function teammates(int $uid): array {
+    $ids = [];
+    foreach ($this->teamSeats('uid', $uid) as $seat) {
+      if (!$this->hasDeveloperRights($seat)) {
+        continue;
+      }
+      foreach ($this->teamSeats('entity_id', $seat->getGroupId()) as $other) {
+        $ids[] = (int) $other->getOwnerId();
+      }
+    }
+    return $ids;
+  }
+
+  /**
+   * The bots among a user's teammates.
+   *
+   * @return list<int>
+   *   The user ids, unsorted and possibly repeated.
+   */
+  private function teamBots(int $uid): array {
+    return array_values(array_filter($this->teammates($uid), $this->isBot(...)));
   }
 
   /**

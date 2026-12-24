@@ -45,7 +45,7 @@ export async function runUp(
   log(`Connected to ${login}.`);
 }
 
-/** The VPN login server of the chosen workspace, else of the only one that has one. */
+/** The VPN login server of the chosen workspace, else the only one its workspaces name; several may share it. */
 async function loginServer(
   host: BbCommandHost,
   options: UpOptions,
@@ -82,7 +82,7 @@ async function loginServer(
     const login = await read(id);
     if (login) found.push({ label: `${name} (${id})`, login });
   }
-  const [only, ...more] = found;
+  const [only, ...more] = new Set(found.map(({ login }) => login));
   if (!only)
     throw new Error(
       'None of your workspaces has a VPN login server, so there is no network to join.',
@@ -91,7 +91,7 @@ async function loginServer(
     throw new Error(
       `Several workspaces have a VPN login server: ${found.map(({ label }) => label).join(', ')}. Choose one with --workspace <name|uuid>.`,
     );
-  return only.login;
+  return only;
 }
 
 /** Passes tailscale's own output through and also opens the sign-in link in it. */

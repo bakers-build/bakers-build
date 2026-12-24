@@ -14,6 +14,7 @@ use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
 use Drupal\bb_core\Access\BbRankEntityFence;
+use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Onboarding\OnboardingDestination;
 use Drupal\bb_core\RunLog\RunLogPolicy;
 use Drupal\og\OgAccess;
@@ -52,7 +53,7 @@ final class AccessFenceHooks {
       'name', 'description', 'image', 'key', 'repository', 'env_vars',
       'coder_config', 'teams',
     ],
-    'bb_machine' => ['name', 'max_parallel', 'assignment'],
+    'bb_machine' => ['name', 'max_parallel', 'assignment', 'vpn_opt_in'],
     'bb_conductor' => ['label', 'active', 'states', 'assignment', 'autostart'],
   ];
 
@@ -115,6 +116,11 @@ final class AccessFenceHooks {
       return $run_log;
     }
 
+    $attached = $this->attachedFieldAccess($operation, $field_definition, $items);
+    if ($attached !== NULL) {
+      return $attached;
+    }
+
     $assignment = $this->assignmentFieldAccess($operation, $field_definition, $account, $items);
     if ($assignment !== NULL) {
       return $assignment;
@@ -158,7 +164,34 @@ final class AccessFenceHooks {
   }
 
   /**
-   * Owner-only settings: assignment and autostart, admins included.
+   * Who shares a private network stays hidden, and its owner sets the address.
+   *
+   * The sharing fields are closed to everyone, admins included, also without
+   * items: JSON:API asks that way before it filters by a field. VpnSharing and
+   * its form read and write them directly.
+   *
+   * Returns NULL when this rule does not apply.
+   */
+  private function attachedFieldAccess(
+    string $operation,
+    FieldDefinitionInterface $field_definition,
+    ?FieldItemListInterface $items,
+  ): ?AccessResultInterface {
+    if ($field_definition->getTargetEntityTypeId() === 'bb_workspace'
+      && in_array($field_definition->getName(), ['vpn_network', 'vpn_sync_account'], TRUE)) {
+      return AccessResult::forbidden('The sharing of a private network is managed in the workspace settings.');
+    }
+    $entity = $items?->getEntity();
+    if ($operation !== 'edit' || $field_definition->getName() !== 'vpn_login_server'
+      || !$entity instanceof BbWorkspaceInterface || $entity->get('vpn_network')->isEmpty()) {
+      return NULL;
+    }
+    return AccessResult::forbidden('The workspace that owns the private network sets the VPN login server.')
+      ->addCacheableDependency($entity);
+  }
+
+  /**
+   * Owner-only settings: assignment, autostart, vpn_opt_in; admins included.
    *
    * Returns NULL when this rule does not apply or the account is the owner,
    * so the owner still passes the saved-row allowlist and the rank fence.
@@ -170,7 +203,7 @@ final class AccessFenceHooks {
     ?FieldItemListInterface $items,
   ): ?AccessResultInterface {
     $entity = $items?->getEntity();
-    if ($operation !== 'edit' || !in_array($field_definition->getName(), ['assignment', 'autostart'], TRUE) || !$entity instanceof EntityOwnerInterface) {
+    if ($operation !== 'edit' || !in_array($field_definition->getName(), ['assignment', 'autostart', 'vpn_opt_in'], TRUE) || !$entity instanceof EntityOwnerInterface) {
       return NULL;
     }
     if ((int) $account->id() !== 0 && (int) $entity->getOwnerId() === (int) $account->id()) {

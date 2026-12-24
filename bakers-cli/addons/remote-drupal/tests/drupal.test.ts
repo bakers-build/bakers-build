@@ -2272,6 +2272,13 @@ describe('preview session and host (zero-config previews)', () => {
     expect(await remote.vpnSession('runner-1')).toEqual(attributes);
   });
 
+  it.each([true, false])('vpnSession returns may_join %s', async (may_join) => {
+    const attributes = { login_server: null, may_join };
+    const post = vi.fn(async () => ({ data: { attributes } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    expect(await remote.vpnSession('runner-1')).toEqual(attributes);
+  });
+
   it('vpnSession refuses an answer without a login server field', async () => {
     const post = vi.fn(async () => ({ data: { attributes: {} } }));
     const remote = new DrupalBbRemote(fakeClient({ post }));
