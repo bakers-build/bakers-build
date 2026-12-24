@@ -9,6 +9,8 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_inbox\Kernel\InboxWorldTrait;
 use Drupal\bb_core\Access\MachineVisibilityInterface;
+use Drupal\bb_core\Access\VpnSharing;
+use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_preview\Resource\VpnJoinResource;
 use Drupal\bb_preview\Resource\VpnSyncResource;
 use Drupal\consumers\Entity\Consumer;
@@ -25,6 +27,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
@@ -407,17 +411,163 @@ final class VpnSyncTest extends KernelTestBase {
   }
 
   /**
-   * Creates a service account in the team of side a, a Contributor there.
+   * One answer holds the machines and members of every attached workspace.
+   *
+   * A machine of the attached one needs an owner who is a member there, and
+   * the opt-in when that owner is a person.
    */
-  private function serviceAccount(string $name): UserInterface {
+  public function testSharedNetworkHoldsEveryAttachedWorkspace(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $side_b = $this->fixture('b', 'bb_project');
+    $developer = $this->workspaceMember('b', $this->createAccount('developer-b'), 'contributor');
+    $b_bot = $this->serviceAccount('b-bot', 'b');
+    $this->runner('b-box', $b_bot, project: $side_b);
+    $this->optIn($this->runner('b-own', $developer, project: $side_b));
+    $this->runner('b-closed', $this->outsider, project: $side_b);
+    $this->optIn($this->runner('b-stranger', $this->conductorOwner, project: $side_b));
+    $this->attach($sync_bot);
+
+    $data = $this->sync($sync_bot);
+    $viewers = array_column($data['machines'], 'viewers', 'machine_id');
+    self::assertSame('https://vpn.example.org', $data['login_server']);
+    self::assertSame(['b-box', 'b-own', 'bot-box'], array_keys($viewers));
+    self::assertSame(array_unique($data['members']), $data['members']);
+    self::assertSame([$developer->uuid()], $viewers['b-own']);
+    self::assertContains($developer->uuid(), $viewers['b-box']);
+    self::assertNotContains($this->contributor->uuid(), $viewers['b-box']);
+    self::assertContains($this->contributor->uuid(), $viewers['bot-box']);
+    self::assertNotContains($developer->uuid(), $viewers['bot-box']);
+    self::assertContains($this->guest->uuid(), $data['members']);
+    self::assertContains($this->outsider->uuid(), $data['members']);
+  }
+
+  /**
+   * Once a workspace is attached, only the named account gets the answer.
+   */
+  public function testOnlyTheSyncAccountReadsSharedNetwork(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $this->attach($sync_bot);
+    $side_a = (string) $this->fixture('a', 'bb_workspace')->uuid();
+    $side_b = $this->fixture('b', 'bb_workspace');
+
+    foreach ([$this->contributor, $this->worldOwner, $this->bot, $this->outsider] as $account) {
+      foreach ([NULL, $side_a, (string) $side_b->uuid()] as $workspace) {
+        try {
+          $this->sync($account, $workspace);
+          self::fail($account->getAccountName() . ' read the shared network');
+        }
+        catch (HttpExceptionInterface $e) {
+          self::assertStringNotContainsString((string) $side_b->label(), $e->getMessage());
+        }
+      }
+    }
+    self::assertContains($this->outsider->uuid(), $this->sync($sync_bot, $side_a)['members']);
+  }
+
+  /**
+   * After a detach only people of the remaining workspaces are members.
+   */
+  public function testDetachTakesTheWorkspaceOut(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $this->workspaceMember('b', $this->contributor, 'contributor');
+    $this->runner('b-box', $this->serviceAccount('b-bot', 'b'), project: $this->fixture('b', 'bb_project'));
+    $side_b = $this->attach($sync_bot);
+    self::assertSame(['b-box', 'bot-box'], array_column($this->sync($sync_bot)['machines'], 'machine_id'));
+
+    $this->container->get(VpnSharing::class)->detach($side_b);
+    $data = $this->sync($sync_bot);
+    self::assertSame(['bot-box'], array_column($data['machines'], 'machine_id'));
+    self::assertContains($this->contributor->uuid(), $data['members']);
+    self::assertNotContains($this->outsider->uuid(), $data['members']);
+  }
+
+  /**
+   * An attached workspace without members is an error, never a short answer.
+   */
+  public function testUnreadableAttachedWorkspaceIsAnError(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $side_b = $this->attach($sync_bot);
+    $memberships = $this->container->get('entity_type.manager')->getStorage('og_membership');
+    $memberships->delete($memberships->loadByProperties([
+      'entity_type' => 'bb_workspace',
+      'entity_id' => (string) $side_b->id(),
+    ]));
+
+    try {
+      $this->sync($sync_bot);
+      self::fail('answered without the attached workspace');
+    }
+    catch (ServiceUnavailableHttpException $e) {
+      self::assertStringNotContainsString((string) $side_b->label(), $e->getMessage());
+    }
+  }
+
+  /**
+   * An ID that two workspaces of the network use opens neither machine.
+   */
+  public function testDuplicateMachineIdAcrossWorkspacesIsRefused(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $b_bot = $this->serviceAccount('b-bot', 'b');
+    $this->runner('BOT-box', $b_bot, 'twin', $this->fixture('b', 'bb_project'));
+    self::assertSame(['bot-box'], array_column($this->sync($sync_bot)['machines'], 'machine_id'));
+    $side_b = $this->attach($sync_bot);
+
+    self::assertSame([], $this->sync($sync_bot)['machines']);
+    foreach ([[$this->bot, 'bot-box'], [$b_bot, 'twin']] as [$account, $runner]) {
+      try {
+        $this->join($account, $runner);
+        self::fail("$runner joined");
+      }
+      catch (ConflictHttpException $e) {
+        self::assertStringContainsString('more than once', $e->getMessage());
+        self::assertStringNotContainsString((string) $side_b->label(), $e->getMessage());
+        self::assertStringNotContainsString((string) $this->fixture('a', 'bb_workspace')->label(), $e->getMessage());
+      }
+    }
+  }
+
+  /**
+   * A login from an attached workspace reaches the one sync.
+   */
+  public function testMachineOfAnAttachedWorkspaceJoins(): void {
+    $sync_bot = $this->serviceAccount('sync-bot');
+    $b_bot = $this->serviceAccount('b-bot', 'b');
+    $this->runner('b-box', $b_bot, project: $this->fixture('b', 'bb_project'));
+    $this->attach($sync_bot);
+
+    $this->join($b_bot, 'b-box');
+    self::assertSame(['b-box' => self::LOGIN, 'bot-box' => NULL], array_column($this->sync($sync_bot)['machines'], 'login_id', 'machine_id'));
+    $this->expectException(ConflictHttpException::class);
+    $this->join($this->bot, 'bot-box');
+  }
+
+  /**
+   * Attaches side b to the network of side a.
+   */
+  private function attach(UserInterface $sync_account): BbWorkspaceInterface {
+    $sharing = $this->container->get(VpnSharing::class);
+    $owner = $this->fixture('a', 'bb_workspace');
+    $side_b = $this->fixture('b', 'bb_workspace');
+    self::assertInstanceOf(BbWorkspaceInterface::class, $owner);
+    self::assertInstanceOf(BbWorkspaceInterface::class, $side_b);
+    $owner->set('vpn_sync_account', $sync_account->id())->save();
+    $side_b->set('slug', 'side-b')->save();
+    $sharing->attach($side_b, $sharing->invite($owner, $side_b->getSlug()));
+    return $side_b;
+  }
+
+  /**
+   * Creates a service account in the team of a side, a Contributor there.
+   */
+  private function serviceAccount(string $name, string $side = 'a'): UserInterface {
     // The binding makes it a service account; it is fixed at creation.
     $account = User::create([
       'name' => $name,
       'status' => 1,
-      'bb_service_workspace' => $this->fixture('a', 'bb_workspace')->id(),
+      'bb_service_workspace' => $this->fixture($side, 'bb_workspace')->id(),
     ]);
     $account->save();
-    return $this->workspaceMember('a', $account, 'contributor');
+    return $this->workspaceMember($side, $account, 'contributor');
   }
 
   /**

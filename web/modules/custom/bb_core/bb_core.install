@@ -152,3 +152,16 @@ function bb_core_update_11010(): void {
     $manager->installFieldStorageDefinition('vpn_opt_in', 'bb_machine', 'bb_core', $definition);
   }
 }
+
+/**
+ * Installs the workspace's shared private network, attached to none.
+ */
+function bb_core_update_11011(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_workspace');
+  foreach (['vpn_network', 'vpn_sync_account'] as $field) {
+    if ($manager->getFieldStorageDefinition($field, 'bb_workspace') === NULL) {
+      $manager->installFieldStorageDefinition($field, 'bb_workspace', 'bb_core', $definitions[$field]);
+    }
+  }
+}

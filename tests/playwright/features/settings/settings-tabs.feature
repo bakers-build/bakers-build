@@ -128,10 +128,46 @@ Feature: Settings tabs edit their entity
     Then a toast confirms "VPN sign-in client revoked."
     And the VPN sign-in client dialog offers "Create sign-in client"
 
-  Scenario Outline: <account> gets <status> for the VPN sign-in client of Northside Bakery
+  Scenario Outline: Admins of two workspaces agree on one private network and the <side> ends it
+    Given I lead a disposable workspace world
+    And my workspace has a service account
+    And "fixture-vpn-guest" leads another workspace
+    When I open the workspace Settings
+    And I set "VPN login server" to "https://vpn.example.test" on the Settings
+    And I save the Settings
+    And I create an invitation code for the other workspace
+    Given I am signed in as "fixture-vpn-guest"
+    When I open the other workspace Settings
+    And I enter the invitation code
+    Then the dialog asks to attach to the network of my workspace
+    When I confirm the network
+    Then the VPN login server is locked to "https://vpn.example.test"
+    And no VPN sign-in client is offered
+    Given I am signed in as my workspace's admin
+    When I open the workspace Settings
+    Then the shared network lists the other workspace
+    Given I am signed in as <admin>
+    When I open <settings> Settings
+    And I <detach>
+    Then a toast confirms that the other workspace is detached
+    Given I am signed in as "fixture-vpn-guest"
+    When I open the other workspace Settings
+    Then the VPN login server is empty and editable
+    Given I am signed in as my workspace's admin
+    When I open the workspace Settings
+    Then the shared network lists no workspace
+
+    Examples:
+      | side            | admin                | settings            | detach                     |
+      | attached admin  | "fixture-vpn-guest"  | the other workspace | detach from the network    |
+      | network's admin | my workspace's admin | the workspace       | detach the other workspace |
+
+  Scenario Outline: <account> gets <status> for the VPN pages of Northside Bakery
     Given I am signed in as "<account>"
     When I request the VPN sign-in client page of "bakers"
     Then the VPN sign-in client page answers <status>
+    When I request the shared network page of "bakers"
+    Then the shared network page answers <status>
 
     Examples:
       | account           | status |

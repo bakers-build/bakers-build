@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A workspace's own Headscale end to end, on this worktree's running recipe-test site: north-lead
-# reaches north-bot-runner over SSH, others do not, and access ends within 60 s. The script starts the
+# reaches north-bot-runner over SSH, others do not, and access ends within 60 s. Then Southside
+# attaches to the network and is detached again. The script starts the
 # Headscale (headscale.yaml); only the sync in `bakers daemon` connects it to bakers.
 #   bash tests/e2e/vpn/run.sh
 # Needs a built bakers-cli (`pnpm -r run build`) and tailscale and tailscaled on this host, whose
@@ -15,12 +16,14 @@ hs() { docker exec "$headscale" headscale "$@"; }
 domain=own-vpn.$site.ddev.site
 image=$(docker inspect -f '{{.Config.Image}}' "$web")
 state=tests/artifacts/bakers/vpn
-ca=/mnt/ddev-global-cache/mkcert/rootCA.pem
+ca=/var/www/html/$state/rootCA.pem
 machine=north-bot-runner
 prefix=vpn-e2e-$site
 headscale=$prefix-own-headscale
 
 rm -rf "$state"; mkdir -p "$state"
+# From the web container: newer DDEV versions leave the shared volume without the CA.
+docker exec "$web" cat /mnt/ddev-global-cache/mkcert/rootCA.pem >"$state/rootCA.pem"
 work=$(mktemp -d)
 
 world() { docker exec -u "$(id -u)" -w /var/www/html "$web" vendor/bin/drush php:script tests/e2e/vpn/world.php -- "$@"; }
@@ -42,7 +45,7 @@ container() {
   local name=$1 options=(); shift
   while [ "$1" != -- ]; do options+=("$1"); shift; done; shift
   docker run -d --name "$prefix-$name" --hostname "$name" --network ddev_default --user root --entrypoint "$1" \
-    -v ddev-global-cache:/mnt/ddev-global-cache:ro -v "$PWD:/var/www/html:ro" -w /var/www/html \
+    -v "$PWD:/var/www/html:ro" -w /var/www/html \
     -e SSL_CERT_FILE=$ca -e NODE_EXTRA_CA_CERTS=$ca "${options[@]}" "$image" "${@:2}" >/dev/null
 }
 node_() {
@@ -66,7 +69,7 @@ login() {
   docker exec -w /var/www/html "ddev-$site-playwright" node tests/e2e/vpn/login.mjs "$uli" "$url" >"$work/login-$name.log" 2>&1
 }
 nodes() { hs nodes list -o json; }
-ssh_() { on "$1" timeout 8 tailscale ssh "$2@bb-$machine" true 2>/dev/null; }
+ssh_() { on "$1" timeout 8 tailscale ssh "$2@bb-${3:-$machine}" true 2>/dev/null; }
 port80() { on "$1" bash -c "timeout 5 tailscale nc bb-$machine 80 < <(printf 'GET / HTTP/1.0\r\n\r\n'; sleep 2) | grep -q reached"; }
 synced() { docker logs "$prefix-sync" 2>&1; }
 logged() { synced | grep -q "$1"; }
@@ -77,13 +80,15 @@ of() { jq -r ".$1" <<<"$own"; }
 docker exec -w "/var/www/html/$state" "$web" mkcert -cert-file own.pem -key-file own-key.pem "$domain" 2>/dev/null
 docker exec "$web" chmod 644 "/var/www/html/$state/own-key.pem"
 docker run -d --name "$headscale" --network ddev_default --network-alias "$domain" --user root --tmpfs /var/lib/headscale \
-  -v ddev-global-cache:/mnt/ddev-global-cache:ro -v "$PWD/$state:/state:ro" -v "$PWD/tests/e2e/vpn/headscale.yaml:/etc/headscale/config.yaml:ro" \
-  -e SSL_CERT_FILE=$ca -e HEADSCALE_SERVER_URL="https://$domain" -e HEADSCALE_OIDC_ISSUER="https://$site.ddev.site/" \
+  -v "$PWD/$state:/state:ro" -v "$PWD/tests/e2e/vpn/headscale.yaml:/etc/headscale/config.yaml:ro" \
+  -e SSL_CERT_FILE=/state/rootCA.pem -e HEADSCALE_SERVER_URL="https://$domain" -e HEADSCALE_OIDC_ISSUER="https://$site.ddev.site/" \
   -e HEADSCALE_OIDC_CLIENT_ID="$(of login_id)" -e HEADSCALE_OIDC_CLIENT_SECRET="$(of login_secret)" \
   headscale/headscale:v0.30.0-alpha.1-debug serve >/dev/null
 wait_for 20 hs users list || { docker logs --tail 5 "$headscale" >&2; fail "the workspace's Headscale does not start"; }
 own_key=$(hs api keys create --expiry 1h 2>/dev/null | tail -n 1)
-cat >"$state/connection.config.js" <<JS
+# connect <file> <key id> <key secret>: a connection of the CLI with an API key.
+connect() {
+  cat >"$state/$1" <<JS
 // @bakers-schema-version 1
 export default {
   schema_version: 1,
@@ -92,12 +97,14 @@ export default {
     { plugin: '@bakers-build/addon-essentials' },
     { plugin: '@dropsh/plugin-oauth2', export: 'oauth2Plugin', with: {
       id: 'bakers', default: true, type: 'oauth2_client_credentials', scope: 'bb:session',
-      client_id: '$(of key_id)', client_secret: '$(of key_secret)', token_url: 'https://$site.ddev.site/oauth/token',
+      client_id: '$2', client_secret: '$3', token_url: 'https://$site.ddev.site/oauth/token',
     } },
   ],
 };
 JS
-chmod 600 "$state/connection.config.js"
+  chmod 600 "$state/$1"
+}
+connect connection.config.js "$(of key_id)" "$(of key_secret)"
 connection=/var/www/html/$state/connection.config.js
 sign_in="node bakers-cli/bin/bakers auth login --config '$connection' --provider bakers"
 join_network="node bakers-cli/bin/bakers tailscale up --config '$connection'"
@@ -119,8 +126,10 @@ grep -q "already connected to https://$domain" "$work/up-again.log" || fail "bak
 pass "north-lead joined through bakers tailscale up, a second one changes nothing"
 
 # --- The machine asks through its runner; the sync admits it. No key on either side.
+# join [<node> <connection> <runner> <machine>]
 join() {
-  docker exec -i "$prefix-box" node --input-type=module - >"$work/own-join.log" 2>&1 <<JS
+  local node=${1:-box} connection=${2:-$connection} runner=${3:-vpn-e2e} machine=${4:-$machine}
+  docker exec -i "$prefix-$node" node --input-type=module - >"$work/own-join.log" 2>&1 <<JS
 import { createBbConnectionClient, loadBbConfig } from '/var/www/html/bakers-cli/core/dist/src/index.js';
 import { DrupalBbRemote } from '/var/www/html/bakers-cli/addons/remote-drupal/dist/src/index.js';
 import { checkVpn, joinVpn } from '/var/www/html/bakers-cli/addons/tailscale/dist/src/vpn.js';
@@ -128,7 +137,7 @@ const connection = await loadBbConfig({ resolveBases: ['/var/www/html/bakers-cli
 const remote = new DrupalBbRemote(await createBbConnectionClient(connection));
 const log = (_, text) => console.log(text);
 const context = {
-  vpn: { session: () => remote.vpnSession('vpn-e2e'), join: (id) => remote.vpnJoin('vpn-e2e', id) },
+  vpn: { session: () => remote.vpnSession('$runner'), join: (id) => remote.vpnJoin('$runner', id) },
   machineId: '$machine', logger: { info: log, warn: log },
 };
 await joinVpn(context, 'bakers');
@@ -159,6 +168,41 @@ on box curl -s localhost | grep -q reached || fail "port 80 has no listener"
 if ssh_ lead root || port80 lead; then fail "north-lead reaches more than ssh as bakers"; fi
 if ssh_ mate bakers || port80 mate; then fail "a member who does not see the machine reaches it"; fi
 pass "north-lead gets ssh as bakers only, a member who does not see the machine gets nothing"
+
+# --- Southside attaches: its member reaches its machine through the same sync, others gain nothing.
+south_own=$(world attach)
+connect south.config.js "$(jq -r .key_id <<<"$south_own")" "$(jq -r .key_secret <<<"$south_own")"
+south_connection=/var/www/html/$state/south.config.js
+node_ southbox & node_ south & node_ both & node_ nobody & wait
+on southbox useradd --create-home bakers
+on southbox bash -c "${sign_in/"$connection"/"$south_connection"}" >"$work/south-auth.log" 2>&1 || fail "Southside's runner cannot sign in to bakers"
+login south south-contributor & south=$!
+login both both-bakeries & both=$!
+login nobody no-bakery & nobody=$!
+wait $south || fail "south-contributor login"; wait $both || fail "both-bakeries login"; wait $nobody || true
+has() { nodes | jq -e --arg name "$1" 'any(.[]; .name == $name)' >/dev/null; }
+wait_for 20 has south || fail "the attached workspace's member has no device"
+wait_for 20 has both || fail "the member of both workspaces has no device"
+has nobody && fail "a member of neither workspace has a device"
+pass "a member of the attached workspace signs in, a member of neither gets no device"
+join southbox "$south_connection" vpn-e2e-south south-box || fail "the attached workspace's machine did not join"
+wait_for 45 ssh_ south bakers south-box || fail "south-contributor cannot ssh to their machine"
+if ssh_ both bakers south-box || ssh_ mate bakers south-box || ssh_ south bakers; then fail "someone reaches a machine they do not see"; fi
+pass "the attached workspace's machine joined, only the person who sees it gets in"
+start=$SECONDS
+world detach
+south_gone() { ! ssh_ south bakers south-box && ! has south; }
+wait_for 60 south_gone || fail "access or the device of south-contributor outlives the detach"
+took=$((SECONDS - start)); [ $took -lt 60 ] || fail "the detach took $took s"
+# Two more cycles of the sync.
+sleep 30
+has both || fail "the member of both workspaces lost their device"
+has mate || fail "a member of the owner lost their device"
+pass "the detach ended access and removed the device after $took s, a member of both keeps theirs"
+# The stages below count the devices of the owner's people alone.
+for id in $(nodes | jq '.[] | select(.name == "both" or .name == "bb-south-box") | .id | tonumber'); do
+  hs nodes delete --force "$id" >/dev/null
+done
 
 # --- A runner that takes another name gets its own back, and access follows the machine's tag.
 on box tailscale set --hostname bb-other-machine

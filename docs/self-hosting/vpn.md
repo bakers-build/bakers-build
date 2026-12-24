@@ -54,7 +54,7 @@ machines belong to the network fits best. The sync gets only machines with a run
 The account needs the Contributor rank in the workspace and the Member role in each of these teams: as
 a Guest, or as a Reporter in a team, it gets none of that team's machines. **A machine the account does
 not get has no rule and cannot join.**
-Exactly one workspace of the account may name a *VPN login server*, or the sync stops.
+Exactly one workspace of the account may name a *VPN login server* of its own, or the sync stops.
 
 For a service account, let a workspace administrator issue a key that
 [never expires](/provision/security/api-keys-and-service-accounts#keys-that-never-expire). When a key with
@@ -106,7 +106,8 @@ this one host, and run no agents there, because a run without isolation can read
 - **Start the sync before people sign in.** A Headscale without a policy lets devices reach each other;
   the first cycle writes one that allows only what bakers.build grants.
 - **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
-  hand. Two syncs, or two workspaces with the same Headscale, would undo each other's work.
+  hand, so two syncs on one Headscale would undo each other's work. For several workspaces,
+  [share the network](#share-the-network-with-another-workspace) instead of entering the same address twice.
 - A cycle runs every 15 seconds. A person gets their rules in the first one after signing in, and
   losing sight of a machine ends access within a minute.
 - When a cycle fails, the rules stay and the sync logs it. **While the sync is stopped or failing,
@@ -145,6 +146,38 @@ the machine within a minute, while the sync runs; its device stays in Headscale 
 **After an update from a version without this setting**, every person's machine is off. A sync that runs
 as a person served their own machines until then; they have no rule until the owner ticks the box.
 
+## Share the network with another workspace
+
+A device is in one private network at a time. For people in several workspaces, one workspace **owns** the
+network and others **attach** to it, without a client, sync or key of their own. Everyone still reaches only
+the machines they see in bakers.build.
+
+1. **Run the sync as a service account** of the owner. While a workspace is attached, any other account
+   gets no answer, and its sync changes nothing.
+2. **The owner's admin** opens *Share this network* below *VPN login server*, chooses that *Sync account*
+   and enters the other workspace's handle (`acme` in `/acme/tickets`). The code is shown once and works
+   once, for 24 hours, for that workspace only. An unknown handle gets a code too, which opens nothing.
+3. **The other admin** opens *Join another workspace's network* below the empty *VPN login server*, enters
+   the code, sees whose network it is and confirms. The field then shows the owner's address, locked.
+4. Its members [sign in](#reach-a-machine), and its runners join at their next start.
+
+An attached workspace brings:
+
+- **Its members.** Headscale stores the name and email address of everyone who signs in, so **whoever runs
+  the owner's Headscale sees those of attached members**.
+- **All its machines that may join**: its service accounts' and those its members
+  [opted in](#a-person-s-machine). The owner's still follow the sync account's teams.
+- **Its machine IDs.** An ID that two machines of the network use closes both, also one of the owner's.
+  Give one another ID.
+
+**To detach**, an admin of either side uses the same place in their settings. Codes for that workspace that
+nobody has used stop working. Within a minute, while the sync runs, that workspace's machines are closed,
+and people in no other workspace of the network lose their devices. **If an attached workspace has no active
+member left**, the sync and new sign-ins get an error, so nothing is deleted by mistake; detach it to go on.
+
+**Two Headscales are not merged.** To give one up, clear its *VPN login server*, wait until its sync has
+ended all access, stop that sync, then attach. Machines and people run `tailscale logout` and join again.
+
 ## Reach a machine
 
 Install [Tailscale](https://tailscale.com/download) and the [bakers CLI](/provision/machine), then join:
@@ -164,5 +197,5 @@ Tailscale SSH accepts no other user. On your own server, sign in as `bakers` and
 there, for example with `sudo -iu <you>`, if you allow `bakers` to.
 
 Nothing but SSH is open. When you lose sight of a machine in bakers.build, the sync closes it within a
-minute, and an account that leaves the workspace or is blocked loses its devices. After a change of email,
+minute, and an account that leaves every workspace of the network or is blocked loses its devices. After a change of email,
 sign in again.

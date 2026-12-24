@@ -27,6 +27,7 @@ final class ApiKeyNoStoreSubscriber implements EventSubscriberInterface {
     'bb_api_key.service_account.add',
     'bb_api_key.service_account.key_add',
     'bb_api_key.vpn_client',
+    'bb_api_key.vpn_sharing',
   ];
 
   /**
