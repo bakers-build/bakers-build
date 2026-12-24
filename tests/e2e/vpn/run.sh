@@ -16,12 +16,14 @@ hs() { docker exec "$headscale" headscale "$@"; }
 domain=own-vpn.$site.ddev.site
 image=$(docker inspect -f '{{.Config.Image}}' "$web")
 state=tests/artifacts/bakers/vpn
-ca=/mnt/ddev-global-cache/mkcert/rootCA.pem
+ca=/var/www/html/$state/rootCA.pem
 machine=north-bot-runner
 prefix=vpn-e2e-$site
 headscale=$prefix-own-headscale
 
 rm -rf "$state"; mkdir -p "$state"
+# From the web container: newer DDEV versions leave the shared volume without the CA.
+docker exec "$web" cat /mnt/ddev-global-cache/mkcert/rootCA.pem >"$state/rootCA.pem"
 work=$(mktemp -d)
 
 world() { docker exec -u "$(id -u)" -w /var/www/html "$web" vendor/bin/drush php:script tests/e2e/vpn/world.php -- "$@"; }
@@ -43,7 +45,7 @@ container() {
   local name=$1 options=(); shift
   while [ "$1" != -- ]; do options+=("$1"); shift; done; shift
   docker run -d --name "$prefix-$name" --hostname "$name" --network ddev_default --user root --entrypoint "$1" \
-    -v ddev-global-cache:/mnt/ddev-global-cache:ro -v "$PWD:/var/www/html:ro" -w /var/www/html \
+    -v "$PWD:/var/www/html:ro" -w /var/www/html \
     -e SSL_CERT_FILE=$ca -e NODE_EXTRA_CA_CERTS=$ca "${options[@]}" "$image" "${@:2}" >/dev/null
 }
 node_() {
@@ -78,8 +80,8 @@ of() { jq -r ".$1" <<<"$own"; }
 docker exec -w "/var/www/html/$state" "$web" mkcert -cert-file own.pem -key-file own-key.pem "$domain" 2>/dev/null
 docker exec "$web" chmod 644 "/var/www/html/$state/own-key.pem"
 docker run -d --name "$headscale" --network ddev_default --network-alias "$domain" --user root --tmpfs /var/lib/headscale \
-  -v ddev-global-cache:/mnt/ddev-global-cache:ro -v "$PWD/$state:/state:ro" -v "$PWD/tests/e2e/vpn/headscale.yaml:/etc/headscale/config.yaml:ro" \
-  -e SSL_CERT_FILE=$ca -e HEADSCALE_SERVER_URL="https://$domain" -e HEADSCALE_OIDC_ISSUER="https://$site.ddev.site/" \
+  -v "$PWD/$state:/state:ro" -v "$PWD/tests/e2e/vpn/headscale.yaml:/etc/headscale/config.yaml:ro" \
+  -e SSL_CERT_FILE=/state/rootCA.pem -e HEADSCALE_SERVER_URL="https://$domain" -e HEADSCALE_OIDC_ISSUER="https://$site.ddev.site/" \
   -e HEADSCALE_OIDC_CLIENT_ID="$(of login_id)" -e HEADSCALE_OIDC_CLIENT_SECRET="$(of login_secret)" \
   headscale/headscale:v0.30.0-alpha.1-debug serve >/dev/null
 wait_for 20 hs users list || { docker logs --tail 5 "$headscale" >&2; fail "the workspace's Headscale does not start"; }
