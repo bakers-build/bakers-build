@@ -291,6 +291,8 @@ final class MachineOverviewTest extends KernelTestBase {
     self::assertStringContainsString('Readable ticket', $html);
     self::assertStringContainsString((string) $held->get('identifier')->value, $html);
     self::assertMatchesRegularExpression('/review/i', $html);
+    // A healthy ticket has no health reason to show.
+    self::assertDoesNotMatchRegularExpression('/for \d+ days/', $html);
     self::assertStringContainsString('1 more ticket you may not see', $html);
     self::assertStringNotContainsString('Secret ticket', $html);
     self::assertStringNotContainsString((string) $hidden->get('identifier')->value, $html);
