@@ -1,6 +1,7 @@
 // <login-url> <out>: signs in through a Drupal one-time login link and saves the browser state
 // as the Playwright storage state that designbook.config.yml `sessions:` names. Runs in the
-// web container from the theme directory, whose node_modules carry Playwright.
+// ticket VM from the theme directory, whose node_modules carry Playwright; the browser is the kit's
+// (PLAYWRIGHT_BROWSERS_PATH, WORKFLOW.md › bb-phase-provision).
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';

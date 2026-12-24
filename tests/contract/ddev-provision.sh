@@ -297,12 +297,9 @@ out="$(cd "$plain" && GIT_CEILING_DIRECTORIES="$work" BAKERS_RUNTIME_ISOLATES=1 
 
 # The site containers are as untrusted as a run: what the host executes or reads is read-only there.
 case=compose-protection
-protection="$root/.ddev/docker-compose.protection.yaml"
-for service in web playwright; do
-  mounts="$(sed -n "/^  $service:/,/^  [a-z]/p" "$protection")"
-  for mount in '../.bakers:/var/www/html/.bakers:ro' '../.github:/var/www/html/.github:ro' '.:/var/www/html/.ddev:ro' '../.git:/var/www/html/.git:ro'; do
-    grep -qF -- "- $mount" <<<"$mounts" || fail "$service lacks the read-only mount $mount"
-  done
+mounts="$(sed -n '/^  web:/,/^  [a-z]/p' "$root/.ddev/docker-compose.protection.yaml")"
+for mount in '../.bakers:/var/www/html/.bakers:ro' '../.github:/var/www/html/.github:ro' '.:/var/www/html/.ddev:ro' '../.git:/var/www/html/.git:ro'; do
+  grep -qF -- "- $mount" <<<"$mounts" || fail "web lacks the read-only mount $mount"
 done
 node --input-type=module -e '
 const { runtime } = (await import(process.argv[1])).default;
@@ -316,20 +313,28 @@ for path in .ddev/config.worktree.yaml .ddev/.gitignore; do
 done
 [ -z "$(git -C "$root" ls-files .ddev/.gitignore .ddev/config.worktree.yaml)" ] || fail 'a host-written DDEV file is tracked'
 
-# Agents run Playwright in DDEV's playwright service, so its image must match the suite's lock.
+# A ticket VM's browser and playwright-cli come from the kit of addon-playwright, not from DDEV. Its
+# versions must match the suite's and the theme's Playwright.
 case=playwright-image
-locked="$(node -p 'require(process.argv[1]).packages["node_modules/@playwright/test"].version' "$root/tests/playwright/package-lock.json")"
-service="$root/.ddev/docker-compose.playwright.yaml"
-grep -qxF "        FROM mcr.microsoft.com/playwright:v$locked-noble" "$service" 2>/dev/null || fail "$service does not run mcr.microsoft.com/playwright:v$locked-noble"
-grep -qE '@playwright/cli@[0-9]+\.[0-9]+\.[0-9]+ ' "$service" 2>/dev/null || fail "$service does not pin @playwright/cli"
-# Without it the cli's browser install garbage-collects the image's browsers, which the suite uses.
-grep -qF 'PLAYWRIGHT_SKIP_BROWSER_GC=1 playwright-cli install-browser' "$service" 2>/dev/null || fail "$service lets playwright-cli remove the suite's browsers"
-[ ! -e "$root/.ddev/web-build/Dockerfile.playwright" ] || fail 'the web image still builds Playwright'
-grep -qF 'exec-host: bash .bakers/scripts/docker-sock-gid.sh' "$root/.ddev/config.yaml" || fail 'no pre-start hook writes DOCKER_SOCK_GID'
-mkdir -p "$work/sock-gid/.ddev"
-(umask 022 && echo SECRET=x > "$work/sock-gid/.ddev/.env" && chmod 600 "$work/sock-gid/.ddev/.env" \
-  && cd "$work/sock-gid" && bash "$root/.bakers/scripts/docker-sock-gid.sh" 2>/dev/null)
-[ -n "$(find "$work/sock-gid/.ddev/.env" -perm 600)" ] || fail 'the pre-start hook opens a private .ddev/.env to others'
+kit="$root/bakers-cli/addons/playwright/kits/playwright"
+image="$(sed -nE 's|^FROM mcr\.microsoft\.com/playwright:v([0-9.]+)-jammy AS .*|\1|p' "$kit/playwright.dockerfile" 2>/dev/null || true)"
+cli="$(sed -nE 's|.*[ "]@playwright/cli@([0-9.]+).*|\1|p' "$kit/playwright.dockerfile" 2>/dev/null || true)"
+# The pair tried together: @playwright/cli bundles an alpha playwright-core that must drive the
+# image's Chromium. Change it only after the check in the addon's README.
+[ "$image $cli" = '1.61.1 0.1.23' ] || fail "the kit's image and @playwright/cli are '$image $cli', not the tested pair"
+grep -qF "provides: [\"playwright@$image\"]" "$kit/playwright.yaml" 2>/dev/null || fail "the kit does not provide playwright@$image"
+suite="$(node -p 'require(process.argv[1]).packages["node_modules/@playwright/test"].version' "$root/tests/playwright/package-lock.json")"
+[ "$image" = "$suite" ] || fail "the kit's image is '$image', the suite's @playwright/test $suite"
+grep -qxF "  playwright@$image:" "$root/web/themes/custom/bb_theme/pnpm-lock.yaml" || fail "the theme does not lock playwright $image"
+node --input-type=module -e '
+const { runtime, addons } = (await import(process.argv[1])).default;
+process.exit(runtime.kits.playwright && addons.includes("../bakers-cli/addons/playwright") ? 0 : 1);
+' "$root/.bakers/project.config.js" || fail 'project.config.js does not choose the kit playwright of its addon'
+if grep -qF 'storage.googleapis.com' "$root/.bakers/project.config.js"; then fail 'project.config.js allows storage.googleapis.com'; fi
+if git -C "$root" grep -nE 'install-browser|playwright install' -- bakers-cli/addons/playwright .ddev .bakers; then fail 'something downloads a browser'; fi
+if grep -lE '^  playwright:' "$root"/.ddev/docker-compose*.yaml; then fail 'DDEV has a playwright service'; fi
+[ ! -e "$root/.ddev/web-build/Dockerfile.playwright" ] || fail 'the web image builds Playwright'
+if [ -e "$root/.bakers/scripts/docker-sock-gid.sh" ] || grep -qF docker-sock-gid "$root/.ddev/config.yaml"; then fail "DDEV still prepares the Docker socket's group"; fi
 grep -qF "cd tests/playwright && npm ci" "$root/.ddev/commands/host/init" || fail 'init does not install the Playwright suite'
 
 # Install output and seeded fixture files must remain writable with .ddev mounted read-only.
@@ -362,4 +367,4 @@ for token in KEYTEC_REGISTRY_TOKEN KEYTEC_REGISTRY_WRITE_TOKEN; do
 done
 
 [ "$failures" = 0 ] || exit 1
-echo 'PASS ddev provision: ready, stopped, missing, other profile, init failure, URL 500, no provider, parent project, registration, provision dispatch, site profiles in config, provision exec removed, links, marker removed then up, isolated deps, own project without Git, Compose protection, Playwright image, writable artifacts, container credentials'
+echo 'PASS ddev provision: ready, stopped, missing, other profile, init failure, URL 500, no provider, parent project, registration, provision dispatch, site profiles in config, provision exec removed, links, marker removed then up, isolated deps, own project without Git, Compose protection, Playwright kit, writable artifacts, container credentials'

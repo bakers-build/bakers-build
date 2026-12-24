@@ -142,7 +142,7 @@ npm ci --registry=https://registry.npmjs.org
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:9 npm test -- --list
 npm run typecheck
 npm run test:unit               # pure helper checks, no browser or Drupal
-npx playwright install chromium
+npx playwright install chromium # not in a ticket VM: its kit has the browser (docs/bakers/testing.md#setup)
 npm test -- --list cli-refresh   # generate specs and verify a non-empty selection
 npm test -- cli-refresh          # run the same affected selection
 # The CI merge gate runs the full suite.

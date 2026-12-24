@@ -1,0 +1,9 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Playwright
+description: Chromium with its libraries and fonts, and playwright-cli, from the official Playwright image
+sourceUrl: https://playwright.dev
+licenses: [Apache-2.0]
+provides: ["playwright@1.61.1"]
+requires: ["node"]
