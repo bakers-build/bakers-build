@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_api_key\Kernel;
 
+use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Url;
@@ -89,7 +90,16 @@ final class ServiceAccountOAuthTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    */
+  public function register(ContainerBuilder $container): void {
+    parent::register($container);
+    $container->getDefinition('datetime.time')->setClass(ShiftableTime::class);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   protected function setUp(): void {
+    ShiftableTime::$offset = 0;
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_group',
@@ -416,13 +426,61 @@ final class ServiceAccountOAuthTest extends KernelTestBase {
 
     $past = $this->container->get('datetime.time')->getCurrentTime() - 60;
     $issuedB['consumer']->set('bb_expires', $past)->save();
+    $this->assertMintsNoToken($issuedB);
+  }
+
+  /**
+   * Two years on, a permanent key gets a token; a dated key does not.
+   */
+  public function testPermanentKeyMintsAfterTwoYears(): void {
+    $this->enableRealTokenSigning();
+    $reporter = $this->createReporter();
+    $permanent = $this->manager()->issueKey($reporter, NULL, $this->lead);
+    $dated = $this->manager()->issueKey($reporter, $this->tomorrowPlus(365), $this->lead);
+
+    ShiftableTime::$offset = 2 * 365 * 86400;
+    self::assertNotSame('', $this->mintRealAccessToken((string) $permanent['consumer']->get('client_id')->value, $permanent['secret']));
+    $this->container->get('request_stack')->pop();
+    $this->assertMintsNoToken($dated);
+  }
+
+  /**
+   * Revoking a permanent key, or disabling its account, ends it at once.
+   */
+  public function testPermanentKeyEndsWithRevokeOrDisable(): void {
+    $this->enableRealTokenSigning();
+    $reporter = $this->createReporter();
+    $ends = [
+      fn (array $issued) => $this->manager()->revokeKey($reporter, $issued['consumer'], $this->lead),
+      fn () => $this->manager()->disable($reporter, $this->lead),
+    ];
+    foreach ($ends as $end) {
+      $issued = $this->manager()->issueKey($reporter, NULL, $this->lead);
+      $token = $this->mintRealAccessToken((string) $issued['consumer']->get('client_id')->value, $issued['secret']);
+      self::assertSame(200, $this->bearerJsonApiRequest($token, 'GET', '/jsonapi/bb_project/bb_project')->getStatusCode());
+
+      $end($issued);
+      self::assertSame(401, $this->bearerJsonApiRequest($token, 'GET', '/jsonapi/bb_project/bb_project')->getStatusCode());
+      $this->assertMintsNoToken($issued);
+    }
+  }
+
+  /**
+   * The token endpoint refuses this key.
+   *
+   * @param array{consumer: \Drupal\consumers\Entity\ConsumerInterface, secret: string} $issued
+   *   The key as issued.
+   */
+  private function assertMintsNoToken(array $issued): void {
     $request = Request::create(Url::fromRoute('oauth2_token.token')->toString(), 'POST', [
       'grant_type' => 'client_credentials',
-      'client_id' => (string) $issuedB['consumer']->get('client_id')->value,
-      'client_secret' => $issuedB['secret'],
+      'client_id' => (string) $issued['consumer']->get('client_id')->value,
+      'client_secret' => $issued['secret'],
     ]);
     $response = $this->container->get('http_kernel')->handle($request);
     $this->container->get('request_stack')->pop();
+    // The error response leaves the router on a cloned GET context.
+    $this->container->get('router.no_access_checks')->setContext($this->container->get('router.request_context'));
     self::assertSame(401, $response->getStatusCode(), (string) $response->getContent());
     self::assertSame('invalid_client', Json::decode((string) $response->getContent())['error'] ?? NULL);
   }

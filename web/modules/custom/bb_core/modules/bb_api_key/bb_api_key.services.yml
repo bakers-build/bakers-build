@@ -19,7 +19,6 @@ services:
       - '@.inner'
       - '@entity_type.manager'
       - '@bb_api_key.manager'
-      - '@datetime.time'
   bb_api_key.authentication.simple_oauth:
     class: Drupal\bb_api_key\Authentication\ApiKeyAuthenticationProvider
     decorates: simple_oauth.authentication.simple_oauth

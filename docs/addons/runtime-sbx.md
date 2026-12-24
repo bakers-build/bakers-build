@@ -46,7 +46,8 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 - **Nothing is installed:** DDEV, Node and the rest come from `image`,
   [`kits`](/addons/runtime-sbx/kits), `provision_up` or a [`warm`](/addons/runtime-sbx/warm) template.
 - **Holds:** a failed setup, kit builds included, holds the ticket 5 minutes with sbx's error; so
-  does a sandbox without `node`, or with another workload, mounts, kits or kit arguments, naming `sbx rm <name>`.
+  does a sandbox without `node`, or with another workload, mounts, kits or arguments; a ticket
+  comment names `sbx rm <name>`.
 - **Runs:** the agent starts with `sbx exec` in a work tree on the sandbox's own disk, at the
   host's branch tip; uncommitted work does not carry over.
 - **Provisioning:** `provision_up` runs inside the sandbox; use `ddev`, not `provision_exec`.

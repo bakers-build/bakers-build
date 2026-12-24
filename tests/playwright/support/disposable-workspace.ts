@@ -1,7 +1,7 @@
 // Removes a disposable workspace built through drush, with everything in it:
 // webhooks, tickets, projects, groups, service accounts, teams, its owner and the
 // `<slug>-member` account. Registers no steps.
-// Consumers: service-accounts.steps.ts, provisioner-placement.steps.ts.
+// Consumers: service-accounts.steps.ts, provisioner-placement.steps.ts, settings-tabs.steps.ts.
 import { phpWithRetry } from './drush';
 
 export async function removeWorkspace(slug: string): Promise<void> {

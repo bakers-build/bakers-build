@@ -707,10 +707,12 @@ services:
     tags:
       # Above serializer.normalizer.timestamp, which handles the parent class.
       - { name: normalizer, priority: 21 }
+  Drupal\bb_core\Access\VpnSharing:
+    arguments: ['@entity_type.manager', '@keyvalue.expirable']
   Drupal\bb_core\Access\VpnMembers:
-    arguments: ['@entity_type.manager']
+    arguments: ['@entity_type.manager', '@Drupal\bb_core\Access\VpnSharing']
   Drupal\bb_core\Access\VpnNetwork:
-    arguments: ['@entity_type.manager', '@bb_core.machine_visibility', '@Drupal\bb_core\Access\VpnMembers', '@keyvalue.expirable']
+    arguments: ['@entity_type.manager', '@bb_core.machine_visibility', '@Drupal\bb_core\Access\VpnMembers', '@Drupal\bb_core\Access\VpnSharing', '@keyvalue.expirable']
   Drupal\bb_core\OpenIdConnect\VpnMembersOnly:
     arguments: ['@current_user', '@entity.repository', '@Drupal\bb_core\Access\VpnMembers']
     tags:

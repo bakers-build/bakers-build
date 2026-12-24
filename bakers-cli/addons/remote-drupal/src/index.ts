@@ -542,10 +542,18 @@ export class DrupalBbRemote implements BbRemote {
     const res = (await this.api.post('bakers/vpn/session', {
       data: { attributes: { conductor_id: conductorId } },
     })) as { data?: { attributes?: Partial<VpnSession> } };
-    const { login_server: login, machine_uuid } = res.data?.attributes ?? {};
+    const {
+      login_server: login,
+      machine_uuid,
+      may_join,
+    } = res.data?.attributes ?? {};
     if (login !== null && typeof login !== 'string')
       throw new Error('bakers/vpn/session answered no login server');
-    return { login_server: login, ...(machine_uuid ? { machine_uuid } : {}) };
+    return {
+      login_server: login,
+      ...(machine_uuid ? { machine_uuid } : {}),
+      ...(typeof may_join === 'boolean' ? { may_join } : {}),
+    };
   }
 
   async vpnJoin(conductorId: string, loginId: string): Promise<void> {

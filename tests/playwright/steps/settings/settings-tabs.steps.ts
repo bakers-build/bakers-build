@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import type { Locator, Page, Request } from '@playwright/test';
 import { test, expect } from '../../bdd.fixtures';
 import { commandText } from '../../support/command-text';
+import { removeWorkspace } from '../../support/disposable-workspace';
 import { openDialog, openInDialog } from '../../support/dialog';
 import { RAIL_ISLAND } from '../../support/shell';
 
@@ -35,6 +36,8 @@ interface SettingsWorld {
 let world: SettingsWorld | undefined;
 let current: Surface = 'project';
 let strangerStatus: number | undefined;
+let guestSlug: string | undefined;
+let invitation = '';
 const vpnSecrets: string[] = [];
 
 function php(code: string): string {
@@ -49,29 +52,14 @@ function storedField(surface: Surface, field: string): string {
   );
 }
 
-function removeWorld(slug: string): void {
-  php(
-    [
-      '$etm = \\Drupal::entityTypeManager();',
-      `$w = current($etm->getStorage("bb_workspace")->loadByProperties(["slug" => "${slug}"]));`,
-      'if ($w) {',
-      'foreach ($etm->getStorage("bb_group")->loadByProperties(["workspace_id" => $w->id()]) as $g) {',
-      'foreach ($etm->getStorage("bb_project")->loadByProperties(["group_id" => $g->id()]) as $p) { $p->delete(); }',
-      '$g->delete(); }',
-      'foreach ($etm->getStorage("bb_team")->loadByProperties(["workspace_id" => $w->id()]) as $t) { $t->delete(); }',
-      '$owner = $w->get("owner_user_id")->target_id;',
-      '$w->delete();',
-      'if ($owner) { $etm->getStorage("user")->load($owner)?->setSyncing(TRUE)->delete(); } }',
-    ].join(' '),
-  );
-}
-
 After({ tags: '@feature:settings-tabs' }, async () => {
   vpnSecrets.length = 0;
+  if (guestSlug) await removeWorkspace(guestSlug);
+  guestSlug = undefined;
   if (!world) return;
   const { slug } = world;
   world = undefined;
-  removeWorld(slug);
+  await removeWorkspace(slug);
 });
 
 function nameField(page: Page) {
@@ -326,8 +314,16 @@ When('I tick {string} on the Settings', async ({ page }, label: string) => {
   await settingsForm(page).getByLabel(label, { exact: true }).check();
 });
 
+When('I untick {string} on the Settings', async ({ page }, label: string) => {
+  await settingsForm(page).getByLabel(label, { exact: true }).uncheck();
+});
+
 Then('the Settings show {string} ticked', async ({ page }, label: string) => {
   await expect(settingsForm(page).getByLabel(label, { exact: true })).toBeChecked();
+});
+
+Then('the Settings show {string} unticked', async ({ page }, label: string) => {
+  await expect(settingsForm(page).getByLabel(label, { exact: true })).not.toBeChecked();
 });
 
 Then('the Settings do not offer {string}', async ({ page }, label: string) => {
@@ -425,10 +421,108 @@ Then('the VPN sign-in client dialog offers {string}', async ({ page }, button: s
   await expect(dialog.getByRole('button', { name: button })).toBeVisible();
 });
 
-When('I request the VPN sign-in client page of {string}', async ({ page }, slug: string) => {
-  vpnPageStatus = (await page.goto(`/${slug}/vpn-client`))?.status() ?? 0;
+const VPN_PAGES = { 'VPN sign-in client': 'vpn-client', 'shared network': 'vpn-sharing' };
+
+When(/^I request the (VPN sign-in client|shared network) page of "([^"]+)"$/, async ({ page }, name: keyof typeof VPN_PAGES, slug: string) => {
+  vpnPageStatus = (await page.goto(`/${slug}/${VPN_PAGES[name]}`))?.status() ?? 0;
 });
 
-Then('the VPN sign-in client page answers {int}', async ({}, status: number) => {
-  expect(vpnPageStatus).toBe(status);
+Then(/^the (?:VPN sign-in client|shared network) page answers (\d+)$/, async ({}, status: string) => {
+  expect(vpnPageStatus).toBe(Number(status));
+});
+
+// Two workspaces on one private network. The disposable world owns it; a second
+// workspace, led by another account, joins.
+const SHARE = 'Share this network';
+const JOIN = "Join another workspace's network";
+const DETACH = 'Detach from this network';
+
+async function openSharing(page: Page, name: string): Promise<Locator> {
+  await openInDialog(page, settingsForm(page).getByRole('link', { name, exact: true }));
+  return openDialog(page);
+}
+
+Given('my workspace has a service account', async () => {
+  if (!world) throw new Error('No disposable Settings world was built.');
+  php(`\\Drupal::entityTypeManager()->getStorage("user")->create(["name" => "${world.slug}-sync", "status" => 1, "bb_service_workspace" => ${world.ids.workspace}])->save();`);
+});
+
+Given('{string} leads another workspace', async ({}, account: string) => {
+  guestSlug = `${world!.slug}-guest`;
+  php(
+    [
+      '$etm = \\Drupal::entityTypeManager();',
+      `$lead = current($etm->getStorage("user")->loadByProperties(["name" => "${account}"]));`,
+      `$owner = $etm->getStorage("user")->create(["name" => "${guestSlug}-owner", "status" => 1]); $owner->save();`,
+      `$w = $etm->getStorage("bb_workspace")->create(["name" => "${guestSlug}", "slug" => "${guestSlug}", "owner_user_id" => $owner->id()]); $w->save();`,
+      '\\Drupal\\og\\Og::createMembership($w, $lead)->setRoles([$etm->getStorage("og_role")->load("bb_workspace-bb_workspace-lead")])->save();',
+    ].join(' '),
+  );
+});
+
+Given("I am signed in as my workspace's admin", async ({ page, authProvider }) => {
+  await authProvider.login(page, world!.uid);
+});
+
+When('I create an invitation code for the other workspace', async ({ page }) => {
+  const dialog = await openSharing(page, SHARE);
+  await dialog.getByLabel('Sync account').selectOption({ label: `${world!.slug}-sync` });
+  await dialog.getByLabel('Workspace handle').fill(guestSlug!);
+  await dialog.getByRole('button', { name: 'Create code' }).click();
+  await expect(openDialog(page)).toContainText('shown once');
+  invitation = await commandText(openDialog(page), 'Copy the invitation code');
+  expect(invitation.length).toBeGreaterThan(30);
+});
+
+When('I open the other workspace Settings', async ({ page }) => {
+  expect((await page.goto(`/${guestSlug}/settings`))?.status()).toBe(200);
+});
+
+When('I enter the invitation code', async ({ page }) => {
+  const dialog = await openSharing(page, JOIN);
+  await dialog.getByLabel('Invitation code').fill(invitation);
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+});
+
+Then('the dialog asks to attach to the network of my workspace', async ({ page }) => {
+  await expect(openDialog(page)).toContainText(`the private network of ${world!.names.workspace}?`);
+});
+
+When('I confirm the network', async ({ page }) => {
+  await openDialog(page).getByRole('button', { name: 'Attach' }).click();
+  await expect(openDialog(page)).toHaveCount(0);
+});
+
+Then('the VPN login server is locked to {string}', async ({ page }, value: string) => {
+  const field = settingsForm(page).getByLabel('VPN login server', { exact: true });
+  await expect(field).toHaveValue(value);
+  await expect(field).toBeDisabled();
+});
+
+Then('the VPN login server is empty and editable', async ({ page }) => {
+  const field = settingsForm(page).getByLabel('VPN login server', { exact: true });
+  await expect(field).toHaveValue('');
+  await expect(field).toBeEditable();
+});
+
+Then('the shared network lists the other workspace', async ({ page }) => {
+  await expect(await openSharing(page, SHARE)).toContainText(`${guestSlug} is attached.`);
+});
+
+Then('the shared network lists no workspace', async ({ page }) => {
+  await expect(await openSharing(page, SHARE)).not.toContainText('is attached.');
+});
+
+When('I detach the other workspace', async ({ page }) => {
+  const dialog = await openSharing(page, SHARE);
+  await dialog.getByRole('button', { name: `Detach ${guestSlug}` }).click();
+});
+
+When('I detach from the network', async ({ page }) => {
+  const dialog = await openSharing(page, DETACH);
+  await dialog.getByRole('button', { name: 'Detach' }).click();
+});
+
+Then('a toast confirms that the other workspace is detached', async ({ page }) => {
+  await expect(page.locator('#messages-status')).toContainText(`${guestSlug} is detached from the private network.`);
 });

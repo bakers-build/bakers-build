@@ -24,7 +24,7 @@ export const INSTALL =
     : 'install it from https://tailscale.com/download';
 
 type VpnState =
-  | { kind: 'off' }
+  | { kind: 'off'; reason?: string }
   | { kind: 'joined'; host: string }
   | { kind: 'missing'; text: string }
   | {
@@ -44,7 +44,10 @@ export async function checkVpn(
   const state = await vpnState(ctx, sshUser, secret);
   switch (state.kind) {
     case 'off':
-      return { text: 'vpn: off', ok: true };
+      return {
+        text: `vpn: off${state.reason ? ` — ${state.reason}` : ''}`,
+        ok: true,
+      };
     case 'joined':
       return { text: `vpn: ok — joined as ${state.host}`, ok: true };
     case 'missing':
@@ -200,8 +203,16 @@ async function vpnState(
   secret?: string,
 ): Promise<VpnState> {
   if (!ctx.vpn || !ctx.machineId) return { kind: 'off' };
-  const { login_server: login, machine_uuid: uuid } = await ctx.vpn.session();
+  const session = await ctx.vpn.session();
+  const { login_server: login, machine_uuid: uuid } = session;
   if (login === null) return { kind: 'off' };
+  // Also when it is joined: without the opt-in the sync gives it no rule.
+  if (session.may_join === false && !secret)
+    return {
+      kind: 'off',
+      reason:
+        "its owner did not opt in; tick Private network in the machine's Settings in bakers.build",
+    };
   const host = `bb-${ctx.machineId.toLowerCase()}`;
   const darwin = process.platform === 'darwin';
   const missing = (what: string, fix: string): VpnState => ({

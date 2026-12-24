@@ -3,7 +3,7 @@
 `@bakers-build/addon-tailscale` joins this machine to its workspace's private
 network and publishes an SSH connection URL at registration.
 It works only in machine scope; every runner loads it without an entry.
-On your own computer, run [`bakers tailscale up`](/cli/#bakers-tailscale-up).
+On your computer, run [`bakers tailscale up`](/cli/#bakers-tailscale-up).
 
 ## Private network
 
@@ -12,22 +12,23 @@ start:
 
 1. It asks the bakers.build server for that address; bakers.build stores no VPN key.
 2. It runs `tailscale up --reset --login-server <server> --ssh --hostname
-   bb-<machine_id>`. `--reset` drops earlier local Tailscale settings,
-   which would block it.
+   bb-<machine_id>`. `--reset` drops earlier local Tailscale settings.
 3. It sends the ID of the waiting login to bakers.build, which keeps it for two
    minutes. The [workspace's `bakers tailscale sync`](../self-hosting/vpn.md#_2-run-the-sync)
    admits the machine and tags it. The runner waits up to three minutes in the
    background, else asks again at its next start.
 
+A person's machine needs its owner's [opt-in](../self-hosting/vpn.md#a-person-s-machine).
+
 A machine already joined stays. One signed in to another control server, even
 while stopped, is reported and left unchanged. Once joined, the next runner
 start publishes `ssh://bakers@bb-<machine_id>` (`ssh_user` names another local
-user). A manual `connection_url` takes precedence.
+user, which the sync does not open). A manual `connection_url` takes precedence.
 
 ### Join with a client secret
 
-Only for access rules you write yourself: `bakers tailscale
-sync` gives such a machine no rule and replaces yours.
+Only for access rules you write yourself: the sync gives such a machine no rule
+and replaces yours. It needs no opt-in.
 
 With your Headscale's OAuth client secret in `client_secret`, limited to
 `tag:bb-machine`, the runner mints a single-use key and joins by itself. Machines
@@ -35,7 +36,7 @@ that share a secret can pose as each other, because each chooses its hostname.
 
 ### Prerequisites
 
-`bakers runner check` and the runner start name a missing piece with its fix:
+`bakers runner check` and the runner name missing pieces:
 
 | Missing | Fix |
 |---|---|
@@ -47,7 +48,7 @@ that share a secret can pose as each other, because each chooses its hostname.
 | `tag:bb-machine`, or the tag of this machine | `tailscale logout`, restart the runner |
 
 `bakers runner check` then prints `vpn: ok — joined as
-bb-<machine_id>`, or `vpn: off` without a login server. The secret, the key and the login ID
+bb-<machine_id>`, or `vpn: off` without a login server or opt-in. The secret, the key and the login ID
 appear in no log, check output or registration.
 
 ## Tailscale address
@@ -60,8 +61,7 @@ server yourself:
 { use: '@bakers-build/addon-tailscale', with: { ssh_user: 'christian', ssh_port: 22 } }
 ```
 
-`tailscale ip -4` runs without a shell, with a three-second limit. Anything
-but one IPv4 address leaves registration unchanged. Restart the runner after
+Unless `tailscale ip -4` prints one IPv4 address, registration stays unchanged. Restart the runner after
 address or user changes.
 
 ## Secrets

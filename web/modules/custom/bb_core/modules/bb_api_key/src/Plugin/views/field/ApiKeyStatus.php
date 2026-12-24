@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_api_key\Plugin\views\field;
 
-use Drupal\Component\Datetime\TimeInterface;
+use Drupal\bb_api_key\ApiKeyManager;
 use Drupal\consumers\Entity\ConsumerInterface;
 use Drupal\views\Attribute\ViewsField;
 use Drupal\views\Plugin\views\field\FieldPluginBase;
@@ -18,16 +18,16 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 final class ApiKeyStatus extends FieldPluginBase {
 
   /**
-   * The time service, for the expiry comparison.
+   * Decides whether a key has expired.
    */
-  protected TimeInterface $time;
+  protected ApiKeyManager $apiKeyManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $instance->time = $container->get('datetime.time');
+    $instance->apiKeyManager = $container->get(ApiKeyManager::class);
     return $instance;
   }
 
@@ -50,7 +50,7 @@ final class ApiKeyStatus extends FieldPluginBase {
     }
     [$label, $tone] = match (TRUE) {
       !(bool) $entity->get('status')->value => [$this->t('Disabled'), 'offline'],
-      $this->isExpired($entity) => [$this->t('Expired'), 'critical'],
+      $this->apiKeyManager->isExpired($entity) => [$this->t('Expired'), 'critical'],
       default => [$this->t('Active'), 'running'],
     };
     return [
@@ -60,15 +60,6 @@ final class ApiKeyStatus extends FieldPluginBase {
       // Time-sensitive: an Active badge must not outlive its expiry.
       '#cache' => ['max-age' => 0],
     ];
-  }
-
-  /**
-   * Whether the key has reached its stored expiry.
-   */
-  private function isExpired(ConsumerInterface $entity): bool {
-    $expires = $entity->get('bb_expires')->value;
-    // A managed key with no expiry at all is invalid, not perpetually valid.
-    return $expires === NULL || $expires === '' || (int) $expires <= $this->time->getCurrentTime();
   }
 
 }

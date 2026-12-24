@@ -406,6 +406,41 @@ describe('VPN join without a client secret', () => {
     });
   });
 
+  describe('on a machine its owner did not opt in', () => {
+    const refused = (join = async () => {}): RunnerContext => ({
+      ...context(LOGIN),
+      vpn: {
+        session: async () => ({ login_server: LOGIN, may_join: false }),
+        join,
+      },
+    });
+
+    it('is off with the setting to change, and starts no login', async () => {
+      tailscale(ready);
+      const join = vi.fn(async () => {});
+      expect(await hook().runner_check?.(refused(join))).toEqual([
+        {
+          text: expect.stringMatching(
+            /^vpn: off — .*Private network.*Settings/,
+          ),
+          ok: true,
+        },
+      ]);
+      await hook().runner_started?.(refused(join));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(execFile).not.toHaveBeenCalled();
+      expect(join).not.toHaveBeenCalled();
+    });
+
+    it('still joins with a client secret', async () => {
+      clientSecret = SECRET;
+      tailscale(ready);
+      serverAnswers();
+      await hook().runner_started?.(refused());
+      expect(logs.join()).toContain(`joined ${LOGIN} as bb-box-1`);
+    });
+  });
+
   it('never sends a login of another server', async () => {
     const answers: Record<string, string | Error> = { ...ready };
     tailscale(answers);

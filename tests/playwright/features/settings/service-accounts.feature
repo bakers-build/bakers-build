@@ -26,6 +26,14 @@ Feature: Workspace service accounts settings tab
     When I open the Service Accounts settings screen again
     Then the service account is listed as active without its secret
 
+  Scenario: A key that never expires signs in and is listed as such
+    Given I am signed in as the workspace administrator
+    When I create a service account named "vpn-sync" with a key that never expires
+    Then the created service account's client ID and secret are shown
+    And the service account's key is listed as never expiring
+    When the service account's credentials are exchanged for an access token
+    Then the service account is listed as active without its secret
+
   Scenario: A rotated key keeps the same identity; revoking the old key removes only that key
     Given I am signed in as the workspace administrator
     And I have created a service account named "pipeline" through the Service Accounts screen
@@ -88,6 +96,13 @@ Feature: Workspace service accounts settings tab
     When I create a service account named "nojs-bot" through the full-page form
     Then the service account credentials are shown on the page
     And the service account is listed as active without its secret
+
+  @nojs
+  Scenario: Without JavaScript, a key that never expires needs no expiry date
+    Given I am signed in as the workspace administrator
+    When I create a service account named "nojs-sync" with a key that never expires through the full-page form
+    Then the service account credentials are shown on the page
+    And the service account's key is listed as never expiring
 
   Scenario: An ordinary workspace member cannot manage service accounts
     Given I am signed in as an ordinary member of that workspace

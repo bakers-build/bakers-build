@@ -124,6 +124,32 @@ final class ServiceAccountProvisionerTest extends ProvisionerToolTestBase {
   }
 
   /**
+   * A provisioner renews its bots' keys with a date, never without one.
+   */
+  public function testProvisionerIssuesNoPermanentKey(): void {
+    $bot = $this->bot();
+    $workspace = $this->workspace;
+    assert($workspace instanceof BbWorkspaceInterface);
+    $botsBefore = $this->createdBy($this->provisioner);
+
+    $attempts = [
+      fn () => $this->manager()->issueKey($bot, NULL, $this->provisioner),
+      fn () => $this->manager()->create($workspace, $this->ownTeam, 'heir', 'guest', 'member', NULL, $this->provisioner),
+    ];
+    foreach ($attempts as $attempt) {
+      try {
+        $attempt();
+        self::fail('A provisioner issued a permanent key.');
+      }
+      catch (\InvalidArgumentException $error) {
+        self::assertStringContainsString('does not administer', $error->getMessage());
+      }
+    }
+    self::assertCount(1, $this->manager()->managedConsumers($bot));
+    self::assertSame($botsBefore, $this->createdBy($this->provisioner));
+  }
+
+  /**
    * A bot of the provisioner, created through the manager as the provisioner.
    */
   private function bot(): UserInterface {

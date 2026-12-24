@@ -87,7 +87,7 @@ use Drupal\user\UserInterface;
               property_definitions: [
                 'client_id' => new OutputDefinition(data_type: 'string', label: new TranslatableMarkup('Client ID'), description: new TranslatableMarkup('The key client ID.')),
                 'label' => new OutputDefinition(data_type: 'string', label: new TranslatableMarkup('Label'), description: new TranslatableMarkup('The key name.')),
-                'expires' => new OutputDefinition(data_type: 'string', label: new TranslatableMarkup('Expires'), description: new TranslatableMarkup('The last valid UTC day, YYYY-MM-DD.')),
+                'expires' => new OutputDefinition(data_type: 'string', label: new TranslatableMarkup('Expires'), description: new TranslatableMarkup('The last valid UTC day, YYYY-MM-DD; null for a key that never expires.'), nullable: TRUE),
               ],
             ),
           ),
@@ -122,7 +122,7 @@ final class ServiceAccountList extends ServiceAccountToolBase {
         'client_id' => (string) $consumer->get('client_id')->value,
         'label' => (string) $consumer->label(),
         // bb_expires is the midnight after the last valid day.
-        'expires' => gmdate('Y-m-d', (int) $consumer->get('bb_expires')->value - 1),
+        'expires' => $this->apiKeys->neverExpires($consumer) ? NULL : gmdate('Y-m-d', (int) $consumer->get('bb_expires')->value - 1),
       ];
     }
     return [

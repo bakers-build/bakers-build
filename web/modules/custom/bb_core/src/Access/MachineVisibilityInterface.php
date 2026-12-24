@@ -38,13 +38,23 @@ interface MachineVisibilityInterface {
    * The machine ids the private-network policy sync of an account gets.
    *
    * For that sync alone: it grants no view of a machine. Unlike machineIds(),
-   * a bot's team seats count here as a developer's do.
+   * a bot's team seats count here as a developer's do. Only a bot gets other
+   * people's machines: the answer carries the waiting login of each, and
+   * whoever has that could register the machine as their own.
    *
    * @return list<int>
-   *   Its own machines and those of the bots in the teams where it has a
-   *   developer's rights, ascending.
+   *   Of the machines that may join the network, its own and those of the bots,
+   *   for a bot of everyone, in the teams where it has a developer's rights,
+   *   ascending.
    */
   public function syncMachineIds(AccountInterface $account): array;
+
+  /**
+   * Whether a machine may join the private network of its workspace.
+   *
+   * A bot's machine always may, a person's once its owner opted in.
+   */
+  public function mayJoinNetwork(BbMachineInterface $machine): bool;
 
   /**
    * Whether an account may see a machine.

@@ -8,7 +8,7 @@
 // convention).
 import { randomUUID } from 'node:crypto';
 import { createBdd } from 'playwright-bdd';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../bdd.fixtures';
 import { commandText } from '../../support/command-text';
 import { php } from '../../support/drush';
@@ -35,6 +35,9 @@ let issued: IssuedServiceAccount | undefined;
 let accessToken: string | undefined;
 let ticketUuid: string | undefined;
 let requestStatus = 0;
+
+/** A key's end: days from today, or no end at all. */
+type Expiry = number | 'never';
 
 After({ tags: '@feature:service-accounts' }, async () => {
   if (!world) return;
@@ -148,16 +151,26 @@ async function clickDialogTrigger(trigger: ReturnType<Page['getByRole']>): Promi
   await trigger.click();
 }
 
-async function createThroughDialog(page: Page, label: string, days: number): Promise<IssuedServiceAccount> {
+/** Sets the key's end; a key that never expires needs no date, so it is emptied. */
+async function fillExpiry(form: Page | Locator, expiry: Expiry): Promise<void> {
+  if (expiry === 'never') {
+    await form.getByLabel('Expires', { exact: true }).fill('');
+    await form.getByLabel('Never expires').check();
+    return;
+  }
+  const expires = new Date();
+  expires.setUTCDate(expires.getUTCDate() + expiry);
+  await form.getByLabel('Expires', { exact: true }).fill(expires.toISOString().slice(0, 10));
+}
+
+async function createThroughDialog(page: Page, label: string, expiry: Expiry): Promise<IssuedServiceAccount> {
   await page.goto(servicedAccountsPath());
   await clickDialogTrigger(page.getByRole('link', { name: 'Create service account' }).first());
   const dialog = page.locator('dialog[open]');
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Name', { exact: true }).fill(label);
   await dialog.getByLabel('Key name').fill(label);
-  const expires = new Date();
-  expires.setUTCDate(expires.getUTCDate() + days);
-  await dialog.getByLabel('Expires').fill(expires.toISOString().slice(0, 10));
+  await fillExpiry(dialog, expiry);
   await dialog.getByRole('button', { name: 'Create service account' }).click();
   const result = page.locator('dialog[open]');
   await expect(result.getByRole('button', { name: 'Copy the secret' })).toBeVisible();
@@ -172,6 +185,13 @@ When(
   'I create a service account named {string} expiring in {int} days',
   async ({ page }, label: string, days: number) => {
     issued = await createThroughDialog(page, label, days);
+  },
+);
+
+When(
+  'I create a service account named {string} with a key that never expires',
+  async ({ page }, label: string) => {
+    issued = await createThroughDialog(page, label, 'never');
   },
 );
 
@@ -251,9 +271,7 @@ When('I issue a second API key for that service account', async ({ page }) => {
   await openKeysPage(page);
   await clickDialogTrigger(page.getByRole('link', { name: 'Create API key' }).first());
   await page.getByLabel('Key name').fill('rotation');
-  const expires = new Date();
-  expires.setUTCDate(expires.getUTCDate() + 30);
-  await page.getByLabel('Expires').fill(expires.toISOString().slice(0, 10));
+  await fillExpiry(page, 30);
   await page.getByRole('button', { name: 'Create API key' }).click();
   await expect(page.getByRole('button', { name: 'Copy the secret' })).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
@@ -263,6 +281,15 @@ When('I issue a second API key for that service account', async ({ page }) => {
 Then('the service account lists two keys', async ({ page }) => {
   await openKeysPage(page);
   await expect(revokeLinks(page)).toHaveCount(2);
+});
+
+Then("the service account's key is listed as never expiring", async ({ page }) => {
+  await page.goto(servicedAccountsPath());
+  await expect(accountRow(page)).toContainText('1 key · never expires');
+  // The row menu needs JavaScript, so its link is followed by address.
+  await page.goto((await rowActions(page, 'Manage API keys').getAttribute('href'))!);
+  await expect(revokeLinks(page)).toHaveCount(1);
+  await expect(page.locator('[data-component-id="bb_theme:list"] > li').first()).toContainText(/Expires\s*Never/);
 });
 
 When('I revoke the first key of that service account', async ({ page }) => {
@@ -367,26 +394,31 @@ Then('the service account offers no Manage API keys or Disable action', async ({
   await expect(rowActions(page, 'Disable')).toHaveCount(0);
 });
 
+async function createThroughFullPage(page: Page, label: string, expiry: Expiry): Promise<void> {
+  await page.goto(servicedAccountsPath());
+  // Without JavaScript the page-header plus is a plain link to the
+  // full-page fallback form.
+  await page.getByRole('link', { name: 'Create service account' }).first().click();
+  await page.getByLabel('Name', { exact: true }).fill(label);
+  await page.getByLabel('Key name').fill(label);
+  await fillExpiry(page, expiry);
+  await page.getByRole('button', { name: 'Create service account' }).click();
+  await expect(page.getByRole('button', { name: 'Copy the secret' })).toBeVisible();
+  issued = {
+    name: label,
+    clientId: await commandText(page, 'Copy the client ID'),
+    secret: await commandText(page, 'Copy the secret'),
+  };
+}
+
 When(
   'I create a service account named {string} through the full-page form',
-  async ({ page }, label: string) => {
-    await page.goto(servicedAccountsPath());
-    // Without JavaScript the page-header plus is a plain link to the
-    // full-page fallback form.
-    await page.getByRole('link', { name: 'Create service account' }).first().click();
-    await page.getByLabel('Name', { exact: true }).fill(label);
-    await page.getByLabel('Key name').fill(label);
-    const expires = new Date();
-    expires.setUTCDate(expires.getUTCDate() + 90);
-    await page.getByLabel('Expires').fill(expires.toISOString().slice(0, 10));
-    await page.getByRole('button', { name: 'Create service account' }).click();
-    await expect(page.getByRole('button', { name: 'Copy the secret' })).toBeVisible();
-    issued = {
-      name: label,
-      clientId: await commandText(page, 'Copy the client ID'),
-      secret: await commandText(page, 'Copy the secret'),
-    };
-  },
+  async ({ page }, label: string) => createThroughFullPage(page, label, 90),
+);
+
+When(
+  'I create a service account named {string} with a key that never expires through the full-page form',
+  async ({ page }, label: string) => createThroughFullPage(page, label, 'never'),
 );
 
 Then('the service account credentials are shown on the page', async ({ page }) => {

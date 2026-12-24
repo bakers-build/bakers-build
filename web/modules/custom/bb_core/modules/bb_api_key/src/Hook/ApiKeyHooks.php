@@ -89,9 +89,10 @@ final class ApiKeyHooks {
   /**
    * Implements hook_views_data_alter().
    *
-   * Registers the two computed fields the owner's key listing uses. Every
-   * ordinary field (label, client_id, bb_key_created, bb_expires) is
-   * already exposed by the Consumer entity's generic EntityViewsData.
+   * Registers the two computed fields the owner's key listing uses, and the
+   * handler that shows a key without an end date as "Never". Every ordinary
+   * field (label, client_id, bb_key_created) is already exposed by the
+   * Consumer entity's generic EntityViewsData.
    *
    * @param array<string, mixed> $data
    *   The Views data to alter.
@@ -101,6 +102,7 @@ final class ApiKeyHooks {
     if (!isset($data['consumer_field_data'])) {
       return;
     }
+    $data['consumer_field_data']['bb_expires']['field']['id'] = 'bb_api_key_expires';
     $data['consumer_field_data']['bb_api_key_status'] = [
       'title' => new TranslatableMarkup('Key status'),
       'help' => new TranslatableMarkup('Disabled, Expired or Active.'),

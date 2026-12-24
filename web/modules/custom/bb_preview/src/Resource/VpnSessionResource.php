@@ -7,6 +7,7 @@ namespace Drupal\bb_preview\Resource;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Access\MachineVisibilityInterface;
 use Drupal\bb_core\Access\WorkspaceResolverInterface;
 use Drupal\bb_core\Conductor\ConductorRegistrar;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
@@ -20,8 +21,9 @@ use Symfony\Component\Routing\Route;
 /**
  * A runner's VPN login server (its workspace's, or NULL) and machine UUID.
  *
- * The UUID is what the machine's own network tag carries. No secret: bakers
- * holds no key to that network.
+ * The UUID is what the machine's own network tag carries; `may_join` is FALSE
+ * while the owner of a person's machine did not opt in. No secret: bakers holds
+ * no key to that network.
  */
 final class VpnSessionResource extends ResourceBase implements ContainerInjectionInterface {
 
@@ -29,13 +31,14 @@ final class VpnSessionResource extends ResourceBase implements ContainerInjectio
 
   private const TYPE = 'bb_vpn_session';
 
-  private const FIELDS = ['login_server', 'machine_uuid'];
+  private const FIELDS = ['login_server', 'machine_uuid', 'may_join'];
 
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly AccountInterface $currentUser,
     private readonly ConductorRegistrar $registrar,
     private readonly WorkspaceResolverInterface $workspaceResolver,
+    private readonly MachineVisibilityInterface $visibility,
   ) {}
 
   /**
@@ -47,6 +50,7 @@ final class VpnSessionResource extends ResourceBase implements ContainerInjectio
       $container->get('current_user'),
       $container->get('bb_core.conductor_registrar'),
       $container->get(WorkspaceResolverInterface::class),
+      $container->get(MachineVisibilityInterface::class),
     );
   }
 
@@ -67,9 +71,11 @@ final class VpnSessionResource extends ResourceBase implements ContainerInjectio
     $id = $this->workspaceResolver->resolve($conductor)?->id();
     $workspace = $id === NULL ? NULL : $this->entityTypeManager->getStorage('bb_workspace')->load($id);
     $login = $workspace instanceof BbWorkspaceInterface ? $workspace->get('vpn_login_server')->value : NULL;
+    $machine = $conductor->getMachine();
     $values = [
       'login_server' => is_string($login) && $login !== '' ? $login : NULL,
-      'machine_uuid' => $conductor->getMachine()?->uuid(),
+      'machine_uuid' => $machine?->uuid(),
+      'may_join' => $machine === NULL || $this->visibility->mayJoinNetwork($machine),
     ];
     return $this->plainResponse($request, self::plainResourceType(self::TYPE, self::FIELDS), (string) $conductor->uuid(), $values);
   }

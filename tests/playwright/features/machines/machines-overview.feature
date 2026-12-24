@@ -4,8 +4,8 @@ Feature: User Machines listing and View
   Machines. Machines is this account's machines. Opening a row shows
   View at `/user/{user}/machine/{id}`: the Activities of its conductors'
   runs beside one read-only Identity card. The owner's Settings tab edits
-  name, max parallel and assignment, and the old edit address leads to the
-  View. Navigation
+  name, max parallel, assignment and the private-network opt-in, and the old
+  edit address leads to the View. Navigation
   runs inside the content island, so a navigating
   scenario clicks twice.
 
@@ -54,6 +54,23 @@ Feature: User Machines listing and View
     Then the address is the detail of the machine "e2e default host"
     And the page heading is "e2e default host"
     And the "Identity" card offers no Save and no inputs
+
+  @machine-network
+  Scenario: The owner puts the machine into the private network and takes it out again
+    Given I am logged in as the account "fixture-claim-owner"
+    When I visit the machine "forbid-assignment-host"
+    And I click the tab "Settings"
+    Then the Settings show "Private network" unticked
+    When I tick "Private network" on the Settings
+    And I save the Settings
+    And I visit the machine "forbid-assignment-host"
+    And I click the tab "Settings"
+    Then the Settings show "Private network" ticked
+    When I untick "Private network" on the Settings
+    And I save the Settings
+    And I visit the machine "forbid-assignment-host"
+    And I click the tab "Settings"
+    Then the Settings show "Private network" unticked
 
   Scenario: A machine lists the claims of its conductors' runs
     Given I am signed in as a member of the "bakers" workspace

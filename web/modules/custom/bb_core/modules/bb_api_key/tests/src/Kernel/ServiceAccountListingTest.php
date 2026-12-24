@@ -214,6 +214,25 @@ final class ServiceAccountListingTest extends KernelTestBase {
   }
 
   /**
+   * One permanent key decides the summary, also beside a dated key.
+   */
+  public function testPermanentKeyIsSummarizedAsNeverExpiring(): void {
+    $expires = date('Y-m-d', $this->container->get('datetime.time')->getCurrentTime() + 86400 * 10);
+    $this->manager()->create($this->workspace, $this->team, 'vpn-sync', 'contributor', 'member', NULL, $this->lead);
+    $mixed = $this->manager()->create($this->workspace, $this->team, 'mixed-bot', 'guest', 'member', $expires, $this->lead);
+    $this->manager()->issueKey($mixed['user'], NULL, $this->lead);
+
+    $this->setCurrentUser($this->lead);
+    $view = Views::getView('bb_service_accounts');
+    self::assertNotNull($view);
+    $build = $view->buildRenderable('settings', [$this->workspace->getSlug()]);
+    $rendered = (string) $this->container->get('renderer')->renderInIsolation($build);
+    self::assertStringContainsString('1 key · never expires', $rendered);
+    self::assertStringContainsString('2 keys · never expires', $rendered);
+    self::assertStringNotContainsString('1970', $rendered);
+  }
+
+  /**
    * An empty/missing workspace argument closes the list, never shows "all".
    */
   public function testEmptyArgumentIsClosedNotAll(): void {

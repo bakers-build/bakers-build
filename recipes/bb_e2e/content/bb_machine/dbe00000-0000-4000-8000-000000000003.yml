@@ -1,4 +1,5 @@
-# fixture-claim-owner's host that forbids assignment by others.
+# fixture-claim-owner's host that forbids assignment by others; the machines
+# feature sets and clears its private-network opt-in.
 _meta:
   version: '1.0'
   entity_type: bb_machine

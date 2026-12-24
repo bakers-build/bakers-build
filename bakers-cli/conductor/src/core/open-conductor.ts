@@ -15,12 +15,15 @@ import type { ConductorFileConfig } from '../types.js';
 import { Conductor, type ConductorDeps } from './conductor.js';
 
 /**
- * Where a conductor keeps the frozen tickets it has observed, beside its
- * config file, so freeze hooks survive a restart and a one-shot poll.
+ * Where a conductor keeps what must survive a restart and a one-shot poll,
+ * beside its config file: the frozen tickets it has observed, the holds shown.
  */
-function frozenStateFileOf(config: ConductorFileConfig): string {
+function stateFileOf(
+  config: ConductorFileConfig,
+  kind: 'frozen' | 'holds',
+): string {
   const file = config.config_path;
-  return join(dirname(file), `${basename(file, '.js')}.frozen.json`);
+  return join(dirname(file), `${basename(file, '.js')}.${kind}.json`);
 }
 
 /** The conductor of `config`; what `overrides` leaves out comes from the config and this machine. */
@@ -40,7 +43,8 @@ export async function openConductor(
     executor: overrides.executor ?? (await selectExecutor(config, logger)),
     workspace: overrides.workspace ?? (await selectWorkspace(config, logger)),
     agents: overrides.agents ?? (await selectAgents(config)),
-    frozenStateFile: overrides.frozenStateFile ?? frozenStateFileOf(config),
+    frozenStateFile: overrides.frozenStateFile ?? stateFileOf(config, 'frozen'),
+    holdStateFile: overrides.holdStateFile ?? stateFileOf(config, 'holds'),
     readMachine:
       overrides.readMachine ??
       (() => readMachineContext(undefined, { project: config.project })),

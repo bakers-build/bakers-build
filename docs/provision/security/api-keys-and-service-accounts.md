@@ -36,7 +36,7 @@ bakers config init --scope connection --auth-type client_credentials --client-id
 ```
 :::
 
-Use a personal key for CI jobs and scripts that should act as you. Revoke keys you no longer need and remove their copies from CI secrets. Leaving a team changes access on the next request but does not delete the key.
+Revoke keys you no longer need and remove their copies from CI secrets. Leaving a team changes access on the next request but does not delete the key.
 
 ### Use a key as bearer on `/mcp`
 
@@ -89,6 +89,16 @@ A runner on a server can use a client-credentials connection issued by the insta
 | Where configured | Your CI secrets, `~/.bakers/connections/<id>.js` | The worker's connection file |
 
 Setting up a worker with such a connection: [Set up a worker server](/provision/worker-server) and [Connections](/configuration/connection#client-credentials).
+
+### Keys that never expire
+
+For an unattended service such as the [VPN sync](/self-hosting/vpn#_2-run-the-sync), a workspace administrator can tick **Never expires** when issuing a service account's key. Provisioners, the account itself and tools cannot; personal keys always have a date.
+
+::: warning A stolen key keeps working
+It works until someone revokes it or disables the account. Use it only on a well-protected host.
+:::
+
+The key lists show *Never*; `bakers_service_account_list` returns `expires: null`.
 
 ### Provisioner service accounts
 
