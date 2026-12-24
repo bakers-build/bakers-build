@@ -9,9 +9,8 @@ Only the model API, the hosts Docker and DDEV pull from, `allowHosts`, `network.
 hosts of `secrets` are reachable, on ports 443 and 80 unless an entry names another. Private
 networks and the host's loopback are not. msb does not report which host it refused.
 
-A DDEV project that builds a Playwright image also needs `mcr.microsoft.com`,
-`*.data.mcr.microsoft.com`, `cdn.playwright.dev`, `playwright.download.prss.microsoft.com` and
-`storage.googleapis.com`.
+For browser checks use the [Playwright kit](/addons/playwright): the runner's host builds it, so the VM
+needs no further host.
 
 ## Credentials
 

@@ -115,13 +115,11 @@ export default {
     docker: { locked: ['.ddev', '.github'] },
     bwrap: { locked: ['.ddev', '.github'] },
     // The tools of a ticket VM (sbx, microsandbox); the kit's default version must satisfy .ddev/config.yaml.
-    kits: { ddev: {} },
+    // playwright: Chromium and playwright-cli (docs/bakers/testing.md#setup).
+    kits: { ddev: {}, playwright: {} },
     // warm: the provision_up profile a machine with `warm` on builds the sandbox template from.
     microsandbox: { locked: ['.github'], warm: 'recipe-test' },
     sbx: { locked: ['.github'], warm: 'recipe-test' },
-    // The DDEV playwright image's `playwright-cli install-browser` downloads Chrome from here.
-    // Risk: the bucket host serves any Google customer's data, so a run may also send data there.
-    network: { allow: ['storage.googleapis.com'] },
   },
   // The agent plugins every run of this project gets, installed into a
   // per-declaration agent home (~/.cache/bakers/agent-homes/<harness>/<hash>):
@@ -153,7 +151,7 @@ export default {
     },
   ],
   // addon-ddev serves the `ddev` agent tool on an sbx runtime, where the site
-  // runs inside the run: phpcs, PHPUnit, Playwright, Designbook and drush go
+  // runs inside the run: phpcs, PHPUnit, Storybook and drush go
   // through it (WORKFLOW.md › bb-phase-provision). Host runtimes get no tool
   // and read those results from CI.
   // Preview links: the project names its services; each machine adds the
@@ -162,6 +160,8 @@ export default {
   // '@bakers-build/addon-ports-frp', with: { … } } } }, merged with this one.
   addons: [
     '@bakers-build/addon-ddev',
+    // By path: the runner takes the kit from this checkout, not from the CLI's release.
+    '../bakers-cli/addons/playwright',
     // Layout per workflow state: project = workspace, run = tab.
     // No hard-wired diff pane for `review`: the review diff surface is hunk
     // (BB-55) — agent-driven + opt-in in the human's interactive pane

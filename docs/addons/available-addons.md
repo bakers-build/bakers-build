@@ -48,6 +48,8 @@ Choose an integration for your task, then follow its setup guide. [Configure add
 
 The [DDEV addon](/addons/ddev) and [Compose discovery](/addons/docker-compose) find ports; they do not provision environments. Use [project hooks](/provision/guide) for your project's runtime. Native Node is not an addon.
 
+The [Playwright addon](/addons/playwright) puts Chromium and `playwright-cli` into a ticket VM.
+
 ## Terminal UI
 
 | Addon | What it adds |

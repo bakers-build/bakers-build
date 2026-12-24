@@ -13,12 +13,6 @@ services:
       - .:/var/www/html/.ddev:ro
       - .:/mnt/ddev_config:ro
       - ../.git:/var/www/html/.git:ro
-  playwright:
-    volumes:
-      - ../.bakers:/var/www/html/.bakers:ro
-      - ../.github:/var/www/html/.github:ro
-      - .:/var/www/html/.ddev:ro
-      - ../.git:/var/www/html/.git:ro
   db:
     volumes:
       - .:/mnt/ddev_config:ro
