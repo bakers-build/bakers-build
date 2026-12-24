@@ -57,9 +57,8 @@ not get has no rule and cannot join.**
 Exactly one workspace of the account may name a *VPN login server* of its own, or the sync stops.
 
 For a service account, let a workspace administrator issue a key that
-[never expires](/provision/security/api-keys-and-service-accounts#keys-that-never-expire). When a key with
-an end date runs out, the sync can change nothing and the last rules stay: people who left keep their
-access.
+[never expires](/provision/security/api-keys-and-service-accounts#keys-that-never-expire). Once a key
+expires, the last rules stay: people who left keep their access.
 
 On a host that is always on, install the CLI, [connect it](/configuration/connection) as that
 account, and create an API key in your Headscale with `headscale api keys create --expiry 365d`. Put
@@ -96,8 +95,8 @@ Run it again after you change the entry or the key. The daemon's log shows the s
 (`journalctl --user -u bakers-daemon -f`). `bakers tailscale sync` runs it in the foreground;
 never run both.
 
-The Headscale API key expires all the same: renew it before then. It can change every rule: keep it on
-this one host, and run no agents there, because a run without isolation can read the file.
+Renew the Headscale API key before it expires. It can change every rule: keep it on this one host and
+run no agents there, because a run without isolation can read it.
 
 - **The key goes only to the address the sync first got**, kept in `~/.bakers/vpn-sync.json`. When the
   workspace settings name another one, the sync logs it and changes nothing. To accept it, set
@@ -107,9 +106,8 @@ this one host, and run no agents there, because a run without isolation can read
   the first cycle writes one that allows only what bakers.build grants.
 - **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
   hand, so two syncs on one Headscale would undo each other's work. For several workspaces,
-  [share the network](#share-the-network-with-another-workspace) instead of entering the same address twice.
-- A cycle runs every 15 seconds. A person gets their rules in the first one after signing in, and
-  losing sight of a machine ends access within a minute.
+  [share the network](#share-the-network-with-another-workspace).
+- A cycle runs every 15 seconds. A person gets their rules in the first one after signing in.
 - When a cycle fails, the rules stay and the sync logs it. **While the sync is stopped or failing,
   nobody loses access either.**
 - Devices of people who left or are blocked are deleted.
@@ -170,8 +168,8 @@ An attached workspace brings:
 - **Its machine IDs.** An ID that two machines of the network use closes both, also one of the owner's.
   Give one another ID.
 
-**To detach**, an admin of either side uses the same place in their settings. Codes for that workspace that
-nobody has used stop working. Within a minute, while the sync runs, that workspace's machines are closed,
+**To detach**, an admin of either side uses the same place in their settings. Unused codes for that
+workspace stop working. Within a minute, while the sync runs, that workspace's machines are closed,
 and people in no other workspace of the network lose their devices. **If an attached workspace has no active
 member left**, the sync and new sign-ins get an error, so nothing is deleted by mistake; detach it to go on.
 
