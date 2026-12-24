@@ -26,10 +26,10 @@ Feature: An Overview shows the newest activities and leads to all of them
       | machine   | 6   |
       | conductor | 6   |
 
-  Scenario: A guest reads the Overview and the Activities tab of a project
+  Scenario: A guest reads the Overview and the Activities tab of a group
     Given I am logged in as the account "north-guest"
-    When I open the detail page of fixture "project.home"
-    And I request the Activities tab of fixture "project.home"
+    When I open the detail page of fixture "group.home"
+    And I request the Activities tab of fixture "group.home"
     Then the Activities tab opens
     And the tab "Activities" is current
 
