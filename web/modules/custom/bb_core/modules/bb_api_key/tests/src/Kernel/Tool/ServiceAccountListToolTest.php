@@ -44,6 +44,25 @@ final class ServiceAccountListToolTest extends ProvisionerToolTestBase {
   }
 
   /**
+   * A permanent key, which only an administrator issues, has no expiry date.
+   */
+  public function testPermanentKeyHasNullExpiry(): void {
+    $bot = $this->userByUuid($this->outputs($this->runTool('bakers_service_account_create', [
+      'team' => $this->ownTeam->uuid(),
+      'name' => 'listed-bot',
+      'workspace_role' => 'guest',
+      'team_role' => 'member',
+      'expires' => $this->expiry(),
+    ]))['uuid']);
+    $this->manager()->issueKey($bot, NULL, $this->lead, 'Permanent');
+
+    $keys = $this->outputs($this->runTool('bakers_service_account_list', []))['accounts'][0]['keys'];
+    $expires = array_column($keys, 'expires', 'label');
+    ksort($expires);
+    self::assertSame(['Permanent' => NULL, $bot->getAccountName() => $this->expiry()], $expires);
+  }
+
+  /**
    * An account that created nothing gets an empty list.
    */
   public function testEmptyForOthers(): void {

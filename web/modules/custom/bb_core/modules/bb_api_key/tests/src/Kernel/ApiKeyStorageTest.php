@@ -126,6 +126,18 @@ final class ApiKeyStorageTest extends KernelTestBase {
   }
 
   /**
+   * A missing expiry cast to 0 never makes a permanent key.
+   */
+  public function testCreateRefusesZeroExpiry(): void {
+    $owner = $this->createUser();
+    self::assertInstanceOf(User::class, $owner);
+
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('The expiry must be in the future.');
+    $this->container->get(ApiKeyManager::class)->create($owner, 'Pipeline', 0);
+  }
+
+  /**
    * Revoke() deletes only a key the account actually owns.
    */
   public function testRevokeRejectsNonOwner(): void {

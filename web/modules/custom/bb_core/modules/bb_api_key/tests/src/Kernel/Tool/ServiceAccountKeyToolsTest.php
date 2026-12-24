@@ -44,6 +44,30 @@ final class ServiceAccountKeyToolsTest extends ProvisionerToolTestBase {
   }
 
   /**
+   * No `expires` input creates a permanent key: empty means the default date.
+   */
+  public function testCreatesNoPermanentKey(): void {
+    $input = [
+      'team' => $this->ownTeam->uuid(),
+      'name' => 'dated-bot',
+      'workspace_role' => 'guest',
+      'team_role' => 'member',
+    ];
+    $created = $this->outputs($this->runTool('bakers_service_account_create', $input + ['expires' => '']));
+    $account = ['account' => $created['uuid']];
+    $this->outputs($this->runTool('bakers_service_account_key_issue', $account + ['expires' => '']));
+    foreach (['0', 'never'] as $expires) {
+      self::assertFalse($this->runTool('bakers_service_account_key_issue', $account + ['expires' => $expires])->isSuccess());
+      self::assertFalse($this->runTool('bakers_service_account_create', $input + ['expires' => $expires])->isSuccess());
+    }
+
+    self::assertCount(1, $this->createdBy($this->provisioner));
+    $default = gmdate('Y-m-d', $this->container->get('datetime.time')->getCurrentTime() + 90 * 86400);
+    $keys = $this->outputs($this->runTool('bakers_service_account_list', []))['accounts'][0]['keys'];
+    self::assertSame([$default, $default], array_column($keys, 'expires'));
+  }
+
+  /**
    * A bot an admin made, or another provisioner's bot, is out of reach.
    */
   public function testRefusesAccountsNotCreatedByCaller(): void {
