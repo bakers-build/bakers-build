@@ -30,6 +30,7 @@ export function replacing(
     err: unknown,
     cause?: string,
     ended?: () => Promise<boolean>,
+    needsPerson?: boolean,
   ) => DispatchBlocked,
   /** Every running sandbox, true while a client works in it. */
   running: () => Promise<Map<string, boolean>>,
@@ -45,8 +46,15 @@ export function replacing(
       commandStarts(deps.cachePath, name)
     );
   };
-  /** A hold because of an existing sandbox: where one can be replaced, it also ends once that is gone or free. */
-  const heldBy = (name: string, err: unknown, cause?: string) =>
+  /**
+   * A hold because of an existing sandbox: where one can be replaced, it also ends once that is gone or free.
+   * `needsPerson`: only a person can end it, with the command its message names.
+   */
+  const heldBy = (
+    name: string,
+    err: unknown,
+    { cause, needsPerson }: { cause?: string; needsPerson?: boolean } = {},
+  ) =>
     held(
       err,
       cause,
@@ -56,16 +64,15 @@ export function replacing(
             !(await backend.list()).some((vm) => vm.name === name) ||
             (err instanceof SandboxInUse && !(await inUse(name))),
         ),
+      needsPerson,
     );
   /** Removes an unused sandbox that no longer serves its ticket; the caller creates the next one. */
   const discard = async (name: string, reason: string) => {
     // shortcut: a command let in between this check and the removal, or whose sandbox takes over 10 s to start, fails with its sandbox; claim the slot exclusively once that happens.
     const used = await inUse(name).catch((err: unknown) => {
-      throw heldBy(
-        name,
-        err,
-        `sandbox ${name} ${reason}, and whether it is in use is unknown`,
-      );
+      throw heldBy(name, err, {
+        cause: `sandbox ${name} ${reason}, and whether it is in use is unknown`,
+      });
     });
     if (used)
       throw heldBy(
@@ -78,6 +85,7 @@ export function replacing(
       throw heldBy(
         name,
         `${label}: sandbox ${name} ${reason} and could not be removed: ${err instanceof Error ? err.message : String(err)}. ${backend.removeHelp(name)}`,
+        { needsPerson: true },
       );
     });
     deps.logger.info(

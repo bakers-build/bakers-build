@@ -371,6 +371,7 @@ function testConductor({
       tunnel: config.tunnel === true,
     }),
     frozenStateFile: newFrozenStateFile(),
+    holdStateFile: join(STATE, `${randomUUID()}.holds.json`),
     ...overrides,
   });
 }
@@ -6056,5 +6057,108 @@ describe('dispatch blocked', () => {
       'r-2',
     ]);
     expect(remote.claims.every((c) => !c.excludeTickets)).toBe(true);
+  });
+
+  /** A runner whose dispatches are held with `hold.message` while it is set. */
+  async function noticeSetup() {
+    const remote = new FakeBbRemote({
+      tickets: {
+        't-1': { identifier: 'BB-1', title: 'One', state: 'working' },
+      },
+    });
+    const comments: Array<Record<string, unknown>> = [];
+    const site = { fails: false };
+    remote.siteTools = {
+      list: async () => [],
+      call: async (name, args) => {
+        if (site.fails) throw new Error('site down');
+        comments.push({ name, ...args });
+        return { content: [] };
+      },
+      close: async () => {},
+    };
+    const hold: { message?: string; needsPerson: boolean } = {
+      message: 'made with kits []; remove it with `msb rm -f vm`',
+      needsPerson: true,
+    };
+    const workspace = new FakeWorkspace();
+    const ensure = workspace.ensure.bind(workspace);
+    workspace.ensure = async (...args) => {
+      if (hold.message)
+        throw new DispatchBlocked(hold.message, () => true, hold.needsPerson);
+      return ensure(...args);
+    };
+    const holdStateFile = join(STATE, `${randomUUID()}.holds.json`);
+    const { log, calls } = spyLogger();
+    const newRunner = async () => {
+      const conductor = await testConductor({
+        remote,
+        workspace,
+        executor: new RecordingExecutor(),
+        logger: log,
+        holdStateFile,
+      });
+      await conductor.start();
+      return conductor;
+    };
+    let runs = 0;
+    const dispatch = async (conductor: Conductor) => {
+      offer(remote, ++runs);
+      await conductor.tick();
+    };
+    return { remote, comments, site, hold, calls, newRunner, dispatch };
+  }
+
+  it('shows a hold a person must end once on the ticket, also after a restart', async () => {
+    const s = await noticeSetup();
+    const conductor = await s.newRunner();
+    await s.dispatch(conductor);
+    await s.dispatch(conductor);
+    await s.dispatch(await s.newRunner());
+    expect(s.remote.calls.markFailed).toHaveLength(3);
+    expect(s.comments).toEqual([
+      {
+        name: 'tool_api__bakers_comment_create',
+        ticket: 't-1',
+        type: 'comment',
+        body: expect.stringContaining(s.hold.message as string),
+      },
+    ]);
+  });
+
+  it('shows another reason, and the same one again after a run started', async () => {
+    const s = await noticeSetup();
+    const conductor = await s.newRunner();
+    const first = s.hold.message;
+    await s.dispatch(conductor);
+    s.hold.message = 'runs the codex workload; remove it with `msb rm -f vm`';
+    await s.dispatch(conductor);
+    expect(s.comments).toHaveLength(2);
+    expect(s.comments[1]?.body).toContain('codex workload');
+    s.hold.message = undefined;
+    await s.dispatch(conductor);
+    s.hold.message = first;
+    await s.dispatch(conductor);
+    expect(s.comments).toHaveLength(3);
+  });
+
+  it('shows no hold that ends by itself', async () => {
+    const s = await noticeSetup();
+    s.hold.needsPerson = false;
+    await s.dispatch(await s.newRunner());
+    expect(s.remote.calls.markFailed).toHaveLength(1);
+    expect(s.comments).toEqual([]);
+  });
+
+  it('tries a failed hold comment again at the next hold', async () => {
+    const s = await noticeSetup();
+    const conductor = await s.newRunner();
+    s.site.fails = true;
+    await s.dispatch(conductor);
+    expect(s.remote.calls.markFailed).toHaveLength(1);
+    expect(JSON.stringify(s.calls)).toContain('hold comment failed');
+    s.site.fails = false;
+    await s.dispatch(conductor);
+    expect(s.comments).toHaveLength(1);
   });
 });

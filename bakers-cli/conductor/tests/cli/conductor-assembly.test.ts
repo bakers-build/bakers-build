@@ -142,6 +142,8 @@ it("runner once starts the claimed run with this machine's settings and records 
 it("runner clean tears a closed ticket down with this machine's settings and starts nothing", async () => {
   const worktreePath = join(home, 'worktree');
   mkdirSync(worktreePath);
+  const holds = join(home, 'project.config.holds.json');
+  writeFileSync(holds, JSON.stringify({ 't-1': 'held', 't-2': 'held' }));
   const { remote, started, closed, removed, ended } = await runner('clean', {
     runs: [
       {
@@ -169,6 +171,7 @@ it("runner clean tears a closed ticket down with this machine's settings and sta
   expect(removed).toEqual(['bakers/bb-1']);
   expect(closed).toEqual(['bakers/bb-1']);
   expect(remote.calls.markCleanedUp).toEqual(['t-1']);
+  expect(JSON.parse(readFileSync(holds, 'utf8'))).toEqual({ 't-2': 'held' });
   expect(started).toEqual([]);
   expect(existsSync(join(home, 'project.config.frozen.json'))).toBe(false);
 });

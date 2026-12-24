@@ -84,13 +84,19 @@ const within = (path: string, root: string) =>
 /** The errors of one runtime: held, not reclaimed at once, as an immediate retry fails the same way. */
 export const holds =
   (label: string) =>
-  (err: unknown, cause?: string, ended?: () => Promise<boolean>) => {
+  (
+    err: unknown,
+    cause?: string,
+    ended?: () => Promise<boolean>,
+    needsPerson?: boolean,
+  ) => {
     if (isDispatchBlocked(err) && !cause) return err;
     const until = Date.now() + HOLD_MS;
     const message = err instanceof Error ? err.message : String(err);
     return new DispatchBlocked(
       `${cause ? `${label}: ${cause}: ` : ''}${message}`,
       () => Date.now() >= until || (ended?.() ?? false),
+      needsPerson,
     );
   };
 
@@ -364,7 +370,8 @@ export function vmRuntime(
     if (known && listed) {
       // First: every other hold below advises a bare remove.
       const refused = backend.refuse?.(known, clone);
-      if (refused) throw heldBy(name, `${label}: ${refused}`);
+      if (refused)
+        throw heldBy(name, `${label}: ${refused}`, { needsPerson: true });
       if (!known.workload) {
         // shortcut: a record from before workloads varied adopts the first agent that reuses it; a wrong guess fails at launch, then recreate it.
         known.workload = workload;
@@ -386,8 +393,10 @@ export function vmRuntime(
         return known;
       }
       if (!backend.commandRuns)
-        throw new Error(
+        throw heldBy(
+          name,
           `${label}: sandbox ${name} ${reason}; remove it with \`${backend.removeCommand(name)}\` to recreate it`,
+          { needsPerson: true },
         );
       await discard(name, reason);
       rmSync(stateFile(name), { force: true });
@@ -467,11 +476,9 @@ export function vmRuntime(
         await backend.start?.(name, agent);
         await probe();
       } catch (err) {
-        throw heldBy(
-          name,
-          err,
-          `sandbox ${name} cannot read the run's Git directory ${gitDir}`,
-        );
+        throw heldBy(name, err, {
+          cause: `sandbox ${name} cannot read the run's Git directory ${gitDir}`,
+        });
       }
     });
     await backend.exec(name, CHECKOUT_SCRIPT, ws, gitDir);
@@ -550,6 +557,7 @@ export function vmRuntime(
           throw heldBy(
             name,
             `${label}: sandbox ${name} runs the ${created} workload, this run needs ${workload}; remove it with \`${backend.removeCommand(name)}\` to recreate it`,
+            { needsPerson: true },
           );
         }
         await backend.start?.(name, agent).catch((err) => {
@@ -570,6 +578,7 @@ export function vmRuntime(
             throw heldBy(
               name,
               `${label}: sandbox ${name} has no node, which the agent launch needs; ${backend.nodeHelp} and remove it with \`${backend.removeCommand(name)}\``,
+              { needsPerson: true },
             );
           withNode.add(name);
         }

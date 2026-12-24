@@ -84,6 +84,7 @@ import type { ConductorFileConfig } from '../types.js';
 import { ActionQueue } from './action-queue.js';
 import { attemptFamily } from './attempt.js';
 import { ensureBaseBranch } from './base-branch.js';
+import { HoldNotices } from './hold-notice.js';
 import { type HookRunner, shellHookRunner } from './hook-runner.js';
 import { httpErrorDetail, httpErrorText } from './http-error.js';
 import { InboxRuntime, runInbox } from './inbox-runtime.js';
@@ -363,6 +364,8 @@ export interface ConductorDeps {
   checkoutRoot?: string;
   /** Where observed frozen tickets are kept; absent, in memory only. */
   frozenStateFile?: string;
+  /** Where the holds shown on tickets are kept; absent, in memory only. */
+  holdStateFile?: string;
   /** Default: the shell commands of `config.hooks`. */
   runHook?: HookRunner;
   /** Re-reads machine.config.js per run; absent, `config.tunnel` stays. */
@@ -427,6 +430,8 @@ export class Conductor {
    * shortcut: in memory, so a restart costs one more failed run before the hold returns; persist beside the frozen-state file if that matters.
    */
   private readonly heldTickets = new Map<string, DispatchBlocked>();
+  /** The holds shown on their tickets. */
+  private readonly holdNotices: HoldNotices;
 
   /** Serializes git worktree add/remove: parallel ones fight over git locks. */
   private gitLock: Promise<unknown> = Promise.resolve();
@@ -456,6 +461,7 @@ export class Conductor {
     logger,
     checkoutRoot = process.cwd(),
     frozenStateFile,
+    holdStateFile,
     runHook = shellHookRunner(config.hooks, logger, config.commands),
     readMachine,
     envFiles = {},
@@ -469,6 +475,7 @@ export class Conductor {
     this.logger = logger;
     this.checkoutRoot = checkoutRoot;
     this.frozenStateFile = frozenStateFile;
+    this.holdNotices = new HoldNotices(holdStateFile, logger);
     this.runHook = runHook;
     this.readMachine = readMachine;
     this.envFiles = envFiles;
@@ -1742,6 +1749,7 @@ export class Conductor {
       ))
     )
       return false;
+    this.holdNotices.clear(t.ticketUuid);
     this.logger.info({ ticket: t.ticketUuid }, 'ticket cleaned up');
     return true;
   }
@@ -2146,6 +2154,7 @@ export class Conductor {
     const at: { worktree?: string } = {};
     try {
       await this.dispatch(run, at);
+      this.holdNotices.clear(run.ticketUuid);
     } catch (err) {
       // BB-149: terminalise the run to `failed` with the error captured,
       // instead of leaving it `claimed` to expire after the ~300s lease (the
@@ -2184,6 +2193,13 @@ export class Conductor {
           'markFailed failed',
         );
       }
+      if (isDispatchBlocked(err) && err.needsPerson)
+        await this.holdNotices.show(
+          run.ticketUuid,
+          err.message,
+          this.id,
+          this.remote.siteTools,
+        );
     }
   }
 
