@@ -138,7 +138,7 @@ export function removeWorld(): void {
       `$del("bb_team", ["workspace_id" => ${ids.workspace}]);`,
       `$del("bb_term", ["workspace_id" => ${ids.workspace}]);`,
       `$del("bb_workspace", ["id" => ${ids.workspace}]);`,
-      `$del("user", ["uid" => [${ids.owner}, ${ids.lead}]]);`,
+      `foreach ($etm->getStorage("user")->loadMultiple([${ids.owner}, ${ids.lead}]) as $u) { $u->setSyncing(TRUE)->delete(); }`,
     ].join(' '),
   );
 }
