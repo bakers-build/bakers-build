@@ -123,7 +123,7 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
    */
   public function createDuplicate(): static {
     $duplicate = parent::createDuplicate();
-    $duplicate->set('number', NULL)->set('branch_name', NULL);
+    $duplicate->set('number', NULL)->set('branch_name', NULL)->set('place_machine', NULL);
     $duplicate->set('identifier', self::defaultIdentifier($duplicate));
     return $duplicate;
   }
@@ -155,6 +155,7 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
     TicketClosure::stampCleanedUpDate($this);
     TicketClosure::coerceFrozenNull($this);
     TicketClosure::stampFrozenAt($this);
+    TicketClosure::keepOrReleasePlace($this);
   }
 
   /**

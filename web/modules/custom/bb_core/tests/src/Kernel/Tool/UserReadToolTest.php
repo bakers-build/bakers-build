@@ -209,6 +209,7 @@ final class UserReadToolTest extends BakersToolTestBase {
       'machine_id' => $machine->get('host_key')->value,
       'name' => $machine->label(),
       'max_parallel' => 5,
+      'tickets_taken' => 0,
       'current_load' => 0,
       'assignment' => $assignment,
       'conductors' => $conductors,

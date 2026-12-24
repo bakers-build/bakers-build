@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\bb_core\Claim\ClaimConflictException;
 use Drupal\bb_core\Claim\MachineCapacityException;
@@ -18,18 +19,11 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * BB-464: the machine budget must bound what the claim API admits.
+ * `max_parallel` bounds the tickets a machine has taken on, not their runs.
  *
- * The claim endpoint is the one place every claim on a host is serialised, and
- * it performs no capacity check at all — `assertEligible()` validates state,
- * project, conductor assignment, blockers and the circuit breaker, and nothing
- * reads `bb_machine.max_parallel`. The budget therefore lives entirely in
- * each client, over a value the client knows is stale, which makes it
- * advisory.
- *
- * These tests drive the service directly, with no client involved, so a failure
- * here is unambiguous: it is the control plane admitting runs the host cannot
- * carry, not a conductor mis-reading a load.
+ * A ticket takes a place with its first claim on the machine and keeps it
+ * between its runs until it is closed or frozen. These tests drive the service
+ * directly, with no client involved.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -48,6 +42,18 @@ final class MachineBudgetClaimTest extends KernelTestBase {
   ];
 
   /**
+   * {@inheritdoc}
+   *
+   * Core registers the `private` wrapper only when `file_private_path` is set
+   * before the container is built, which is before setUp().
+   */
+  public function register(ContainerBuilder $container): void {
+    parent::register($container);
+    $container->register('stream_wrapper.private', 'Drupal\Core\StreamWrapper\PrivateStream')
+      ->addTag('stream_wrapper', ['scheme' => 'private']);
+  }
+
+  /**
    * The project every fixture belongs to.
    */
   private int $projectId;
@@ -60,20 +66,22 @@ final class MachineBudgetClaimTest extends KernelTestBase {
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_project',
       'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_comment',
-      'bb_run', 'bb_term',
+      'bb_run', 'bb_term', 'file',
     ] as $type) {
       $this->installEntitySchema($type);
     }
+    // Freeze, cancel and reassignment note their reason in the run's log file.
+    $this->installSchema('file', ['file_usage']);
+    $this->setSetting('file_private_path', $this->siteDirectory . '/private');
     $this->installConfig(['user']);
     $this->createConductorUser('uid1-dummy');
 
-    $this->container->get('entity_type.manager')
-      ->getStorage('bb_workspace')
-      ->create(['name' => 'test-workspace', 'slug' => 'test-workspace'])
-      ->save();
-
-    $project = $this->container->get('entity_type.manager')
-      ->getStorage('bb_project')->create(['name' => 'default-project']);
+    $etm = $this->container->get('entity_type.manager');
+    $workspace = $etm->getStorage('bb_workspace')->create(['name' => 'test-workspace', 'slug' => 'test-workspace']);
+    $workspace->save();
+    $group = $etm->getStorage('bb_group')->create(['name' => 'test-group', 'workspace_id' => $workspace->id()]);
+    $group->save();
+    $project = $etm->getStorage('bb_project')->create(['name' => 'default-project', 'group_id' => $group->id()]);
     $project->save();
     $this->projectId = (int) $project->id();
   }
@@ -212,172 +220,256 @@ final class MachineBudgetClaimTest extends KernelTestBase {
   }
 
   /**
-   * Counts the machine's live runs — the figure the budget must bound.
+   * The identifiers of the tickets that hold a place on the machine.
    *
-   * A `claimed` run whose lease has already lapsed is excluded, mirroring
-   * `ActiveRuns::onMachine()`: it is an abandoned claim,
-   * not a live occupant of a budget slot (BB-464 AC 6).
+   * @return list<string>
+   *   Ticket identifiers, sorted.
    */
-  private function liveRunsOnMachine(BbMachineInterface $machine): int {
-    $etm = $this->container->get('entity_type.manager');
-    $conductorIds = $etm->getStorage('bb_conductor')->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('machine', $machine->id())
-      ->execute();
-    if ($conductorIds === []) {
-      return 0;
-    }
-    $now = $this->container->get('datetime.time')->getRequestTime();
-    $storage = $etm->getStorage('bb_run');
-    $query = $storage->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('conductor_id', $conductorIds, 'IN');
-    $live = $query->orConditionGroup()
-      ->condition('state', 'running')
-      ->condition($query->andConditionGroup()
-        ->condition('state', 'claimed')
-        ->condition($query->orConditionGroup()
-          ->condition('claim_expires_at', 0)
-          ->condition('claim_expires_at', $now, '>=')));
-    return (int) $query->condition($live)->count()->execute();
+  private function placed(BbMachineInterface $machine): array {
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
+    $storage->resetCache();
+    $names = array_map(
+      static fn ($ticket): string => (string) $ticket->label(),
+      $storage->loadMultiple($storage->getQuery()->accessCheck(FALSE)->condition('place_machine', $machine->id())->execute()),
+    );
+    sort($names);
+    return $names;
   }
 
   /**
-   * Two conductors on one machine may not exceed the machine's budget.
-   *
-   * Sequential, not concurrent: each claim is fully committed before the next
-   * begins, so there is no window left for a race to explain the overshoot.
+   * Reloads a ticket, so a test acts on what a claim stored.
    */
-  public function testSecondConductorCannotExceedMachineBudget(): void {
+  private function reload(BbTicketInterface $ticket): BbTicketInterface {
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_ticket');
+    $storage->resetCache([$ticket->id()]);
+    $fresh = $storage->load($ticket->id());
+    $this->assertInstanceOf(BbTicketInterface::class, $fresh);
+    return $fresh;
+  }
+
+  /**
+   * Moves a ticket on by one workflow transition.
+   */
+  private function transition(BbTicketInterface $ticket, string $transition): void {
+    $fresh = $this->reload($ticket);
+    $fresh->getState()->applyTransitionById($transition);
+    $fresh->save();
+  }
+
+  /**
+   * Asserts that claimNext() withholds a run because all places are taken.
+   */
+  private function assertFull(BbConductorInterface $conductor, int $places, int $capacity): void {
+    $result = $this->claimService()->claimNextResult($conductor);
+    $this->assertTrue($result->run === NULL, 'no run is minted');
+    $this->assertInstanceOf(MachineCapacityException::class, $result->capacity);
+    $this->assertSame([$places, $capacity], [$result->capacity->occupancy, $result->capacity->capacity]);
+  }
+
+  /**
+   * A full machine with two taken tickets in `plan`, and its conductor.
+   *
+   * @return array{0: \Drupal\bb_core\Entity\BbMachineInterface, 1: \Drupal\bb_core\Entity\BbConductorInterface, 2: \Drupal\bb_core\Entity\BbTicketInterface, 3: \Drupal\bb_core\Entity\BbTicketInterface}
+   *   The machine, the conductor and both tickets.
+   */
+  private function fullMachine(): array {
+    $owner = $this->createConductorUser('full-owner');
+    $machine = $this->createMachine($owner, 'full-box', 2);
+    $conductor = $this->createConductor($owner, 'full-box-bakers', $machine);
+    $first = $this->createAssignedTicket('FIRST', $conductor);
+    $second = $this->createAssignedTicket('SECOND', $conductor);
+    $this->claimService()->claim($first, $conductor);
+    $this->claimService()->claim($second, $conductor);
+    $this->assertSame(['FIRST', 'SECOND'], $this->placed($machine));
+    return [$machine, $conductor, $first, $second];
+  }
+
+  /**
+   * Two taken tickets block a third, with active runs and waiting in review.
+   */
+  public function testTakenTicketsBlockNewOnesAlsoInReview(): void {
+    [$machine, $conductor, $first, $second] = $this->fullMachine();
+    $third = $this->createAssignedTicket('THIRD', $conductor);
+    $this->assertFull($conductor, 2, 2);
+
+    foreach ([$first, $second] as $ticket) {
+      $this->transition($ticket, 'to_working');
+      $this->transition($ticket, 'to_review');
+    }
+    $this->assertCount(0, $this->container->get('bb_core.active_runs')->forTickets([$first->id(), $second->id()]));
+    $this->assertFull($conductor, 2, 2);
+    $this->assertSame(['FIRST', 'SECOND'], $this->placed($machine));
+    $this->assertNull($this->reload($third)->get('place_machine')->target_id);
+  }
+
+  /**
+   * A taken ticket gets its next run although the machine is full or above.
+   */
+  public function testTakenTicketRunsAgainOnFullMachine(): void {
+    [$machine, $conductor, $first] = $this->fullMachine();
+    $this->transition($first, 'to_working');
+    $this->transition($first, 'to_review');
+    $this->createAssignedTicket('NEW', $conductor)->set('priority', 1)->save();
+    $this->transition($first, 'to_working');
+    $machine->setMaxParallel(1)->save();
+
+    $conductor = $this->reloadConductor($conductor);
+    $run = $this->claimService()->claimNext($conductor);
+    $this->assertSame((int) $first->id(), $run?->getTicketId());
+    $this->assertFull($conductor, 2, 1);
+  }
+
+  /**
+   * Two conductors on one machine share its places.
+   */
+  public function testSecondConductorSharesThePlaces(): void {
     $owner = $this->createConductorUser('budget-owner');
     $machine = $this->createMachine($owner, 'dev-box', 1);
     $shop = $this->createConductor($owner, 'cw-dev-box-shop', $machine);
     $bibb = $this->createConductor($owner, 'cw-dev-box-bibb', $machine);
 
     $this->claimService()->claim($this->createAssignedTicket('GL-SHOP-1', $shop), $shop);
-    $this->assertSame(1, $this->liveRunsOnMachine($machine), 'first claim fills the budget');
-
-    // The host is full. The control plane must refuse the second claim.
-    $second = $this->createAssignedTicket('GL-BIBB-1', $bibb);
-    try {
-      $this->claimService()->claim($second, $bibb);
-    }
-    catch (\Throwable) {
-      // A refusal is the expected outcome.
-    }
-
-    $this->assertLessThanOrEqual(
-      $machine->getMaxParallel(),
-      $this->liveRunsOnMachine($machine),
-      'the machine carries more live runs than its budget allows',
-    );
+    $this->expectException(MachineCapacityException::class);
+    $this->claimService()->claim($this->createAssignedTicket('GL-BIBB-1', $bibb), $bibb);
   }
 
   /**
-   * A single conductor may not exceed the machine budget on its own either.
-   *
-   * The `claimNext()` loop tries candidates until one succeeds; with no
-   * capacity gate the caller is free to call it as often as it likes, so the
-   * budget binds only if the service itself refuses.
+   * Freeze, done and cancel each free the place for a waiting ticket.
    */
-  public function testClaimNextStopsAtTheMachineBudget(): void {
-    $owner = $this->createConductorUser('budget-owner-single');
-    $machine = $this->createMachine($owner, 'solo-box', 1);
-    $conductor = $this->createConductor($owner, 'cw-solo-box-bakers', $machine);
+  public function testFreezeDoneAndCancelFreeThePlace(): void {
+    [$machine, $conductor, $first, $second] = $this->fullMachine();
+    $third = $this->createAssignedTicket('THIRD', $conductor);
+    $this->assertFull($conductor, 2, 2);
 
-    $this->createAssignedTicket('GL-SOLO-1', $conductor);
-    $this->createAssignedTicket('GL-SOLO-2', $conductor);
+    $this->reload($first)->set('frozen', TRUE)->save();
+    $this->assertSame(['SECOND'], $this->placed($machine));
+    $this->assertSame((int) $third->id(), $this->claimService()->claimNext($conductor)?->getTicketId());
 
-    $this->claimService()->claimNext($conductor);
-    $this->claimService()->claimNext($conductor);
+    $this->transition($second, 'to_working');
+    $this->transition($second, 'finish');
+    $this->assertSame(['THIRD'], $this->placed($machine));
 
-    $this->assertLessThanOrEqual(
-      $machine->getMaxParallel(),
-      $this->liveRunsOnMachine($machine),
-      'claimNext minted runs past the machine budget',
-    );
+    $this->transition($third, 'cancel');
+    $this->assertSame([], $this->placed($machine));
   }
 
   /**
-   * A crashed conductor's abandoned claim frees its budget slot on expiry.
-   *
-   * The ceiling must count LIVE runs, not `reported_load` — a hard ceiling
-   * built on the latter would re-open the BB-63 lock-out: a crashed
-   * conductor's last reported load keeps counting until the reaper flips its
-   * status, potentially forever. Here the machine's budget of 1 is filled by
-   * a `claimed` run whose lease has already lapsed and whose conductor is
-   * gone; the next claim on that machine, by a DIFFERENT, healthy conductor,
-   * must succeed — nothing on that healthy conductor's own claimNext() ever
-   * reaps a stale claim belonging to another conductor (BB-464 AC 6).
+   * An unfrozen ticket waits for a free place, behind a higher priority.
    */
-  public function testAbandonedClaimFreesMachineBudgetOnExpiry(): void {
+  public function testUnfrozenTicketNeedsAFreePlace(): void {
+    [$machine, $conductor, $first, $second] = $this->fullMachine();
+    $urgent = $this->createAssignedTicket('URGENT', $conductor);
+    $urgent->set('priority', 1)->save();
+    $this->reload($first)->set('frozen', TRUE)->save();
+    $this->reload($first)->set('frozen', FALSE)->save();
+    $this->assertSame(['SECOND'], $this->placed($machine), 'unfreezing takes no place');
+
+    $this->assertSame((int) $urgent->id(), $this->claimService()->claimNext($conductor)?->getTicketId());
+    $this->assertFull($conductor, 2, 2);
+
+    $this->transition($second, 'cancel');
+    $this->assertSame((int) $first->id(), $this->claimService()->claimNext($conductor)?->getTicketId());
+    $this->assertSame(['FIRST', 'URGENT'], $this->placed($machine));
+  }
+
+  /**
+   * A claim that expired before its run started keeps the ticket's place.
+   */
+  public function testExpiredClaimKeepsThePlace(): void {
     $owner = $this->createConductorUser('budget-owner-expiry');
     $machine = $this->createMachine($owner, 'expiry-box', 1);
     $crashed = $this->createConductor($owner, 'cw-expiry-box-crashed', $machine);
     $healthy = $this->createConductor($owner, 'cw-expiry-box-healthy', $machine);
 
-    $zombie_ticket = $this->createAssignedTicket('GL-CRASHED-1', $crashed);
-    $now = $this->container->get('datetime.time')->getRequestTime();
-    $this->container->get('entity_type.manager')->getStorage('bb_run')->create([
-      'ticket_id' => $zombie_ticket->id(),
-      'conductor_id' => $crashed->id(),
-      'owner_user_id' => $owner->id(),
-      'state' => 'claimed',
-      'claim_expires_at' => $now - 10,
-      'state_at_start' => 'working',
-      'started_at' => $now - 100,
-    ])->save();
+    $run = $this->claimService()->claim($this->createAssignedTicket('CRASHED', $crashed), $crashed);
+    $run->setRunState('expired')->save();
+    $this->createAssignedTicket('HEALTHY', $healthy);
 
-    $next = $this->createAssignedTicket('GL-HEALTHY-1', $healthy);
-    $run = $this->claimService()->claim($next, $healthy);
+    $this->assertFull($healthy, 1, 1);
+    $this->assertSame(['CRASHED'], $this->placed($machine));
+  }
 
-    $this->assertSame('claimed', $run->getRunState());
-    $this->assertLessThanOrEqual(
-      $machine->getMaxParallel(),
-      $this->liveRunsOnMachine($machine),
-      'the machine still carries the abandoned zombie against its budget',
-    );
+  /**
+   * A ticket moved to another machine changes its place with the new claim.
+   */
+  public function testMovedTicketChangesPlaceWithTheNewClaim(): void {
+    $owner = $this->createConductorUser('move-owner');
+    $old = $this->createMachine($owner, 'old-box', 1);
+    $new = $this->createMachine($owner, 'new-box', 1);
+    $from = $this->createConductor($owner, 'old-box-bakers', $old);
+    $to = $this->createConductor($owner, 'new-box-bakers', $new);
+    $ticket = $this->createAssignedTicket('MOVED', $from);
+    $this->claimService()->claim($ticket, $from);
+
+    $this->reload($ticket)->set('conductor_id', $to->id())->save();
+    $this->assertSame(['MOVED'], $this->placed($old));
+
+    $this->claimService()->claim($ticket, $to);
+    $this->assertSame([], $this->placed($old));
+    $this->assertSame(['MOVED'], $this->placed($new));
+  }
+
+  /**
+   * A save of a ticket loaded before the claim does not lose the place.
+   */
+  public function testStaleSaveKeepsThePlace(): void {
+    $owner = $this->createConductorUser('stale-owner');
+    $machine = $this->createMachine($owner, 'stale-box', 1);
+    $conductor = $this->createConductor($owner, 'stale-box-bakers', $machine);
+    $stale = $this->createAssignedTicket('STALE', $conductor);
+    $changed = (int) $stale->get('changed')->value;
+    $this->claimService()->claim($stale, $conductor);
+    $this->assertSame($changed, (int) $this->reload($stale)->get('changed')->value, 'taking a place is no edit');
+
+    $stale->set('title', 'STALE')->save();
+    $this->assertSame(['STALE'], $this->placed($machine));
+  }
+
+  /**
+   * The machine counts its taken tickets, whatever load it last reported.
+   */
+  public function testMachineCountsTakenTickets(): void {
+    [$machine, , $first] = $this->fullMachine();
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_machine');
+    $taken = static function () use ($storage, $machine): int {
+      $storage->resetCache();
+      return (int) $storage->load($machine->id())->get('tickets_taken')->value;
+    };
+    $this->assertSame(2, $taken());
+    $this->reload($first)->set('frozen', TRUE)->save();
+    $this->assertSame(1, $taken());
+  }
+
+  /**
+   * No client writes the place, an administrator included.
+   */
+  public function testPlaceIsServerOwned(): void {
+    [, , $first] = $this->fullMachine();
+    $admin = $this->createConductorUser('place-admin');
+    $this->assertFalse($this->reload($first)->get('place_machine')->access('edit', $admin));
   }
 
   /**
    * An owner budget raise admits a later claim.
    *
-   * Lowering below usage refuses new claims without retiring live runs.
+   * Lowering below usage refuses new tickets and keeps the taken ones.
    */
   public function testOwnerBudgetEditThenLowerBelowUsage(): void {
     $owner = $this->createConductorUser('budget-edit-owner');
     $machine = $this->createMachine($owner, 'edit-box', 1);
     $conductor = $this->createConductor($owner, 'cw-edit-box-bakers', $machine);
 
-    $this->claimService()->claim(
-      $this->createAssignedTicket('GL-EDIT-1', $conductor),
-      $conductor,
-    );
-    $this->assertSame(1, $this->liveRunsOnMachine($machine));
+    $this->claimService()->claim($this->createAssignedTicket('EDIT-1', $conductor), $conductor);
 
     $machine->setMaxParallel(2)->save();
     $conductor = $this->reloadConductor($conductor);
-    $second = $this->claimService()->claim(
-      $this->createAssignedTicket('GL-EDIT-2', $conductor),
-      $conductor,
-    );
-    $this->assertSame('claimed', $second->getRunState());
-    $this->assertSame(2, $this->liveRunsOnMachine($machine));
+    $this->claimService()->claim($this->createAssignedTicket('EDIT-2', $conductor), $conductor);
 
     $machine->setMaxParallel(1)->save();
     $conductor = $this->reloadConductor($conductor);
-    try {
-      $this->claimService()->claim(
-        $this->createAssignedTicket('GL-EDIT-3', $conductor),
-        $conductor,
-      );
-      $this->fail(
-        'A claim must be refused once the saved budget is below live usage.',
-      );
-    }
-    catch (MachineCapacityException) {
-    }
-    $this->assertSame(2, $this->liveRunsOnMachine($machine));
+    $this->createAssignedTicket('EDIT-3', $conductor);
+    $this->assertFull($conductor, 2, 1);
+    $this->assertSame(['EDIT-1', 'EDIT-2'], $this->placed($machine));
   }
 
 }

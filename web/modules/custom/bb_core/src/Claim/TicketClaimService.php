@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Claim;
 
 use Drupal\Component\Datetime\TimeInterface;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Lock\LockBackendInterface;
@@ -116,7 +117,7 @@ final class TicketClaimService {
 
       $checked_state = (string) $fresh->get('state')->value;
       $this->assertEligible($fresh, $conductor);
-      $machine_lock = $this->assertMachineCapacity($conductor);
+      $machine_lock = $this->assertMachineCapacity($fresh, $conductor);
 
       $now = $this->time->getRequestTime();
       $run = $this->entityTypeManager->getStorage('bb_run')->create([
@@ -133,6 +134,7 @@ final class TicketClaimService {
       ]);
       $run->save();
       assert($run instanceof BbRunInterface);
+      $this->takePlace($fresh, $conductor);
 
       $ticket_storage->resetCache([$fresh->id()]);
       $recheck = $ticket_storage->load($fresh->id());
@@ -209,10 +211,10 @@ final class TicketClaimService {
 
     // Reap this conductor's claimed-but-never-started zombies up front: any of
     // its runs still `claimed` past their lease is expired here, so it stops
-    // counting toward capacity (activeRunCount counts only [claimed,running])
-    // and its ticket becomes claimable again — including as a candidate in this
-    // very call. No cron: a claimed run carries no work (no transcript), so
-    // there is nothing to preserve; the next claim mints a fresh run.
+    // blocking its ticket, which becomes claimable again — including as a
+    // candidate in this very call. No cron: a claimed run carries no work (no
+    // transcript), so there is nothing to preserve; the next claim mints a
+    // fresh run.
     $this->expireStaleClaims($conductor);
 
     $storage = $this->entityTypeManager->getStorage('bb_ticket');
@@ -271,7 +273,7 @@ final class TicketClaimService {
         return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds));
       }
       catch (MachineCapacityException $e) {
-        // Keep trying: another candidate may retire its previous-state run.
+        // Keep trying: another candidate may already hold a place.
         $withheld = $e;
       }
       catch (ClaimConflictException) {
@@ -352,17 +354,17 @@ final class TicketClaimService {
   }
 
   /**
-   * Enforces the shared host budget as a hard ceiling at the claim seam.
+   * Refuses a new ticket while all places of the machine are taken.
    *
-   * The machine's own `max_parallel` bounds the number of live runs
-   * (active, as ActiveRuns decides it) carried by conductors linked to it —
-   * counted from `bb_run` rows, not the lagging `reported_load` telemetry, so a
-   * crashed conductor's abandoned claims free capacity again as they expire.
-   * A machine-scoped lock is held across the count-and-mint so two
+   * The machine's own `max_parallel` bounds the tickets it has taken on,
+   * across its conductors, not their runs. A ticket that already holds a place
+   * here passes, also above the limit. A machine-scoped lock is held across the count-and-mint so two
    * concurrent claims on the same machine cannot both pass the count. A
    * conductor with no linked machine is
    * unbounded, matching today's behaviour.
    *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The freshly reloaded ticket to claim.
    * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
    *   The conductor requesting the claim.
    *
@@ -371,9 +373,9 @@ final class TicketClaimService {
    *   run is minted, or NULL when the conductor carries no machine link.
    *
    * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when the machine is already at its budget.
+   *   Thrown when the ticket holds no place and none is free.
    */
-  private function assertMachineCapacity(BbConductorInterface $conductor): ?string {
+  private function assertMachineCapacity(BbTicketInterface $ticket, BbConductorInterface $conductor): ?string {
     $machine = $conductor->getMachine();
     if ($machine === NULL) {
       return NULL;
@@ -382,12 +384,33 @@ final class TicketClaimService {
     if (!$this->lock->acquire($lock_name, 10.0)) {
       throw new ClaimConflictException('claim_conflict: machine is being claimed concurrently.');
     }
-    $live = count($this->activeRuns->onMachine($machine));
-    if ($live >= $machine->getMaxParallel()) {
+    if ((int) $ticket->get('place_machine')->target_id === (int) $machine->id()) {
+      return $lock_name;
+    }
+    $taken = $machine->getTicketsTaken();
+    if ($taken >= $machine->getMaxParallel()) {
       $this->lock->release($lock_name);
-      throw new MachineCapacityException($live, $machine->getMaxParallel());
+      throw new MachineCapacityException($taken, $machine->getMaxParallel());
     }
     return $lock_name;
+  }
+
+  /**
+   * Gives the ticket its place on the conductor's machine.
+   *
+   * Written on the column: a ticket save would count as an edit (`changed`,
+   * activity, triggers), and BbTicket::preSave() keeps the stored place.
+   */
+  private function takePlace(BbTicketInterface $ticket, BbConductorInterface $conductor): void {
+    $place = $conductor->getMachine()?->id();
+    if ((int) $ticket->get('place_machine')->target_id === (int) $place) {
+      return;
+    }
+    $this->database->update('bb_ticket')
+      ->fields(['place_machine' => $place])
+      ->condition('id', $ticket->id())
+      ->execute();
+    Cache::invalidateTags(Cache::mergeTags($ticket->getCacheTagsToInvalidate(), $ticket->getEntityType()->getListCacheTags()));
   }
 
   /**
@@ -423,10 +446,9 @@ final class TicketClaimService {
    *
    * A run created `claimed` whose agent never started (never → `running`) lets
    * its `claim_expires_at` lapse. Nothing else enforces the lease, so such a
-   * run would sit `claimed` forever: counting toward the conductor's capacity
-   * (`activeRunCount` counts `[claimed,running]`) and blocking its ticket via
-   * the single-active-run gate. Flipping it to the terminal `expired` state
-   * frees both. Only `claimed` runs are touched — a `running` run is genuinely
+   * run would sit `claimed` forever, blocking its ticket via the
+   * single-active-run gate. Flipping it to the terminal `expired` state frees
+   * the ticket, which keeps its place on the machine. Only `claimed` runs are touched — a `running` run is genuinely
    * live; with no lease-renewal path its lease says nothing about liveness.
    *
    * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
