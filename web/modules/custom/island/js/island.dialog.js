@@ -89,7 +89,8 @@
    * Moves focus into an opened dialog's first field, never its close control.
    *
    * A picker's trigger is only a fallback, for a dialog of pickers alone. A
-   * dialog without fields focuses its Cancel.
+   * dialog without fields focuses its Cancel. A field that already has focus
+   * keeps it.
    */
   Drupal.behaviors.islandDialogFocus = {
     attach(context) {
@@ -110,8 +111,10 @@
           ?? [...dialog.querySelectorAll('[data-option-picker-trigger]')].find((el) => el.checkVisibility())
           // A confirmation has no field: land on its safe choice, not behind it.
           ?? dialog.querySelector('[data-dialog-cancel]');
+        // A field the user already chose keeps focus, or their typing lands in another one.
+        const chosen = dialog.contains(active) && active.matches('input, select, textarea');
         // Keyed on the field: the off-canvas container outlives its content, a field does not.
-        if (field && once('island-dialog-focus', field).length) {
+        if (field && once('island-dialog-focus', field).length && !chosen) {
           field.focus();
         }
       });
