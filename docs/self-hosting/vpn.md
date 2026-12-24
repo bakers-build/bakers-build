@@ -7,14 +7,14 @@ description: Connect a workspace's own Headscale, so machines join a private net
 
 A private network connects people's devices to machines without opening ports on them. bakers.build ships
 and runs none: a workspace brings its own [Headscale](https://headscale.net), an open control server for
-the Tailscale client. This works the same with the hosted bakers.build and with your own server.
+the Tailscale client. It works with the hosted bakers.build and with your own server.
 
 Members sign in to it with their bakers.build account, and a sync that the CLI runs on your side
 writes the access rules, admits machines and removes the devices of people who leave. bakers.build
 gets no key to your Headscale and never connects to it.
 
 You need Headscale 0.30, reachable over https with a certificate that devices trust, with
-`policy.mode: database`. Its own documentation covers how to install and run it.
+`policy.mode: database`.
 
 ## Set it up
 
@@ -57,9 +57,8 @@ not get has no rule and cannot join.**
 Exactly one workspace of the account may name a *VPN login server* of its own, or the sync stops.
 
 For a service account, let a workspace administrator issue a key that
-[never expires](/provision/security/api-keys-and-service-accounts#keys-that-never-expire). When a key with
-an end date runs out, the sync can change nothing and the last rules stay: people who left keep their
-access.
+[never expires](/provision/security/api-keys-and-service-accounts#keys-that-never-expire). When a key
+runs out, the last rules stay: people who left keep their access.
 
 On a host that is always on, install the CLI, [connect it](/configuration/connection) as that
 account, and create an API key in your Headscale with `headscale api keys create --expiry 365d`. Put
@@ -106,7 +105,7 @@ this one host, and run no agents there, because a run without isolation can read
 - **Start the sync before people sign in.** A Headscale without a policy lets devices reach each other;
   the first cycle writes one that allows only what bakers.build grants.
 - **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
-  hand, so two syncs on one Headscale would undo each other's work. For several workspaces,
+  hand, so two would undo each other's work. For several workspaces,
   [share the network](#share-the-network-with-another-workspace) instead of entering the same address twice.
 - A cycle runs every 15 seconds. A person gets their rules in the first one after signing in, and
   losing sight of a machine ends access within a minute.
@@ -127,24 +126,23 @@ A machine that joined with a [client secret](../addons/tailscale.md#join-with-a-
 tag of its own, so it gets no rule. Remove `client_secret` from its machine config, run
 `tailscale logout`, and restart the runner.
 
-Each admitted machine carries `tag:bb-m-<uuid>`, with the UUID of its machine in bakers.build, which
-only the sync can give. A rule follows that tag, so a new machine that takes the name of a removed one
-gets no rule to the old device. When the new machine joins, the sync renames the old device to `old-<id>`.
+Each admitted machine carries `tag:bb-m-<uuid>`, its UUID in bakers.build, which only the sync can give.
+Rules follow that tag, so a new machine that takes a removed one's name gets no rule to the old device,
+which the sync then renames to `old-<id>`.
 
 #### A person's machine
 
 A service account's machine joins on its own. A person's machine joins only when its owner opts in:
 they open it under *Machines* in their account, tick **Private network** in its *Settings*, save, and
-restart its runner. Nobody else can set it, admins included. It is off by default, so a laptop with a
-runner stays out.
+restart its runner. It is off by default, and nobody else can set it, admins included.
 
 Only the owner reaches such a machine, and who sees it in bakers.build stays the same. Every service
 account with the Contributor rank in the workspace and the Member role in one of the owner's teams can
 read the machine's ID and its waiting login, not only the one the sync runs as. Clearing the tick closes
 the machine within a minute, while the sync runs; its device stays in Headscale without a rule.
 
-**After an update from a version without this setting**, every person's machine is off. A sync that runs
-as a person served their own machines until then; they have no rule until the owner ticks the box.
+**After an update from a version without this setting**, every person's machine is off, also those
+that a sync running as a person served until then: no rule until the owner ticks the box.
 
 ## Share the network with another workspace
 
