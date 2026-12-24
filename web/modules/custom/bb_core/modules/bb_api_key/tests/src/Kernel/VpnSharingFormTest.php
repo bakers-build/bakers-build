@@ -12,6 +12,7 @@ use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_core\Kernel\WorkspaceReadScopeTestTrait;
 use Drupal\bb_api_key\Form\VpnSharingForm;
+use Drupal\bb_core\Access\VpnSharing;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
@@ -99,6 +100,29 @@ final class VpnSharingFormTest extends KernelTestBase {
     self::assertNotSame([], $this->submit('b', 'Continue', ['code' => $code])->getErrors());
     self::assertNotSame([], $this->confirm('b', $code)->getErrors());
     $this->assertAttached(FALSE);
+  }
+
+  /**
+   * A detach ends the open codes of that owner for that workspace only.
+   */
+  public function testDetachEndsLeftoverCodes(): void {
+    $third = $this->third();
+    $other = (string) $this->invite('third')->get('code');
+    $leftover = $this->code();
+    self::assertSame([], $this->confirm('b', $this->code())->getErrors());
+    $this->assertAttached(TRUE);
+
+    $this->submit('a', NULL, ['detach_' . $this->workspace('b')->id() => 'Detach']);
+    $this->assertAttached(FALSE);
+    self::assertNotSame([], $this->submit('b', 'Continue', ['code' => $leftover])->getErrors());
+    self::assertNotSame([], $this->confirm('b', $leftover)->getErrors());
+    $this->assertAttached(FALSE);
+
+    $owner = $this->container->get(VpnSharing::class)->inviter($third, $other);
+    self::assertSame($this->workspace('a')->id(), $owner->id());
+    // A new code is a new agreement.
+    self::assertSame([], $this->confirm('b', $this->code())->getErrors());
+    $this->assertAttached(TRUE);
   }
 
   /**

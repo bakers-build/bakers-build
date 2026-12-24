@@ -165,10 +165,10 @@ An attached workspace brings:
 - **Its machine IDs.** An ID that two machines of the network use closes both, also one of the owner's.
   Give one another ID.
 
-**To detach**, an admin of either side uses the same place in their settings. Within a minute, while the
-sync runs, that workspace's machines are closed, and people in no other workspace of the network lose their
-devices. **If an attached workspace has no active member left**, the sync and new sign-ins get an error, so
-nothing is deleted by mistake; detach it to go on.
+**To detach**, an admin of either side uses the same place in their settings. Codes for that workspace that
+nobody has used stop working. Within a minute, while the sync runs, that workspace's machines are closed,
+and people in no other workspace of the network lose their devices. **If an attached workspace has no active
+member left**, the sync and new sign-ins get an error, so nothing is deleted by mistake; detach it to go on.
 
 **Two Headscales are not merged.** To give one up, clear its *VPN login server*, wait until its sync has
 ended all access, stop that sync, then attach. Machines and people run `tailscale logout` and join again.

@@ -113,9 +113,13 @@ final class VpnSharing {
   }
 
   /**
-   * Takes an attached workspace out of the network.
+   * Takes an attached workspace out of the network, and ends its open codes.
+   *
+   * Attaching again needs a new agreement, so no older code may survive.
    */
   public function detach(BbWorkspaceInterface $workspace): void {
+    $invite = ['owner' => (int) $workspace->get('vpn_network')->target_id, 'workspace' => (int) $workspace->id()];
+    $this->invites()->deleteMultiple(array_keys($this->invites()->getAll(), $invite, TRUE));
     $workspace->set('vpn_network', NULL)->set('vpn_login_server', NULL)->save();
   }
 
