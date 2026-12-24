@@ -578,6 +578,7 @@ function microsandboxBackend(
     nodeHelp: 'put Node into the image',
     list,
     exists: async (name) => (await list()).some((vm) => vm.name === name),
+    prepare: (agent) => imageFor(agent.installCommand),
     async create({ name, mounts, agent, warm }: VmSpec) {
       booted.delete(name);
       credentialsOf.set(name, agent.credentials);
@@ -632,7 +633,7 @@ function microsandboxBackend(
 
     // This runtime changes no network rule or secret of an existing VM.
     record: ({ agent }) => ({ net: netOf(agent), kits: kitKeys }),
-    // Held, not replaced: a mistyped version would cost the ticket its data. First kits have none to mistype.
+    // Held, not replaced: a mistyped version would cost the ticket its data. First kits replace a VM only once their image is built.
     refuse(state) {
       const recorded = state.kits as string[] | undefined;
       return kitsOf(recorded) !== 'differs'

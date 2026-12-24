@@ -82,9 +82,14 @@ export function replacing(
         ),
       );
     await backend.remove(name).catch((err: unknown) => {
+      // Not in the message: the ticket shows each different one again, and only up to a size.
+      deps.logger.warn(
+        { sandbox: name, err: String(err) },
+        `${label}: sandbox ${name} could not be removed`,
+      );
       throw heldBy(
         name,
-        `${label}: sandbox ${name} ${reason} and could not be removed: ${err instanceof Error ? err.message : String(err)}. ${backend.removeHelp(name)}`,
+        `${label}: sandbox ${name} ${reason} and could not be removed; the runner log has the error. ${backend.removeHelp(name)}`,
         { needsPerson: true },
       );
     });

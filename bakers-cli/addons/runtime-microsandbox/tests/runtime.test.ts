@@ -49,6 +49,8 @@ let images: string[];
 let snapshots: Set<string>;
 let warnings: string[];
 let infos: Array<Record<string, unknown>>;
+/** What the warnings carry beside their text. */
+let warned: unknown[];
 /** Host command lines `ps` prints. */
 let processes: string[];
 /** VMs in which a command tool holds the command lock. */
@@ -97,6 +99,7 @@ beforeEach(() => {
   snapshots = new Set();
   warnings = [];
   infos = [];
+  warned = [];
   processes = [];
   locked = new Set();
   booted = new Set();
@@ -203,7 +206,10 @@ const deps = (over: Partial<MicrosandboxDeps> = {}): MicrosandboxDeps => ({
   logger: {
     debug() {},
     info: (ctx: Record<string, unknown>) => infos.push(ctx),
-    warn: (_ctx: unknown, msg: string) => warnings.push(msg),
+    warn: (ctx: unknown, msg: string) => {
+      warned.push(ctx);
+      warnings.push(msg);
+    },
     error() {},
   } as unknown as MicrosandboxDeps['logger'],
   cachePath: join(root, 'cache'),
@@ -995,15 +1001,23 @@ it('checks a commit of the replaced VM out in the new one', async () => {
 it('holds the run when the VM that no longer fits cannot be removed', async () => {
   await start(runtime(), 'run-1');
   const name = nameOf();
-  failOn = (args) => args[0] === 'rm';
-  const err = await heldBy(
-    start(runtime({ allowHosts: ['new.example.com'] }), 'run-2'),
-  );
-  expect(err.needsPerson).toBe(true);
-  expect(err.message).toContain('msb rm failed: broken');
-  expect(err.message).toContain(
-    `MSB_HOME=${join(root, 'msb')} msb rm -f ${name}`,
-  );
+  const messages = new Set<string>();
+  // The ticket shows a message once, and only up to a size: msb's own words stay out of it.
+  for (const error of ['disk busy', 'x'.repeat(10_000)]) {
+    failOn = (args) => {
+      if (args[0] === 'rm') throw new Error(error);
+      return false;
+    };
+    const err = await heldBy(
+      start(runtime({ allowHosts: ['new.example.com'] }), 'run-2'),
+    );
+    expect(err.needsPerson).toBe(true);
+    messages.add(err.message);
+    expect(JSON.stringify(warned)).toContain(error);
+  }
+  expect([...messages]).toEqual([
+    expect.stringContaining(`MSB_HOME=${join(root, 'msb')} msb rm -f ${name}`),
+  ]);
   expect(msb('create')).toHaveLength(1);
   expect(replaced()).toEqual([]);
   // Its record stays, so the next dispatch replaces it.
@@ -1139,6 +1153,27 @@ it('waits for a command before it replaces a VM made without kits', async () => 
   await start(runtime({ kits: ['ddev'] }), 'run-3');
   expect(msb('rm')).toHaveLength(1);
   expect(msb('create')).toHaveLength(2);
+});
+
+it('keeps a VM made without kits until the image with the first ones is built', async () => {
+  projectKit();
+  await start(runtime(), 'run-1');
+  const name = nameOf();
+  calls = [];
+  const noBuild: MicrosandboxDeps['exec'] = async (file, args, opts) => {
+    if (file === 'docker' && args[0] === 'build')
+      throw new Error('docker build failed: no such version');
+    return exec(file, args, opts);
+  };
+  const err = await heldBy(
+    start(runtime({}, withKits({ tool: {} }, { exec: noBuild })), 'run-2'),
+  );
+  expect(err.message).toContain('docker build failed: no such version');
+  expect(msb('rm')).toHaveLength(0);
+  expect(vms.get(name)).toBe('Running');
+  await start(runtime({}, withKits({ tool: {} })), 'run-3');
+  expect(msb('rm')).toHaveLength(1);
+  expect(msb('create')).toHaveLength(1);
 });
 
 it('does not start a stopped VM to see whether it is in use', async () => {

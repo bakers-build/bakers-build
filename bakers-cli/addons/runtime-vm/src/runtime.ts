@@ -398,6 +398,8 @@ export function vmRuntime(
           `${label}: sandbox ${name} ${reason}; remove it with \`${backend.removeCommand(name)}\` to recreate it`,
           { needsPerson: true },
         );
+      // First: a failure here must not cost the ticket its data.
+      await backend.prepare?.(agent);
       await discard(name, reason);
       rmSync(stateFile(name), { force: true });
     } else if (listed) {
