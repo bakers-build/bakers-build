@@ -128,6 +128,8 @@ node_modules/
 /.bakers/ports-tunnels.json
 # The conductor's observed frozen tickets, beside its config (freeze hooks).
 /.bakers/*.frozen.json
+# The holds it has shown on their tickets
+/.bakers/*.holds.json
 # BB-569: Claude measure settings copied into the worktree for the run
 /.bakers/claude-measure.settings.json
 /phpunit.shard.xml

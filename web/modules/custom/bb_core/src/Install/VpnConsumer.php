@@ -47,12 +47,15 @@ final class VpnConsumer {
    *   show it.
    *
    * @throws \LogicException
-   *   When the workspace names no login server.
+   *   When the workspace names no login server, or uses another one's network.
    */
   public static function issue(BbWorkspaceInterface $workspace): string {
     $login_server = (string) $workspace->get('vpn_login_server')->value;
     if ($login_server === '') {
       throw new \LogicException('The workspace names no VPN login server.');
+    }
+    if (!$workspace->get('vpn_network')->isEmpty()) {
+      throw new \LogicException('Members of an attached workspace sign in through the client of the network\'s owner.');
     }
     $secret = Crypt::randomBytesBase64(32);
     $consumer = self::ofWorkspace($workspace) ?? \Drupal::entityTypeManager()->getStorage('consumer')->create([

@@ -42,6 +42,7 @@ final class ApiKeyListingTest extends KernelTestBase {
     parent::setUp();
     $this->installEntitySchema('user');
     $this->installEntitySchema('consumer');
+    $this->installEntitySchema('oauth2_token');
     $this->installEntitySchema('path_alias');
     // The row link's path passes the workspace path processor.
     $this->installEntitySchema('bb_workspace');
@@ -126,8 +127,45 @@ final class ApiKeyListingTest extends KernelTestBase {
     $delete = $list . '/' . $key->id() . '/delete';
     self::assertSame([$delete], $links[1], 'The one link is the Revoke confirmation.');
     self::assertSame([], $this->container->get('router.route_provider')->getRoutesByNames(['bb_api_key.view']), 'a key has no page');
+    self::assertStringContainsString('<time', $row, 'a dated key shows its expiry');
+    self::assertStringNotContainsString('Never', $row);
     self::assertStringContainsString('>Revoke<', $row);
     self::assertMatchesRegularExpression('#data-hx-get="' . preg_quote($delete, '#') . '\?[^"]*_wrapper_format=island_dialog#', $row, 'Revoke opens the dialog over the list');
+  }
+
+  /**
+   * A permanent key is active and never expires; a damaged one is expired.
+   */
+  public function testPermanentKeyIsListedAsNeverExpiring(): void {
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $this->config('system.theme')->set('default', 'bb_theme')->save();
+    $this->createUser();
+    $owner = $this->createUser();
+    self::assertInstanceOf(User::class, $owner);
+    $manager = $this->container->get(ApiKeyManager::class);
+    $manager->create($owner, 'Permanent', NULL);
+    $manager->create($owner, 'Damaged', NULL)['consumer']->set('bb_expires', NULL)->save();
+    $this->setCurrentUser($owner);
+    $this->container->get('request_stack')->push(Request::create('/user/' . $owner->id() . '/api-keys'));
+    $view = Views::getView('bb_api_keys');
+    self::assertNotNull($view);
+    $view->setDisplay('page');
+    $view->setArguments([(string) $owner->id()]);
+    $view->execute();
+    $view->style_plugin->render();
+    $cells = [];
+    foreach ($view->result as $index => $row) {
+      foreach (['bb_expires', 'bb_api_key_status'] as $field) {
+        $cells[(string) $row->_entity->label()][$field] = trim(strip_tags((string) $view->style_plugin->getField($index, $field)));
+      }
+    }
+    $this->container->get('request_stack')->pop();
+
+    ksort($cells);
+    self::assertSame([
+      'Damaged' => ['bb_expires' => '', 'bb_api_key_status' => 'Expired'],
+      'Permanent' => ['bb_expires' => 'Never', 'bb_api_key_status' => 'Active'],
+    ], $cells);
   }
 
 }

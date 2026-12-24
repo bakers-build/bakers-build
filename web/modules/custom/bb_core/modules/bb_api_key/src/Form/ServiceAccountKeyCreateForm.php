@@ -68,7 +68,10 @@ final class ServiceAccountKeyCreateForm extends OneTimeKeyFormBase {
       '#required' => TRUE,
       '#picker_region' => 'lines',
     ];
-    $form['expires'] = $this->expiresElement($this->t('UTC date. Choose any day from tomorrow through one year from today; defaults to 90 days out.'));
+    // Not required: a ticked box needs no date, and validateExpiry() refuses a
+    // missing one otherwise.
+    $form['expires'] = ['#required' => FALSE] + $this->expiresElement($this->t('UTC date. Choose any day from tomorrow through one year from today; defaults to 90 days out.'));
+    $form['never_expires'] = $this->neverExpiresElement();
     $form['actions'] = $this->actionsElement($this->t('Create API key'));
     $this->attachDialogHtmx($form);
     return $form;
@@ -106,7 +109,7 @@ final class ServiceAccountKeyCreateForm extends OneTimeKeyFormBase {
    */
   protected function issue(FormStateInterface $form_state): ?array {
     try {
-      $issued = $this->serviceAccountManager->issueKey($form_state->get('user'), (string) $form_state->getValue('expires'), $this->currentUser(), (string) $form_state->getValue('key_label'));
+      $issued = $this->serviceAccountManager->issueKey($form_state->get('user'), $this->postedExpiry($form_state), $this->currentUser(), (string) $form_state->getValue('key_label'));
     }
     catch (\Throwable $error) {
       $this->logger('bb_api_key')->error('Service-account key issuance failed: @class', ['@class' => get_class($error)]);

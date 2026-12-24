@@ -559,6 +559,16 @@ function microsandboxBackend(
   const templateOf = (name: string) => `bakers-warm-${name}`;
   const removeCommand = (name: string) =>
     `MSB_HOME=${deps.msbHome} msb rm -f ${name}`;
+  /** Whether the VM's recorded kits fit; `first`: it was made without any. */
+  const kitsOf = (recorded: string[] | undefined) => {
+    if (
+      recorded
+        ? JSON.stringify(recorded) === JSON.stringify(kitKeys)
+        : kits.every(({ name }) => BEFORE_KITS.includes(name))
+    )
+      return 'fits';
+    return recorded?.length ? 'differs' : 'first';
+  };
   const client = `MSB_HOME=${shellQuote(deps.msbHome)} msb`;
 
   return {
@@ -568,6 +578,7 @@ function microsandboxBackend(
     nodeHelp: 'put Node into the image',
     list,
     exists: async (name) => (await list()).some((vm) => vm.name === name),
+    prepare: (agent) => imageFor(agent.installCommand),
     async create({ name, mounts, agent, warm }: VmSpec) {
       booted.delete(name);
       credentialsOf.set(name, agent.credentials);
@@ -622,20 +633,20 @@ function microsandboxBackend(
 
     // This runtime changes no network rule or secret of an existing VM.
     record: ({ agent }) => ({ net: netOf(agent), kits: kitKeys }),
-    // Held, not replaced: a mistyped version would cost the ticket its data.
+    // Held, not replaced: a mistyped version would cost the ticket its data. First kits replace a VM only once their image is built.
     refuse(state) {
       const recorded = state.kits as string[] | undefined;
-      const fits = recorded
-        ? JSON.stringify(recorded) === JSON.stringify(kitKeys)
-        : kits.every(({ name }) => BEFORE_KITS.includes(name));
-      return fits
+      return kitsOf(recorded) !== 'differs'
         ? undefined
-        : `sandbox ${state.name} was created with kits ${JSON.stringify(recorded ?? [])}, configured ${JSON.stringify(kitKeys)}; restore them, or remove it with \`${removeCommand(state.name)}\` to recreate it, which loses its database and uncommitted work`;
+        : `sandbox ${state.name} was created with kits ${JSON.stringify(recorded)}, configured ${JSON.stringify(kitKeys)}; restore them, or remove it with \`${removeCommand(state.name)}\` to recreate it, which loses its database and uncommitted work`;
     },
-    mismatch: (state, { agent }) =>
-      sameNet(state.net as string[] | undefined, netOf(agent))
+    mismatch(state, { agent }) {
+      if (kitsOf(state.kits as string[] | undefined) === 'first')
+        return `was created without kits, configured ${JSON.stringify(kitKeys)}`;
+      return sameNet(state.net as string[] | undefined, netOf(agent))
         ? undefined
-        : 'was created for other hosts or secrets',
+        : 'was created for other hosts or secrets';
+    },
 
     toolsUrl(hostUrl) {
       const url = new URL(hostUrl);

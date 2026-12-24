@@ -9,6 +9,7 @@ use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_api_key\Traits\RealOAuthTokenTrait;
+use Drupal\bb_core\Access\VpnSharing;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Install\VpnConsumer;
 use Drupal\simple_oauth\Entity\Oauth2Scope;
@@ -151,6 +152,54 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
     $stranger = $this->account('stranger');
     $this->addMembership($this->workspace('other'), $stranger, ['lead']);
     self::assertStringNotContainsString('code=', $this->location($stranger), 'another workspace');
+  }
+
+  /**
+   * The owner's client admits members of an attached workspace, until it ends.
+   */
+  public function testMembersOfAnAttachedWorkspaceGetCode(): void {
+    VpnConsumer::issue($this->workspace);
+    $attached = $this->attached('beta');
+    $guest = $this->account('guest');
+    $this->addMembership($attached, $guest, ['guest']);
+    $stranger = $this->account('stranger');
+    $this->addMembership($this->workspace('other'), $stranger, ['lead']);
+
+    self::assertStringStartsWith(self::CALLBACK . '?code=', $this->location($guest), 'attached');
+    self::assertStringNotContainsString('code=', $this->location($stranger), 'in neither');
+
+    $this->container->get(VpnSharing::class)->detach($attached);
+    self::assertStringNotContainsString('code=', $this->location($guest), 'detached');
+  }
+
+  /**
+   * An attached workspace follows its owner's address and has no client.
+   */
+  public function testAttachedWorkspaceFollowsItsOwner(): void {
+    $attached = $this->attached('beta');
+    $stored = function () use ($attached): BbWorkspaceInterface {
+      $workspace = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->loadUnchanged($attached->id());
+      self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
+      return $workspace;
+    };
+    $address = fn (): ?string => $stored()->get('vpn_login_server')->value;
+    self::assertSame('https://vpn.acme.test', $address());
+
+    foreach (['https://new.acme.test', NULL, 'https://vpn.acme.test'] as $server) {
+      $this->workspace->set('vpn_login_server', $server)->save();
+      self::assertSame($server, $address());
+    }
+    try {
+      VpnConsumer::issue($attached);
+      self::fail('an attached workspace got a client');
+    }
+    catch (\LogicException) {
+      self::assertNull(VpnConsumer::ofWorkspace($attached));
+    }
+
+    $this->workspace->delete();
+    self::assertNull($address());
+    self::assertTrue($stored()->get('vpn_network')->isEmpty());
   }
 
   /**
@@ -416,6 +465,21 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
     self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
     $workspace->save();
     return $workspace;
+  }
+
+  /**
+   * Creates a workspace attached to the network of the workspace under test.
+   */
+  private function attached(string $slug): BbWorkspaceInterface {
+    $attached = $this->workspace($slug);
+    $attached->set('vpn_login_server', NULL)->save();
+    // Any account: only the sync endpoint asks who it is.
+    $sync_account = $this->account('sync');
+    $this->workspace->set('vpn_sync_account', $sync_account->id())->save();
+    $this->addMembership($attached, $sync_account, ['guest']);
+    $sharing = $this->container->get(VpnSharing::class);
+    $sharing->attach($attached, $sharing->invite($this->workspace, $slug));
+    return $attached;
   }
 
   /**

@@ -388,6 +388,30 @@ final class EntityEditAccessTest extends KernelTestBase {
   }
 
   /**
+   * The network's owner sets the address of an attached workspace, nobody else.
+   */
+  public function testLoginServerIsLockedWhileAttached(): void {
+    $home = $this->createWorkspaceChain('attached');
+    $lead = $this->createAccount('attached-lead');
+    $this->addMembership($home['workspace'], $lead, ['lead']);
+    $admin = $this->createAccount('attached-admin');
+    $this->grantSiteWide($admin, ['administer bakers']);
+    $address = $home['workspace']->get('vpn_login_server');
+    foreach ([$lead, $admin] as $account) {
+      self::assertTrue($address->access('edit', $account));
+    }
+
+    $home['workspace']->set('vpn_network', $this->createWorkspaceChain('network')['workspace']->id())->save();
+    $this->container->get('entity_type.manager')->getAccessControlHandler('bb_workspace')->resetCache();
+    foreach ([$lead, $admin] as $account) {
+      self::assertFalse($address->access('edit', $account), $account->getAccountName());
+      self::assertTrue($home['workspace']->get('name')->access('edit', $account));
+      self::assertFalse($home['workspace']->get('vpn_network')->access('edit', $account), $account->getAccountName());
+      self::assertFalse($home['workspace']->get('vpn_sync_account')->access('edit', $account), $account->getAccountName());
+    }
+  }
+
+  /**
    * View, null items, unsaved rows and other types stay outside the allowlist.
    */
   public function testAllowlistDoesNotApplyOutsideSavedRowEdits(): void {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_api_key\Plugin\views\field;
 
 use Drupal\Component\Datetime\TimeInterface;
+use Drupal\bb_api_key\ApiKeyManager;
 use Drupal\bb_api_key\ServiceAccountManager;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Time\BbDate;
@@ -30,6 +31,11 @@ final class ServiceAccountKeys extends FieldPluginBase {
   protected ServiceAccountManager $serviceAccountManager;
 
   /**
+   * Tells a key that never expires from a dated one.
+   */
+  protected ApiKeyManager $apiKeyManager;
+
+  /**
    * The time service, for the expiry comparison.
    */
   protected TimeInterface $time;
@@ -45,6 +51,7 @@ final class ServiceAccountKeys extends FieldPluginBase {
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->serviceAccountManager = $container->get(ServiceAccountManager::class);
+    $instance->apiKeyManager = $container->get(ApiKeyManager::class);
     $instance->time = $container->get('datetime.time');
     $instance->date = $container->get(BbDate::class);
     return $instance;
@@ -75,6 +82,12 @@ final class ServiceAccountKeys extends FieldPluginBase {
     $consumers = $this->serviceAccountManager->managedConsumers($user);
     if ($consumers === []) {
       return ['#markup' => $this->t('No key'), '#cache' => ['max-age' => 0]];
+    }
+    if (array_filter($consumers, $this->apiKeyManager->neverExpires(...)) !== []) {
+      return [
+        '#markup' => $this->formatPlural(count($consumers), '1 key · never expires', '@count keys · never expires'),
+        '#cache' => ['max-age' => 0],
+      ];
     }
     // `bb_expires` is the midnight AFTER the last valid UTC day (see
     // ApiKeyManager::expiryTimestamp()); noon of that day is the same calendar

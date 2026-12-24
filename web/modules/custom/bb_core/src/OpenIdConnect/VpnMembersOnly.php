@@ -57,7 +57,7 @@ final class VpnMembersOnly implements EventSubscriberInterface {
     $workspace = $this->entityRepository->loadEntityByUuid('bb_workspace', $uuid);
     if (!$workspace instanceof BbWorkspaceInterface
       || !isset($this->members->uuids($workspace)[(int) $this->currentUser->id()])) {
-      throw new AccessDeniedHttpException('Only active members of the workspace may sign in to its private network.');
+      throw new AccessDeniedHttpException('Only active members of its workspaces may sign in to this private network.');
     }
   }
 

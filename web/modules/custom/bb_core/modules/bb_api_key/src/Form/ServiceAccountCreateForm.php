@@ -136,7 +136,10 @@ final class ServiceAccountCreateForm extends OneTimeKeyFormBase {
       '#required' => TRUE,
       '#picker_region' => 'lines',
     ];
-    $form['expires'] = $this->expiresElement($this->t('UTC date. Choose any day from tomorrow through one year from today; defaults to 90 days out. The key stops working at the start of the following UTC day.'));
+    // Not required: a ticked box needs no date, and validateExpiry() refuses a
+    // missing one otherwise.
+    $form['expires'] = ['#required' => FALSE] + $this->expiresElement($this->t('UTC date. Choose any day from tomorrow through one year from today; defaults to 90 days out. The key stops working at the start of the following UTC day.'));
+    $form['never_expires'] = $this->neverExpiresElement();
     $form['provisioner'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('May provision service accounts'),
@@ -197,7 +200,7 @@ final class ServiceAccountCreateForm extends OneTimeKeyFormBase {
         (string) $form_state->getValue('label'),
         (string) $form_state->getValue('workspace_role'),
         (string) $form_state->getValue('team_role'),
-        (string) $form_state->getValue('expires'),
+        $this->postedExpiry($form_state),
         $this->currentUser(),
         (string) $form_state->getValue('key_label'),
         (bool) $form_state->getValue('provisioner'),

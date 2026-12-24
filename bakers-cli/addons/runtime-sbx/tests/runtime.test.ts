@@ -1046,6 +1046,7 @@ it('refuses a sandbox whose kits differ from the configured ones, naming sbx rm'
     'run-2',
   ).catch((e: unknown) => e);
   expect(isDispatchBlocked(err)).toBe(true);
+  expect(err).toMatchObject({ needsPerson: true });
   expect((err as Error).message).toContain(`remove it with \`sbx rm ${name}\``);
   expect(sbx('create')).toHaveLength(1);
   expect(sbx('rm')).toHaveLength(0);

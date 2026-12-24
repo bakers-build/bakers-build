@@ -1,0 +1,17 @@
+_meta:
+  version: '1.0'
+  entity_type: user
+  uuid: dbe50000-0000-4000-8000-000000000668
+  default_langcode: en
+default:
+  name:
+  - value: fixture-vpn-guest
+  mail:
+  - value: fixture-vpn-guest@example.test
+  status:
+  - value: true
+  preferred_langcode:
+  - value: en
+  field_onboarding_completed:
+    -
+      value: true

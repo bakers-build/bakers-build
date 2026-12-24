@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_api_key\Kernel;
 
-use Drupal\Component\Datetime\Time;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Tests\bb_core\Kernel\Tool\BakersToolTestBase;
@@ -83,18 +82,18 @@ final class ApiKeyBearerTest extends BakersToolTestBase {
   }
 
   /**
-   * Issues a managed key for the account, valid for a day.
+   * Issues a managed key for the account, valid for a day or for ever.
    *
    * @return array{0: string, 1: \Drupal\consumers\Entity\ConsumerInterface}
    *   The bearer value `<client_id>:<secret>` and the key's consumer.
    */
-  private function issueKey(UserInterface $owner): array {
+  private function issueKey(UserInterface $owner, bool $permanent = FALSE): array {
     $manager = $this->container->get(ApiKeyManager::class);
     $currentUser = $this->container->get('current_user');
     $acting = $currentUser->getAccount();
     // Keys are self-service: the owner reference only validates as the owner.
     $currentUser->setAccount($owner);
-    $issued = $manager->create($owner, 'Bot', $this->container->get('datetime.time')->getCurrentTime() + 86400);
+    $issued = $manager->create($owner, 'Bot', $permanent ? NULL : $this->container->get('datetime.time')->getCurrentTime() + 86400);
     $currentUser->setAccount($acting);
     return [$issued['consumer']->get('client_id')->value . ':' . $issued['secret'], $issued['consumer']];
   }
@@ -242,6 +241,18 @@ final class ApiKeyBearerTest extends BakersToolTestBase {
   }
 
   /**
+   * A key that never expires still signs in after two years, until revoked.
+   */
+  public function testPermanentKeyBearerSignsInUntilRevoked(): void {
+    [$bearer, $key] = $this->issueKey($this->actor, TRUE);
+    ShiftableTime::$offset = 2 * 365 * 86400;
+    self::assertSame((int) $this->actor->id(), (int) $this->authenticate($bearer)?->id());
+
+    $this->container->get(ApiKeyManager::class)->revoke($key, $this->actor);
+    $this->assertRefused($bearer);
+  }
+
+  /**
    * Malformed or unknown key bearers are refused, never served anonymously.
    */
   #[DataProvider('malformedBearers')]
@@ -278,32 +289,6 @@ final class ApiKeyBearerTest extends BakersToolTestBase {
   public function testKeyBearerElsewhereIsRefused(): void {
     [$bearer] = $this->issueKey($this->actor);
     $this->assertRefused($bearer, '/jsonapi');
-  }
-
-}
-
-/**
- * A clock that runs a settable number of seconds ahead.
- */
-final class ShiftableTime extends Time {
-
-  /**
-   * Seconds added to every reading.
-   */
-  public static int $offset = 0;
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getRequestTime(): int {
-    return parent::getRequestTime() + self::$offset;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getCurrentTime(): int {
-    return parent::getCurrentTime() + self::$offset;
   }
 
 }
