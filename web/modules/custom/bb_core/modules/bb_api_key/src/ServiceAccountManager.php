@@ -184,7 +184,8 @@ final class ServiceAccountManager {
    * of an entity-storage exception. `$keyLabel` names the first key (e.g.
    * "GitLab E2E"); empty falls back to the account name. `$provisioner`
    * sets the immutable provisioner flag; only a workspace administrator may
-   * set it, so a provisioner's own bots never provision further bots.
+   * set it, so a provisioner's own bots never provision further bots. The same
+   * holds for a NULL `$expiryDate`, a first key that never expires.
    *
    * @return array{user: \Drupal\user\UserInterface, consumer: \Drupal\consumers\Entity\ConsumerInterface, secret: string}
    *   The created account, its first managed key, and the one-time secret.
@@ -200,12 +201,12 @@ final class ServiceAccountManager {
     string $name,
     string $workspaceRoleId,
     string $teamRoleId,
-    string $expiryDate,
+    ?string $expiryDate,
     AccountInterface $actor,
     string $keyLabel = '',
     bool $provisioner = FALSE,
   ): array {
-    if (!$this->provisioner->mayManage($workspace, $actor, NULL, $team) || ($provisioner && !$workspace->access('update', $actor))) {
+    if (!$this->provisioner->mayManage($workspace, $actor, NULL, $team) || (($provisioner || $expiryDate === NULL) && !$workspace->access('update', $actor))) {
       throw new \InvalidArgumentException('The acting account does not administer this workspace.');
     }
     if (!in_array($workspaceRoleId, self::WORKSPACE_ROLE_IDS, TRUE)) {
@@ -243,7 +244,8 @@ final class ServiceAccountManager {
    * account `disable()` has concurrently blocked: whichever call acquires
    * the lock first runs to completion before the other re-reads the
    * account's current status. `$label` names the key; empty falls back to
-   * the account name.
+   * the account name. A NULL `$expiryDate` issues a key that never expires,
+   * which only a workspace administrator may do, never a provisioner.
    *
    * @return array{consumer: \Drupal\consumers\Entity\ConsumerInterface, secret: string}
    *   The new managed key and its one-time secret.
@@ -252,11 +254,14 @@ final class ServiceAccountManager {
    *   When the account is not an active service account, or the actor does
    *   not administer its workspace.
    */
-  public function issueKey(UserInterface $user, string $expiryDate, AccountInterface $actor, string $label = ''): array {
+  public function issueKey(UserInterface $user, ?string $expiryDate, AccountInterface $actor, string $label = ''): array {
     $expires = $this->apiKeyManager->expiryTimestamp($expiryDate);
     return $this->withUserLock((int) $user->id(), function () use ($user, $expires, $actor, $label): array {
       $user = $this->reload($user);
-      $this->assertManageable($user, $actor);
+      $workspace = $this->assertManageable($user, $actor);
+      if ($expires === NULL && !$workspace->access('update', $actor)) {
+        throw new \InvalidArgumentException("The acting account does not administer this service account's workspace.");
+      }
       if ($user->isBlocked()) {
         throw new \InvalidArgumentException('A disabled service account cannot be issued a key.');
       }

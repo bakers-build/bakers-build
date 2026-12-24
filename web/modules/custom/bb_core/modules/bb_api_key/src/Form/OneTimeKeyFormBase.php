@@ -135,6 +135,29 @@ abstract class OneTimeKeyFormBase extends WrappedDialogFormBase {
   }
 
   /**
+   * The choice of a key without an end date, below an optional date field.
+   *
+   * @return array<string, mixed>
+   *   The form element.
+   */
+  protected function neverExpiresElement(): array {
+    return [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Never expires'),
+      '#description' => $this->t('The date above is then ignored. The key works until someone revokes it, also when it is stolen: use it only for a service whose host is well protected.'),
+      '#default_value' => FALSE,
+      '#picker_region' => 'lines',
+    ];
+  }
+
+  /**
+   * The posted expiry date, or NULL for a key that never expires.
+   */
+  protected function postedExpiry(FormStateInterface $form_state): ?string {
+    return $form_state->getValue('never_expires') ? NULL : (string) $form_state->getValue('expires');
+  }
+
+  /**
    * The Cancel and submit row.
    *
    * @return array<string, mixed>
@@ -179,11 +202,11 @@ abstract class OneTimeKeyFormBase extends WrappedDialogFormBase {
   }
 
   /**
-   * Parses the posted expiry date, or marks the field.
+   * Parses the posted expiry, or marks the date field.
    */
   protected function validateExpiry(FormStateInterface $form_state): void {
     try {
-      $form_state->set('parsed_expires', $this->apiKeyManager->expiryTimestamp((string) $form_state->getValue('expires')));
+      $form_state->set('parsed_expires', $this->apiKeyManager->expiryTimestamp($this->postedExpiry($form_state)));
     }
     catch (\InvalidArgumentException $error) {
       $form_state->setErrorByName('expires', $error->getMessage());

@@ -52,6 +52,13 @@ final class ApiKeyManager {
    */
   public const DEFAULT_DAYS_AHEAD = 90;
 
+  /**
+   * The stored expiry of a key that never expires.
+   *
+   * An empty value is not the same: it means a damaged key, which is refused.
+   */
+  private const int NEVER = 0;
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly TimeInterface $time,
@@ -82,16 +89,35 @@ final class ApiKeyManager {
   }
 
   /**
+   * Whether this key was issued without an end date.
+   */
+  public function neverExpires(ConsumerInterface $consumer): bool {
+    return (string) $consumer->get('bb_expires')->value === (string) self::NEVER;
+  }
+
+  /**
+   * Whether the key has reached its expiry; a key without one is damaged.
+   */
+  public function isExpired(ConsumerInterface $consumer): bool {
+    return !$this->neverExpires($consumer)
+      && (int) $consumer->get('bb_expires')->value <= $this->time->getCurrentTime();
+  }
+
+  /**
    * Parses a `Y-m-d` expiry date into the stored end-of-UTC-day timestamp.
    *
    * Accepted range: tomorrow (UTC, relative to the injected time service)
    * through self::MAX_DAYS_AHEAD days ahead, inclusive. Rejects missing,
-   * malformed, noncanonical (e.g. "2026-02-30") and out-of-range dates.
+   * malformed, noncanonical (e.g. "2026-02-30") and out-of-range dates. NULL,
+   * unlike an empty string, asks for a key that never expires and stays NULL.
    *
    * @throws \InvalidArgumentException
    *   When the date is missing, malformed, or outside the accepted range.
    */
-  public function expiryTimestamp(string $date): int {
+  public function expiryTimestamp(?string $date): ?int {
+    if ($date === NULL) {
+      return NULL;
+    }
     $date = trim($date);
     if ($date === '') {
       throw new \InvalidArgumentException('An expiry date is required.');
@@ -130,13 +156,15 @@ final class ApiKeyManager {
    * Every security-relevant field is fixed here, never taken from a form:
    * confidential, client_credentials-only, bb_session-only, the short
    * token lifetime, and both owner fields set to the authenticated account.
+   * A NULL expiry creates a key that never expires; the caller checks that the
+   * actor may issue one.
    *
    * @return array{consumer: \Drupal\consumers\Entity\ConsumerInterface, secret: string}
    *   The saved consumer and the plaintext secret. The secret exists only in
    *   this return value and in request memory; it is never logged or stored
    *   anywhere other than the consumer's own hashed `secret` field.
    */
-  public function create(AccountInterface $account, string $label, int $expires): array {
+  public function create(AccountInterface $account, string $label, ?int $expires): array {
     $label = trim($label);
     if ($label === '') {
       throw new \InvalidArgumentException('A name is required.');
@@ -144,7 +172,7 @@ final class ApiKeyManager {
     if (mb_strlen($label) > 255) {
       throw new \InvalidArgumentException('The name must be 255 characters or fewer.');
     }
-    if ($expires <= $this->time->getCurrentTime()) {
+    if ($expires !== NULL && $expires <= $this->time->getCurrentTime()) {
       throw new \InvalidArgumentException('The expiry must be in the future.');
     }
 
@@ -164,7 +192,7 @@ final class ApiKeyManager {
       'scopes' => [['scope_id' => 'bb_session']],
       'access_token_expiration' => self::ACCESS_TOKEN_EXPIRATION,
       'bb_key_created' => $this->time->getCurrentTime(),
-      'bb_expires' => $expires,
+      'bb_expires' => $expires ?? self::NEVER,
     ]);
 
     $messages = [];

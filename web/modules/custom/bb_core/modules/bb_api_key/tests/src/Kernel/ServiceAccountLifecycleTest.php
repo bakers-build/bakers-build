@@ -284,6 +284,57 @@ final class ServiceAccountLifecycleTest extends KernelTestBase {
   }
 
   /**
+   * An administrator issues permanent keys: the first one and a further one.
+   */
+  public function testAdministratorIssuesPermanentKeys(): void {
+    $created = $this->manager()->create($this->workspace, $this->team, 'vpn-sync', 'contributor', 'member', NULL, $this->lead);
+    $second = $this->manager()->issueKey($created['user'], NULL, $this->lead);
+
+    foreach ([$created, $second] as $issued) {
+      $stored = $this->container->get('entity_type.manager')->getStorage('consumer')->loadUnchanged($issued['consumer']->id());
+      self::assertInstanceOf(ConsumerInterface::class, $stored);
+      self::assertSame('0', (string) $stored->get('bb_expires')->value);
+      self::assertNotSame($issued['secret'], (string) $stored->get('secret')->value);
+    }
+  }
+
+  /**
+   * Nobody else issues a permanent key, and a refusal writes nothing.
+   */
+  public function testOnlyTheWorkspaceAdministratorIssuesPermanentKeys(): void {
+    $bot = $this->manager()->create($this->workspace, $this->team, 'vpn-sync', 'contributor', 'member', $this->tomorrowPlus(10), $this->lead)['user'];
+    $foreignLead = $this->createUser();
+    $foreign = $this->container->get('entity_type.manager')->getStorage('bb_workspace')->create([
+      'name' => 'Other',
+      'slug' => 'other',
+      'owner_user_id' => $foreignLead->id(),
+    ]);
+    self::assertInstanceOf(BbWorkspaceInterface::class, $foreign);
+    $foreign->save();
+    self::assertTrue($foreign->access('update', $foreignLead));
+    $usersBefore = $this->userCount();
+    $consumersBefore = $this->consumerCount();
+
+    foreach (['member' => $this->member, 'the account itself' => $bot, 'foreign lead' => $foreignLead] as $who => $actor) {
+      $attempts = [
+        fn () => $this->manager()->issueKey($bot, NULL, $actor),
+        fn () => $this->manager()->create($this->workspace, $this->team, 'second-bot', 'guest', 'member', NULL, $actor),
+      ];
+      foreach ($attempts as $attempt) {
+        try {
+          $attempt();
+          self::fail("$who issued a permanent key.");
+        }
+        catch (\InvalidArgumentException $error) {
+          self::assertStringContainsString('does not administer', $error->getMessage());
+        }
+      }
+    }
+    self::assertSame($usersBefore, $this->userCount());
+    self::assertSame($consumersBefore, $this->consumerCount());
+  }
+
+  /**
    * Revoking one key deletes it and leaves a sibling key untouched.
    */
   public function testRevokeKeyDeletesOnlyThatKey(): void {

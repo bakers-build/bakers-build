@@ -15,6 +15,7 @@ use Drupal\bb_api_key\OAuth\ApiKeyClientRepository;
 use Drupal\user\UserInterface;
 use League\OAuth2\Server\Repositories\ClientRepositoryInterface;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Managed-key client validation: valid, damaged, and ordinary consumers.
@@ -62,13 +63,13 @@ final class ApiKeyClientRepositoryTest extends UnitTestCase {
     $entityTypeManager->method('getStorage')->with('consumer')->willReturn($storage);
     $time = $this->createMock(TimeInterface::class);
     $time->method('getCurrentTime')->willReturn(self::NOW);
-    return new ApiKeyClientRepository($inner, $entityTypeManager, new ApiKeyManager($entityTypeManager, $time), $time);
+    return new ApiKeyClientRepository($inner, $entityTypeManager, new ApiKeyManager($entityTypeManager, $time));
   }
 
   /**
    * A complete set of valid field values for a managed key.
    */
-  private function validManagedValues(UserInterface $owner, int $expires): array {
+  private function validManagedValues(UserInterface $owner, int|string|null $expires): array {
     return [
       'client_id' => ApiKeyManager::CLIENT_ID_PREFIX . 'abc',
       'bb_key_created' => self::NOW - 10,
@@ -122,6 +123,40 @@ final class ApiKeyClientRepositoryTest extends UnitTestCase {
     $owner->method('id')->willReturn(7);
     $owner->method('isActive')->willReturn(TRUE);
     $consumer = $this->consumer($this->validManagedValues($owner, self::NOW));
+
+    $inner = $this->createMock(ClientRepositoryInterface::class);
+    $inner->expects($this->never())->method('validateClient');
+
+    $repository = $this->repository($inner, $consumer);
+    $this->assertFalse($repository->validateClient('bakers-key-abc', 'secret', 'client_credentials'));
+  }
+
+  /**
+   * A stored 0 means the key never expires.
+   */
+  public function testPermanentKeyDelegatesToInner(): void {
+    $owner = $this->createMock(UserInterface::class);
+    $owner->method('id')->willReturn(7);
+    $owner->method('isActive')->willReturn(TRUE);
+    $consumer = $this->consumer($this->validManagedValues($owner, '0'));
+
+    $inner = $this->createMock(ClientRepositoryInterface::class);
+    $inner->expects($this->once())->method('validateClient')->willReturn(TRUE);
+
+    $repository = $this->repository($inner, $consumer);
+    $this->assertTrue($repository->validateClient('bakers-key-abc', 'secret', 'client_credentials'));
+  }
+
+  /**
+   * A key that lost its expiry is damaged, never permanent.
+   */
+  #[TestWith([NULL])]
+  #[TestWith([''])]
+  public function testMissingExpiryFailsClosed(?string $expires): void {
+    $owner = $this->createMock(UserInterface::class);
+    $owner->method('id')->willReturn(7);
+    $owner->method('isActive')->willReturn(TRUE);
+    $consumer = $this->consumer($this->validManagedValues($owner, $expires));
 
     $inner = $this->createMock(ClientRepositoryInterface::class);
     $inner->expects($this->never())->method('validateClient');
