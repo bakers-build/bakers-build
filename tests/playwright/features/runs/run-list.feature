@@ -61,6 +61,9 @@ Feature: The project and team Runs tabs list runs
     Given I am signed in as a member of the "bakers" workspace
     When I visit the runs tab of team "Design Crew"
     Then the run listing is rendered inside the bakers.build shell
+    # A parallel scenario may hold a newer run without an agent on this team.
+    When I choose "opus" in the "Agent" facet
+    Then exactly one filter chip sits above the run listing
     And the first run row carries the cells "identifier, state, state_at_start, conductor_id, agent, started_at, duration_s"
     And the first run row reads the labels "From, Started, Took"
 
