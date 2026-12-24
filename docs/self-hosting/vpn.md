@@ -37,8 +37,7 @@ oidc:
 
 Restart Headscale. Every active member of the workspace can now sign in, whatever their rank; anyone
 else is refused. Being signed in opens no machine. The same dialog replaces a lost secret or revokes
-the client. Changing or clearing the login server also removes the client, so create it again
-afterwards.
+the client. Changing or clearing the login server also removes the client; create it again.
 
 ### 2. Run the sync
 
@@ -60,7 +59,7 @@ For a service account, let a workspace administrator issue a key that
 [never expires](/provision/security/api-keys-and-service-accounts#keys-that-never-expire). When a key
 runs out, the last rules stay: people who left keep their access.
 
-On a host that is always on, install the CLI, [connect it](/configuration/connection) as that
+On an always-on host, install the CLI, [connect it](/configuration/connection) as that
 account, and create an API key in your Headscale with `headscale api keys create --expiry 365d`. Put
 the key into the [secrets file](/configuration/machine#secrets-file) `~/.bakers/.bakers.env`:
 
@@ -84,8 +83,8 @@ export default ({ env }) => ({
 });
 ```
 
-Then install the [bakers daemon](../addons/daemon.md). It runs the sync in the background and starts it
-again after a reboot; on Linux without a login too, after `loginctl enable-linger $USER`:
+Then install the [bakers daemon](../addons/daemon.md). It runs the sync in the background and restarts
+it after a reboot; on Linux without a login too, after `loginctl enable-linger $USER`:
 
 ```sh
 bakers daemon install
@@ -94,8 +93,8 @@ bakers daemon install
 Run it again after changing the entry or key. Log: `journalctl --user -u bakers-daemon -f`. `bakers tailscale sync` runs it in the foreground;
 never run both.
 
-The Headscale API key expires all the same: renew it before then. It can change every rule: keep it on
-this one host, and run no agents there, because a run without isolation can read the file.
+Renew the Headscale API key before it expires. It can change every rule: keep it on this host only, and
+run no agents there, because without isolation they can read it.
 
 - **The key goes only to the address the sync first got**, kept in `~/.bakers/vpn-sync.json`. When the
   workspace settings name another one, the sync logs it and changes nothing. To accept it, set
@@ -104,7 +103,7 @@ this one host, and run no agents there, because a run without isolation can read
 - **Start the sync before people sign in.** A Headscale without a policy lets devices reach each other;
   the first cycle writes one that allows only what bakers.build grants.
 - **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
-  hand, so two would undo each other's work. For several workspaces,
+  hand, so two undo each other's work. For several workspaces,
   [share the network](#share-the-network-with-another-workspace).
 - A cycle runs every 15 seconds. A person gets their rules in the first one after signing in, and
   losing sight of a machine ends access within a minute.
@@ -153,7 +152,7 @@ Everyone who sees a service account's machine gets this user's rights, including
 tokens.
 :::
 
-A change applies to new sign-ins within a minute, to the published address at the next runner start.
+A change applies to new sign-ins within a minute, and to the published address at the next runner start.
 A new owner starts with `bakers`. An older sync opens `bakers` everywhere: update it first.
 
 ## Share the network with another workspace
