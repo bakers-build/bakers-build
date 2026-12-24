@@ -1,6 +1,6 @@
 // The disposable project world of the Overview and Board scenarios: its own
 // workspace, group, team and project, the labels "Question" and "technical
-// problem", the conductors "Oven A" (on a machine of two parallel runs) and
+// problem", the conductors "Oven A" (on a machine that takes two tickets) and
 // "Oven B" (without a machine), an owner, a lead who owns the conductors, and
 // the tickets a scenario lists. Its own workspace keeps its working tickets
 // out of the shared "bakers" listings, and its own lead keeps the Board

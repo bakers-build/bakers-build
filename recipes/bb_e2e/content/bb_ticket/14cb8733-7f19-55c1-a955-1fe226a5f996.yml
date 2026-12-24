@@ -8,6 +8,7 @@ _meta:
     262258a2-080f-4ab9-af1b-9028cef388da: bb_project
     47c3cd82-2979-5c62-9635-548b7a4983f5: bb_conductor
     25d160a3-a2cd-4ebf-acce-5273c92bf1bb: user
+    b0d04b55-da86-57d1-afb9-b47856fc6c2c: bb_machine
 default:
   title:
   - value: Claim capacity occupant
@@ -25,3 +26,5 @@ default:
   - entity: 47c3cd82-2979-5c62-9635-548b7a4983f5
   owner_user_id:
   - entity: 25d160a3-a2cd-4ebf-acce-5273c92bf1bb
+  place_machine:
+  - entity: b0d04b55-da86-57d1-afb9-b47856fc6c2c

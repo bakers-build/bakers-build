@@ -125,6 +125,31 @@ Then('the machine Overview shows its host key, max parallel and current load', a
   await expect(cardRow(page, 'Identity', 'Current load')).toBeVisible();
 });
 
+function ticketsZone(page: Page): Locator {
+  return page
+    .locator('[data-component-id="bb_theme:zone"]')
+    .filter({ has: page.getByRole('heading', { name: 'Tickets', exact: true }) });
+}
+
+Then('the machine has {string}', async ({ page }, places: string) => {
+  await expect(ticketsZone(page).getByText(places, { exact: true })).toBeVisible();
+});
+
+Then('the machine lists the ticket {string} in {string}', async ({ page }, title: string, state: string) => {
+  const row = ticketsZone(page).locator('[data-list-item]').filter({ hasText: title });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(new RegExp(state, 'i'));
+});
+
+Then('the machine counts {string}', async ({ page }, hidden: string) => {
+  await expect(ticketsZone(page).getByText(hidden, { exact: true })).toBeVisible();
+});
+
+Then('the page does not name the ticket {string}', async ({ page }, title: string) => {
+  await expect(ticketsZone(page)).toBeVisible();
+  await expect(page.getByText(title)).toHaveCount(0);
+});
+
 After({ tags: '@machine-network' }, async () => {
   php('$m = current(\\Drupal::entityTypeManager()->getStorage("bb_machine")->loadByProperties(["name" => "forbid-assignment-host"]));' +
     ' $m->set("vpn_opt_in", FALSE)->save();');

@@ -2,8 +2,8 @@
 Feature: User Machines listing and View
   Opening the person mark swaps the rail to Account, Conductors and
   Machines. Machines is this account's machines. Opening a row shows
-  View at `/user/{user}/machine/{id}`: the Activities of its conductors'
-  runs beside one read-only Identity card. The owner's Settings tab edits
+  View at `/user/{user}/machine/{id}`: the Tickets that hold its places and
+  the Activities of its conductors' runs beside one read-only Identity card. The owner's Settings tab edits
   name, max parallel, assignment and the private-network opt-in, and the old
   edit address leads to the View. Navigation
   runs inside the content island, so a navigating
@@ -40,6 +40,15 @@ Feature: User Machines listing and View
     And the page heading is "e2e default host"
     And the machine Overview shows its host key, max parallel and current load
     And the tab "Settings" is offered
+
+  Scenario: A lead sees which tickets hold the places of a full machine
+    Given I am signed in as a member of the "bakers" workspace
+    When I visit the machine "e2e full-capacity host"
+    Then the machine has "3 of 3 places taken"
+    And the machine lists the ticket "Review comment-event rendering for typed comments" in "review"
+    And the machine lists the ticket "Comment feed region in ticket_detail" in "working"
+    And the machine counts "1 more ticket you may not see"
+    And the page does not name the ticket "API other contract"
 
   Scenario: The owner reads the machine on its View, edits it on Settings, and the old edit address leads to View
     Given I am signed in as a member of the "bakers" workspace
