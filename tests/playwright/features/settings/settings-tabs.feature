@@ -131,12 +131,12 @@ Feature: Settings tabs edit their entity
   Scenario Outline: Admins of two workspaces agree on one private network and the <side> ends it
     Given I lead a disposable workspace world
     And my workspace has a service account
-    And "south-lead" leads another workspace
+    And "fixture-vpn-guest" leads another workspace
     When I open the workspace Settings
     And I set "VPN login server" to "https://vpn.example.test" on the Settings
     And I save the Settings
     And I create an invitation code for the other workspace
-    Given I am signed in as "south-lead"
+    Given I am signed in as "fixture-vpn-guest"
     When I open the other workspace Settings
     And I enter the invitation code
     Then the dialog asks to attach to the network of my workspace
@@ -150,7 +150,7 @@ Feature: Settings tabs edit their entity
     When I open <settings> Settings
     And I <detach>
     Then a toast confirms that the other workspace is detached
-    Given I am signed in as "south-lead"
+    Given I am signed in as "fixture-vpn-guest"
     When I open the other workspace Settings
     Then the VPN login server is empty and editable
     Given I am signed in as my workspace's admin
@@ -159,7 +159,7 @@ Feature: Settings tabs edit their entity
 
     Examples:
       | side            | admin                | settings            | detach                     |
-      | attached admin  | "south-lead"         | the other workspace | detach from the network    |
+      | attached admin  | "fixture-vpn-guest"  | the other workspace | detach from the network    |
       | network's admin | my workspace's admin | the workspace       | detach the other workspace |
 
   Scenario Outline: <account> gets <status> for the VPN pages of Northside Bakery
