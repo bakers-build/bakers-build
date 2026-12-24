@@ -2,10 +2,11 @@ import { execFile } from 'node:child_process';
 import { isIP } from 'node:net';
 import type { HookListener } from '@bakers-build/conductor/contract';
 import { homeBbDir, isValidMachineConnectionUrl } from '@bakers-build/core';
+import { sshUserOf } from './policy.js';
 import { checkVpn, joinedHost, joinVpn } from './vpn.js';
 
 export interface TailscaleOptions {
-  /** Without it no Tailscale IPv4 address is published; the VPN URL uses `bakers`. */
+  /** Account in the published Tailscale IPv4 address; without it none is published. The private network ignores it. */
   ssh_user?: string;
   ssh_port?: number;
   /** The runners' OAuth client secret; without it the machine asks to be admitted. */
@@ -31,8 +32,6 @@ export function tailscaleHook(
       'Tailscale requires a valid ssh_user and SSH port (1–65535)',
     );
   }
-  const sshUser = options?.ssh_user ?? 'bakers';
-  const user = encodeURIComponent(sshUser);
   return {
     id: 'tailscale',
     ...(options?.sync
@@ -49,14 +48,20 @@ export function tailscaleHook(
           },
         }
       : {}),
-    runner_started: (ctx) => joinVpn(ctx, sshUser, options?.client_secret),
-    runner_check: async (ctx) => [
-      await checkVpn(ctx, sshUser, options?.client_secret),
-    ],
-    async before_conductor_start(machine) {
+    runner_started: (ctx) => joinVpn(ctx, options?.client_secret),
+    runner_check: async (ctx) => [await checkVpn(ctx, options?.client_secret)],
+    async before_conductor_start(machine, { vpn }) {
       if (machine.connection_url !== undefined) return;
       const joined = await joinedHost();
       if (joined !== undefined) {
+        let user: string | undefined;
+        try {
+          user = sshUserOf((await vpn?.session())?.ssh_user);
+        } catch {
+          console.warn('tailscale: ssh_user_unknown');
+        }
+        // Unknown: the stored address stays, instead of a wrong one.
+        if (user === undefined) return;
         // Tailscale SSH listens on 22 of the tailnet name.
         const url = `ssh://${user}@${joined}`;
         if (isValidMachineConnectionUrl(url)) machine.connection_url = url;
@@ -85,7 +90,7 @@ export function tailscaleHook(
         );
       });
       if (address === undefined) return;
-      const url = `ssh://${user}@${address}:${port}`;
+      const url = `ssh://${encodeURIComponent(options.ssh_user)}@${address}:${port}`;
       if (isValidMachineConnectionUrl(url)) machine.connection_url = url;
       else console.warn('tailscale: invalid_url');
     },

@@ -1,4 +1,4 @@
-import { grants, type Policy } from './policy.js';
+import { grants, type Policy, sshUsers } from './policy.js';
 
 /** A Headscale user. */
 export interface User {
@@ -59,10 +59,11 @@ export async function writePolicy(
   write: () => Promise<unknown>,
 ): Promise<boolean> {
   if (canonical(live) === canonical(next)) return true;
-  const before = grants(live);
+  const audit = (extra?: { unconfirmed: true }) =>
+    logChanges(live, next, log, extra);
   try {
     await write();
-    audit(before, grants(next), log);
+    audit();
     return true;
   } catch (error) {
     if (error instanceof Refused) {
@@ -70,7 +71,7 @@ export async function writePolicy(
     } else {
       // It may be applied; the next cycle would then see no change to log.
       log(`policy write unconfirmed: ${message(error)}`);
-      audit(before, grants(next), log, { unconfirmed: true });
+      audit({ unconfirmed: true });
     }
     return false;
   }
@@ -87,12 +88,13 @@ function canonical(value: unknown): string {
   );
 }
 
-function audit(
-  before: Set<string>,
-  after: Set<string>,
+function logChanges(
+  live: Partial<Policy>,
+  next: Policy,
   log: Log,
   extra: { unconfirmed?: true } = {},
 ): void {
+  const [before, after] = [grants(live), grants(next)];
   const time = new Date().toISOString();
   const line = (event: string, pair: string) => {
     const [account, machine] = pair.split(' ');
@@ -100,6 +102,14 @@ function audit(
   };
   for (const pair of after) if (!before.has(pair)) line('grant_added', pair);
   for (const pair of before) if (!after.has(pair)) line('grant_removed', pair);
+  const users = sshUsers(live);
+  for (const [machine, to] of sshUsers(next)) {
+    const from = users.get(machine);
+    if (from !== undefined && from !== to) {
+      const event = 'ssh_user_changed';
+      log(JSON.stringify({ event, machine, from, to, time, ...extra }));
+    }
+  }
 }
 
 export const message = (error: unknown): string =>

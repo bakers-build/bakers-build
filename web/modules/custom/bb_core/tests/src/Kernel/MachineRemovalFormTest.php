@@ -144,12 +144,12 @@ final class MachineRemovalFormTest extends ClaimKernelTestBase {
   }
 
   /**
-   * The disable route is the owner's update, pinned to the owner.
+   * The disable route needs delete access, pinned to the owner.
    */
   public function testDisableRouteIsOwnerPinned(): void {
     $route = $this->container->get('router.route_provider')->getRouteByName('entity.bb_machine.disable_form');
     self::assertSame('/user/{user}/machine/{bb_machine}/disable', $route->getPath());
-    self::assertSame('bb_machine.update', $route->getRequirement('_entity_access'));
+    self::assertSame('bb_machine.delete', $route->getRequirement('_entity_access'));
     self::assertSame('TRUE', $route->getRequirement('_bb_machine_owner_match'));
     self::assertSame(
       Url::fromRoute('entity.bb_machine.disable_form', [

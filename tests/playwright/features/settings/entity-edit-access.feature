@@ -71,7 +71,7 @@ Feature: Entity edit access across browser, session token and CLI
     Then the contract field "repository[0][default_branch]" has value "develop"
     When the contract browser opens the form of fixture "project.edit" twice with status 403
 
-  Scenario Outline: A denied actor cannot PATCH <fixture> as <account>
+  Scenario Outline: A denied actor cannot PATCH <attribute> of <fixture> as <account>
     Given the API client is "<account>"
     When the API client sends "PATCH" to "<collection>/<uuid>":
       """
@@ -104,6 +104,9 @@ Feature: Entity edit access across browser, session token and CLI
       | north-lead        | machine.edit    | /jsonapi/bb_machine/bb_machine      | {machine.edit}    | bb_machine--bb_machine     | vpn_opt_in   | true                        | false                 |
       | site-admin        | machine.edit    | /jsonapi/bb_machine/bb_machine      | {machine.edit}    | bb_machine--bb_machine     | vpn_opt_in   | true                        | false                 |
       | north-contributor | e2e default host | /jsonapi/bb_machine/bb_machine     | dbe00000-0000-4000-8000-000000000001 | bb_machine--bb_machine | vpn_opt_in | true                 | false                 |
+      | north-lead | machine.edit | /jsonapi/bb_machine/bb_machine | {machine.edit} | bb_machine--bb_machine | ssh_user | "intruder" | "bakers" |
+      | site-admin | machine.edit | /jsonapi/bb_machine/bb_machine | {machine.edit} | bb_machine--bb_machine | ssh_user | "intruder" | "bakers" |
+      | north-contributor | e2e default host | /jsonapi/bb_machine/bb_machine | dbe00000-0000-4000-8000-000000000001 | bb_machine--bb_machine | ssh_user | "intruder" | "bakers" |
       | north-contributor        | conductor.edit  | /jsonapi/bb_conductor/bb_conductor  | {conductor.edit}  | bb_conductor--bb_conductor | label        | "peer must not write"       | "API edit conductor"  |
       | fixture-lead          | conductor.edit  | /jsonapi/bb_conductor/bb_conductor  | {conductor.edit}  | bb_conductor--bb_conductor | label        | "lead must not write"       | "API edit conductor"  |
       | no-bakery      | conductor.edit  | /jsonapi/bb_conductor/bb_conductor  | {conductor.edit}  | bb_conductor--bb_conductor | label        | "stranger must not write"   | "API edit conductor"  |

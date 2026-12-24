@@ -91,7 +91,7 @@ Drupal installation; it is not a full recipe-test control plane.
 `bash tests/e2e/vpn/run.sh` tests a workspace's own Headscale on a running `recipe-test` site. It starts
 a Headscale of its own (`tests/e2e/vpn/headscale.yaml`), test use only: members sign in, `north-lead`
 through `bakers tailscale up`, `north-bot-runner` joins through `bakers tailscale sync`, `north-lead`
-gets SSH, others do not, and leaving the team or a block ends access. Then Southside attaches: its member
+gets SSH, others do not, its SSH user is changed and set back, and leaving the team or a block ends access. Then Southside attaches: its member
 reaches its machine through the same sync, and a detach removes access and devices, except those of
 `both-bakeries`. It uses this host's `tailscale`
 binaries in containers, needs a built `bakers-cli`, and restores the site. No CI job runs it, because CI
@@ -173,7 +173,7 @@ section is absent on every other site.
 | Fixture account | Memberships or site role | Purpose |
 |---|---|---|
 | `fixture-agent` | Northside lead, Platform Crew, Southside member | Runner agent of `bakers-e2e-project` and the Runner test setup |
-| `fixture-automation` | Northside contributor service account, Automation Crew (no password) | Execution identity of the seeded monthly trigger on *Monthly Drupal update*; owns the bot machine `north-bot-runner`, which `north-lead` sees through Automation Crew and `south-lead` does not |
+| `fixture-automation` | Northside contributor service account, Automation Crew (no password) | Execution identity of the seeded monthly trigger on *Monthly Drupal update*; owns the bot machine `north-bot-runner`, which `north-lead` sees through Automation Crew and `south-lead` does not; scenarios set its *SSH user* as `north-lead` |
 | `fixture-onboarding` | Northside lead, Design Crew; onboarding not completed (scenarios reset it) | Onboarding wizard's first-project step: Yes, Later, invalid input |
 | `fixture-onboarding-guest` | Northside guest; onboarding not completed (scenarios reset it) | Onboarding wizard without the first-project step |
 | `fixture-app` | Northside lead, North Crew | Registers runners, which grants it the app rank |
@@ -181,7 +181,7 @@ section is absent on every other site.
 | `fixture-workspace-owner` | none; each scenario provisions and owns its own workspace | Deletes its own workspace from Settings |
 | `fixture-vpn-guest` | none (no password); each scenario makes it lead of its own workspace | Attaches that workspace to another one's private network and detaches it |
 | `fixture-conductor-owner` | Northside contributor, only in Runner Owner Crew (not in API home's team) | Owns the edit and runner-properties runners and their machine |
-| `fixture-claim-owner` | Northside contributor in API home's team | Owns the assignable JSON:API contract runners and claims with them; ticks *Private network* on its machine `forbid-assignment-host` |
+| `fixture-claim-owner` | Northside contributor in API home's team | Owns the assignable JSON:API contract runners and claims with them; ticks *Private network* and sets *SSH user* on its machine `forbid-assignment-host` |
 | `fixture-foreign-lead` | Northside member, North Crew, Southside lead | A lead rank in another workspace grants nothing here |
 | `fixture-api-machine` | site role `api_machine` | JSON:API machine registration matrix |
 | `fixture-api-machine-app` | site role `api_machine`, Northside lead | JSON:API machine registration matrix |

@@ -91,8 +91,7 @@ again after a reboot; on Linux without a login too, after `loginctl enable-linge
 bakers daemon install
 ```
 
-Run it again after you change the entry or the key. The daemon's log shows the sync
-(`journalctl --user -u bakers-daemon -f`). `bakers tailscale sync` runs it in the foreground;
+Run it again after changing the entry or key. Log: `journalctl --user -u bakers-daemon -f`. `bakers tailscale sync` runs it in the foreground;
 never run both.
 
 The Headscale API key expires all the same: renew it before then. It can change every rule: keep it on
@@ -106,15 +105,14 @@ this one host, and run no agents there, because a run without isolation can read
   the first cycle writes one that allows only what bakers.build grants.
 - **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
   hand, so two would undo each other's work. For several workspaces,
-  [share the network](#share-the-network-with-another-workspace) instead of entering the same address twice.
+  [share the network](#share-the-network-with-another-workspace).
 - A cycle runs every 15 seconds. A person gets their rules in the first one after signing in, and
   losing sight of a machine ends access within a minute.
-- When a cycle fails, the rules stay and the sync logs it. **While the sync is stopped or failing,
-  nobody loses access either.**
+- **While the sync is stopped or failing, the rules stay**, so nobody loses access. It logs a failed cycle.
 - Devices of people who left or are blocked are deleted.
   Local Headscale users and their devices stay.
-- The sync logs every access it adds or removes. An entry marked `unconfirmed` belongs to a write whose
-  answer was lost, so Headscale may or may not have applied it.
+- The sync logs every access it adds or removes. `unconfirmed` marks a write whose
+  answer was lost, so Headscale may not have applied it.
 
 ### 3. Let the machines join
 
@@ -137,12 +135,26 @@ they open it under *Machines* in their account, tick **Private network** in its 
 restart its runner. It is off by default, and nobody else can set it, admins included.
 
 Only the owner reaches such a machine, and who sees it in bakers.build stays the same. Every service
-account with the Contributor rank in the workspace and the Member role in one of the owner's teams can
-read the machine's ID and its waiting login, not only the one the sync runs as. Clearing the tick closes
+account that is a Contributor of the workspace and a Member of one of the owner's teams can read the
+machine's ID and its waiting login, not only the sync's. Clearing the tick closes
 the machine within a minute, while the sync runs; its device stays in Headscale without a rule.
 
-**After an update from a version without this setting**, every person's machine is off, also those
-that a sync running as a person served until then: no rule until the owner ticks the box.
+**After an update from a version without this setting**, every person's machine is off until its owner
+ticks the box.
+
+### 4. Choose the SSH user
+
+SSH signs everyone in as one existing local user: `bakers`, or the **SSH user** in the machine's
+*Settings*, never `root`. Only the owner sets it on a person's machine, only a workspace admin on a
+service account's.
+
+::: warning
+Everyone who sees a service account's machine gets this user's rights, including access to the runners'
+tokens.
+:::
+
+A change applies to new sign-ins within a minute, to the published address at the next runner start.
+A new owner starts with `bakers`. An older sync opens `bakers` everywhere: update it first.
 
 ## Share the network with another workspace
 
@@ -184,16 +196,14 @@ Install [Tailscale](https://tailscale.com/download) and the [bakers CLI](/provis
 bakers tailscale up
 ```
 
-Then every machine in the network that you may see in bakers.build answers on its SSH port, as the user
-`bakers` and without a key:
+Then every machine in the network that you may see in bakers.build answers on its SSH port, without a key, as
+the machine's [SSH user](#_4-choose-the-ssh-user), `bakers` by default:
 
 ```sh
 ssh bakers@bb-build
 ```
 
-Tailscale SSH accepts no other user. On your own server, sign in as `bakers` and switch to your account
-there, for example with `sudo -iu <you>`, if you allow `bakers` to.
+Any other user is refused.
 
-Nothing but SSH is open. When you lose sight of a machine in bakers.build, the sync closes it within a
-minute, and an account that leaves every workspace of the network or is blocked loses its devices. After a change of email,
-sign in again.
+Nothing but SSH is open. An account that leaves every workspace of the network or is blocked loses its
+devices. After a change of email, sign in again.
