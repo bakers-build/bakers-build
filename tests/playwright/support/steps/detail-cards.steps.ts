@@ -5,7 +5,7 @@
 import { When, Then } from '../../bdd.fixtures';
 import { expect } from '@playwright/test';
 import type { Dialog, Page } from '@playwright/test';
-import { activities, activityRows, card, cardField, cardForm, cardRow, submitSaveForm, zone } from '../detail-cards';
+import { activities, activityRows, activityTabRows, card, cardField, cardForm, cardRow, submitSaveForm, zone } from '../detail-cards';
 
 /** Lets the server, not the browser, judge the card's input. */
 async function skipBrowserValidation(page: Page, heading: string, label: string): Promise<void> {
@@ -121,6 +121,14 @@ When('I refresh the Activities', async ({ page }) => {
 
 Then('the Activities list {string}', async ({ page }, text: string) => {
   await expect(activityRows(page).filter({ hasText: text })).toHaveCount(1, { timeout: 10000 });
+});
+
+Then('the Activities show {int} entries', async ({ page }, count: number) => {
+  await expect(activityRows(page)).toHaveCount(count, { timeout: 10000 });
+});
+
+Then('the Activities tab lists {int} entries', async ({ page }, count: number) => {
+  await expect(activityTabRows(page)).toHaveCount(count, { timeout: 10000 });
 });
 
 Then('the Activities do not list {string}', async ({ page }, text: string) => {

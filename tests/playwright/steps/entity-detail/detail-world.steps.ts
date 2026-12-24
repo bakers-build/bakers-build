@@ -190,7 +190,7 @@ function conductorId(which: string): string {
   return id;
 }
 
-Given(/^the ticket was claimed at "([^"]+)" by a run of the (first|second) conductor$/, async ({}, step: string, which: string) => {
+Given(/^the ticket was claimed (?:(\d+) times )?at "([^"]+)" by a run of the (first|second) conductor$/, async ({}, times: string | undefined, step: string, which: string) => {
   const w = requireWorld();
   php(
     [
@@ -198,7 +198,8 @@ Given(/^the ticket was claimed at "([^"]+)" by a run of the (first|second) condu
       `$t = $etm->getStorage("bb_ticket")->load(${Number(requireTicket().id)});`,
       `$c = $etm->getStorage("bb_conductor")->load(${Number(conductorId(which))});`,
       `$r = $etm->getStorage("bb_run")->create(["ticket_id" => $t->id(), "conductor_id" => $c->id(), "owner_user_id" => ${Number(w.lead)}, "state" => "done", "state_at_start" => "${step}"]); $r->save();`,
-      '\\Drupal::service("event_dispatcher")->dispatch(new \\Drupal\\bb_core\\Claim\\TicketClaimedEvent($t, $r, $c), \\Drupal\\bb_core\\Claim\\TicketClaimedEvent::NAME);',
+      `for ($i = 0; $i < ${Number(times ?? 1)}; $i++) {`,
+      '\\Drupal::service("event_dispatcher")->dispatch(new \\Drupal\\bb_core\\Claim\\TicketClaimedEvent($t, $r, $c), \\Drupal\\bb_core\\Claim\\TicketClaimedEvent::NAME); }',
     ].join(' '),
   );
 });
@@ -287,6 +288,15 @@ Then('the fixture {string} is not named {string}', async ({}, name: string, refu
 
 When('I request the detail page of fixture {string}', async ({ page }, name: string) => {
   lastStatus = (await page.goto(fixture(name).url))?.status();
+});
+
+When('I request the Activities tab of fixture {string}', async ({ page }, name: string) => {
+  lastStatus = (await page.goto(`${fixture(name).url}/activities`))?.status();
+});
+
+Then('the Activities tab opens', async ({ page }) => {
+  expect(lastStatus).toBe(200);
+  await expect(page).toHaveURL(/\/activities$/);
 });
 
 Then('the detail page is refused and shows no cards', async ({ page }) => {

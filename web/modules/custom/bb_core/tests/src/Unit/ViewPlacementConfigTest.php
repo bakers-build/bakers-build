@@ -93,10 +93,10 @@ final class ViewPlacementConfigTest extends UnitTestCase {
         self::assertSame('some', $displays[$id]['display_options']['pager']['type']);
         self::assertSame(1, $displays[$id]['display_options']['pager']['options']['items_per_page'], "$home: $id");
       }
-      // A run shows its newest activity; a detail feed the newest 20.
+      // A run shows its newest activity; a detail feed the newest 5.
       $displays = Yaml::decode($this->read($home, 'views.view.activities'))['display'];
       self::assertSame(1, $displays['run_latest']['display_options']['pager']['options']['items_per_page'], "$home: run_latest");
-      self::assertSame(20, $displays['default']['display_options']['pager']['options']['items_per_page'], "$home: feeds");
+      self::assertSame(5, $displays['default']['display_options']['pager']['options']['items_per_page'], "$home: feeds");
       // Needs attention shows the first five unhealthy tickets.
       $displays = Yaml::decode($this->read($home, 'views.view.project_overview'))['display'];
       self::assertSame(5, $displays['attention']['display_options']['pager']['options']['items_per_page'], "$home: attention");

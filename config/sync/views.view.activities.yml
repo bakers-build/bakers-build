@@ -25,10 +25,10 @@ display:
     display_options:
       title: Activities
       pager:
-        type: some
+        type: bb_some_counted
         options:
           offset: 0
-          items_per_page: 20
+          items_per_page: 5
       exposed_form:
         type: basic
         options:
@@ -125,6 +125,36 @@ display:
     position: 1
     display_options:
       arguments:
+        workspace:
+          id: workspace
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Workspace route segment'
+          plugin_id: 'null'
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: bb_workspace
+            field: slug
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
         conductor_id:
           id: conductor_id
           table: bb_run
@@ -160,6 +190,11 @@ display:
           not: false
           target_entity_type_id: bb_conductor
       defaults:
+        use_more: false
+        use_more_always: false
+        use_more_text: false
+        link_display: false
+        link_url: false
         relationships: false
         arguments: false
       relationships:
@@ -175,6 +210,11 @@ display:
           plugin_id: standard
           required: true
       display_description: "The activities of the runner's runs."
+      use_more: true
+      use_more_always: false
+      use_more_text: More
+      link_display: conductor_page
+      link_url: ''
       display_extenders: {  }
       block_hide_empty: false
     cache_metadata:
@@ -184,6 +224,141 @@ display:
         - route
         - url
       tags: {  }
+  conductor_page:
+    id: conductor_page
+    display_title: 'Runner tab'
+    display_plugin: page
+    position: 8
+    display_options:
+      pager:
+        type: full
+        options:
+          offset: 0
+          items_per_page: 50
+      arguments:
+        workspace:
+          id: workspace
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Workspace route segment'
+          plugin_id: 'null'
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
+        conductor_id:
+          id: conductor_id
+          table: bb_run
+          field: conductor_id
+          relationship: run_id
+          group_type: group
+          admin_label: ''
+          entity_type: bb_run
+          entity_field: conductor_id
+          plugin_id: entity_target_id
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: true
+          validate:
+            type: 'entity:bb_conductor'
+            fail: 'not found'
+          validate_options:
+            bundles: {  }
+            access: true
+            operation: view
+            multiple: 0
+          break_phrase: false
+          not: false
+          target_entity_type_id: bb_conductor
+      defaults:
+        pager: false
+        relationships: false
+        arguments: false
+      relationships:
+        run_id:
+          id: run_id
+          table: bb_activity
+          field: run_id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_activity
+          entity_field: run_id
+          plugin_id: standard
+          required: true
+      display_description: "All activities of the runner's runs."
+      display_extenders:
+        display_builder:
+          profile: default
+          sources:
+            -
+              source_id: component
+              source:
+                component:
+                  component_id: 'bb_theme:canvas'
+                  variant_id: null
+                  props: {  }
+                  slots:
+                    main:
+                      sources:
+                        -
+                          source_id: component
+                          source:
+                            component:
+                              component_id: 'bb_theme:zone'
+                              variant_id: null
+                              props: {  }
+                              slots:
+                                content:
+                                  sources:
+                                    -
+                                      source_id: view_rows
+                                      source: {  }
+                                      node_id: activities_conductor_rows
+                                    -
+                                      source_id: view_pager
+                                      source: {  }
+                                      node_id: activities_conductor_pager
+                          node_id: activities_conductor_zone
+              node_id: activities_conductor_canvas
+      path: _workspace/%bb_workspace/runner/%bb_conductor/activities
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+      tags: {  }
   group:
     id: group
     display_title: Group
@@ -191,6 +366,36 @@ display:
     position: 5
     display_options:
       arguments:
+        workspace:
+          id: workspace
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Workspace route segment'
+          plugin_id: 'null'
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: bb_workspace
+            field: slug
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
         group_id:
           id: group_id
           table: bb_project
@@ -226,6 +431,11 @@ display:
           not: false
           target_entity_type_id: bb_group
       defaults:
+        use_more: false
+        use_more_always: false
+        use_more_text: false
+        link_display: false
+        link_url: false
         relationships: false
         arguments: false
       relationships:
@@ -252,6 +462,11 @@ display:
           plugin_id: standard
           required: true
       display_description: "The activities of the tickets of the group's projects."
+      use_more: true
+      use_more_always: false
+      use_more_text: More
+      link_display: group_page
+      link_url: ''
       display_extenders: {  }
       block_hide_empty: false
     cache_metadata:
@@ -261,6 +476,152 @@ display:
         - route
         - url
       tags: {  }
+  group_page:
+    id: group_page
+    display_title: 'Group tab'
+    display_plugin: page
+    position: 12
+    display_options:
+      pager:
+        type: full
+        options:
+          offset: 0
+          items_per_page: 50
+      arguments:
+        workspace:
+          id: workspace
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Workspace route segment'
+          plugin_id: 'null'
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
+        group_id:
+          id: group_id
+          table: bb_project
+          field: group_id
+          relationship: project_id
+          group_type: group
+          admin_label: ''
+          entity_type: bb_project
+          entity_field: group_id
+          plugin_id: entity_target_id
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: true
+          validate:
+            type: 'entity:bb_group'
+            fail: 'not found'
+          validate_options:
+            bundles: {  }
+            access: true
+            operation: view
+            multiple: 0
+          break_phrase: false
+          not: false
+          target_entity_type_id: bb_group
+      defaults:
+        pager: false
+        relationships: false
+        arguments: false
+      relationships:
+        ticket_id:
+          id: ticket_id
+          table: bb_activity
+          field: ticket_id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_activity
+          entity_field: ticket_id
+          plugin_id: standard
+          required: true
+        project_id:
+          id: project_id
+          table: bb_ticket
+          field: project_id
+          relationship: ticket_id
+          group_type: group
+          admin_label: ''
+          entity_type: bb_ticket
+          entity_field: project_id
+          plugin_id: standard
+          required: true
+      display_description: "All activities of the tickets of the group's projects."
+      display_extenders:
+        display_builder:
+          profile: default
+          sources:
+            -
+              source_id: component
+              source:
+                component:
+                  component_id: 'bb_theme:canvas'
+                  variant_id: null
+                  props: {  }
+                  slots:
+                    main:
+                      sources:
+                        -
+                          source_id: component
+                          source:
+                            component:
+                              component_id: 'bb_theme:zone'
+                              variant_id: null
+                              props: {  }
+                              slots:
+                                content:
+                                  sources:
+                                    -
+                                      source_id: view_rows
+                                      source: {  }
+                                      node_id: activities_group_rows
+                                    -
+                                      source_id: view_pager
+                                      source: {  }
+                                      node_id: activities_group_pager
+                          node_id: activities_group_zone
+              node_id: activities_group_canvas
+      path: _workspace/%bb_workspace/group/%bb_group/activities
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+      tags: {  }
   machine:
     id: machine
     display_title: Machine
@@ -268,6 +629,36 @@ display:
     position: 2
     display_options:
       arguments:
+        owner:
+          id: owner
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Owner route segment'
+          plugin_id: 'null'
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: user
+            field: ''
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
         machine:
           id: machine
           table: bb_conductor
@@ -303,6 +694,11 @@ display:
           not: false
           target_entity_type_id: bb_machine
       defaults:
+        use_more: false
+        use_more_always: false
+        use_more_text: false
+        link_display: false
+        link_url: false
         relationships: false
         arguments: false
       relationships:
@@ -329,6 +725,11 @@ display:
           plugin_id: standard
           required: true
       display_description: "The activities of runs on the machine's runners."
+      use_more: true
+      use_more_always: false
+      use_more_text: More
+      link_display: machine_page
+      link_url: ''
       display_extenders: {  }
       block_hide_empty: false
     cache_metadata:
@@ -338,6 +739,152 @@ display:
         - route
         - url
       tags: {  }
+  machine_page:
+    id: machine_page
+    display_title: 'Machine tab'
+    display_plugin: page
+    position: 9
+    display_options:
+      pager:
+        type: full
+        options:
+          offset: 0
+          items_per_page: 50
+      arguments:
+        owner:
+          id: owner
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Owner route segment'
+          plugin_id: 'null'
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
+        machine:
+          id: machine
+          table: bb_conductor
+          field: machine
+          relationship: conductor_id
+          group_type: group
+          admin_label: ''
+          entity_type: bb_conductor
+          entity_field: machine
+          plugin_id: entity_target_id
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: true
+          validate:
+            type: 'entity:bb_machine'
+            fail: 'not found'
+          validate_options:
+            bundles: {  }
+            access: true
+            operation: view
+            multiple: 0
+          break_phrase: false
+          not: false
+          target_entity_type_id: bb_machine
+      defaults:
+        pager: false
+        relationships: false
+        arguments: false
+      relationships:
+        run_id:
+          id: run_id
+          table: bb_activity
+          field: run_id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_activity
+          entity_field: run_id
+          plugin_id: standard
+          required: true
+        conductor_id:
+          id: conductor_id
+          table: bb_run
+          field: conductor_id
+          relationship: run_id
+          group_type: group
+          admin_label: ''
+          entity_type: bb_run
+          entity_field: conductor_id
+          plugin_id: standard
+          required: true
+      display_description: "All activities of runs on the machine's runners."
+      display_extenders:
+        display_builder:
+          profile: default
+          sources:
+            -
+              source_id: component
+              source:
+                component:
+                  component_id: 'bb_theme:canvas'
+                  variant_id: null
+                  props: {  }
+                  slots:
+                    main:
+                      sources:
+                        -
+                          source_id: component
+                          source:
+                            component:
+                              component_id: 'bb_theme:zone'
+                              variant_id: null
+                              props: {  }
+                              slots:
+                                content:
+                                  sources:
+                                    -
+                                      source_id: view_rows
+                                      source: {  }
+                                      node_id: activities_machine_rows
+                                    -
+                                      source_id: view_pager
+                                      source: {  }
+                                      node_id: activities_machine_pager
+                          node_id: activities_machine_zone
+              node_id: activities_machine_canvas
+      path: user/%user/machine/%bb_machine/activities
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+      tags: {  }
   project:
     id: project
     display_title: Project
@@ -345,6 +892,36 @@ display:
     position: 3
     display_options:
       arguments:
+        workspace:
+          id: workspace
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Workspace route segment'
+          plugin_id: 'null'
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: bb_workspace
+            field: slug
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
         project_id:
           id: project_id
           table: bb_ticket
@@ -379,12 +956,47 @@ display:
           break_phrase: false
           not: false
           target_entity_type_id: bb_project
+        project_key:
+          id: project_key
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Project route segment'
+          plugin_id: 'null'
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: bb_project
+            field: key
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
       row:
         type: 'entity:bb_activity'
         options:
           relationship: none
           view_mode: compact
       defaults:
+        use_more: false
+        use_more_always: false
+        use_more_text: false
+        link_display: false
+        link_url: false
         row: false
         relationships: false
         arguments: false
@@ -401,6 +1013,11 @@ display:
           plugin_id: standard
           required: true
       display_description: "The activities of the project's tickets, as compact rows."
+      use_more: true
+      use_more_always: false
+      use_more_text: More
+      link_display: custom_url
+      link_url: '/{{ raw_arguments.workspace }}/project/{{ raw_arguments.project_key|lower }}/activities'
       display_extenders: {  }
       block_hide_empty: false
     cache_metadata:
@@ -409,6 +1026,147 @@ display:
         - 'languages:language_interface'
         - route
         - url
+      tags: {  }
+  project_page:
+    id: project_page
+    display_title: 'Project tab'
+    display_plugin: page
+    position: 10
+    display_options:
+      pager:
+        type: full
+        options:
+          offset: 0
+          items_per_page: 50
+      arguments:
+        workspace:
+          id: workspace
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Workspace route segment'
+          plugin_id: 'null'
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
+        project_id:
+          id: project_id
+          table: bb_ticket
+          field: project_id
+          relationship: ticket_id
+          group_type: group
+          admin_label: ''
+          entity_type: bb_ticket
+          entity_field: project_id
+          plugin_id: entity_target_id
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: true
+          validate:
+            type: bb_project_reference
+            fail: 'not found'
+          validate_options:
+            bundles: {  }
+            access: true
+            operation: view
+            multiple: 0
+          break_phrase: false
+          not: false
+          target_entity_type_id: bb_project
+      row:
+        type: 'entity:bb_activity'
+        options:
+          relationship: none
+          view_mode: compact
+      defaults:
+        pager: false
+        row: false
+        relationships: false
+        arguments: false
+      relationships:
+        ticket_id:
+          id: ticket_id
+          table: bb_activity
+          field: ticket_id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_activity
+          entity_field: ticket_id
+          plugin_id: standard
+          required: true
+      display_description: "All activities of the project's tickets, as compact rows."
+      display_extenders:
+        display_builder:
+          profile: default
+          sources:
+            -
+              source_id: component
+              source:
+                component:
+                  component_id: 'bb_theme:canvas'
+                  variant_id: null
+                  props: {  }
+                  slots:
+                    main:
+                      sources:
+                        -
+                          source_id: component
+                          source:
+                            component:
+                              component_id: 'bb_theme:zone'
+                              variant_id: null
+                              props: {  }
+                              slots:
+                                content:
+                                  sources:
+                                    -
+                                      source_id: view_rows
+                                      source: {  }
+                                      node_id: activities_project_rows
+                                    -
+                                      source_id: view_pager
+                                      source: {  }
+                                      node_id: activities_project_pager
+                          node_id: activities_project_zone
+              node_id: activities_project_canvas
+      path: _workspace/%bb_workspace/project/%bb_project/activities
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - url
+        - url.query_args
       tags: {  }
   run_latest:
     id: run_latest
@@ -491,6 +1249,36 @@ display:
     position: 4
     display_options:
       arguments:
+        workspace:
+          id: workspace
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Workspace route segment'
+          plugin_id: 'null'
+          default_action: default
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: bb_route_entity
+          default_argument_options:
+            entity_type: bb_workspace
+            field: slug
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
         teams_target_id:
           id: teams_target_id
           table: bb_project__teams
@@ -526,6 +1314,11 @@ display:
           not: false
           target_entity_type_id: bb_team
       defaults:
+        use_more: false
+        use_more_always: false
+        use_more_text: false
+        link_display: false
+        link_url: false
         relationships: false
         arguments: false
       relationships:
@@ -552,6 +1345,11 @@ display:
           plugin_id: standard
           required: true
       display_description: "The activities of the tickets of the team's projects."
+      use_more: true
+      use_more_always: false
+      use_more_text: More
+      link_display: team_page
+      link_url: ''
       display_extenders: {  }
       block_hide_empty: false
     cache_metadata:
@@ -561,13 +1359,176 @@ display:
         - route
         - url
       tags: {  }
+  team_page:
+    id: team_page
+    display_title: 'Team tab'
+    display_plugin: page
+    position: 11
+    display_options:
+      pager:
+        type: full
+        options:
+          offset: 0
+          items_per_page: 50
+      arguments:
+        workspace:
+          id: workspace
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Workspace route segment'
+          plugin_id: 'null'
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
+        teams_target_id:
+          id: teams_target_id
+          table: bb_project__teams
+          field: teams_target_id
+          relationship: project_id
+          group_type: group
+          admin_label: ''
+          entity_type: bb_project
+          entity_field: teams
+          plugin_id: entity_target_id
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: true
+          validate:
+            type: 'entity:bb_team'
+            fail: 'not found'
+          validate_options:
+            bundles: {  }
+            access: true
+            operation: view
+            multiple: 0
+          break_phrase: false
+          not: false
+          target_entity_type_id: bb_team
+      defaults:
+        pager: false
+        relationships: false
+        arguments: false
+      relationships:
+        ticket_id:
+          id: ticket_id
+          table: bb_activity
+          field: ticket_id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_activity
+          entity_field: ticket_id
+          plugin_id: standard
+          required: true
+        project_id:
+          id: project_id
+          table: bb_ticket
+          field: project_id
+          relationship: ticket_id
+          group_type: group
+          admin_label: ''
+          entity_type: bb_ticket
+          entity_field: project_id
+          plugin_id: standard
+          required: true
+      display_description: "All activities of the tickets of the team's projects."
+      display_extenders:
+        display_builder:
+          profile: default
+          sources:
+            -
+              source_id: component
+              source:
+                component:
+                  component_id: 'bb_theme:canvas'
+                  variant_id: null
+                  props: {  }
+                  slots:
+                    main:
+                      sources:
+                        -
+                          source_id: component
+                          source:
+                            component:
+                              component_id: 'bb_theme:zone'
+                              variant_id: null
+                              props: {  }
+                              slots:
+                                content:
+                                  sources:
+                                    -
+                                      source_id: view_rows
+                                      source: {  }
+                                      node_id: activities_team_rows
+                                    -
+                                      source_id: view_pager
+                                      source: {  }
+                                      node_id: activities_team_pager
+                          node_id: activities_team_zone
+              node_id: activities_team_canvas
+      path: _workspace/%bb_workspace/team/%bb_team/activities
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+      tags: {  }
   ticket:
     id: ticket
     display_title: 'Activity tab'
     display_plugin: page
     position: 7
     display_options:
-      title: 'Activity'
+      title: Activity
+      fields:
+        created:
+          id: created
+          table: bb_activity
+          field: created
+          relationship: none
+          group_type: group
+          admin_label: 'Day heading'
+          entity_type: bb_activity
+          entity_field: created
+          plugin_id: field
+          label: ''
+          exclude: true
+          type: bb_time
+          settings:
+            date_only: false
+            day: true
       pager:
         type: none
         options:
@@ -575,6 +1536,36 @@ display:
       cache:
         type: none
         options: {  }
+      sorts:
+        bb_order:
+          id: bb_order
+          table: bb_activity
+          field: bb_order
+          relationship: none
+          group_type: group
+          admin_label: ''
+          plugin_id: bb_order
+          order: DESC
+          expose:
+            label: ''
+            field_identifier: bb_order
+          exposed: false
+          granularity: second
+        id:
+          id: id
+          table: bb_activity
+          field: id
+          relationship: none
+          group_type: group
+          admin_label: ''
+          entity_type: bb_activity
+          entity_field: id
+          plugin_id: standard
+          order: DESC
+          expose:
+            label: ''
+            field_identifier: id
+          exposed: false
       arguments:
         workspace:
           id: workspace
@@ -666,36 +1657,6 @@ display:
           break_phrase: false
           not: false
           target_entity_type_id: bb_ticket
-      sorts:
-        bb_order:
-          id: bb_order
-          table: bb_activity
-          field: bb_order
-          relationship: none
-          group_type: group
-          admin_label: ''
-          plugin_id: bb_order
-          order: DESC
-          expose:
-            label: ''
-            field_identifier: bb_order
-          exposed: false
-          granularity: second
-        id:
-          id: id
-          table: bb_activity
-          field: id
-          relationship: none
-          group_type: group
-          admin_label: ''
-          entity_type: bb_activity
-          entity_field: id
-          plugin_id: standard
-          order: DESC
-          expose:
-            label: ''
-            field_identifier: id
-          exposed: false
       filters:
         bb_segment:
           id: bb_segment
@@ -753,23 +1714,6 @@ display:
         operator: AND
         groups:
           1: AND
-      fields:
-        created:
-          id: created
-          table: bb_activity
-          field: created
-          relationship: none
-          group_type: group
-          admin_label: 'Day heading'
-          entity_type: bb_activity
-          entity_field: created
-          plugin_id: field
-          label: ''
-          exclude: true
-          type: bb_time
-          settings:
-            date_only: false
-            day: true
       style:
         type: bb_rows
         options:
@@ -785,17 +1729,16 @@ display:
           relationship: none
           view_mode: in_ticket
       defaults:
+        cache: false
         title: false
         pager: false
-        cache: false
-        arguments: false
-        sorts: false
-        filters: false
-        filter_groups: false
-        fields: false
         style: false
         row: false
-      path: _workspace/%bb_workspace/ticket/%bb_ticket/activity
+        fields: false
+        sorts: false
+        arguments: false
+        filters: false
+        filter_groups: false
       display_description: "The ticket's activity tab."
       display_extenders:
         display_builder:
@@ -827,6 +1770,7 @@ display:
                             view_mode: inspector
                           node_id: activities_ticket_inspector
               node_id: activities_ticket_canvas
+      path: _workspace/%bb_workspace/ticket/%bb_ticket/activity
     cache_metadata:
       max-age: -1
       contexts:

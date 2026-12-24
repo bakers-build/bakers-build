@@ -187,7 +187,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     ] as [$display, $argument, $tag]) {
       $view = Views::getView('activities');
       self::assertNotNull($view);
-      $build = $view->buildRenderable($display, [$argument]);
+      $build = $view->buildRenderable($display, $display === 'run_latest' ? [$argument] : ['acme', $argument, 'BB']);
       self::assertIsArray($build);
       $this->container->get('renderer')->renderInIsolation($build);
       foreach (['bb_activity_list', $tag] as $expected) {
@@ -487,7 +487,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     $view = Views::getView('activities');
     self::assertNotNull($view);
     $view->setDisplay('project');
-    $view->setArguments([(string) $this->project->id()]);
+    $view->setArguments(['acme', (string) $this->project->id(), 'BB']);
     $view->execute();
     $html = '';
     foreach (array_column($view->result, '_entity') as $activity) {

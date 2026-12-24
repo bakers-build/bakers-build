@@ -1049,7 +1049,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     'view.runs.team_runs' => 403,
     'view.projects.team_projects_page' => 403,
     'entity.bb_group.canonical' => 403,
-    'view.projects.group_projects_page' => 404,
+    'view.projects.group_projects_page' => 403,
     'bb_core.bb_group.settings' => 403,
     'entity.bb_conductor.canonical' => 403,
     'bb_core.bb_conductor.settings' => 403,
