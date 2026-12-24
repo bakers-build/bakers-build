@@ -217,20 +217,22 @@ export class DrupalBbRemote implements BbRemote {
 
   async machineCapacity(
     hostKey: string,
-  ): Promise<{ maxParallel: number; currentLoad: number } | null> {
-    // Shared host budget (BB-353 D5): read bb_machine after heartbeat so
-    // current_load is peers + this process. Filter on host_key (MachineContext
-    // stem), not the composed conductor_id.
+  ): Promise<{ maxParallel: number; ticketsTaken: number } | null> {
+    // Filter on host_key (MachineContext stem), not the composed conductor_id.
     const row = await this.api
       .collection('bb_machine')
       .where('host_key', '=', hostKey)
-      .fields(['max_parallel', 'current_load'])
+      .fields(['max_parallel', 'tickets_taken', 'current_load'])
       .first();
     const maxParallel = row?.attr<number>('max_parallel');
     if (!row || maxParallel == null) return null;
     return {
       maxParallel,
-      currentLoad: row.attr<number>('current_load') ?? 0,
+      // An older server counts runs only.
+      ticketsTaken:
+        row.attr<number>('tickets_taken') ??
+        row.attr<number>('current_load') ??
+        0,
     };
   }
 

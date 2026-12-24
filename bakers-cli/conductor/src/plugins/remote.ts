@@ -422,14 +422,13 @@ export interface BbRemote {
   listConductors(owner?: 'me'): Promise<ConductorStatus[]>;
   activeRunCount(conductorId: string): Promise<number>;
   /**
-   * Shared host capacity for this `host_key` (bb_machine, BB-353 D5).
-   * After a heartbeat that reported this process's load, `currentLoad` is the
-   * sum of online conductors on the machine (peers + self). Null when the
-   * machine row or its budget is unreadable — callers claim nothing.
+   * The places of this `host_key` (bb_machine): how many tickets it takes on
+   * and how many it has, over all its conductors. Null when the machine row or
+   * its budget is unreadable — callers claim nothing.
    */
   machineCapacity(
     hostKey: string,
-  ): Promise<{ maxParallel: number; currentLoad: number } | null>;
+  ): Promise<{ maxParallel: number; ticketsTaken: number } | null>;
   fetchActiveRuns(conductorId: string): Promise<ActiveRun[]>;
   claimNext(claim: ClaimOptions): Promise<ClaimedRun | ClaimWithheld | null>;
   getTicket(ticketUuid: string): Promise<Ticket>;

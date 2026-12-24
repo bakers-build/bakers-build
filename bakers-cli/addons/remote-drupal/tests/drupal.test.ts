@@ -186,19 +186,19 @@ describe('DrupalBbRemote', () => {
     expect(col.count).toHaveBeenCalled();
   });
 
-  it('machineCapacity reads bb_machine by host_key (BB-353 D5)', async () => {
+  it.each([
+    ['the tickets taken', { tickets_taken: 3, current_load: 1 }],
+    ['the runs of a server without tickets_taken', { current_load: 3 }],
+  ])('machineCapacity reads bb_machine by host_key: %s', async (_what, attrs) => {
     const col = fakeCollection({
-      first: fakeResource('machine-uuid', {
-        max_parallel: 4,
-        current_load: 3,
-      }),
+      first: fakeResource('machine-uuid', { max_parallel: 4, ...attrs }),
     });
     const collection = vi.fn(() => col);
     const remote = new DrupalBbRemote(fakeClient({ collection }));
 
     expect(await remote.machineCapacity('dev-box')).toEqual({
       maxParallel: 4,
-      currentLoad: 3,
+      ticketsTaken: 3,
     });
     expect(collection).toHaveBeenCalledWith('bb_machine');
     expect(col.where).toHaveBeenCalledWith('host_key', '=', 'dev-box');

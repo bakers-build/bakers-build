@@ -10,6 +10,7 @@ import type {
   BbRemote,
   ClaimedRun,
   ClaimOptions,
+  ClaimWithheld,
   ConductorFileConfig,
   ConductorRegistration,
   ConductorStatus,
@@ -136,8 +137,12 @@ export interface MarkFailedCall {
 
 interface FakeMachineState {
   maxParallel: number;
-  /** Per-conductor load contributions; machine current_load is their sum. */
-  conductorLoads: Map<string, number>;
+  /** The conductors on this machine. */
+  conductors: Set<string>;
+  /** Places held by tickets that are not seeded. */
+  others: number;
+  /** The tickets it has taken on; a frozen or closed one holds no place. */
+  tickets: Set<string>;
 }
 
 export class FakeBbRemote implements BbRemote {
@@ -224,21 +229,19 @@ export class FakeBbRemote implements BbRemote {
 
   async registerConductor(reg: ConductorRegistration): Promise<string> {
     this.conductorStatus = 'online';
-    // Ensure the host machine exists so machineCapacity is readable after
-    // registration even before the first heartbeat with a non-zero load.
-    this.touchMachine(reg.host_key ?? reg.id, reg.id, 0);
+    // Ensure the host machine exists so machineCapacity is readable after registration.
+    this.touchMachine(reg.host_key ?? reg.id, reg.id);
     return 'fake-conductor-uuid';
   }
 
   async heartbeat(
     reg: ConductorRegistration,
-    currentLoad: number,
+    _currentLoad: number,
     _leaseSeconds?: number,
   ): Promise<string> {
-    // Mirrors the server: a heartbeat always brings the conductor online and
-    // replaces this conductor's contribution to machine.current_load (D5).
+    // Mirrors the server: a heartbeat always brings the conductor online.
     this.conductorStatus = 'online';
-    this.touchMachine(reg.host_key ?? reg.id, reg.id, currentLoad);
+    this.touchMachine(reg.host_key ?? reg.id, reg.id);
     return this.conductorStatus;
   }
 
@@ -285,54 +288,45 @@ export class FakeBbRemote implements BbRemote {
     }
   }
 
-  /**
-   * Seed peer/host load for multi-conductor budget tests (BB-353 D5).
-   * Uses a synthetic peer key so a later heartbeat for the real conductor
-   * replaces only that conductor's contribution and keeps the peer load.
-   */
-  seedMachineLoad(
+  /** Sets a machine's places, and how many of them unseeded tickets hold. */
+  seedMachinePlaces(
     hostKey: string,
-    opts: { currentLoad: number; maxParallel?: number },
+    opts: { ticketsTaken: number; maxParallel?: number },
   ): void {
-    const m = this.machines.get(hostKey) ?? {
-      maxParallel: opts.maxParallel ?? 1,
-      conductorLoads: new Map<string, number>(),
-    };
-    m.conductorLoads.set('__peer__', opts.currentLoad);
-    if (opts.maxParallel !== undefined) {
-      m.maxParallel = opts.maxParallel;
-    }
-    this.machines.set(hostKey, m);
+    const m = this.machine(hostKey, opts.maxParallel ?? 1);
+    m.others = opts.ticketsTaken;
+    if (opts.maxParallel !== undefined) m.maxParallel = opts.maxParallel;
   }
 
   async machineCapacity(
     hostKey: string,
-  ): Promise<{ maxParallel: number; currentLoad: number } | null> {
+  ): Promise<{ maxParallel: number; ticketsTaken: number } | null> {
     const m = this.machines.get(hostKey);
-    if (!m) return null;
-    let currentLoad = 0;
-    for (const load of m.conductorLoads.values()) {
-      currentLoad += load;
-    }
-    return { maxParallel: m.maxParallel, currentLoad };
+    return m
+      ? { maxParallel: m.maxParallel, ticketsTaken: this.ticketsTaken(m) }
+      : null;
   }
 
-  private touchMachine(
-    hostKey: string,
-    conductorId: string,
-    load: number,
-  ): void {
-    const existing = this.machines.get(hostKey);
-    if (existing) {
-      // Mirrors the server: a heartbeat never changes the budget.
-      existing.conductorLoads.set(conductorId, load);
-      return;
-    }
-    this.machines.set(hostKey, {
-      // Mirrors the server's bb_machine default.
-      maxParallel: 5,
-      conductorLoads: new Map<string, number>([[conductorId, load]]),
+  private ticketsTaken(m: FakeMachineState): number {
+    const held = [...m.tickets].filter((uuid) => {
+      const t = this.tickets[uuid];
+      return !t?.frozen && !t?.closed;
     });
+    return m.others + held.length;
+  }
+
+  // Mirrors the server's bb_machine default budget; a heartbeat never changes it.
+  private machine(hostKey: string, maxParallel = 5): FakeMachineState {
+    let m = this.machines.get(hostKey);
+    if (!m) {
+      m = { maxParallel, conductors: new Set(), others: 0, tickets: new Set() };
+      this.machines.set(hostKey, m);
+    }
+    return m;
+  }
+
+  private touchMachine(hostKey: string, conductorId: string): void {
+    this.machine(hostKey).conductors.add(conductorId);
   }
 
   async fetchActiveRuns(_conductorId: string): Promise<ActiveRun[]> {
@@ -360,12 +354,34 @@ export class FakeBbRemote implements BbRemote {
   /** Every claim request, in order. */
   readonly claims: ClaimOptions[] = [];
 
-  async claimNext(claim: ClaimOptions): Promise<ClaimedRun | null> {
+  /** Mirrors the server: a ticket with a place gets its run, any other needs a free place. */
+  async claimNext(
+    claim: ClaimOptions,
+  ): Promise<ClaimedRun | ClaimWithheld | null> {
     this.claims.push(claim);
-    const at = this.queue.findIndex(
+    const m = [...this.machines.values()].find((candidate) =>
+      candidate.conductors.has(claim.conductorId),
+    );
+    const waiting = this.queue.filter(
       (r) => !claim.excludeTickets?.includes(r.ticketUuid),
     );
-    return at < 0 ? null : (this.queue.splice(at, 1)[0] ?? null);
+    const taken = m ? this.ticketsTaken(m) : 0;
+    const run = waiting.find(
+      (r) => !m || m.tickets.has(r.ticketUuid) || taken < m.maxParallel,
+    );
+    if (run) {
+      this.queue.splice(this.queue.indexOf(run), 1);
+      m?.tickets.add(run.ticketUuid);
+      return run;
+    }
+    return m && waiting.length
+      ? {
+          reason: 'machine_capacity',
+          occupancy: taken,
+          capacity: m.maxParallel,
+          retryAt: null,
+        }
+      : null;
   }
 
   async getTicket(ticketUuid: string): Promise<Ticket> {

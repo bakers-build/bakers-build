@@ -1,9 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { VmBackend } from './backend.js';
-import { holdSlot } from './slots.js';
 
 const shortHash = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 8);
@@ -32,22 +31,29 @@ export function sandboxFor(
   return undefined;
 }
 
-/**
- * Whether `name` runs. If so, no claim stops it before the next command in it, which would start it
- * again outside `maxSandboxes`; with a runner's `pid`, until its release.
- */
-export const holdRunning = (
-  cachePath: string,
-  list: VmBackend['list'],
-  name: string,
-  pid?: number,
-) =>
-  holdSlot(cachePath, name, {
-    runs: async () =>
-      (await list()).some((vm) => vm.running && vm.name === name),
-    pid,
-    now: Date.now,
+/** Whether `name` runs: the next command in a stopped one would start it. */
+export const isRunning = async (list: VmBackend['list'], name: string) =>
+  (await list()).some((vm) => vm.running && vm.name === name);
+
+/** How long a command let in may take until its own process shows. */
+const START_MS = 10_000;
+const commandFile = (cachePath: string, name: string) =>
+  join(cachePath, `${name}.command`);
+
+/** Notes that a command is let into `name` now. */
+export const markCommand = (cachePath: string, name: string) =>
+  writeFileSync(commandFile(cachePath, name), String(Date.now()), {
+    mode: 0o600,
   });
+
+/** Whether a command was let into `name` just now, by any runner of the host. */
+export const commandStarts = (cachePath: string, name: string) => {
+  const file = commandFile(cachePath, name);
+  return (
+    existsSync(file) &&
+    Date.now() - Number(readFileSync(file, 'utf8')) < START_MS
+  );
+};
 
 /** The main clone holding the config, linked worktrees included (as core's deriveCheckoutRoot); undefined outside Git (the warm-up then stays off). */
 export const projectRootOf = (configPath: string) => {

@@ -30,6 +30,14 @@ it('contributes an isolating runtime only at machine scope', () => {
   expect(runtimes!([], { shared: true })[0]?.shared).toBe(true);
   expect(runtimes!([], { prompt: 'Sandbox.' })[0]?.prompt).toBe('Sandbox.');
   expect(runtimes!([], {})[0]?.prompt).toBeUndefined();
+  expect(runtimes!([], {})[0]?.ticketMemory).toEqual({
+    bytes: 8 * 1024 ** 3,
+    warm: false,
+  });
+  expect(runtimes!([], { memory: '512m', warm: {} })[0]?.ticketMemory).toEqual({
+    bytes: 512 * 1024 ** 2,
+    warm: true,
+  });
 });
 
 it('declares allowHosts, memory, cpus, image, kits, kitArgs, maxSandboxes, prompt, secrets, shared, trimPageCache and warm as its only options, with the documented defaults', () => {
@@ -54,9 +62,8 @@ it('declares allowHosts, memory, cpus, image, kits, kitArgs, maxSandboxes, promp
   expect(schema.properties.memory.default).toBe('8g');
   expect(schema.properties.cpus.default).toBe(4);
   expect(schema.properties.trimPageCache.default).toBe(true);
-  // maxSandboxes: computed from the host's RAM, so no static default.
-  expect(schema.properties.maxSandboxes).not.toHaveProperty('default');
-  expect(schema.properties.maxSandboxes.minimum).toBe(1);
+  // Still accepted, so a config that sets it loads.
+  expect(schema.properties.maxSandboxes).toMatchObject({ deprecated: true });
   // warm: off when absent; an unknown key or maxAgeDays below 1 is rejected.
   const warm = schema.properties.warm;
   expect(warm).not.toHaveProperty('default');
