@@ -136,6 +136,8 @@ export interface VmBackend {
 
   list(): Promise<VmInfo[]>;
   exists(name: string): Promise<boolean>;
+  /** What {@link create} needs and may fail to get (an image); awaited before a sandbox is removed to replace it. */
+  prepare?(agent: VmAgent): Promise<unknown>;
   create(spec: VmSpec): Promise<void>;
   /**
    * Readies a sandbox for the run of `agent`, or for a command (no `agent`), when `exec` alone

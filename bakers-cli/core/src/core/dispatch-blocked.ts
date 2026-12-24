@@ -7,6 +7,8 @@ export class DispatchBlocked extends Error {
     message: string,
     /** True once the cause is gone. */
     readonly recheck: () => boolean | Promise<boolean>,
+    /** The message tells a person what to do; the conductor shows it on the ticket. */
+    readonly needsPerson = false,
   ) {
     super(message);
     this.name = 'DispatchBlocked';
