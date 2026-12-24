@@ -74,6 +74,8 @@ export interface ConductorStartContext {
   id: string;
   project: string;
   variant: string;
+  /** The runner is not registered yet, so it cannot ask to join; absent when the server slot offers no VPN call. */
+  vpn?: Pick<VpnAccess, 'session'>;
 }
 
 /** The preview transport settings the bakers server hands its runner. */
@@ -102,6 +104,8 @@ export interface VpnSession {
   machine_uuid?: string | null;
   /** False: this machine's owner did not opt in, so a request to join is refused; an older server sends none. */
   may_join?: boolean;
+  /** The local user SSH signs in as on this machine; an older server sends none, which means `bakers`. */
+  ssh_user?: string;
 }
 
 /** The runner's VPN calls on its bakers server, as this conductor. */

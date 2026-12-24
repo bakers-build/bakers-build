@@ -9,6 +9,7 @@ import type {
   RunnerCheckRow,
   RunnerContext,
 } from '@bakers-build/conductor/contract';
+import { sshUserOf } from './policy.js';
 
 /** How long a machine waits to be admitted. */
 const JOIN_MS = 180_000;
@@ -38,10 +39,9 @@ type VpnState =
 /** `runner_check`: the VPN row. */
 export async function checkVpn(
   ctx: RunnerContext,
-  sshUser: string,
   secret?: string,
 ): Promise<RunnerCheckRow> {
-  const state = await vpnState(ctx, sshUser, secret);
+  const state = await vpnState(ctx, secret);
   switch (state.kind) {
     case 'off':
       return {
@@ -68,7 +68,6 @@ export async function checkVpn(
  */
 export async function joinVpn(
   ctx: RunnerContext,
-  sshUser: string,
   secret?: string,
 ): Promise<{ stop(): Promise<void> } | undefined> {
   const secrets: string[] = [];
@@ -77,7 +76,7 @@ export async function joinVpn(
     ctx.logger.warn({}, redact(`vpn: join failed — ${reason}`, secrets));
   };
   try {
-    const state = await vpnState(ctx, sshUser, secret);
+    const state = await vpnState(ctx, secret);
     if (state.kind === 'missing') ctx.logger.warn({}, state.text);
     if (state.kind !== 'join') return undefined;
     if (!state.secret) {
@@ -199,7 +198,6 @@ function ofOtherMachine(
 
 async function vpnState(
   ctx: RunnerContext,
-  sshUser: string,
   secret?: string,
 ): Promise<VpnState> {
   if (!ctx.vpn || !ctx.machineId) return { kind: 'off' };
@@ -240,6 +238,12 @@ async function vpnState(
     return missing(
       `this machine is signed in to ${other}, not ${login}`,
       'run `tailscale logout` to let the runner join',
+    );
+  const sshUser = sshUserOf(session.ssh_user);
+  if (sshUser === undefined)
+    return missing(
+      'the SSH user set for this machine is not a plain local user name',
+      "change SSH user in the machine's Settings in bakers.build",
     );
   if (!(await run('id', ['-u', sshUser])).ok)
     return missing(

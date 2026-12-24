@@ -22,8 +22,8 @@ use Symfony\Component\Routing\Route;
  * A runner's VPN login server (its workspace's, or NULL) and machine UUID.
  *
  * The UUID is what the machine's own network tag carries; `may_join` is FALSE
- * while the owner of a person's machine did not opt in. No secret: bakers holds
- * no key to that network.
+ * while the owner of a person's machine did not opt in; `ssh_user` is the local
+ * user SSH signs in as there. No secret: bakers holds no key to that network.
  */
 final class VpnSessionResource extends ResourceBase implements ContainerInjectionInterface {
 
@@ -31,7 +31,7 @@ final class VpnSessionResource extends ResourceBase implements ContainerInjectio
 
   private const TYPE = 'bb_vpn_session';
 
-  private const FIELDS = ['login_server', 'machine_uuid', 'may_join'];
+  private const FIELDS = ['login_server', 'machine_uuid', 'may_join', 'ssh_user'];
 
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -76,6 +76,7 @@ final class VpnSessionResource extends ResourceBase implements ContainerInjectio
       'login_server' => is_string($login) && $login !== '' ? $login : NULL,
       'machine_uuid' => $machine?->uuid(),
       'may_join' => $machine === NULL || $this->visibility->mayJoinNetwork($machine),
+      'ssh_user' => $machine?->getSshUser() ?? 'bakers',
     ];
     return $this->plainResponse($request, self::plainResourceType(self::TYPE, self::FIELDS), (string) $conductor->uuid(), $values);
   }

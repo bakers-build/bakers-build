@@ -37,9 +37,10 @@ final class VpnNetwork {
   /**
    * The machines of a workspace's network an account's sync gets, by ID.
    *
-   * @return list<array{machine_id: string, uuid: string, viewers: list<string>, login_id: string|null}>
+   * @return list<array{machine_id: string, uuid: string, viewers: list<string>, login_id: string|null, ssh_user: string}>
    *   Each machine with its viewers among the active members, as UUIDs, and
-   *   the ID of its waiting login. An ID registered twice is left out.
+   *   the ID of its waiting login, and the local user SSH signs in as. An ID
+   *   registered twice is left out.
    */
   public function machines(BbWorkspaceInterface $owner, AccountInterface $account): array {
     $members = $this->members->uuids($owner);
@@ -57,6 +58,7 @@ final class VpnNetwork {
         'uuid' => (string) $machine->uuid(),
         'viewers' => array_values(array_intersect_key($members, array_flip($this->visibility->viewerIds($machine)))),
         'login_id' => is_string($login_id) ? $login_id : NULL,
+        'ssh_user' => $machine->getSshUser(),
       ];
     }
     ksort($machines);

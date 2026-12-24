@@ -185,7 +185,7 @@ describe('access rules', () => {
         {
           action: 'accept',
           src: ['ann@example.com'],
-          dst: ['tag:bb-machine'],
+          dst: [BOX_TAG],
           users: ['bakers'],
         },
       ],
@@ -343,6 +343,46 @@ describe('policy writes', () => {
     ]);
     for (const { time } of events(w.lines))
       expect(new Date(time).toISOString()).toBe(time);
+  });
+
+  it('writes a changed SSH user in the next cycle and logs it once', async () => {
+    const as = (ssh_user?: unknown) =>
+      data({
+        machines: [
+          {
+            machine_id: 'Box',
+            uuid: BOX,
+            viewers: [ANN],
+            login_id: null,
+            ssh_user,
+          },
+        ],
+      });
+    const w = world({ data: as(), nodes: [box()] });
+    await w.sync();
+    expect(w.s.policy?.ssh[0].users).toEqual(['bakers']);
+    w.lines.length = 0;
+    w.s.data = as('coder');
+    await w.sync();
+    expect(w.s.policy?.ssh.map((r: any) => [r.dst, r.users])).toEqual([
+      [[BOX_TAG], ['coder']],
+    ]);
+    w.calls.length = 0;
+    await w.sync();
+    expect(w.writes()).toEqual([]);
+    expect(events(w.lines)).toEqual([
+      {
+        event: 'ssh_user_changed',
+        machine: BOX,
+        from: 'bakers',
+        to: 'coder',
+        time: expect.any(String),
+      },
+    ]);
+    w.s.data = as('root');
+    await w.sync();
+    expect(w.s.policy?.ssh).toEqual([]);
+    expect(rules(w.s.policy)).toEqual([]);
   });
 
   it('replaces a live rule that has no source or destination', async () => {
