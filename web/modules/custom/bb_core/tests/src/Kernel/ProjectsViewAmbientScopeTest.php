@@ -192,7 +192,7 @@ final class ProjectsViewAmbientScopeTest extends KernelTestBase {
       'group_id' => $this->fixture('a', 'bb_group')->id(),
       'owner_user_id' => $orphan_owner->id(),
     ]);
-    $orphan_owner->delete();
+    $orphan_owner->setSyncing(TRUE)->delete();
 
     $account = $this->createAccount('scope-bypasser', [
       'administer bakers', 'view bb_project',

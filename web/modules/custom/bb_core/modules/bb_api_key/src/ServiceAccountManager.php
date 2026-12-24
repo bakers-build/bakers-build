@@ -6,11 +6,10 @@ namespace Drupal\bb_api_key;
 
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
-use Drupal\Core\Session\UserSessionRepositoryInterface;
 use Drupal\consumers\Entity\ConsumerInterface;
+use Drupal\bb_core\Account\AccountDeletion;
 use Drupal\bb_core\Entity\BbTeamInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\og\OgMembershipInterface;
@@ -24,8 +23,8 @@ use Drupal\user\UserInterface;
  * `bb_service_workspace` reference (ServiceAccountHooks declares and
  * guards that field). `isServiceAccount()`/`workspaceId()`/`belongsTo()`
  * are the single place that reads the marker, so no caller re-implements
- * the emptiness check. `create()`, `issueKey()`, `revokeKey()` and
- * `disable()` cover the application lifecycle added on top of
+ * the emptiness check. `create()`, `issueKey()`, `revokeKey()`,
+ * `disable()` and `delete()` cover the application lifecycle added on top of
  * `ApiKeyManager`'s key mechanics; `ogMembershipPresave()` in
  * `ServiceAccountHooks` is the fail-closed layer every one of these paths —
  * and any other write, however reached — still has to pass.
@@ -38,6 +37,16 @@ final class ServiceAccountManager {
    * The field that marks a user as a service account.
    */
   public const string MARKER_FIELD = 'bb_service_workspace';
+
+  /**
+   * The field holding the name exactly as its creator typed it.
+   */
+  public const string NAME_FIELD = 'bb_service_name';
+
+  /**
+   * The longest typed name the name field stores.
+   */
+  public const int MAX_NAME_LENGTH = 255;
 
   /**
    * Workspace rank choices a service account's create form offers.
@@ -63,11 +72,10 @@ final class ServiceAccountManager {
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly Connection $database,
-    private readonly LockBackendInterface $lock,
-    private readonly UserSessionRepositoryInterface $userSessions,
     private readonly ApiKeyManager $apiKeyManager,
     private readonly AccountSwitcherInterface $accountSwitcher,
     private readonly ServiceAccountProvisioner $provisioner,
+    private readonly AccountDeletion $deletion,
   ) {}
 
   /**
@@ -256,8 +264,7 @@ final class ServiceAccountManager {
    */
   public function issueKey(UserInterface $user, ?string $expiryDate, AccountInterface $actor, string $label = ''): array {
     $expires = $this->apiKeyManager->expiryTimestamp($expiryDate);
-    return $this->withUserLock((int) $user->id(), function () use ($user, $expires, $actor, $label): array {
-      $user = $this->reload($user);
+    return $this->deletion->locked($user, function (UserInterface $user) use ($expires, $actor, $label): array {
       $workspace = $this->assertManageable($user, $actor);
       if ($expires === NULL && !$workspace->access('update', $actor)) {
         throw new \InvalidArgumentException("The acting account does not administer this service account's workspace.");
@@ -294,7 +301,7 @@ final class ServiceAccountManager {
   }
 
   /**
-   * Fail-closed, idempotent disable: the sole application lifecycle action.
+   * Fail-closed, idempotent disable.
    *
    * Blocks the account FIRST, before any fallible cleanup, so a failure
    * midway through never leaves an active account with a live key — the
@@ -306,43 +313,45 @@ final class ServiceAccountManager {
    * @throws \InvalidArgumentException
    *   When the account is not a service account or the actor does not
    *   administer its workspace.
-   * @throws \Drupal\bb_api_key\ServiceAccountCleanupException
+   * @throws \Drupal\bb_core\Account\AccountCleanupException
    *   When cleanup (membership removal or key revocation) fails partway;
    *   the account stays blocked and a retry is safe.
    * @throws \RuntimeException
    *   When another operation holds this account's lock; nothing changed.
    */
   public function disable(UserInterface $user, AccountInterface $actor): void {
-    $this->withUserLock((int) $user->id(), function () use ($user, $actor): void {
-      $user = $this->reload($user);
-      // Disabling stays with the workspace administrator, never a provisioner.
-      if (!$this->assertManageable($user, $actor)->access('update', $actor)) {
-        throw new \InvalidArgumentException("The acting account does not administer this service account's workspace.");
-      }
-
-      // IDEMPOTENT: a retry after a failed cleanup reaches here with the
-      // account already blocked and only finishes the remaining work.
-      if (!$user->isBlocked()) {
-        $user->block();
-        // Core's signal for a trusted internal write: the one legitimate
-        // exception `ServiceAccountHooks::userPresave()` carves out of its
-        // otherwise-absolute status-change guard.
-        $user->setSyncing(TRUE);
-        $user->save();
-      }
-
-      try {
-        $memberships = $this->entityTypeManager->getStorage('og_membership');
-        $memberships->delete($memberships->loadByProperties(['uid' => $user->id()]));
-        foreach ($this->managedConsumers($user) as $consumer) {
-          $this->apiKeyManager->revoke($consumer, $user);
-        }
-        $this->userSessions->deleteAll((int) $user->id());
-      }
-      catch (\Throwable $error) {
-        throw new ServiceAccountCleanupException('The account is blocked, but its memberships or keys could not be fully revoked. Retry disable.', 0, $error);
-      }
+    $this->deletion->locked($user, function (UserInterface $user) use ($actor): void {
+      $this->assertAdministers($user, $actor);
+      $this->deletion->shutDown($user);
     });
+  }
+
+  /**
+   * Deletes a service account through the shared account deletion.
+   *
+   * @throws \InvalidArgumentException
+   *   When the account is not a service account, the actor does not administer
+   *   its workspace, or AccountDeletion refuses; nothing changed.
+   * @throws \Drupal\bb_core\Account\AccountCleanupException
+   *   When the removal fails partway; the account stays blocked and a retry is
+   *   safe.
+   * @throws \RuntimeException
+   *   When another operation holds this account's lock; nothing changed.
+   */
+  public function delete(UserInterface $user, AccountInterface $actor): void {
+    $this->deletion->delete($user, $actor, fn (UserInterface $current) => $this->assertAdministers($current, $actor));
+  }
+
+  /**
+   * Confirms the actor administers the account's workspace.
+   *
+   * @throws \InvalidArgumentException
+   *   For anyone else, a provisioner included.
+   */
+  private function assertAdministers(UserInterface $user, AccountInterface $actor): void {
+    if (!$this->assertManageable($user, $actor)->access('update', $actor)) {
+      throw new \InvalidArgumentException("The acting account does not administer this service account's workspace.");
+    }
   }
 
   /**
@@ -361,8 +370,7 @@ final class ServiceAccountManager {
    *   When another operation holds this account's lock; nothing changed.
    */
   public function rebind(UserInterface $user, BbWorkspaceInterface $target): void {
-    $this->withUserLock((int) $user->id(), function () use ($user, $target): void {
-      $user = $this->reload($user);
+    $this->deletion->locked($user, function (UserInterface $user) use ($target): void {
       $sourceId = $this->workspaceId($user);
       if ($sourceId === NULL) {
         throw new \InvalidArgumentException('This account is not a service account.');
@@ -434,45 +442,6 @@ final class ServiceAccountManager {
   }
 
   /**
-   * Reloads a user entity, so a lock-holder sees the current saved state.
-   */
-  private function reload(UserInterface $user): UserInterface {
-    $this->entityTypeManager->getStorage('user')->resetCache([$user->id()]);
-    $reloaded = $this->entityTypeManager->getStorage('user')->load($user->id());
-    if (!$reloaded instanceof UserInterface) {
-      throw new \InvalidArgumentException('The account no longer exists.');
-    }
-    return $reloaded;
-  }
-
-  /**
-   * Runs `$operation` under this user's lock, releasing it in every outcome.
-   *
-   * @param int $uid
-   *   The user id the lock is scoped to.
-   * @param callable(): mixed $operation
-   *   The operation to run while holding the lock.
-   *
-   * @return mixed
-   *   Whatever `$operation` returns.
-   *
-   * @throws \RuntimeException
-   *   When the lock cannot be acquired.
-   */
-  private function withUserLock(int $uid, callable $operation): mixed {
-    $name = 'bb_api_key_service_account:' . $uid;
-    if (!$this->lock->acquire($name, 10.0)) {
-      throw new \RuntimeException('Another operation on this service account is in progress. Try again.');
-    }
-    try {
-      return $operation();
-    }
-    finally {
-      $this->lock->release($name);
-    }
-  }
-
-  /**
    * Runs `$operation` with the session temporarily switched to `$user`.
    *
    * `ApiKeyManager::create()` validates the new consumer, which includes a
@@ -517,6 +486,9 @@ final class ServiceAccountManager {
    */
   private function createUser(string $name, BbWorkspaceInterface $workspace, AccountInterface $creator, bool $provisioner): UserInterface {
     $stem = $this->usernameStem($name);
+    if (mb_strlen(trim($name)) > self::MAX_NAME_LENGTH) {
+      throw new \InvalidArgumentException(sprintf('The name is too long; it must be %d characters or fewer.', self::MAX_NAME_LENGTH));
+    }
     $storage = $this->entityTypeManager->getStorage('user');
 
     for ($attempt = 0; $attempt < self::MAX_NAME_ATTEMPTS; $attempt++) {
@@ -534,6 +506,7 @@ final class ServiceAccountManager {
         'name' => $candidate,
         'status' => 1,
         self::MARKER_FIELD => $workspace->id(),
+        self::NAME_FIELD => trim($name),
         ServiceAccountProvisioner::PROVISIONER_FIELD => $provisioner,
         ServiceAccountProvisioner::CREATOR_FIELD => $creator->id() ?: NULL,
       ]);

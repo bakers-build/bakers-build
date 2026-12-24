@@ -255,7 +255,7 @@ function removeSecondWorkspaceFixture(slug: string): void {
       'foreach ($etm->getStorage("bb_team")->loadByProperties(["workspace_id" => $workspace->id()]) as $team) { $team->delete(); }',
       '$owner_id = $workspace->get("owner_user_id")->target_id;',
       '$workspace->delete();',
-      'if ($owner_id) { $etm->getStorage("user")->load($owner_id)?->delete(); } }',
+      'if ($owner_id) { $etm->getStorage("user")->load($owner_id)?->setSyncing(TRUE)->delete(); } }',
     ].join(' '),
   );
 }

@@ -30,11 +30,11 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * A service account is a user carrying a nonempty `bb_service_workspace`
  * reference. This class is the single owner of every invariant that makes
  * that marker trustworthy: once set it cannot change, a marked user can
- * hold no site roles/email/password, cannot be deleted, and its OG
+ * hold no site roles/email/password, and its OG
  * memberships cannot escape the role/group allowlist the spec fixes
  * (workspace Guest/Contributor, team Member/Reporter, one workspace only,
  * teams only inside that workspace). Entity validation covers the UI/API
- * paths; these presave/predelete guards are the fail-closed layer that also
+ * paths; these presave guards are the fail-closed layer that also
  * rejects a direct `->save()` that skips validation.
  *
  * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
@@ -105,6 +105,15 @@ final class ServiceAccountHooks {
       ->setDisplayConfigurable('view', FALSE)
       ->setDisplayConfigurable('form', FALSE);
 
+    $fields[ServiceAccountManager::NAME_FIELD] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Service account name'))
+      ->setDescription(new TranslatableMarkup('The name as typed at creation, shown wherever the account appears. Immutable once set.'))
+      ->setSetting('max_length', ServiceAccountManager::MAX_NAME_LENGTH)
+      ->setTranslatable(FALSE)
+      ->setRevisionable(FALSE)
+      ->setDisplayConfigurable('view', FALSE)
+      ->setDisplayConfigurable('form', FALSE);
+
     return $fields;
   }
 
@@ -127,6 +136,9 @@ final class ServiceAccountHooks {
     }
 
     if ($workspaceTarget === NULL) {
+      if (!$user->get(ServiceAccountManager::NAME_FIELD)->isEmpty()) {
+        throw new EntityStorageException('Only a service account carries a service account name.');
+      }
       return;
     }
 
@@ -172,30 +184,20 @@ final class ServiceAccountHooks {
   }
 
   /**
-   * Rejects a change of the provisioner flag or the creator.
+   * Rejects a change of the name, the provisioner flag or the creator.
    *
    * Without this, an account could PATCH the flag onto itself.
    */
   private function assertProvisionerFieldsUnchanged(UserInterface $original, UserInterface $user): void {
+    $name = ServiceAccountManager::NAME_FIELD;
+    if ((string) $original->get($name)->value !== (string) $user->get($name)->value) {
+      throw new EntityStorageException('The name of a service account cannot be changed once set.');
+    }
     $flag = ServiceAccountProvisioner::PROVISIONER_FIELD;
     // Cast: storage added by an update hook reads NULL where new rows hold 0.
     if ((bool) $original->get($flag)->value !== (bool) $user->get($flag)->value
       || $this->provisioner->creatorId($original) !== $this->provisioner->creatorId($user)) {
       throw new EntityStorageException('The provisioner flag and the creator of a service account cannot be changed once set.');
-    }
-  }
-
-  /**
-   * Implements hook_user_predelete().
-   *
-   * Disable is the sole application lifecycle operation;
-   * ordinary user cancellation/deletion must never remove a service
-   * account's row, because that would anonymize or orphan ticket authorship.
-   */
-  #[Hook('user_predelete')]
-  public function userPredelete(UserInterface $user): void {
-    if ($this->serviceAccountManager->isServiceAccount($user)) {
-      throw new EntityStorageException('A service account cannot be deleted; disable it instead.');
     }
   }
 
@@ -316,6 +318,11 @@ final class ServiceAccountHooks {
       'help' => new TranslatableMarkup('Managed key metadata, one line per key.'),
       'field' => ['id' => 'bb_service_account_keys'],
     ];
+    $data['users_field_data']['bb_service_account_key_names'] = [
+      'title' => new TranslatableMarkup('Service account key names'),
+      'help' => new TranslatableMarkup('The names of the managed keys.'),
+      'field' => ['id' => 'bb_service_account_key_names'],
+    ];
     $data['users_field_data']['bb_service_account_status'] = [
       'title' => new TranslatableMarkup('Service account status'),
       'help' => new TranslatableMarkup('Active or Disabled, as a badge.'),
@@ -323,7 +330,7 @@ final class ServiceAccountHooks {
     ];
     $data['users_field_data']['bb_service_account_actions'] = [
       'title' => new TranslatableMarkup('Service account actions'),
-      'help' => new TranslatableMarkup('Profile, Manage API keys and Disable, as a row action menu.'),
+      'help' => new TranslatableMarkup('Profile, Manage API keys, Disable and Delete, as a row action menu.'),
       'field' => ['id' => 'bb_service_account_actions'],
     ];
   }

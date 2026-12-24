@@ -8,6 +8,7 @@ use Drupal\Core\Entity\Attribute\EntityReferenceSelection;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Access\WorkspaceResolverInterface;
+use Drupal\bb_core\Account\AccountNameMatch;
 use Drupal\user\Plugin\EntityReferenceSelection\UserSelection;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -54,7 +55,10 @@ class AssigneeInTicketWorkspaceSelection extends UserSelection {
    * {@inheritdoc}
    */
   protected function buildEntityQuery($match = NULL, $match_operator = 'CONTAINS') {
-    $query = parent::buildEntityQuery($match, $match_operator);
+    $query = parent::buildEntityQuery(NULL, $match_operator);
+    if (isset($match)) {
+      AccountNameMatch::narrow($query, $match, $match_operator);
+    }
     // The escape hatch, asked as a permission on the TARGET type this plugin
     // queries — never read off the shape of a condition group. ValidReference
     // calls validateReferenceableEntities() to check a submitted value, so

@@ -11,6 +11,7 @@ import { createBdd } from 'playwright-bdd';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../bdd.fixtures';
 import { commandText } from '../../support/command-text';
+import { openDialog, openInDialog } from '../../support/dialog';
 import { php } from '../../support/drush';
 import { removeWorkspace } from '../../support/disposable-workspace';
 
@@ -33,6 +34,8 @@ interface IssuedServiceAccount {
 let world: ServiceAccountsWorld | undefined;
 let issued: IssuedServiceAccount | undefined;
 let accessToken: string | undefined;
+let ticketUuid: string | undefined;
+let busyMachine: string | undefined;
 let requestStatus = 0;
 
 /** A key's end: days from today, or no end at all. */
@@ -44,6 +47,17 @@ After({ tags: '@feature:service-accounts' }, async () => {
   world = undefined;
   issued = undefined;
   accessToken = undefined;
+  ticketUuid = undefined;
+  if (busyMachine) {
+    php(
+      [
+        '$etm = \\Drupal::entityTypeManager();',
+        `foreach ($etm->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "${slug}-runner"]) as $c) { $c->delete(); }`,
+        `foreach ($etm->getStorage("bb_machine")->loadByProperties(["name" => "${busyMachine}"]) as $m) { $m->delete(); }`,
+      ].join(' '),
+    );
+  }
+  busyMachine = undefined;
   await removeWorkspace(slug);
 });
 
@@ -216,10 +230,9 @@ When('I close the service account dialog', async ({ page }) => {
 function accountRow(page: Page) {
   // Each disposable per-scenario workspace only ever holds the one service
   // account this scenario creates, so the single row of the Service
-  // Accounts `bb_theme:list` IS that account. Neither the client ID (gone
-  // after Disable revokes every key) nor the generated name (server-
-  // truncated to a short ellipsis in the row) is a reliable row-matching
-  // text across this feature's whole lifecycle; sidebar navigation also
+  // Accounts `bb_theme:list` IS that account. The client ID is gone
+  // after Disable revokes every key, so it cannot match the row across this
+  // feature's whole lifecycle; sidebar navigation also
   // uses plain `<li>` elements, so the list must be scoped explicitly.
   return page.locator('[data-component-id="bb_theme:list"] > li').first();
 }
@@ -236,7 +249,7 @@ Then('the service account is listed as active without its secret', async ({ page
  *
  * Create API key, Revoke and Disable live in a `bb_theme:action_menu`: menu items,
  * hidden until its trigger discloses them. They are plain links (no htmx
- * dialog wiring, unlike the page-header "Create service account" plus), so
+ * dialog wiring, unlike Delete and the page-header "Create service account" plus), so
  * each opens its full-page form, never a modal.
  */
 async function pickRowAction(page: Page, name: string | RegExp): Promise<void> {
@@ -310,6 +323,71 @@ When('I disable that service account', async ({ page }) => {
   await page.getByRole('button', { name: 'Disable' }).click();
   // The API checks that follow must not race the submit.
   await expect(accountRow(page)).toContainText('Disabled');
+});
+
+Then('the service account row shows {string} in full', async ({ page }, name: string) => {
+  await page.goto(servicedAccountsPath());
+  // The key carries the same name in the meta line below the headline.
+  await expect(accountRow(page).getByText(name, { exact: true }).first()).toBeVisible();
+});
+
+When('I choose Delete for that service account', async ({ page }) => {
+  await page.goto(servicedAccountsPath());
+  const row = accountRow(page);
+  await row.getByLabel(/^Actions for /).click();
+  await openInDialog(page, row.getByRole('menuitem', { name: 'Delete', exact: true }));
+});
+
+Given('a runner of that service account is online', async () => {
+  const { slug, projectUuid } = requireWorld();
+  php(
+    [
+      '$etm = \\Drupal::entityTypeManager();',
+      `$w = current($etm->getStorage("bb_workspace")->loadByProperties(["slug" => "${slug}"]));`,
+      '$u = current($etm->getStorage("user")->loadByProperties(["bb_service_workspace" => $w->id()]));',
+      `$p = current($etm->getStorage("bb_project")->loadByProperties(["uuid" => "${projectUuid}"]));`,
+      `$m = $etm->getStorage("bb_machine")->create(["name" => "${slug}-box", "host_key" => "${slug}-box", "max_parallel" => 1, "owner_user_id" => $u->id()]); $m->save();`,
+      `$etm->getStorage("bb_conductor")->create(["conductor_id" => "${slug}-runner", "label" => "${slug}-runner", "owner_user_id" => $u->id(), "status" => "online", "project_id" => $p->id(), "states" => ["working"], "machine" => $m->id()])->save();`,
+    ].join(' '),
+  );
+  busyMachine = `${slug}-box`;
+});
+
+Then('the dialog names its machine and offers only Close', async ({ page }) => {
+  const dialog = openDialog(page);
+  await expect(dialog).toContainText(busyMachine!);
+  await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+  await dialog.locator('[data-dialog-cancel]').filter({ hasText: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(accountRow(page)).toContainText('Active');
+});
+
+Then(
+  'the confirmation says that 1 ticket will show {string} and that it cannot be undone',
+  async ({ page }, author: string) => {
+    const dialog = openDialog(page);
+    await expect(dialog).toContainText(`${issued!.name} are revoked and the account is removed. This cannot be undone.`);
+    await expect(dialog).toContainText(`shows "${author}" as author: 1 ticket`);
+  },
+);
+
+When('I confirm deleting that service account', async ({ page }) => {
+  await openDialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(openDialog(page)).toHaveCount(0);
+});
+
+Then('no service account is listed', async ({ page }) => {
+  await page.goto(servicedAccountsPath());
+  await expect(page.getByRole('link', { name: 'Create service account' }).first()).toBeVisible();
+  await expect(accountRow(page)).toHaveCount(0);
+});
+
+Then('the filed ticket shows {string} as its author', async ({ page }, author: string) => {
+  const path = php(
+    `print \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${ticketUuid}")->toUrl()->toString();`,
+  );
+  await page.goto(path);
+  await expect(page.getByRole('main').getByText(author).first()).toBeVisible();
 });
 
 const POSITION_LABEL = 'Position';
@@ -437,6 +515,7 @@ Then(
     });
     expect(response.status()).toBe(201);
     const ticket = (await response.json()).data;
+    ticketUuid = ticket.id;
     expect(ticket.relationships.owner_user_id.data.id).toBe(serviceUserUuid());
     expect(ticket.relationships.assignee_user_id.data.id).toBe(memberUuid);
   },

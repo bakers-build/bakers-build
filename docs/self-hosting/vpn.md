@@ -163,7 +163,7 @@ network and others **attach** to it, without a client, sync or key of their own.
 the machines they see in bakers.build.
 
 1. **Run the sync as a service account** of the owner. While a workspace is attached, any other account
-   gets no answer, and its sync changes nothing.
+   gets no answer, and its sync changes nothing. If you delete that account, choose another one in step 2.
 2. **The owner's admin** opens *Share this network* below *VPN login server*, chooses that *Sync account*
    and enters the other workspace's handle (`acme` in `/acme/tickets`). The code is shown once and works
    once, for 24 hours, for that workspace only. An unknown handle gets a code too, which opens nothing.

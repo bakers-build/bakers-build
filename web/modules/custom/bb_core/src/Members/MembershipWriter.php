@@ -12,6 +12,7 @@ use Drupal\og\Entity\OgMembership;
 use Drupal\og\OgMembershipInterface;
 use Drupal\og\OgRoleInterface;
 use Drupal\user\EntityOwnerInterface;
+use Drupal\user\UserInterface;
 
 /**
  * Reads and writes a group's `og_membership` rows.
@@ -93,7 +94,7 @@ final class MembershipWriter {
   /**
    * Why a removal, or a pick of `$value`, may not touch this member.
    *
-   * A workspace keeps its owner and at least one admin (`lead`) in charge.
+   * A workspace keeps its owner and at least one active admin (`lead`).
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $group
    *   The group.
@@ -114,7 +115,13 @@ final class MembershipWriter {
       return new TranslatableMarkup('The owner of this workspace cannot be removed or demoted.');
     }
     $leads = array_filter($this->memberships($group), fn (OgMembershipInterface $seat): bool => $this->isLead($seat));
-    if ($this->isLead($membership) && count($leads) <= 1) {
+    $uids = array_diff(array_map(static fn (OgMembershipInterface $seat): int => (int) $seat->getOwnerId(), $leads), [$uid]);
+    // A blocked admin cannot run the workspace.
+    $others = array_filter(
+      $this->entityTypeManager->getStorage('user')->loadMultiple($uids),
+      static fn ($account): bool => $account instanceof UserInterface && $account->isActive(),
+    );
+    if ($this->isLead($membership) && $others === []) {
       return new TranslatableMarkup('The last admin of this workspace cannot be removed or demoted.');
     }
     return NULL;

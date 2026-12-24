@@ -57,7 +57,7 @@ final class UserSearchToolTest extends BakersToolTestBase {
     self::assertSame(['chris.b', 'christian.w'], array_column($out['users'], 'name'));
     self::assertNull($out['next_offset']);
     $row = $out['users'][1];
-    self::assertSame(['uuid', 'name', 'full_name', 'mail', 'teams'], array_keys($row));
+    self::assertSame(['uuid', 'name', 'display_name', 'full_name', 'mail', 'teams'], array_keys($row));
     self::assertSame('Christian Wiedemann', $row['full_name']);
     self::assertNull($row['mail'], 'mail stays hidden without mail view access');
     $read = $this->outputs($this->runTool('bakers_user_read', ['user' => 'christian.w']));

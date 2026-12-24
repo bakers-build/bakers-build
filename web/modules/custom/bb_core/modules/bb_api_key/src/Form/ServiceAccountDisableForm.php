@@ -8,8 +8,8 @@ use Drupal\Core\Form\ConfirmFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Url;
-use Drupal\bb_api_key\ServiceAccountCleanupException;
 use Drupal\bb_api_key\ServiceAccountManager;
+use Drupal\bb_core\Account\AccountCleanupException;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Form\TicketNavigation;
 use Drupal\user\UserInterface;
@@ -93,7 +93,7 @@ final class ServiceAccountDisableForm extends ConfirmFormBase {
         $this->serviceAccountManager->disable($user, $this->currentUserProxy);
         $this->messenger()->addStatus($this->t('Service account disabled.'));
       }
-      catch (ServiceAccountCleanupException $error) {
+      catch (AccountCleanupException $error) {
         $this->messenger()->addError($this->t('The account is blocked, but cleanup did not fully complete. Try Disable again.'));
       }
       catch (\RuntimeException | \InvalidArgumentException $error) {
