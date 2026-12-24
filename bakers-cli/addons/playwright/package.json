@@ -5,9 +5,11 @@
   "type": "module",
   "license": "MIT",
   "exports": {
-    "./preset": "./preset.js"
+    "./preset": "./preset.js",
+    "./options.schema.json": "./options.schema.json"
   },
   "files": [
+    "options.schema.json",
     "preset.js",
     "kits"
   ],
