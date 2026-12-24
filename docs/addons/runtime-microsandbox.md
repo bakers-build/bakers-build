@@ -54,6 +54,10 @@ Without one the runner refuses to start.
 - **Holds:** a failed setup holds 5 minutes with msb's error; a VM in use, until free;
   one for another agent or changed kits (list, version, argument), until removed: a ticket
   comment names the command.
+- **Memory:** the machine's `max_parallel` is the number of tickets it takes on, each with one VM that
+  keeps running between runs. The runner warns when they may need more RAM than the host has
+  beside 8 GiB for itself. [How to choose it](/addons/runtime-sbx/memory).
+- **Freeze:** stops the ticket's VM and keeps its disk; the next run after unfreezing starts it.
 - **Removal:** with the ticket, after `after_done`; an hourly sweep takes leftovers.
 
 ## More
@@ -67,8 +71,7 @@ Without one the runner refuses to start.
 
 - A process a command tool leaves in the background ends with that command; containers stay.
 - After a runner restart, the model credential is a dummy until the ticket's next run.
-- `maxSandboxes` counts microsandbox VMs only; sbx sandboxes need their own share of
-  memory.
+- `maxSandboxes` has no effect any more; a machine file that sets it loads with a warning.
 - The preview ports are fixed when the VM is created. After a replacement, run `provision_up`, then
   `ports_up`.
 

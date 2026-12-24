@@ -56,12 +56,17 @@ The interface is launch plumbing, not a sandbox implementation. Decide and imple
 
 [Command tools](/provision/tools-and-integrations#where-tools-run) (hooks, `provision_up`, `provision_exec`, links, addon command tools) run where your runtime places them; code tools stay on the host. Implement `envCommand(worktreePath, command, envNames, key)`: return, or resolve to, a command that `sh -c` runs on the host to run `command` in the run's environment, forwarding `"$@"` and each named environment variable by name, never its value. Throw while that environment does not exist. Without `key` the call is a probe that runs nothing, so start and reserve nothing for it. Never return the command unchanged. Without `envCommand` every command tool runs on the host. Under a runtime with `envCommand` the shell part of `after_create` and `before_run` runs after `wrap`, so `wrap` creates the environment. With `isolates: true` and `environment` `host` the runner accepts only project commands that start in a locked path, but it checks only that entry point, not what the script calls; containers those commands reach, such as DDEV's web container, are as untrusted as the run. [Tools across boundaries](/provision/tools-and-integrations#work-across-permissions-and-isolation) explains the separate authority.
 
+When something of a ticket keeps running between its runs, implement `stopTicket(ticket)`: stop it, keep its
+data, and do nothing when nothing runs. The runner calls it for a frozen ticket and for one that moved to another
+machine, and again on each poll while it fails. Set `ticketMemory` (`{ bytes, warm? }`), the most one ticket may use, so
+the runner can warn when the machine's `max_parallel` tickets do not fit the host.
+
 ## One VM per ticket: write a backend instead
 
 For a VM or sandbox that holds the whole ticket environment, do not implement `BbRuntime` yourself.
 `@bakers-build/addon-runtime-vm` is the base of the sbx and microsandbox runtimes and knows neither.
-It owns the ticket's lifecycle: reuse, the work tree on the VM's disk, holds, `maxSandboxes`, the
-removal and sweep, warm starts, [kits](/addons/build/kits) and the `expose_port` rules.
+It owns the ticket's lifecycle: reuse, the work tree on the VM's disk, holds, stopping
+the VM of a frozen ticket, removal and sweep, warm starts, [kits](/addons/build/kits) and the `expose_port` rules.
 
 - Implement `VmBackend` (`bakers-cli/addons/runtime-vm/src/backend.ts`): list, create, stop, remove
   and run a script in a sandbox, and the host command line that starts the agent or a command tool

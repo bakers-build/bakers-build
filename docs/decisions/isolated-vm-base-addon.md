@@ -4,6 +4,9 @@
 - **Scope:** where the code lives that sbx and microsandbox share when each runs a ticket's agent,
   worktree and DDEV in one VM.
 
+> Since then `maxSandboxes` has lost its effect: the machine's `max_parallel` counts tickets, and each ticket
+> has one VM.
+
 ## Decision
 
 `@bakers-build/addon-runtime-vm` holds everything about a ticket VM that does not depend on the
