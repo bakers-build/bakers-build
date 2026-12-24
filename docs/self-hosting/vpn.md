@@ -135,7 +135,7 @@ restart its runner. It is off by default, and nobody else can set it, admins inc
 
 Only the owner reaches such a machine, and who sees it in bakers.build stays the same. Every service
 account that is a Contributor of the workspace and a Member of one of the owner's teams can read the
-machine's ID and its waiting login, not only the sync's. Clearing the tick closes
+machine's ID, SSH user and waiting login, not only the sync's. Clearing the tick closes
 the machine within a minute, while the sync runs; its device stays in Headscale without a rule.
 
 **After an update from a version without this setting**, every person's machine is off until its owner

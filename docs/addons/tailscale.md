@@ -22,8 +22,8 @@ A person's machine needs its owner's [opt-in](../self-hosting/vpn.md#a-person-s-
 
 A machine already joined stays. One signed in to another control server, even
 while stopped, is reported and left unchanged. Once joined, the next runner
-start publishes `ssh://<user>@bb-<machine_id>` with the machine's
-[SSH user](../self-hosting/vpn.md#_4-choose-the-ssh-user); `ssh_user` does not count here. A manual `connection_url` takes precedence.
+start (a new runner's second) publishes `ssh://<user>@bb-<machine_id>` with the machine's
+[SSH user](../self-hosting/vpn.md#_4-choose-the-ssh-user), not `ssh_user`. A manual `connection_url` takes precedence.
 
 ### Join with a client secret
 
