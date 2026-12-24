@@ -97,7 +97,7 @@ and steps, with complementary tag expressions (`not @nojs` / `@nojs`) and separa
 
 **`@cross-browser` adds Firefox and WebKit, in CI only.** When `CI` is set (the e2e image sets
 it and ships all three engines), the config adds `firefox` and `webkit` projects that run only
-scenarios tagged `@cross-browser`. DDEV's web container ships Chromium alone, so locally these
+scenarios tagged `@cross-browser`. The ticket VM's kit ships Chromium alone, so there these
 scenarios run in Chromium only.
 
 ## Runtime prerequisites

@@ -11,7 +11,7 @@ database:
     version: "11.8"
 use_dns_when_possible: true
 composer_version: "2"
-# Untrusted Playwright code runs here (docs/bakers/testing.md#setup); nothing here needs these credentials.
+# Untrusted code of a run (npm, Composer, Storybook) runs here; nothing here needs these credentials.
 web_environment:
   - KEYTEC_REGISTRY_TOKEN=
   - KEYTEC_REGISTRY_WRITE_TOKEN=
