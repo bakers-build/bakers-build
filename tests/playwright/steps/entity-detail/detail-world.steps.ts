@@ -66,7 +66,7 @@ function removeWorld(suffix: string): void {
       'foreach ($etm->getStorage("bb_team")->loadByProperties(["workspace_id" => $w->id()]) as $t) { $t->delete(); }',
       '$owner = $w->get("owner_user_id")->target_id;',
       '$w->delete();',
-      'if ($owner) { $etm->getStorage("user")->load($owner)?->delete(); } }',
+      'if ($owner) { $etm->getStorage("user")->load($owner)?->setSyncing(TRUE)->delete(); } }',
       `foreach ($etm->getStorage("bb_machine")->loadByProperties(["name" => ["Detail machine ${suffix}", "Second machine ${suffix}"]]) as $m) { $m->delete(); }`,
     ].join(' '),
   );

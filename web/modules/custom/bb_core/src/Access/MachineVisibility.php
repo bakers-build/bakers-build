@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Access;
 
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -40,6 +41,7 @@ final class MachineVisibility implements MachineVisibilityInterface {
 
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly BbRankCapabilityInterface $capability,
   ) {
   }
 
@@ -99,6 +101,23 @@ final class MachineVisibility implements MachineVisibilityInterface {
    */
   public function mayJoinNetwork(BbMachineInterface $machine): bool {
     return $this->isBot((int) $machine->get('owner_user_id')->target_id) || (bool) $machine->get('vpn_opt_in')->value;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function maySetSshUser(BbMachineInterface $machine, AccountInterface $account): bool {
+    $owner = (int) $machine->get('owner_user_id')->target_id;
+    if ($owner === 0 || (int) $account->id() === 0) {
+      return FALSE;
+    }
+    if (!$this->isBot($owner)) {
+      return $owner === (int) $account->id();
+    }
+    $workspace = $this->user($owner)?->get('bb_service_workspace')->entity;
+    return $owner !== (int) $account->id()
+      && $workspace instanceof EntityInterface
+      && $this->capability->hasGroupRolePermission($account, 'update any bb_workspace', $workspace);
   }
 
   /**

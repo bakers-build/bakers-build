@@ -67,7 +67,7 @@ Given('no account exists for {string}', async ({}, address: string) => {
         '  }',
         '  $ids = $etm->getStorage("og_membership")->getQuery()->accessCheck(FALSE)->condition("uid", $a->id())->execute();',
         '  foreach ($etm->getStorage("og_membership")->loadMultiple($ids) as $m) { $m->delete(); }',
-        '  $a->delete();',
+        '  $a->setSyncing(TRUE)->delete();',
         '}',
         'print "clean";',
     ].join(' ');

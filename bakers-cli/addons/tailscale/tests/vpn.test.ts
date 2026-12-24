@@ -1,7 +1,10 @@
 import { execFile } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RunnerContext } from '../../../conductor/src/plugins/executor.js';
-import { tailscaleHook } from '../src/index.js';
+import type {
+  RunnerContext,
+  VpnSession,
+} from '../../../conductor/src/plugins/executor.js';
+import { type TailscaleOptions, tailscaleHook } from '../src/index.js';
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 vi.mock('node:os', async (original) => ({
@@ -512,6 +515,45 @@ describe('VPN prerequisites', () => {
   });
 });
 
+describe('VPN SSH user', () => {
+  const as = (ssh_user: string): RunnerContext => ({
+    ...context(LOGIN),
+    vpn: { session: async () => ({ login_server: LOGIN, ssh_user }) },
+  });
+  const looked = () =>
+    vi
+      .mocked(execFile)
+      .mock.calls.filter(([file]) => file === 'id')
+      .map(([, args]) => args);
+
+  it('names the configured user when it does not exist, and asks for no bakers', async () => {
+    tailscale({ ...ready, id: new Error('no such user') });
+    const [row] = (await hook().runner_check?.(as('coder'))) ?? [];
+    expect(row?.ok).toBe(false);
+    expect(row?.text).toContain('the local user coder does not exist');
+    expect(row?.text).not.toContain('user bakers');
+    expect(looked()).toEqual([['-u', 'coder']]);
+  });
+
+  it('ignores the addon option ssh_user', async () => {
+    tailscale(ready);
+    await tailscaleHook({ ssh_user: 'other' }).runner_check?.(as('coder'));
+    await tailscaleHook({ ssh_user: 'other' }).runner_check?.(context(LOGIN));
+    expect(looked()).toEqual([
+      ['-u', 'coder'],
+      ['-u', 'bakers'],
+    ]);
+  });
+
+  it('fails the check for a name that is no plain local user', async () => {
+    tailscale(ready);
+    const [row] = (await hook().runner_check?.(as('-G'))) ?? [];
+    expect(row?.ok).toBe(false);
+    expect(row?.text).toContain('not a plain local user name');
+    expect(looked()).toEqual([]);
+  });
+});
+
 describe('VPN secrets', () => {
   it('keeps the secret, token and key out of logs and check rows when the join fails', async () => {
     tailscale({
@@ -548,12 +590,20 @@ describe('VPN secrets', () => {
 });
 
 describe('VPN connection URL', () => {
-  const start = (machine: { connection_url?: string | null }) =>
-    hook().before_conductor_start?.(machine, {
+  const start = (
+    machine: { connection_url?: string | null },
+    session?: () => Promise<VpnSession>,
+    options?: TailscaleOptions,
+  ) =>
+    tailscaleHook(options).before_conductor_start?.(machine, {
       id: 'c',
       project: 'p',
       variant: 'conductor',
+      ...(session ? { vpn: { session } } : {}),
     });
+  const joined = {
+    'status --json': status('Running', 'bb-box-1', ['tag:bb-machine']),
+  };
 
   it('joined: publishes ssh://bakers@bb-<machine_id>', async () => {
     tailscale({
@@ -562,6 +612,28 @@ describe('VPN connection URL', () => {
     const machine: { connection_url?: string | null } = {};
     await start(machine);
     expect(machine.connection_url).toBe('ssh://bakers@bb-box-1');
+  });
+
+  it.each([
+    ['the configured user', { ssh_user: 'coder' }, 'ssh://coder@bb-box-1'],
+    ['bakers from an older server', {}, 'ssh://bakers@bb-box-1'],
+    ['nothing for a refused name', { ssh_user: 'root' }, undefined],
+  ])('joined: publishes %s, whatever the option ssh_user says', async (_n, answer, url) => {
+    tailscale(joined);
+    const machine: { connection_url?: string | null } = {};
+    await start(machine, async () => ({ login_server: LOGIN, ...answer }), {
+      ssh_user: 'other',
+    });
+    expect(machine.connection_url).toBe(url);
+  });
+
+  it('joined: publishes nothing when bakers does not answer', async () => {
+    tailscale(joined);
+    const machine: { connection_url?: string | null } = {};
+    await start(machine, async () => {
+      throw new Error('down');
+    });
+    expect(machine).toEqual({});
   });
 
   it('a manual URL wins', async () => {

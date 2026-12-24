@@ -205,6 +205,102 @@ final class ConductorAssignmentSettingTest extends KernelTestBase {
   }
 
   /**
+   * The owner alone sets the SSH user of a person's machine.
+   */
+  public function testSshUserOfPersonsMachineIsOwnerOnly(): void {
+    $owner = $this->createUser('owner');
+    $machine = $this->heartbeat($owner)->getMachine();
+    $this->assertInstanceOf(BbMachineInterface::class, $machine);
+    $manager = $this->container->get('entity_type.manager');
+    $lead = $this->createUser('lead');
+    foreach ($manager->getStorage('bb_workspace')->loadMultiple() as $workspace) {
+      $this->addMembership($workspace, $lead, ['lead']);
+    }
+    $manager->getStorage('user_role')
+      ->create(['id' => 'site_admin', 'label' => 'Admin', 'permissions' => ['administer bakers']])->save();
+    $admin = $this->createUser('admin');
+    $admin->addRole('site_admin')->save();
+
+    $this->assertTrue($machine->get('ssh_user')->access('edit', $owner));
+    foreach ([$lead, $admin] as $account) {
+      $this->assertFalse($machine->get('ssh_user')->access('edit', $account), $account->getAccountName());
+    }
+    $this->assertFalse($machine->access('update', $lead));
+    $this->installSettingsFormDisplay('bb_machine');
+    $this->assertNotNull(EntityFormDisplay::collectRenderDisplay($machine, 'settings')->getComponent('ssh_user'));
+  }
+
+  /**
+   * The SSH user is a plain local user name, and never root.
+   */
+  #[DataProvider('sshUserProvider')]
+  public function testSshUserValidation(string $value, bool $valid): void {
+    $machine = $this->heartbeat($this->createUser('owner'))->getMachine();
+    $this->assertInstanceOf(BbMachineInterface::class, $machine);
+    $machine->set('ssh_user', $value);
+    $this->assertSame($valid, $machine->get('ssh_user')->validate()->count() === 0, $value);
+  }
+
+  /**
+   * SSH users and whether each is valid.
+   *
+   * @return array<string, array{string, bool}>
+   *   The cases.
+   */
+  public static function sshUserProvider(): array {
+    return [
+      'default' => ['bakers', TRUE],
+      'service' => ['_svc.build-1', TRUE],
+      'upper case' => ['Christian', TRUE],
+      'starts like root' => ['rooter', TRUE],
+      '32 characters' => [str_repeat('x', 32), TRUE],
+      '33 characters' => [str_repeat('x', 33), FALSE],
+      'root' => ['root', FALSE],
+      'Root' => ['Root', FALSE],
+      'wildcard' => ['*', FALSE],
+      'autogroup' => ['autogroup:nonroot', FALSE],
+      'space' => ['a b', FALSE],
+      'option' => ['-x', FALSE],
+      'digit first' => ['1a', FALSE],
+      'line break' => ["coder\n", FALSE],
+      'root and a line break' => ["root\n", FALSE],
+    ];
+  }
+
+  /**
+   * An emptied SSH user is bakers, and a new owner starts with bakers.
+   */
+  public function testSshUserFallsBackToBakers(): void {
+    $machine = $this->heartbeat($this->createUser('owner'))->getMachine();
+    $this->assertInstanceOf(BbMachineInterface::class, $machine);
+    $this->assertSame('bakers', $machine->getSshUser());
+    $machine->set('ssh_user', NULL)->save();
+    $this->assertSame('bakers', $machine->getSshUser());
+
+    $machine->set('ssh_user', 'cw')->save();
+    $machine->set('name', 'Renamed')->save();
+    $this->assertSame('cw', $machine->getSshUser());
+    $machine->set('owner_user_id', $this->createUser('next')->id())->save();
+    $this->assertSame('bakers', $machine->getSshUser());
+  }
+
+  /**
+   * The update installs the SSH user; existing machines keep bakers.
+   */
+  public function testSshUserUpdate(): void {
+    $machine_id = $this->heartbeat($this->createUser('owner'))->getMachine()?->id();
+    $updates = $this->container->get('entity.definition_update_manager');
+    $updates->uninstallFieldStorageDefinition($updates->getFieldStorageDefinition('ssh_user', 'bb_machine'));
+
+    $this->container->get('module_handler')->loadInclude('bb_core', 'install');
+    bb_core_update_11012();
+
+    $this->assertNotNull($updates->getFieldStorageDefinition('ssh_user', 'bb_machine'));
+    $this->container->get('entity_type.manager')->getStorage('bb_machine')->resetCache();
+    $this->assertSame('bakers', BbMachine::load($machine_id)?->get('ssh_user')->value);
+  }
+
+  /**
    * The update installs the columns; the post-update fills existing rows.
    */
   public function testUpdates(): void {

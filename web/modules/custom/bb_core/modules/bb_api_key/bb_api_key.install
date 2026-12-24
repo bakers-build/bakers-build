@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+use Drupal\bb_api_key\Hook\ServiceAccountNameHooks;
+use Drupal\bb_api_key\ServiceAccountManager;
 use Drupal\bb_api_key\ServiceAccountProvisioner;
 
 /**
@@ -20,4 +22,30 @@ function bb_api_key_update_11001(): void {
       $manager->installFieldStorageDefinition($field, 'user', 'bb_api_key', $definitions[$field]);
     }
   }
+}
+
+/**
+ * Installs the service account name and derives it for existing accounts.
+ *
+ * Direct writes: the name is immutable to entity saves.
+ */
+function bb_api_key_update_11002(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $field = ServiceAccountManager::NAME_FIELD;
+  if ($manager->getFieldStorageDefinition($field, 'user') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('user')[$field];
+    $manager->installFieldStorageDefinition($field, 'user', 'bb_api_key', $definition);
+  }
+  $database = \Drupal::database();
+  $names = $database->select('users_field_data', 'u')->fields('u', ['uid', 'name'])
+    ->isNotNull(ServiceAccountManager::MARKER_FIELD)
+    ->isNull($field)
+    ->execute()?->fetchAllKeyed() ?? [];
+  foreach ($names as $uid => $name) {
+    $database->update('users_field_data')
+      ->fields([$field => ServiceAccountNameHooks::derive($name)])
+      ->condition('uid', $uid)
+      ->execute();
+  }
+  \Drupal::entityTypeManager()->getStorage('user')->resetCache(array_keys($names));
 }

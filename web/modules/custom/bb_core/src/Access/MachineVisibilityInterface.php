@@ -57,6 +57,15 @@ interface MachineVisibilityInterface {
   public function mayJoinNetwork(BbMachineInterface $machine): bool;
 
   /**
+   * Whether an account may set the local user SSH signs in as on a machine.
+   *
+   * On a person's machine its owner alone; on a bot's machine who holds the
+   * Admin rank in the bot's workspace, never the bot. Instance admins get no
+   * exception.
+   */
+  public function maySetSshUser(BbMachineInterface $machine, AccountInterface $account): bool;
+
+  /**
    * Whether an account may see a machine.
    */
   public function canView(BbMachineInterface $machine, AccountInterface $account): bool;

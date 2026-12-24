@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\bb_core\Account\UnknownUser;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Profile\Profiles;
 use Drupal\bb_core\Entity\BbTerm;
@@ -308,4 +309,13 @@ function bb_core_post_update_rename_deployment_to_ship(): string {
     }
   }
   return (string) t('Renamed @count terms to ship.', ['@count' => $count]);
+}
+
+/**
+ * Creates the account that stands in for deleted authors.
+ *
+ * A post update: saving a user needs every pending user column installed.
+ */
+function bb_core_post_update_unknown_user(): void {
+  \Drupal::service(UnknownUser::class)->ensure();
 }

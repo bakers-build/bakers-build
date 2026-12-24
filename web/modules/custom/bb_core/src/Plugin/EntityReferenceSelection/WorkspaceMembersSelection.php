@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Plugin\EntityReferenceSelection;
 
 use Drupal\Core\Entity\Attribute\EntityReferenceSelection;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\bb_core\Account\AccountNameMatch;
 use Drupal\user\Plugin\EntityReferenceSelection\UserSelection;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -47,7 +48,10 @@ final class WorkspaceMembersSelection extends UserSelection {
    * {@inheritdoc}
    */
   protected function buildEntityQuery($match = NULL, $match_operator = 'CONTAINS') {
-    $query = parent::buildEntityQuery($match, $match_operator);
+    $query = parent::buildEntityQuery(NULL, $match_operator);
+    if (isset($match)) {
+      AccountNameMatch::narrow($query, $match, $match_operator);
+    }
     $workspace_id = $this->activeWorkspaceId();
     if ($workspace_id === NULL) {
       $query->condition('uid', [-1], 'IN');

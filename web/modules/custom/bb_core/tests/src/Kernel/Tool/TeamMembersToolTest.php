@@ -51,9 +51,27 @@ final class TeamMembersToolTest extends BakersToolTestBase {
     assert($bea instanceof UserInterface && $cem instanceof UserInterface);
     self::assertSame([
       'members' => [
-        ['uuid' => $this->actor->uuid(), 'name' => 'actor', 'full_name' => NULL, 'roles' => ['lead', 'member']],
-        ['uuid' => $bea->uuid(), 'name' => 'bea', 'full_name' => 'Bea Berg', 'roles' => ['member']],
-        ['uuid' => $cem->uuid(), 'name' => 'cem', 'full_name' => NULL, 'roles' => ['member']],
+        [
+          'uuid' => $this->actor->uuid(),
+          'name' => 'actor',
+          'display_name' => 'actor',
+          'full_name' => NULL,
+          'roles' => ['lead', 'member'],
+        ],
+        [
+          'uuid' => $bea->uuid(),
+          'name' => 'bea',
+          'display_name' => 'bea',
+          'full_name' => 'Bea Berg',
+          'roles' => ['member'],
+        ],
+        [
+          'uuid' => $cem->uuid(),
+          'name' => 'cem',
+          'display_name' => 'cem',
+          'full_name' => NULL,
+          'roles' => ['member'],
+        ],
       ],
       'next_offset' => NULL,
     ], $this->outputs($this->runTool('bakers_team_members', ['team' => $this->alpha->uuid()])));

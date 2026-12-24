@@ -6,7 +6,8 @@
  *
  * `drush php:script tests/e2e/vpn/world.php -- <action> [<login server>]`.
  * `own` sets the workspace's own login server and prints the secrets the run
- * needs; `server` only sets it, or clears it without one. `attach` gives
+ * needs; `server` only sets it, or clears it without one. `ssh-user` sets the
+ * SSH user of north-bot-runner to its argument. `attach` gives
  * Southside a machine of south-contributor and attaches it, `detach` ends that.
  */
 
@@ -68,6 +69,10 @@ switch ($action) {
     $workspace->set('vpn_login_server', $own_server)->save();
     break;
 
+  case 'ssh-user':
+    $machine->set('ssh_user', $own_server)->save();
+    break;
+
   case 'leave':
     $seat('blocked');
     break;
@@ -107,6 +112,7 @@ switch ($action) {
     break;
 
   case 'restore':
+    $machine->set('ssh_user', 'bakers')->save();
     $lead->setEmail('north-lead@example.test')->activate()->save();
     $seat('active');
     $storage('bb_conductor')->delete($storage('bb_conductor')->loadByProperties($runner));

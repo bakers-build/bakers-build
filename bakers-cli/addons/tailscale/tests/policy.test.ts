@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { type Device, render } from '../src/policy.js';
 
+const UUID = 'b0770000-0000-4000-8000-000000000001';
+const OTHER = 'b0770000-0000-4000-8000-000000000002';
 const node = (
   name: string,
   ip = '100.64.0.7',
@@ -23,11 +25,12 @@ describe('render', () => {
     });
   });
 
-  it('grants one viewer exactly port 22 and ssh as bakers on the machine node', () => {
+  it('grants one viewer exactly port 22 and, without a set user, ssh as bakers on its own tag', () => {
     const policy = render(
       [
         {
           machine_id: 'Box',
+          uuid: UUID,
           viewers: ['ann@example.com'],
         },
       ],
@@ -44,7 +47,7 @@ describe('render', () => {
         {
           action: 'accept',
           src: ['ann@example.com'],
-          dst: ['tag:bb-machine'],
+          dst: [`tag:bb-m-${UUID}`],
           users: ['bakers'],
         },
       ],
@@ -56,21 +59,25 @@ describe('render', () => {
     const lines: string[] = [];
     const policy = render(
       [
-        { machine_id: 'lonely', viewers: [] },
+        { machine_id: 'lonely', uuid: UUID, viewers: [] },
         {
           machine_id: 'nonode',
+          uuid: UUID,
           viewers: ['ann@example.com'],
         },
         {
           machine_id: 'twice',
+          uuid: UUID,
           viewers: ['ann@example.com'],
         },
         {
           machine_id: 'untagged',
+          uuid: UUID,
           viewers: ['ann@example.com'],
         },
         {
           machine_id: 'not a host',
+          uuid: UUID,
           viewers: ['ann@example.com'],
         },
       ],
@@ -98,14 +105,17 @@ describe('render', () => {
       [
         {
           machine_id: 'box',
+          uuid: UUID,
           viewers: ['ann@example.com'],
         },
         {
           machine_id: 'Box',
+          uuid: UUID,
           viewers: ['eve@example.com'],
         },
         {
           machine_id: 'solo',
+          uuid: UUID,
           viewers: ['ann@example.com'],
         },
       ],
@@ -133,9 +143,10 @@ describe('render', () => {
         [
           {
             machine_id: 'box',
+            uuid: UUID,
             viewers: [viewer, 'ann@example.com'],
           },
-          { machine_id: 'odd', viewers: [viewer] },
+          { machine_id: 'odd', uuid: OTHER, viewers: [viewer] },
         ],
         [node('bb-box'), node('bb-odd', '100.64.0.8')],
         (line) => lines.push(line),
@@ -158,6 +169,7 @@ describe('render', () => {
           [
             {
               machine_id: 'box',
+              uuid: UUID,
               viewers: ['ann@example.com'],
             },
           ],
@@ -166,5 +178,67 @@ describe('render', () => {
         ),
       ).toThrow(/outside 100.64.0.0\/10/);
     }
+  });
+
+  const two = (first: unknown, second?: unknown) => {
+    const lines: string[] = [];
+    const policy = render(
+      [
+        {
+          machine_id: 'one',
+          uuid: UUID,
+          viewers: ['bob@example.com', 'ann@example.com'],
+          ssh_user: first,
+        },
+        {
+          machine_id: 'two',
+          uuid: OTHER,
+          viewers: ['ann@example.com'],
+          ssh_user: second,
+        },
+      ],
+      [node('bb-one'), node('bb-two', '100.64.0.8')],
+      (line) => lines.push(line),
+    );
+    return { policy, lines };
+  };
+
+  it('opens each machine for its own user only, on its own tag', () => {
+    const { policy } = two('coder', 'cw');
+    expect(policy.ssh).toEqual([
+      {
+        action: 'accept',
+        src: ['ann@example.com', 'bob@example.com'],
+        dst: [`tag:bb-m-${UUID}`],
+        users: ['coder'],
+      },
+      {
+        action: 'accept',
+        src: ['ann@example.com'],
+        dst: [`tag:bb-m-${OTHER}`],
+        users: ['cw'],
+      },
+    ]);
+  });
+
+  it.each([
+    'root',
+    'Root',
+    '*',
+    'autogroup:nonroot',
+    'a b',
+    '-x',
+    'coder\n',
+    '',
+    'x'.repeat(33),
+    7,
+    null,
+  ])('gives no rule for the SSH user %j, and other machines keep theirs', (user) => {
+    const { policy, lines } = two(user, 'cw');
+    expect(policy.ssh.map(({ users }) => users)).toEqual([['cw']]);
+    expect(policy.acls.map(({ dst }) => dst)).toEqual([['bb-two:22']]);
+    expect(lines).toEqual([
+      'skip machine one: its SSH user is not a plain local user name',
+    ]);
   });
 });

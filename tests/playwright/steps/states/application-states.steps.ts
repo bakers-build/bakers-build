@@ -10,7 +10,7 @@ const { Given, When, Then, After } = createBdd(test);
 const EMPTY_SLUG = 'empty';
 const removeEmptyWorkspace = () => php(
   `$etm = \\Drupal::entityTypeManager(); foreach ($etm->getStorage("bb_workspace")->loadByProperties(["slug" => "${EMPTY_SLUG}"]) as $w) { $w->delete(); }` +
-  ` foreach ($etm->getStorage("user")->loadByProperties(["name" => "${EMPTY_SLUG}-member"]) as $u) { $u->delete(); }`,
+  ` foreach ($etm->getStorage("user")->loadByProperties(["name" => "${EMPTY_SLUG}-member"]) as $u) { $u->setSyncing(TRUE)->delete(); }`,
 );
 
 Given('I am signed in as a member of an empty workspace', async ({ page, authProvider }) => {

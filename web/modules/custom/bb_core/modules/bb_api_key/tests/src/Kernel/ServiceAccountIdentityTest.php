@@ -186,6 +186,51 @@ final class ServiceAccountIdentityTest extends KernelTestBase {
   }
 
   /**
+   * The typed name is what people see; the account name stays available.
+   */
+  public function testTypedNameIsTheDisplayName(): void {
+    $service = $this->makeUser([
+      ServiceAccountManager::MARKER_FIELD => $this->workspace->id(),
+      ServiceAccountManager::NAME_FIELD => 'Incident Bot (EU)',
+    ]);
+    $service->save();
+    self::assertSame('Incident Bot (EU)', (string) $service->getDisplayName());
+    self::assertNotSame('Incident Bot (EU)', $service->getAccountName());
+  }
+
+  /**
+   * An account made without a typed name takes it from its account name.
+   */
+  public function testMissingTypedNameIsDerived(): void {
+    foreach (['service-incident-bot-1a2b3c4d' => 'incident-bot', 'fixture-automation' => 'fixture-automation'] as $account => $expected) {
+      $service = $this->makeUser([ServiceAccountManager::MARKER_FIELD => $this->workspace->id(), 'name' => $account]);
+      $service->save();
+      self::assertSame($expected, (string) $service->getDisplayName());
+    }
+  }
+
+  /**
+   * The typed name cannot be changed once set.
+   */
+  public function testTypedNameIsImmutable(): void {
+    $service = $this->makeUser([
+      ServiceAccountManager::MARKER_FIELD => $this->workspace->id(),
+      ServiceAccountManager::NAME_FIELD => 'Incident Bot',
+    ]);
+    $service->save();
+    $this->expectException(EntityStorageException::class);
+    $service->set(ServiceAccountManager::NAME_FIELD, 'Other Bot')->save();
+  }
+
+  /**
+   * A person carries no service account name.
+   */
+  public function testHumanCannotCarryTypedName(): void {
+    $this->expectException(EntityStorageException::class);
+    $this->makeUser([ServiceAccountManager::NAME_FIELD => 'Fake Bot'])->save();
+  }
+
+  /**
    * Status changes through ordinary user administration are rejected.
    */
   public function testServiceAccountStatusIsImmutableThroughOrdinarySave(): void {
