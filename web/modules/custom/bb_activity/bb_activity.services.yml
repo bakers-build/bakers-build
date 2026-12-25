@@ -5,6 +5,9 @@ services:
   Drupal\bb_activity\Activity\ActivityKindManager: '@plugin.manager.bb_activity_kind'
   Drupal\bb_activity\NotificationSettings:
     autowire: true
+  Drupal\bb_activity\Routing\ActivityRouteSubscriber:
+    tags:
+      - { name: event_subscriber }
   logger.channel.bb_activity:
     parent: logger.channel_base
     arguments: ['bb_activity']

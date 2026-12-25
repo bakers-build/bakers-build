@@ -42,7 +42,12 @@ use Drupal\user\UserInterface;
           'name' => new OutputDefinition(
             data_type: 'string',
             label: new TranslatableMarkup('Name'),
-            description: new TranslatableMarkup('The account name.'),
+            description: new TranslatableMarkup('The generated account name.'),
+          ),
+          'display_name' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Display name'),
+            description: new TranslatableMarkup('The name given at creation, as typed.'),
           ),
           'active' => new OutputDefinition(
             data_type: 'boolean',
@@ -123,6 +128,7 @@ final class ServiceAccountList extends ServiceAccountToolBase {
     return [
       'uuid' => (string) $user->uuid(),
       'name' => $user->getAccountName(),
+      'display_name' => (string) $user->getDisplayName(),
       'active' => $user->isActive(),
       'workspace' => (string) $workspace?->uuid(),
       'workspace_role' => $workspace ? $this->manager->roleName($workspace, $user) : NULL,

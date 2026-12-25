@@ -128,7 +128,7 @@ bb_core.account.machines:
   weight: 5
   options:
     icon: machine
-    active_routes: [entity.bb_machine.canonical]
+    active_routes: [entity.bb_machine.canonical, view.activities.machine_page]
 
 bb_core.account.workspaces:
   title: 'Workspaces'

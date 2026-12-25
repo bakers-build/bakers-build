@@ -50,8 +50,7 @@ function removal(): string {
     '$ts = $etm->getStorage("bb_ticket");',
     '$ts->delete($ts->loadByProperties(["project_id" => $p->id()]));',
     '$p->delete(); }',
-    '$us = $etm->getStorage("user");',
-    `$us->delete($us->loadByProperties(["name" => [${names}]]));`,
+    `foreach ($etm->getStorage("user")->loadByProperties(["name" => [${names}]]) as $u) { $u->setSyncing(TRUE)->delete(); }`,
   ].join(' ');
 }
 

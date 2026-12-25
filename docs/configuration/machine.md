@@ -1,6 +1,6 @@
 # Machine
 
-`machine.config.js` is the private file that identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists your machines at `/user/{user}/machines`; a row opens View (UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment, [Private network](/self-hosting/vpn#a-person-s-machine)). The heartbeat creates a machine; Settings offers **Delete** (runners never used) or **Disable**. The Overview lists its runners. **Restart runs** (owner only; machine or runner row) lists covered tickets; **OK** restarts each with one fresh run. `bakers ui`: `r` on a machine or runner Overview.
+The private file `machine.config.js` identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists machines at `/user/{user}/machines`; a row opens View (its tickets, UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment, [Private network](/self-hosting/vpn#a-person-s-machine), [SSH user](/self-hosting/vpn#_4-choose-the-ssh-user), also for a service account's workspace admins). The heartbeat creates a machine; Settings offers **Delete** (runners never used) or **Disable**. The Overview lists its runners. **Restart runs** (owner only; machine or runner row) lists covered tickets; **OK** restarts each afresh. `bakers ui`: `r` on a machine/runner Overview.
 
 ## Location
 
@@ -9,7 +9,7 @@
 | File | `~/.bakers/machine.config.js` |
 | Relocate | `BAKERS_HOME` names the `.bakers` directory itself, not a home containing one. It moves the machine file and `connections/` together. A relative value resolves against the working directory. |
 | Create | `bakers init` writes identity. Configure installed harnesses in `addons` before starting work. `bakers config init --scope machine` does the machine step alone. |
-| Commit | Never. It is per user and per host. |
+| Commit | Never. It is per user and host. |
 
 ## Minimal example
 
@@ -57,7 +57,7 @@ export default {
 | `executor` | Optional single executor slot `{ use, export?, with? }`, e.g. [herdr-core](/addons/herdr-core) or [Rex](/addons/rex), overriding every project executor on this machine; omitted uses the project's. Server and worktree stay project-owned. |
 | `executor.use`, `executor.export`, `executor.with` | The slot's package, its named factory and the factory's options. |
 
-Unknown keys fail. The run budget (**Max parallel**) is set on the machine in the backend; a new machine starts with 5. Every runner on this host shares it and picks up a change on its next tick.
+Unknown keys fail. The ticket limit (**Max parallel**) is set in the backend; a new machine starts with 5. Every runner on this host shares it and picks up a change on its next tick.
 
 ## Who may assign this runner
 

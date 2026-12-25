@@ -51,7 +51,7 @@
                           "variant_id": null,
                           "props": {
                             "inset": { "source_id": "select", "source": { "value": "none" } },
-                            "gap": { "source_id": "select", "source": { "value": "sm" } },
+                            "gap": { "source_id": "select", "source": { "value": "none" } },
                             "attributes": { "source_id": "attributes", "source": { "value": "id=\"entity-detail-activities\"" } }
                           },
                           "slots": {

@@ -64,10 +64,34 @@ final class WorkspaceInfoToolTest extends BakersToolTestBase {
 
     $info = $this->info();
     self::assertSame([
-      ['uuid' => $this->actor->uuid(), 'name' => 'actor', 'full_name' => NULL, 'rank' => 'contributor'],
-      ['uuid' => $bea->uuid(), 'name' => 'bea', 'full_name' => 'Bea Berg', 'rank' => 'lead'],
-      ['uuid' => $cem->uuid(), 'name' => 'cem', 'full_name' => NULL, 'rank' => 'guest'],
-      ['uuid' => $fay->uuid(), 'name' => 'fay', 'full_name' => NULL, 'rank' => NULL],
+      [
+        'uuid' => $this->actor->uuid(),
+        'name' => 'actor',
+        'display_name' => 'actor',
+        'full_name' => NULL,
+        'rank' => 'contributor',
+      ],
+      [
+        'uuid' => $bea->uuid(),
+        'name' => 'bea',
+        'display_name' => 'bea',
+        'full_name' => 'Bea Berg',
+        'rank' => 'lead',
+      ],
+      [
+        'uuid' => $cem->uuid(),
+        'name' => 'cem',
+        'display_name' => 'cem',
+        'full_name' => NULL,
+        'rank' => 'guest',
+      ],
+      [
+        'uuid' => $fay->uuid(),
+        'name' => 'fay',
+        'display_name' => 'fay',
+        'full_name' => NULL,
+        'rank' => NULL,
+      ],
     ], $info['members']);
     self::assertNull($info['next_offset']);
     self::assertStringNotContainsString('@', (string) json_encode($info));

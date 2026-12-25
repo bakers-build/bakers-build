@@ -18,7 +18,7 @@ const machineTitle = (machine: Pick<MachineRow, 'name'> | undefined) =>
 const machineOverviewRows = (machine: MachineRow): string[] => [
   `Status: ${machine.online ? 'online' : 'offline'}`,
   `Host key: ${machine.hostKey || '—'}`,
-  `Active runs: ${machine.active}`,
+  `Tickets: ${machine.ticketsTaken}`,
   `Runners: ${machine.conductorIds.length}`,
 ];
 

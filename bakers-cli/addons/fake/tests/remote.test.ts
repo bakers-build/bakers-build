@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FakeBbRemote } from '../src/remote.js';
+import { FakeBbRemote, type FakeSeedTicket } from '../src/remote.js';
 
 describe('FakeBbRemote', () => {
   it('claimNext drains the seeded queue then returns null', async () => {
@@ -125,30 +125,41 @@ describe('FakeBbRemote', () => {
     expect(await remote.getConductorStatus('c')).toBe('offline');
   });
 
-  // BB-353 D5: shared host budget — machine load is the sum of per-conductor
-  // contributions after heartbeat (peer seed + this process).
-  it('machineCapacity sums peer seed + this conductor load after heartbeat (BB-353 D5)', async () => {
-    const remote = new FakeBbRemote();
-    remote.seedMachineLoad('dev-box', { currentLoad: 2, maxParallel: 3 });
-    expect(await remote.machineCapacity('dev-box')).toEqual({
-      maxParallel: 3,
-      currentLoad: 2,
-    });
-    await remote.heartbeat(
-      {
-        id: 'cw-dev-box-bakers',
-        host_key: 'dev-box',
-        project: 'bakers',
-        states: ['coding'],
-        workspace: '/w',
-        label: 'l',
-      },
-      1,
+  it('counts the tickets a machine has taken on, not the frozen or closed ones', async () => {
+    const tickets = Object.fromEntries(
+      ['t-1', 't-2', 't-3'].map((uuid): [string, FakeSeedTicket] => [
+        uuid,
+        { identifier: uuid.toUpperCase(), title: uuid, state: 'todo' },
+      ]),
     );
-    expect(await remote.machineCapacity('dev-box')).toEqual({
-      maxParallel: 3,
-      currentLoad: 3,
+    const remote = new FakeBbRemote({
+      tickets,
+      runs: Object.keys(tickets).map((ticketUuid) => ({
+        runUuid: `r-${ticketUuid}`,
+        ticketUuid,
+        stateAtStart: 'todo',
+      })),
     });
+    await remote.registerConductor({
+      id: 'c-1',
+      host_key: 'dev-box',
+      project: 'bakers',
+      states: ['todo'],
+      workspace: '/w',
+      label: 'l',
+    });
+    remote.seedMachinePlaces('dev-box', { ticketsTaken: 1, maxParallel: 2 });
+    const claim = () =>
+      remote.claimNext({ conductorId: 'c-1', leaseSeconds: 300 });
+
+    expect(await claim()).toMatchObject({ ticketUuid: 't-1' });
+    expect(await claim()).toMatchObject({ reason: 'machine_capacity' });
+    expect(await remote.machineCapacity('dev-box')).toEqual({
+      maxParallel: 2,
+      ticketsTaken: 2,
+    });
+    (tickets['t-1'] as FakeSeedTicket).frozen = true;
+    expect(await claim()).toMatchObject({ ticketUuid: 't-2' });
     expect(await remote.machineCapacity('unknown-host')).toBeNull();
   });
 

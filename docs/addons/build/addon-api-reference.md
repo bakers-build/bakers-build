@@ -120,7 +120,7 @@ An addon can offer messages that run on the runner's machine and are triggered f
 
 `hooks` accepts `before_conductor_start(machine, runner)`. Callbacks mutate `MachineRegistrationData`: `host_key`, `machine_label`,
 `connection_url?: string | null`. Readonly `ConductorStartContext` contains
-`id`, `project`, `variant`.
+`id`, `project`, `variant`, `vpn?.session()`.
 
 Serve-only dispatch preserves identity and manual URLs.
 Invalid changes, errors or the five-second deadline discard all changes.

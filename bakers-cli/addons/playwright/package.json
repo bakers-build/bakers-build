@@ -1,0 +1,27 @@
+{
+  "name": "@bakers-build/addon-playwright",
+  "version": "0.0.1",
+  "description": "The kit `playwright`: Chromium with its libraries and playwright-cli in a ticket VM, from the official Playwright image.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    "./preset": "./preset.js",
+    "./options.schema.json": "./options.schema.json"
+  },
+  "files": [
+    "options.schema.json",
+    "preset.js",
+    "kits"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@bakers-build/conductor": "workspace:^"
+  },
+  "devDependencies": {
+    "@bakers-build/addon-runtime-vm": "workspace:^",
+    "@bakers-build/conductor": "workspace:^",
+    "vitest": "^4.1.0"
+  }
+}

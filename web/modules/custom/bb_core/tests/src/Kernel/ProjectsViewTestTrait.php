@@ -6,6 +6,8 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
+use Drupal\bb_core\Access\WorkspaceResolverInterface;
+use Drupal\bb_core\Entity\BbMachine;
 use Drupal\views\Views;
 use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\Request;
@@ -176,16 +178,31 @@ trait ProjectsViewTestTrait {
    * Puts a request for the entity's page on the stack.
    *
    * Views placed in a display read their argument from the route, so a view
-   * builder render outside a request needs one.
+   * builder render outside a request needs one, workspace included. A machine's
+   * page lies under its owner instead.
    */
   protected function onEntityRoute(EntityInterface $entity): void {
     $parameter = $entity->getEntityTypeId();
+    if ($entity instanceof BbMachine) {
+      $first = 'user';
+      $holder = $entity->getOwner();
+      $raw = (string) $holder->id();
+    }
+    else {
+      $first = 'bb_workspace';
+      $holder = $this->container->get(WorkspaceResolverInterface::class)->resolve($entity);
+      $raw = (string) $holder?->getSlug();
+    }
     $request = Request::create('/' . $parameter . '/' . $entity->id());
     $request->attributes->set(RouteObjectInterface::ROUTE_NAME, 'entity.' . $parameter . '.canonical');
-    $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, new Route('/' . $parameter . '/{' . $parameter . '}'));
+    $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, new Route('/{' . $first . '}/' . $parameter . '/{' . $parameter . '}'));
     $request->attributes->set($parameter, $entity);
+    $request->attributes->set($first, $holder);
     // The router sets this on real requests; <current> URLs read it.
-    $request->attributes->set('_raw_variables', new ParameterBag([$parameter => (string) $entity->id()]));
+    $request->attributes->set('_raw_variables', new ParameterBag([
+      $first => $raw,
+      $parameter => (string) $entity->id(),
+    ]));
     $request->setSession(new Session(new MockArraySessionStorage()));
     $this->container->get('request_stack')->push($request);
   }

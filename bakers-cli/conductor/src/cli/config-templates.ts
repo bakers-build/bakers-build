@@ -62,7 +62,7 @@ export function renderHostMachine(inputs: {
   label?: string;
 }): string {
   return `// @bakers-schema-version 1
-// Local host identity. The run budget is set on the machine in the backend;
+// Local host identity. Max parallel is set on the machine in the backend;
 // server credentials belong to the connection (connections/default.js). An
 // \`executor\` slot here (e.g. \`{ use: '${EXAMPLE_EXECUTOR_ADDON}' }\`)
 // overrides every project's executor on this machine.
@@ -97,7 +97,7 @@ export function renderCommittedConfig(inputs: {
 /** @type {import('@bakers-build/core').ProjectConfig} */
 export default {
   project: { name: ${JSON.stringify(inputs.project)}${inputs.bakersWorkspace ? `, workspace: ${JSON.stringify(inputs.bakersWorkspace)}` : ''} },
-  // The run budget (max_parallel) is set on the machine in the backend.
+  // The number of tickets (max_parallel) is set on the machine in the backend.
   // Transcripts upload only where the server's run-log storage allows it.
   // Set to false to keep this runner's transcripts local even then.
   // Metrics are unaffected either way.

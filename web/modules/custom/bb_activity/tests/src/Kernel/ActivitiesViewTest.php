@@ -30,7 +30,7 @@ final class ActivitiesViewTest extends KernelTestBase {
   /**
    * How many rows a feed shows.
    */
-  private const LIMIT = 20;
+  private const LIMIT = 5;
 
   /**
    * The view display of each fixture's detail page.
@@ -117,6 +117,7 @@ final class ActivitiesViewTest extends KernelTestBase {
     $ticket = $this->ticket('Two runs', $this->fixture['project']->id());
     $created = $this->latestActivity();
     $status = $this->transition($ticket, 'qualify');
+    self::assertSame([$status, $created], $this->ids('project'));
     $claim_a = $this->claim($ticket, $this->fixture['conductor_a']);
     $closed_a = $this->transition($ticket, 'to_working');
     $failed_b = $this->endRun($ticket, $this->fixture['conductor_b'], 'failed');
@@ -131,7 +132,7 @@ final class ActivitiesViewTest extends KernelTestBase {
     self::assertSame([$failed_b], $this->ids('conductor_b'));
     self::assertSame([$failed_b], $this->ids('machine_b'));
     foreach (['project', 'team', 'group'] as $scope) {
-      self::assertSame([$assigned, $failed_b, $closed_a, $claim_a, $status, $created], $this->ids($scope), $scope);
+      self::assertSame([$assigned, $failed_b, $closed_a, $claim_a, $status], $this->ids($scope), $scope);
     }
   }
 
@@ -219,7 +220,8 @@ final class ActivitiesViewTest extends KernelTestBase {
    */
   private function ids(string $fixture): array {
     $this->resetAccess();
-    return array_values(array_map('intval', $this->viewResultIds('activities', [(string) $this->fixture[$fixture]->id()], self::DISPLAYS[$fixture])));
+    $arguments = ['acme', (string) $this->fixture[$fixture]->id(), 'DET'];
+    return array_values(array_map('intval', $this->viewResultIds('activities', $arguments, self::DISPLAYS[$fixture])));
   }
 
   /**

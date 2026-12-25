@@ -86,6 +86,7 @@ import { attemptFamily } from './attempt.js';
 import { ensureBaseBranch } from './base-branch.js';
 import { HoldNotices } from './hold-notice.js';
 import { type HookRunner, shellHookRunner } from './hook-runner.js';
+import { memoryWarning } from './host-memory.js';
 import { httpErrorDetail, httpErrorText } from './http-error.js';
 import { InboxRuntime, runInbox } from './inbox-runtime.js';
 import { measureMrChanges, mrChangesRows } from './mr-changes.js';
@@ -310,6 +311,16 @@ const TEARDOWN_REPORTS = 3;
 /** How often the runtimes are asked for leftovers of closed tickets. */
 const LEFTOVER_SWEEP_MS = 3_600_000;
 
+/** What the runner did for a frozen ticket. */
+interface FrozenRecord {
+  identifier: string;
+  worktreePath: string;
+  /** Its runtimes stopped it; absent in records of runners that stopped nothing. */
+  stopped?: boolean;
+  /** Unfrozen again, and waiting for its next dispatch. */
+  unfrozen?: boolean;
+}
+
 /** An unfinished teardown, in memory: a restart starts over and may report again. */
 interface Teardown {
   attempts: number;
@@ -383,15 +394,16 @@ export class Conductor {
   /** No claim before this epoch ms while refused. */
   private claimsRefusedUntil = 0;
   /**
-   * Frozen tickets seen on the last poll, by uuid, with the worktree their
-   * hook ran in. Mirrored to `frozenStateFile` when one is given, so an
-   * unfreeze while the conductor is down still gets its `on_resume` and a
-   * restart does not repeat `on_freeze`; loaded on the first observation.
+   * Frozen tickets by uuid, kept until their next dispatch here, which runs
+   * `on_resume`, or their teardown. Mirrored to `frozenStateFile` when one is
+   * given, so a restart neither repeats `on_freeze` nor forgets a stop or an
+   * `on_resume`; loaded on the first observation.
    */
-  private frozenSeen: Map<
-    string,
-    { identifier: string; worktreePath: string }
-  > | null = null;
+  private frozenSeen: Map<string, FrozenRecord> | null = null;
+  /** Frozen tickets whose failed stop was already warned about. */
+  private readonly failedStops = new Set<string>();
+  /** The `max_parallel` last checked against the host's memory. */
+  private checkedParallel: number | undefined;
 
   /** The addons with contract-2 inbox messages this conductor runs. */
   private readonly inboxAddons: InboxRuntime;
@@ -758,6 +770,7 @@ export class Conductor {
 
   async start() {
     const registration = this.registration();
+    const { vpnSession } = this.remote;
     const machine = this.ownsServeProcess
       ? await runStartHooks(
           this.config.hookListeners ?? [],
@@ -776,6 +789,14 @@ export class Conductor {
             id: registration.id,
             project: registration.project,
             variant: registration.conductor_name ?? this.config.variant,
+            ...(vpnSession
+              ? {
+                  vpn: {
+                    session: () =>
+                      vpnSession.call(this.remote, registration.id),
+                  },
+                }
+              : {}),
           },
           (reason) => this.logger.warn({ conductorId: this.id }, reason),
         )
@@ -908,21 +929,14 @@ export class Conductor {
     // A heartbeat is the server-side self-heal: it upserts by conductor_id (so
     // it never 404s and recreates a vanished registration) and refreshes the
     // lease — no client-side re-register, no separate status read. It also
-    // recomputes bb_machine.current_load (peers + this process's load).
+    // recomputes bb_machine.current_load, the runs the machine reports.
     await this.remote.heartbeat(
       this.registration(),
       count,
       this.config.lease_seconds,
     );
-    // BB-353 D5: gate claims on the shared host budget, not only this
-    // process's active runs. After the heartbeat above, machine.current_load
-    // includes peers + self; each claim below increments the local view so
-    // pending dispatches count without a second round-trip.
     const capacity = await this.remote.machineCapacity(this.hostKey);
-    let machineLoad = capacity?.currentLoad ?? count;
-    // The machine row is the only budget; when it is unreadable, claim
-    // nothing this tick and retry on the next.
-    const maxParallel = capacity?.maxParallel ?? 0;
+    // Without a readable machine row, claim nothing this tick and retry on the next.
     if (!capacity) {
       this.logger.warn(
         { conductorId: this.id },
@@ -933,20 +947,12 @@ export class Conductor {
       {
         conductorId: this.id,
         active: count,
-        machineLoad,
-        capacity: maxParallel,
+        ticketsTaken: capacity?.ticketsTaken,
+        capacity: capacity?.maxParallel,
       },
       'runner tick',
     );
-    if (capacity && machineLoad > maxParallel) {
-      // BB-464 D4: a breach is its own signal, not merely the reason no
-      // further claim was made — this server-side ceiling (TicketClaimService)
-      // is the actual guard; this is visibility into how it was reached.
-      this.logger.warn(
-        { conductorId: this.id, machineLoad, capacity: maxParallel },
-        'machine over its shared host budget',
-      );
-    }
+    if (capacity) this.warnMemory(capacity.maxParallel);
     // A hung action blocks only its ticket's lane; make it visible.
     this.queue.warnOverdue(this.config.lease_seconds * 1000);
     this.enqueueBlockedHostChecks();
@@ -962,13 +968,12 @@ export class Conductor {
     );
     // A run that cannot start its sandbox or executor would only fail and count
     // against the retry cap; claim nothing until both can start.
-    const unavailable =
-      machineLoad < maxParallel
-        ? [
-            ...(await sandboxFailures(this.agents)),
-            ...(await executorFailures(this.config.executor)),
-          ]
-        : [];
+    const unavailable = capacity
+      ? [
+          ...(await sandboxFailures(this.agents)),
+          ...(await executorFailures(this.config.executor)),
+        ]
+      : [];
     for (const line of unavailable) {
       this.logger.warn({ conductorId: this.id }, `claims withheld: ${line}`);
     }
@@ -977,7 +982,9 @@ export class Conductor {
     // A refusal backs off silently: counted as withheld, so no idle line.
     let withheld =
       unavailable.length > 0 || Date.now() < this.claimsRefusedUntil;
-    while (!withheld && machineLoad < maxParallel) {
+    // The server decides on the machine's places: a full machine still gets the
+    // next runs of the tickets it has. Ask until nothing is left or it refuses.
+    while (capacity && !withheld) {
       let run: Awaited<ReturnType<BbRemote['claimNext']>>;
       try {
         run = await this.remote.claimNext({
@@ -1002,7 +1009,7 @@ export class Conductor {
       if ('reason' in run) {
         withheld = true;
         this.logger.info(
-          { conductorId: this.id, ...run, reportedLoad: machineLoad },
+          { conductorId: this.id, ...run },
           'claim withheld: machine at capacity',
         );
         break;
@@ -1018,15 +1025,10 @@ export class Conductor {
         run: () => this.dispatchOrFail(run),
       });
       count += 1;
-      machineLoad += 1;
       claimed += 1;
     }
     if (claimed > 0) {
-      // BB-464 AC 2: push this tick's claims into the machine row's load
-      // immediately, so a peer conductor ticking next reads the up-to-date
-      // figure instead of the pre-claim snapshot this tick started from. The
-      // staleness window this closes is what let sequential ticks reach the
-      // sum of both conductors' budgets rather than the shared ceiling.
+      // The machine row shows this tick's claims at once, not after the next poll.
       await this.remote.heartbeat(
         this.registration(),
         count,
@@ -1038,14 +1040,21 @@ export class Conductor {
         {
           conductorId: this.id,
           active: count,
-          machineLoad,
-          capacity: maxParallel,
         },
-        machineLoad >= maxParallel
-          ? 'at capacity, nothing claimed'
-          : 'idle, nothing to claim',
+        'idle, nothing to claim',
       );
     }
+  }
+
+  /** Warns when `max_parallel` tickets may need more RAM than the host has; at start and per changed value. */
+  private warnMemory(maxParallel: number): void {
+    if (this.checkedParallel === maxParallel) return;
+    this.checkedParallel = maxParallel;
+    const warning = memoryWarning(
+      Object.values(this.runtimes.entries),
+      maxParallel,
+    );
+    if (warning) this.logger.warn({ conductorId: this.id }, warning);
   }
 
   /**
@@ -1477,10 +1486,12 @@ export class Conductor {
   }
 
   /**
-   * Run `on_freeze` once for each newly frozen ticket and `on_resume` once
-   * for each that left the frozen list, in the ticket's worktree on this
-   * machine. A ticket without a worktree here gets no hook. Never throws: an
-   * unreadable list keeps the previous observation for the next poll.
+   * Run `on_freeze` once for each newly frozen ticket, in its worktree on this
+   * machine, then stop what its runtimes keep running. A failed stop is retried
+   * on the next poll without the hook. A ticket without a worktree here gets no
+   * hook. `on_resume` waits for the next dispatch ({@link launch}): an unfrozen
+   * ticket has no place until then. Never throws: an unreadable list keeps the
+   * previous observation for the next poll.
    */
   private async observeFreezes(): Promise<void> {
     let frozen: FrozenTicket[];
@@ -1498,25 +1509,30 @@ export class Conductor {
     let changed = false;
     for (const [uuid, was] of [...seen]) {
       if (current.has(uuid)) continue;
-      seen.delete(uuid);
+      if (was.unfrozen) continue;
+      was.unfrozen = true;
       changed = true;
-      this.queue.enqueue({
-        key: `freeze:${uuid}:on_resume`,
-        lane: uuid,
-        run: () => this.runFreezeSlot('on_resume', uuid, was),
-      });
     }
     for (const t of frozen) {
-      if (seen.has(t.ticketUuid)) continue;
-      seen.set(t.ticketUuid, {
+      const was = seen.get(t.ticketUuid);
+      if (was?.stopped && !was.unfrozen) continue;
+      // Frozen again before it ran: its `on_freeze` still holds.
+      // The same object: a stop still under way records itself in it.
+      const record: FrozenRecord = Object.assign(was ?? {}, {
         identifier: t.identifier,
         worktreePath: t.worktreePath,
+        stopped: false,
+        unfrozen: false,
       });
+      seen.set(t.ticketUuid, record);
       changed = true;
       this.queue.enqueue({
-        key: `freeze:${t.ticketUuid}:on_freeze`,
+        key: `freeze:${t.ticketUuid}`,
         lane: t.ticketUuid,
-        run: () => this.runFreezeSlot('on_freeze', t.ticketUuid, t),
+        run: async () => {
+          if (!was) await this.runOnFreeze(t);
+          await this.stopFrozen(t, record);
+        },
       });
     }
     if (changed) this.saveFrozenSeen(seen);
@@ -1555,16 +1571,57 @@ export class Conductor {
     }
   }
 
-  private async runFreezeSlot(
-    name: 'on_freeze' | 'on_resume',
-    ticketUuid: string,
-    t: { identifier: string; worktreePath: string },
-  ): Promise<void> {
+  private async runOnFreeze(t: FrozenTicket): Promise<void> {
     if (!t.worktreePath || !existsSync(t.worktreePath)) return;
-    const ctx = await this.listenerContext(ticketUuid, t.worktreePath, {
-      hook: name,
+    const ctx = await this.listenerContext(t.ticketUuid, t.worktreePath, {
+      hook: 'on_freeze',
     });
-    await this.runSlot(name, t.worktreePath, t.identifier, ctx, ctx?.env);
+    await this.runSlot(
+      'on_freeze',
+      t.worktreePath,
+      t.identifier,
+      ctx,
+      ctx?.env,
+    );
+  }
+
+  /** Stops what the runtimes keep running for a frozen ticket; the next poll tries again until `stopped` is recorded. */
+  private async stopFrozen(
+    t: FrozenTicket,
+    record: FrozenRecord,
+  ): Promise<void> {
+    // Cancelled by the freeze after this poll's finalize step: its transcript comes first.
+    const open = await this.remote.fetchFinalizableRuns(this.id);
+    if (open.some((r) => r.ticketUuid === t.ticketUuid)) return;
+    // Read again, now in the ticket's lane: a dispatch before it may have stored a new path.
+    const now = (await this.remote.fetchFrozenTickets(this.id)).find(
+      (f) => f.ticketUuid === t.ticketUuid,
+    );
+    if (!now) return;
+    let failed: unknown;
+    for (const alias of Object.keys(this.runtimes.entries))
+      try {
+        await (await this.runtimeFor(alias)).stopTicket?.(runtimeTicket(now));
+      } catch (err) {
+        failed = err;
+      }
+    if (failed === undefined) {
+      this.failedStops.delete(t.ticketUuid);
+      record.stopped = true;
+      this.saveFrozenSeen(this.loadFrozenSeen());
+      return;
+    }
+    this.logger[this.failedStops.has(t.ticketUuid) ? 'debug' : 'warn'](
+      { ticket: t.identifier, err: String(failed) },
+      'the runtime of a frozen ticket could not be stopped; every poll tries again',
+    );
+    this.failedStops.add(t.ticketUuid);
+  }
+
+  private forgetFrozen(ticketUuid: string): void {
+    this.failedStops.delete(ticketUuid);
+    const seen = this.loadFrozenSeen();
+    if (seen.delete(ticketUuid)) this.saveFrozenSeen(seen);
   }
 
   /**
@@ -1750,6 +1807,7 @@ export class Conductor {
     )
       return false;
     this.holdNotices.clear(t.ticketUuid);
+    this.forgetFrozen(t.ticketUuid);
     this.logger.info({ ticket: t.ticketUuid }, 'ticket cleaned up');
     return true;
   }
@@ -1969,12 +2027,18 @@ export class Conductor {
       try {
         const runtime = await this.runtimeFor(alias);
         for (const left of (await runtime.sweepLeftovers?.()) ?? []) {
-          const t = await this.closedTicketOf(left);
-          if (t)
+          const t = await this.leftoverTicket(left);
+          if (!t) continue;
+          const run = this.isGone(t, left)
+            ? () => this.removeLeftover(alias, runtime, left)
+            : this.isIdle(t, left)
+              ? () => this.stopIdle(runtime, left)
+              : undefined;
+          if (run)
             this.queue.enqueue({
               key: `leftover:${alias}:${t.ticketUuid}`,
               lane: t.ticketUuid,
-              run: () => this.removeLeftover(alias, runtime, left),
+              run,
             });
         }
         this.failedSweeps.delete(alias);
@@ -1989,23 +2053,67 @@ export class Conductor {
   }
 
   /**
-   * The ticket whose leftover may go: read as closed and cleaned up in this
-   * runner's project, without an active run. Runners of one host share their
-   * sandboxes' prefix, so anything else is kept: a ticket not cleaned up yet
-   * belongs to the teardown of its own runner, this one or another.
+   * Whether the leftover may go: its ticket is closed and cleaned up, without
+   * an active run. Runners of one host share their sandboxes' prefix, so
+   * anything else is kept: a ticket not cleaned up yet belongs to the teardown
+   * of its own runner, this one or another. A ticket that moved away was
+   * cleaned up there, so its sandbox of this checkout goes too.
    */
-  private async closedTicketOf(
+  private isGone(t: LeftoverTicket, left: RuntimeLeftover): boolean {
+    return (
+      t.closed &&
+      t.cleanedUp &&
+      !t.active &&
+      (!left.worktreePath ||
+        left.worktreePath === t.worktreePath ||
+        this.isOfCheckout(left))
+    );
+  }
+
+  private isOfCheckout(left: RuntimeLeftover): boolean {
+    return left.worktreePath?.startsWith(`${this.checkoutRoot}/`) === true;
+  }
+
+  /**
+   * Whether an open ticket of this checkout is frozen or runs elsewhere by now,
+   * so its sandbox here serves nobody; not while a run is active, which may be
+   * here. A freeze this runner observes itself is {@link stopFrozen}'s.
+   * shortcut: a machine with the same worktree path is not told apart, compare the run's machine once two machines share one path.
+   */
+  private isIdle(t: LeftoverTicket, left: RuntimeLeftover): boolean {
+    if (t.closed || t.active || !this.isOfCheckout(left)) return false;
+    if (t.worktreePath !== '' && left.worktreePath !== t.worktreePath)
+      return true;
+    const own = this.loadFrozenSeen().get(t.ticketUuid);
+    return t.frozen && (!own || own.unfrozen === true);
+  }
+
+  /** Stops, and keeps, the sandbox of a ticket that is frozen or moved away; the next sweep retries a failure. */
+  private async stopIdle(
+    runtime: BbRuntime,
+    left: RuntimeLeftover,
+  ): Promise<void> {
+    // Again, now in the ticket's lane: it may have come back meanwhile.
+    const t = await this.leftoverTicket(left);
+    if (!t || !this.isIdle(t, left)) return;
+    await runtime.stopTicket?.({
+      ...runtimeTicket(t),
+      worktreePath: left.worktreePath as string,
+    });
+    this.forgetFrozen(t.ticketUuid);
+  }
+
+  /** The leftover's ticket in this runner's project, when readable. */
+  private async leftoverTicket(
     left: RuntimeLeftover,
   ): Promise<LeftoverTicket | undefined> {
     try {
-      const t = await this.remote.findLeftoverTicket(
-        this.config.project,
-        left.identifier,
+      return (
+        (await this.remote.findLeftoverTicket(
+          this.config.project,
+          left.identifier,
+        )) ?? undefined
       );
-      if (!t?.closed || !t.cleanedUp || t.active) return undefined;
-      if (left.worktreePath && left.worktreePath !== t.worktreePath)
-        return undefined;
-      return t;
     } catch (err) {
       this.logger.debug(
         { ticket: left.identifier, err: String(err) },
@@ -2021,8 +2129,9 @@ export class Conductor {
     left: RuntimeLeftover,
   ): Promise<void> {
     // Again, now in the ticket's lane: it may have been reopened meanwhile.
-    const t = await this.closedTicketOf(left);
-    if (!t) return;
+    const t = await this.leftoverTicket(left);
+    if (!t || !this.isGone(t, left)) return;
+    const here = { ...t, worktreePath: left.worktreePath ?? t.worktreePath };
     const key = `${alias}:${t.ticketUuid}`;
     const s = this.leftovers.get(key) ?? newTeardown();
     const sweepBy = () => {
@@ -2031,9 +2140,9 @@ export class Conductor {
     if (Date.now() < s.nextAt) return sweepBy();
     let step = 'backup';
     try {
-      await this.backupCommits(t);
+      await this.backupCommits(here);
       step = 'runtime';
-      await runtime.removeTicket?.(runtimeTicket(t));
+      await runtime.removeTicket?.(runtimeTicket(here));
       this.leftovers.delete(key);
       this.logger.info(
         { ticket: t.ticketUuid, runtime: alias },
@@ -2354,6 +2463,7 @@ export class Conductor {
       });
     });
     at.worktree = ws.path;
+    await this.remote.saveWorktree(run.runUuid, ws.path);
     // The record is the host's alone.
     if (ws.clone) saveRunClone({ ...ws.clone, runtime: runtime.alias });
     if (ws.clone?.stash || ws.clone?.setAside)
@@ -2505,6 +2615,11 @@ export class Conductor {
         title: t.title,
       });
     }
+    // Its `on_freeze` ran in this worktree; a new one has nothing to resume.
+    const resumes = !ws.created && this.loadFrozenSeen().has(t.uuid);
+    if (resumes)
+      await this.runSlot('on_resume', ws.path, t.identifier, ctx, env, early);
+    if (!resumes || !deferShell) this.forgetFrozen(t.uuid);
     await this.runSlot('before_run', ws.path, t.identifier, ctx, env, early);
     // The deferred shell hooks get the env as the listeners left it, not the launch's additions.
     const hookEnv = { ...env };
@@ -2728,6 +2843,12 @@ export class Conductor {
                   : { error: `${shell.error}; ${listened.error}` }),
               },
         );
+      }
+      if (resumes) {
+        await this.runSlot('on_resume', ws.path, t.identifier, ctx, hookEnv, {
+          listeners: false,
+        });
+        this.forgetFrozen(t.uuid);
       }
       await this.runSlot('before_run', ws.path, t.identifier, ctx, hookEnv, {
         listeners: false,

@@ -217,20 +217,22 @@ export class DrupalBbRemote implements BbRemote {
 
   async machineCapacity(
     hostKey: string,
-  ): Promise<{ maxParallel: number; currentLoad: number } | null> {
-    // Shared host budget (BB-353 D5): read bb_machine after heartbeat so
-    // current_load is peers + this process. Filter on host_key (MachineContext
-    // stem), not the composed conductor_id.
+  ): Promise<{ maxParallel: number; ticketsTaken: number } | null> {
+    // Filter on host_key (MachineContext stem), not the composed conductor_id.
     const row = await this.api
       .collection('bb_machine')
       .where('host_key', '=', hostKey)
-      .fields(['max_parallel', 'current_load'])
+      .fields(['max_parallel', 'tickets_taken', 'current_load'])
       .first();
     const maxParallel = row?.attr<number>('max_parallel');
     if (!row || maxParallel == null) return null;
     return {
       maxParallel,
-      currentLoad: row.attr<number>('current_load') ?? 0,
+      // An older server counts runs only.
+      ticketsTaken:
+        row.attr<number>('tickets_taken') ??
+        row.attr<number>('current_load') ??
+        0,
     };
   }
 
@@ -546,6 +548,7 @@ export class DrupalBbRemote implements BbRemote {
       login_server: login,
       machine_uuid,
       may_join,
+      ssh_user,
     } = res.data?.attributes ?? {};
     if (login !== null && typeof login !== 'string')
       throw new Error('bakers/vpn/session answered no login server');
@@ -553,6 +556,7 @@ export class DrupalBbRemote implements BbRemote {
       login_server: login,
       ...(machine_uuid ? { machine_uuid } : {}),
       ...(typeof may_join === 'boolean' ? { may_join } : {}),
+      ...(typeof ssh_user === 'string' ? { ssh_user } : {}),
     };
   }
 
@@ -800,6 +804,12 @@ export class DrupalBbRemote implements BbRemote {
           ? { started_at: startedAtSeconds }
           : {}),
       },
+    });
+  }
+
+  async saveWorktree(uuid: string, worktreePath: string): Promise<void> {
+    await this.api.update('bb_run', uuid, {
+      attributes: { worktree_path: worktreePath },
     });
   }
 
@@ -1131,7 +1141,7 @@ export class DrupalBbRemote implements BbRemote {
       .collection('bb_ticket')
       .where('identifier', '=', identifier)
       .where('project_id.id', '=', await this.projectUuid(project))
-      .fields(['identifier', 'closed', 'cleaned_up'])
+      .fields(['identifier', 'closed', 'cleaned_up', 'frozen'])
       .first();
     if (!t) return null;
     const active = await this.api
@@ -1145,6 +1155,7 @@ export class DrupalBbRemote implements BbRemote {
       identifier: t.attr<string>('identifier') ?? '',
       closed: t.attr<unknown>('closed') === true,
       cleanedUp: t.attr<unknown>('cleaned_up') === true,
+      frozen: t.attr<unknown>('frozen') === true,
       active: active !== null,
       ...(await this.latestRun(t.id)),
     };

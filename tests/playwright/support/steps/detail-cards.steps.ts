@@ -5,7 +5,7 @@
 import { When, Then } from '../../bdd.fixtures';
 import { expect } from '@playwright/test';
 import type { Dialog, Page } from '@playwright/test';
-import { activities, activityRows, card, cardField, cardForm, cardRow, submitSaveForm, zone } from '../detail-cards';
+import { activities, activityRows, activityTabRows, card, cardField, cardForm, cardRow, submitSaveForm, zone } from '../detail-cards';
 
 /** Lets the server, not the browser, judge the card's input. */
 async function skipBrowserValidation(page: Page, heading: string, label: string): Promise<void> {
@@ -119,8 +119,37 @@ When('I refresh the Activities', async ({ page }) => {
   expect((await refreshed).status()).toBe(200);
 });
 
-Then('the Activities list {string}', async ({ page }, text: string) => {
-  await expect(activityRows(page).filter({ hasText: text })).toHaveCount(1, { timeout: 10000 });
+// The time stands between the ticket and what happened to it.
+Then('the Activities list {string} for {string}', async ({ page }, text: string, ticket: string) => {
+  await expect(activityRows(page).filter({ hasText: ticket }).filter({ hasText: text })).toHaveCount(1, { timeout: 10000 });
+});
+
+Then('every activity starts with its ticket and names no System', async ({ page }) => {
+  // Overview and tab alike: the main column holds no other event rows.
+  const rows = await activityTabRows(page).all();
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    const ticket = await row.getByRole('link').first().innerText();
+    expect(ticket).toMatch(/^[A-Z0-9]+-\d+$/);
+    expect((await row.innerText()).trim().startsWith(ticket)).toBe(true);
+    await expect(row).not.toContainText('System');
+  }
+});
+
+When('I open the ticket of the first activity', async ({ page }) => {
+  const link = activityTabRows(page).first().getByRole('link').first();
+  const ticket = await link.innerText();
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`/ticket/${ticket}$`, 'i'));
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+Then('the Activities show {int} entries', async ({ page }, count: number) => {
+  await expect(activityRows(page)).toHaveCount(count, { timeout: 10000 });
+});
+
+Then('the Activities tab lists {int} entries', async ({ page }, count: number) => {
+  await expect(activityTabRows(page)).toHaveCount(count, { timeout: 10000 });
 });
 
 Then('the Activities do not list {string}', async ({ page }, text: string) => {

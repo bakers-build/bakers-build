@@ -7,6 +7,7 @@ namespace Drupal\Tests\bb_track\Kernel;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Form\FormState;
 use Drupal\Tests\bb_track\Kernel\Tool\TimeToolTestBase;
+use Drupal\bb_core\Account\UnknownUser;
 use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
@@ -76,6 +77,23 @@ final class BillingLockTest extends TimeToolTestBase {
     $flagged->billingTransition = TRUE;
     $this->assertBilledRefusal(fn() => $flagged->save());
     self::assertSame($before, $this->stored($entry), 'Storage');
+    self::assertSame([(int) $entry->id()], $this->members($sheet));
+  }
+
+  /**
+   * Billed time of a deleted account moves to the unknown user, still billed.
+   */
+  public function testBilledRowMovesToUnknownUser(): void {
+    $entry = $this->ownWorklog('2026-08-04');
+    $sheet = $this->billedSheet();
+    $before = $this->load($entry)->toArray();
+    $unknown = $this->container->get(UnknownUser::class);
+
+    $unknown->takeOver((int) $entry->get('owner_user_id')->target_id);
+
+    $after = $this->load($entry)->toArray();
+    self::assertSame((int) $unknown->ensure()->id(), (int) $after['owner_user_id'][0]['target_id']);
+    self::assertSame(array_diff_key($before, ['owner_user_id' => 1]), array_diff_key($after, ['owner_user_id' => 1]));
     self::assertSame([(int) $entry->id()], $this->members($sheet));
   }
 

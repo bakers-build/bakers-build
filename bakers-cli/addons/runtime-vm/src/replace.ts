@@ -1,6 +1,6 @@
 import type { DispatchBlocked } from '@bakers-build/core';
 import { SandboxInUse, type VmBackend, type VmDeps } from './backend.js';
-import { commandStarts } from './slots.js';
+import { commandStarts } from './sandboxes.js';
 
 /** How long the runner's claim loop waits for a recheck. */
 const RECHECK_MS = 10_000;
@@ -68,7 +68,7 @@ export function replacing(
     );
   /** Removes an unused sandbox that no longer serves its ticket; the caller creates the next one. */
   const discard = async (name: string, reason: string) => {
-    // shortcut: a command let in between this check and the removal, or whose sandbox takes over 10 s to start, fails with its sandbox; claim the slot exclusively once that happens.
+    // shortcut: a command let in between this check and the removal, or whose sandbox takes over 10 s to start, fails with its sandbox; lock the sandbox for commands once that happens.
     const used = await inUse(name).catch((err: unknown) => {
       throw heldBy(name, err, {
         cause: `sandbox ${name} ${reason}, and whether it is in use is unknown`,

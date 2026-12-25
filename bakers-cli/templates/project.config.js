@@ -24,7 +24,7 @@
 export default {
   schema_version: 1,
   project: { name: 'bakers-playground' },
-  // The run budget (max_parallel) is set on the machine in the backend,
+  // The number of tickets (max_parallel) is set on the machine in the backend,
   // default 5. See bakers-cli/CONFIG.md.
   // Optional state narrowing (BB-207): serves every claimable state in the
   // project by default; add a `states` array to restrict this conductor.

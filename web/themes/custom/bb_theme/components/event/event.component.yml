@@ -177,26 +177,23 @@ props:
       default: false
       title: Compact row
       description: >-
-        One 36 px line for the project Overview: a 24 px avatar and who, what,
-        ticket, title and detail, and when in fixed columns; no tag, no role
-        badge, no rich body. The project Overview and the ticket's Activity
-        tab (with the `dot` marker) pass it; every other activity feed keeps
-        the full entry.
+        A two-line row for activity feeds: the ticket identifier, its title and
+        the time; below them what happened, who, facts, links and detail, joined
+        by middots. No avatar, tag, role badge or rich body.
     marker:
       type: string
       title: Marker
-      description: >-
-        `dot`: an 8 px neutral dot instead of the avatar; the actor name is
-        inline in the statement, so the row reads as one sentence ("<Actor>
-        moved to Working"), followed by its facts and links joined by middots.
-        Compact rows only. Default `avatar`.
       enum:
-        - avatar
         - dot
-      default: avatar
-  required:
-    - author_name
-    - author_initials
+      description: >-
+        `dot`: the compact row is one sentence beside a neutral dot, starting
+        with the author. Compact rows only.
+    statement_label:
+      type: string
+      title: Statement in words
+      description: >-
+        Read out instead of a statement written with symbols, e.g. "Moved from
+        Review to Done" for "Review → Done". Compact rows only.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

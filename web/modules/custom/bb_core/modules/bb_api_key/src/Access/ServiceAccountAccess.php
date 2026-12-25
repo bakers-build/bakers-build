@@ -84,8 +84,8 @@ final class ServiceAccountAccess {
   /**
    * Route access for a form naming the workspace and a target service user.
    *
-   * Covers key-issue and disable: both act on one existing service account
-   * and need no target consumer.
+   * Covers key-issue, disable and delete: each acts on one existing service
+   * account and needs no target consumer.
    */
   public function manageAccount(RouteMatchInterface $route_match, AccountInterface $account): AccessResultInterface {
     $workspace = $route_match->getParameter('bb_workspace');

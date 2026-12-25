@@ -13,7 +13,11 @@ import { type AddressInfo, createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { projectKitsOf, projectRootOf } from '@bakers-build/addon-runtime-vm';
+import {
+  projectKitsOf,
+  projectRootOf,
+  ticketMemoryOf,
+} from '@bakers-build/addon-runtime-vm';
 import type { RuntimePlugin } from '@bakers-build/conductor/contract';
 import { cliRootOf } from '@bakers-build/core';
 import {
@@ -129,6 +133,7 @@ export function runtimeMicrosandbox(
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],
+    ticketMemory: ticketMemoryOf(options),
     agentFailure: (agent) =>
       agent.installCommand
         ? undefined

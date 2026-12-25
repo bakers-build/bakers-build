@@ -6,10 +6,12 @@ namespace Drupal\bb_core\Entity;
 
 use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
+use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\bb_core\Field\MachineAvailabilityItemList;
 use Drupal\bb_core\Field\MachineLastRunItemList;
+use Drupal\bb_core\Field\MachineTicketsTakenItemList;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\entity\EntityPermissionProvider;
 use Drupal\bb_core\Access\BbMachineAccessControlHandler;
@@ -25,10 +27,12 @@ use Drupal\bb_core\Form\BbMachineForm;
 use Drupal\bb_core\Form\BbRestartRunsForm;
 
 /**
- * Represents a bakers.build machine — host capacity for concurrent runs.
+ * Represents a bakers.build machine — host capacity for tickets.
  *
- * Capacity (max_parallel / current_load) belongs to the machine, not to each
- * per-project conductor; max_parallel is set here, default 5. host_key is
+ * Capacity belongs to the machine, not to each per-project conductor:
+ * max_parallel (set here, default 5) is the number of tickets it takes on,
+ * tickets_taken how many it has. current_load is the runs its conductors
+ * report. host_key is
  * the machine-context stem; it is not the composed conductor registration
  * key.
  */
@@ -105,6 +109,7 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 1]);
     $fields['max_parallel'] = BaseFieldDefinition::create('integer')
       ->setLabel(new TranslatableMarkup('Max parallel'))
+      ->setDescription(new TranslatableMarkup('How many tickets this machine takes on at the same time. A ticket keeps its place between its runs, until it is done, cancelled or frozen.'))
       ->setDefaultValue(5)
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'number', 'weight' => 2]);
@@ -136,6 +141,22 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       // Fills the existing rows when bb_core_update_11010 installs the field.
       ->setInitialValue(FALSE)
       ->setDisplayConfigurable('form', TRUE);
+    // MachineVisibility::maySetSshUser() decides who sets it. The VPN sync
+    // repeats the pattern, as it must not trust this check.
+    $fields['ssh_user'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('SSH user'))
+      ->setDescription(new TranslatableMarkup('The local user SSH signs in as over the private network.'))
+      ->setSetting('max_length', 32)
+      ->addPropertyConstraints('value', [
+        'Regex' => [
+          'pattern' => '/^(?!root$)[a-z_][a-z0-9._-]{0,31}$/iD',
+          'message' => 'The SSH user is a plain local user name other than root: a letter or _, then letters, digits, ., _ or -.',
+        ],
+      ])
+      ->setDefaultValue('bakers')
+      // Fills the existing rows when bb_core_update_11012 installs the field.
+      ->setInitialValue('bakers')
+      ->setDisplayConfigurable('form', TRUE);
     $fields['daemon'] = BaseFieldDefinition::create('list_string')
       ->setLabel(new TranslatableMarkup('Daemon'))
       ->setDescription(new TranslatableMarkup('Whether the runner daemon is installed or running on this machine, as the last heartbeat reported it.'))
@@ -143,6 +164,12 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setDefaultValue('none')
       // Fills the existing rows when bb_core_update_11005 installs the field.
       ->setInitialValue('none');
+    $fields['tickets_taken'] = BaseFieldDefinition::create('integer')
+      ->setLabel(new TranslatableMarkup('Tickets taken'))
+      ->setDescription(new TranslatableMarkup('How many tickets hold one of the max_parallel places now (computed; never writable).'))
+      ->setComputed(TRUE)
+      ->setReadOnly(TRUE)
+      ->setClass(MachineTicketsTakenItemList::class);
     // The listing row's caption: the latest heartbeat of its conductors.
     $fields['last_run'] = BaseFieldDefinition::create('timestamp')
       ->setLabel(new TranslatableMarkup('Last run'))
@@ -158,6 +185,19 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setInternal(TRUE);
 
     return $fields;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * The old owner's SSH user must not open the new owner's machine.
+   */
+  public function preSave(EntityStorageInterface $storage): void {
+    parent::preSave($storage);
+    $original = $this->getOriginal();
+    if ($original instanceof self && (int) $original->getOwnerId() !== (int) $this->getOwnerId()) {
+      $this->set('ssh_user', 'bakers');
+    }
   }
 
   /**
@@ -236,8 +276,22 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
   /**
    * {@inheritdoc}
    */
+  public function getTicketsTaken(): int {
+    return MachineTicketsTakenItemList::valuesFor([$this->id() => $this], 'tickets_taken')[$this->id()];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getAssignment(): string {
     return (string) $this->get('assignment')->value;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getSshUser(): string {
+    return (string) $this->get('ssh_user')->value ?: 'bakers';
   }
 
 }

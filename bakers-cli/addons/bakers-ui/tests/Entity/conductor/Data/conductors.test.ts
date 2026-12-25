@@ -217,7 +217,9 @@ const cockpitMachine = (attrs: Record<string, unknown> = {}) => ({
   attributes: {
     name: 'cw-laptop',
     host_key: 'cw-dev-box',
-    current_load: 2,
+    // Two tickets, one of them running.
+    tickets_taken: 2,
+    current_load: 1,
     max_parallel: 5,
     ...attrs,
   },
@@ -258,7 +260,7 @@ it('carries the fields the cockpit renders, with capacity from the machine', asy
   // AC-5: the machine's label, for the MACHINE column.
   expect(c?.machineLabel).toBe('cw-laptop');
   // Spec D5/D10: utilization from conductor.machine, not conductor attrs.
-  expect(c?.currentLoad).toBe(2);
+  expect(c?.ticketsTaken).toBe(2);
   expect(c?.maxParallel).toBe(5);
   expect(client.gets).toEqual(['bb_conductor/bb_conductor']);
   expect(queryStringOf(client.requests[0]?.params)).toContain(
@@ -299,12 +301,13 @@ it('maps capacity from the sideloaded machine even when conductor still has lega
     documents: {
       'bb_conductor/bb_conductor': cockpitDoc(
         { current_load: 99, max_parallel: 99, reported_load: 1 },
-        { current_load: 3, max_parallel: 8 },
+        // An older server: runs only.
+        { tickets_taken: undefined, current_load: 3, max_parallel: 8 },
       ),
     },
   });
   const [c] = (await listConductorRowPage(client, rowCtx, {})).rows;
-  expect(c?.currentLoad).toBe(3);
+  expect(c?.ticketsTaken).toBe(3);
   expect(c?.maxParallel).toBe(8);
 });
 
@@ -318,7 +321,7 @@ it('falls back to process telemetry / legacy conductor capacity when machine is 
     },
   });
   const [c] = (await listConductorRowPage(client, rowCtx, {})).rows;
-  expect(c?.currentLoad).toBe(1);
+  expect(c?.ticketsTaken).toBe(1);
   expect(c?.maxParallel).toBe(4);
 });
 
@@ -475,7 +478,7 @@ it('reads a row written before the process fields existed', async () => {
   expect(c?.isLocal).toBe(false);
   // No hostKey on record ⇒ never `mine`, whatever thisHostKey happens to be.
   expect(c?.mine).toBe(false);
-  expect(c?.currentLoad).toBe(0);
+  expect(c?.ticketsTaken).toBe(0);
   expect(c?.maxParallel).toBe(0);
 });
 
@@ -510,7 +513,7 @@ const CONDUCTOR_ROW: ConductorRow = {
   workspaceRoot: '/home/dev/bakers/.bakers',
   lastSeen: 1_000_000,
   leaseExpiresAt: 1_000_300,
-  currentLoad: 0,
+  ticketsTaken: 0,
   maxParallel: 5,
   lastPid: 4242,
   conductorName: 'conductor',
@@ -596,7 +599,7 @@ it('renders the columns an operator needs', () => {
   expect(line).toContain('online');
   expect(line).toContain('just now');
   expect(line).toContain('4242');
-  // BB-450 AC-7: currentLoad/maxParallel reach the row (BB-353) but were
+  // BB-450 AC-7: ticketsTaken/maxParallel reach the row (BB-353) but were
   // never rendered until this column existed.
   expect(line).toContain('0/5');
 });

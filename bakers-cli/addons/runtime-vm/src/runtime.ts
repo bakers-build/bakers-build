@@ -6,7 +6,6 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { totalmem } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import type {
   AgentRuntimeInfo,
@@ -24,20 +23,18 @@ import {
   shellQuote,
   validateMountPlan,
 } from '@bakers-build/core';
-import {
-  DEFAULT_MEMORY,
-  type TicketState,
-  type VmAgent,
-  type VmBackend,
-  type VmDeps,
-  type VmOptions,
-  type VmSpec,
+import type {
+  TicketState,
+  VmAgent,
+  VmBackend,
+  VmDeps,
+  VmOptions,
+  VmSpec,
 } from './backend.js';
 import { KitError } from './kits.js';
 import { lockWarm, unlockWarm } from './lock.js';
 import { replacing } from './replace.js';
-import { holdRunning, sandboxPrefix } from './sandboxes.js';
-import { defaultMaxSandboxes, ensureSlot, releaseSlot } from './slots.js';
+import { isRunning, markCommand, sandboxPrefix } from './sandboxes.js';
 import {
   dropWarm,
   profileCommand,
@@ -150,6 +147,11 @@ export function vmRuntime(
   ])
     if (options[key] !== undefined)
       throw new Error(`${label}: the option ${key} is not supported here`);
+  if (options.maxSandboxes !== undefined)
+    deps.logger.warn(
+      { maxSandboxes: options.maxSandboxes },
+      `${label}: maxSandboxes has no effect any more, remove it; max_parallel of the machine (set in bakers.build) is the number of tickets, and so of sandboxes, it takes on`,
+    );
   const held = holds(label);
   const trimFailed = (name: string) =>
     `${label}: page cache trim failed in ${name}`;
@@ -182,6 +184,18 @@ export function vmRuntime(
           // A backend's own files may stand beside the records.
           .filter((state) => typeof state.name === 'string')
       : [];
+  /** The sandboxes of a ticket. */
+  const namesOf = (ticket: { identifier: string; worktreePath: string }) => {
+    const names = states()
+      .filter(
+        (s) => ticket.worktreePath && s.worktreePath === ticket.worktreePath,
+      )
+      .map((s) => s.name);
+    // A record of another worktree is another project's ticket of the same key.
+    const own = `${prefix}${ticket.identifier.toLowerCase()}`;
+    if (ticket.identifier && !readState(own)) names.push(own);
+    return names;
+  };
   /** What a reused sandbox may lack: both can be configured after it was made. */
   const lateHosts = [
     ...new Set([
@@ -196,9 +210,6 @@ export function vmRuntime(
     string,
     { name: string; counts: Map<string, number> }
   >();
-  const limit =
-    options.maxSandboxes ??
-    defaultMaxSandboxes(totalmem(), options.memory ?? DEFAULT_MEMORY, label);
   /**
    * Every running bakers sandbox of the host, other runners' included; true while a client's `exec` works in
    * it, also one still booting for that command, which the listing may call stopped.
@@ -223,31 +234,6 @@ export function vmRuntime(
         .map((vm): [string, boolean] => [vm.name, vm.busy]),
     );
   };
-  /** Claims a host-wide slot for `name`, busy with this runner for a run; false when every slot is busy. */
-  const claim = async (name: string, pid?: number) => {
-    const result = await ensureSlot(deps.cachePath, name, limit, {
-      running,
-      stop: async (other) => {
-        await backend.stop(other);
-      },
-      pid,
-      now: Date.now,
-    });
-    if (typeof result === 'object')
-      deps.logger.info(
-        { sandbox: name, stopped: result.evicted },
-        `${label}: stopped the idle ${result.evicted.join(', ')} to stay within maxSandboxes (${limit})`,
-      );
-    return result !== 'full';
-  };
-  const noRoom = `${label}: ${limit} of ${limit} sandboxes run on this host (maxSandboxes)`;
-  const release = (name: string, drop = false) =>
-    releaseSlot(deps.cachePath, name, drop).catch((err: unknown) =>
-      deps.logger.warn(
-        { sandbox: name, err: String(err) },
-        `${label}: could not release the slot of ${name}`,
-      ),
-    );
   const warmCommand = options.warm
     ? profileCommand(deps.provisionUp, deps.warmProfile)
     : undefined;
@@ -278,7 +264,6 @@ export function vmRuntime(
   const startWarmUp = (name: string, agent: VmAgent) => {
     if (warming || Date.now() - warmFailedAt < WARM_RETRY_MS) return;
     const sandbox = `${prefix}warm-${name}`;
-    // No room on the host: skipped like a locked warm-up, tried again with the next cold create.
     warming = (backend.warm as NonNullable<VmBackend['warm']>)
       .build({
         name,
@@ -287,8 +272,6 @@ export function vmRuntime(
         command: warmCommand as string,
         hosts,
         agent,
-        claim: () => claim(sandbox, process.pid),
-        release: () => release(sandbox, true),
       })
       .then((result) => {
         if (result === 'failed') warmFailedAt = Date.now();
@@ -510,7 +493,7 @@ export function vmRuntime(
           `${label}: the run needs ${launch.bindPaths.map((b) => b.target).join(', ')} bound from the host; a sandbox takes its credential from the env, so set the agent's API key in the runner environment`,
           () => false,
         );
-      // Before a slot is claimed or a sandbox made or reused.
+      // Before a sandbox is made or reused.
       validateMountPlan({
         workspace: launch.workspacePath,
         home,
@@ -531,83 +514,73 @@ export function vmRuntime(
         ready = undefined; // the claim after the hold tries again
         throw held(err);
       }
-      const room = await claim(name, process.pid).catch((err) => {
-        throw held(err);
+      // Every run: the sandbox may have been removed since the last one.
+      const state = await ensureSandbox(name, launch, workload, agent).catch(
+        (err) => {
+          throw held(err);
+        },
+      );
+      // A baseline that cannot be read leaves the run unwatched, never failed.
+      const { blocked } = backend;
+      await blocked?.counts(name).then(
+        (counts) => baselines.set(launch.run.uuid, { name, counts }),
+        (err: unknown) =>
+          deps.logger.warn(
+            { sandbox: name, err: String(err) },
+            `${label}: ${blocked.source} unreadable; blocked hosts of this run are not reported`,
+          ),
+      );
+      const created = state.workload ?? workload;
+      if (created !== workload) {
+        // The workload is fixed at create; removing the sandbox would lose its state.
+        // Re-check on retry: the operator may have removed it meanwhile.
+        throw heldBy(
+          name,
+          `${label}: sandbox ${name} runs the ${created} workload, this run needs ${workload}; remove it with \`${backend.removeCommand(name)}\` to recreate it`,
+          { needsPerson: true },
+        );
+      }
+      await backend.start?.(name, agent).catch((err) => {
+        throw heldBy(name, err);
       });
-      if (!room) throw held(`${noRoom}; held`);
-      try {
-        // Every run: the sandbox may have been removed since the last one.
-        const state = await ensureSandbox(name, launch, workload, agent).catch(
-          (err) => {
-            throw held(err);
-          },
+      // The image brings the tools; an agent declares what its launch runs besides itself.
+      // The declaration gates the regex, which also matches a prompt that names node.
+      if (
+        launch.launchRequires?.includes('node') &&
+        NEEDS_NODE.test(launch.command) &&
+        !withNode.has(name)
+      ) {
+        const found = await backend.exec(name, 'command -v node').then(
+          () => true,
+          () => false,
         );
-        // A baseline that cannot be read leaves the run unwatched, never failed.
-        const { blocked } = backend;
-        await blocked?.counts(name).then(
-          (counts) => baselines.set(launch.run.uuid, { name, counts }),
-          (err: unknown) =>
-            deps.logger.warn(
-              { sandbox: name, err: String(err) },
-              `${label}: ${blocked.source} unreadable; blocked hosts of this run are not reported`,
-            ),
-        );
-        const created = state.workload ?? workload;
-        if (created !== workload) {
-          // The workload is fixed at create; removing the sandbox would lose its state.
-          // Re-check on retry: the operator may have removed it meanwhile.
+        if (!found)
           throw heldBy(
             name,
-            `${label}: sandbox ${name} runs the ${created} workload, this run needs ${workload}; remove it with \`${backend.removeCommand(name)}\` to recreate it`,
+            `${label}: sandbox ${name} has no node, which the agent launch needs; ${backend.nodeHelp} and remove it with \`${backend.removeCommand(name)}\``,
             { needsPerson: true },
           );
-        }
-        await backend.start?.(name, agent).catch((err) => {
-          throw heldBy(name, err);
-        });
-        // The image brings the tools; an agent declares what its launch runs besides itself.
-        // The declaration gates the regex, which also matches a prompt that names node.
-        if (
-          launch.launchRequires?.includes('node') &&
-          NEEDS_NODE.test(launch.command) &&
-          !withNode.has(name)
-        ) {
-          const found = await backend.exec(name, 'command -v node').then(
-            () => true,
-            () => false,
-          );
-          if (!found)
-            throw heldBy(
-              name,
-              `${label}: sandbox ${name} has no node, which the agent launch needs; ${backend.nodeHelp} and remove it with \`${backend.removeCommand(name)}\``,
-              { needsPerson: true },
-            );
-          withNode.add(name);
-        }
-        await syncBranch(name, launch.workspacePath, agent);
-        const env: Record<string, string> = {};
-        for (const [k, value] of Object.entries(launch.env))
-          if (!HOST_ONLY(k)) env[k] = value;
-        Object.assign(env, credentials);
-        const inside = await backend.prepareLaunch(
-          name,
-          launch,
-          env,
-          credentials,
-        );
-        return {
-          command: backend.agentLine(
-            name,
-            { cwd: launch.workspacePath, home, command: launch.command },
-            inside,
-          ),
-          env: inside,
-        };
-      } catch (err) {
-        // The conductor runs no cleanup for a failed wrap: its slot would stay busy.
-        await release(name);
-        throw err;
+        withNode.add(name);
       }
+      await syncBranch(name, launch.workspacePath, agent);
+      const env: Record<string, string> = {};
+      for (const [k, value] of Object.entries(launch.env))
+        if (!HOST_ONLY(k)) env[k] = value;
+      Object.assign(env, credentials);
+      const inside = await backend.prepareLaunch(
+        name,
+        launch,
+        env,
+        credentials,
+      );
+      return {
+        command: backend.agentLine(
+          name,
+          { cwd: launch.workspacePath, home, command: launch.command },
+          inside,
+        ),
+        env: inside,
+      };
     },
 
     ...(backend.blocked
@@ -633,7 +606,7 @@ export function vmRuntime(
       for (const { name } of states()) {
         const runDir = join(ticketDir(name), 'runs', run.uuid);
         if (options.trimPageCache !== false && existsSync(runDir))
-          await holdRunning(deps.cachePath, backend.list, name, process.pid)
+          await isRunning(backend.list, name)
             .then(async (runs) => {
               // A stopped sandbox has no page cache, and the trim would start it.
               if (runs) await backend.exec(name, TRIM_SCRIPT);
@@ -644,18 +617,18 @@ export function vmRuntime(
                 trimFailed(name),
               ),
             );
-        // It keeps running, so its links stay up until another sandbox needs the room.
-        if (existsSync(runDir)) await release(name);
+        // The sandbox keeps running, so its links stay up while the ticket holds its place.
         rmSync(runDir, { recursive: true, force: true });
       }
     },
-    async removeTicket({ identifier, worktreePath }) {
-      const names = states()
-        .filter((s) => worktreePath && s.worktreePath === worktreePath)
-        .map((s) => s.name);
-      // A record of another worktree is another project's ticket of the same key.
-      const own = `${prefix}${identifier.toLowerCase()}`;
-      if (identifier && !readState(own)) names.push(own);
+    async stopTicket(ticket) {
+      const names = namesOf(ticket);
+      if (!names.length) return;
+      for (const vm of await backend.list())
+        if (vm.running && names.includes(vm.name)) await backend.stop(vm.name);
+    },
+    async removeTicket(ticket) {
+      const names = namesOf(ticket);
       if (!names.length) return;
       const listed = await backend.list();
       for (const name of names) {
@@ -669,7 +642,6 @@ export function vmRuntime(
             );
           });
         else if (!readState(name) && !existsSync(ticketDir(name))) continue;
-        await release(name, true);
         rmSync(ticketDir(name), { recursive: true, force: true });
         // The backend's records too: one removed by hand never reached its `remove`.
         if (existsSync(deps.cachePath))
@@ -703,7 +675,6 @@ export function vmRuntime(
         if (!lockWarm(dir)) continue;
         try {
           await backend.remove(name);
-          await release(name, true);
         } catch (err) {
           if (!stuckWarm.has(name))
             deps.logger.warn(
@@ -724,22 +695,21 @@ export function vmRuntime(
         throw new Error(`${label}: no sandbox for ${worktreePath} yet`);
       // A command starts a stopped sandbox; a probe (no key) runs nothing.
       if (key === 'ports') {
-        // Every `ports_up` rechecks the tunnels of all worktrees: that must neither start their sandboxes nor stop others for them.
-        const runs = await holdRunning(
-          deps.cachePath,
-          backend.list,
-          state.name,
-        ).catch((err: unknown) => {
-          // Unknown is not stopped: the recheck keeps the tunnels.
-          throw held(err);
-        });
+        // Every `ports_up` rechecks the tunnels of all worktrees: that must not start their sandboxes.
+        const runs = await isRunning(backend.list, state.name).catch(
+          (err: unknown) => {
+            // Unknown is not stopped: the recheck keeps the tunnels.
+            throw held(err);
+          },
+        );
         if (!runs)
           throw new Error(
             `sandbox ${state.name} is not running; start its site first (provision_up)`,
           );
-      } else if (key !== undefined && !(await claim(state.name)))
-        throw new Error(`${noRoom}, all busy; try again when a run has ended`);
-      else if (key !== undefined) await backend.start?.(state.name);
+      }
+      if (key !== undefined) markCommand(deps.cachePath, state.name);
+      if (key !== undefined && key !== 'ports')
+        await backend.start?.(state.name);
       const wrapped = backend.toolLine(
         state.name,
         worktreePath,

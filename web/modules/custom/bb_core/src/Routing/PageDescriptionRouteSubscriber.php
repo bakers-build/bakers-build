@@ -28,7 +28,7 @@ final class PageDescriptionRouteSubscriber extends RouteSubscriberBase {
     'entity.bb_workspace.delete_form' => 'Confirm the deletion of this workspace.',
     'entity.user.canonical' => 'This account and its details.',
     'entity.user.edit_form' => "Change this account's settings.",
-    'entity.user.cancel_form' => 'Confirm the cancellation of this account.',
+    'entity.user.cancel_form' => 'Confirm the deletion of this account.',
     'user.cancel_confirm' => 'Confirm the cancellation of your account.',
     'view.addons.settings' => 'The addons available to this workspace, with the runners that run them.',
     'view.bb_environments.project_list' => 'The environments of this project.',

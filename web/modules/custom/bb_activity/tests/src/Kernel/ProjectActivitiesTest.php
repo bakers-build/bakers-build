@@ -27,7 +27,7 @@ final class ProjectActivitiesTest extends KernelTestBase {
   /**
    * How many rows the feed shows.
    */
-  private const LIMIT = 20;
+  private const LIMIT = 5;
 
   /**
    * {@inheritdoc}
@@ -103,11 +103,11 @@ final class ProjectActivitiesTest extends KernelTestBase {
   }
 
   /**
-   * The 20-row cap is the newest visible activities of this project.
+   * The five-row cap is the newest visible activities of this project.
    */
-  public function testActivitiesCapIsTwentyNewestVisibleRows(): void {
+  public function testActivitiesCapIsFiveNewestVisibleRows(): void {
     $ids = [];
-    for ($i = 0; $i < 24; $i++) {
+    for ($i = 0; $i < 4; $i++) {
       $ticket = $this->workTicket('Cap ' . $i);
       $ticket->getState()->applyTransitionById('qualify');
       $ticket->save();
@@ -133,7 +133,7 @@ final class ProjectActivitiesTest extends KernelTestBase {
    */
   public function testActivitiesCapIgnoresOtherProjectsEvenWhenNewer(): void {
     $visible = [];
-    for ($i = 0; $i < 3; $i++) {
+    for ($i = 0; $i < 2; $i++) {
       $ticket = $this->workTicket('Visible ' . $i);
       $ticket->getState()->applyTransitionById('qualify');
       $ticket->save();
@@ -142,7 +142,7 @@ final class ProjectActivitiesTest extends KernelTestBase {
     $other = $this->container->get('entity_type.manager')->getStorage('bb_project')
       ->create(['name' => 'Other cap', 'key' => 'CAP']);
     $other->save();
-    for ($i = 0; $i < 21; $i++) {
+    for ($i = 0; $i < 6; $i++) {
       $away = $this->container->get('entity_type.manager')->getStorage('bb_ticket')
         ->create([
           'title' => 'Away ' . $i,
@@ -156,7 +156,7 @@ final class ProjectActivitiesTest extends KernelTestBase {
     }
 
     $rows = $this->rows();
-    self::assertCount(6, $rows, 'A created and a status row per visible ticket.');
+    self::assertCount(4, $rows, 'A created and a status row per visible ticket.');
     $seen = [];
     foreach ($rows as $activity) {
       $seen[] = (int) $activity->get('ticket_id')->target_id;
@@ -197,7 +197,7 @@ final class ProjectActivitiesTest extends KernelTestBase {
     $view = Views::getView('activities');
     self::assertNotNull($view);
     $view->setDisplay('project');
-    $view->setArguments([(string) $this->project->id()]);
+    $view->setArguments(['acme', (string) $this->project->id(), 'OVW']);
     $view->execute();
     $rows = [];
     foreach ($view->result as $row) {

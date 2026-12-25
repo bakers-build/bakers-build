@@ -42,7 +42,7 @@ project.
 
 ## Example: one DDEV project per ticket
 
-**For a repository with an existing `.ddev/config.yaml`.** Merge these entries into `hooks` in `.bakers/project.config.js`:
+**For a repository with an existing `.ddev/config.yaml`.** The freeze hooks matter when DDEV runs on the host; a ticket's own VM is stopped as a whole. Merge these entries into `hooks` in `.bakers/project.config.js`:
 
 ```js
 hooks: {

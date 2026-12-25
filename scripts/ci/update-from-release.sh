@@ -78,6 +78,8 @@ $log = function (string $date, string $kind) use ($types, $member, $project, $ac
   $entry->save();
   return $entry;
 };
+// A service account as the release stores it: no field for the name its creator typed.
+$types->getStorage("user")->create(["name" => "service-incident-bot-1a2b3c4d", "status" => 1, "bb_service_workspace" => $workspace->id()])->save();
 $log("2026-01-05", "open");
 if ($types->hasDefinition("bb_track_billing_sheet")) {
   $draft = $log("2026-01-06", "draft");
@@ -85,6 +87,21 @@ if ($types->hasDefinition("bb_track_billing_sheet")) {
   $sheets = \Drupal::service("bb_track.billing_sheets");
   $sheets->bill($sheets->create($account, "2026-01-07", "2026-01-07", [$billed->uuid()], NULL), "UPD-INV");
   $sheets->create($account, "2026-01-06", "2026-01-06", [$draft->uuid()], NULL);
+}
+// Tickets that ran on a machine: open, frozen and closed.
+$owner = ["owner_user_id" => $member->id()];
+$machine = $types->getStorage("bb_machine")->create(["name" => "Update machine", "host_key" => "update-host"] + $owner);
+$machine->save();
+$runner = $types->getStorage("bb_conductor")->create(["conductor_id" => "update-runner", "label" => "Update runner", "project_id" => $project->id(), "machine" => $machine->id()] + $owner);
+$runner->save();
+foreach (["open" => [], "frozen" => ["frozen" => TRUE], "closed" => ["state" => "done", "closed" => TRUE]] as $kind => $values) {
+  $ticket = $types->getStorage("bb_ticket")->create(["title" => "Update place $kind", "workflow" => "bb_work", "state" => "review", "project_id" => $project->id()]);
+  $ticket->save();
+  $types->getStorage("bb_run")->create(["ticket_id" => $ticket->id(), "conductor_id" => $runner->id(), "state" => "done", "state_at_start" => "working"] + $owner)->save();
+  foreach ($values as $field => $value) {
+    $ticket->set($field, $value);
+  }
+  $ticket->save();
 }
 echo "seeded\n";'
 
@@ -96,6 +113,9 @@ if grep -q 'Allowed memory size' "$out/deploy.log"; then echo "deploy ran out of
 drush php:eval '
 $types = \Drupal::entityTypeManager();
 user_load_by_name("update-member") ?: throw new \RuntimeException("member lost");
+// The update derives the typed name and creates the author of deleted accounts.
+(string) user_load_by_name("service-incident-bot-1a2b3c4d")->getDisplayName() === "incident-bot" ?: throw new \RuntimeException("service account name not derived");
+user_load_by_name("Unknown user")?->isBlocked() ?: throw new \RuntimeException("unknown user missing");
 $types->getStorage("bb_project")->loadByProperties(["key" => "UPD"]) ?: throw new \RuntimeException("project lost");
 $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]) ?: throw new \RuntimeException("account lost");
 // The import removed the displays of the detail pages that no longer exist.
@@ -113,5 +133,11 @@ foreach (["open", "draft", "billed"] as $kind) {
   foreach ($found as $entry) {
     $entry->get("billing_status")->value === $kind ?: throw new \RuntimeException("billing status lost: $kind");
   }
+}
+// An open ticket holds a place on the machine of its last run; a frozen or closed one holds none.
+foreach (["open" => "Update machine", "frozen" => NULL, "closed" => NULL] as $kind => $machine) {
+  $found = $types->getStorage("bb_ticket")->loadByProperties(["title" => "Update place $kind"]);
+  $ticket = reset($found) ?: throw new \RuntimeException("$kind ticket lost");
+  $ticket->get("place_machine")->entity?->label() === $machine ?: throw new \RuntimeException("wrong place of the $kind ticket");
 }
 echo "update checks passed\n";'

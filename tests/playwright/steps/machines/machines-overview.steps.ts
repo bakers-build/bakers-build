@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 const { After } = createBdd(test);
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { cardRow } from '../../support/detail-cards';
+import { cardRow, zone } from '../../support/detail-cards';
 import { php } from '../../support/drush';
 import { SEARCH_TOOLBAR, safe } from '../../support/listing';
 import { CONTENT_ISLAND, markDocument } from '../../support/shell';
@@ -125,9 +125,33 @@ Then('the machine Overview shows its host key, max parallel and current load', a
   await expect(cardRow(page, 'Identity', 'Current load')).toBeVisible();
 });
 
+Then('the machine has {string}', async ({ page }, places: string) => {
+  await expect(zone(page, 'Tickets')).toContainText(places);
+});
+
+Then('the machine lists the ticket {string} in {string}', async ({ page }, title: string, state: string) => {
+  const row = zone(page, 'Tickets').locator('[data-list-item]').filter({ hasText: title });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(new RegExp(state, 'i'));
+});
+
+Then('the machine counts {string}', async ({ page }, hidden: string) => {
+  await expect(zone(page, 'Tickets')).toContainText(hidden);
+});
+
+Then('the page does not name the ticket {string}', async ({ page }, title: string) => {
+  await expect(zone(page, 'Tickets')).toBeVisible();
+  await expect(page.getByText(title)).toHaveCount(0);
+});
+
 After({ tags: '@machine-network' }, async () => {
   php('$m = current(\\Drupal::entityTypeManager()->getStorage("bb_machine")->loadByProperties(["name" => "forbid-assignment-host"]));' +
     ' $m->set("vpn_opt_in", FALSE)->save();');
+});
+
+After({ tags: '@machine-ssh-user' }, async () => {
+  php('foreach (\\Drupal::entityTypeManager()->getStorage("bb_machine")->loadByProperties(["name" => ["forbid-assignment-host", "north-bot-runner"]]) as $m)' +
+    ' { $m->set("ssh_user", "bakers")->save(); }');
 });
 
 let connectionHost: string | undefined;

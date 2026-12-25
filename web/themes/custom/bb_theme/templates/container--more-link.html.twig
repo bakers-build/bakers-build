@@ -1,0 +1,7 @@
+{# The More link of a view: a button to the display that lists everything. #}
+{{ include('bb_theme:button', {
+  label: element['#title'],
+  href: element['#url'].toString,
+  variant: 'neutral',
+  attributes: create_attribute({ class: ['mt-stack'] }),
+}, with_context = false) }}

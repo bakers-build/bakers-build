@@ -61,6 +61,17 @@ final class MachineRemovalGuard {
   }
 
   /**
+   * Disables the machine: every runner on it stops taking work.
+   */
+  public function disable(BbMachineInterface $machine): void {
+    foreach ($this->conductors($machine) as $conductor) {
+      if ($conductor->get('active')->value) {
+        $conductor->set('active', FALSE)->save();
+      }
+    }
+  }
+
+  /**
    * The warning that names the conductors keeping a machine in use.
    *
    * @param \Drupal\bb_core\Entity\BbMachineInterface $machine

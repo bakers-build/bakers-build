@@ -33,10 +33,10 @@
         { "id": "BB-112", "title": "Board v2", "done": 5, "in_progress": 0, "open": 0 }
       ],
       "activities": [
-        { "who": "cw", "what": "claimed", "ticket": "BB-142", "detail": "at coding", "when": "2h ago", "at": "2026-11-11T08:00:00Z" },
-        { "who": "sg", "what": "moved", "ticket": "BB-118", "detail": "spec to coding", "when": "yesterday", "at": "2026-11-10T10:00:00Z" },
-        { "who": "agent", "what": "finished run", "ticket": "BB-146", "detail": "#24 - 1h 10m", "when": "4d ago", "at": "2026-11-07T10:00:00Z" },
-        { "who": "cw", "what": "created", "ticket": "BB-405", "detail": "Retire the Gin-era ticket components and move their last two callers onto the shared list rows", "when": "5d ago", "at": "2026-11-06T10:00:00Z" }
+        { "who": "agent", "what": "Started work in Working", "ticket": "BB-142", "title": "Add designbook entity view-mode for bb_ticket", "run": "Run #25", "when": "2h ago", "at": "2026-11-11T08:00:00Z" },
+        { "who": "sg", "what": "Plan → Working", "said": "Moved from Plan to Working", "ticket": "BB-118", "title": "Show the ticket priority on the board card", "when": "yesterday", "at": "2026-11-10T10:00:00Z" },
+        { "who": "agent", "what": "Run failed in Review", "ticket": "BB-146", "title": "Keep the handoff stream on reload", "run": "Run #24", "detail": "Error: ddev phpunit exited with status 2", "when": "4d ago", "at": "2026-11-07T10:00:00Z" },
+        { "what": "Created in Qualification", "ticket": "BB-405", "title": "Retire the Gin-era ticket components and move their last two callers onto the shared list rows", "when": "5d ago", "at": "2026-11-06T10:00:00Z" }
       ],
       "origin": ["GitLab - bakers/bakers", "Jira - BAKERS"],
       "environments": ["production", "develop"]
@@ -46,8 +46,8 @@
       "attention": [],
       "epics": [],
       "activities": [
-        { "who": "agent", "what": "finished run", "ticket": "GDB-9", "detail": "#3 - 22m", "when": "1h ago", "at": "2026-11-11T09:00:00Z" },
-        { "who": "cw", "what": "moved", "ticket": "GDB-11", "detail": "review to done", "when": "yesterday", "at": "2026-11-10T09:00:00Z" }
+        { "who": "agent", "what": "Working → Review", "said": "Moved from Working to Review", "ticket": "GDB-9", "title": "Name the story after its component", "run": "Run #3", "when": "1h ago", "at": "2026-11-11T09:00:00Z" },
+        { "who": "cw", "what": "Review → Done", "said": "Moved from Review to Done", "ticket": "GDB-11", "title": "Rebuild the index after a rename", "when": "yesterday", "at": "2026-11-10T09:00:00Z" }
       ],
       "origin": ["GitLab - bakers/designbook"],
       "environments": ["develop"]
@@ -106,8 +106,8 @@
   };
   $epics := $zone("Epics", {}, $count($f.epics) > 0 ? [$map($f.epics, $progress)] : [$component("$DESIGNBOOK_COMPONENT_NAMESPACE:empty-state", { "message": "No epics in this project." })]);
   $event := function ($a) {
-    $component("$DESIGNBOOK_COMPONENT_NAMESPACE:event", { "compact": true, "author_name": $person($a.who).name, "author_initials": $person($a.who).initials, "author_color": $person($a.who).color,
-      "statement": $a.what, "subject_label": $a.ticket, "subject_url": "#", "detail": $a.detail, "timestamp": $a.when, "datetime": $a.at })
+    $component("$DESIGNBOOK_COMPONENT_NAMESPACE:event", { "compact": true, "subject_label": $a.ticket, "subject_url": "#", "subject_title": $a.title, "statement": $a.what, "statement_label": $a.said,
+      "author_name": $a.who ? $person($a.who).name, "links": $a.run ? [{ "title": $a.run, "url": "#" }], "detail": $a.detail, "timestamp": $a.when, "datetime": $a.at })
   };
   $activities := $zone("Activities", { "gap": "none" }, [$map($f.activities, $event)],
     [$component("$DESIGNBOOK_COMPONENT_NAMESPACE:button", { "label": "Refresh", "variant": "neutral" })]);

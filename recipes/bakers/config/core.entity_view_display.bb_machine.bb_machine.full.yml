@@ -35,6 +35,38 @@ third_party_settings:
                             source_id: select
                             source:
                               value: sm
+                        slots:
+                          heading:
+                            sources:
+                              -
+                                source_id: token
+                                source:
+                                  value: Tickets
+                                node_id: machine_places_heading
+                          content:
+                            sources:
+                              -
+                                source_id: bb_machine_places
+                                source:
+                                  context_mapping:
+                                    entity: entity
+                                node_id: machine_places_list
+                    node_id: machine_places
+                  -
+                    source_id: component
+                    source:
+                      component:
+                        component_id: 'bb_theme:zone'
+                        variant_id: null
+                        props:
+                          inset:
+                            source_id: select
+                            source:
+                              value: none
+                          gap:
+                            source_id: select
+                            source:
+                              value: none
                           attributes:
                             source_id: attributes
                             source:

@@ -40,11 +40,10 @@ services:
     arguments:
       - '@entity_type.manager'
       - '@database'
-      - '@lock'
-      - '@Drupal\Core\Session\UserSessionRepositoryInterface'
       - '@bb_api_key.manager'
       - '@account_switcher'
       - '@bb_api_key.service_account_provisioner'
+      - '@Drupal\bb_core\Account\AccountDeletion'
   Drupal\bb_api_key\ServiceAccountManager: '@bb_api_key.service_account_manager'
   bb_api_key.service_account_provisioner:
     class: Drupal\bb_api_key\ServiceAccountProvisioner

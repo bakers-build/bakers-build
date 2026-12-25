@@ -31,6 +31,14 @@ content:
       size: 60
       placeholder: ''
     third_party_settings: {  }
+  ssh_user:
+    type: string_textfield
+    weight: 6
+    region: content
+    settings:
+      size: 60
+      placeholder: ''
+    third_party_settings: {  }
   vpn_opt_in:
     type: boolean_checkbox
     weight: 5

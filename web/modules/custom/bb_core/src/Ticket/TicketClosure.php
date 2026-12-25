@@ -151,4 +151,25 @@ final class TicketClosure {
     $ticket->set('frozen_at', \Drupal::time()->getRequestTime());
   }
 
+  /**
+   * Frees the ticket's place on its machine once it is closed or frozen.
+   *
+   * Otherwise the stored place stands: only a claim takes one
+   * (TicketClaimService), so saving a ticket loaded before that claim must
+   * not lose it.
+   *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The ticket being saved, after its other lifecycle rules.
+   */
+  public static function keepOrReleasePlace(BbTicketInterface $ticket): void {
+    if ($ticket->isClosed() || $ticket->isFrozen()) {
+      $ticket->set('place_machine', NULL);
+      return;
+    }
+    $original = $ticket->getOriginal();
+    if ($original instanceof BbTicketInterface) {
+      $ticket->set('place_machine', $original->get('place_machine')->target_id);
+    }
+  }
+
 }

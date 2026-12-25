@@ -1,25 +1,7 @@
 /**
- * BB-464 — the shared host budget must be a CEILING, not a floor.
- *
- * BB-353 D5 gates claiming on `bb_machine.current_load`, but nothing that
- * admits a run ever observes the number it is meant to bound:
- *
- *  1. `current_load` is a sum of per-conductor `reported_load` snapshots, each
- *     written by a heartbeat that measured it BEFORE that tick's claims. A claim
- *     increments only the claiming process's local copy, so every run it
- *     dispatches is invisible to its peers for the rest of the tick plus the
- *     whole poll interval.
- *  2. The gate compares that machine-wide load against the CONDUCTOR's own
- *     `config.max_parallel` (since removed), discarding the `maxParallel` the machine row
- *     carries — and the machine row's budget is itself last-writer-wins,
- *     rewritten by every heartbeat.
- *
- * These tests are deliberately SEQUENTIAL: no timers, no interleaving, no
- * simultaneous requests. If the staleness window were merely an instant, a
- * strictly ordered "A ticks, then B ticks" would stay inside the budget. It does
- * not — which is the point. The window is a whole tick, so the overshoot needs
- * no race at all to reproduce, and the reported 7 + 3 = 10 against a budget of 7
- * is the ordinary behaviour of two restarted conductors rather than bad luck.
+ * `max_parallel` is the number of tickets a machine has taken on. The server
+ * decides on it with every claim; the runner asks until nothing is left or the
+ * server refuses, and never compares runs with it.
  */
 
 import { claudeAgent, parseClaudeTranscript } from '@bakers-build/addon-claude';
@@ -159,7 +141,7 @@ function seedQueue(remote: FakeBbRemote, count: number): void {
 
 /** Sets the machine row's budget, as the machine form does. */
 function setBudget(remote: FakeBbRemote, maxParallel: number): void {
-  remote.seedMachineLoad(HOST, { currentLoad: 0, maxParallel });
+  remote.seedMachinePlaces(HOST, { ticketsTaken: 0, maxParallel });
 }
 
 function seedTickets(count: number): FakeRemoteSeed {
@@ -174,7 +156,7 @@ function seedTickets(count: number): FakeRemoteSeed {
   return { tickets };
 }
 
-describe('BB-464 — shared host budget is a ceiling', () => {
+describe('the places of a machine', () => {
   it('two conductors on one machine never dispatch more than the host budget', async () => {
     // One machine row, one shared claim queue, budget 2 — the reported
     // scenario scaled down (there: budget 7, observed 10).
@@ -211,58 +193,43 @@ describe('BB-464 — shared host budget is a ceiling', () => {
     expect(dispatched).toBeLessThanOrEqual(2);
   });
 
-  it('the machine reports a load that accounts for the claims already dispatched', async () => {
-    const remote = new FakeBbRemote(seedTickets(4));
-    seedQueue(remote, 4);
+  it('gives a taken ticket its next run on a full machine, and no new ticket a place', async () => {
+    const seed = seedTickets(3);
+    const remote = new FakeBbRemote(seed);
+    seedQueue(remote, 2);
     setBudget(remote, 2);
-
+    const executor = new RecordingExecutor();
     const a = await startedConductor(
-      makeConfig({
-        host_key: HOST,
-        conductor_id: 'cw-dev-box-shop',
-        project: 'shop',
-      }),
+      makeConfig({ host_key: HOST, conductor_id: 'cw-dev-box-shop' }),
       remote,
-      new RecordingExecutor(),
+      executor,
     );
-
     await a.tick();
+    expect(executor.started.map((r) => r.run.uuid)).toEqual(['r-1', 'r-2']);
 
-    // After a tick that dispatched 2 runs, the next reader of the machine row —
-    // a peer conductor — must see those 2, not the 0 measured before the claims.
-    const capacity = await remote.machineCapacity(HOST);
-    expect(capacity?.currentLoad).toBe(2);
-  });
-
-  it('the host budget does not flip with whichever conductor heartbeat last', async () => {
-    const remote = new FakeBbRemote(seedTickets(1));
-
-    const a = await startedConductor(
-      makeConfig({
-        host_key: HOST,
-        conductor_id: 'cw-dev-box-shop',
-        project: 'shop',
-      }),
-      remote,
-      new RecordingExecutor(),
-    );
-    const b = await startedConductor(
-      makeConfig({
-        host_key: HOST,
-        conductor_id: 'cw-dev-box-bibb',
-        project: 'bibb',
-      }),
-      remote,
-      new RecordingExecutor(),
-    );
-
+    // Both sit in review without a run; a third ticket waits before the taken one's next run.
+    for (const [runUuid, ticketUuid] of [
+      ['r-3', 't-3'],
+      ['r-4', 't-2'],
+    ] as const)
+      remote.queue.push({
+        runUuid,
+        runId: 9,
+        ticketUuid,
+        stateAtStart: 'working',
+        handler: 'code',
+      });
     await a.tick();
-    const afterA = (await remote.machineCapacity(HOST))?.maxParallel;
-    await b.tick();
-    const afterB = (await remote.machineCapacity(HOST))?.maxParallel;
+    expect(executor.started.map((r) => r.run.uuid)).toEqual([
+      'r-1',
+      'r-2',
+      'r-4',
+    ]);
 
-    // One host, one budget: it may not depend on who heartbeat most recently.
-    expect(afterB).toBe(afterA);
+    // Freezing a ticket frees its place.
+    (seed.tickets?.['t-1'] as { frozen?: boolean }).frozen = true;
+    await a.tick();
+    expect(executor.started.at(-1)?.run.uuid).toBe('r-3');
   });
 
   it('claims up to the free budget in one tick when nothing is contended (AC 7)', async () => {
@@ -289,36 +256,42 @@ describe('BB-464 — shared host budget is a ceiling', () => {
     expect(executor.started.length).toBe(3);
   });
 
-  it('logs a breach as a breach, distinct from "at capacity, nothing claimed" (AC 5)', async () => {
-    // Seed the machine already over its budget (as a stale server row, or a
-    // peer's overshoot elsewhere) and confirm the tick surfaces it as a
-    // warning of its own rather than only the existing info-level line.
+  it('warns with the number that fits when the tickets need more memory than the host has, once per max_parallel', async () => {
     const remote = new FakeBbRemote(seedTickets(1));
-    remote.seedMachineLoad(HOST, { currentLoad: 5, maxParallel: 2 });
+    setBudget(remote, 1000);
     const { log, calls } = spyLogger();
-
     const a = await startedConductor(
       makeConfig({
         host_key: HOST,
-        conductor_id: 'cw-dev-box-breach',
-        project: 'breach',
+        conductor_id: 'cw-dev-box-memory',
+        runtime: {
+          kind: 'runtime',
+          id: 'vm',
+          isolates: true,
+          requiredModules: [],
+          ticketMemory: { bytes: 64 * 1024 ** 3, warm: false },
+          createRuntime: async () => ({
+            id: 'vm',
+            wrap: async ({ command, env }) => ({ command, env }),
+            cleanup: async () => {},
+          }),
+        },
       }),
       remote,
       new RecordingExecutor(),
       log,
     );
-
+    const warnings = () =>
+      calls.filter(
+        (c) => c.level === 'warn' && c.msg?.startsWith('max_parallel '),
+      );
     await a.tick();
-
-    expect(
-      calls.some(
-        (c) =>
-          c.level === 'warn' && c.msg === 'machine over its shared host budget',
-      ),
-    ).toBe(true);
-    expect(calls.some((c) => c.msg === 'at capacity, nothing claimed')).toBe(
-      true,
-    );
+    await a.tick();
+    expect(warnings()).toHaveLength(1);
+    expect(warnings()[0]?.msg).toMatch(/^max_parallel 1000 .* fits? this host/);
+    setBudget(remote, 1001);
+    await a.tick();
+    expect(warnings()).toHaveLength(2);
   });
 
   it('follows a budget changed on the machine between two ticks', async () => {
@@ -339,12 +312,10 @@ describe('BB-464 — shared host budget is a ceiling', () => {
     await a.tick();
     expect(executor.started.length).toBe(1);
 
-    // A team lead raises the budget in the machine form; no restart. The
-    // fake counts no load for the recording executor, so the second tick
-    // claims the full new budget.
+    // A team lead raises the budget in the machine form; no restart.
     setBudget(remote, 3);
     await a.tick();
-    expect(executor.started.length - 1).toBe(3);
+    expect(executor.started.length).toBe(3);
   });
 
   it('claims nothing and warns when the machine budget is unreadable', async () => {

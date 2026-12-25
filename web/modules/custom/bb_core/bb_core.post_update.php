@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\bb_core\Account\UnknownUser;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Profile\Profiles;
 use Drupal\bb_core\Entity\BbTerm;
@@ -308,4 +309,37 @@ function bb_core_post_update_rename_deployment_to_ship(): string {
     }
   }
   return (string) t('Renamed @count terms to ship.', ['@count' => $count]);
+}
+
+/**
+ * Creates the account that stands in for deleted authors.
+ *
+ * A post update: saving a user needs every pending user column installed.
+ */
+function bb_core_post_update_unknown_user(): void {
+  \Drupal::service(UnknownUser::class)->ensure();
+}
+
+/**
+ * Gives each open, unfrozen ticket its place on the machine that ran it last.
+ *
+ * Written on the column: a ticket save would count as an edit.
+ */
+function bb_core_post_update_ticket_places(): string {
+  $database = \Drupal::database();
+  $latest = $database->select('bb_run', 'l')->condition('l.state', 'expired', '<>');
+  $latest->addExpression('MAX(l.id)');
+  $latest->groupBy('l.ticket_id');
+  $query = $database->select('bb_run', 'r')->condition('r.id', $latest, 'IN');
+  $query->join('bb_ticket', 't', 't.id = r.ticket_id');
+  $query->join('bb_conductor', 'c', 'c.id = r.conductor_id');
+  $rows = $query->fields('t', ['id'])->fields('c', ['machine'])
+    ->condition('t.closed', 0)->condition('t.frozen', 0)
+    ->isNull('t.place_machine')->isNotNull('c.machine')
+    ->execute()->fetchAllKeyed();
+  foreach ($rows as $ticket => $machine) {
+    $database->update('bb_ticket')->fields(['place_machine' => $machine])->condition('id', $ticket)->execute();
+  }
+  \Drupal::entityTypeManager()->getStorage('bb_ticket')->resetCache();
+  return (string) t('@count open tickets hold a place on a machine.', ['@count' => count($rows)]);
 }

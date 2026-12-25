@@ -10,6 +10,7 @@ _meta:
     db1a0000-0000-4000-8000-000000000002: bb_term
     db1a0000-0000-4000-8000-000000000003: bb_term
     dba00000-0000-4000-8000-000000000002: bb_ticket
+    dbe00000-0000-4000-8000-000000000002: bb_machine
 default:
   created:
     -
@@ -63,3 +64,5 @@ default:
   closed:
     -
       value: false
+  place_machine:
+  - entity: dbe00000-0000-4000-8000-000000000002

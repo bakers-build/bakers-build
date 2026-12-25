@@ -20,9 +20,9 @@
   $facts := {
     "1": {
       "activities": [
-        "Christian Wiedemann · claimed · 2 hours ago — BB-142 claimed at coding.",
-        "Sven Gruber · status · yesterday — BB-118 moved from spec to coding.",
-        "Christian Wiedemann · status · 3 days ago — BB-105 moved from review to done."
+        "BB-142 · Started work in Working · Christian Wiedemann · 2 hours ago",
+        "BB-118 · Plan → Working · Sven Gruber · yesterday",
+        "BB-105 · Review → Done · Christian Wiedemann · 3 days ago"
       ],
       "projects": ["bakers.build Platform", "bakers.build Designbook"]
     }
@@ -52,7 +52,7 @@
     "slots": {
       "main": [{
         "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:zone",
-        "props": { "inset": "none", "gap": "sm" },
+        "props": { "inset": "none", "gap": "none" },
         "slots": {
           "heading": "Activities",
           "actions": [{ "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:button", "props": { "label": "Refresh", "variant": "neutral" } }],

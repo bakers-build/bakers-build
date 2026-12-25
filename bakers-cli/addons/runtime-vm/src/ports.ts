@@ -6,7 +6,7 @@
 
 import type { HookListener } from '@bakers-build/conductor/contract';
 import type { VmBackend } from './backend.js';
-import { holdRunning, sandboxFor } from './sandboxes.js';
+import { isRunning, markCommand, sandboxFor } from './sandboxes.js';
 
 /** How a backend publishes on the host loopback. A target is its own notation; a plain number is a port of the sandbox. */
 export interface VmPorts {
@@ -59,12 +59,13 @@ export function vmPortHooks(ports: VmPorts): HookListener {
     const target = sandboxPort(service);
     return name && target ? { name, ...target } : undefined;
   };
-  /** Publishing would start a stopped sandbox outside `maxSandboxes`; the command that starts the site claims a slot. */
-  const hold = async (name: string) => {
-    if (!(await holdRunning(ports.cachePath, ports.list, name)))
+  /** Publishing would start a stopped sandbox: a frozen ticket's, for one. */
+  const requireRunning = async (name: string) => {
+    if (!(await isRunning(ports.list, name)))
       throw new Error(
         `sandbox ${name} is not running; start its site first (provision_up)`,
       );
+    markCommand(ports.cachePath, name);
   };
   /** The host port of `target`, published once: a second publish would add a second host port. */
   const published = async (name: string, target: string) => {
@@ -80,7 +81,7 @@ export function vmPortHooks(ports: VmPorts): HookListener {
   const directOf = async (name: string, direct: string | undefined) => {
     const origin = originOf(direct);
     if (!origin) return undefined;
-    await hold(name);
+    await requireRunning(name);
     const target = await ports.direct(name, origin);
     if (target === undefined) return undefined;
     // shortcut: the target of a container restarted since stays published until unexpose; fine while backends bind host loopback only.
@@ -93,7 +94,7 @@ export function vmPortHooks(ports: VmPorts): HookListener {
       const found = resolve(worktreePath, service);
       if (!found) return undefined;
       const { name, scheme, port } = found;
-      await hold(name);
+      await requireRunning(name);
       const host = await published(name, String(port));
       if (host === undefined)
         throw new Error(
