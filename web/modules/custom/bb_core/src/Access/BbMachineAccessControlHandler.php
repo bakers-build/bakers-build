@@ -88,8 +88,10 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
   }
 
   /**
-   * View by the developers of a bot owner's teams; forbidden otherwise.
+   * What others may do on a bot's machine; forbidden otherwise.
    *
+   * The developers of its teams view it. An admin of its workspace gets update
+   * for the SSH user alone: checkFieldAccess() closes every other field.
    * Team seats and ranks decide it, so both results carry the membership
    * list tag and the owner, whose bot marker the rule reads.
    */
@@ -101,11 +103,16 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
       if ($owner_id !== NULL) {
         $tags[] = 'user:' . $owner_id;
       }
-      $allowed = $operation === 'view' && $this->visibility->canView($entity, $account);
+      $allowed = match ($operation) {
+        'view' => $this->visibility->canView($entity, $account),
+        'update' => $account->hasPermission('update own bb_machine') && $this->visibility->maySetSshUser($entity, $account),
+        default => FALSE,
+      };
     }
     $result = $allowed ? AccessResult::allowed() : AccessResult::forbidden();
     return $result
       ->cachePerUser()
+      ->cachePerPermissions()
       ->addCacheTags($tags)
       ->addCacheableDependency($entity);
   }
@@ -138,10 +145,12 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
   }
 
   /**
-   * Host key is frozen after save; other fields follow the saved-row allowlist.
+   * Host key is frozen after save; the SSH user has its own rule.
    *
    * Host key is settable while the machine is new (admin add, registrar
    * create) and frozen afterwards, the same shape as ticket `branch_name`.
+   * Only the owner and instance admins edit the other fields of a saved
+   * machine, because a workspace admin has update access for the SSH user.
    * Current load, owner, created and changed stay on the saved-row
    * allowlist: ordinary editors cannot write them, instance admins can.
    * JSON:API PATCH consults field access alone; server-side saves are
@@ -150,14 +159,39 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
    * {@inheritdoc}
    */
   protected function checkFieldAccess($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL): AccessResultInterface {
-    if ($operation !== 'edit' || $field_definition->getName() !== 'host_key') {
-      return parent::checkFieldAccess($operation, $field_definition, $account, $items);
-    }
     $machine = $items?->getEntity();
-    if (!$machine instanceof BbMachineInterface || $machine->isNew()) {
+    if ($operation !== 'edit' || !$machine instanceof BbMachineInterface) {
       return parent::checkFieldAccess($operation, $field_definition, $account, $items);
     }
-    return AccessResult::forbidden('The host key is frozen once the machine exists.')
+    if ($field_definition->getName() === 'ssh_user') {
+      return $this->sshUserAccess($machine, $account);
+    }
+    if ($machine->isNew()) {
+      return parent::checkFieldAccess($operation, $field_definition, $account, $items);
+    }
+    if ($field_definition->getName() === 'host_key') {
+      return AccessResult::forbidden('The host key is frozen once the machine exists.')
+        ->addCacheableDependency($machine);
+    }
+    if ((int) $machine->get('owner_user_id')->target_id === (int) $account->id() || $this->capability->isInstanceAdmin($account)) {
+      return parent::checkFieldAccess($operation, $field_definition, $account, $items);
+    }
+    return AccessResult::forbidden('Only the owner may change this field.')
+      ->cachePerUser()
+      ->cachePerPermissions()
+      ->addCacheableDependency($machine);
+  }
+
+  /**
+   * MachineVisibility::maySetSshUser() alone decides, instance admins included.
+   */
+  private function sshUserAccess(BbMachineInterface $machine, AccountInterface $account): AccessResultInterface {
+    $result = $this->visibility->maySetSshUser($machine, $account)
+      ? AccessResult::allowed()
+      : AccessResult::forbidden("Only the owner of a person's machine, or a workspace admin for a service account's machine, may change the SSH user.");
+    return $result
+      ->cachePerUser()
+      ->addCacheTags(['og_membership_list', 'user:' . (int) $machine->get('owner_user_id')->target_id])
       ->addCacheableDependency($machine);
   }
 

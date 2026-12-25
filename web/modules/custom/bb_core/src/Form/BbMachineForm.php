@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Form;
 
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Template\Attribute;
+use Drupal\bb_core\Entity\BbMachineInterface;
 
 /**
  * Machine Settings: its edit form as a page, with Delete and Disable apart.
@@ -14,10 +15,27 @@ final class BbMachineForm extends BbContentEntityFormBase {
 
   /**
    * {@inheritdoc}
+   *
+   * Only a service account's machine is edited by someone else than its owner.
+   */
+  public function form(array $form, FormStateInterface $form_state): array {
+    $form = parent::form($form, $form_state);
+    $machine = $this->entity;
+    if (isset($form['ssh_user']) && $machine instanceof BbMachineInterface
+      && (int) $machine->get('owner_user_id')->target_id !== (int) $this->currentUser()->id()) {
+      $form['ssh_user']['widget'][0]['value']['#description'] = $this->t("Everyone who sees this machine signs in as this user and gets its rights, including access to the runners' tokens.");
+    }
+    return $form;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * The danger zone is built only for who may delete the machine.
    */
   public function buildForm(array $form, FormStateInterface $form_state): array {
     $form = parent::buildForm($form, $form_state);
-    if (isset($form['danger_zone']) && $this->entity->access('update')) {
+    if (isset($form['danger_zone'])) {
       $form['danger_zone']['#slots']['actions']['disable'] = $this->disableAction();
     }
     return $form;
