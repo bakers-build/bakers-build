@@ -54,6 +54,7 @@ export function vmContract(id: string, makeHost: () => VmHost) {
     let host: VmHost;
     /** Every host command with its arguments, as a process listing would show it. */
     let argv: string[];
+    let warnings: string[];
     const cache = () => join(root, `runtime-${id}`);
 
     beforeEach(() => {
@@ -81,6 +82,7 @@ export function vmContract(id: string, makeHost: () => VmHost) {
       git('branch', 'bb-700');
       host = makeHost();
       argv = [];
+      warnings = [];
     });
     afterEach(() => {
       vi.unstubAllEnvs();
@@ -88,20 +90,22 @@ export function vmContract(id: string, makeHost: () => VmHost) {
     });
 
     const runtime = (options: VmOptions = {}) =>
-      host.runtime(
-        { maxSandboxes: 10, ...options },
-        {
-          exec: (file, args, opts) => {
-            argv.push([file, ...args].join(' '));
-            return file === 'ps'
-              ? Promise.resolve({ stdout: host.processes.join('\n') })
-              : host.exec(file, args, opts);
-          },
-          logger: { debug() {}, info() {}, warn() {}, error() {} },
-          cachePath: cache(),
-          cliRoot: join(root, 'cli'),
+      host.runtime(options, {
+        exec: (file, args, opts) => {
+          argv.push([file, ...args].join(' '));
+          return file === 'ps'
+            ? Promise.resolve({ stdout: host.processes.join('\n') })
+            : host.exec(file, args, opts);
         },
-      );
+        logger: {
+          debug() {},
+          info() {},
+          warn: (_, message) => warnings.push(String(message)),
+          error() {},
+        },
+        cachePath: cache(),
+        cliRoot: join(root, 'cli'),
+      });
     const worktree = (key: string) => join(parent, '.bakers-worktrees', key);
     const ticket = (key: string) => ({
       uuid: `t-${key}`,
@@ -196,27 +200,52 @@ export function vmContract(id: string, makeHost: () => VmHost) {
       ).rejects.toThrow(/runs the claude workload, this run needs codex/);
     });
 
-    it('holds a run while every slot is busy, and stops an idle sandbox to make room', async () => {
+    it('stops no idle sandbox when another ticket starts', async () => {
       const rt = runtime({ maxSandboxes: 1 });
+      for (const [uuid, key] of [
+        ['run-1', 'bb-7'],
+        ['run-2', 'bb-70'],
+      ] as const)
+        await rt.cleanup((await start(rt, uuid, key)).run);
+      await start(rt, 'run-3', 'bb-700');
+      expect([...host.vms.values()]).toEqual([true, true, true]);
+    });
+
+    it('warns once that maxSandboxes has no effect, naming max_parallel', () => {
+      runtime();
+      expect(warnings).toEqual([]);
+      runtime({ maxSandboxes: 2 });
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toMatch(/maxSandboxes has no effect.*max_parallel/);
+    });
+
+    it('stops only the sandbox of the frozen ticket and starts it again with its next run', async () => {
+      const rt = runtime();
       const first = await start(rt, 'run-1');
-      await expect(start(rt, 'run-2', 'bb-70')).rejects.toThrow(
-        `runtime-${id}: 1 of 1 sandboxes run on this host (maxSandboxes); held`,
-      );
+      await start(rt, 'run-2', 'bb-70');
       await rt.cleanup(first.run);
-      await start(rt, 'run-3', 'bb-70');
-      expect(host.vms.get(nameOf('bb-7'))).toBe(false);
-      expect(host.vms.get(nameOf('bb-70'))).toBe(true);
+      await rt.stopTicket?.(ticket('bb-7'));
+      expect([...host.vms]).toEqual([
+        [nameOf('bb-7'), false],
+        [nameOf('bb-70'), true],
+      ]);
+      // Nothing left to stop, or never there: no error.
+      await rt.stopTicket?.(ticket('bb-7'));
+      await rt.stopTicket?.(ticket('bb-700'));
+
+      argv = [];
+      await start(rt, 'run-3');
+      expect(host.vms.get(nameOf('bb-7'))).toBe(true);
+      expect(argv.filter((a) => / (create|remove) /.test(a))).toEqual([]);
     });
 
     it('cleans a run up while another one is wrapped but not started yet', async () => {
-      const rt = runtime({ maxSandboxes: 2 });
+      const rt = runtime();
       await start(rt, 'run-1');
       const other = await start(rt, 'run-2', 'bb-70');
       await rt.cleanup(other.run);
       expect(existsSync(other.homePath)).toBe(false);
-      // Its slot is free: a third ticket finds room.
-      await start(rt, 'run-3', 'bb-700');
-      expect(host.vms.get(nameOf('bb-70'))).toBe(false);
+      expect([...host.vms.values()]).toEqual([true, true]);
     });
 
     it('removes exactly the closed ticket with its files', async () => {

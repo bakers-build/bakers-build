@@ -8,6 +8,7 @@ _meta:
     b6000000-0000-4000-8000-000000000005: bb_term
     edc03624-629b-5606-b650-0a1dbf8ea9ad: bb_project
     02043966-170c-5ae3-8d9e-5ef816ff74f4: bb_team
+    dbe00000-0000-4000-8000-000000000002: bb_machine
 default:
   identifier:
   - value: APIO-1
@@ -23,3 +24,5 @@ default:
   - value: plan
   project_id:
   - entity: edc03624-629b-5606-b650-0a1dbf8ea9ad
+  place_machine:
+  - entity: dbe00000-0000-4000-8000-000000000002

@@ -222,7 +222,7 @@ describe('bakers conductor start --foreground self-restart', () => {
   it('a passing change re-execs on the next poll with active runs, claiming until then', async () => {
     const remote = new TickRemote();
     remote.activeRunCount = async () => 3;
-    remote.machineCapacity = async () => ({ maxParallel: 5, currentLoad: 3 });
+    remote.machineCapacity = async () => ({ maxParallel: 5, ticketsTaken: 3 });
     let claims = 0;
     const claimNext = remote.claimNext.bind(remote);
     remote.claimNext = async (c) => {

@@ -30,7 +30,7 @@ props:
         load:
           kind: meter
           share: 67
-          label: 2 / 3 parallel runs
+          label: 2 / 3 tickets
         heartbeat:
           kind: time
           label: 12 s ago
@@ -50,7 +50,7 @@ props:
         load:
           kind: meter
           share: 0
-          label: 0 / 2 parallel runs
+          label: 0 / 2 tickets
         heartbeat:
           kind: time
           label: 2 min ago

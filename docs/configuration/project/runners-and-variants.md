@@ -43,7 +43,7 @@ bakers runner stop
 
 [bakers runner](/cli/runner#start) owns start/restart flags, [restart on change](/cli/runner#restart-on-change) and graceful versus hard stop. Its [status reference](/cli/runner#status-and-ls) defines the columns and online/stale/offline states.
 
-The `bakers ui` Runners tab shows the same list; see [bakers ui](/addons/bakers-ui/reference). The web UI has two listings: opening the person mark swaps the rail to Account, Runners (`/user/{user}/runners`, the runners assigned to that account) and Machines (`/user/{user}/machines`), and `/{workspace}/project/{key}/runners` is the runners assigned to that project (Title search, status and reported load). Opening a row shows Overview at `/{workspace}/runner/{id}`: Activities, the ticket activities of this runner's own runs, newest first, with a **Refresh** button, beside one Identity card. An activity counts for a runner only through its run, never through the ticket's later assignment, so work stays with the runner and machine that did it; an activity without a run is in no runner's or machine's feed. Activities list only tickets you may inspect.
+The `bakers ui` Runners tab shows the same list; see [bakers ui](/addons/bakers-ui/reference). The web UI has two listings: opening the person mark swaps the rail to Account, Runners (`/user/{user}/runners`, the runners assigned to that account) and Machines (`/user/{user}/machines`), and `/{workspace}/project/{key}/runners` is the runners assigned to that project (Title search, status and reported load). Opening a row shows Overview at `/{workspace}/runner/{id}`: Activities, the five newest ticket activities of this runner's own runs, with a **Refresh** button, beside one Identity card. With more than five, **More** opens the **Activities** tab at `/{workspace}/runner/{id}/activities`, which lists them all. An activity counts for a runner only through its run, never through the ticket's later assignment, so work stays with the runner and machine that did it; an activity without a run is in no runner's or machine's feed. Activities list only tickets you may inspect.
 
 The Identity card shows the label, served states, assignment, runner id, project, machine and owner read-only. Who may update the runner (its owner) also sees the **Settings** tab at `/{workspace}/runner/{id}/settings`, which edits the label, served states and assignment. The Overview shows none of the runner's status, last seen and load: the heartbeat writes them. The served states are set when the runner first registers and change on Settings or through the API. Only the owner edits; other readers see the values only. **Disable runner** and **Enable runner** below the card change Activity after a confirmation; an inactive runner can still be online. A runner is the machine + project + variant, so another machine registers its own runner id. Disabling stops new assignments and claims and reassigns or clears eligible pending tickets; work already in flight is not cancelled. Enabling restores eligibility without moving tickets back or starting a process. The heartbeat creates a runner; **Delete** on Settings opens `/{workspace}/runner/{id}/delete`. Capacity is the machine's **Max parallel**, edited on the machine's Settings.
 
@@ -51,10 +51,10 @@ The Identity card shows the label, served states, assignment, runner id, project
 
 The loop repeats every `poll_interval_ms` (default 5000). Each cycle:
 
-1. Heartbeats its registration with its active-run count and reads the host budget.
+1. Heartbeats its registration with its active-run count and reads the machine's `max_parallel`.
 2. Finalises runs the control plane has closed: records the footprint, uploads the transcript only when [run-log storage policy](/self-hosting/server#run-log-storage) allows it, and closes the hosted tab.
 3. Reaps worktrees of closed tickets that were not cleaned up.
-4. Claims tickets one at a time while the machine is below its run budget, and dispatches each: it ensures the worktree under `.bakers-worktrees/`, prepares it through [`after_create`](/configuration/project/hooks#when-each-hook-runs) when needed, lays out a fresh worktree's overview tab, runs `before_run` and starts the agent session detached.
+4. Claims tickets one at a time until nothing is claimable or the machine is full, and dispatches each: it ensures the worktree under `.bakers-worktrees/`, prepares it through [`after_create`](/configuration/project/hooks#when-each-hook-runs) when needed, lays out a fresh worktree's overview tab, runs `before_run` and starts the agent session detached.
 
 A cycle never writes ticket state; the agent does that. A dispatch error marks that run `failed` with the error; the server then waits 2 minutes before the next claim, 10 minutes after a second failure, and parks the ticket at the third until it [is restarted](/addons/bakers-ui/tickets#restart-a-ticket).
 
@@ -70,7 +70,11 @@ A runner claims tickets that:
 - have no open blockers and no live claim;
 - are not frozen.
 
-Eligible tickets are taken by priority (lower value first), then oldest first. Capacity belongs to the machine: its run budget (`max_parallel`) is set in the backend on the machine form, starts at 5 for a new machine, is shared by every runner on that host, and the server refuses claims above it. A runner reads it on every tick, so a change needs no restart; when the machine row cannot be read, it claims nothing that tick.
+Eligible tickets are taken by priority (lower value first), then oldest first. Capacity belongs to the machine: `max_parallel` is the number of **tickets** it takes on, not of runs. It is set in the backend on the machine form, starts at 5 for a new machine and is shared by every runner on that host.
+
+A ticket takes a place with its first run on the machine and keeps it between runs, also while it waits in `review`. It gives the place back when it is done, cancelled or [frozen](/get-started/daily-work/freeze-a-ticket), or when it runs on another machine. A full machine gets no new ticket, but the tickets it has still get their next run. The machine's page shows how many places are taken and by which tickets; of tickets you may not see it shows only the number.
+
+With a runtime that gives each ticket a VM, choose a number the memory carries: [sandbox memory](/addons/runtime-sbx/memory). A runner reads it on every tick, so a change needs no restart; when the machine row cannot be read, it claims nothing that tick.
 
 ## Logs
 
@@ -117,7 +121,7 @@ Each file is its own variant, so each is a separate runner with its own claims, 
 
 A team host provides execution capacity so project managers need no runner of their own.
 
-1. Prepare the host: herdr with a running session, the agent harnesses, repository access, and a machine file from `bakers init` (its own `machine_id`, a UUID for a new machine, and `label`) ([Machines](/configuration/machine)); after its first start, set the machine's run budget in the backend to fit the hardware.
+1. Prepare the host: herdr with a running session, the agent harnesses, repository access, and a machine file from `bakers init` (its own `machine_id`, a UUID for a new machine, and `label`) ([Machines](/configuration/machine)); after its first start, set the machine's `max_parallel` in the backend to fit the hardware.
 2. Give the host a service identity: a connection with the `client_credentials` profile and a secret kept private ([Connections](/configuration/connection)). The identity needs workspace and project access.
 3. Clone each project on the host, commit its `.bakers/project.config.js`, and start one runner per checkout with `bakers runner start`. Under a service manager, run `bakers runner start --foreground`; start herdr first when its executor runs the agent sessions.
 4. Check `bakers runner ls` from any machine, assign a small ticket to the runner and confirm a run appears.

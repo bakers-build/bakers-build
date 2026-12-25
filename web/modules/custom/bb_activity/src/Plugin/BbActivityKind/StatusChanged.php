@@ -61,7 +61,8 @@ final class StatusChanged extends ActivityKindBase {
    * {@inheritdoc}
    *
    * A sentence with the workflow's labels: "moved from Plan to Working",
-   * or "moved to Working" when no previous state was recorded.
+   * or "moved to Working" when no previous state was recorded. In short:
+   * "Plan → Working".
    *
    * @SuppressWarnings("PHPMD.UnusedFormalParameter")
    */
@@ -79,6 +80,7 @@ final class StatusChanged extends ActivityKindBase {
         (string) $sentence,
         role: 'human',
         duration: TRUE,
+        short: $args['@from'] === '' ? NULL : (string) new TranslatableMarkup('@from → @to', $args),
       ),
     ];
   }

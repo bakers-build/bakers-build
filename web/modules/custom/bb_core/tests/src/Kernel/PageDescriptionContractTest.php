@@ -186,6 +186,7 @@ final class PageDescriptionContractTest extends KernelTestBase {
       'entity.bb_track_submission.canonical',
       'entity.user.canonical',
       'entity.user.edit_form',
+      'view.activities.machine_page',
       'view.bb_api_keys.page',
       'view.conductors.user_list',
       'view.machines.user_list',

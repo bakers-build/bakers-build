@@ -5,6 +5,7 @@
   host_key: cw-laptop
   max_parallel: 2
   current_load: 1
+  tickets_taken: 1
   owner_user_id: '1'
   owner_label: Christian Wiedemann
   last_run: '2026-06-30T09:10:00+00:00'
@@ -22,6 +23,7 @@
   host_key: e2e-host-full
   max_parallel: 2
   current_load: 2
+  tickets_taken: 2
   owner_user_id: '1'
   owner_label: Christian Wiedemann
   last_run: '2026-06-29T15:20:00+00:00'

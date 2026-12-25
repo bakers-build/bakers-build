@@ -50,6 +50,8 @@ it('declares its options, the slot keys by reference', () => {
     'trimPageCache',
     'warm',
   ]);
+  // Still accepted, so a config that sets it loads.
+  expect(schema.properties.maxSandboxes).toMatchObject({ deprecated: true });
   for (const key of ['image', 'network', 'prompt', 'shared'])
     expect(schema.properties[key].$ref).toBe(
       `https://bakers.build/schema/runtime-options.schema.json#/properties/${key}`,

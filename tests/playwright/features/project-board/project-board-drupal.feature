@@ -109,9 +109,9 @@ Feature: Project Board Drupal
     When I open the world project Board
     Then the Active conductors are "not affected by ticket filters"
     And the Active conductors list:
-      | conductor | active tickets | load                |
-      | Oven A    | 1              | 0 / 2 parallel runs |
-      | Oven B    | 0              | Unknown capacity    |
+      | conductor | active tickets | load             |
+      | Oven A    | 1              | 0 / 2 tickets    |
+      | Oven B    | 0              | Unknown capacity |
 
   Scenario: The machine account cannot open the Board
     Given I am signed in as "fixture-api-machine"

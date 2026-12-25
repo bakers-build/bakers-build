@@ -46,6 +46,11 @@ export function activityRows(page: Page): Locator {
   return activities(page).locator('[data-component-id="bb_theme:event"]');
 }
 
+/** The rows of an entity's Activities tab, whose zone has no heading. */
+export function activityTabRows(page: Page): Locator {
+  return page.locator('[data-canvas-region="main"] [data-component-id="bb_theme:event"]');
+}
+
 /**
  * Clicks a submit control of a save form and waits until its answer is in.
  *

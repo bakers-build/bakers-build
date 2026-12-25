@@ -51,6 +51,10 @@ Refresh [skills](/skills-and-workflows/install-the-bakers-skills#updates) separa
 
 5. A server update is an operator task: follow [Server](/self-hosting/server).
 
+## When `max_parallel` starts to count tickets
+
+Older servers counted the runs a machine worked on at once; now `max_parallel` is the number of tickets it takes on, and a ticket keeps its place while it waits for a review. Before the server is updated, set **Max parallel** on each machine's page to the number of tickets its memory carries ([rule of thumb](/addons/runtime-sbx/memory)). The update gives every open ticket that is not frozen a place on the machine that ran it last. A machine may then hold more tickets than its number; it takes no new one until enough are done, cancelled or frozen. Remove `maxSandboxes` from `~/.bakers/machine.config.js`.
+
 **Done when:** `bakers --version` shows the release you meant to install, the final dry run reports no change, the online check passes, and a small test ticket runs as expected.
 
 ## Who updates what

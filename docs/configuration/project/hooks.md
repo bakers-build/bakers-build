@@ -31,7 +31,7 @@ A selected variant is a complete file, not an overlay. Local values apply only t
 | `after_run` | After an ended run's worker stopped, before the run is closed; at once when a launch fails | Stopping a run's sidecar |
 | `after_done` | During cleanup of a finished ticket, before the worktree is removed | Releasing local resources |
 | `on_freeze` | Once when a poll sees the ticket [frozen](/get-started/daily-work/freeze-a-ticket), in its worktree on this machine | Stopping local services |
-| `on_resume` | Once when a poll sees it unfrozen | Restarting them |
+| `on_resume` | First run after unfreezing, same worktree, before `before_run` | Restarting them |
 
 The successful preparation record survives runner restarts and is cleared during cleanup. Changing the setup command alone does not invalidate it. A failed close write repeats `after_run`, so tolerate repetition. If the worktree directory is gone, `after_run` and `after_done` run nothing.
 

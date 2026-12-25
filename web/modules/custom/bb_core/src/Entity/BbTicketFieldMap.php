@@ -119,6 +119,11 @@ final class BbTicketFieldMap {
       ->setDescription(new TranslatableMarkup('When the operator hold started. Cleared when the ticket is unfrozen. Stamped by the server from `frozen`, never by the client.'))
       ->setDisplayConfigurable('view', TRUE)
       ->setDisplayConfigurable('form', TRUE);
+    $fields['place_machine'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Place on machine'))
+      ->setDescription(new TranslatableMarkup('The machine that has taken this ticket on: set by its first claim there, kept between runs, cleared when the ticket is closed or frozen. Server-owned.'))
+      ->setSetting('target_type', 'bb_machine')
+      ->setInternal(TRUE);
     $fields['closed'] = BaseFieldDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('Closed'))
       ->setDescription(new TranslatableMarkup('Ticket is fully wound up; nothing more will happen. Distinct from the workflow state.'))

@@ -78,7 +78,7 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
   /**
    * {@inheritdoc}
    *
-   * `compact` asks for the one-line row the project Overview lists;
+   * `compact` asks for the two-line row of the activity feeds;
    * `in_ticket` drops the ticket, which the page already names, and shows the
    * clock time beneath a day heading, each row a dot and a sentence.
    */
@@ -106,11 +106,10 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
       'author_color' => $face['color'],
       'tag' => $line['tag'],
       'statement' => $line['statement'],
+      'statement_label' => $line['statement_label'] ?? '',
       'detail' => $line['detail'] ?? '',
+      'compact' => (bool) $this->getSetting('compact'),
     ] + $this->when($activity, $cache) + ($this->getSetting('in_ticket') ? [] : $this->ticket($activity, $cache)) + $this->runProps($activity, $line, $run, $cache);
-    if ($this->getSetting('compact')) {
-      $props['compact'] = TRUE;
-    }
     // The ticket's Activity tab reads as sentences beside a dot (v3 frames).
     if ($this->getSetting('in_ticket')) {
       $props['marker'] = 'dot';
@@ -127,17 +126,26 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
   /**
    * The kind's own line, or a neutral untagged one when its plugin is gone.
    *
-   * @return array{tag: string, statement: string, role?: string, detail?: string, duration?: bool, comment_link?: string}
+   * @return array{tag: string, statement: string, role?: string, detail?: string, duration?: bool, comment_link?: string, statement_label?: string}
    *   The feed line.
    */
   private function line(BbActivity $activity): array {
     $langcode = $this->languageManager->getCurrentLanguage()->getId();
+    $feed = new FeedMessage('', (string) $this->t('recorded an event'));
     foreach ($this->kinds->forActivity($activity)?->messages($activity, $this->currentUser, $langcode) ?? [] as $message) {
       if ($message instanceof FeedMessage) {
-        return $message->toLine();
+        $feed = $message;
+        break;
       }
     }
-    return ['tag' => '', 'statement' => (string) $this->t('recorded an event')];
+    return $this->isFeedRow() ? $feed->toCompactLine() : $feed->toLine();
+  }
+
+  /**
+   * Whether the row is the feeds' two-line row, not the ticket tab's sentence.
+   */
+  private function isFeedRow(): bool {
+    return $this->getSetting('compact') && !$this->getSetting('in_ticket');
   }
 
   /**
@@ -145,7 +153,7 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
    *
    * @param \Drupal\bb_activity\Entity\BbActivity $activity
    *   The row.
-   * @param array{tag: string, statement: string, role?: string, detail?: string, duration?: bool, comment_link?: string} $line
+   * @param array{tag: string, statement: string, role?: string, detail?: string, duration?: bool, comment_link?: string, statement_label?: string} $line
    *   The kind's feed line.
    * @param \Drupal\bb_core\Entity\BbRunInterface|null $run
    *   The row's run when viewable.
@@ -180,7 +188,7 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
    *
    * @param \Drupal\bb_activity\Entity\BbActivity $activity
    *   The row.
-   * @param array{tag: string, statement: string, role?: string, detail?: string, duration?: bool, comment_link?: string} $line
+   * @param array{tag: string, statement: string, role?: string, detail?: string, duration?: bool, comment_link?: string, statement_label?: string} $line
    *   The kind's feed line.
    * @param \Drupal\bb_core\Entity\BbRunInterface|null $run
    *   The row's run when viewable.
@@ -213,7 +221,7 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
    *
    * @param \Drupal\bb_activity\Entity\BbActivity $activity
    *   The row.
-   * @param array{tag: string, statement: string, role?: string, detail?: string, duration?: bool, comment_link?: string} $line
+   * @param array{tag: string, statement: string, role?: string, detail?: string, duration?: bool, comment_link?: string, statement_label?: string} $line
    *   The kind's feed line.
    * @param \Drupal\bb_core\Entity\BbRunInterface|null $run
    *   The row's run when viewable.
@@ -274,6 +282,8 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
   /**
    * The row's face: the agent and who it ran for, else the actor, else System.
    *
+   * The feed row names nobody instead of System.
+   *
    * @return array{name: string, initials: string, color: string}
    *   Author props.
    */
@@ -301,7 +311,9 @@ final class BbActivityEventSource extends SourcePluginBase implements ContainerF
       return ['name' => $name, 'initials' => $this->personInitials($agent), 'color' => 'running'];
     }
     if ($actor === NULL) {
-      return ['name' => (string) $this->t('System'), 'initials' => 'SY', 'color' => 'offline'];
+      return $this->isFeedRow()
+        ? ['name' => '', 'initials' => '', 'color' => '']
+        : ['name' => (string) $this->t('System'), 'initials' => 'SY', 'color' => 'offline'];
     }
     $name = $this->personDisplayName($actor);
     return [

@@ -85,7 +85,7 @@ final class MachineUserListingTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_machine', 'bb_conductor',
+      'bb_project', 'bb_machine', 'bb_conductor', 'bb_ticket',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -251,8 +251,8 @@ final class MachineUserListingTest extends KernelTestBase {
     $html = (string) $this->container->get('renderer')->renderInIsolation($build);
     $item = $this->itemNamed($html, 'Alpha');
 
-    self::assertSame(['max_parallel', 'current_load'], $this->cellIds($item, 'right'));
-    self::assertSame(['4 parallel slots', '1 load'], $this->badgeTitles($item));
+    self::assertSame(['max_parallel', 'tickets_taken'], $this->cellIds($item, 'right'));
+    self::assertSame(['4 places', '0 tickets taken'], $this->badgeTitles($item));
     // The host key is the machine UUID; listings show the label only.
     self::assertStringNotContainsString('host-alpha', $html);
     $right_meta = $this->region($item, 'right_meta');

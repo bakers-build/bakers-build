@@ -5,7 +5,7 @@ status: stable
 group: Data Display
 description: >-
   One load against a capacity: a bar filled to the caller's `share` (0 to 100)
-  and the caller's words for it ("2 / 4 parallel runs"). Without a share the
+  and the caller's words for it ("2 / 4 tickets"). Without a share the
   words stand alone and faint, because an unknown capacity is not zero. The bar
   is decorative; the label says the load in text. A `table` meter cell and a
   listing row's load render through it.
@@ -16,7 +16,7 @@ props:
     label:
       type: string
       title: Label
-      description: The load in words, such as "2 / 4 parallel runs" or "Unknown capacity".
+      description: The load in words, such as "2 / 4 tickets" or "Unknown capacity".
     share:
       type: integer
       title: Filled share

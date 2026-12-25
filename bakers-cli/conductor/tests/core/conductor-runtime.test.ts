@@ -1477,6 +1477,74 @@ describe('runtime slot — ticket teardown', () => {
       expect(s.removed).toEqual([]);
     });
 
+    it('stops, but keeps, the sandbox of a ticket whose latest run is in another worktree', async () => {
+      const stopTicket = vi.fn(async () => {});
+      const here = join(parent, '.bakers-worktrees', 'bb-1');
+      const leftover = { identifier: 'bb-1', worktreePath: here };
+      const open = { closed: false, cleanedUp: false };
+      const moved = sweeping({
+        leftover,
+        ticket: open,
+        run: { worktreePath: '/other-machine/bb-1' },
+        runtime: { stopTicket },
+      });
+      await moved.conductor.reap();
+      expect(stopTicket.mock.calls).toEqual([
+        [{ ...TICKET(), worktreePath: here }],
+      ]);
+      expect(moved.removed).toEqual([]);
+
+      stopTicket.mockClear();
+      for (const over of [
+        // Still here.
+        { leftover, run: { worktreePath: here } },
+        // About to run, maybe here again.
+        {
+          leftover,
+          run: { worktreePath: '/other-machine/bb-1', state: 'running' },
+        },
+        // Another project's ticket of the same key.
+        { leftover: { identifier: 'bb-1', worktreePath: '/elsewhere' } },
+      ])
+        await sweeping({
+          ...over,
+          ticket: open,
+          runtime: { stopTicket },
+        }).conductor.reap();
+      expect(stopTicket).not.toHaveBeenCalled();
+    });
+
+    it('removes the sandbox of a moved ticket that was closed elsewhere, by its own worktree', async () => {
+      const here = join(parent, '.bakers-worktrees', 'bb-1');
+      const s = sweeping({
+        leftover: { identifier: 'bb-1', worktreePath: here },
+        run: { worktreePath: '/other-machine/bb-1' },
+      });
+      await s.conductor.reap();
+      expect(s.removed).toEqual([{ ...TICKET(), worktreePath: here }]);
+    });
+
+    it('stops, but keeps, the sandbox of a ticket another runner has frozen', async () => {
+      const stopTicket = vi.fn(async () => {});
+      const here = join(parent, '.bakers-worktrees', 'bb-1');
+      const s = sweeping({
+        leftover: { identifier: 'bb-1', worktreePath: here },
+        ticket: {
+          closed: false,
+          cleanedUp: false,
+          frozen: true,
+          conductorId: 'another-conductor',
+        },
+        run: { worktreePath: here },
+        runtime: { stopTicket },
+      });
+      await s.conductor.reap();
+      expect(stopTicket.mock.calls).toEqual([
+        [{ ...TICKET(), worktreePath: here }],
+      ]);
+      expect(s.removed).toEqual([]);
+    });
+
     it('keeps those of a ticket it cannot read, or that its own teardown still handles', async () => {
       const unreadable = sweeping();
       unreadable.remote.findLeftoverTicket = async () => {

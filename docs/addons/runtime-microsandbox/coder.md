@@ -41,7 +41,7 @@ for each one first; for `coder-host-1` that is cw.
    workspace user with mode `700`, for example `/srv/msb`. Put it on a volume, or the VMs are gone after a
    workspace rebuild.
 3. **Template: size the memory.** Take what the workspace needs by itself and add 6–8 GiB for each ticket
-   that runs at the same time. Set `maxSandboxes` to that number of tickets. A VM may use 8 GiB by default;
+   the machine takes on. Set **Max parallel** on the machine's page to that number of tickets. A VM may use 8 GiB by default;
    the `memory` [option](/addons/runtime-microsandbox#options) changes that.
 4. **Workspace: check and select it.** Run the checks in
    [Choose a sandbox](/provision/security/execution#choose-a-sandbox) inside the workspace, then add its

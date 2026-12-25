@@ -76,7 +76,7 @@ final class ConductorDeriver {
   }
 
   /**
-   * Load label showing current/max parallel runs.
+   * Load label showing taken/max tickets of the machine.
    *
    * A conductor without a linked machine has no known capacity; the label says
    * so rather than inventing a number.
@@ -85,17 +85,17 @@ final class ConductorDeriver {
    *   The conductor entity.
    *
    * @return string
-   *   E.g. "2 / 4 parallel runs", or "Unknown capacity" without a machine.
+   *   E.g. "2 / 4 tickets", or "Unknown capacity" without a machine.
    */
   public function nodeLoadLabel(BbConductorInterface $conductor): string {
     $capacity = $this->nodeCapacity($conductor);
     return (string) ($capacity === NULL
       ? new TranslatableMarkup('Unknown capacity')
-      : new TranslatableMarkup('@current / @max parallel runs', ['@current' => $capacity[0], '@max' => $capacity[1]]));
+      : new TranslatableMarkup('@current / @max tickets', ['@current' => $capacity[0], '@max' => $capacity[1]]));
   }
 
   /**
-   * Utilization level of the conductor's current load against its capacity.
+   * Utilization level of the machine's taken tickets against its places.
    *
    * A machine-readable companion to nodeLoadLabel(): the label says how much,
    * this says how much *relative to capacity*, so a listing can mark a
@@ -133,11 +133,11 @@ final class ConductorDeriver {
    * Host capacity from the linked machine.
    *
    * @return array{0: int, 1: int}|null
-   *   current_load, max_parallel; NULL when no machine is linked.
+   *   tickets_taken, max_parallel; NULL when no machine is linked.
    */
   public function nodeCapacity(BbConductorInterface $conductor): ?array {
     $machine = $conductor->getMachine();
-    return $machine === NULL ? NULL : [$machine->getCurrentLoad(), $machine->getMaxParallel()];
+    return $machine === NULL ? NULL : [(int) $machine->get('tickets_taken')->value, $machine->getMaxParallel()];
   }
 
   /**
