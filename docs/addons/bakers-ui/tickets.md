@@ -67,7 +67,7 @@ rows = [["state_icon", "workspace", "$bb_frozen"], ["branch", "git_status"]]
 
 A ticket without a worktree on that machine gets no hook and no marker. The runner records the frozen tickets it has seen in `.bakers/<config name>.frozen.json` beside its config, so a restart or a one-shot `bakers runner once` does not repeat `on_freeze`, and a ticket unfrozen while the runner was down still gets its `on_resume`.
 
-A frozen ticket holds no place on its machine. After unfreezing it needs a free one again; `on_resume` runs at its next run, before `before_run`, when the VM is up and the worktree is still the same. Closing or reassigning a frozen ticket runs no `on_resume`. A runner follows its first 50 frozen tickets; any beyond that get no hooks and keep their VM running. The server records the freeze time in `frozen_at`; clients cannot write it.
+A frozen ticket holds no place on its machine. After unfreezing it needs a free one again; `on_resume` runs at its next run, before `before_run`, when the VM is up and the worktree is still the same. Closing or reassigning a frozen ticket runs no `on_resume`. A runner follows its first 50 frozen tickets; any beyond that get no hooks, and an hourly check stops their VM. The server records the freeze time in `frozen_at`; clients cannot write it.
 
 ## Restart a ticket
 
