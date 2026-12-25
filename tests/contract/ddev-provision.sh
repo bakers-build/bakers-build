@@ -337,6 +337,7 @@ if git -C "$root" grep -nE 'install-browser|playwright install' -- bakers-cli/ad
 if grep -lE '^  playwright:' "$root"/.ddev/docker-compose*.yaml; then fail 'DDEV has a playwright service'; fi
 [ ! -e "$root/.ddev/web-build/Dockerfile.playwright" ] || fail 'the web image builds Playwright'
 if git -C "$root" grep -nE 'tests/playwright.*npm test|npm test -- --grep' -- .ddev/commands/web; then fail 'a web container command runs the browser suite'; fi
+if git -C "$root" grep -nE 'ddev-[^ ]*-playwright' -- .ddev .bakers scripts tests/e2e; then fail 'something uses the removed DDEV playwright container'; fi
 if [ -e "$root/.bakers/scripts/docker-sock-gid.sh" ] || grep -qF docker-sock-gid "$root/.ddev/config.yaml"; then fail "DDEV still prepares the Docker socket's group"; fi
 grep -qF "cd tests/playwright && npm ci" "$root/.ddev/commands/host/init" || fail 'init does not install the Playwright suite'
 
