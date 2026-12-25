@@ -2,13 +2,20 @@ component: bb_theme:event
 name: Compact
 props:
   compact: true
-  author_name: Christian Wiedemann
-  author_initials: CW
-  author_color: attention
-  statement: moved from Plan to Working
-  subject_label: BB-142
-  subject_title: Add designbook entity view-mode for bb_ticket
+  subject_label: BB-90
+  subject_title: Bootstrap bb_theme SDC scaffolding
   subject_url: '#'
-  timestamp: 2h ago
+  statement: Review → Done
+  statement_label: Moved from Review to Done
+  author_name: opus for Christian Wiedemann
+  facts:
+    - cw-framework
+    - 14 min
+  links:
+    - title: Summary
+      url: '#'
+    - title: 'Run #812'
+      url: '#'
+  timestamp: 11 minutes ago
   datetime: '2026-11-10T10:00:00Z'
   timestamp_title: Tue, 10 Nov 2026, 10:00 UTC

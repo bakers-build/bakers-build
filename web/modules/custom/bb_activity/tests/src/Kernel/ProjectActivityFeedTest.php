@@ -26,8 +26,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 /**
  * The Activities zone of the project Overview, and the feed rows it lists.
  *
- * The Overview lists compact rows; team, group, machine and conductor pages
- * keep the full row, rendered here through the activity's `full` view mode.
+ * The detail pages list compact rows; the run page keeps the full row,
+ * rendered here through the activity's `full` view mode.
  */
 #[Group('bb_activity')]
 #[RunTestsInSeparateProcesses]
@@ -145,28 +145,56 @@ final class ProjectActivityFeedTest extends KernelTestBase {
   }
 
   /**
-   * The Overview lists compact rows: who, what, ticket, when; no tag or role.
+   * The Overview lists two-line rows: ticket and time, then what and who.
    */
   public function testOverviewRowsAreCompact(): void {
     $ticket = $this->workTicket('Compact work');
     $ticket->getState()->applyTransitionById('qualify');
     $ticket->save();
 
-    $row = $this->row($this->renderMode('full'), 'moved from Qualification to Plan');
+    $row = $this->row($this->renderMode('full'), 'Qualification → Plan');
     self::assertStringContainsString('href="' . $ticket->toUrl()->toString() . '"', $row);
-    self::assertStringContainsString('>' . $ticket->getIdentifier() . '<', $row);
     self::assertStringContainsString('<time', $row);
-    self::assertStringNotContainsString('data-tag=', $row);
-    self::assertStringNotContainsString('>human<', $row);
+    self::assertStringContainsString('Moved from Qualification to Plan', $row);
+    foreach (['data-tag=', '>human<', 'bb_theme:person'] as $gone) {
+      self::assertStringNotContainsString($gone, $row);
+    }
+    self::assertRowOrder([$ticket->getIdentifier(), 'Compact work', '<time', 'Qualification → Plan', $this->actorName()], $row);
     self::assertStringContainsString('data-tag="status"', $this->row($this->fullRows(), 'moved from Qualification to Plan'));
   }
 
   /**
-   * The Overview's compact rows sit edge to edge; full rows keep the gap.
+   * A failed agent run keeps its facts, links and error after the agent.
    */
-  public function testZoneGapFollowsTheRowKind(): void {
-    self::assertSame('none', $this->activitiesZone('bb_project')['source']['component']['props']['gap']['source']['value'] ?? NULL);
-    self::assertSame('sm', $this->activitiesZone('bb_team')['source']['component']['props']['gap']['source']['value'] ?? NULL);
+  public function testCompactRowKeepsRunFactsLinksAndError(): void {
+    $ticket = $this->workTicket('Failing work');
+    $ticket->getState()->applyTransitionById('qualify');
+    $ticket->save();
+    $run = $this->createRun($ticket, $this->conductor('failing-conductor'), 'plan', 'claimed', ['model' => 'opus']);
+    $run->set('error_log', "setup: worktree missing\nstack line");
+    $run->setRunState('failed')->save();
+
+    $row = $this->row($this->fullRows('compact'), 'Run failed in Plan');
+    self::assertRowOrder([
+      $ticket->getIdentifier(),
+      'Failing work',
+      '<time',
+      'Run failed in Plan',
+      'opus',
+      'href="' . $run->toUrl()->toString() . '"',
+      'setup: worktree missing',
+    ], $row);
+    self::assertStringContainsString('failing-conductor', $row);
+    self::assertStringNotContainsString('stack line', $row);
+  }
+
+  /**
+   * The rows of all five Overviews sit edge to edge.
+   */
+  public function testOverviewRowsSitEdgeToEdge(): void {
+    foreach (['bb_project', 'bb_group', 'bb_team', 'bb_machine', 'bb_conductor'] as $type) {
+      self::assertSame('none', $this->activitiesZone($type)['source']['component']['props']['gap']['source']['value'] ?? NULL, $type);
+    }
   }
 
   /**
@@ -442,7 +470,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     self::assertMatchesRegularExpression('/<time[^>]+title="[^"]+"/', $row);
     self::assertStringNotContainsString('Readable activity', $row);
 
-    $row = $this->row($this->fullRows('compact'), 'moved from Plan to Working');
+    $row = $this->row($this->fullRows('compact'), 'Plan → Working');
     self::assertStringContainsString('>' . $ticket->getIdentifier() . '</a>', $row);
     self::assertStringContainsString('Readable activity', $row);
   }
@@ -476,7 +504,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
   }
 
   /**
-   * The project's feed as full rows, as the other detail pages list them.
+   * The project's activities, each rendered in the given view mode.
    *
    * @param string $mode
    *   The activity view mode, e.g. in_ticket for the ticket's Activity tab.
@@ -495,6 +523,30 @@ final class ProjectActivityFeedTest extends KernelTestBase {
       $html .= (string) $this->container->get('renderer')->renderInIsolation($build);
     }
     return $html;
+  }
+
+  /**
+   * Asserts that the row contains the parts in this order.
+   *
+   * @param list<string> $parts
+   *   The markup or text, in reading order.
+   * @param string $row
+   *   The rendered row.
+   */
+  private static function assertRowOrder(array $parts, string $row): void {
+    $from = 0;
+    foreach ($parts as $part) {
+      $at = strpos($row, $part, $from);
+      self::assertNotFalse($at, "$part comes next in $row");
+      $from = $at + strlen($part);
+    }
+  }
+
+  /**
+   * The name of the account that acts in these tests.
+   */
+  private function actorName(): string {
+    return (string) $this->container->get('current_user')->getDisplayName();
   }
 
   /**

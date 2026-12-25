@@ -35,7 +35,7 @@
     "slots": {
       "main": [{
         "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:zone",
-        "props": { "inset": "none", "gap": "sm" },
+        "props": { "inset": "none", "gap": "none" },
         "slots": {
           "heading": "Activities",
           "actions": [{ "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:button", "props": { "label": "Refresh", "variant": "neutral" } }],

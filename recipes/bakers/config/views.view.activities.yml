@@ -99,7 +99,7 @@ display:
         type: 'entity:bb_activity'
         options:
           relationship: none
-          view_mode: full
+          view_mode: compact
       query:
         type: views_query
         options:
@@ -985,18 +985,12 @@ display:
             fail: 'not found'
           validate_options: {  }
           must_not_be: false
-      row:
-        type: 'entity:bb_activity'
-        options:
-          relationship: none
-          view_mode: compact
       defaults:
         use_more: false
         use_more_always: false
         use_more_text: false
         link_display: false
         link_url: false
-        row: false
         relationships: false
         arguments: false
       relationships:
@@ -1011,7 +1005,7 @@ display:
           entity_field: ticket_id
           plugin_id: standard
           required: true
-      display_description: "The activities of the project's tickets, as compact rows."
+      display_description: "The activities of the project's tickets."
       use_more: true
       use_more_always: false
       use_more_text: More
@@ -1102,14 +1096,8 @@ display:
           break_phrase: false
           not: false
           target_entity_type_id: bb_project
-      row:
-        type: 'entity:bb_activity'
-        options:
-          relationship: none
-          view_mode: compact
       defaults:
         pager: false
-        row: false
         relationships: false
         arguments: false
       relationships:
@@ -1124,7 +1112,7 @@ display:
           entity_field: ticket_id
           plugin_id: standard
           required: true
-      display_description: "All activities of the project's tickets, as compact rows."
+      display_description: "All activities of the project's tickets."
       display_extenders:
         display_builder:
           profile: default
@@ -1225,9 +1213,15 @@ display:
           break_phrase: false
           not: false
           target_entity_type_id: bb_run
+      row:
+        type: 'entity:bb_activity'
+        options:
+          relationship: none
+          view_mode: full
       defaults:
         empty: false
         pager: false
+        row: false
         relationships: false
         arguments: false
       relationships: {  }

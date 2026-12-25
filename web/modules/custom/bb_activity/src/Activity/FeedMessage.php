@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\bb_activity\Activity;
 
+use Drupal\Component\Utility\Unicode;
+
 /**
  * How the activity feed reads one row; English literals, as in the feed.
  */
@@ -24,6 +26,8 @@ final class FeedMessage implements ActivityMessageInterface {
    *   Whether the run's duration is a fact of the row.
    * @param string|null $commentLink
    *   The label of the link to the row's comment.
+   * @param string|null $short
+   *   The statement in short, for the compact row.
    *
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
@@ -34,6 +38,7 @@ final class FeedMessage implements ActivityMessageInterface {
     public readonly ?string $detail = NULL,
     public readonly bool $duration = FALSE,
     public readonly ?string $commentLink = NULL,
+    public readonly ?string $short = NULL,
   ) {}
 
   /**
@@ -65,6 +70,19 @@ final class FeedMessage implements ActivityMessageInterface {
       'duration' => $this->duration ?: NULL,
       'comment_link' => $this->commentLink,
     ], static fn (mixed $value): bool => $value !== NULL);
+  }
+
+  /**
+   * The line as the compact row shows it: a sentence of its own, or in short.
+   *
+   * @return array{tag: string, statement: string, role?: string, detail?: string, duration?: bool, comment_link?: string, statement_label?: string}
+   *   The feed line; the label is the sentence a short statement stands for.
+   */
+  public function toCompactLine(): array {
+    $sentence = Unicode::ucfirst($this->statement);
+    return ($this->short === NULL
+      ? ['statement' => $sentence]
+      : ['statement' => $this->short, 'statement_label' => $sentence]) + $this->toLine();
   }
 
 }

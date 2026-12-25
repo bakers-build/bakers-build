@@ -119,8 +119,29 @@ When('I refresh the Activities', async ({ page }) => {
   expect((await refreshed).status()).toBe(200);
 });
 
-Then('the Activities list {string}', async ({ page }, text: string) => {
-  await expect(activityRows(page).filter({ hasText: text })).toHaveCount(1, { timeout: 10000 });
+// The time stands between the ticket and what happened to it.
+Then('the Activities list {string} for {string}', async ({ page }, text: string, ticket: string) => {
+  await expect(activityRows(page).filter({ hasText: ticket }).filter({ hasText: text })).toHaveCount(1, { timeout: 10000 });
+});
+
+Then('every activity starts with its ticket and names no System', async ({ page }) => {
+  // Overview and tab alike: the main column holds no other event rows.
+  const rows = await activityTabRows(page).all();
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    const ticket = await row.getByRole('link').first().innerText();
+    expect(ticket).toMatch(/^[A-Z0-9]+-\d+$/);
+    expect((await row.innerText()).trim().startsWith(ticket)).toBe(true);
+    await expect(row).not.toContainText('System');
+  }
+});
+
+When('I open the ticket of the first activity', async ({ page }) => {
+  const link = activityTabRows(page).first().getByRole('link').first();
+  const ticket = await link.innerText();
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`/ticket/${ticket}$`, 'i'));
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 
 Then('the Activities show {int} entries', async ({ page }, count: number) => {

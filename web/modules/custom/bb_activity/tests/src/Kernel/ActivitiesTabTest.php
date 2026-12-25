@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_activity\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_core\Kernel\OgScopeFixtureTrait;
 use Drupal\Tests\bb_core\Kernel\ProjectsViewTestTrait;
@@ -15,10 +14,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DomCrawler\Crawler;
-use Symfony\Component\HttpFoundation\ParameterBag;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Session\Session;
-use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 
 /**
  * The five newest activities on an Overview, and the tab that lists them all.
@@ -191,12 +186,28 @@ final class ActivitiesTabTest extends KernelTestBase {
   }
 
   /**
-   * Another entity's tab lists none of these activities.
+   * Another entity's tab lists none of these activities, and says so.
    */
   public function testTabIgnoresOtherEntities(): void {
     $this->activities('project', 1);
+    $this->activities('secret', 1);
     $workspace_id = $this->entities['workspace']->id();
+    $project = $this->create('other_project', 'bb_project', [
+      'name' => 'Other project',
+      'key' => 'OTHER',
+      'group_id' => $this->entities['group']->id(),
+    ]);
     $other = [
+      'project' => $project,
+      'conductor' => $this->create('other_conductor', 'bb_conductor', [
+        'conductor_id' => 'other-runner',
+        'label' => 'Other runner',
+        'owner_user_id' => $this->reader->id(),
+        'status' => 'online',
+        'project_id' => $this->entities['project']->id(),
+        'machine' => $this->entities['machine']->id(),
+        'states' => ['plan'],
+      ]),
       'group' => $this->create('other_group', 'bb_group', ['name' => 'Other', 'workspace_id' => $workspace_id]),
       'team' => $this->create('other_team', 'bb_team', ['name' => 'Other crew', 'workspace_id' => $workspace_id]),
       'machine' => $this->create('other_machine', 'bb_machine', [
@@ -207,9 +218,34 @@ final class ActivitiesTabTest extends KernelTestBase {
     ];
     foreach ($other as $scope => $entity) {
       $arguments = array_values($this->rawParameters($scope));
-      $arguments[1] = (string) $entity->id();
+      $arguments[1] = $scope === 'project' ? 'OTHER' : (string) $entity->id();
       self::assertSame([], $this->viewResultIds('activities', $arguments, $scope . '_page'), $scope);
     }
+  }
+
+  /**
+   * A reader who may read none of the tickets sees the empty text.
+   */
+  public function testTabOfUnreadableTicketsSaysNoActivity(): void {
+    $this->activities('secret', 2);
+    self::assertStringContainsString('No activity yet.', $this->rendered('group', 'group_page'));
+  }
+
+  /**
+   * Every Overview and every tab lists the same row; a run keeps the full one.
+   */
+  #[DataProvider('scopes')]
+  public function testOverviewAndTabListTheCompactRow(string $scope): void {
+    $this->activities('project', 1);
+    foreach ([$scope, $scope . '_page'] as $display) {
+      $html = $this->rendered($scope, $display);
+      self::assertStringContainsString('Started work in Plan', $html, $display);
+      self::assertStringNotContainsString('data-tag=', $html, $display);
+    }
+    $view = Views::getView('activities');
+    self::assertNotNull($view);
+    $view->setDisplay('run_latest');
+    self::assertSame('full', $view->display_handler->getOption('row')['options']['view_mode']);
   }
 
   /**
@@ -273,33 +309,13 @@ final class ActivitiesTabTest extends KernelTestBase {
   }
 
   /**
-   * Puts the entity's Overview on the request stack.
-   */
-  private function visit(string $scope): void {
-    $entity = $this->entities[$scope];
-    $type = $entity->getEntityTypeId();
-    $raw = $this->rawParameters($scope);
-    $request = Request::create($entity->toUrl()->toString());
-    $request->attributes->set(RouteObjectInterface::ROUTE_NAME, "entity.$type.canonical");
-    $request->attributes->set(
-      RouteObjectInterface::ROUTE_OBJECT,
-      $this->container->get('router.route_provider')->getRouteByName("entity.$type.canonical"),
-    );
-    $request->attributes->set(array_key_first($raw), $scope === 'machine' ? $this->reader : $this->entities['workspace']);
-    $request->attributes->set($type, $entity);
-    $request->attributes->set('_raw_variables', new ParameterBag($raw));
-    $request->setSession(new Session(new MockArraySessionStorage()));
-    $this->container->get('request_stack')->push($request);
-  }
-
-  /**
    * The activity ids of the Overview's block, its arguments from the route.
    *
    * @return list<int>
    *   Activity ids, in feed order.
    */
   private function overviewIds(string $scope): array {
-    $this->visit($scope);
+    $this->onEntityRoute($this->entities[$scope]);
     return array_values(array_map('intval', $this->viewResultIds('activities', [], $scope)));
   }
 
@@ -307,13 +323,22 @@ final class ActivitiesTabTest extends KernelTestBase {
    * The More link of the Overview's rendered block.
    */
   private function more(string $scope): Crawler {
-    $this->visit($scope);
+    return (new Crawler($this->rendered($scope, $scope)))
+      ->filter('a.button')
+      ->reduce(static fn (Crawler $a): bool => trim($a->text()) === 'More');
+  }
+
+  /**
+   * A display of the entity's activities, rendered on its Overview's route.
+   */
+  private function rendered(string $scope, string $display): string {
+    $this->onEntityRoute($this->entities[$scope]);
     $view = Views::getView('activities');
     self::assertNotNull($view);
-    $build = $view->buildRenderable($scope);
+    $arguments = $display === $scope ? [] : array_values($this->rawParameters($scope));
+    $build = $view->buildRenderable($display, $arguments);
     self::assertIsArray($build);
-    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
-    return (new Crawler($html))->filter('a.button')->reduce(static fn (Crawler $a): bool => trim($a->text()) === 'More');
+    return (string) $this->container->get('renderer')->renderInIsolation($build);
   }
 
   /**

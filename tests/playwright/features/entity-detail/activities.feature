@@ -10,12 +10,15 @@ Feature: An Overview shows the newest activities and leads to all of them
     And the ticket was claimed 6 times at "plan" by a run of the first conductor
     When I open the <entity> detail page
     Then the Activities show 5 entries
+    And every activity starts with its ticket and names no System
     When I refresh the Activities
     Then the Activities show 5 entries
     And the document was not reloaded
     When I follow "More" in the "Activities" zone
     Then the tab "Activities" is current
     And the Activities tab lists <all> entries
+    And every activity starts with its ticket and names no System
+    When I open the ticket of the first activity
 
     # The ticket's own two activities have no run, so no machine or runner.
     Examples:
