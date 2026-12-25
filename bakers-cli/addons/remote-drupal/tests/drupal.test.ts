@@ -385,6 +385,7 @@ describe('DrupalBbRemote', () => {
         identifier: 'BB-7',
         closed: true,
         cleaned_up: cleaned,
+        frozen: active,
       }),
     });
     const runCol = fakeCollection({
@@ -406,6 +407,7 @@ describe('DrupalBbRemote', () => {
       identifier: 'BB-7',
       closed: true,
       cleanedUp: cleaned === true,
+      frozen: active,
       active,
       runUuid: 'r-1',
       worktreePath: '/wt/bb-7',
@@ -1367,6 +1369,15 @@ describe('DrupalBbRemote', () => {
     await remote.markRunning('run-1', { worktree_path: '/abs/worktree' });
     const body = update.mock.calls[0]?.[2] as ResourceWriteBody;
     expect(body.attributes).not.toHaveProperty('started_at');
+  });
+
+  it('saveWorktree patches the path alone, so a cancelled run accepts it', async () => {
+    const update = vi.fn(async () => fakeResource('x'));
+    const remote = new DrupalBbRemote(fakeClient({ update }));
+    await remote.saveWorktree('run-1', '/wt/bb-1');
+    expect(update.mock.calls).toEqual([
+      ['bb_run', 'run-1', { attributes: { worktree_path: '/wt/bb-1' } }],
+    ]);
   });
 
   it('markFailed patches state=failed + error_log + closed (BB-149)', async () => {

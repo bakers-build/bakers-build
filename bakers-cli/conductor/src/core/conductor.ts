@@ -1593,10 +1593,15 @@ export class Conductor {
     // Cancelled by the freeze after this poll's finalize step: its transcript comes first.
     const open = await this.remote.fetchFinalizableRuns(this.id);
     if (open.some((r) => r.ticketUuid === t.ticketUuid)) return;
+    // Read again, now in the ticket's lane: a dispatch before it may have stored a new path.
+    const now = (await this.remote.fetchFrozenTickets(this.id)).find(
+      (f) => f.ticketUuid === t.ticketUuid,
+    );
+    if (!now) return;
     let failed: unknown;
     for (const alias of Object.keys(this.runtimes.entries))
       try {
-        await (await this.runtimeFor(alias)).stopTicket?.(runtimeTicket(t));
+        await (await this.runtimeFor(alias)).stopTicket?.(runtimeTicket(now));
       } catch (err) {
         failed = err;
       }
@@ -2026,8 +2031,8 @@ export class Conductor {
           if (!t) continue;
           const run = this.isGone(t, left)
             ? () => this.removeLeftover(alias, runtime, left)
-            : this.hasMoved(t, left)
-              ? () => this.stopMoved(runtime, left)
+            : this.isIdle(t, left)
+              ? () => this.stopIdle(runtime, left)
               : undefined;
           if (run)
             this.queue.enqueue({
@@ -2051,41 +2056,46 @@ export class Conductor {
    * Whether the leftover may go: its ticket is closed and cleaned up, without
    * an active run. Runners of one host share their sandboxes' prefix, so
    * anything else is kept: a ticket not cleaned up yet belongs to the teardown
-   * of its own runner, this one or another.
+   * of its own runner, this one or another. A ticket that moved away was
+   * cleaned up there, so its sandbox of this checkout goes too.
    */
   private isGone(t: LeftoverTicket, left: RuntimeLeftover): boolean {
     return (
       t.closed &&
       t.cleanedUp &&
       !t.active &&
-      (!left.worktreePath || left.worktreePath === t.worktreePath)
+      (!left.worktreePath ||
+        left.worktreePath === t.worktreePath ||
+        this.isOfCheckout(left))
     );
+  }
+
+  private isOfCheckout(left: RuntimeLeftover): boolean {
+    return left.worktreePath?.startsWith(`${this.checkoutRoot}/`) === true;
   }
 
   /**
-   * Whether an open ticket of this checkout runs elsewhere by now, so its
-   * sandbox here serves nobody; not while a run is active, which may be here.
+   * Whether an open ticket of this checkout is frozen or runs elsewhere by now,
+   * so its sandbox here serves nobody; not while a run is active, which may be
+   * here. A freeze this runner observes itself is {@link stopFrozen}'s.
    * shortcut: a machine with the same worktree path is not told apart, compare the run's machine once two machines share one path.
    */
-  private hasMoved(t: LeftoverTicket, left: RuntimeLeftover): boolean {
-    return (
-      !t.closed &&
-      !t.active &&
-      t.worktreePath !== '' &&
-      left.worktreePath !== undefined &&
-      left.worktreePath !== t.worktreePath &&
-      left.worktreePath.startsWith(`${this.checkoutRoot}/`)
-    );
+  private isIdle(t: LeftoverTicket, left: RuntimeLeftover): boolean {
+    if (t.closed || t.active || !this.isOfCheckout(left)) return false;
+    if (t.worktreePath !== '' && left.worktreePath !== t.worktreePath)
+      return true;
+    const own = this.loadFrozenSeen().get(t.ticketUuid);
+    return t.frozen && (!own || own.unfrozen === true);
   }
 
-  /** Stops, and keeps, the sandbox of a ticket that moved away; the next sweep retries a failure. */
-  private async stopMoved(
+  /** Stops, and keeps, the sandbox of a ticket that is frozen or moved away; the next sweep retries a failure. */
+  private async stopIdle(
     runtime: BbRuntime,
     left: RuntimeLeftover,
   ): Promise<void> {
     // Again, now in the ticket's lane: it may have come back meanwhile.
     const t = await this.leftoverTicket(left);
-    if (!t || !this.hasMoved(t, left)) return;
+    if (!t || !this.isIdle(t, left)) return;
     await runtime.stopTicket?.({
       ...runtimeTicket(t),
       worktreePath: left.worktreePath as string,
@@ -2121,6 +2131,7 @@ export class Conductor {
     // Again, now in the ticket's lane: it may have been reopened meanwhile.
     const t = await this.leftoverTicket(left);
     if (!t || !this.isGone(t, left)) return;
+    const here = { ...t, worktreePath: left.worktreePath ?? t.worktreePath };
     const key = `${alias}:${t.ticketUuid}`;
     const s = this.leftovers.get(key) ?? newTeardown();
     const sweepBy = () => {
@@ -2129,9 +2140,9 @@ export class Conductor {
     if (Date.now() < s.nextAt) return sweepBy();
     let step = 'backup';
     try {
-      await this.backupCommits(t);
+      await this.backupCommits(here);
       step = 'runtime';
-      await runtime.removeTicket?.(runtimeTicket(t));
+      await runtime.removeTicket?.(runtimeTicket(here));
       this.leftovers.delete(key);
       this.logger.info(
         { ticket: t.ticketUuid, runtime: alias },
@@ -2452,6 +2463,7 @@ export class Conductor {
       });
     });
     at.worktree = ws.path;
+    await this.remote.saveWorktree(run.runUuid, ws.path);
     // The record is the host's alone.
     if (ws.clone) saveRunClone({ ...ws.clone, runtime: runtime.alias });
     if (ws.clone?.stash || ws.clone?.setAside)

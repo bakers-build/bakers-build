@@ -167,7 +167,8 @@ final class TicketClaimService {
    * Claims the best matching ticket for the conductor, or NULL when none found.
    *
    * Queries up to CANDIDATE_LIMIT tickets in the conductor's project that are
-   * assigned to it (or that are unclassified — no workflow yet), sorts them by
+   * assigned to it (or that are unclassified — no workflow yet), plus those
+   * that already hold a place on its machine, sorts them by
    * priority then creation time, and attempts to claim each one in order,
    * skipping candidates that race away. A configured state list narrows the
    * candidates to those states; an empty list applies no state filter — the
@@ -203,7 +204,6 @@ final class TicketClaimService {
     if (!(bool) $conductor->get('active')->value) {
       return new ClaimNextResult();
     }
-    $states = $conductor->getStates();
     $project_id = $conductor->get('project_id')->target_id;
     if (!is_numeric($project_id) || !$this->ownerAccess->ownerHasAccess($conductor, (int) $project_id)) {
       return new ClaimNextResult();
@@ -217,10 +217,41 @@ final class TicketClaimService {
     // fresh run.
     $this->expireStaleClaims($conductor);
 
+    $withheld = NULL;
+    foreach ($this->candidates($conductor, (int) $project_id, $exclude_tickets) as $candidate) {
+      try {
+        return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds));
+      }
+      catch (MachineCapacityException $e) {
+        // Keep trying: another candidate may already hold a place.
+        $withheld = $e;
+      }
+      catch (ClaimConflictException) {
+        // Candidate raced away or failed a per-conductor dimension.
+      }
+    }
+    return new ClaimNextResult(capacity: $withheld);
+  }
+
+  /**
+   * The tickets the conductor may try to claim, in claim order.
+   *
+   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
+   *   The conductor requesting the next assignment.
+   * @param int $project_id
+   *   The conductor's project.
+   * @param string[] $exclude_tickets
+   *   UUIDs of tickets to leave out.
+   *
+   * @return list<\Drupal\bb_core\Entity\BbTicketInterface>
+   *   The newest CANDIDATE_LIMIT tickets and all that hold a place on the
+   *   conductor's machine.
+   */
+  private function candidates(BbConductorInterface $conductor, int $project_id, array $exclude_tickets): array {
     $storage = $this->entityTypeManager->getStorage('bb_ticket');
     $query = $storage->getQuery()
       ->accessCheck(FALSE)
-      ->condition('project_id', (int) $project_id)
+      ->condition('project_id', $project_id)
       // Closed tickets are finished and never claimable, but they stay assigned
       // to their conductor forever. Without this filter a lifetime backlog of
       // closed tickets fills the bounded candidate window and starves the open,
@@ -238,8 +269,7 @@ final class TicketClaimService {
       // freshly-active claimable tickets inside the bounded window even if the
       // live (non-closed) set ever exceeds CANDIDATE_LIMIT.
       ->sort('changed', 'DESC')
-      ->sort('id', 'DESC')
-      ->range(0, self::CANDIDATE_LIMIT);
+      ->sort('id', 'DESC');
     if ($exclude_tickets !== []) {
       $query->condition('uuid', $exclude_tickets, 'NOT IN');
     }
@@ -250,37 +280,29 @@ final class TicketClaimService {
     // its project.
     $classified = $query->andConditionGroup()
       ->condition('conductor_id', $conductor->id());
+    $states = $conductor->getStates();
     if ($states !== []) {
       $classified->condition('state', $states, 'IN');
     }
     $orEligible = $query->orConditionGroup()
       ->condition($classified)
       ->notExists('workflow');
-    $ids = $query->condition($orEligible)->execute();
-    if ($ids === []) {
-      return new ClaimNextResult();
+    $query->condition($orEligible);
+    // The tickets that hold a place here come on top of the window: on a full
+    // machine nothing else is claimable, and newer waiting tickets would fill
+    // it for good.
+    $placed = [];
+    $machine = $conductor->getMachine();
+    if ($machine !== NULL) {
+      $placed = (clone $query)->condition('place_machine', $machine->id())->execute();
     }
-
+    $ids = $placed + $query->range(0, self::CANDIDATE_LIMIT)->execute();
     $candidates = array_values(array_filter(
       $storage->loadMultiple($ids),
       static fn ($ticket): bool => $ticket instanceof BbTicketInterface,
     ));
     usort($candidates, self::compareCandidates(...));
-
-    $withheld = NULL;
-    foreach ($candidates as $candidate) {
-      try {
-        return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds));
-      }
-      catch (MachineCapacityException $e) {
-        // Keep trying: another candidate may already hold a place.
-        $withheld = $e;
-      }
-      catch (ClaimConflictException) {
-        // Candidate raced away or failed a per-conductor dimension.
-      }
-    }
-    return new ClaimNextResult(capacity: $withheld);
+    return $candidates;
   }
 
   /**

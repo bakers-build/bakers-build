@@ -484,6 +484,11 @@ export class FakeBbRemote implements BbRemote {
     }
   }
 
+  async saveWorktree(runUuid: string, worktreePath: string): Promise<void> {
+    const run = this.runs.get(runUuid);
+    if (run) run.worktreePath = worktreePath;
+  }
+
   async markFailed(runUuid: string, errorLog: string): Promise<void> {
     this.calls.markFailed.push({ runUuid, errorLog });
     const run = this.runs.get(runUuid);
@@ -629,6 +634,7 @@ export class FakeBbRemote implements BbRemote {
       identifier: t.identifier,
       closed: t.closed === true,
       cleanedUp: t.cleanedUp === true,
+      frozen: t.frozen === true,
       active: [...this.runs.values()].some(
         (r) => r.ticketUuid === ticketUuid && ACTIVE.includes(r.state),
       ),

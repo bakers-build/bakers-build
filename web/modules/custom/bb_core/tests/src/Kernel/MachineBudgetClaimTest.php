@@ -320,6 +320,20 @@ final class MachineBudgetClaimTest extends KernelTestBase {
   }
 
   /**
+   * A taken ticket gets its next run behind any number of newer waiting ones.
+   */
+  public function testTakenTicketIsFoundBehindManyWaitingOnes(): void {
+    [, $conductor, $first] = $this->fullMachine();
+    $this->transition($first, 'to_working');
+    for ($i = 1; $i <= 51; $i++) {
+      $this->createAssignedTicket('WAITING-' . $i, $conductor);
+    }
+
+    $this->assertSame((int) $first->id(), $this->claimService()->claimNext($conductor)?->getTicketId());
+    $this->assertFull($conductor, 2, 2);
+  }
+
+  /**
    * Two conductors on one machine share its places.
    */
   public function testSecondConductorSharesThePlaces(): void {

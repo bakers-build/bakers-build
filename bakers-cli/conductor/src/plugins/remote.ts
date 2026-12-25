@@ -293,6 +293,7 @@ export interface LeftoverTicket {
   closed: boolean;
   /** Whether its teardown is finished; until then it is the assigned runner's. */
   cleanedUp: boolean;
+  frozen: boolean;
   /** Whether a run of the ticket is claimed or running. */
   active: boolean;
   /** Latest run with a worktree path, or '' (as in {@link UncleanTicket}). */
@@ -462,6 +463,12 @@ export interface BbRemote {
    * failure is visible immediately and its cause is recorded.
    */
   markFailed(runUuid: string, errorLog: string): Promise<void>;
+  /**
+   * Store the run's worktree path before anything is made for it, so a freeze
+   * or close finds the ticket's sandbox whatever becomes of the dispatch. No
+   * state change: a run cancelled meanwhile accepts it too.
+   */
+  saveWorktree(runUuid: string, worktreePath: string): Promise<void>;
   /**
    * Runs this conductor owns that are state in (done, cancelled) but not yet
    * closed — the conductor's one-shot finalisation work list. Cancelled runs

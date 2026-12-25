@@ -807,6 +807,12 @@ export class DrupalBbRemote implements BbRemote {
     });
   }
 
+  async saveWorktree(uuid: string, worktreePath: string): Promise<void> {
+    await this.api.update('bb_run', uuid, {
+      attributes: { worktree_path: worktreePath },
+    });
+  }
+
   async markFailed(uuid: string, errorLog: string): Promise<void> {
     const t = Math.floor(Date.now() / 1000);
     await this.api.update('bb_run', uuid, {
@@ -1135,7 +1141,7 @@ export class DrupalBbRemote implements BbRemote {
       .collection('bb_ticket')
       .where('identifier', '=', identifier)
       .where('project_id.id', '=', await this.projectUuid(project))
-      .fields(['identifier', 'closed', 'cleaned_up'])
+      .fields(['identifier', 'closed', 'cleaned_up', 'frozen'])
       .first();
     if (!t) return null;
     const active = await this.api
@@ -1149,6 +1155,7 @@ export class DrupalBbRemote implements BbRemote {
       identifier: t.attr<string>('identifier') ?? '',
       closed: t.attr<unknown>('closed') === true,
       cleanedUp: t.attr<unknown>('cleaned_up') === true,
+      frozen: t.attr<unknown>('frozen') === true,
       active: active !== null,
       ...(await this.latestRun(t.id)),
     };

@@ -5470,6 +5470,79 @@ describe('Conductor — freeze hooks', () => {
     expect(stopTicket).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['failed', false],
+    ['was cancelled by the freeze', true],
+  ])('stops, and on close removes, the sandbox of a ticket whose first dispatch %s', async (_how, cancelled) => {
+    const seed = freezeSeed();
+    seed.runs = [
+      { runUuid: 'r-1', ticketUuid: 't-1', stateAtStart: 'working' },
+    ];
+    const remote = new FakeBbRemote(seed);
+    const gone = async () => {
+      throw new Error('422 invalid transition');
+    };
+    const stopTicket = vi.fn(async () => {});
+    const removeTicket = vi.fn(async () => {});
+    const conductor = await freezeConductor(
+      remote,
+      new RecordingExecutor(),
+      [],
+      undefined,
+      undefined,
+      {
+        stopTicket,
+        removeTicket,
+        // The sandbox is there by now.
+        wrap: async () => {
+          if (cancelled) {
+            seed.tickets['t-1'].frozen = true;
+            remote.markFailed = gone;
+          }
+          throw new Error('install failed');
+        },
+      },
+    );
+    remote.queue.push({
+      runUuid: 'r-1',
+      runId: 1,
+      ticketUuid: 't-1',
+      stateAtStart: 'working',
+      handler: 'code',
+    });
+    await conductor.tick();
+    seed.tickets['t-1'].frozen = true;
+    await conductor.tick();
+    expect(stopTicket.mock.calls).toEqual([[BB_1]]);
+
+    seed.tickets['t-1'].closed = true;
+    await conductor.tick();
+    expect(removeTicket.mock.calls).toEqual([[BB_1]]);
+  });
+
+  it('stops the sandbox a dispatch made while the freeze was read', async () => {
+    const seed = freezeSeed();
+    seed.tickets['t-1'].frozen = true;
+    const remote = new FakeBbRemote(seed);
+    const read = remote.fetchFrozenTickets.bind(remote);
+    let reads = 0;
+    remote.fetchFrozenTickets = async (id) =>
+      (await read(id)).map((t) =>
+        ++reads === 1 ? { ...t, worktreePath: '' } : t,
+      );
+    const stopTicket = vi.fn(async () => {});
+    const conductor = await freezeConductor(
+      remote,
+      new RecordingExecutor(),
+      [],
+      undefined,
+      undefined,
+      { stopTicket },
+    );
+    await conductor.tick();
+    expect(stopTicket.mock.calls).toEqual([[BB_1]]);
+  });
+
   it('stops a frozen ticket whose worktree is gone', async () => {
     const seed = freezeSeed();
     seed.runs = [
