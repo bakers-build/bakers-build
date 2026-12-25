@@ -136,7 +136,14 @@ it("runner once starts the claimed run with this machine's settings and records 
   });
   expect(
     JSON.parse(readFileSync(join(home, 'project.config.frozen.json'), 'utf8')),
-  ).toEqual({ 't-2': { identifier: 'BB-2', worktreePath: '' } });
+  ).toEqual({
+    't-2': {
+      identifier: 'BB-2',
+      worktreePath: '',
+      stopped: true,
+      unfrozen: false,
+    },
+  });
 });
 
 it("runner clean tears a closed ticket down with this machine's settings and starts nothing", async () => {

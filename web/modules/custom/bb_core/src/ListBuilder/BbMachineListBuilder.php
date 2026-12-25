@@ -19,7 +19,7 @@ final class BbMachineListBuilder extends EntityListBuilder {
   public function buildHeader(): array {
     return [
       'name' => $this->t('Name'),
-      'load' => $this->t('Load'),
+      'tickets' => $this->t('Tickets'),
     ] + parent::buildHeader();
   }
 
@@ -30,7 +30,7 @@ final class BbMachineListBuilder extends EntityListBuilder {
     assert($entity instanceof BbMachineInterface);
     return [
       'name' => $entity->label(),
-      'load' => $entity->getCurrentLoad() . ' / ' . $entity->getMaxParallel(),
+      'tickets' => $entity->getTicketsTaken() . ' / ' . $entity->getMaxParallel(),
     ] + parent::buildRow($entity);
   }
 

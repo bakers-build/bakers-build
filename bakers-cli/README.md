@@ -308,34 +308,27 @@ installed-version line remains visible. The result is cached at `~/.bakers/updat
 
 ## Understanding claim capacity
 
-The runner's `machineLoad` is **reported load**: the sum of online runners'
-heartbeats. Admission uses a separate, authoritative count of runs belonging to
-all runners linked to the machine. It counts every `running` run, including
-runs on offline runners, plus `claimed` runs whose lease has not expired or
-was never set. An expired running lease does not establish that its worker stopped.
+`max_parallel` is the number of tickets a machine takes on. A ticket takes a place with its first
+run there and keeps it between runs, also in `review`, until it is done, cancelled or frozen. The
+server alone decides, under the machine's lock: a ticket that holds a place always gets its next run,
+any other ticket needs a free place.
 
-When an eligible ticket is withheld by this count, the runner logs:
+When an eligible ticket is withheld because no place is free, the runner logs:
 
 ```json
-{"msg":"claim withheld: machine at capacity","reason":"machine_capacity","occupancy":9,"capacity":9,"reportedLoad":7,"retryAt":null}
+{"msg":"claim withheld: machine at capacity","reason":"machine_capacity","occupancy":9,"capacity":9,"retryAt":null}
 ```
 
-Here `occupancy` is the admission count observed under the server's machine lock;
-`reportedLoad` is the client's load estimate at that poll. The server refuses a
-new run until counted occupancy drops below capacity. There is no fixed release
-deadline for running runs: `retryAt: null` means unknown, not immediate eligibility.
-The runner keeps polling normally and can claim at the next poll after a slot
-is freed. Admission order and the host ceiling are unchanged.
+Here `occupancy` is the number of places taken. There is no fixed release time: `retryAt: null` means
+unknown. The runner keeps polling normally and can claim at the next poll after a place is freed.
 
 `idle, nothing to claim` means the server found no claimable candidate in its
 bounded search, without a capacity refusal. It can include tickets excluded by
-assignment, state, blockers, existing runs, or other claim gates. A client-side
-`at capacity, nothing claimed` means reported load prevented a claim request.
+assignment, state, blockers, existing runs, or other claim gates.
 
-To investigate apparent spare capacity, inspect the machine's runners and their
-claimed/running runs, including offline runners. Confirm worker/session liveness
-before using the normal run lifecycle to finish or fail abandoned work. Do not
-infer that a running worker stopped from runner status or an expired lease.
+To see what holds the places, open the machine's page: it lists the tickets with their state. Finish,
+cancel or freeze one to free its place. Do not infer that a running worker stopped from runner
+status or an expired lease.
 
 The HTTP contract is `201` with a run on success, `204` with no body when no
 candidate is claimable, and `200` with `data: null` and

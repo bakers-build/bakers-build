@@ -18,7 +18,7 @@ A claim is made by `TicketClaimService`, which rechecks eligibility on the serve
 - the ticket is assigned to that runner. A ticket with no workflow yet is the exception: any runner of the project may claim it to qualify it;
 - it has no open blockers and no active run, and failed runs have neither parked it nor made it wait;
 - it is not frozen;
-- the machine is under its `max_parallel`, counted from the live runs of every runner linked to that machine.
+- it already holds a place on the runner's machine, or fewer than `max_parallel` tickets do. A place belongs to the ticket (`place_machine`), not to a run: the first claim takes it, and closing or freezing the ticket gives it back.
 
 A run is both one attempt at one ticket state and the lease on that ticket. The lease is 300 seconds by default and at most 3,600, and a run that was claimed but never started expires, which makes the ticket claimable again. Run states are `claimed`, `running`, `done`, `expired`, `failed` and `cancelled`.
 

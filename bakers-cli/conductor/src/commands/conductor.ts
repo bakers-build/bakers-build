@@ -44,6 +44,7 @@ import { authStatus } from 'dropsh';
 import { resolveBbProjectContext } from '../bakers-project-context.js';
 import { composeConductorConfig, loadConductorConfig } from '../config.js';
 import { type Conductor, registrationOf } from '../core/conductor.js';
+import { memoryWarning } from '../core/host-memory.js';
 import { installConfiguredAddons } from '../core/install-addons.js';
 import { openConductor } from '../core/open-conductor.js';
 import { watchForRestart } from '../core/self-restart.js';
@@ -645,6 +646,29 @@ function startRunnerHooks(
   };
 }
 
+/** Warns when the machine's `max_parallel` tickets may need more RAM than this host has. */
+async function reportMemory(
+  deps: BbCliDeps,
+  config: ConductorFileConfig,
+): Promise<void> {
+  const runtimes = config.catalogs?.runtime
+    ? Object.values(config.catalogs.runtime.entries)
+    : config.runtime
+      ? [config.runtime]
+      : [];
+  if (!config.host_key || !runtimes.some((r) => r.ticketMemory)) return;
+  try {
+    const remote = await resolveRemote(deps, config);
+    const capacity = await remote.machineCapacity(config.host_key);
+    const warning = capacity && memoryWarning(runtimes, capacity.maxParallel);
+    if (warning) console.warn(`warning: ${warning}`);
+  } catch (err) {
+    console.warn(
+      `warning: max_parallel not checked against this host's memory: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
 /** `bakers conductor check`: whether each enabled agent can start its sandbox. */
 async function cmdCheck(deps: BbCliDeps): Promise<void> {
   const config = await resolveConfig(deps);
@@ -688,6 +712,7 @@ async function cmdCheck(deps: BbCliDeps): Promise<void> {
     );
     if (!checked.ok) process.exitCode = 1;
   }
+  await reportMemory(deps, config);
   if (config.executor.preflight) {
     const [unavailable] = await executorFailures(config.executor);
     console.log(

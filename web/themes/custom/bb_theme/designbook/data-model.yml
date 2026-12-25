@@ -885,7 +885,7 @@ content:
           title: Load share
           description: >-
             Design-only. Not a Drupal field: the bb_conductor_utilization
-            formatter fills the meter to current / max parallel runs, 0 to 100,
+            formatter fills the meter to taken / max parallel tickets, 0 to 100,
             and omits it when the capacity is unknown. Present so the meter
             component has a prop.
           required: false
@@ -910,8 +910,8 @@ content:
     bb_machine:
       title: bakers.build machine
       purpose: >-
-        Host capacity for concurrent runs, owned by one user account. Capacity
-        (max_parallel / current_load) belongs to the machine, not to each
+        Host capacity for tickets, owned by one user account. Capacity
+        (tickets_taken / max_parallel) belongs to the machine, not to each
         per-project runner; a runner links its machine. host_key is the
         machine-context stem, not the composed runner registration key.
         Machines are not in the workspace read scope: the owner sees them under
@@ -948,7 +948,7 @@ content:
         max_parallel:
           type: integer
           title: Max parallel
-          description: Concurrent runs this machine accepts; default 5.
+          description: Tickets this machine takes on at once; default 5.
           required: false
           multiple: false
         current_load:
@@ -957,6 +957,16 @@ content:
           description: Runs currently claimed on this machine; default 0.
           required: false
           multiple: false
+        tickets_taken:
+          type: integer
+          title: Tickets taken
+          description: >-
+            Computed: the tickets that hold one of the machine's places, from
+            their first claim until they are closed or frozen.
+          required: false
+          multiple: false
+          computed: true
+          readonly: true
         owner_user_id:
           type: reference
           title: Owner
@@ -2910,9 +2920,9 @@ config:
     conductor_tickets:
       title: Runner tickets
       purpose: |-
-        Tickets occupying one runner. The occupancy source supplies explicit
-        numeric ticket ids; this view never lists by ticket conductor_id and has
-        no page route.
+        Tickets occupying one runner, or holding a place on one machine. The
+        occupancy source supplies explicit numeric ticket ids; this view never
+        lists by ticket conductor_id and has no page route.
       base_table: bb_ticket
       columns:
         - identifier
@@ -2920,6 +2930,8 @@ config:
       displays:
         default:
           plugin: default
+        machine_places:
+          plugin: embed
         occupancy:
           plugin: embed
       view_modes:
@@ -2931,7 +2943,8 @@ config:
           title: Rows
           description: >-
             bb_ticket records the View lists; Drupal renders each row as the
-            ticket in its `list_item_compact` view mode.
+            ticket in its `list_item_compact` view mode, for a machine in
+            `attention_item`.
           required: true
           multiple: true
         empty:
@@ -2993,7 +3006,7 @@ config:
       columns:
         - name
         - max_parallel
-        - current_load
+        - tickets_taken
         - owner_user_id
         - last_run
       displays:

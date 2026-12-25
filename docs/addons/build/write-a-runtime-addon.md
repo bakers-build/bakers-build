@@ -60,8 +60,8 @@ The interface is launch plumbing, not a sandbox implementation. Decide and imple
 
 For a VM or sandbox that holds the whole ticket environment, do not implement `BbRuntime` yourself.
 `@bakers-build/addon-runtime-vm` is the base of the sbx and microsandbox runtimes and knows neither.
-It owns the ticket's lifecycle: reuse, the work tree on the VM's disk, holds, `maxSandboxes`, the
-removal and sweep, warm starts, [kits](/addons/build/kits) and the `expose_port` rules.
+It owns the ticket's lifecycle: reuse, the work tree on the VM's disk, holds, stop on
+freeze, removal and sweep, warm starts, [kits](/addons/build/kits) and the `expose_port` rules.
 
 - Implement `VmBackend` (`bakers-cli/addons/runtime-vm/src/backend.ts`): list, create, stop, remove
   and run a script in a sandbox, and the host command line that starts the agent or a command tool

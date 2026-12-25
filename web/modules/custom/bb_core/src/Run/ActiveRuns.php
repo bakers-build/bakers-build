@@ -90,16 +90,6 @@ final class ActiveRuns {
   }
 
   /**
-   * The active runs of the machine's conductors, across projects.
-   *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
-   *   The runs keyed by id.
-   */
-  public function onMachine(BbMachineInterface $machine): array {
-    return $this->load($this->narrow($this->query()->condition('conductor_id.entity.machine', $machine->id())));
-  }
-
-  /**
    * The ticket's open runs, optionally off one conductor.
    *
    * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>

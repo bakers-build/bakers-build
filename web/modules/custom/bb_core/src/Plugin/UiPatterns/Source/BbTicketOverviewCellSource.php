@@ -133,12 +133,15 @@ final class BbTicketOverviewCellSource extends SourcePluginBase implements Conta
   }
 
   /**
-   * The reason badge, aged per request.
+   * The reason badge, aged per request; nothing for a healthy ticket.
    *
    * @return array<string, mixed>
    *   The cell.
    */
   private function reason(BbTicketInterface $ticket): array {
+    if ($ticket->get('health_reason')->isEmpty()) {
+      return [];
+    }
     $now = $this->time->getRequestTime();
     $reason = $this->health->reasonText((string) $ticket->get('health_reason')->value, (int) $ticket->get('health_moved')->value, $now);
     return $this->cellElement([

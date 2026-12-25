@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\bb_core\Field\MachineAvailabilityItemList;
 use Drupal\bb_core\Field\MachineLastRunItemList;
+use Drupal\bb_core\Field\MachineTicketsTakenItemList;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\entity\EntityPermissionProvider;
 use Drupal\bb_core\Access\BbMachineAccessControlHandler;
@@ -26,10 +27,12 @@ use Drupal\bb_core\Form\BbMachineForm;
 use Drupal\bb_core\Form\BbRestartRunsForm;
 
 /**
- * Represents a bakers.build machine — host capacity for concurrent runs.
+ * Represents a bakers.build machine — host capacity for tickets.
  *
- * Capacity (max_parallel / current_load) belongs to the machine, not to each
- * per-project conductor; max_parallel is set here, default 5. host_key is
+ * Capacity belongs to the machine, not to each per-project conductor:
+ * max_parallel (set here, default 5) is the number of tickets it takes on,
+ * tickets_taken how many it has. current_load is the runs its conductors
+ * report. host_key is
  * the machine-context stem; it is not the composed conductor registration
  * key.
  */
@@ -106,6 +109,7 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 1]);
     $fields['max_parallel'] = BaseFieldDefinition::create('integer')
       ->setLabel(new TranslatableMarkup('Max parallel'))
+      ->setDescription(new TranslatableMarkup('How many tickets this machine takes on at the same time. A ticket keeps its place between its runs, until it is done, cancelled or frozen.'))
       ->setDefaultValue(5)
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'number', 'weight' => 2]);
@@ -160,6 +164,12 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setDefaultValue('none')
       // Fills the existing rows when bb_core_update_11005 installs the field.
       ->setInitialValue('none');
+    $fields['tickets_taken'] = BaseFieldDefinition::create('integer')
+      ->setLabel(new TranslatableMarkup('Tickets taken'))
+      ->setDescription(new TranslatableMarkup('How many tickets hold one of the max_parallel places now (computed; never writable).'))
+      ->setComputed(TRUE)
+      ->setReadOnly(TRUE)
+      ->setClass(MachineTicketsTakenItemList::class);
     // The listing row's caption: the latest heartbeat of its conductors.
     $fields['last_run'] = BaseFieldDefinition::create('timestamp')
       ->setLabel(new TranslatableMarkup('Last run'))
@@ -261,6 +271,13 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
   public function setCurrentLoad(int $current_load): static {
     $this->set('current_load', $current_load);
     return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getTicketsTaken(): int {
+    return MachineTicketsTakenItemList::valuesFor([$this->id() => $this], 'tickets_taken')[$this->id()];
   }
 
   /**

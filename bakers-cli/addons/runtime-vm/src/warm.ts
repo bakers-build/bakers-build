@@ -125,9 +125,9 @@ export interface WarmSteps {
  */
 export async function buildWarm(
   w: Pick<VmDeps, 'exec' | 'logger' | 'cachePath'> &
-    Pick<WarmBuild, 'name' | 'projectRoot' | 'claim' | 'release'>,
+    Pick<WarmBuild, 'name' | 'projectRoot'>,
   steps: WarmSteps,
-): Promise<'saved' | 'locked' | 'full' | 'failed'> {
+): Promise<'saved' | 'locked' | 'failed'> {
   const dir = warmDir(w.cachePath, w.name);
   const src = join(dir, 'src');
   const { label, template } = steps;
@@ -142,11 +142,7 @@ export async function buildWarm(
   }
   if (!lockWarm(dir)) return 'locked';
   const started = Date.now();
-  let claimed = false;
   try {
-    // Under the lock: another runner's warm-up of this template uses the same sandbox name, so the same slot.
-    claimed = await w.claim();
-    if (!claimed) return 'full';
     // A warm sandbox left by a runner that died mid-warm-up.
     await steps.remove().catch(() => {});
     rmSync(src, { recursive: true, force: true });
@@ -183,17 +179,14 @@ export async function buildWarm(
     return 'failed';
   } finally {
     // Cleanup never rejects: this runs in the background, where a rejection would end the runner.
-    if (claimed) {
-      await steps.remove().catch(() => {});
-      try {
-        rmSync(src, { recursive: true, force: true });
-      } catch (err) {
-        w.logger.warn(
-          { template, err: String(err) },
-          `${label}: could not remove the warm-up clone ${src}`,
-        );
-      }
-      await w.release();
+    await steps.remove().catch(() => {});
+    try {
+      rmSync(src, { recursive: true, force: true });
+    } catch (err) {
+      w.logger.warn(
+        { template, err: String(err) },
+        `${label}: could not remove the warm-up clone ${src}`,
+      );
     }
     unlockWarm(dir);
   }

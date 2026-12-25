@@ -26,7 +26,7 @@
   last_seen_formatted: 1 minute ago
   open_tickets: 5
   open_tickets_label: 5 open tickets
-  node_load_label: 1 / 2 parallel runs
+  node_load_label: 1 / 2 tickets
   node_load_share: 50
   project_label: bakers.build Platform
   label_formatted: >-
@@ -61,7 +61,7 @@
   last_seen_formatted: 17 hours ago
   open_tickets: 1
   open_tickets_label: 1 open ticket
-  node_load_label: 0 / 1 parallel runs
+  node_load_label: 0 / 1 tickets
   node_load_share: 0
   project_label: Northwind Shop
   label_formatted: >-

@@ -71,7 +71,7 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 
 ## Memory
 
-New sandboxes get `memory: '8g'`, `cpus: 4`; `max_parallel` ≈ usable RAM / 8 GiB.
+New sandboxes get `memory: '8g'`, `cpus: 4`; `max_parallel` tickets ≈ RAM / 8 GiB.
 [Details](/addons/runtime-sbx/memory).
 
 ## Limits

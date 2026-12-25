@@ -37,6 +37,7 @@ import type {
   BbAgent,
   BbExecutor,
   BbRemote,
+  BbRuntime,
   BbWorkspace,
   ConductorFileConfig,
   HookContext,
@@ -45,6 +46,7 @@ import type {
   HookName,
   HookResult,
   ResolvedAgent,
+  RuntimePlugin,
   SpawnRunInput,
   WorktreeTeardown,
 } from '@bakers-build/conductor/contract';
@@ -527,9 +529,9 @@ describe('Conductor', () => {
     });
   });
 
-  it('logs capacity withholding separately from reported load and does not dispatch', async () => {
+  it('logs a claim withheld for capacity and does not dispatch', async () => {
     const remote: BbRemote = new FakeBbRemote();
-    remote.machineCapacity = async () => ({ maxParallel: 9, currentLoad: 7 });
+    remote.machineCapacity = async () => ({ maxParallel: 9, ticketsTaken: 9 });
     remote.claimNext = async () => ({
       reason: 'machine_capacity',
       occupancy: 9,
@@ -554,7 +556,6 @@ describe('Conductor', () => {
         reason: 'machine_capacity',
         occupancy: 9,
         capacity: 9,
-        reportedLoad: 7,
         retryAt: null,
       },
     });
@@ -596,7 +597,7 @@ describe('Conductor', () => {
     };
     const remote = new FakeBbRemote(seed);
     // Three runs available to claim; the machine's budget is 2.
-    remote.seedMachineLoad('test-host', { currentLoad: 0, maxParallel: 2 });
+    remote.seedMachinePlaces('test-host', { ticketsTaken: 0, maxParallel: 2 });
     for (const i of [1, 2, 3]) {
       remote.queue.push({
         runUuid: `r-${i}`,
@@ -632,10 +633,7 @@ describe('Conductor', () => {
     ]);
   });
 
-  // BB-353 D5: dispatch budget is shared across conductors on one host.
-  // Control-plane machine.current_load (after heartbeat) gates claims — not only
-  // this process's activeRunCount.
-  it('claims nothing when machine is already at capacity with 0 local active runs (BB-353 D5)', async () => {
+  it('claims no new ticket while other tickets hold every place of the machine', async () => {
     const seed: FakeRemoteSeed = {
       tickets: {
         't-1': { identifier: 'BB-1', title: 'One', state: 'todo' },
@@ -643,8 +641,7 @@ describe('Conductor', () => {
       },
     };
     const remote = new FakeBbRemote(seed);
-    // Peer conductors already fill the host budget (current_load >= max_parallel).
-    remote.seedMachineLoad('dev-box', { currentLoad: 2, maxParallel: 2 });
+    remote.seedMachinePlaces('dev-box', { ticketsTaken: 2, maxParallel: 2 });
     for (const i of [1, 2]) {
       remote.queue.push({
         runUuid: `r-${i}`,
@@ -670,7 +667,7 @@ describe('Conductor', () => {
     expect(remote.calls.markRunning).toEqual([]);
   });
 
-  it('claims only remaining shared machine capacity (BB-353 D5)', async () => {
+  it('claims only as many new tickets as places are free', async () => {
     const seed: FakeRemoteSeed = {
       tickets: {
         't-1': { identifier: 'BB-1', title: 'One', state: 'todo' },
@@ -679,8 +676,7 @@ describe('Conductor', () => {
       },
     };
     const remote = new FakeBbRemote(seed);
-    // Peer holds 1 of 2 slots; this process may claim only one more.
-    remote.seedMachineLoad('dev-box', { currentLoad: 1, maxParallel: 2 });
+    remote.seedMachinePlaces('dev-box', { ticketsTaken: 1, maxParallel: 2 });
     for (const i of [1, 2, 3]) {
       remote.queue.push({
         runUuid: `r-${i}`,
@@ -5071,13 +5067,17 @@ describe('Conductor — freeze hooks', () => {
     listeners: HookListener[] = [],
     log: ConductorLogger = spyLogger().log,
     frozenStateFile = newFrozenStateFile(),
+    runtime?: Partial<BbRuntime>,
   ): Promise<Conductor> {
     // The seeded runs only carry the worktree path; nothing is dispatched.
     remote.queue.length = 0;
     const conductor = await testConductor({
-      config: makeConfig({ hookListeners: listeners }),
+      config: makeConfig({
+        hookListeners: listeners,
+        ...(runtime ? { runtime: runtimeWith(runtime) } : {}),
+      }),
       remote,
-      ...recorded(executor, new FakeWorkspace()),
+      ...recorded(executor, new ReusedWorkspace()),
       logger: log,
       frozenStateFile,
     });
@@ -5085,12 +5085,52 @@ describe('Conductor — freeze hooks', () => {
     return conductor;
   }
 
+  /** The ticket's worktree is still there, as after a freeze. */
+  class ReusedWorkspace extends FakeWorkspace {
+    override async ensure(identifier: string) {
+      return {
+        ...(await super.ensure(identifier)),
+        path: PRESENT_WORKTREE,
+        created: false,
+      };
+    }
+  }
+
+  const runtimeWith = (over: Partial<BbRuntime>): RuntimePlugin => ({
+    kind: 'runtime',
+    id: 'vm',
+    isolates: false,
+    requiredModules: [],
+    createRuntime: async () => ({
+      id: 'vm',
+      wrap: async (launch) => ({ command: launch.command, env: launch.env }),
+      cleanup: async () => {},
+      ...over,
+    }),
+  });
+
+  /** Lets the unfrozen ticket's next run be claimed and dispatched. */
+  async function nextRun(
+    conductor: Conductor,
+    remote: FakeBbRemote,
+    ticketUuid = 't-1',
+  ): Promise<void> {
+    remote.queue.push({
+      runUuid: `r-next-${remote.claims.length}`,
+      runId: 90,
+      ticketUuid,
+      stateAtStart: 'working',
+      handler: 'code',
+    });
+    await conductor.tick();
+  }
+
   const freezeCalls = (executor: RecordingExecutor) =>
     executor.hookCalls.filter(
       (h) => h.name === 'on_freeze' || h.name === 'on_resume',
     );
 
-  it('runs on_freeze once in the worktree, and on_resume once after the unfreeze', async () => {
+  it('runs on_freeze once in the worktree, and on_resume once before the next run', async () => {
     const seed = freezeSeed();
     const remote = new FakeBbRemote(seed);
     const executor = new RecordingExecutor();
@@ -5108,14 +5148,20 @@ describe('Conductor — freeze hooks', () => {
 
     seed.tickets['t-1'].frozen = false;
     await conductor.tick();
-    await conductor.tick();
+    // Unfrozen, but without a place yet: nothing is resumed for it.
+    expect(freezeCalls(executor)).toHaveLength(1);
+
+    await nextRun(conductor, remote);
+    await nextRun(conductor, remote);
     expect(freezeCalls(executor)).toEqual([
       { name: 'on_freeze', cwd: PRESENT_WORKTREE, ticket: 'BB-1' },
       { name: 'on_resume', cwd: PRESENT_WORKTREE, ticket: 'BB-1' },
     ]);
+    const names = executor.hookCalls.map((h) => h.name);
+    expect(names.indexOf('on_resume')).toBe(names.indexOf('before_run') - 1);
   });
 
-  it('an unfreeze while the conductor is down still runs on_resume once after the restart', async () => {
+  it('an unfreeze while the conductor is down still runs on_resume once before the next run', async () => {
     const seed = freezeSeed();
     const remote = new FakeBbRemote(seed);
     const executor = new RecordingExecutor();
@@ -5142,8 +5188,8 @@ describe('Conductor — freeze hooks', () => {
       undefined,
       stateFile,
     );
-    await after.tick();
-    await after.tick();
+    await nextRun(after, remote);
+    await nextRun(after, remote);
 
     expect(freezeCalls(executor)).toEqual([
       { name: 'on_freeze', cwd: PRESENT_WORKTREE, ticket: 'BB-1' },
@@ -5196,7 +5242,7 @@ describe('Conductor — freeze hooks', () => {
     ]);
 
     remote.fetchFrozenTickets = read;
-    await conductor.tick();
+    await nextRun(conductor, remote);
     expect(freezeCalls(executor)).toEqual([
       { name: 'on_freeze', cwd: PRESENT_WORKTREE, ticket: 'BB-1' },
       { name: 'on_resume', cwd: PRESENT_WORKTREE, ticket: 'BB-1' },
@@ -5290,19 +5336,231 @@ describe('Conductor — freeze hooks', () => {
         });
       },
     };
-    const conductor = await freezeConductor(
-      new FakeBbRemote(seed),
-      new RecordingExecutor(),
-      [listener],
-    );
+    const remote = new FakeBbRemote(seed);
+    const conductor = await freezeConductor(remote, new RecordingExecutor(), [
+      listener,
+    ]);
 
     await conductor.tick();
     seed.tickets['t-1'].frozen = false;
-    await conductor.tick();
+    await nextRun(conductor, remote);
 
     expect(seen).toEqual([
       { slot: 'on_freeze', worktreePath: PRESENT_WORKTREE, id: 'BB-1' },
       { slot: 'on_resume', worktreePath: PRESENT_WORKTREE, id: 'BB-1' },
+    ]);
+  });
+
+  const BB_1 = {
+    uuid: 't-1',
+    identifier: 'BB-1',
+    worktreePath: PRESENT_WORKTREE,
+  };
+
+  it('stops what the runtime keeps running once, after on_freeze, and again for the next freeze', async () => {
+    const seed = freezeSeed();
+    seed.tickets['t-1'].frozen = true;
+    const remote = new FakeBbRemote(seed);
+    const executor = new RecordingExecutor();
+    const stopTicket = vi.fn(async () => {
+      expect(freezeCalls(executor)).toHaveLength(1);
+    });
+    const conductor = await freezeConductor(
+      remote,
+      executor,
+      [],
+      undefined,
+      undefined,
+      { stopTicket },
+    );
+
+    await conductor.tick();
+    await conductor.tick();
+    expect(stopTicket.mock.calls).toEqual([[BB_1]]);
+
+    // Unfrozen and frozen again before it ran: stopped again, no second hook.
+    seed.tickets['t-1'].frozen = false;
+    await conductor.tick();
+    seed.tickets['t-1'].frozen = true;
+    await conductor.tick();
+    expect(stopTicket).toHaveBeenCalledTimes(2);
+    expect(freezeCalls(executor)).toHaveLength(1);
+  });
+
+  it('retries a failed stop with every poll, without repeating on_freeze, and warns once', async () => {
+    const seed = freezeSeed();
+    seed.tickets['t-1'].frozen = true;
+    const executor = new RecordingExecutor();
+    const { log, calls } = spyLogger();
+    const stopTicket = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('sbx ls failed'))
+      .mockRejectedValueOnce(new Error('sbx ls failed'))
+      .mockResolvedValue();
+    const conductor = await freezeConductor(
+      new FakeBbRemote(seed),
+      executor,
+      [],
+      log,
+      undefined,
+      { stopTicket },
+    );
+
+    for (let i = 0; i < 4; i++) await conductor.tick();
+
+    expect(stopTicket).toHaveBeenCalledTimes(3);
+    expect(freezeCalls(executor)).toHaveLength(1);
+    expect(
+      calls.filter(
+        (c) => c.level === 'warn' && c.msg?.includes('could not be stopped'),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('stops a ticket frozen before the runner knew of stops, once and without its hook', async () => {
+    const seed = freezeSeed();
+    seed.tickets['t-1'].frozen = true;
+    const stateFile = newFrozenStateFile();
+    writeFileSync(
+      stateFile,
+      JSON.stringify({
+        't-1': { identifier: 'BB-1', worktreePath: PRESENT_WORKTREE },
+      }),
+    );
+    const executor = new RecordingExecutor();
+    const stopTicket = vi.fn(async () => {});
+    for (let i = 0; i < 2; i++) {
+      const conductor = await freezeConductor(
+        new FakeBbRemote(seed),
+        executor,
+        [],
+        undefined,
+        stateFile,
+        { stopTicket },
+      );
+      await conductor.tick();
+    }
+    expect(stopTicket.mock.calls).toEqual([[BB_1]]);
+    expect(freezeCalls(executor)).toEqual([]);
+  });
+
+  it('leaves a frozen ticket running until its last run is finalized', async () => {
+    const seed = freezeSeed();
+    seed.tickets['t-1'].frozen = true;
+    const remote = new FakeBbRemote(seed);
+    const stopTicket = vi.fn(async () => {});
+    const conductor = await freezeConductor(
+      remote,
+      new RecordingExecutor(),
+      [],
+      undefined,
+      undefined,
+      { stopTicket },
+    );
+    const finalizable = remote.fetchFinalizableRuns.bind(remote);
+    // Cancelled after this poll read the runs to finalize.
+    let reads = 0;
+    remote.fetchFinalizableRuns = async () =>
+      ++reads === 1 ? [] : [{ runUuid: 'r-1', ticketUuid: 't-1' } as never];
+    await conductor.tick();
+    expect(stopTicket).not.toHaveBeenCalled();
+
+    remote.fetchFinalizableRuns = finalizable;
+    await conductor.tick();
+    expect(stopTicket).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['failed', false],
+    ['was cancelled by the freeze', true],
+  ])('stops, and on close removes, the sandbox of a ticket whose first dispatch %s', async (_how, cancelled) => {
+    const seed = freezeSeed();
+    seed.runs = [
+      { runUuid: 'r-1', ticketUuid: 't-1', stateAtStart: 'working' },
+    ];
+    const remote = new FakeBbRemote(seed);
+    const gone = async () => {
+      throw new Error('422 invalid transition');
+    };
+    const stopTicket = vi.fn(async () => {});
+    const removeTicket = vi.fn(async () => {});
+    const conductor = await freezeConductor(
+      remote,
+      new RecordingExecutor(),
+      [],
+      undefined,
+      undefined,
+      {
+        stopTicket,
+        removeTicket,
+        // The sandbox is there by now.
+        wrap: async () => {
+          if (cancelled) {
+            seed.tickets['t-1'].frozen = true;
+            remote.markFailed = gone;
+          }
+          throw new Error('install failed');
+        },
+      },
+    );
+    remote.queue.push({
+      runUuid: 'r-1',
+      runId: 1,
+      ticketUuid: 't-1',
+      stateAtStart: 'working',
+      handler: 'code',
+    });
+    await conductor.tick();
+    seed.tickets['t-1'].frozen = true;
+    await conductor.tick();
+    expect(stopTicket.mock.calls).toEqual([[BB_1]]);
+
+    seed.tickets['t-1'].closed = true;
+    await conductor.tick();
+    expect(removeTicket.mock.calls).toEqual([[BB_1]]);
+  });
+
+  it('stops the sandbox a dispatch made while the freeze was read', async () => {
+    const seed = freezeSeed();
+    seed.tickets['t-1'].frozen = true;
+    const remote = new FakeBbRemote(seed);
+    const read = remote.fetchFrozenTickets.bind(remote);
+    let reads = 0;
+    remote.fetchFrozenTickets = async (id) =>
+      (await read(id)).map((t) =>
+        ++reads === 1 ? { ...t, worktreePath: '' } : t,
+      );
+    const stopTicket = vi.fn(async () => {});
+    const conductor = await freezeConductor(
+      remote,
+      new RecordingExecutor(),
+      [],
+      undefined,
+      undefined,
+      { stopTicket },
+    );
+    await conductor.tick();
+    expect(stopTicket.mock.calls).toEqual([[BB_1]]);
+  });
+
+  it('stops a frozen ticket whose worktree is gone', async () => {
+    const seed = freezeSeed();
+    seed.runs = [
+      { ...(seed.runs?.[0] as FakeSeedRun), worktreePath: ABSENT_WORKTREE },
+    ];
+    seed.tickets['t-1'].frozen = true;
+    const stopTicket = vi.fn(async () => {});
+    const conductor = await freezeConductor(
+      new FakeBbRemote(seed),
+      new RecordingExecutor(),
+      [],
+      undefined,
+      undefined,
+      { stopTicket },
+    );
+    await conductor.tick();
+    expect(stopTicket.mock.calls).toEqual([
+      [{ ...BB_1, worktreePath: ABSENT_WORKTREE }],
     ]);
   });
 });

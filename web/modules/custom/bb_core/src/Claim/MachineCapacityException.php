@@ -13,9 +13,9 @@ final class MachineCapacityException extends ClaimConflictException {
    * Constructs a capacity refusal.
    *
    * @param int $occupancy
-   *   Counted runs at the admission check.
+   *   Tickets holding a place on the machine at the admission check.
    * @param int $capacity
-   *   The machine's admission limit.
+   *   The machine's number of places.
    */
   public function __construct(
     public readonly int $occupancy,

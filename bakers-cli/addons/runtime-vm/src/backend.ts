@@ -28,9 +28,27 @@ export interface VmOptions {
   network?: { allow?: string[]; ignore?: string[] };
   /** Start new ticket sandboxes from a warm per-project template; absent: cold. */
   warm?: WarmOptions;
-  /** Sandboxes running at once on this host, warm-ups included; default: what fits beside 8 GiB for the host. */
+  /** @deprecated No effect: `max_parallel` of the machine bounds its tickets, and with them the sandboxes. */
   maxSandboxes?: number;
 }
+
+const UNITS: Record<string, number> = {
+  '': 1,
+  k: 1024,
+  m: 1024 ** 2,
+  g: 1024 ** 3,
+};
+
+/** What one ticket's sandbox may use, for the runner's check against the host's RAM ({@link RuntimePlugin.ticketMemory}). */
+export const ticketMemoryOf = (options: Pick<VmOptions, 'memory' | 'warm'>) => {
+  const memory = options.memory ?? DEFAULT_MEMORY;
+  const [, size, unit = ''] = /^(\d+)([kmg]?)$/i.exec(memory) ?? [];
+  if (!size) throw new Error(`invalid memory ${memory}`);
+  return {
+    bytes: Number(size) * (UNITS[unit.toLowerCase()] as number),
+    warm: options.warm !== undefined,
+  };
+};
 
 /** Without them a sandbox could take half the host's RAM and every CPU. */
 export const DEFAULT_MEMORY = '8g';
@@ -118,8 +136,6 @@ export interface WarmBuild {
   hosts: string[];
   /** The agent of the run that asked for it. */
   agent: VmAgent;
-  claim(): Promise<boolean>;
-  release(): Promise<void>;
 }
 
 /**
@@ -228,7 +244,7 @@ export interface VmBackend {
     /** The template's name in the backend's store. */
     templateOf(name: string): string;
     listed(name: string): Promise<boolean>;
-    build(w: WarmBuild): Promise<'saved' | 'locked' | 'full' | 'failed'>;
+    build(w: WarmBuild): Promise<'saved' | 'locked' | 'failed'>;
     /** Finishes a sandbox created from a template; never rejects. */
     restored?(vm: string, name: string): Promise<void>;
   };

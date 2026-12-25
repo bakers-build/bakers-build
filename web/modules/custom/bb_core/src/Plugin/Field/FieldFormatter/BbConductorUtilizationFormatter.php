@@ -15,9 +15,9 @@ use Drupal\bb_core\Entity\BbConductorInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * A conductor's load against its machine's capacity, as a meter.
+ * The tickets taken on by a conductor's machine against its places, as a meter.
  *
- * "2 / 4 parallel runs" with the filled share and a `data-utilization`
+ * "2 / 4 tickets" with the filled share and a `data-utilization`
  * level; without a linked machine "Unknown capacity", with neither number
  * nor share. The markup lives in `bb-conductor-utilization.html.twig`.
  */
@@ -71,7 +71,7 @@ final class BbConductorUtilizationFormatter extends FormatterBase {
     $metadata = CacheableMetadata::createFromObject($conductor);
     $machine = $conductor->getMachine();
     if ($machine !== NULL) {
-      $metadata->addCacheableDependency($machine);
+      $metadata->addCacheableDependency($machine)->addCacheableDependency($machine->get('tickets_taken'));
     }
     $metadata->applyTo($build);
     return [0 => $build];

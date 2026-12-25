@@ -121,8 +121,8 @@ third_party_settings:
                                             settings:
                                               icon: machine
                                               tone: neutral
-                                              singular: '1 parallel slot'
-                                              plural: '@count parallel slots'
+                                              singular: '1 place'
+                                              plural: '@count places'
                                             third_party_settings: {  }
                     node_id: list_item_max_parallel
                   -
@@ -135,7 +135,7 @@ third_party_settings:
                           key:
                             source_id: textfield
                             source:
-                              value: current_load
+                              value: tickets_taken
                           fallback:
                             source_id: textfield
                             source:
@@ -150,21 +150,21 @@ third_party_settings:
                               -
                                 source_id: entity_field
                                 source:
-                                  derivable_context: 'field:bb_machine:bb_machine:current_load'
-                                  'field:bb_machine:bb_machine:current_load':
+                                  derivable_context: 'field:bb_machine:bb_machine:tickets_taken'
+                                  'field:bb_machine:bb_machine:tickets_taken':
                                     value:
                                       sources:
                                         -
-                                          source_id: 'field_formatter:bb_machine:bb_machine:current_load'
+                                          source_id: 'field_formatter:bb_machine:bb_machine:tickets_taken'
                                           source:
                                             type: bb_integer_badge
                                             settings:
-                                              icon: run
+                                              icon: ticket
                                               tone: neutral
-                                              singular: '1 load'
-                                              plural: '@count loads'
+                                              singular: '1 ticket taken'
+                                              plural: '@count tickets taken'
                                             third_party_settings: {  }
-                    node_id: list_item_current_load
+                    node_id: list_item_tickets_taken
               right_meta:
                 sources:
                   -

@@ -293,6 +293,7 @@ export interface LeftoverTicket {
   closed: boolean;
   /** Whether its teardown is finished; until then it is the assigned runner's. */
   cleanedUp: boolean;
+  frozen: boolean;
   /** Whether a run of the ticket is claimed or running. */
   active: boolean;
   /** Latest run with a worktree path, or '' (as in {@link UncleanTicket}). */
@@ -422,14 +423,13 @@ export interface BbRemote {
   listConductors(owner?: 'me'): Promise<ConductorStatus[]>;
   activeRunCount(conductorId: string): Promise<number>;
   /**
-   * Shared host capacity for this `host_key` (bb_machine, BB-353 D5).
-   * After a heartbeat that reported this process's load, `currentLoad` is the
-   * sum of online conductors on the machine (peers + self). Null when the
-   * machine row or its budget is unreadable — callers claim nothing.
+   * The places of this `host_key` (bb_machine): how many tickets it takes on
+   * and how many it has, over all its conductors. Null when the machine row or
+   * its budget is unreadable — callers claim nothing.
    */
   machineCapacity(
     hostKey: string,
-  ): Promise<{ maxParallel: number; currentLoad: number } | null>;
+  ): Promise<{ maxParallel: number; ticketsTaken: number } | null>;
   fetchActiveRuns(conductorId: string): Promise<ActiveRun[]>;
   claimNext(claim: ClaimOptions): Promise<ClaimedRun | ClaimWithheld | null>;
   getTicket(ticketUuid: string): Promise<Ticket>;
@@ -463,6 +463,12 @@ export interface BbRemote {
    * failure is visible immediately and its cause is recorded.
    */
   markFailed(runUuid: string, errorLog: string): Promise<void>;
+  /**
+   * Store the run's worktree path before anything is made for it, so a freeze
+   * or close finds the ticket's sandbox whatever becomes of the dispatch. No
+   * state change: a run cancelled meanwhile accepts it too.
+   */
+  saveWorktree(runUuid: string, worktreePath: string): Promise<void>;
   /**
    * Runs this conductor owns that are state in (done, cancelled) but not yet
    * closed — the conductor's one-shot finalisation work list. Cancelled runs

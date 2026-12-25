@@ -3,6 +3,7 @@ langcode: en
 status: true
 dependencies:
   config:
+    - core.entity_view_mode.bb_ticket.attention_item
     - core.entity_view_mode.bb_ticket.list_item_compact
   module:
     - bb_core
@@ -11,9 +12,9 @@ id: conductor_tickets
 label: 'Runner tickets'
 module: views
 description: |-
-  Tickets occupying one runner. The occupancy source supplies explicit
-  numeric ticket ids; this view never lists by ticket conductor_id and has
-  no page route.
+  Tickets occupying one runner, or holding a place on one machine. The
+  occupancy source supplies explicit numeric ticket ids; this view never
+  lists by ticket conductor_id and has no page route.
 tag: ''
 base_table: bb_ticket
 base_field: id
@@ -142,6 +143,62 @@ display:
       relationships: {  }
       header: {  }
       footer: {  }
+      display_extenders: {  }
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - url
+        - user.permissions
+      tags: {  }
+  machine_places:
+    id: machine_places
+    display_title: 'Machine places'
+    display_plugin: embed
+    position: 2
+    display_options:
+      title: Tickets
+      arguments:
+        place_machine:
+          id: place_machine
+          table: bb_ticket
+          field: place_machine
+          relationship: none
+          group_type: group
+          admin_label: Machine
+          entity_type: bb_ticket
+          entity_field: place_machine
+          plugin_id: entity_target_id
+          default_action: 'access denied'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          break_phrase: false
+          not: false
+      row:
+        type: entity:bb_ticket
+        options:
+          relationship: none
+          view_mode: attention_item
+      defaults:
+        title: false
+        row: false
+        arguments: false
       display_extenders: {  }
     cache_metadata:
       max-age: -1

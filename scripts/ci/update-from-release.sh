@@ -88,6 +88,21 @@ if ($types->hasDefinition("bb_track_billing_sheet")) {
   $sheets->bill($sheets->create($account, "2026-01-07", "2026-01-07", [$billed->uuid()], NULL), "UPD-INV");
   $sheets->create($account, "2026-01-06", "2026-01-06", [$draft->uuid()], NULL);
 }
+// Tickets that ran on a machine: open, frozen and closed.
+$owner = ["owner_user_id" => $member->id()];
+$machine = $types->getStorage("bb_machine")->create(["name" => "Update machine", "host_key" => "update-host"] + $owner);
+$machine->save();
+$runner = $types->getStorage("bb_conductor")->create(["conductor_id" => "update-runner", "label" => "Update runner", "project_id" => $project->id(), "machine" => $machine->id()] + $owner);
+$runner->save();
+foreach (["open" => [], "frozen" => ["frozen" => TRUE], "closed" => ["state" => "done", "closed" => TRUE]] as $kind => $values) {
+  $ticket = $types->getStorage("bb_ticket")->create(["title" => "Update place $kind", "workflow" => "bb_work", "state" => "review", "project_id" => $project->id()]);
+  $ticket->save();
+  $types->getStorage("bb_run")->create(["ticket_id" => $ticket->id(), "conductor_id" => $runner->id(), "state" => "done", "state_at_start" => "working"] + $owner)->save();
+  foreach ($values as $field => $value) {
+    $ticket->set($field, $value);
+  }
+  $ticket->save();
+}
 echo "seeded\n";'
 
 export REGISTRY_IMAGE_PHP=$branch_image
@@ -118,5 +133,11 @@ foreach (["open", "draft", "billed"] as $kind) {
   foreach ($found as $entry) {
     $entry->get("billing_status")->value === $kind ?: throw new \RuntimeException("billing status lost: $kind");
   }
+}
+// An open ticket holds a place on the machine of its last run; a frozen or closed one holds none.
+foreach (["open" => "Update machine", "frozen" => NULL, "closed" => NULL] as $kind => $machine) {
+  $found = $types->getStorage("bb_ticket")->loadByProperties(["title" => "Update place $kind"]);
+  $ticket = reset($found) ?: throw new \RuntimeException("$kind ticket lost");
+  $ticket->get("place_machine")->entity?->label() === $machine ?: throw new \RuntimeException("wrong place of the $kind ticket");
 }
 echo "update checks passed\n";'
