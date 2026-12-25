@@ -326,7 +326,7 @@ services:
     alias: bb_core.rank_capability
   bb_core.machine_visibility:
     class: Drupal\bb_core\Access\MachineVisibility
-    arguments: ['@entity_type.manager']
+    arguments: ['@entity_type.manager', '@bb_core.rank_capability']
   Drupal\bb_core\Access\MachineVisibilityInterface:
     alias: bb_core.machine_visibility
   # Rank permissions join the account's effective permission set through

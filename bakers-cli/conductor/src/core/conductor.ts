@@ -758,6 +758,7 @@ export class Conductor {
 
   async start() {
     const registration = this.registration();
+    const { vpnSession } = this.remote;
     const machine = this.ownsServeProcess
       ? await runStartHooks(
           this.config.hookListeners ?? [],
@@ -776,6 +777,14 @@ export class Conductor {
             id: registration.id,
             project: registration.project,
             variant: registration.conductor_name ?? this.config.variant,
+            ...(vpnSession
+              ? {
+                  vpn: {
+                    session: () =>
+                      vpnSession.call(this.remote, registration.id),
+                  },
+                }
+              : {}),
           },
           (reason) => this.logger.warn({ conductorId: this.id }, reason),
         )

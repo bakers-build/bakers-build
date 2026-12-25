@@ -124,6 +124,23 @@ final class VpnSessionTest extends KernelTestBase {
   }
 
   /**
+   * The runner learns its machine's SSH user, bakers by default.
+   */
+  public function testSshUser(): void {
+    self::assertSame('bakers', $this->session($this->conductorOwner)->getField('ssh_user'), 'no machine yet');
+    $machine = $this->createEntity('bb_machine', [
+      'name' => 'box',
+      'host_key' => 'box',
+      'owner_user_id' => $this->conductorOwner->id(),
+    ]);
+    $this->conductor->set('machine', $machine->id())->save();
+    self::assertSame('bakers', $this->session($this->conductorOwner)->getField('ssh_user'));
+
+    $machine->set('ssh_user', 'cw')->save();
+    self::assertSame('cw', $this->session($this->conductorOwner)->getField('ssh_user'));
+  }
+
+  /**
    * Another user's conductor is refused.
    */
   public function testOtherUsersConductor403(): void {

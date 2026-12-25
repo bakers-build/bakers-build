@@ -8,7 +8,7 @@
       "type": "string",
       "minLength": 1,
       "pattern": "^[^\\s\\u0000-\\u001f\\u007f:/?#@\\\\]+$",
-      "description": "Account in the published SSH connection URL; default bakers. Without it no Tailscale IPv4 address is published."
+      "description": "Account in the published Tailscale IPv4 address; without it none is published. In the private network the machine's setting SSH user counts instead."
     },
     "ssh_port": {
       "type": "integer",

@@ -6,6 +6,7 @@ import {
   MACHINE_TAG,
   type Policy,
   render,
+  tagOf,
 } from './policy.js';
 import {
   caller,
@@ -30,6 +31,8 @@ export interface NetworkData {
     viewers: string[];
     /** The waiting Tailscale login of the machine's runner. */
     login_id: string | null;
+    /** The local user SSH signs in as; an older server sends none. */
+    ssh_user?: unknown;
   }[];
   members: string[];
 }
@@ -41,8 +44,6 @@ export class Stop extends Error {}
 const MACHINE_USER = 'bb-machines';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-
-const tagOf = (uuid: string): string => `tag:bb-m-${uuid}`;
 
 /**
  * One cycle for a workspace's own Headscale: write the access rules, delete the
@@ -309,8 +310,10 @@ function rules(
       : [];
   });
   const policy = render(
-    data.machines.map(({ machine_id, viewers }) => ({
+    data.machines.map(({ machine_id, uuid, viewers, ssh_user }) => ({
       machine_id,
+      uuid,
+      ssh_user,
       viewers: viewers.flatMap((uuid) => mails.get(uuid) ?? []),
     })),
     devices,

@@ -78,10 +78,11 @@ final class BbMachineRouteProvider extends AdminHtmlRouteProvider {
     $restart->setOption('parameters', ['bb_machine' => ['type' => 'entity:bb_machine']]);
     $this->pinOwner($restart);
     $collection->add('entity.bb_machine.restart_form', $restart);
-    // Disable stops every runner; the owner's update, beside Delete.
+    // Disable stops every runner. It needs delete access like Delete beside it:
+    // a workspace admin's update opens the SSH user only.
     $disable = new Route('/user/{user}/machine/{bb_machine}/disable', [
       '_entity_form' => 'bb_machine.disable',
-    ], ['_entity_access' => 'bb_machine.update']);
+    ], ['_entity_access' => 'bb_machine.delete']);
     $disable->setOption('parameters', ['bb_machine' => ['type' => 'entity:bb_machine']]);
     $this->pinOwner($disable);
     $this->cookieOnly($disable);

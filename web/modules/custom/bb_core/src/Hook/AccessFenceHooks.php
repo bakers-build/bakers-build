@@ -53,7 +53,7 @@ final class AccessFenceHooks {
       'name', 'description', 'image', 'key', 'repository', 'env_vars',
       'coder_config', 'teams',
     ],
-    'bb_machine' => ['name', 'max_parallel', 'assignment', 'vpn_opt_in'],
+    'bb_machine' => ['name', 'max_parallel', 'assignment', 'vpn_opt_in', 'ssh_user'],
     'bb_conductor' => ['label', 'active', 'states', 'assignment', 'autostart'],
   ];
 
