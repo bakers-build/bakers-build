@@ -1,0 +1,11 @@
+#!/bin/bash
+## Description: Run the functional contracts as Playwright BDD scenarios against the recipe-test site, with the browser of the ticket VM's playwright kit.
+## Usage: bakers-test-functional
+## Example: ddev bakers-test-functional
+
+set -euo pipefail
+site="${DDEV_PRIMARY_URL#*://}"
+cd "$DDEV_APPROOT/tests/playwright"
+export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/playwright/browsers}"
+export MAILPIT_BASE_URL="${MAILPIT_BASE_URL:-http://${site%%:*}:8025}"
+npm test -- --grep @functional
