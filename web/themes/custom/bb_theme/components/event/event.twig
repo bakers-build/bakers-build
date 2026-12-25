@@ -31,15 +31,14 @@
   'test': 'before:bg-state-offline',
   'failed': 'before:bg-state-attention-mark'
 } %}
-{#- THE COMPACT ROW: one 36 px line for the project Overview - avatar and who,
-    what, ticket, title and detail, and when in fixed columns. No tag, no role badge and
-    no rich body; every other feed keeps the full entry below. Below `md` the
-    row wraps and the who column may shrink and the what column wrap, so the
-    row fits a phone instead of widening the page; the order stays (BAKERS-57). -#}
+{#- THE COMPACT ROW: two lines for an activity feed - the ticket and when, then
+    what happened, who, facts, links and detail. The identifier column has one
+    minimum width, so titles line up. Below `md` the title wraps instead of
+    being cut, and the identifier link is a touch target. -#}
 {#- THE DOT MARKER (BAKERS-520): a compact activity row as one sentence -
     a neutral dot, then "<Actor> <statement> <ticket> <title> <detail>", its
     facts and links after a middot, then when. -#}
-{% if compact|default(false) and marker|default('avatar') == 'dot' %}
+{% if compact|default(false) and marker|default('') == 'dot' %}
 <article{{ (attributes ?: create_attribute()).addClass(['event', 'flex', 'items-center', 'gap-stack', 'min-h-10', 'min-w-0']) }}>
   <span class="shrink-0 size-2 rounded-full bg-state-offline" aria-hidden="true"></span>
   <p class="flex-1 min-w-0 text-body text-text-light">
@@ -54,20 +53,26 @@
   {% if timestamp %}{{ include('bb_theme:time', { label: timestamp, datetime: datetime|default(''), title: timestamp_title|default(''), attributes: create_attribute({ class: ['shrink-0', 'text-meta', 'text-text-light'] }) }, with_context = false) }}{% endif %}
 </article>
 {% elseif compact|default(false) %}
-<article{{ (attributes ?: create_attribute()).addClass(['event', 'flex', 'items-center', 'gap-stack', 'max-md:flex-wrap', 'min-h-9', 'min-w-0', 'border-b', 'border-border-2']) }}>
-  <span class="flex md:w-55 max-md:max-w-full shrink-0 items-center gap-inline min-w-0">
-    {{- include('bb_theme:person', { variant: 'compact', initials: author_initials, color: author_color|default(role == 'agent' ? 'running' : 'lease'), size: 'sm' }, with_context = false) -}}
-    <span class="min-w-0 truncate text-body-strong text-text">{{ author_name }}</span>
-  </span>
-  <span class="md:min-w-22 max-md:max-w-full shrink-0 md:whitespace-nowrap text-body text-text-light">{{ statement }}</span>
+{% set link_classes = 'text-link no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring' %}
+<article{{ (attributes ?: create_attribute()).addClass(['event', 'flex', 'items-baseline', 'gap-inline', 'py-inline-xs', 'min-w-0', 'border-b', 'border-border-2']) }}>
   {% if subject_url %}
-    <a class="w-20 shrink-0 max-md:min-h-touch max-md:content-center md:truncate max-md:wrap-anywhere font-mono text-data text-link no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ subject_url }}">{{ subject_label }}</a>
+    <a class="min-w-20 shrink-0 max-md:min-h-touch font-mono text-data {{ link_classes }}" href="{{ subject_url }}">{{ subject_label }}</a>
   {% elseif subject_label %}
-    <span class="w-20 shrink-0 md:truncate max-md:wrap-anywhere font-mono text-data text-text-light">{{ subject_label }}</span>
+    <span class="min-w-20 shrink-0 font-mono text-data text-text-light">{{ subject_label }}</span>
   {% endif %}
-  {#- The ticket's title takes the flexible column, ahead of the detail. -#}
-  <span class="flex-1 min-w-0 truncate text-body text-text">{{ subject_title }}{% if subject_title and detail %} · {% endif %}{{ detail }}</span>
-  {% if timestamp %}{{ include('bb_theme:time', { label: timestamp, datetime: datetime|default(''), title: timestamp_title|default(''), attributes: create_attribute({ class: ['shrink-0', 'text-meta', 'text-text-light'] }) }, with_context = false) }}{% endif %}
+  <div class="flex-1 min-w-0">
+    <div class="flex items-baseline gap-inline">
+      <span class="flex-1 min-w-0 md:truncate max-md:wrap-anywhere text-item-title text-text">{{ subject_title }}</span>
+      {% if timestamp %}{{ include('bb_theme:time', { label: timestamp, datetime: datetime|default(''), title: timestamp_title|default(''), attributes: create_attribute({ class: ['shrink-0', 'text-meta', 'text-text-light'] }) }, with_context = false) }}{% endif %}
+    </div>
+    <p class="m-0 wrap-anywhere text-meta text-text-light">
+      {%- if statement_label %}<span aria-hidden="true">{{ statement }}</span><span class="sr-only">{{ statement_label }}</span>{% else %}{{ statement }}{% endif %}
+      {%- if author_name %} · {{ author_name }}{% endif %}
+      {%- for fact in facts|default([]) %} · {{ fact }}{% endfor %}
+      {%- for link in links|default([])|filter(link => link.url is defined) %} · <a class="{{ link_classes }}" href="{{ link.url }}">{{ link.title }}</a>{% endfor %}
+      {%- if detail %} · {{ detail }}{% endif -%}
+    </p>
+  </div>
 </article>
 {% else %}
 {% set typed = tag is not empty %}

@@ -40,7 +40,7 @@
         $string($exists($m.tickets_taken) ? $m.tickets_taken : 0) & " of "
         & $string($exists($m.max_parallel) ? $m.max_parallel : 1) & " places taken"), {
         "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:zone",
-        "props": { "inset": "none", "gap": "sm" },
+        "props": { "inset": "none", "gap": "none" },
         "slots": {
           "heading": "Activities",
           "actions": [{ "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:button", "props": { "label": "Refresh", "variant": "neutral" } }],

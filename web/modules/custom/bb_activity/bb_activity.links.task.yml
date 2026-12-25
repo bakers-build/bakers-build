@@ -5,3 +5,34 @@ view.activities.ticket:
   route_name: view.activities.ticket
   base_route: entity.bb_ticket.canonical
   weight: 4
+
+# The Activities tab of each entity whose Overview lists its newest five.
+view.activities.project_page:
+  title: 'Activities'
+  route_name: view.activities.project_page
+  base_route: entity.bb_project.canonical
+  weight: 5.8
+
+view.activities.team_page:
+  title: 'Activities'
+  route_name: view.activities.team_page
+  base_route: entity.bb_team.canonical
+  weight: 5.5
+
+view.activities.group_page:
+  title: 'Activities'
+  route_name: view.activities.group_page
+  base_route: entity.bb_group.canonical
+  weight: 1.5
+
+view.activities.machine_page:
+  title: 'Activities'
+  route_name: view.activities.machine_page
+  base_route: entity.bb_machine.canonical
+  weight: 1
+
+view.activities.conductor_page:
+  title: 'Activities'
+  route_name: view.activities.conductor_page
+  base_route: entity.bb_conductor.canonical
+  weight: 1

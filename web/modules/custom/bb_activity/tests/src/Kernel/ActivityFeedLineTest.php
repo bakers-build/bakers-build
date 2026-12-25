@@ -234,6 +234,48 @@ final class ActivityFeedLineTest extends KernelTestBase {
   }
 
   /**
+   * The compact row names nobody when neither a person nor a run is recorded.
+   */
+  public function testCompactRowNamesNobodyWhenNobodyIsRecorded(): void {
+    $values = ['kind' => 'status_changed', 'previous_state' => 'plan', 'new_state' => 'working'];
+    $compact = ['compact' => TRUE];
+    $props = $this->line(['actor' => 0] + $values, $compact);
+    self::assertArrayNotHasKey('author_name', $props);
+    self::assertArrayNotHasKey('author_initials', $props);
+
+    $person = $this->createUser([], 'nora-lead');
+    self::assertSame('nora-lead', $this->line(['actor' => $person->id()] + $values, $compact)['author_name']);
+    $run = ['run_id' => $this->run->id(), 'conductor_id' => $this->conductor->id()];
+    self::assertSame('Agent on feed-node', $this->line(['actor' => 0] + $run + $values, $compact)['author_name']);
+
+    // The ticket's own tab keeps its sentence, which needs a subject.
+    self::assertSame('System', $this->line(['actor' => 0] + $values, ['compact' => TRUE, 'in_ticket' => TRUE])['author_name']);
+  }
+
+  /**
+   * The compact row words a status change as an arrow, spoken as a sentence.
+   */
+  public function testCompactRowWordsStatusChangeAsArrow(): void {
+    $values = ['kind' => 'status_changed', 'previous_state' => 'review', 'new_state' => 'done'];
+    $props = $this->line($values, ['compact' => TRUE]);
+    self::assertSame('Review → Done', $props['statement']);
+    self::assertSame('Moved from Review to Done', $props['statement_label']);
+
+    $props = $this->line(['previous_state' => ''] + $values, ['compact' => TRUE]);
+    self::assertSame('Moved to Done', $props['statement']);
+    self::assertArrayNotHasKey('statement_label', $props);
+
+    $props = $this->line(['kind' => 'created', 'new_state' => 'working'], ['compact' => TRUE]);
+    self::assertSame('Created in Working', $props['statement']);
+
+    foreach ([[], ['compact' => TRUE, 'in_ticket' => TRUE]] as $settings) {
+      $props = $this->line($values, $settings);
+      self::assertSame('moved from Review to Done', $props['statement']);
+      self::assertArrayNotHasKey('statement_label', $props);
+    }
+  }
+
+  /**
    * A row's time names its exact instant for the `<time>` element and hover.
    */
   public function testRowTimeCarriesItsExactInstant(): void {
