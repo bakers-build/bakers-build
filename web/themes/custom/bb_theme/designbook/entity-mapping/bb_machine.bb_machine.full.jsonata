@@ -2,13 +2,16 @@
   /* The machine detail body, one `canvas` like the shipped display
      (config/sync/core.entity_view_display.bb_machine.bb_machine.full.yml).
 
-     `main`: the Activities zone, its Refresh control and its rows (none are
-     pinned to a machine, so the empty text). `inspector`: one surface whose
+     `main`: the Tickets zone, how many of its places the machine has given
+     away and the tickets that hold them (none are pinned to a machine, so the
+     count alone), then the Activities zone, its Refresh control and its rows
+     (the empty text, for the same reason). `inspector`: one surface whose
      one zone is the machine's single card —
        Identity   editable name and max parallel (one Save) plus read-only
                   Host key, Owner and Current load.
 
-     Drupal fills the Activities zone (the `activities` view) and
+     Drupal fills the Tickets zone (the `bb_machine_places` source), the
+     Activities zone (the `activities` view) and
      the card (the shared detail-card `entity_form`) from sources, so the
      preview pins their reader output as text and names only canvas,
      inspector and zone — the same convention as the units that have a sync
@@ -33,7 +36,9 @@
   [{
     "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:canvas",
     "slots": {
-      "main": [{
+      "main": [$zone("Tickets",
+        $string($exists($m.tickets_taken) ? $m.tickets_taken : 0) & " of "
+        & $string($exists($m.max_parallel) ? $m.max_parallel : 1) & " places taken"), {
         "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:zone",
         "props": { "inset": "none", "gap": "none" },
         "slots": {

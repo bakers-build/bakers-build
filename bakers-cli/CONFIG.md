@@ -3,8 +3,8 @@
 The maintained reference is [Configuration](../docs/configuration/index.md).
 
 A machine is an id plus a label: `bakers init` generates a UUID `machine_id` for a new machine in
-`~/.bakers/machine.config.js` (an existing machine keeps its id) and asks for its `label`. The machine's run budget
-(`max_parallel`) is set on the machine in the backend, default 5; a leftover key in a config file fails as an unknown key. A runner is machine + project +
+`~/.bakers/machine.config.js` (an existing machine keeps its id) and asks for its `label`. The number of tickets
+the machine takes on (`max_parallel`) is set on the machine in the backend, default 5; a leftover key in a config file fails as an unknown key. A runner is machine + project +
 variant (the config file's stem): bakers derives its `conductor_id` as
 `<machine_id>-<project>-<variant>` at runtime and never writes it to a config. See [Machines](../docs/configuration/machine.md) and
 [Runner configuration](../docs/configuration/project.md).

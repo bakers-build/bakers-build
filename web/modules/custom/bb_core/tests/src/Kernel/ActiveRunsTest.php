@@ -60,7 +60,6 @@ final class ActiveRunsTest extends ClaimKernelTestBase {
     self::assertSame($active, $this->activeRuns->isActive($run));
     self::assertSame($active, $this->activeRuns->has($ticket));
     self::assertSame($active ? [(int) $ticket->id() => [$id]] : [], array_map($this->ids(...), $this->activeRuns->forTickets([(int) $ticket->id()])));
-    self::assertSame($active ? [$id] : [], $this->ids($this->activeRuns->onMachine($machine)));
     self::assertSame($open ? [$id] : [], $this->ids($this->activeRuns->openRuns($ticket)));
     self::assertSame($open ? [$id] : [], $this->ids($this->activeRuns->openOnMachine($machine)));
   }
@@ -133,7 +132,7 @@ final class ActiveRunsTest extends ClaimKernelTestBase {
     $box = $this->machineOf($this->conductor, 'box');
     $laptop = $this->machineOf($other, 'laptop');
 
-    self::assertSame($this->ids([$here]), $this->ids($this->activeRuns->onMachine($box)));
+    self::assertSame($this->ids([$here]), $this->ids($this->activeRuns->openOnMachine($box)));
     self::assertSame($this->ids([$there]), $this->ids($this->activeRuns->openOnMachine($laptop)));
     self::assertSame($this->ids([$there]), $this->ids($this->activeRuns->openRuns($ticket, (int) $this->conductor->id())));
   }

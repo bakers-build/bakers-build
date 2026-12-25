@@ -22,7 +22,7 @@ export interface ConductorDetail {
   lastPid: number | undefined;
   status: ConductorStatus;
   lastSeen: number;
-  currentLoad: number;
+  ticketsTaken: number;
   maxParallel: number;
   /** THIS record's machine host_key, for the `mine` derivation. */
   hostKey: string | undefined;
@@ -87,7 +87,12 @@ export async function loadConductorDetail(
       nowSeconds,
     ),
     lastSeen,
-    currentLoad: num(machineAttrs.current_load) ?? num(attrs.current_load) ?? 0,
+    // An older server counts runs only.
+    ticketsTaken:
+      num(machineAttrs.tickets_taken) ??
+      num(machineAttrs.current_load) ??
+      num(attrs.current_load) ??
+      0,
     maxParallel: num(machineAttrs.max_parallel) ?? num(attrs.max_parallel) ?? 0,
     hostKey,
     autostart: attrs.autostart === true,

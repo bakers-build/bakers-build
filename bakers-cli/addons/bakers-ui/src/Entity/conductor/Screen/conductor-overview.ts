@@ -43,7 +43,7 @@ function conductorOverviewRows(
     `PID: ${detail.lastPid ?? '-'}`,
     // Stated explicitly as the machine's own budget, not the conductor's:
     // several conductors can share one host's capacity.
-    `Load: ${detail.currentLoad}/${detail.maxParallel} (machine budget)`,
+    `Tickets: ${detail.ticketsTaken}/${detail.maxParallel} (machine budget)`,
     `Autostart: ${detail.autostart ? 'yes' : 'no'}`,
   ];
 }

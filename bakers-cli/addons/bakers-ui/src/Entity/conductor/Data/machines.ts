@@ -12,8 +12,8 @@ export interface MachineRow {
   hostKey: string;
   /** Online when any of its conductors is. */
   online: boolean;
-  /** The machine's reported `current_load`: its active runs. */
-  active: number;
+  /** The tickets it has taken on; on an older server its active runs. */
+  ticketsTaken: number;
   conductorIds: string[];
   ownerUserId: string | null;
 }
@@ -55,7 +55,7 @@ export const listMachineRows = async (
       name: String(attrs.name || attrs.host_key || '(unnamed)'),
       hostKey: String(attrs.host_key ?? ''),
       online: false,
-      active: Number(attrs.current_load ?? 0),
+      ticketsTaken: Number(attrs.tickets_taken ?? attrs.current_load ?? 0),
       conductorIds: [],
       ownerUserId: relId(included, 'owner_user_id'),
     });
@@ -101,11 +101,11 @@ export const MACHINE_TABLE: ListTable<MachineRow> = {
       get: (row) => (row.online ? 'online' : 'offline'),
     },
     {
-      key: 'active',
-      label: 'ACTIVE',
+      key: 'tickets',
+      label: 'TICKETS',
       width: 8,
-      fields: ['current_load'],
-      get: (row) => String(row.active),
+      fields: ['tickets_taken'],
+      get: (row) => String(row.ticketsTaken),
     },
     {
       key: 'conductors',

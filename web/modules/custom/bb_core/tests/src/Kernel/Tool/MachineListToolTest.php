@@ -174,6 +174,7 @@ final class MachineListToolTest extends BakersToolTestBase {
       'label' => $machine->label(),
       'connection_url' => $url,
       'max_parallel' => $max_parallel,
+      'tickets_taken' => 0,
       'current_load' => 0,
       'assignment' => $machine->get('assignment')->value,
       'daemon' => 'none',

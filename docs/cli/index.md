@@ -51,7 +51,7 @@ bakers auth login
 | `--client-id <id>` | OAuth client identifier |
 | `--auth-type <type>` | `device` (default, no secret) or `client_credentials` (internal and CI use) |
 | `--secret-env <name>` | Environment variable holding the OAuth secret |
-| `--label <name>` | Machine label (default: short hostname); `bakers init` generates the machine UUID. The run budget is set on the machine in the backend |
+| `--label <name>` | Machine label (default: short hostname); `bakers init` generates the machine UUID. The number of tickets it takes on is set on the machine in the backend |
 | `--workspace-id <uuid>` | Explicit workspace UUID |
 | `--connection <id>` | Write or use the named connection `~/.bakers/connections/<id>.js` |
 | `--config <file>`, `--machine-path <file>` | Override the connection or machine file location |

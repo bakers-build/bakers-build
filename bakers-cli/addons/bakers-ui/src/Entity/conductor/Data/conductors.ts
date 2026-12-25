@@ -91,7 +91,8 @@ export interface ConductorRow extends Conductor {
   lastSeen: number;
   /** Unix seconds the lease runs out; 0 when unset. */
   leaseExpiresAt: number;
-  currentLoad: number;
+  /** Tickets the machine has taken on, of `maxParallel` places. */
+  ticketsTaken: number;
   maxParallel: number;
   /** The pid its serve loop last reported, if any. */
   lastPid: number | undefined;
@@ -377,18 +378,18 @@ export const CONDUCTOR_TABLE = {
     },
     {
       /**
-       * `<current>/<max>` (BB-450 AC-7) — the utilization `capacityOf()`
+       * `<taken>/<max>` (BB-450 AC-7) — the places `capacityOf()`
        * already computes from the sideloaded machine, reaching the row but no
        * column until this one. 5 fits every realistic pair (`max_parallel` is
-       * a small hand-set integer); a triple-digit load would overflow it, and
+       * a small hand-set integer); a triple-digit pair would overflow it, and
        * that is a capacity-planning problem this list only reports, not one
        * this column need budget for.
        */
       key: 'load',
       label: 'LOAD',
       width: 5,
-      fields: ['current_load', 'max_parallel'],
-      get: (row: ConductorRow) => `${row.currentLoad}/${row.maxParallel}`,
+      fields: ['tickets_taken', 'max_parallel'],
+      get: (row: ConductorRow) => `${row.ticketsTaken}/${row.maxParallel}`,
     },
   ],
 } as const satisfies ListTable<ConductorRow, ConductorListContext>;
@@ -458,14 +459,15 @@ function asResource(raw: JsonApiResource): Resource {
 function capacityOf(
   raw: JsonApiResource,
   machinesById: Map<string, JsonApiResource>,
-): { currentLoad: number; maxParallel: number } {
+): { ticketsTaken: number; maxParallel: number } {
   const machineId = singleRelId(raw.relationships?.machine);
   const machine = machineId ? machinesById.get(machineId) : undefined;
   const attrs = raw.attributes ?? {};
   return {
-    // Prefer machine.current_load; process telemetry / legacy conductor attrs
-    // only when the host row is missing during cutover.
-    currentLoad:
+    // An older server counts runs only; process telemetry / legacy conductor
+    // attrs only when the host row is missing during cutover.
+    ticketsTaken:
+      num(machine?.attributes?.tickets_taken) ??
       num(machine?.attributes?.current_load) ??
       num(attrs.reported_load) ??
       num(attrs.current_load) ??
@@ -517,7 +519,7 @@ const toConductorRow = (
   // `typeof === 'number'` guard here is what made a live conductor read `stale`.
   const lastSeen = toUnixSeconds(r.attr('last_seen')) ?? 0;
   const leaseExpiresAt = toUnixSeconds(r.attr('lease_expires_at')) ?? 0;
-  const { currentLoad, maxParallel } = capacityOf(raw, machinesById);
+  const { ticketsTaken, maxParallel } = capacityOf(raw, machinesById);
   const { hostKey, machineLabel, machineOwnerUserId } = machineOf(
     raw,
     machinesById,
@@ -527,7 +529,7 @@ const toConductorRow = (
     workspaceRoot,
     lastSeen,
     leaseExpiresAt,
-    currentLoad,
+    ticketsTaken,
     maxParallel,
     lastPid: num(r.attr('last_pid')),
     conductorName: str(r.attr('conductor_name')),

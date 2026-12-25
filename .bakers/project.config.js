@@ -29,7 +29,7 @@ export default {
     'both-bakeries': { label: 'Member of both bakeries', authenticate: 'login' },
     'no-bakery': { label: 'No bakery', authenticate: 'login', expect: 'denied' },
   },
-  // The run budget (`max_parallel`) is set on the machine in the backend,
+  // The number of tickets (`max_parallel`) is set on the machine in the backend,
   // default 5. A `max_parallel` here is ignored with a warning.
   // Lifecycle hooks are conductor-owned + best-effort: the conductor runs each
   // (after_create/before_run/after_done) in the worktree, logs loudly +

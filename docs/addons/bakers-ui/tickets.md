@@ -54,7 +54,8 @@ In the terminal UI, press `f` on the ticket; `"frozen":false` or `f` again relea
 Freezing ends the ticket's active run: the server cancels it with the note `frozen by <account>`. The runner that holds the ticket's worktree notices the change on its next poll and:
 
 - stops the cancelled run's agent and keeps the worktree;
-- runs the [`on_freeze` or `on_resume` hook](/provision/add-lifecycle-hooks#when-each-hook-runs) once in that worktree;
+- runs the [`on_freeze` hook](/provision/add-lifecycle-hooks#when-each-hook-runs) once in that worktree;
+- stops the ticket's VM, if its runtime has one, and keeps its disk; a failed stop is retried on every poll;
 - marks the worktree's herdr workspace with the display-only token `bb_frozen`, and clears it on unfreeze.
 
 herdr shows the token in its left-hand sidebar once a row names it. Add it to `~/.config/herdr/config.toml`:
@@ -64,9 +65,9 @@ herdr shows the token in its left-hand sidebar once a row names it. Add it to `~
 rows = [["state_icon", "workspace", "$bb_frozen"], ["branch", "git_status"]]
 ```
 
-A ticket without a worktree on that machine gets no hook and no marker. The runner records the frozen tickets it has seen in `.bakers/<config name>.frozen.json` beside its config, so a restart or a one-shot `bakers runner once` does not repeat `on_freeze`, and a ticket unfrozen while the runner was down gets its `on_resume` on the next poll.
+A ticket without a worktree on that machine gets no hook and no marker. The runner records the frozen tickets it has seen in `.bakers/<config name>.frozen.json` beside its config, so a restart or a one-shot `bakers runner once` does not repeat `on_freeze`, and a ticket unfrozen while the runner was down still gets its `on_resume`.
 
-`on_resume` runs whenever a ticket leaves the runner's frozen list, so closing or reassigning a frozen ticket whose worktree still exists runs it too. A runner follows its first 50 frozen tickets; any beyond that get no hooks. The server records the freeze time in `frozen_at`; clients cannot write it.
+A frozen ticket holds no place on its machine. After unfreezing it needs a free one again; `on_resume` runs at its next run, before `before_run`, when the VM is up and the worktree is still the same. Closing or reassigning a frozen ticket runs no `on_resume`. A runner follows its first 50 frozen tickets; any beyond that get no hooks, and an hourly check stops their VM. The server records the freeze time in `frozen_at`; clients cannot write it.
 
 ## Restart a ticket
 

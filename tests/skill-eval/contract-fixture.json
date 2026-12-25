@@ -3100,8 +3100,13 @@
                 },
                 "max_parallel": {
                   "type": "integer",
-                  "description": "Runs the machine takes at once.",
+                  "description": "Tickets the machine takes on at once; a ticket keeps its place between its runs, until it is done, cancelled or frozen.",
                   "title": "Max parallel"
+                },
+                "tickets_taken": {
+                  "type": "integer",
+                  "description": "Tickets that hold one of the max_parallel places now.",
+                  "title": "Tickets taken"
                 },
                 "current_load": {
                   "type": "integer",
@@ -3189,6 +3194,7 @@
                 "machine_id",
                 "name",
                 "max_parallel",
+                "tickets_taken",
                 "current_load",
                 "assignment",
                 "conductors"

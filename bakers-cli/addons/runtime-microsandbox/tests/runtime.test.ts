@@ -231,7 +231,7 @@ const deps = (over: Partial<MicrosandboxDeps> = {}): MicrosandboxDeps => ({
 const runtime = (
   options: MicrosandboxOptions = {},
   over: Partial<MicrosandboxDeps> = {},
-) => microsandboxRuntime({ maxSandboxes: 10, ...options }, deps(over));
+) => microsandboxRuntime(options, deps(over));
 
 const modelApi = {
   target: 'https://api.anthropic.com',

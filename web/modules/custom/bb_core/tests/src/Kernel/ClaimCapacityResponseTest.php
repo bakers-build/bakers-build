@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Capacity refusals remain visible when reported load understates occupancy.
+ * Capacity refusals remain visible when reported load understates the places.
  */
 #[Group('bb_core')]
 final class ClaimCapacityResponseTest extends ClaimKernelTestBase {
@@ -49,6 +49,7 @@ final class ClaimCapacityResponseTest extends ClaimKernelTestBase {
     $target = $this->seedAssignedTicket('review', 'CAPACITY-TARGET');
     for ($i = 0; $i < 9; $i++) {
       $ticket = $this->seedAssignedTicket('working', 'CAPACITY-' . $i);
+      $this->container->get('database')->update('bb_ticket')->fields(['place_machine' => $machine->id()])->condition('id', $ticket->id())->execute();
       $run = $this->seedRun($ticket, 'working', 'running', 1);
       if ($i >= 7) {
         $ticket->set('conductor_id', $sibling->id())->save();
@@ -80,7 +81,7 @@ final class ClaimCapacityResponseTest extends ClaimKernelTestBase {
     $this->writeClosedColumn($target, TRUE);
     $this->assertSame(204, $resource->process($request)->getStatusCode());
     $this->writeClosedColumn($target, FALSE);
-    $run->setRunState('done')->save();
+    $this->reloadTicket($ticket)->set('frozen', TRUE)->save();
     $claimed = $this->claimService->claimNext($this->conductor);
     $this->assertNotNull($claimed);
     $this->assertSame((int) $target->id(), $claimed->getTicketId());

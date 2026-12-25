@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Claim;
 
 use Drupal\Component\Datetime\TimeInterface;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Lock\LockBackendInterface;
@@ -116,7 +117,7 @@ final class TicketClaimService {
 
       $checked_state = (string) $fresh->get('state')->value;
       $this->assertEligible($fresh, $conductor);
-      $machine_lock = $this->assertMachineCapacity($conductor);
+      $machine_lock = $this->assertMachineCapacity($fresh, $conductor);
 
       $now = $this->time->getRequestTime();
       $run = $this->entityTypeManager->getStorage('bb_run')->create([
@@ -133,6 +134,7 @@ final class TicketClaimService {
       ]);
       $run->save();
       assert($run instanceof BbRunInterface);
+      $this->takePlace($fresh, $conductor);
 
       $ticket_storage->resetCache([$fresh->id()]);
       $recheck = $ticket_storage->load($fresh->id());
@@ -165,7 +167,8 @@ final class TicketClaimService {
    * Claims the best matching ticket for the conductor, or NULL when none found.
    *
    * Queries up to CANDIDATE_LIMIT tickets in the conductor's project that are
-   * assigned to it (or that are unclassified — no workflow yet), sorts them by
+   * assigned to it (or that are unclassified — no workflow yet), plus those
+   * that already hold a place on its machine, sorts them by
    * priority then creation time, and attempts to claim each one in order,
    * skipping candidates that race away. A configured state list narrows the
    * candidates to those states; an empty list applies no state filter — the
@@ -201,7 +204,6 @@ final class TicketClaimService {
     if (!(bool) $conductor->get('active')->value) {
       return new ClaimNextResult();
     }
-    $states = $conductor->getStates();
     $project_id = $conductor->get('project_id')->target_id;
     if (!is_numeric($project_id) || !$this->ownerAccess->ownerHasAccess($conductor, (int) $project_id)) {
       return new ClaimNextResult();
@@ -209,16 +211,47 @@ final class TicketClaimService {
 
     // Reap this conductor's claimed-but-never-started zombies up front: any of
     // its runs still `claimed` past their lease is expired here, so it stops
-    // counting toward capacity (activeRunCount counts only [claimed,running])
-    // and its ticket becomes claimable again — including as a candidate in this
-    // very call. No cron: a claimed run carries no work (no transcript), so
-    // there is nothing to preserve; the next claim mints a fresh run.
+    // blocking its ticket, which becomes claimable again — including as a
+    // candidate in this very call. No cron: a claimed run carries no work (no
+    // transcript), so there is nothing to preserve; the next claim mints a
+    // fresh run.
     $this->expireStaleClaims($conductor);
 
+    $withheld = NULL;
+    foreach ($this->candidates($conductor, (int) $project_id, $exclude_tickets) as $candidate) {
+      try {
+        return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds));
+      }
+      catch (MachineCapacityException $e) {
+        // Keep trying: another candidate may already hold a place.
+        $withheld = $e;
+      }
+      catch (ClaimConflictException) {
+        // Candidate raced away or failed a per-conductor dimension.
+      }
+    }
+    return new ClaimNextResult(capacity: $withheld);
+  }
+
+  /**
+   * The tickets the conductor may try to claim, in claim order.
+   *
+   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
+   *   The conductor requesting the next assignment.
+   * @param int $project_id
+   *   The conductor's project.
+   * @param string[] $exclude_tickets
+   *   UUIDs of tickets to leave out.
+   *
+   * @return list<\Drupal\bb_core\Entity\BbTicketInterface>
+   *   The newest CANDIDATE_LIMIT tickets and all that hold a place on the
+   *   conductor's machine.
+   */
+  private function candidates(BbConductorInterface $conductor, int $project_id, array $exclude_tickets): array {
     $storage = $this->entityTypeManager->getStorage('bb_ticket');
     $query = $storage->getQuery()
       ->accessCheck(FALSE)
-      ->condition('project_id', (int) $project_id)
+      ->condition('project_id', $project_id)
       // Closed tickets are finished and never claimable, but they stay assigned
       // to their conductor forever. Without this filter a lifetime backlog of
       // closed tickets fills the bounded candidate window and starves the open,
@@ -236,8 +269,7 @@ final class TicketClaimService {
       // freshly-active claimable tickets inside the bounded window even if the
       // live (non-closed) set ever exceeds CANDIDATE_LIMIT.
       ->sort('changed', 'DESC')
-      ->sort('id', 'DESC')
-      ->range(0, self::CANDIDATE_LIMIT);
+      ->sort('id', 'DESC');
     if ($exclude_tickets !== []) {
       $query->condition('uuid', $exclude_tickets, 'NOT IN');
     }
@@ -248,37 +280,29 @@ final class TicketClaimService {
     // its project.
     $classified = $query->andConditionGroup()
       ->condition('conductor_id', $conductor->id());
+    $states = $conductor->getStates();
     if ($states !== []) {
       $classified->condition('state', $states, 'IN');
     }
     $orEligible = $query->orConditionGroup()
       ->condition($classified)
       ->notExists('workflow');
-    $ids = $query->condition($orEligible)->execute();
-    if ($ids === []) {
-      return new ClaimNextResult();
+    $query->condition($orEligible);
+    // The tickets that hold a place here come on top of the window: on a full
+    // machine nothing else is claimable, and newer waiting tickets would fill
+    // it for good.
+    $placed = [];
+    $machine = $conductor->getMachine();
+    if ($machine !== NULL) {
+      $placed = (clone $query)->condition('place_machine', $machine->id())->execute();
     }
-
+    $ids = $placed + $query->range(0, self::CANDIDATE_LIMIT)->execute();
     $candidates = array_values(array_filter(
       $storage->loadMultiple($ids),
       static fn ($ticket): bool => $ticket instanceof BbTicketInterface,
     ));
     usort($candidates, self::compareCandidates(...));
-
-    $withheld = NULL;
-    foreach ($candidates as $candidate) {
-      try {
-        return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds));
-      }
-      catch (MachineCapacityException $e) {
-        // Keep trying: another candidate may retire its previous-state run.
-        $withheld = $e;
-      }
-      catch (ClaimConflictException) {
-        // Candidate raced away or failed a per-conductor dimension.
-      }
-    }
-    return new ClaimNextResult(capacity: $withheld);
+    return $candidates;
   }
 
   /**
@@ -352,17 +376,17 @@ final class TicketClaimService {
   }
 
   /**
-   * Enforces the shared host budget as a hard ceiling at the claim seam.
+   * Refuses a new ticket while all places of the machine are taken.
    *
-   * The machine's own `max_parallel` bounds the number of live runs
-   * (active, as ActiveRuns decides it) carried by conductors linked to it —
-   * counted from `bb_run` rows, not the lagging `reported_load` telemetry, so a
-   * crashed conductor's abandoned claims free capacity again as they expire.
-   * A machine-scoped lock is held across the count-and-mint so two
-   * concurrent claims on the same machine cannot both pass the count. A
-   * conductor with no linked machine is
-   * unbounded, matching today's behaviour.
+   * The machine's own `max_parallel` bounds the tickets it has taken on,
+   * across its conductors, not their runs. A ticket that already holds a place
+   * here passes, also above the limit. A machine-scoped lock is held across
+   * the count-and-mint so two concurrent claims on the same machine cannot
+   * both pass the count. A conductor with no linked machine is unbounded,
+   * matching today's behaviour.
    *
+   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
+   *   The freshly reloaded ticket to claim.
    * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
    *   The conductor requesting the claim.
    *
@@ -371,9 +395,9 @@ final class TicketClaimService {
    *   run is minted, or NULL when the conductor carries no machine link.
    *
    * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when the machine is already at its budget.
+   *   Thrown when the ticket holds no place and none is free.
    */
-  private function assertMachineCapacity(BbConductorInterface $conductor): ?string {
+  private function assertMachineCapacity(BbTicketInterface $ticket, BbConductorInterface $conductor): ?string {
     $machine = $conductor->getMachine();
     if ($machine === NULL) {
       return NULL;
@@ -382,12 +406,36 @@ final class TicketClaimService {
     if (!$this->lock->acquire($lock_name, 10.0)) {
       throw new ClaimConflictException('claim_conflict: machine is being claimed concurrently.');
     }
-    $live = count($this->activeRuns->onMachine($machine));
-    if ($live >= $machine->getMaxParallel()) {
+    if ((int) $ticket->get('place_machine')->target_id === (int) $machine->id()) {
+      return $lock_name;
+    }
+    $taken = $machine->getTicketsTaken();
+    if ($taken >= $machine->getMaxParallel()) {
       $this->lock->release($lock_name);
-      throw new MachineCapacityException($live, $machine->getMaxParallel());
+      throw new MachineCapacityException($taken, $machine->getMaxParallel());
     }
     return $lock_name;
+  }
+
+  /**
+   * Gives the ticket its place on the conductor's machine.
+   *
+   * Written on the column: a ticket save would count as an edit (`changed`,
+   * activity, triggers), and BbTicket::preSave() keeps the stored place.
+   */
+  private function takePlace(BbTicketInterface $ticket, BbConductorInterface $conductor): void {
+    $place = $conductor->getMachine()?->id();
+    if ((int) $ticket->get('place_machine')->target_id === (int) $place) {
+      return;
+    }
+    $this->database->update('bb_ticket')
+      ->fields(['place_machine' => $place])
+      ->condition('id', $ticket->id())
+      ->execute();
+    Cache::invalidateTags([
+      ...array_values($ticket->getCacheTagsToInvalidate()),
+      ...array_values($ticket->getEntityType()->getListCacheTags()),
+    ]);
   }
 
   /**
@@ -423,11 +471,11 @@ final class TicketClaimService {
    *
    * A run created `claimed` whose agent never started (never → `running`) lets
    * its `claim_expires_at` lapse. Nothing else enforces the lease, so such a
-   * run would sit `claimed` forever: counting toward the conductor's capacity
-   * (`activeRunCount` counts `[claimed,running]`) and blocking its ticket via
-   * the single-active-run gate. Flipping it to the terminal `expired` state
-   * frees both. Only `claimed` runs are touched — a `running` run is genuinely
-   * live; with no lease-renewal path its lease says nothing about liveness.
+   * run would sit `claimed` forever, blocking its ticket via the
+   * single-active-run gate. Flipping it to the terminal `expired` state frees
+   * the ticket, which keeps its place on the machine. Only `claimed` runs are
+   * touched — a `running` run is genuinely live; with no lease-renewal path
+   * its lease says nothing about liveness.
    *
    * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
    *   The conductor whose stale claims to reap.

@@ -307,6 +307,33 @@ describe('bakers conductor check / start sandbox report', () => {
     expect(process.exitCode).toBe(exitCode);
   });
 
+  it('check warns when the machine takes on more tickets than its memory carries', async () => {
+    const remote = new FakeBbRemote();
+    remote.seedMachinePlaces('box', { ticketsTaken: 0, maxParallel: 1000 });
+    await run(
+      ['check'],
+      [prepared(agent('claude', { ok: true }))],
+      fakeSpawn(),
+      {
+        kind: 'runtime',
+        id: 'sbx',
+        isolates: true,
+        requiredModules: [],
+        ticketMemory: { bytes: 64 * 1024 ** 3, warm: false },
+        preflight: async () => ({ ok: true }),
+        createRuntime: async () => {
+          throw new Error('not needed');
+        },
+      },
+      { host_key: 'box' },
+      remote,
+    );
+    expect(out[SLOTS.length + 1]).toMatch(
+      /^warning: max_parallel 1000 .* fits? this host/,
+    );
+    expect(process.exitCode).toBeUndefined();
+  });
+
   it('check prints a slot value and a sandbox cause env() returned as env(NAME)', async () => {
     await configExport(
       ({ env }: { env: (name: string) => string }) => env('CHECK_IMAGE'),
@@ -396,9 +423,10 @@ describe('bakers conductor check / start sandbox report', () => {
     spawner = fakeSpawn(),
     runtime?: RuntimePlugin,
     extra: Partial<ConductorFileConfig> = {},
+    remote = new FakeBbRemote(),
   ): Promise<void> {
     await buildConductorProgram({
-      remote: new FakeBbRemote(),
+      remote,
       config: { ...makeConfig(), ...(runtime ? { runtime } : {}), ...extra },
       agents,
       spawnConductor: spawner,

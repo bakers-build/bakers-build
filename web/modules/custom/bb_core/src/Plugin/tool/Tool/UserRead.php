@@ -139,7 +139,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           'max_parallel' => new OutputDefinition(
             data_type: 'integer',
             label: new TranslatableMarkup('Max parallel'),
-            description: new TranslatableMarkup('Runs the machine takes at once.'),
+            description: new TranslatableMarkup('Tickets the machine takes on at once; a ticket keeps its place between its runs, until it is done, cancelled or frozen.'),
+          ),
+          'tickets_taken' => new OutputDefinition(
+            data_type: 'integer',
+            label: new TranslatableMarkup('Tickets taken'),
+            description: new TranslatableMarkup('Tickets that hold one of the max_parallel places now.'),
           ),
           'current_load' => new OutputDefinition(
             data_type: 'integer',
@@ -347,6 +352,7 @@ final class UserRead extends ToolBase {
         'machine_id' => $machine->getHostKey(),
         'name' => $machine->get('name')->value,
         'max_parallel' => $machine->getMaxParallel(),
+        'tickets_taken' => $machine->getTicketsTaken(),
         'current_load' => $machine->getCurrentLoad(),
         'assignment' => $machine->getAssignment(),
         'conductors' => $by_machine[(int) $id] ?? [],

@@ -71,6 +71,16 @@ export interface BbRuntime {
   /** Extra addresses the tool server also listens on; absent = 127.0.0.1 only. */
   toolServerHosts?(): Promise<string[]>;
   /**
+   * Stop what the runtime keeps running for a frozen or moved ticket, and keep
+   * its disk for the next run; called once the ticket's runs are over and after
+   * `on_freeze`, for every runtime entry. A rejection is retried on the next poll.
+   */
+  stopTicket?(ticket: {
+    uuid: string;
+    identifier: string;
+    worktreePath: string;
+  }): Promise<void>;
+  /**
    * Remove what the runtime keeps for a closed ticket, for every runtime entry;
    * called after `after_done` and the commit backup, whatever became of the
    * worktree (`worktreePath` is '' when unknown). A rejection is retried later
@@ -135,6 +145,12 @@ export interface RuntimePlugin {
   }): string | undefined;
   /** Whether runs can start on this machine; `bakers runner check` reports it. */
   preflight?(): Promise<SandboxPreflight>;
+  /**
+   * RAM a ticket may use on this host while it holds its place, in bytes, and
+   * whether a warm-up may run one more such environment; absent: nothing outlives
+   * a run. The runner warns when `max_parallel` tickets do not fit the host.
+   */
+  readonly ticketMemory?: { bytes: number; warm: boolean };
   /** True when the runtime itself checks, before the first launch, that the agent can start inside it. */
   readonly probesAgent?: boolean;
   createRuntime(

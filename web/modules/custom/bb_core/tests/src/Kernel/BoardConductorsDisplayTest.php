@@ -167,9 +167,9 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
   }
 
   /**
-   * A machine that allows no parallel run has no share to draw.
+   * A machine without places has no share to draw.
    */
-  public function testLoadDrawsNoBarWithoutParallelRuns(): void {
+  public function testLoadDrawsNoBarWithoutPlaces(): void {
     $machine = $this->create('bb_machine', [
       'name' => 'Host',
       'host_key' => 'host-zero',
@@ -181,14 +181,14 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
 
     $load = $this->cell('Alpha', 'utilization');
 
-    self::assertSame('0 / 0 parallel runs', trim($load->text()));
+    self::assertSame('0 / 0 tickets', trim($load->text()));
     self::assertCount(0, $load->filter('meter, svg'), 'No bar without a capacity.');
   }
 
   /**
    * With a machine, Load is the row's meter cell: a bar and its words.
    */
-  public function testLoadShowsParallelRunsWithMachine(): void {
+  public function testLoadShowsTakenTicketsWithMachine(): void {
     $machine = $this->create('bb_machine', [
       'name' => 'Host',
       'host_key' => 'host-alpha',
@@ -196,11 +196,15 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
       'max_parallel' => 3,
       'current_load' => 2,
     ]);
-    $this->conductor('Alpha', $this->project, ['machine' => $machine->id()]);
+    $alpha = $this->conductor('Alpha', $this->project, ['machine' => $machine->id()]);
+    $this->ticket($alpha, FALSE, $machine);
+    $this->ticket($alpha, FALSE, $machine);
+    // A closed ticket holds no place.
+    $this->ticket($alpha, TRUE, $machine);
 
     $load = $this->cell('Alpha', 'utilization');
 
-    self::assertSame('2 / 3 parallel runs', trim($load->text()));
+    self::assertSame('2 / 3 tickets', trim($load->text()));
     self::assertCount(1, $load->filter('[data-utilization="partial"]'));
     self::assertCount(0, $load->filter('meter'), 'No native meter widget.');
     $bar = $load->filter('svg[aria-hidden="true"] rect');
@@ -302,9 +306,9 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
   }
 
   /**
-   * Creates a ticket assigned to a conductor, open or closed.
+   * Creates a ticket assigned to a conductor, optionally placed on a machine.
    */
-  private function ticket(ContentEntityInterface $conductor, bool $closed): ContentEntityInterface {
+  private function ticket(ContentEntityInterface $conductor, bool $closed, ?ContentEntityInterface $machine = NULL): ContentEntityInterface {
     return $this->create('bb_ticket', [
       'title' => 'Ticket ' . $this->randomMachineName(),
       'state' => 'working',
@@ -312,6 +316,7 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
       'project_id' => $this->project->id(),
       'conductor_id' => $conductor->id(),
       'closed' => $closed,
+      'place_machine' => $machine?->id(),
     ]);
   }
 

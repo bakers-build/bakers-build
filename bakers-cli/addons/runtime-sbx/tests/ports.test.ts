@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ensureSlot, sandboxPrefix } from '@bakers-build/addon-runtime-vm';
+import { sandboxPrefix } from '@bakers-build/addon-runtime-vm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SbxDeps } from '../src/backend.js';
 import { hostPortIn, sbxPortHooks, vmPortOf } from '../src/ports.js';
@@ -115,34 +115,12 @@ it('publishes the sandbox port and returns the host port sbx bound, the scheme k
   ]);
 });
 
-it('refuses a stopped sandbox: publishing would start it outside maxSandboxes', async () => {
+it('refuses a stopped sandbox: publishing would start it', async () => {
   status = 'stopped';
   await expect(hooks().expose_port?.(web)).rejects.toThrow(
     `sandbox ${name()} is not running`,
   );
   expect(calls.filter((c) => c[1] !== 'ls')).toEqual([]);
-});
-
-it('lets no claim stop the sandbox while its port is published', async () => {
-  const results: unknown[] = [];
-  const { expose_port } = sbxPortHooks({
-    cachePath,
-    exec: async (file, args) => {
-      if (args.includes('--publish') || args[0] === 'exec')
-        results.push(
-          await ensureSlot(cachePath, 'bb-rival', 1, {
-            running: async () => new Map([[name(), false]]),
-            stop: async () => {},
-            pid: process.pid,
-            now: () => Date.now(),
-          }),
-        );
-      return exec(file, args);
-    },
-  });
-  inspect = webContainer(25213);
-  await expose_port?.({ ...web, direct: 'http://172.18.0.4:80' });
-  expect(results).toEqual(['full', 'full', 'full']);
 });
 
 it('reuses an existing publication of the same port', async () => {

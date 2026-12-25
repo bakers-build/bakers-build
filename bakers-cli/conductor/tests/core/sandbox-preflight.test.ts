@@ -184,7 +184,7 @@ describe('sandbox preflight gate', () => {
     expect(remote.calls.markRunning[0]).toMatchObject({ runUuid: 'r-1' });
   });
 
-  it('a tick at capacity does not probe the sandbox', async () => {
+  it('a tick on a full machine probes the sandbox: a taken ticket may get its next run', async () => {
     let probes = 0;
     const agent = agentWith([MISSING]);
     const probe = agent.sandboxPreflight!;
@@ -194,12 +194,12 @@ describe('sandbox preflight gate', () => {
     };
     const { conductor, remote, logs } = setup(agent);
     await conductor.start();
-    // a peer fills the machine's budget of 1
-    remote.seedMachineLoad('test-box', { currentLoad: 1, maxParallel: 1 });
+    // Another ticket holds the machine's one place.
+    remote.seedMachinePlaces('test-box', { ticketsTaken: 1, maxParallel: 1 });
     probes = 0;
     await conductor.tick();
-    expect(probes).toBe(0);
-    expect(logs.some((l) => l.msg?.startsWith('claims withheld'))).toBe(false);
+    expect(probes).toBe(1);
+    expect(logs.some((l) => l.msg?.startsWith('claims withheld'))).toBe(true);
   });
 
   it('dispatch re-checks the resolved agent and fails the run without a worktree or launch', async () => {
@@ -303,7 +303,7 @@ describe('executor preflight gate', () => {
     expect(remote.calls.markRunning[0]).toMatchObject({ runUuid: 'r-1' });
   });
 
-  it('a tick at capacity does not probe the executor', async () => {
+  it('a tick on a full machine probes the executor', async () => {
     const probe = probeOf([HERDR_DOWN]);
     const { conductor, remote, logs } = setup(
       agentWith([{ ok: true }]),
@@ -311,10 +311,10 @@ describe('executor preflight gate', () => {
       probe,
     );
     await conductor.start();
-    remote.seedMachineLoad('test-box', { currentLoad: 1, maxParallel: 1 });
+    remote.seedMachinePlaces('test-box', { ticketsTaken: 1, maxParallel: 1 });
     probe.calls = 0;
     await conductor.tick();
-    expect(probe.calls).toBe(0);
-    expect(logs.some((l) => l.msg?.startsWith('claims withheld'))).toBe(false);
+    expect(probe.calls).toBe(1);
+    expect(logs.some((l) => l.msg?.startsWith('claims withheld'))).toBe(true);
   });
 });

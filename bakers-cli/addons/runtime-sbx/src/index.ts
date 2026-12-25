@@ -3,7 +3,11 @@ import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { projectKitsOf, projectRootOf } from '@bakers-build/addon-runtime-vm';
+import {
+  projectKitsOf,
+  projectRootOf,
+  ticketMemoryOf,
+} from '@bakers-build/addon-runtime-vm';
 import type {
   RuntimePlugin,
   SandboxPreflight,
@@ -132,6 +136,7 @@ export function runtimeSbx(options: SbxOptions = {}): RuntimePlugin {
     ...(options.shared !== undefined ? { shared: options.shared } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     requiredModules: [],
+    ticketMemory: ticketMemoryOf(options),
     preflight: async () => hostPreflight(),
     createRuntime: async (config, { logger, warmProfile }) => {
       const checked = hostPreflight();

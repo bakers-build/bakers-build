@@ -29,7 +29,8 @@
     "maxSandboxes": {
       "type": "integer",
       "minimum": 1,
-      "description": "Sandboxes running at once on this host, warm-ups included, over every runner that shares this cache directory. Default: floor((host RAM - 8 GiB) / memory), at least 1. At the limit a new sandbox stops the least recently used idle one; with none idle the run is held for five minutes. Sandboxes keep running after their run, so their links stay up until the room is needed."
+      "deprecated": true,
+      "description": "No effect any more; remove it. max_parallel of the machine, set in bakers.build, is the number of tickets it takes on, and each ticket has one sandbox."
     },
     "trimPageCache": {
       "type": "boolean",
