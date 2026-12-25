@@ -62,7 +62,7 @@
   {% endif %}
   <div class="flex-1 min-w-0">
     <div class="flex items-baseline gap-inline">
-      <span class="flex-1 min-w-0 md:truncate max-md:wrap-anywhere text-body text-text">{{ subject_title }}</span>
+      <span class="flex-1 min-w-0 md:truncate max-md:wrap-anywhere text-item-title text-text">{{ subject_title }}</span>
       {% if timestamp %}{{ include('bb_theme:time', { label: timestamp, datetime: datetime|default(''), title: timestamp_title|default(''), attributes: create_attribute({ class: ['shrink-0', 'text-meta', 'text-text-light'] }) }, with_context = false) }}{% endif %}
     </div>
     <p class="m-0 wrap-anywhere text-meta text-text-light">
