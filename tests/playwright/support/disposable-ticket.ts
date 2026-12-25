@@ -50,11 +50,11 @@ export function createDisposableTicket(
     runs?.state === 'running'
       ? '$c = current($etm->getStorage("bb_conductor")->loadMultiple()); if (!$c) { print "NO_CONDUCTOR"; return; } $r = $etm->getStorage("bb_run")->create(["ticket_id" => $t->id(), "conductor_id" => $c->id(), "state" => "running", "state_at_start" => "working", "started_at" => time()]); $r->save(); $runUuid = $r->uuid(); $runId = $r->id();'
       : '',
-    // The ticket's conductor is the seeded srv02-bakers-busy: active in BB, on
-    // a machine with free capacity, so it can claim again after a retry; its
-    // owner's other conductor, srv01-bakers, is the re-dispatch target.
+    // The ticket's conductor is its own copy of the seeded srv02-bakers-busy,
+    // without a machine: the claim after a retry needs no free place, and takes
+    // none from the seeded machines. srv01-bakers is a re-dispatch target.
     runs?.state === 'failed'
-      ? `$c = current($etm->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "srv02-bakers-busy"])); if (!$c) { print "NO_CONDUCTOR"; return; } $t->set("conductor_id", $c->id())->save(); for ($i = 0; $i < ${runs.count}; $i++) { $r = $etm->getStorage("bb_run")->create(["ticket_id" => $t->id(), "conductor_id" => $c->id(), "state" => "failed", "state_at_start" => "working", "started_at" => time(), "error_log" => "Error: ${runs.reason}\\nstack trace"]); $r->save(); } $runUuid = $r->uuid(); $runId = $r->id();`
+      ? `$c = current($etm->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "srv02-bakers-busy"])); if (!$c) { print "NO_CONDUCTOR"; return; } $c = $c->createDuplicate()->set("conductor_id", "disposable-" . $t->uuid())->set("label", "disposable-" . $t->uuid())->set("machine", NULL)->set("assignment", "allow"); $c->save(); $t->set("conductor_id", $c->id())->save(); for ($i = 0; $i < ${runs.count}; $i++) { $r = $etm->getStorage("bb_run")->create(["ticket_id" => $t->id(), "conductor_id" => $c->id(), "state" => "failed", "state_at_start" => "working", "started_at" => time(), "error_log" => "Error: ${runs.reason}\\nstack trace"]); $r->save(); } $runUuid = $r->uuid(); $runId = $r->id();`
       : '',
     'print $t->uuid() . "|" . $t->toUrl()->toString() . "|" . $runUuid . "|" . $runId . "|" . $t->getIdentifier();',
   ].join(' '));
@@ -83,5 +83,6 @@ export function deleteDisposableTicket(page: Page): void {
   lastLine([
     `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${uuid}");`,
     'if ($t) { $t->delete(); }',
+    `foreach (\\Drupal::entityTypeManager()->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "disposable-${uuid}"]) as $c) { $c->delete(); }`,
   ].join(' '));
 }
