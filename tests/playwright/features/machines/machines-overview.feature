@@ -252,4 +252,4 @@ Feature: User Machines listing and View
 
   Scenario: Another workspace's lead is denied the team's machines
     Given I am logged in as the account "south-lead"
-    Then the team "Automation Crew" tab "Machines" answers 404
+    Then the team "Automation Crew" tab "Machines" answers 403
