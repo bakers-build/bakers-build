@@ -60,6 +60,17 @@ describe('placedDeps', () => {
     return { server, port, pid: server.pid as number };
   }
 
+  /** `run` with `ss` answered for `server`: the CI image has none. */
+  const withListener =
+    ({ port, pid }: { port: number; pid: number }): PlacedRun =>
+    async (command, options) =>
+      options?.args?.[1] === 'ss'
+        ? {
+            exitCode: 0,
+            output: `LISTEN 0 511 127.0.0.1:${port} 0.0.0.0:* users:(("node",pid=${pid},fd=18))\n`,
+          }
+        : run(command, options);
+
   const discover = (root: string, at: ReturnType<typeof placedDeps>) =>
     discoverClaimedServices(root, at, {
       ticket: 'BB-1',
@@ -75,7 +86,7 @@ describe('placedDeps', () => {
       const placed: string[] = [];
       const at = placedDeps((command, options) => {
         placed.push(options?.args?.[1] ?? '');
-        return run(command, options);
+        return withListener({ port, pid })(command, options);
       }, root);
 
       expect(await at.processInfo(pid)).toMatchObject({
@@ -113,7 +124,7 @@ describe('placedDeps', () => {
       '--print',
     );
     try {
-      const at = placedDeps(run, root);
+      const at = placedDeps(withListener({ port, pid }), root);
       expect((await at.processInfo(pid))?.cmdline).toMatch(/ agent --print$/);
       const found = await discover(root, at);
       expect(found.services).toEqual([]);
