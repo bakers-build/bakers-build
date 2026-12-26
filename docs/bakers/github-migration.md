@@ -96,8 +96,9 @@ gh variable delete RUNNER_CHECKS
 gh variable delete RUNNER_AFTER_MERGE
 ```
 
-`self-host-lifecycle.yml` runs on a fixed `warp-ubuntu-latest-x64-4x` with no fallback: it
-installs, restores and wipes a self-host stack and needs a disposable runner.
+The self-host lifecycle check has no workflow: it installs, restores and wipes a self-host stack
+and needs a disposable machine with its own Docker, which the dind runners are not. Run
+`scripts/ci/self-host-lifecycle.sh <from-version> <to-version> <workdir>` by hand on such a machine.
 
 PHPUnit, browser/integration tests and config import continue using the images built
 once by `scripts/ci/github-image-gate.sh` in `image_gate`. `image_gate`, `tui_musl` (musl
