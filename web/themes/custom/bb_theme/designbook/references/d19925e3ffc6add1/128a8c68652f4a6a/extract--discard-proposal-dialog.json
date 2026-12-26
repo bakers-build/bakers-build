@@ -1,0 +1,574 @@
+{
+  "format": "designbook-observations",
+  "capture": {
+    "role": "reference",
+    "source": {
+      "kind": "figma",
+      "identity": "https://www.figma.com/design/sr31HfHNWbCeNsxvXbt4wv?node-id=1309-427",
+      "revision": "2437301405967309419"
+    },
+    "scope": [
+      {
+        "subject": "time-week-proposal",
+        "view": "desktop",
+        "state": "proposal-open",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:3646"
+        }
+      },
+      {
+        "subject": "time-week-day-saved",
+        "view": "desktop",
+        "state": "day-saved",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:4166"
+        }
+      },
+      {
+        "subject": "time-week-day-discarded",
+        "view": "desktop",
+        "state": "day-discarded-undo",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:4681"
+        }
+      },
+      {
+        "subject": "time-week-multiple-entries",
+        "view": "desktop",
+        "state": "multiple-entries-cell",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:5196"
+        }
+      },
+      {
+        "subject": "time-week-two-weeks",
+        "view": "desktop",
+        "state": "proposal-two-weeks",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:2007"
+        }
+      },
+      {
+        "subject": "time-week-save-failed",
+        "view": "desktop",
+        "state": "save-failed",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:2530"
+        }
+      },
+      {
+        "subject": "time-week-saved",
+        "view": "desktop",
+        "state": "week-saved-not-submitted",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:1012"
+        }
+      },
+      {
+        "subject": "time-entry-dialog",
+        "view": "desktop",
+        "state": "edit-entry-dialog",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:428"
+        }
+      },
+      {
+        "subject": "time-entry-dialog-error",
+        "view": "desktop",
+        "state": "edit-entry-dialog-error",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:3061"
+        }
+      },
+      {
+        "subject": "time-entries-dialog",
+        "view": "desktop",
+        "state": "edit-multiple-entries-dialog",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:5720"
+        }
+      },
+      {
+        "subject": "time-discard-dialog",
+        "view": "desktop",
+        "state": "discard-proposal-dialog",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:1472"
+        }
+      }
+    ]
+  },
+  "state": "discard-proposal-dialog",
+  "captured_at": "2026-12-26T17:10:44.769728+00:00",
+  "extract": {
+    "subjects": [
+      {
+        "id": "time-discard-dialog",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:1472"
+        },
+        "samples": [
+          {
+            "view": "desktop",
+            "state": "discard-proposal-dialog",
+            "structure": {
+              "roots": [
+                "1309:1472"
+              ],
+              "nodes": [
+                {
+                  "id": "1309:1472",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1472"
+                  },
+                  "children": [
+                    "1309:1992",
+                    "1309:1993"
+                  ]
+                },
+                {
+                  "id": "1309:1992",
+                  "kind": "rectangle",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1992"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:1993",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1993"
+                  },
+                  "children": [
+                    "1309:1994",
+                    "1309:1995",
+                    "1309:1996",
+                    "1309:1997"
+                  ]
+                },
+                {
+                  "id": "1309:1994",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1994"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:1995",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1995"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:1996",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1996"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:1997",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1997"
+                  },
+                  "children": [
+                    "1309:1998",
+                    "1309:2000"
+                  ]
+                },
+                {
+                  "id": "1309:1998",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1998"
+                  },
+                  "children": [
+                    "1309:1999"
+                  ]
+                },
+                {
+                  "id": "1309:1999",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1999"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:2000",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:2000"
+                  },
+                  "children": [
+                    "1309:2001"
+                  ]
+                },
+                {
+                  "id": "1309:2001",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:2001"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            "observations": {
+              "layout": {
+                "box_format": "[x, y, width, height] in px, relative to the parent node",
+                "boxes": {
+                  "1309:1472": [
+                    0,
+                    0,
+                    1440,
+                    1377
+                  ],
+                  "1309:1992": [
+                    0,
+                    0,
+                    1440,
+                    1377
+                  ],
+                  "1309:1993": [
+                    576,
+                    570,
+                    520,
+                    238
+                  ],
+                  "1309:1994": [
+                    29,
+                    25,
+                    215,
+                    28
+                  ],
+                  "1309:1995": [
+                    29,
+                    69,
+                    462,
+                    44
+                  ],
+                  "1309:1996": [
+                    29,
+                    129,
+                    462,
+                    20
+                  ],
+                  "1309:1997": [
+                    29,
+                    165,
+                    462,
+                    48
+                  ],
+                  "1309:1998": [
+                    232,
+                    8,
+                    79,
+                    40
+                  ],
+                  "1309:1999": [
+                    17,
+                    10,
+                    45,
+                    20
+                  ],
+                  "1309:2000": [
+                    319,
+                    8,
+                    143,
+                    40
+                  ],
+                  "1309:2001": [
+                    16,
+                    10,
+                    111,
+                    20
+                  ]
+                }
+              },
+              "typography": [
+                {
+                  "font_family": "Bricolage Grotesque",
+                  "font_style": "Bold",
+                  "font_weight": 700,
+                  "font_size": "20px",
+                  "line_height": "28px",
+                  "paint": "fill #2b2116=color/text",
+                  "nodes": [
+                    "1309:1994"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "Regular",
+                  "font_weight": 400,
+                  "font_size": "15px",
+                  "line_height": "22px",
+                  "paint": "fill #2b2116=color/text",
+                  "nodes": [
+                    "1309:1995"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "Regular",
+                  "font_weight": 400,
+                  "font_size": "14px",
+                  "line_height": "20px",
+                  "paint": "fill #63584a=color/text-light",
+                  "nodes": [
+                    "1309:1996"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "Medium",
+                  "font_weight": 500,
+                  "font_size": "14px",
+                  "line_height": "20px",
+                  "paint": "fill #2b2116=color/text",
+                  "nodes": [
+                    "1309:1999"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "SemiBold",
+                  "font_weight": 600,
+                  "font_size": "14px",
+                  "line_height": "20px",
+                  "paint": "fill #ffffff",
+                  "nodes": [
+                    "1309:2001"
+                  ]
+                }
+              ],
+              "content": [
+                {
+                  "node": "1309:1994",
+                  "text": "Discard this proposal?"
+                },
+                {
+                  "node": "1309:1995",
+                  "text": "The 7 proposed entries (18:30 h, Mon 14 – Wed 16 Dec) are removed. Time you recorded yourself stays as it is."
+                },
+                {
+                  "node": "1309:1996",
+                  "text": "To get a new proposal, run prepare-time again."
+                },
+                {
+                  "node": "1309:1999",
+                  "text": "Cancel"
+                },
+                {
+                  "node": "1309:2001",
+                  "text": "Discard proposal"
+                }
+              ],
+              "interactions": [
+                {
+                  "kind": "button",
+                  "label": "Button · Cancel",
+                  "nodes": [
+                    "1309:1998"
+                  ]
+                },
+                {
+                  "kind": "button",
+                  "label": "Button · Discard proposal",
+                  "nodes": [
+                    "1309:2000"
+                  ]
+                }
+              ],
+              "properties": {
+                "style_format": "auto layout, fill, stroke, radius, effects; \"#hex=name\" is a colour bound to the Figma variable name",
+                "styles": [
+                  {
+                    "style": "column gap 0 pad 0 0 0 0 main MIN cross MIN; fill #f7f2e8=color/app",
+                    "nodes": [
+                      "1309:1472"
+                    ]
+                  },
+                  {
+                    "style": "fill #2b2117@0.28",
+                    "nodes": [
+                      "1309:1992"
+                    ]
+                  },
+                  {
+                    "style": "column gap 16 pad 24 28 24 28 main MIN cross MIN; fill #fffdf8=color/surface; stroke #e0d6c4=color/border 1; radius 14; effects DROP_SHADOW 0,12 40",
+                    "nodes": [
+                      "1309:1993"
+                    ]
+                  },
+                  {
+                    "style": "fill #2b2116=color/text",
+                    "nodes": [
+                      "1309:1994",
+                      "1309:1995",
+                      "1309:1999"
+                    ]
+                  },
+                  {
+                    "style": "fill #63584a=color/text-light",
+                    "nodes": [
+                      "1309:1996"
+                    ]
+                  },
+                  {
+                    "style": "row gap 8 pad 8 0 0 0 main MAX cross MIN",
+                    "nodes": [
+                      "1309:1997"
+                    ]
+                  },
+                  {
+                    "style": "row gap 0 pad 0 16 0 16 main CENTER cross CENTER; stroke #857a68=color/control-border 1; radius 8",
+                    "nodes": [
+                      "1309:1998"
+                    ]
+                  },
+                  {
+                    "style": "row gap 0 pad 0 16 0 16 main CENTER cross CENTER; fill #e5383b; radius 8",
+                    "nodes": [
+                      "1309:2000"
+                    ]
+                  },
+                  {
+                    "style": "fill #ffffff",
+                    "nodes": [
+                      "1309:2001"
+                    ]
+                  }
+                ],
+                "layer_names": {
+                  "Dialog · Vorschlag verwerfen (Vorschlag)": [
+                    "1309:1472"
+                  ],
+                  "Scrim": [
+                    "1309:1992"
+                  ],
+                  "Dialog · Discard proposal": [
+                    "1309:1993"
+                  ],
+                  "Actions": [
+                    "1309:1997"
+                  ]
+                }
+              }
+            },
+            "dependencies": {
+              "parent_ids": [],
+              "asset_ids": [],
+              "font_families": [
+                "Bricolage Grotesque",
+                "Spline Sans"
+              ]
+            },
+            "unavailable": [
+              {
+                "property": "sidebar",
+                "reason": "Workspace navigation left out of the structure; it is visible in the screenshot only",
+                "required": false
+              },
+              {
+                "property": "icons.files",
+                "reason": "Icon vectors are recorded with size and stroke; no SVG was exported",
+                "required": false
+              },
+              {
+                "property": "fonts.files",
+                "reason": "Figma tools expose no font binaries",
+                "required": false
+              },
+              {
+                "property": "page behind the scrim",
+                "reason": "Not repeated in the structure; see the screenshot and the week screens",
+                "required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "parents": [],
+    "images": [],
+    "fonts": [
+      {
+        "family": "Bricolage Grotesque",
+        "source": "google",
+        "weights": [
+          700
+        ],
+        "styles": [
+          "normal"
+        ],
+        "files": []
+      },
+      {
+        "family": "Spline Sans",
+        "source": "google",
+        "weights": [
+          400,
+          500,
+          600
+        ],
+        "styles": [
+          "normal"
+        ],
+        "files": []
+      }
+    ],
+    "captures": [
+      {
+        "subject": "time-discard-dialog",
+        "view": "desktop",
+        "state": "discard-proposal-dialog",
+        "path": "desktop--time-discard-dialog--discard-proposal-dialog.png",
+        "width": 1440,
+        "height": 1377
+      }
+    ]
+  }
+}

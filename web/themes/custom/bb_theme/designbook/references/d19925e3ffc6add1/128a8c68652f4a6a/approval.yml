@@ -1,0 +1,29 @@
+fingerprint: f23d7aedb9111c40301d8eec63301d0656fce006aa70b057abfc1ffa4a3b570c
+scope:
+  states:
+    - proposal-open
+    - day-saved
+    - day-discarded-undo
+    - multiple-entries-cell
+    - proposal-two-weeks
+    - save-failed
+    - week-saved-not-submitted
+    - edit-entry-dialog
+    - edit-entry-dialog-error
+    - edit-multiple-entries-dialog
+    - discard-proposal-dialog
+  subjects:
+    - time-week-proposal
+    - time-week-day-saved
+    - time-week-day-discarded
+    - time-week-multiple-entries
+    - time-week-two-weeks
+    - time-week-save-failed
+    - time-week-saved
+    - time-entry-dialog
+    - time-entry-dialog-error
+    - time-entries-dialog
+    - time-discard-dialog
+  views:
+    - desktop
+status: pending
