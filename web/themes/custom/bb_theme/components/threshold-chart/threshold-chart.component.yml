@@ -54,6 +54,8 @@ props:
       type: object
       title: Limit line
       description: Absent draws no line and never turns critical.
+      required:
+        - value
       properties:
         value:
           type: number

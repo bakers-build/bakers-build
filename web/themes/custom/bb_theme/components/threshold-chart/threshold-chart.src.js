@@ -54,6 +54,7 @@ function palette(host) {
   return {
     line: token('color-title'),
     over: token('color-state-unassigned'),
+    overText: token('color-state-unassigned-ink'),
     grid: token('color-border'),
     text: token('color-text-light'),
     family: style.fontFamily,
@@ -123,15 +124,27 @@ Drupal.behaviors.bakersThresholdChart = {
           ctx.save();
           ctx.font = `${colours.medium} 12px ${colours.family}`;
           ctx.textBaseline = 'bottom';
+          const limitY = scales.y.getPixelForValue(limit);
+          const limitLeft = chartArea.left + 4;
           if (model.limit?.label) {
             ctx.fillStyle = colours.line;
-            ctx.fillText(model.limit.label, chartArea.left + 4, scales.y.getPixelForValue(limit) - 6);
+            ctx.fillText(model.limit.label, limitLeft, limitY - 6);
           }
           if (model.end_label) {
             const width = ctx.measureText(model.end_label).width;
-            const right = Math.max(scales.x.getPixelForValue(last.x), chartArea.left + width);
-            ctx.fillStyle = last.y > limit ? colours.over : colours.line;
-            ctx.fillText(model.end_label, right - width, scales.y.getPixelForValue(last.y) - 6);
+            const lastX = scales.x.getPixelForValue(last.x);
+            const left = Math.max(lastX - width, chartArea.left);
+            const lastY = scales.y.getPixelForValue(last.y);
+            const collides = model.limit?.label
+              && left < limitLeft + ctx.measureText(model.limit.label).width
+              && Math.abs(lastY - limitY) < 16;
+            ctx.fillStyle = last.y > limit ? colours.overText : colours.line;
+            if (collides) {
+              // The limit's label has the place above: go below, right of the line.
+              ctx.fillText(model.end_label, Math.min(lastX + 8, chartArea.right - width), Math.max(lastY, limitY) + 20);
+            } else {
+              ctx.fillText(model.end_label, left, lastY - 6);
+            }
           }
           ctx.restore();
         },

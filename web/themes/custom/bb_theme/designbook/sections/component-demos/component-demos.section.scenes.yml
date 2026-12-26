@@ -1338,9 +1338,7 @@ scenes:
     docs: >-
       A standalone demonstration of bb_theme:form_rows and bb_theme:form_entry,
       not a screen: time entries as cards and milestones as lines with column
-      labels and a sum. The "Non-billable" control has no checkbox type here,
-      because form_check gets its type from the presenter's attributes; the
-      form_rows story shows the checkbox.
+      labels and a sum.
     items:
       - component: bb_theme:form_rows
         props:
@@ -1434,6 +1432,8 @@ scenes:
                             id: non-billable-1
                             name: non-billable-1
                             value: '1'
+                            attributes:
+                              type: checkbox
                 remove:
                   - component: bb_theme:button
                     props:
@@ -1526,6 +1526,8 @@ scenes:
                             id: non-billable-2
                             name: non-billable-2
                             value: '1'
+                            attributes:
+                              type: checkbox
                 remove:
                   - component: bb_theme:button
                     props:

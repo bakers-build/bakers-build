@@ -335,12 +335,12 @@
         membership is.
 
         ITS FIELD LIST IS `button`'S, and that is the whole contract — `label`,
-        `icon`, `icon_only`, `variant`. There is no `aria_label`: `button` declares
-        none, and moves `label` into `aria-label` when the control is icon-only, so
-        a second name field would be a second copy of one name that could disagree
-        with the first. The `label` of an icon-only action is therefore expected to
-        be a SENTENCE naming the effect, which is what
+        `icon`, `icon_only`, `variant`, `type`, `href`, `aria_label`. An icon-only
+        action needs no `aria_label`: `button` moves its `label` into `aria-label`,
+        so that `label` is expected to be a SENTENCE naming the effect, which is what
         `action-pattern.md` asks of a single-step action with a server-side one.
+        `aria_label` is for a visible `label` that repeats, such as "Save" under
+        every day.
 
         With `href` the control is a link that works without JavaScript; `hx`
         adds the create-trigger htmx attributes, so a row action can open a

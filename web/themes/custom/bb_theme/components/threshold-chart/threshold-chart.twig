@@ -2,7 +2,9 @@
    `data-threshold-chart` and threshold-chart.src.js paints the canvas. What the
    critical colour says stands in `status` in words, and the exact values are
    plain markup, so nothing depends on the canvas. #}
-{% set model = { points: points, limit: limit|default(null), end_label: end_label|default(''), ticks: ticks, dates: dates|default([]) } %}
+{# A limit without a value is no limit. #}
+{% set limit = (limit.value ?? null) is null ? null : limit %}
+{% set model = { points: points, limit: limit, end_label: end_label|default(''), ticks: ticks, dates: dates|default([]) } %}
 <section{{ (attributes ?: create_attribute()).addClass(['min-w-0', 'flex', 'flex-col', 'gap-group', 'py-group']) }}>
   <div class="flex flex-wrap items-baseline gap-x-inline gap-y-inline-xs">
     <h2 class="m-0 text-section-title text-title">{{ label }}</h2>
@@ -13,6 +15,9 @@
   {% if status %}
     <p class="m-0 text-body-strong {{ over ? 'text-state-unassigned-ink' : 'text-text' }}">{{ status }}</p>
   {% endif %}
+  {% if points is empty %}
+    <p class="m-0 text-body text-text">No amounts recorded yet.</p>
+  {% else %}
   <div class="relative w-full h-72" data-threshold-chart="{{ model|json_encode|e('html_attr') }}">
     <canvas class="block w-full h-full" role="img" aria-label="{{ [label, end_label, limit.label|default(''), status]|filter(part => part)|join(', ') }}"></canvas>
   </div>
@@ -24,4 +29,5 @@
       {% endfor %}
     </ul>
   </details>
+  {% endif %}
 </section>
