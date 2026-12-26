@@ -589,6 +589,75 @@ describe('VPN secrets', () => {
   });
 });
 
+describe('VPN address of a join', () => {
+  const publish = vi.fn<(url: string) => void>();
+  const joining = (
+    session: Partial<VpnSession> = {},
+    join?: (id: string) => Promise<void>,
+  ): RunnerContext => ({
+    ...context(LOGIN),
+    publishConnectionUrl: publish,
+    vpn: {
+      session: async () => ({ login_server: LOGIN, ...session }),
+      ...(join ? { join } : {}),
+    },
+  });
+  const admitted = status('Running', 'bb-box-1', ['tag:bb-machine']);
+  beforeEach(() => void publish.mockReset());
+
+  it('is published after a join with the client secret', async () => {
+    tailscale(ready);
+    serverAnswers();
+    await hook().runner_started?.(joining({ ssh_user: 'coder' }));
+    expect(publish.mock.calls).toEqual([['ssh://coder@bb-box-1']]);
+  });
+
+  it.each([
+    ['the join fails', {}, { up: new Error('refused') }],
+    ['the SSH user is refused', { ssh_user: 'root' }, {}],
+    ['the SSH user does not exist', {}, { id: new Error('no such user') }],
+  ])('is not published when %s', async (_n, session, answers) => {
+    tailscale({ ...ready, ...answers });
+    serverAnswers();
+    await hook().runner_started?.(joining(session));
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  describe('without a client secret', () => {
+    beforeEach(() => {
+      clientSecret = undefined;
+      vi.useFakeTimers();
+    });
+    afterEach(() => void vi.useRealTimers());
+
+    it('is published once the sync has admitted the machine', async () => {
+      const answers: Record<string, string | Error> = { ...ready };
+      tailscale(answers);
+      await hook().runner_started?.(
+        joining({ ssh_user: 'coder' }, async () => {}),
+      );
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(publish).not.toHaveBeenCalled();
+      answers['status --json'] = admitted;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(publish.mock.calls).toEqual([['ssh://coder@bb-box-1']]);
+    });
+
+    it('is not published after the runner stopped waiting', async () => {
+      const answers: Record<string, string | Error> = { ...ready };
+      tailscale(answers);
+      const started = await hook().runner_started?.(
+        joining({}, async () => {}),
+      );
+      await vi.advanceTimersByTimeAsync(3_000);
+      await started?.stop();
+      answers['status --json'] = admitted;
+      await vi.advanceTimersByTimeAsync(185_000);
+      expect(publish).not.toHaveBeenCalled();
+    });
+  });
+});
+
 describe('VPN connection URL', () => {
   const start = (
     machine: { connection_url?: string | null },

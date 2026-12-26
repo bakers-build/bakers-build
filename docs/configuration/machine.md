@@ -141,14 +141,16 @@ Check host identity; from a connected checkout, the agent catalog must contain a
 ## Connection address
 
 Set `connection_url: 'ssh://christian@192.168.1.20:22'` or an absolute HTTPS URL
-in the machine configuration. The address is shown on the machine page, so it must not be secret: never include
+in the machine configuration. The machine page shows it: never include
 passwords, tokens or secret query parameters. SSH permits an optional username and
 port (1–65535), DNS, IPv4 or bracketed IPv6, and no path except `/`. HTTPS permits
 paths, queries and fragments but no username. The maximum length is 2048 characters.
 
+For SSH, the page's sidebar shows every viewer the command, such as
+`ssh -p 2222 christian@192.168.1.20`, with **Copy**; a user name unsafe in a shell gives none.
+
 An actual runner start publishes the address. A manual value takes precedence
-over addon discovery; `connection_url: null` explicitly clears it. Omitting the
-field preserves the saved address. Later heartbeats and CLI preflight registrations
-do not change it. Invalid manual addresses are omitted with a warning and disable
-start discovery for that start. If the server refuses the address, the runner
-still starts and the saved address stays unchanged. The address is a snapshot, not proof of reachability.
+over addon discovery; `null` clears it. Omitting the field preserves the saved address.
+Later only [Tailscale](/addons/tailscale#private-network) changes it, once joined. An invalid manual
+address is omitted with a warning and disables discovery. A refused address
+leaves the saved one. The address is a snapshot, not proof of reachability.

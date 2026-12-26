@@ -19,6 +19,7 @@ import {
 import type {
   ConductorFileConfig,
   ConductorRegistration,
+  RunnerContext,
 } from '@bakers-build/conductor/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -196,6 +197,26 @@ describe('bakers conductor start --foreground shutdown', () => {
     expect(preview).toEqual({ zone: 'preview.test', conductor: 'mid-fg' });
   });
 
+  it('a runner_started listener publishes the address with a heartbeat', async () => {
+    const remote = new ShutdownRemote();
+    const config = {
+      ...makeConfig(),
+      hookListeners: [
+        {
+          runner_started: async (ctx: RunnerContext) => {
+            ctx.publishConnectionUrl?.('ssh://bakers@bb-box-1');
+            return undefined;
+          },
+        },
+      ],
+    } as ConductorFileConfig;
+
+    await runForeground(remote, { config });
+
+    expect(remote.registrations[0]).not.toHaveProperty('connection_url');
+    expect(remote.heartbeats[0]?.connection_url).toBe('ssh://bakers@bb-box-1');
+  });
+
   it('a failing runner_started listener is logged and the runner still serves', async () => {
     const remote = new ShutdownRemote();
     const config = {
@@ -296,6 +317,7 @@ describe('bakers conductor start --foreground shutdown', () => {
  */
 class ShutdownRemote extends FakeBbRemote {
   registrations: ConductorRegistration[] = [];
+  heartbeats: ConductorRegistration[] = [];
   statusWrites: Array<[string, string]> = [];
   failStatusWrite = false;
   /** Keep serving instead of stopping, so a restart can end the loop. */
@@ -316,6 +338,7 @@ class ShutdownRemote extends FakeBbRemote {
     load: number,
     lease?: number,
   ): Promise<string> {
+    this.heartbeats.push(reg);
     const status = await super.heartbeat(reg, load, lease);
     // One tick is enough to prove the loop ran; ask it to wind down.
     if (!this.restartOnTick) process.emit('SIGTERM');
