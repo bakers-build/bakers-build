@@ -42,9 +42,9 @@ A malformed setting is never ignored: `bakers ports` names the file and the key,
 ## Good to know
 
 - A Node inspector port is not shared: 9229, one named by an `--inspect…` flag, or one answering as an inspector. A public one runs anyone's code on your machine.
-- `all_node` skips a process that gives no HTTP answer. A `services` entry does not: it claims a match even without an answer to the inspector check, so match only the dev servers you mean.
+- `all_node` skips a process that gives no HTTP answer. A `services` entry claims it even then: match only dev servers you mean. The check needs `node` where the worktree runs; without it, no process is claimed.
 - Order: `services`, then the `claimers` in listed order, then `all_node`; each claims only what is left. A claimer's keys never change; a process entry reusing one becomes `<key>-<port>`.
-- Ports looks where the worktree runs: in its VM, else on the host. It misses services in a [Docker run in allowlist mode](/addons/runtime-docker#allowlist-mode), which has its own network. In sbx, one bound to `127.0.0.1` is probably unreachable.
+- Ports looks where the worktree runs: in its VM, else on the host. It misses services in a [Docker run in allowlist mode](/addons/runtime-docker#allowlist-mode), which has its own network. sbx cannot reach one bound to `127.0.0.1`.
 - A runtime's own services, such as DDEV's, need the addon's claimer package in `claimers`.
 
 ::: tip Ask your AI

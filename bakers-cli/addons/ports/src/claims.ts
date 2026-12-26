@@ -136,19 +136,21 @@ function probeOrigin(p: RawPort): string {
   return `${loopback ? '127.0.0.1' : a}:${p.hostPort}`;
 }
 
+type InspectorVerdict = 'inspector' | 'http' | 'unchecked' | null;
+
 /** Probe `/json/version`: `'inspector'` for a Node inspector, `null` for no
- *  HTTP answer at all, else `'http'`. */
+ *  HTTP answer at all, `'unchecked'` when the probe could not run, else `'http'`. */
 async function probeInspector(
   p: RawPort,
   probe: HttpProbe,
-): Promise<'inspector' | 'http' | null> {
+): Promise<InspectorVerdict> {
   let result: Awaited<ReturnType<HttpProbe>>;
   try {
     result = await probe(`http://${probeOrigin(p)}/json/version`, {
       timeoutMs: 300,
     });
   } catch {
-    return null;
+    return 'unchecked';
   }
   if (!result) return null;
   try {
@@ -232,7 +234,7 @@ async function claimProcesses(
       );
     }),
   );
-  const probed = new Map<number, Promise<'inspector' | 'http' | null>>();
+  const probed = new Map<number, Promise<InspectorVerdict>>();
   const answer = (i: number) => {
     let r = probed.get(i);
     if (!r) {
@@ -245,7 +247,7 @@ async function claimProcesses(
   // The listeners of `matched` the probe verdict lets through, by port.
   const take = async (
     matched: number[],
-    keep: (r: 'inspector' | 'http' | null) => boolean,
+    keep: (r: InspectorVerdict) => boolean,
   ) => {
     const verdicts = await Promise.all(matched.map(answer));
     const ok = matched.filter((_, n) => keep(verdicts[n]!));
@@ -278,7 +280,7 @@ async function claimProcesses(
       for (const i of statics) if (i !== undefined) matched.push(i);
     }
     // Explicit entries claim without a probe answer, like Storybook always did.
-    const ok = await take(matched, (r) => r !== 'inspector');
+    const ok = await take(matched, (r) => r === 'http' || r === null);
     ok.forEach((i, idx) => {
       remaining.delete(i);
       const p = raw[i]!;
@@ -321,7 +323,21 @@ export async function claimServices(
   claimers: readonly Claimer[] = [],
 ): Promise<ClaimedDiscovery> {
   const remaining = new Set(raw.ports.map((_, i) => i));
-  const processes = await claimProcesses(raw.ports, remaining, ctx, rules);
+  let unchecked: unknown;
+  const probe: HttpProbe = async (url, opts) => {
+    try {
+      return await ctx.probe(url, opts);
+    } catch (err) {
+      unchecked = err;
+      throw err;
+    }
+  };
+  const processes = await claimProcesses(
+    raw.ports,
+    remaining,
+    { ...ctx, probe },
+    rules,
+  );
   const claimed = claimers.flatMap((c) => c.claim(raw.ports, remaining, ctx));
   const nodes = await processes.allNode();
   const claimedKeys = new Set(claimed.map((s) => s.key));
@@ -335,7 +351,17 @@ export async function claimServices(
     .map((i) => raw.ports[i]!);
   return {
     services: [...renamed, ...claimed],
-    diagnostics: raw.diagnostics,
+    // `wholePass`: reap must not read an unchecked, so unclaimed, service as gone.
+    diagnostics: unchecked
+      ? [
+          ...raw.diagnostics,
+          {
+            source: 'host',
+            wholePass: true,
+            message: `processes that could not be checked for a Node inspector are not shared: ${unchecked instanceof Error ? unchecked.message : String(unchecked)}`,
+          },
+        ]
+      : raw.diagnostics,
     unclaimed,
   };
 }

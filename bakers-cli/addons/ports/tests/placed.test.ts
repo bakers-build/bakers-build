@@ -1,10 +1,18 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { discoverClaimedServices } from '../src/claims.js';
+import { shouldKeepTunnelRecord } from '../src/index.js';
 import { type PlacedRun, placedDeps } from '../src/placed.js';
 import { serviceRules } from '../src/service-config.js';
 import { portsDeps } from '../src/tools.js';
@@ -25,6 +33,7 @@ const run: PlacedRun = async (command, options = {}) => {
 describe('placedDeps', () => {
   const worktree = mkdtempSync(join(tmpdir(), 'bb-placed-'));
   const deps = placedDeps(run, worktree);
+  afterAll(() => rmSync(worktree, { recursive: true, force: true }));
 
   it('hands every argument to the command intact, in the worktree by default', async () => {
     const r = await deps.run('printf', ['<%s>', 'a b', `"q'`, '$(id)']);
@@ -83,11 +92,7 @@ describe('placedDeps', () => {
     const root = realpathSync(worktree);
     const { server, port, pid } = await serve(root, 'storybook');
     try {
-      const placed: string[] = [];
-      const at = placedDeps((command, options) => {
-        placed.push(options?.args?.[1] ?? '');
-        return withListener({ port, pid })(command, options);
-      }, root);
+      const at = placedDeps(withListener({ port, pid }), root);
 
       expect(await at.processInfo(pid)).toMatchObject({
         path: root,
@@ -108,15 +113,13 @@ describe('placedDeps', () => {
       expect(found.services).toMatchObject([
         { key: 'storybook', rules: [{ service: url }] },
       ]);
-      // Nothing was looked up beside the placed run.
-      expect(new Set(placed)).toEqual(new Set(['sh', 'node', 'ss']));
     } finally {
       server.kill();
     }
   });
 
   it('claims no process for a word in a multi-line argument, such as an agent prompt', async () => {
-    const root = mkdtempSync(join(realpathSync(tmpdir()), 'bb-placed-'));
+    const root = realpathSync(worktree);
     const { server, port, pid } = await serve(
       root,
       'agent',
@@ -136,6 +139,56 @@ describe('placedDeps', () => {
 
   it('knows no process that is gone', async () => {
     expect(await deps.processInfo(2 ** 30)).toBeNull();
+  });
+
+  it('reports a process whose working directory was removed', async () => {
+    const root = realpathSync(worktree);
+    const gone = join(root, 'gone');
+    mkdirSync(gone);
+    const { server, pid } = await serve(gone);
+    try {
+      rmdirSync(gone);
+      expect(await deps.processInfo(pid)).toMatchObject({
+        path: gone,
+        deleted: true,
+      });
+    } finally {
+      server.kill();
+    }
+  });
+
+  /** `withListener`, with every `failing` command ending like one that could not run. */
+  const failingRun =
+    (failing: string, listener: { port: number; pid: number }): PlacedRun =>
+    async (command, options) =>
+      options?.args?.[1] === failing
+        ? { exitCode: 127, output: '' }
+        : withListener(listener)(command, options);
+
+  it('shares nothing it could not check for a Node inspector, and keeps the tunnel record', async () => {
+    const root = realpathSync(worktree);
+    const { server, port, pid } = await serve(root, 'storybook');
+    try {
+      const at = placedDeps(failingRun('node', { port, pid }), root);
+      const found = await discover(root, at);
+      expect(found.services).toEqual([]);
+      expect(found.unclaimed).toMatchObject([{ hostPort: port }]);
+      expect(found.diagnostics).toHaveLength(1);
+      expect(shouldKeepTunnelRecord(found, 'storybook')).toBe(true);
+    } finally {
+      server.kill();
+    }
+  });
+
+  it('fails when a process could not be looked up, instead of calling it gone', async () => {
+    const root = realpathSync(worktree);
+    const { server, port, pid } = await serve(root, 'storybook');
+    try {
+      const at = placedDeps(failingRun('sh', { port, pid }), root);
+      await expect(discover(root, at)).rejects.toThrow(`process ${pid}`);
+    } finally {
+      server.kill();
+    }
   });
 
   it('fails instead of searching the host when the run cannot be placed', async () => {

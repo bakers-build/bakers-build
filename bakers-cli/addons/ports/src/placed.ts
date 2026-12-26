@@ -14,11 +14,10 @@ export type PlacedRun = NonNullable<ToolRequest['run']>;
 const MAX_BYTES = 8 * 1024 * 1024;
 const TIMEOUT_MS = 30_000;
 
-// The working directory, whether it still exists, then one argument per line. An argument with a
+// The working directory, then one argument per line; nothing for a process that is gone. An argument with a
 // line break is left out: an agent's prompt may name any service, and must not get its port shared.
-const PROCESS_SCRIPT = `cwd=$(readlink "/proc/$1/cwd") || exit 1
+const PROCESS_SCRIPT = `cwd=$(readlink "/proc/$1/cwd") || exit 0
 printf '%s\\n' "$cwd"
-[ -d "/proc/$1/cwd/" ] && echo live || echo deleted
 tr '\\n\\000' '\\001\\n' < "/proc/$1/cmdline" | sed "/$(printf '\\001')/d"`;
 
 // Node, as every runtime image and every runner has it; a redirect is no answer.
@@ -51,11 +50,13 @@ export function placedDeps(
         'sh',
         String(pid),
       ]);
-      const [cwd = '', state, ...args] = stdout.split('\n');
-      if (!ok || !cwd) return null;
+      // Not "gone": reap would drop a live tunnel.
+      if (!ok) throw new Error(`process ${pid} could not be looked up`);
+      const [cwd = '', ...args] = stdout.split('\n');
+      if (!cwd) return null;
       return {
         path: cwd.replace(/ \(deleted\)$/, ''),
-        deleted: state !== 'live',
+        deleted: cwd.endsWith(' (deleted)'),
         cmdline: args.join(' ').trim(),
       };
     },
@@ -66,21 +67,12 @@ export function placedDeps(
         url,
         String(timeoutMs),
       ]);
-      if (!ok) return null;
-      try {
-        return JSON.parse(stdout) as Awaited<ReturnType<HttpProbe>>;
-      } catch {
-        return null;
-      }
+      if (!ok) throw new Error('`node` could not run the HTTP check');
+      return JSON.parse(stdout) as Awaited<ReturnType<HttpProbe>>;
     },
     readFile: async (path) => {
-      const { exitCode, output } = await run('cat -- "$1"', {
-        args: [path],
-        maxBytes: MAX_BYTES,
-        timeoutMs: TIMEOUT_MS,
-        stdoutOnly: true,
-      });
-      return exitCode === 0 ? output : null;
+      const { stdout, ok } = await exec('cat', ['--', path]);
+      return ok ? stdout : null;
     },
   };
 }

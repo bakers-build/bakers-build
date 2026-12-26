@@ -1,4 +1,4 @@
-// The ports addon's own settings: which host processes are tunnelled.
+// The ports addon's own settings: which processes are tunnelled.
 // `services` names a key and a command-line substring per service; the port is
 // always read from the running process. `all_node` (opt-in) claims every
 // remaining Node listener. Storybook is a shipped default entry, so every
