@@ -1,4 +1,4 @@
-// BB-676 spec v2 — host-listener discovery only. Container discovery belongs
+// BB-676 spec v2 — listener discovery only. Container discovery belongs
 // to the configured claimer packages (`bakers ports` must not fire `docker`
 // itself). This file does exactly one thing: `ss -ltnpH` plus `/proc/<pid>` —
 // no external binary beyond `ss`, no root.
@@ -16,7 +16,7 @@ import type { RawDiagnostic, RawDiscovery, RawPort } from './types.js';
 // `@bakers-build/addon-docker-compose` is the one home of the `ss` parser.
 export { parseSocketListeners, type SocketListener };
 
-/** The injected seams for host-listener discovery. */
+/** The injected seams for listener discovery. */
 export interface HostDiscoveryDeps {
   /** Run a command, capturing stdout; `ok` is false when it could not run. */
   run(
@@ -43,7 +43,7 @@ function underWorktree(path: string, worktree: string): boolean {
 }
 
 /**
- * Discover this worktree's host listeners (AC1): `ss -ltnpH`, dedupe PIDs
+ * Discover this worktree's listeners (AC1): `ss -ltnpH`, dedupe PIDs
  * before reading `/proc` (one read per pid), match owner against the
  * worktree. `list` calls only this — no Docker, no Cloudflare, no mutation.
  */

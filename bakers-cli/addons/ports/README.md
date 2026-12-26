@@ -23,9 +23,8 @@ project owns its own public-vs-origin host handling.
 1. **Discover** (`src/discovery.ts`): raw observations of this worktree's
    listeners (`ss`) only, through the runner's placed run (`src/placed.ts`): in the VM of a worktree
    in a VM, on the host otherwise, never on the host instead. A missing probe is `unknown`, never "dead". No
-   Docker call, no full `/proc` scan, no provider call — the budget is under
-   a second (AC1); confirm against a real worktree with varying container
-   counts rather than assuming the unit fixtures' timing transfers.
+   Docker call, no full `/proc` scan, no provider call. Each listening process
+   costs one command where the worktree runs; how long that takes in a VM is not measured.
 2. **Claim** (`src/claims.ts`): ordered claimers — the process rules from the
    entry's `with.services` (`src/service-config.ts`; Storybook is the shipped
    default entry), then each `with.claimers` package in order, then the
@@ -91,7 +90,7 @@ bakers ports reap                         machine-wide reconciliation + legacy c
 `list`, `up`, `down`, `status` and `reap` call the ports tools of the running runner of this checkout
 (found through `<BAKERS_HOME>/conductors/*.json`, with its operator token): the runner is the only
 writer of the tunnel routes. With no live runner they exit 1 naming `bakers runner start` and write
-nothing. Agents use the same tools, `ports_up`, `ports_down`, `ports_status` and
+nothing. Agents use the same tools, `ports_list`, `ports_up`, `ports_down`, `ports_status` and
 `ports_reap`, through the runner's MCP server (`src/tools.ts`). `ports_up` without a key answers
 `## Preview links` and one `- [key](url)` line per service; with `access: true`, which only the
 *Share services* binding sends, a basic-auth tunnel's line adds its user and password.

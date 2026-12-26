@@ -119,7 +119,7 @@ export function inspectorPorts(cmdline: string): number[] {
   return ports;
 }
 
-/** Where a host listener answers HTTP: loopback for a loopback or wildcard
+/** Where a listener answers HTTP: loopback for a loopback or wildcard
  *  bind, else the bound address. */
 function probeOrigin(p: RawPort): string {
   const a = p.hostAddress ?? '';
@@ -136,10 +136,13 @@ function probeOrigin(p: RawPort): string {
   return `${loopback ? '127.0.0.1' : a}:${p.hostPort}`;
 }
 
+/** Includes the first `fetch` of a cold `node` on a loaded machine. */
+const PROBE_TIMEOUT_MS = 2_000;
+
 type InspectorVerdict = 'inspector' | 'http' | 'unchecked' | null;
 
 /** Probe `/json/version`: `'inspector'` for a Node inspector, `null` for no
- *  HTTP answer at all, `'unchecked'` when the probe could not run, else `'http'`. */
+ *  HTTP answer at all, `'unchecked'` when the probe could not run or timed out, else `'http'`. */
 async function probeInspector(
   p: RawPort,
   probe: HttpProbe,
@@ -147,7 +150,7 @@ async function probeInspector(
   let result: Awaited<ReturnType<HttpProbe>>;
   try {
     result = await probe(`http://${probeOrigin(p)}/json/version`, {
-      timeoutMs: 300,
+      timeoutMs: PROBE_TIMEOUT_MS,
     });
   } catch {
     return 'unchecked';
@@ -171,7 +174,7 @@ async function isStaticStorybook(
   let result: Awaited<ReturnType<HttpProbe>>;
   try {
     result = await probe(`http://127.0.0.1:${p.hostPort}/index.json`, {
-      timeoutMs: 300,
+      timeoutMs: PROBE_TIMEOUT_MS,
     });
   } catch {
     return false;
@@ -328,7 +331,12 @@ export async function claimServices(
     try {
       return await ctx.probe(url, opts);
     } catch (err) {
-      unchecked = err;
+      // A silent listener is just no static Storybook; only the inspector check must end.
+      if (
+        !url.endsWith('/index.json') ||
+        (err as Error).name !== 'TimeoutError'
+      )
+        unchecked = err;
       throw err;
     }
   };

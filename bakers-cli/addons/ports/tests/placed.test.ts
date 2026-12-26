@@ -54,13 +54,18 @@ describe('placedDeps', () => {
     expect(await deps.readFile(join(worktree, 'missing'))).toBeNull();
   });
 
+  const ANSWER = `if (q.url === '/moved') r.writeHead(302, { location: '/' }); r.end('hi');`;
+
   /** An HTTP server of the worktree on a free loopback port, `argv` after its script. */
-  async function serve(cwd: string, ...argv: string[]) {
+  const serve = (cwd: string, ...argv: string[]) =>
+    serveWith(ANSWER, cwd, ...argv);
+
+  async function serveWith(handler: string, cwd: string, ...argv: string[]) {
     const server = spawn(
       process.execPath,
       [
         '-e',
-        `const s = require('node:http').createServer((q, r) => { if (q.url === '/moved') r.writeHead(302, { location: '/' }); r.end('hi'); }).listen(0, '127.0.0.1', () => console.log(s.address().port));`,
+        `const s = require('node:http').createServer((q, r) => { ${handler} }).listen(0, '127.0.0.1', () => console.log(s.address().port));`,
         ...argv,
       ],
       { cwd, stdio: ['ignore', 'pipe', 'inherit'] },
@@ -175,6 +180,58 @@ describe('placedDeps', () => {
       expect(found.unclaimed).toMatchObject([{ hostPort: port }]);
       expect(found.diagnostics).toHaveLength(1);
       expect(shouldKeepTunnelRecord(found, 'storybook')).toBe(true);
+    } finally {
+      server.kill();
+    }
+  });
+
+  it('claims a Storybook of a worktree whose own `node` does not run', async () => {
+    const root = realpathSync(worktree);
+    const bin = mkdtempSync(join(tmpdir(), 'bb-node-'));
+    // Like a version manager that picks `node` by directory.
+    writeFileSync(
+      join(bin, 'node'),
+      `#!/bin/sh\ncase "$(pwd -P)" in "${root}"*) exit 126;; esac\nexec "${process.execPath}" "$@"\n`,
+      { mode: 0o755 },
+    );
+    const { server, port, pid } = await serve(root, 'storybook');
+    try {
+      const listed = withListener({ port, pid });
+      const at = placedDeps(
+        (command, options) =>
+          listed(`PATH="${bin}:$PATH"; ${command}`, options),
+        root,
+      );
+      const found = await discover(root, at);
+      expect(found.services).toMatchObject([{ key: 'storybook' }]);
+    } finally {
+      server.kill();
+      rmSync(bin, { recursive: true, force: true });
+    }
+  });
+
+  it('shares no process whose inspector check got no answer in time', async () => {
+    const root = realpathSync(worktree);
+    const { server, port, pid } = await serveWith('', root, 'storybook');
+    try {
+      const at = placedDeps(withListener({ port, pid }), root);
+      const found = await discover(root, at);
+      expect(found.services).toEqual([]);
+      expect(found.unclaimed).toMatchObject([{ hostPort: port }]);
+      expect(shouldKeepTunnelRecord(found, 'storybook')).toBe(true);
+    } finally {
+      server.kill();
+    }
+  });
+
+  it('lets an unrelated silent listener keep no dead tunnel record', async () => {
+    const root = realpathSync(worktree);
+    const { server, port, pid } = await serveWith('', root, 'other');
+    try {
+      const at = placedDeps(withListener({ port, pid }), root);
+      const found = await discover(root, at);
+      expect(found.unclaimed).toMatchObject([{ hostPort: port }]);
+      expect(shouldKeepTunnelRecord(found, 'storybook')).toBe(false);
     } finally {
       server.kill();
     }

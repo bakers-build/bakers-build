@@ -20,11 +20,11 @@ const PROCESS_SCRIPT = `cwd=$(readlink "/proc/$1/cwd") || exit 0
 printf '%s\\n' "$cwd"
 tr '\\n\\000' '\\001\\n' < "/proc/$1/cmdline" | sed "/$(printf '\\001')/d"`;
 
-// Node, as every runtime image and every runner has it; a redirect is no answer.
+// Node, as every runtime image and every runner has it; a redirect is no answer, a timeout is no result.
 const PROBE_SCRIPT = `const [url, ms] = process.argv.slice(1);
 fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(Number(ms)) })
   .then(async (r) => r.status >= 300 && r.status < 400 ? null : { ok: r.ok, status: r.status, body: await r.text() })
-  .catch(() => null)
+  .catch((e) => e.name === 'TimeoutError' ? process.exit(124) : null)
   .then((r) => process.stdout.write(JSON.stringify(r), () => process.exit()));`;
 
 export function placedDeps(
@@ -61,12 +61,14 @@ export function placedDeps(
       };
     },
     probe: async (url, { timeoutMs }) => {
-      const { stdout, ok } = await exec('node', [
-        '-e',
-        PROBE_SCRIPT,
-        url,
-        String(timeoutMs),
-      ]);
+      // From `/`: a version manager may pick a broken `node` inside the worktree.
+      const { stdout, ok, exitCode } = await exec(
+        'node',
+        ['-e', PROBE_SCRIPT, url, String(timeoutMs)],
+        '/',
+      );
+      if (exitCode === 124)
+        throw new DOMException(`${url} did not answer in time`, 'TimeoutError');
       if (!ok) throw new Error('`node` could not run the HTTP check');
       return JSON.parse(stdout) as Awaited<ReturnType<HttpProbe>>;
     },

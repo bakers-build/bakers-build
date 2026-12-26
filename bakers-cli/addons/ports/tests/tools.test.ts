@@ -766,3 +766,39 @@ describe('ports_list', () => {
     );
   });
 });
+
+describe('a withheld service', () => {
+  const reason = 'processes that could not be checked are not shared: timeout';
+  const withheld = (services: ClaimedService[] = []) =>
+    portsTools({
+      ...fixture(services).deps,
+      discover: async () => ({
+        services,
+        unclaimed: [],
+        diagnostics: [
+          { source: 'host', wholePass: true, message: reason },
+          { source: 'host', message: 'port 1 has no visible owner' },
+        ],
+      }),
+    });
+
+  it('is explained by ports_list', async () => {
+    const { text } = await withheld().ports_list!(request({}, 'BB-7'));
+    expect(text).toContain(reason);
+    expect(text).not.toContain('no visible owner');
+  });
+
+  it('is explained by ports_up, with and without a service', async () => {
+    await expect(
+      withheld().ports_up!(request({ service: 'storybook' }, 'BB-7')),
+    ).rejects.toThrow(reason);
+    expect((await withheld().ports_up!(request({}, 'BB-7'))).text).toContain(
+      reason,
+    );
+    const { text } = await withheld([service({ key: 'web' })]).ports_up!(
+      request({}, 'BB-7'),
+    );
+    expect(text).toContain('- [web](https://bb-7-web.example.test)');
+    expect(text).toContain(reason);
+  });
+});

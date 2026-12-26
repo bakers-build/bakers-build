@@ -99,6 +99,10 @@ function ticketOf(
   return resolved.identifier;
 }
 
+/** Why services may be missing from a pass: what blinded all of it. */
+const withheld = (discovery: ClaimedDiscovery): string[] =>
+  discovery.diagnostics.filter((d) => d.wholePass).map((d) => d.message);
+
 /** The caller's placed run, bound to `worktree`. */
 function placedAt(
   run: ToolRequest['run'],
@@ -347,7 +351,11 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
       if (key === undefined) {
         const toShare = servicesToShare(discovery);
         if (toShare.length === 0)
-          return { text: 'no eligible service to share' };
+          return {
+            text: ['no eligible service to share', ...withheld(discovery)].join(
+              '\n',
+            ),
+          };
         const outcomes = await shareAll(toShare, (claimed) =>
           upExposed(deps, claimed.rules[0]!, ctx, req, req.signal),
         );
@@ -363,12 +371,14 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
               : `${claimed.key}: ${result.message}`,
           );
         }
+        lines.push(...withheld(discovery));
         if (outcomes.some(({ result }) => !result.ok))
           throw new Error(lines.join('\n'));
         return { text: ['## Preview links', '', ...lines].join('\n') };
       }
       const selection = selectService(discovery, key);
-      if (!selection.ok) throw new Error(selection.message);
+      if (!selection.ok)
+        throw new Error([selection.message, ...withheld(discovery)].join('\n'));
       const claimed = selection.service;
       if (claimed.rules.length === 0)
         throw new Error(
@@ -406,6 +416,7 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
       ];
       if (discovery.services.length + discovery.unclaimed.length === 0)
         lines.push('No claimed services for this worktree.');
+      lines.push(...withheld(discovery));
       return { text: lines.join('\n') };
     },
 

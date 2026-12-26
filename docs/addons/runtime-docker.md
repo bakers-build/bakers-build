@@ -50,7 +50,7 @@ See [prerequisites](/provision/security/shared-settings#verify). Cleanup removes
 
 ## Delivery and limits
 
-Commit inside the run: only checked commits come back.
+Commit inside the run; only [checked commits](/provision/security/shared-settings#isolated-git-delivery) come back.
 Install dependencies and build inside the run.
 
 The DDEV web container is as untrusted as the run. bakers checks only a host command's entry
