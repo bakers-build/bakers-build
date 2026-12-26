@@ -20,6 +20,8 @@ export interface ConductorRegistration {
   host_key?: string;
   /** This machine's display label; names a newly created bb_machine. */
   machine_label?: string;
+  /** The local user this process runs as; a newly created bb_machine starts with it. */
+  ssh_user?: string;
   connection_url?: string | null;
   project: string;
   /** Empty = serve all claimable states in the project (BB-207). */

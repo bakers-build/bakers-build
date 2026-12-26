@@ -108,6 +108,39 @@ final class EntityDetailCardFormTest extends KernelTestBase {
   }
 
   /**
+   * The card offers the SSH command of the address as stored now.
+   */
+  public function testMachineSshCommand(): void {
+    $commands = [
+      'ssh://old@100.64.0.10:22' => 'ssh old@100.64.0.10',
+      'ssh://new@100.64.0.10:22' => 'ssh new@100.64.0.10',
+      'https://host/path' => NULL,
+      'ssh://$(id)@host' => NULL,
+      '' => NULL,
+    ];
+    foreach ($commands as $url => $command) {
+      $this->machine->set('connection_url', $url === '' ? NULL : $url)->save();
+      [$form] = $this->open('identity');
+      if ($command === NULL) {
+        self::assertArrayNotHasKey('ssh_command', $form, $url);
+        continue;
+      }
+      self::assertSame('bb_theme:setup_command', $form['ssh_command']['#component']);
+      self::assertSame($command, $form['ssh_command']['#props']['command']);
+    }
+  }
+
+  /**
+   * Who may not see the machine gets no card, so no command either.
+   */
+  public function testStrangerGetsNoSshCommand(): void {
+    $this->machine->set('connection_url', 'ssh://user@host')->save();
+    $this->setCurrentUser($this->account('card-stranger', ['view own bb_machine']));
+    $this->expectException(AccessDeniedHttpException::class);
+    $this->open('identity');
+  }
+
+  /**
    * Cards without editable fields have no POST route; Settings edit instead.
    */
   public function testCardsWithoutEditableFieldsHaveNoPostRoute(): void {

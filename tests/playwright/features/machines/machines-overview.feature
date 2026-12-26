@@ -197,3 +197,41 @@ Feature: User Machines listing and View
     When I register a disposable connection machine with "null"
     Then the "Identity" card shows "Connection URL" as "—"
     And my connection machine API exposes "null"
+
+  @machine-connection
+  Scenario Outline: A new machine of <owner> starts with the SSH user its runner works as
+    Given I am logged in as the account "north-lead"
+    When "<owner>" registers a disposable connection machine as the local user "coder"
+    And I open the Settings of my disposable connection machine
+    Then the Settings show "SSH user" as "coder"
+    Given I am logged in as the account "south-lead"
+    Then the Settings of my disposable connection machine are denied
+
+    Examples:
+      | owner              |
+      | north-lead         |
+      | fixture-automation |
+
+  @machine-connection
+  Scenario: Who sees a machine copies its SSH command, and nobody else gets it
+    Given I am logged in as the account "north-lead"
+    When I register a disposable connection machine with "ssh://christian@100.64.0.10:22"
+    And I open my disposable connection machine from the listing
+    And clipboard writes succeed
+    And I press the copy button "Copy the SSH command"
+    Then the clipboard holds "ssh christian@100.64.0.10"
+    When I register a disposable connection machine with "ssh://coder@100.64.0.10:2222"
+    And clipboard writes succeed
+    And I press the copy button "Copy the SSH command"
+    Then the clipboard holds "ssh -p 2222 coder@100.64.0.10"
+    When I register a disposable connection machine with "https://example.com/connect"
+    Then the "Identity" card lets me select the link "https://example.com/connect" for "Connection URL"
+    And there is no copy button "Copy the SSH command"
+    When I register a disposable connection machine with "null"
+    Then the "Identity" card shows "Connection URL" as "—"
+    And there is no copy button "Copy the SSH command"
+    When I register a disposable connection machine with "ssh://christian@100.64.0.10:22"
+    Given I am logged in as the account "north-contributor"
+    Then my connection machine is denied to me
+    Given I am logged in as the account "south-lead"
+    Then my connection machine is denied to me

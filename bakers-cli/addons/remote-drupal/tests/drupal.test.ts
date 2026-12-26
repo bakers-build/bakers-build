@@ -1119,6 +1119,25 @@ describe('DrupalBbRemote', () => {
     expect(body.data.attributes.connection_url).toBe(connection_url);
   });
 
+  it.each([
+    undefined,
+    'coder',
+  ])('transports ssh_user %s only when known', async (ssh_user) => {
+    const post = vi.fn(async () => ({ data: { id: 'uuid' } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    await remote.registerConductor({
+      ...takeoverReg,
+      ...(ssh_user ? { ssh_user } : {}),
+    });
+    const body = post.mock.calls[0]?.[1] as {
+      data: { attributes: Record<string, unknown> };
+    };
+    expect(Object.hasOwn(body.data.attributes, 'ssh_user')).toBe(
+      ssh_user !== undefined,
+    );
+    expect(body.data.attributes.ssh_user).toBe(ssh_user);
+  });
+
   it('registerConductor turns a takeover 409 into the offered conductors', async () => {
     const detail = 'Take over "cw-framework", or start a new conductor.';
     const post = vi.fn(async () => {
