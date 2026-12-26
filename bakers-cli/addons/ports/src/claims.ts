@@ -348,8 +348,8 @@ export interface ConfigFileDeps {
 }
 
 /** Compose raw lookup and claims — the `list`/`up` entry point.
- *  Host-listener discovery (process-rule candidates) stays local; every
- *  configured claimer discovers its own ports alongside it, and its
+ *  Listener discovery (process-rule candidates) and every configured
+ *  claimer look where `deps` runs, the worktree's VM or the host; a claimer's
  *  `context` joins the `ClaimContext` all claimers are handed. */
 export async function discoverClaimedServices(
   worktree: string,
@@ -360,14 +360,12 @@ export async function discoverClaimedServices(
     readonly probe: HttpProbe;
     readonly rules: ServiceRules;
     readonly claimers?: readonly Claimer[];
-    /** Where the claimers look (the worktree's placed run); default `deps`. */
-    readonly claimerDeps?: ClaimerDeps;
   },
 ): Promise<ClaimedDiscovery> {
   const claimers = opts.claimers ?? [];
   const [host, ...found] = await Promise.all([
     discoverHostPorts(worktree, deps),
-    ...claimers.map((c) => c.discover(worktree, opts.claimerDeps ?? deps)),
+    ...claimers.map((c) => c.discover(worktree, deps)),
   ]);
   const raw: RawDiscovery = {
     ports: [host, ...found].flatMap((d) => d.ports),

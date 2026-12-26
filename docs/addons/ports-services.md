@@ -22,7 +22,7 @@ addons: [
 | Option | Meaning |
 |---|---|
 | `services[].key` | The service key: lowercase letters, digits and internal `-`; start and end with a letter or digit. |
-| `services[].match` | Text the process's command line contains, compared without case. The port is read from the running process. |
+| `services[].match` | Text the process's command line contains, compared without case. An argument with a line break, such as an agent's prompt, does not count. The port is read from the running process. |
 | `all_node` | `true` also shares every other Node application as `node-<port>`. Off by default. |
 
 Storybook is a built-in entry (`key: 'storybook'`, `match: 'storybook'`, plus a static build found by its `index.json`); your own `storybook` entry replaces it. Several processes matching one entry get `<key>`, then `<key>-<port>`.
@@ -41,10 +41,11 @@ A malformed setting is never ignored: `bakers ports` names the file and the key,
 
 ## Good to know
 
-- A Node inspector port is not shared: port 9229, a port named by an `--inspect…` flag, or one answering as an inspector. A public inspector would let anyone run code on your machine.
-- `all_node` skips a process that gives no HTTP answer. A `services` entry does not: it claims a matching process even when the inspector check gets no answer, so match only the dev servers you mean.
-- Order: `services`, then each package of the ports entry's `claimers` in the listed order, then `all_node`; each claims only what is still unclaimed. A claimer's keys never change; a process entry reusing one becomes `<key>-<port>`.
-- Ports finds no runtime's services on its own: a claimer package, e.g. a runtime addon, claims them once it is in `claimers`; see the addon's page. An installation that relied on implicit discovery adds `claimers`.
+- A Node inspector port is not shared: 9229, one named by an `--inspect…` flag, or one answering as an inspector. A public one runs anyone's code on your machine.
+- `all_node` skips a process that gives no HTTP answer. A `services` entry does not: it claims a match even without an answer to the inspector check, so match only the dev servers you mean.
+- Order: `services`, then the `claimers` in listed order, then `all_node`; each claims only what is left. A claimer's keys never change; a process entry reusing one becomes `<key>-<port>`.
+- Ports looks where the worktree runs: in its VM, else on the host. It misses services in a [Docker run in allowlist mode](/addons/runtime-docker#allowlist-mode), which has its own network. In sbx, one bound to `127.0.0.1` is probably unreachable.
+- A runtime's own services, such as DDEV's, need the addon's claimer package in `claimers`.
 
 ::: tip Ask your AI
 "Share my worktree's dev server with a ports `services` entry, then run `bakers ports list`."

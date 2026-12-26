@@ -11,7 +11,6 @@ import { existsSync, readlinkSync } from 'node:fs';
 import { readFile, readlink, stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { type ProcessIdentity, processIdentity } from '@bakers-build/core';
-import type { HttpProbe } from './claims.js';
 import type { HostDiscoveryDeps } from './discovery.js';
 import { nodeLockDeps } from './lock.js';
 import { readTunnelState, type StateDeps } from './state.js';
@@ -39,67 +38,34 @@ export const nodeStateDeps: StateDeps = {
   },
 };
 
-/** The discovery seams: `ss` and `/proc/<pid>`. */
-export const nodeDiscoveryDeps: HostDiscoveryDeps = {
-  run: async (cmd, args, cwd) => {
-    try {
-      const { stdout } = await execFile(cmd, args, {
-        maxBuffer: 8 * 1024 * 1024,
-        timeout: EXEC_TIMEOUT_MS,
-        ...(cwd ? { cwd } : {}),
-      });
-      return { stdout, ok: true };
-    } catch (err) {
-      // A non-zero exit still carries stdout for a command like `docker inspect`
-      // outside a project; hand it back so the parser can decide. `code` is
-      // the numeric exit code when the process actually ran (e.g. 127 =
-      // command not found inside the container); a spawn-level failure
-      // carries a string errno instead, so only a number is surfaced.
-      // `stderr` is also threaded through (BB-681 review I3): without it,
-      // `isPermissionDenied126` can never fire against a REAL `docker exec`,
-      // so every exit 126 reads as a missing binary even when the container
-      // actually refused for a permission reason.
-      const withOut = err as {
-        stdout?: string;
-        stderr?: string;
-        code?: unknown;
-      };
-      const exitCode =
-        typeof withOut.code === 'number' ? withOut.code : undefined;
-      return {
-        stdout: withOut.stdout ?? '',
-        ok: false,
-        ...(exitCode !== undefined ? { exitCode } : {}),
-        ...(withOut.stderr ? { stderr: withOut.stderr } : {}),
-      };
-    }
-  },
-  processInfo: async (pid) => {
-    try {
-      const link = await readlink(`/proc/${pid}/cwd`);
-      // The kernel appends ` (deleted)` to the symlink TARGET when the working
-      // directory has been removed — the orphan signal (spec C3). `stat` on the
-      // magic link resolves the CURRENT directory, so it throws ENOENT for a
-      // reaped worktree; the two agree, and the stat is the reliable one.
-      const cmdlineRaw = await readFile(`/proc/${pid}/cmdline`, 'utf8').catch(
-        () => '',
-      );
-      const cmdline = cmdlineRaw.replace(/\0/g, ' ').trim();
-      const deleted =
-        link.endsWith(' (deleted)') ||
-        !(await stat(`/proc/${pid}/cwd`)
-          .then(() => true)
-          .catch(() => false));
-      return {
-        path: link.replace(/ \(deleted\)$/, ''),
-        deleted,
-        cmdline,
-      };
-    } catch {
-      return null;
-    }
-  },
-};
+/** A process's working directory and command line, for the cloudflared scan. */
+async function processInfo(
+  pid: number,
+): ReturnType<HostDiscoveryDeps['processInfo']> {
+  try {
+    const link = await readlink(`/proc/${pid}/cwd`);
+    // The kernel appends ` (deleted)` to the symlink TARGET when the working
+    // directory has been removed — the orphan signal (spec C3). `stat` on the
+    // magic link resolves the CURRENT directory, so it throws ENOENT for a
+    // reaped worktree; the two agree, and the stat is the reliable one.
+    const cmdlineRaw = await readFile(`/proc/${pid}/cmdline`, 'utf8').catch(
+      () => '',
+    );
+    const cmdline = cmdlineRaw.replace(/\0/g, ' ').trim();
+    const deleted =
+      link.endsWith(' (deleted)') ||
+      !(await stat(`/proc/${pid}/cwd`)
+        .then(() => true)
+        .catch(() => false));
+    return {
+      path: link.replace(/ \(deleted\)$/, ''),
+      deleted,
+      cmdline,
+    };
+  } catch {
+    return null;
+  }
+}
 
 /** Whether a process's working directory was removed; `undefined` when the
  *  process is gone or unreadable. */
@@ -164,7 +130,7 @@ export async function listCloudflaredProcesses(): Promise<
     if (!/cloudflared/.test(line)) continue;
     const pid = Number(line.trim().split(/\s+/)[0]);
     if (!Number.isInteger(pid) || pid <= 0) continue;
-    const info = await nodeDiscoveryDeps.processInfo(pid);
+    const info = await processInfo(pid);
     if (!info || isPluggableTransportManaged(info.cmdline)) continue;
     let identity: ProcessIdentity | undefined;
     try {
@@ -200,35 +166,6 @@ export async function readLegacyTunnelPids(
   const state = await readTunnelState(worktree, nodeStateDeps);
   return new Set(state.tunnels.map((t) => t.pid));
 }
-
-/** BB-676 Task 4 — a bounded, non-redirecting Storybook probe over real `fetch`. */
-export const nodeHttpProbe: HttpProbe = async (url, opts) => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      redirect: 'manual',
-    });
-    if (
-      res.type === 'opaqueredirect' ||
-      (res.status >= 300 && res.status < 400)
-    )
-      return null;
-    const body = await res.text();
-    return { ok: res.ok, status: res.status, body };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
-/** Everything a command needs, bundled. */
-export const nodeDeps = {
-  ...nodeStateDeps,
-  ...nodeDiscoveryDeps,
-};
 
 /** BB-681 Task 2 — everything `bringUpTunnel`/`takeDownTunnel`/`reapTunnels`
  *  need: state + lock I/O only. Provider I/O (e.g. Cloudflare's REST API)

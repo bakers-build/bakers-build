@@ -26,7 +26,7 @@ import {
   takeDownTunnel,
   withProblems,
 } from './core.js';
-import { nodeDeps, nodeHttpProbe, nodeTunnelOpsDeps } from './deps-node.js';
+import { nodeTunnelOpsDeps } from './deps-node.js';
 import {
   currentBranch,
   liveTunnel,
@@ -37,7 +37,7 @@ import {
   unclaimedLine,
 } from './index.js';
 import { stateHome } from './managed.js';
-import { type PlacedRun, placedClaimerDeps } from './placed.js';
+import { type PlacedRun, placedDeps } from './placed.js';
 import { findLinkTarget } from './resolve-link.js';
 import { serviceRules } from './service-config.js';
 import type { OpResult, ReapLiveness, ReapResult } from './tunnel-ops.js';
@@ -48,7 +48,7 @@ export interface PortsToolDeps {
     | { readonly ok: true; readonly transport: PortsTransport }
     | { readonly ok: false; readonly message: string }
   >;
-  /** `run`: the placed run bound to `worktree`; claimers discover through it. */
+  /** `run`: the placed run bound to `worktree`; discovery runs through it and fails without one. */
   discover(
     worktree: string,
     ticket: string,
@@ -498,15 +498,18 @@ export function portsDeps(options: unknown): PortsToolDeps {
         };
       }
     },
-    discover: async (worktree, ticket, zone, run) =>
-      discoverClaimedServices(worktree, nodeDeps, {
-        ...(run ? { claimerDeps: placedClaimerDeps(run, worktree) } : {}),
+    discover: async (worktree, ticket, zone, run) => {
+      // Never the host instead: a process there could be shared in place of the VM's service.
+      if (!run) throw new Error('ports discovery needs a placed run');
+      const at = placedDeps(run, worktree);
+      return discoverClaimedServices(worktree, at, {
         ticket,
         zone,
-        probe: nodeHttpProbe,
+        probe: at.probe,
         rules: serviceRules(options),
         claimers: await loadClaimers(options, homeBbDir()),
-      }),
+      });
+    },
     readRecords: (worktree) =>
       readMachineTunnelRecords(worktree, stateHome(), nodeTunnelOpsDeps),
     bringUp: (rule, ctx) => bringUpTunnel(rule, ctx, nodeTunnelOpsDeps),

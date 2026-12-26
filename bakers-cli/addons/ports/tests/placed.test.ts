@@ -1,9 +1,13 @@
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { type PlacedRun, placedClaimerDeps } from '../src/placed.js';
+import { discoverClaimedServices } from '../src/claims.js';
+import { type PlacedRun, placedDeps } from '../src/placed.js';
+import { serviceRules } from '../src/service-config.js';
+import { portsDeps } from '../src/tools.js';
 
 // Like the conductor's runner around `sbx exec`: `sh -c` with "$@", the
 // wrapper's and the command's stderr interleaved unless `stdoutOnly`.
@@ -18,9 +22,9 @@ const run: PlacedRun = async (command, options = {}) => {
   };
 };
 
-describe('placedClaimerDeps', () => {
+describe('placedDeps', () => {
   const worktree = mkdtempSync(join(tmpdir(), 'bb-placed-'));
-  const deps = placedClaimerDeps(run, worktree);
+  const deps = placedDeps(run, worktree);
 
   it('hands every argument to the command intact, in the worktree by default', async () => {
     const r = await deps.run('printf', ['<%s>', 'a b', `"q'`, '$(id)']);
@@ -39,5 +43,99 @@ describe('placedClaimerDeps', () => {
     writeFileSync(file, 'name: x\n');
     expect(await deps.readFile(file)).toBe('name: x\n');
     expect(await deps.readFile(join(worktree, 'missing'))).toBeNull();
+  });
+
+  /** An HTTP server of the worktree on a free loopback port, `argv` after its script. */
+  async function serve(cwd: string, ...argv: string[]) {
+    const server = spawn(
+      process.execPath,
+      [
+        '-e',
+        `const s = require('node:http').createServer((q, r) => { if (q.url === '/moved') r.writeHead(302, { location: '/' }); r.end('hi'); }).listen(0, '127.0.0.1', () => console.log(s.address().port));`,
+        ...argv,
+      ],
+      { cwd, stdio: ['ignore', 'pipe', 'inherit'] },
+    );
+    const port = Number(String((await once(server.stdout, 'data'))[0]));
+    return { server, port, pid: server.pid as number };
+  }
+
+  const discover = (root: string, at: ReturnType<typeof placedDeps>) =>
+    discoverClaimedServices(root, at, {
+      ticket: 'BB-1',
+      zone: '',
+      probe: at.probe,
+      rules: serviceRules(undefined),
+    });
+
+  it('finds a Storybook of the worktree where the run is placed, and probes it there', async () => {
+    const root = realpathSync(worktree);
+    const { server, port, pid } = await serve(root, 'storybook');
+    try {
+      const placed: string[] = [];
+      const at = placedDeps((command, options) => {
+        placed.push(options?.args?.[1] ?? '');
+        return run(command, options);
+      }, root);
+
+      expect(await at.processInfo(pid)).toMatchObject({
+        path: root,
+        deleted: false,
+        cmdline: expect.stringMatching(/ storybook$/),
+      });
+      const url = `http://127.0.0.1:${port}`;
+      const timeout = { timeoutMs: 2_000 };
+      expect(await at.probe(url, timeout)).toEqual({
+        ok: true,
+        status: 200,
+        body: 'hi',
+      });
+      expect(await at.probe(`${url}/moved`, timeout)).toBeNull();
+      expect(await at.probe('http://127.0.0.1:1', timeout)).toBeNull();
+
+      const found = await discover(root, at);
+      expect(found.services).toMatchObject([
+        { key: 'storybook', rules: [{ service: url }] },
+      ]);
+      // Nothing was looked up beside the placed run.
+      expect(new Set(placed)).toEqual(new Set(['sh', 'node', 'ss']));
+    } finally {
+      server.kill();
+    }
+  });
+
+  it('claims no process for a word in a multi-line argument, such as an agent prompt', async () => {
+    const root = mkdtempSync(join(realpathSync(tmpdir()), 'bb-placed-'));
+    const { server, port, pid } = await serve(
+      root,
+      'agent',
+      'Start the storybook\nand share it',
+      '--print',
+    );
+    try {
+      const at = placedDeps(run, root);
+      expect((await at.processInfo(pid))?.cmdline).toMatch(/ agent --print$/);
+      const found = await discover(root, at);
+      expect(found.services).toEqual([]);
+      expect(found.unclaimed).toMatchObject([{ hostPort: port }]);
+    } finally {
+      server.kill();
+    }
+  });
+
+  it('knows no process that is gone', async () => {
+    expect(await deps.processInfo(2 ** 30)).toBeNull();
+  });
+
+  it('fails instead of searching the host when the run cannot be placed', async () => {
+    const stopped = placedDeps(async () => {
+      throw new Error('sandbox is stopped');
+    }, worktree);
+    await expect(discover(worktree, stopped)).rejects.toThrow(
+      'sandbox is stopped',
+    );
+    await expect(
+      portsDeps(undefined).discover(worktree, 'BB-1', ''),
+    ).rejects.toThrow('placed run');
   });
 });

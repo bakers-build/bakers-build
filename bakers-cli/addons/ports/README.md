@@ -13,15 +13,16 @@ config to enable the message.
 ## What it does
 
 **This package fires no container-runtime calls itself.** Discovery here is
-host-listener-only (`ss`, for the configured process rules); container
+listener-only (`ss`, for the configured process rules); container
 discovery and claiming come from **claimer packages** named in the entry's
 `with.claimers` (see [Claimers](#claimers)). There is no CMS-specific policy
 layer (the old `@bakers-build/addon-ports-drupal` is removed, with no
 replacement) — a claimed service shares exactly like any other claim; the
 project owns its own public-vs-origin host handling.
 
-1. **Discover** (`src/discovery.ts`): raw observations of this worktree's host
-   listeners (`ss`) only. A missing probe is `unknown`, never "dead". No
+1. **Discover** (`src/discovery.ts`): raw observations of this worktree's
+   listeners (`ss`) only, through the runner's placed run (`src/placed.ts`): in the VM of a worktree
+   in a VM, on the host otherwise, never on the host instead. A missing probe is `unknown`, never "dead". No
    Docker call, no full `/proc` scan, no provider call — the budget is under
    a second (AC1); confirm against a real worktree with varying container
    counts rather than assuming the unit fixtures' timing transfers.
@@ -67,7 +68,7 @@ interface Claimer<C extends object = object> {
 // ClaimerDiscovery<C>: { ports, diagnostics, context?: C }
 ```
 
-`discover` runs alongside host discovery; its `ports` and `diagnostics` join the
+`discover` runs alongside listener discovery, in the same place; its `ports` and `diagnostics` join the
 pass and its `context` joins the `ClaimContext` every claimer is handed. `claim`
 removes the raw indices it takes from `remaining`. A claimer diagnostic uses
 `source: 'claimer'`, reported as is; with a `keyPrefix` it keeps only vanished
@@ -87,10 +88,10 @@ bakers ports down [service-key]           take one key down, or every key of thi
 bakers ports reap                         machine-wide reconciliation + legacy cloudflared cleanup
 ```
 
-`up`, `down`, `status` and `reap` call the ports tools of the running runner of this checkout
+`list`, `up`, `down`, `status` and `reap` call the ports tools of the running runner of this checkout
 (found through `<BAKERS_HOME>/conductors/*.json`, with its operator token): the runner is the only
 writer of the tunnel routes. With no live runner they exit 1 naming `bakers runner start` and write
-nothing. `list` stays local. Agents use the same tools, `ports_up`, `ports_down`, `ports_status` and
+nothing. Agents use the same tools, `ports_up`, `ports_down`, `ports_status` and
 `ports_reap`, through the runner's MCP server (`src/tools.ts`). `ports_up` without a key answers
 `## Preview links` and one `- [key](url)` line per service; with `access: true`, which only the
 *Share services* binding sends, a basic-auth tunnel's line adds its user and password.
