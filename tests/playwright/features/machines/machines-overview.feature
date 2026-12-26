@@ -199,6 +199,20 @@ Feature: User Machines listing and View
     And my connection machine API exposes "null"
 
   @machine-connection
+  Scenario Outline: A new machine of <owner> starts with the SSH user its runner works as
+    Given I am logged in as the account "north-lead"
+    When "<owner>" registers a disposable connection machine as the local user "coder"
+    And I open the Settings of my disposable connection machine
+    Then the Settings show "SSH user" as "coder"
+    Given I am logged in as the account "south-lead"
+    Then the Settings of my disposable connection machine are denied
+
+    Examples:
+      | owner              |
+      | north-lead         |
+      | fixture-automation |
+
+  @machine-connection
   Scenario: Who sees a machine copies its SSH command, and nobody else gets it
     Given I am logged in as the account "north-lead"
     When I register a disposable connection machine with "ssh://christian@100.64.0.10:22"

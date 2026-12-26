@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import {
   backupRunClone,
@@ -278,6 +279,15 @@ function renderPrompt(
     .replaceAll('{ticket_uuid}', values.ticketUuid);
 }
 
+/** The local user this process runs as; undefined for a UID without a passwd entry. */
+function localUser(): string | undefined {
+  try {
+    return userInfo().username;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * A conductor's registration payload, built from its config: what the engine
  * heartbeats with, and what `runner start` registers before it spawns one.
@@ -291,6 +301,7 @@ export function registrationOf(
   const stem = config.config_path
     ? stemForConfigFile(basename(config.config_path))
     : undefined;
+  const sshUser = localUser();
   return {
     id: config.conductor_id ?? '',
     ...(config.host_key ? { host_key: config.host_key } : {}),
@@ -299,6 +310,7 @@ export function registrationOf(
     workspace: checkoutRoot,
     label: config.label,
     ...(config.machine_label ? { machine_label: config.machine_label } : {}),
+    ...(sshUser ? { ssh_user: sshUser } : {}),
     conductor_name: stem ?? config.variant,
     daemon: readDaemonState(),
   };

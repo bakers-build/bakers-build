@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\bb_core\Access\MachineVisibilityInterface;
 use Drupal\bb_core\Conductor\ConductorRegistrar;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
@@ -31,6 +33,8 @@ final class MachineRegistrarTest extends KernelTestBase {
     'system', 'user', 'options', 'entity', 'state_machine',
     'field', 'og',
     'link', 'text', 'filter', 'bb_core',
+    // Service accounts.
+    'serialization', 'consumers', 'simple_oauth', 'bb_api_key',
   ];
 
   /**
@@ -221,6 +225,68 @@ final class MachineRegistrarTest extends KernelTestBase {
   }
 
   /**
+   * A new machine takes the runner's user; nothing reported later changes it.
+   */
+  #[TestWith([FALSE], 'person')]
+  #[TestWith([TRUE], 'service account')]
+  public function testNewMachineTakesReportedSshUser(bool $service_account): void {
+    $this->seedProjectChain('proj-ssh');
+    $workspaces = $this->container->get('entity_type.manager')->getStorage('bb_workspace')
+      ->loadByProperties(['name' => 'ws-proj-ssh']);
+    $owner = $this->createUser('owner-ssh', $service_account ? ['bb_service_workspace' => reset($workspaces)] : []);
+    $attrs = ['conductor_id' => 'ssh-a', 'host_key' => 'ssh-host', 'project' => 'proj-ssh'];
+    $second = ['conductor_id' => 'ssh-b', 'conductor_name' => 'shop'] + $attrs;
+    $machine = $this->registrar()->heartbeat($owner, $attrs + ['ssh_user' => 'coder'])->getMachine();
+    $this->assertInstanceOf(BbMachineInterface::class, $machine);
+    $this->assertSame('coder', $this->reloaded($machine)->getSshUser());
+    $visibility = $this->container->get(MachineVisibilityInterface::class);
+    $this->assertSame($service_account, $visibility->mayJoinNetwork($machine));
+
+    $this->registrar()->heartbeat($owner, $attrs + ['ssh_user' => 'other']);
+    $this->registrar()->heartbeat($owner, $second + ['ssh_user' => 'other']);
+    $this->assertSame('coder', $this->reloaded($machine)->getSshUser());
+
+    $this->reloaded($machine)->set('ssh_user', 'chosen')->save();
+    $this->registrar()->heartbeat($owner, $attrs + ['ssh_user' => 'coder']);
+    $this->assertSame('chosen', $this->reloaded($machine)->getSshUser());
+
+    $this->reloaded($machine)->set('owner_user_id', $this->createUser('next-ssh')->id())->save();
+    $this->assertSame('bakers', $this->reloaded($machine)->getSshUser());
+  }
+
+  /**
+   * Without a usable user the machine gets bakers, and registration succeeds.
+   *
+   * @param array<string, mixed> $reported
+   *   What the runner reports.
+   */
+  #[TestWith([[]], 'older runner')]
+  #[TestWith([['ssh_user' => 'root']], 'root')]
+  #[TestWith([['ssh_user' => 'Root']], 'Root')]
+  #[TestWith([['ssh_user' => 'a b']], 'invalid name')]
+  #[TestWith([['ssh_user' => '']], 'empty')]
+  #[TestWith([['ssh_user' => ['coder']]], 'array')]
+  public function testUnusableSshUserFallsBackToBakers(array $reported): void {
+    $this->seedProjectChain('proj-ssh');
+    $machine = $this->registrar()->heartbeat($this->createUser('owner-ssh'), $reported + [
+      'conductor_id' => 'ssh-a',
+      'host_key' => 'ssh-host',
+      'project' => 'proj-ssh',
+    ])->getMachine();
+    $this->assertInstanceOf(BbMachineInterface::class, $machine);
+    $this->assertSame('bakers', $this->reloaded($machine)->get('ssh_user')->value);
+  }
+
+  /**
+   * Returns the machine as stored.
+   */
+  private function reloaded(BbMachineInterface $machine): BbMachineInterface {
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_machine')->loadUnchanged($machine->id());
+    $this->assertInstanceOf(BbMachineInterface::class, $stored);
+    return $stored;
+  }
+
+  /**
    * Returns the registrar service.
    */
   private function registrar(): ConductorRegistrar {
@@ -247,10 +313,15 @@ final class MachineRegistrarTest extends KernelTestBase {
 
   /**
    * Creates a Drupal user.
+   *
+   * @param string $name
+   *   The account name.
+   * @param array<string, mixed> $values
+   *   Further field values.
    */
-  private function createUser(string $name): UserInterface {
+  private function createUser(string $name, array $values = []): UserInterface {
     $user = $this->container->get('entity_type.manager')->getStorage('user')
-      ->create(['name' => $name, 'status' => 1]);
+      ->create(['name' => $name, 'status' => 1] + $values);
     $this->assertInstanceOf(UserInterface::class, $user);
     $user->save();
     $this->addContributorEverywhere($user);
