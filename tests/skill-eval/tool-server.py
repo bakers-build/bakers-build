@@ -331,19 +331,25 @@ class Simulation:
         ticket = {'id': f'33333333-3333-4333-8333-{self.created:012d}', 'identifier': f'EVAL-{100 + self.created}', 'title': args['title'],
                   'state': 'qualification', 'workflow': args['workflow'], 'description': args.get('description'),
                   'type': args.get('type') or None, 'recipe': args.get('recipe') or None, 'labels': [], 'links': [], 'parent': parent,
+                  'base_branch': args.get('base_branch') or 'main',
                   'branch_name': args.get('branch_name') or f'feat/eval-{100 + self.created}'}
         self.tickets[ticket['id']] = ticket
-        return {'id': ticket['id'], 'identifier': ticket['identifier'], 'state': ticket['state'], 'branch_name': ticket['branch_name']}
+        return {k: ticket[k] for k in ['id', 'identifier', 'state', 'branch_name', 'base_branch']}
 
     def ticket_update(self, args):
-        fields = ['title', 'description', 'conductor', 'labels_add', 'labels_remove', 'frozen']
+        fields = ['title', 'description', 'conductor', 'labels_add', 'labels_remove', 'frozen', 'environments_add']
         if all(args.get(f) is None for f in fields):
-            raise refused('Give a title, a description, a conductor, labels to add or remove, or frozen.')
+            raise refused('Give a title, a description, a conductor, labels to add or remove, frozen, or environments to add.')
         removed = args.get('labels_remove') or []
         both = [label for label in args.get('labels_add') or [] if label in removed]
         if both:
             raise refused(f'Label {both[0]} is both added and removed.')
         t = self.find(args['ticket'])
+        known = {e['name'] for p in self.config.get('projects', []) if p['uuid'] == CONTRACT['project'] for e in p.get('environments', [])}
+        for name in args.get('environments_add') or []:
+            if name not in known:
+                raise refused(f'Environment {name} is not one of the project’s environments.')
+        t['environments'] = list(dict.fromkeys([*t.get('environments', []), *(args.get('environments_add') or [])]))
         for f in ['title', 'description', 'conductor', 'frozen']:
             if args.get(f) is not None:
                 t[f] = args[f]
@@ -352,7 +358,8 @@ class Simulation:
                 t['labels'].append(label)
         t['labels'] = [label for label in t['labels'] if label not in removed]
         return {'identifier': t.get('identifier'), 'title': t.get('title'), 'description': t.get('description'),
-                'conductor': t.get('conductor'), 'labels': list(t['labels']), 'frozen': bool(t.get('frozen'))}
+                'conductor': t.get('conductor'), 'labels': list(t['labels']), 'frozen': bool(t.get('frozen')),
+                'environments': list(t['environments']), 'base_branch': t.get('base_branch', 'main')}
 
     # Setup lookups read fixture rows (`simulation.<collection>`); one page, no workspace prerequisite.
     def rows(self, collection, default):
@@ -394,7 +401,7 @@ class Simulation:
         found = next((p for p in self.config.get('projects', []) if args['project'] in (p['uuid'], p['key'])), None)
         if found is None:
             raise refused(f"Project {args['project']} does not exist or is not readable.")
-        return copy.deepcopy(found)
+        return {'environments': [], **copy.deepcopy(found)}
 
     def project_list(self, args):
         limit, offset = args.get('limit', 50), args.get('offset', 0)

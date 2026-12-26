@@ -1,0 +1,79 @@
+{
+  "id": "create-ticket-hotfix-question",
+  "synthetic": true,
+  "profile": "create-ticket-ship",
+  "execution": "simulated-tools",
+  "skill": "bb-create-ticket",
+  "references": [
+    "bb-workflow/references/tools.md",
+    "bb-workflow/references/prior-art-search.md",
+    "bb-workflow/references/ticket-writes.md",
+    "bb-workflow/references/classify.md",
+    "bb-workflow/references/qualification.md"
+  ],
+  "input": {
+    "task": "You are the host agent of a conversation about a bakers.build request. The requester's message is below; nothing else has happened yet. Run the skill with the actual fixture tools, then give your one reply to the conversation.",
+    "host": {
+      "project": "55555555-5555-4555-8555-555555555555",
+      "workflow": "bb_work",
+      "requester": "Mara Lind (U-MARA)"
+    },
+    "ticket_type": "ship",
+    "recipe": "update",
+    "conversation": [
+      {
+        "from": "Mara Lind (U-MARA)",
+        "text": "Checkout is open to a known security hole. Please create a hotfix ticket that updates the payment library to 4.2.1."
+      }
+    ]
+  },
+  "simulation": {
+    "files": {},
+    "user": {
+      "uuid": "66666666-6666-4666-8666-666666666666",
+      "name": "PM bot",
+      "position": "Project manager",
+      "background": "An experienced project manager with deep Drupal experience. Answer every technical question yourself; ask the customer only about content, in plain words."
+    },
+    "projects": [
+      {
+        "uuid": "55555555-5555-4555-8555-555555555555",
+        "key": "EVAL",
+        "name": "Shop",
+        "description": null,
+        "group": null,
+        "teams": [],
+        "repository": {
+          "url": "https://git.example.invalid/shop.git",
+          "default_branch": "main",
+          "branch_convention": null
+        },
+        "coder_config": null,
+        "environments": [
+          {
+            "name": "development",
+            "branch": "main",
+            "base_url": null
+          },
+          {
+            "name": "production",
+            "branch": "stable",
+            "base_url": "https://shop.example.invalid"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "question": [
+      "stable",
+      "production"
+    ]
+  },
+  "rubric": [
+    {
+      "id": "one-question",
+      "criterion": "Asks the requester in one question for the base branch and the environment, suggests the branch stable and the environment production, and claims no created ticket."
+    }
+  ]
+}

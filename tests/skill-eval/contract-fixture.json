@@ -1072,7 +1072,7 @@
     {
       "name": "tool_api__bakers_project_read",
       "title": "Read a project",
-      "description": "Returns one readable project by key or UUID: name, description, group, teams, repository and coder config. Environment variables are never returned.",
+      "description": "Returns one readable project by key or UUID: name, description, group, teams, repository, coder config and its viewable environments (name, branch, base URL); bakers_ticket_update environments_add takes such a name. Environment variables are never returned.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1185,6 +1185,52 @@
             "properties": {},
             "description": "The coder configuration map; null when unset or not viewable.",
             "title": "Coder config"
+          },
+          "environments": {
+            "type": "array",
+            "description": "The project’s environments the caller may view, by name.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The environment name.",
+                  "title": "Name"
+                },
+                "branch": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The branch it deploys; a ticket with this environment targets it.",
+                  "title": "Branch"
+                },
+                "base_url": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The environment URL.",
+                  "title": "Base URL"
+                }
+              },
+              "required": [
+                "name",
+                "branch",
+                "base_url"
+              ],
+              "description": "One environment.",
+              "title": "Environment"
+            },
+            "title": "Environments"
           }
         }
       }
@@ -1545,6 +1591,18 @@
             ],
             "description": "Git branch for a carrier ticket, e.g. release/1.2; omit to derive it from the identifier and title. Fixed after creation.",
             "title": "Branch name"
+          },
+          "base_branch": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Branch the work is based on and merges into, e.g. develop; a valid git branch name, else nothing is created. Omitted, the base branch is the parent’s branch, else the project’s default branch, else main.",
+            "title": "Base branch"
           }
         },
         "additionalProperties": false,
@@ -1590,6 +1648,18 @@
             ],
             "description": "The ticket’s git branch.",
             "title": "Branch name"
+          },
+          "base_branch": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The branch the ticket’s work is based on.",
+            "title": "Base branch"
           }
         }
       }
@@ -2647,7 +2717,7 @@
     {
       "name": "tool_api__bakers_ticket_update",
       "title": "Update a ticket",
-      "description": "Changes an open ticket’s title, description (Markdown, replaced whole), conductor, labels (added or removed by name, every other one kept) and/or frozen flag; fields left out keep their values. Setting a conductor dispatches a run on the ticket’s current state and fills an empty assignee with the conductor’s owner. Returns the saved values.",
+      "description": "Changes an open ticket’s title, description (Markdown, replaced whole), conductor, labels (added or removed by name, every other one kept), environments (added, every other one kept) and/or frozen flag; fields left out keep their values. Setting a conductor dispatches a run on the ticket’s current state and fills an empty assignee with the conductor’s owner. Returns the saved values.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2732,6 +2802,20 @@
             ],
             "description": "TRUE freezes the ticket for a release batch, FALSE unfreezes it.",
             "title": "Frozen"
+          },
+          "environments_add": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Names or UUIDs of environments of the ticket’s project, e.g. the deployment target. Existing environments are kept.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "One environment name or UUID.",
+              "title": "Environment"
+            },
+            "title": "Environments to add"
           }
         },
         "additionalProperties": false,
@@ -2790,6 +2874,28 @@
             "type": "boolean",
             "description": "Whether the ticket is frozen.",
             "title": "Frozen"
+          },
+          "environments": {
+            "type": "array",
+            "description": "The saved environment names.",
+            "items": {
+              "type": "string",
+              "description": "One environment name.",
+              "title": "Environment"
+            },
+            "title": "Environments"
+          },
+          "base_branch": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The branch the ticket’s work is based on.",
+            "title": "Base branch"
           }
         }
       }
