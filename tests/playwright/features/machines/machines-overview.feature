@@ -197,3 +197,17 @@ Feature: User Machines listing and View
     When I register a disposable connection machine with "null"
     Then the "Identity" card shows "Connection URL" as "—"
     And my connection machine API exposes "null"
+
+  @machine-connection
+  Scenario Outline: A new machine of <owner> starts with the SSH user its runner works as
+    Given I am logged in as the account "north-lead"
+    When "<owner>" registers a disposable connection machine as the local user "coder"
+    And I open the Settings of my disposable connection machine
+    Then the Settings show "SSH user" as "coder"
+    Given I am logged in as the account "south-lead"
+    Then the Settings of my disposable connection machine are denied
+
+    Examples:
+      | owner              |
+      | north-lead         |
+      | fixture-automation |

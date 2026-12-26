@@ -7,9 +7,9 @@ description: Connect a workspace's own Headscale, so machines join a private net
 
 A private network connects people's devices to machines without opening ports on them. bakers.build ships
 and runs none: a workspace brings its own [Headscale](https://headscale.net), an open control server for
-the Tailscale client. It works with the hosted bakers.build and with your own server.
+the Tailscale client. It works with hosted and self-hosted bakers.build.
 
-Members sign in to it with their bakers.build account, and a sync that the CLI runs on your side
+Members sign in with their bakers.build account, and a sync that the CLI runs on your side
 writes the access rules, admits machines and removes the devices of people who leave. bakers.build
 gets no key to your Headscale and never connects to it.
 
@@ -22,7 +22,7 @@ You need Headscale 0.30, reachable over https with a certificate that devices tr
 
 As a workspace admin, save the address as *VPN login server* in the workspace settings. Then open
 *VPN sign-in client* below that field and create the client. The dialog shows the client ID and
-the secret once. Put both into the Headscale config:
+secret once. Put both into the Headscale config:
 
 ```yaml
 oidc:
@@ -35,8 +35,8 @@ oidc:
     method: S256
 ```
 
-Restart Headscale. Every active member of the workspace can now sign in, whatever their rank; anyone
-else is refused. Being signed in opens no machine. The same dialog replaces a lost secret or revokes
+Restart Headscale. Every active workspace member can now sign in, whatever their rank, and
+nobody else. That alone opens no machine. The same dialog replaces a lost secret or revokes
 the client. Changing or clearing the login server also removes the client; create it again.
 
 ### 2. Run the sync
@@ -94,7 +94,7 @@ Run it again after changing the entry or key. Log: `journalctl --user -u bakers-
 never run both.
 
 Renew the Headscale API key before it expires. It can change every rule: keep it on this host only, and
-run no agents there, because without isolation they can read it.
+run no agents there: without isolation they can read it.
 
 - **The key goes only to the address the sync first got**, kept in `~/.bakers/vpn-sync.json`. When the
   workspace settings name another one, the sync logs it and changes nothing. To accept it, set
@@ -102,16 +102,16 @@ run no agents there, because without isolation they can read it.
 - **Clearing the login server ends all access**, while the sync runs.
 - **Start the sync before people sign in.** A Headscale without a policy lets devices reach each other;
   the first cycle writes one that allows only what bakers.build grants.
-- **Run one sync per network.** It replaces the whole Headscale policy, including rules you wrote by
-  hand, so two undo each other's work. For several workspaces,
+- **Run one sync per network.** It replaces the whole Headscale policy, including your own rules, so
+  two undo each other's work. For several workspaces,
   [share the network](#share-the-network-with-another-workspace).
-- A cycle runs every 15 seconds. A person gets their rules in the first one after signing in, and
+- A cycle runs every 15 seconds. People get their rules in the first one after signing in;
   losing sight of a machine ends access within a minute.
-- **While the sync is stopped or failing, the rules stay**, so nobody loses access. It logs a failed cycle.
+- **While the sync is stopped or failing, the rules stay.** It logs a failed cycle.
 - Devices of people who left or are blocked are deleted.
   Local Headscale users and their devices stay.
-- The sync logs every access it adds or removes. `unconfirmed` marks a write whose
-  answer was lost, so Headscale may not have applied it.
+- The sync logs every access it adds or removes. `unconfirmed` marks a write that
+  Headscale may not have applied.
 
 ### 3. Let the machines join
 
@@ -124,16 +124,16 @@ tag of its own, so it gets no rule. Remove `client_secret` from its machine conf
 `tailscale logout`, and restart the runner.
 
 Each admitted machine carries `tag:bb-m-<uuid>`, its UUID in bakers.build, which only the sync can give.
-Rules follow that tag, so a new machine that takes a removed one's name gets no rule to the old device,
-which the sync then renames to `old-<id>`.
+Rules follow that tag, so a new machine with a removed one's name opens no old device,
+which the sync renames to `old-<id>`.
 
 #### A person's machine
 
 A service account's machine joins on its own. A person's machine joins only when its owner opts in:
-they open it under *Machines* in their account, tick **Private network** in its *Settings*, save, and
-restart its runner. It is off by default, and nobody else can set it, admins included.
+under *Machines* in their account, they tick **Private network** in its *Settings*, save, and
+restart its runner. It is off by default; nobody else can set it, admins included.
 
-Only the owner reaches such a machine, and who sees it in bakers.build stays the same. Every service
+Only the owner reaches such a machine; who sees it in bakers.build stays the same. Every service
 account that is a Contributor of the workspace and a Member of one of the owner's teams can read the
 machine's ID, SSH user and waiting login, not only the sync's. Clearing the tick closes
 the machine within a minute, while the sync runs; its device stays in Headscale without a rule.
@@ -143,13 +143,15 @@ ticks the box.
 
 ### 4. Choose the SSH user
 
-SSH signs everyone in as one existing local user: `bakers`, or the **SSH user** in the machine's
-*Settings*, never `root`. Only the owner sets it on a person's machine, only a workspace admin on a
-service account's.
+SSH signs everyone in as one existing local user, the **SSH user** in the machine's *Settings*. A new
+machine starts with the user its runner works as, or `bakers` if that is `root`, no plain name or not
+reported. Then only the owner sets it on a person's machine, only a workspace admin on a service
+account's, never `root`.
 
 ::: warning
-Everyone who sees a service account's machine gets this user's rights, including access to the runners'
-tokens.
+Everyone who sees a service account's machine gets this user's rights, on a new machine the runner user's
+at once, including access to the runners' tokens. Whoever must not have them must not see it. The
+account's token can register new machines with any user but `root`.
 :::
 
 A change applies to new sign-ins within a minute, and to the published address at the next runner start.
@@ -159,13 +161,13 @@ A new owner starts with `bakers`. An older sync opens `bakers` everywhere: updat
 
 A device is in one private network at a time. For people in several workspaces, one workspace **owns** the
 network and others **attach** to it, without a client, sync or key of their own. Everyone still reaches only
-the machines they see in bakers.build.
+machines they see in bakers.build.
 
 1. **Run the sync as a service account** of the owner. While a workspace is attached, any other account
-   gets no answer, and its sync changes nothing. If you delete that account, choose another one in step 2.
+   gets no answer, and its sync changes nothing. After deleting that account, choose another in step 2.
 2. **The owner's admin** opens *Share this network* below *VPN login server*, chooses that *Sync account*
    and enters the other workspace's handle (`acme` in `/acme/tickets`). The code is shown once and works
-   once, for 24 hours, for that workspace only. An unknown handle gets a code too, which opens nothing.
+   once, for 24 hours, for that workspace only. An unknown handle gets a useless code too.
 3. **The other admin** opens *Join another workspace's network* below the empty *VPN login server*, enters
    the code, sees whose network it is and confirms. The field then shows the owner's address, locked.
 4. Its members [sign in](#reach-a-machine), and its runners join at their next start.
@@ -176,13 +178,13 @@ An attached workspace brings:
   the owner's Headscale sees those of attached members**.
 - **All its machines that may join**: its service accounts' and those its members
   [opted in](#a-person-s-machine). The owner's still follow the sync account's teams.
-- **Its machine IDs.** An ID that two machines of the network use closes both, also one of the owner's.
-  Give one another ID.
+- **Its machine IDs.** An ID that two machines of the network use closes both, the owner's too.
+  Change one.
 
-**To detach**, an admin of either side uses the same place in their settings. Codes for that workspace that
-nobody has used stop working. Within a minute, while the sync runs, that workspace's machines are closed,
+**To detach**, an admin of either side uses the same place in their settings. That workspace's unused
+codes stop working. Within a minute, while the sync runs, that workspace's machines are closed,
 and people in no other workspace of the network lose their devices. **If an attached workspace has no active
-member left**, the sync and new sign-ins get an error, so nothing is deleted by mistake; detach it to go on.
+member left**, the sync and new sign-ins get an error, so nothing is deleted by mistake; detach it.
 
 **Two Headscales are not merged.** To give one up, clear its *VPN login server*, wait until its sync has
 ended all access, stop that sync, then attach. Machines and people run `tailscale logout` and join again.
@@ -195,14 +197,12 @@ Install [Tailscale](https://tailscale.com/download) and the [bakers CLI](/provis
 bakers tailscale up
 ```
 
-Then every machine in the network that you may see in bakers.build answers on its SSH port, without a key, as
-the machine's [SSH user](#_4-choose-the-ssh-user), `bakers` by default:
+Then every machine in the network that you see in bakers.build answers on its SSH port, without a key, as
+its [SSH user](#_4-choose-the-ssh-user), here `bakers`:
 
 ```sh
 ssh bakers@bb-build
 ```
 
-Any other user is refused.
-
-Nothing but SSH is open. An account that leaves every workspace of the network or is blocked loses its
-devices. After a change of email, sign in again.
+Any other user is refused, and nothing but SSH is open. An account that leaves every workspace of the
+network or is blocked loses its devices. After a change of email, sign in again.
