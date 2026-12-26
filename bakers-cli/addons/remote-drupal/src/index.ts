@@ -503,6 +503,7 @@ export class DrupalBbRemote implements BbRemote {
           conductor_id: reg.id,
           host_key: reg.host_key,
           ...(reg.machine_label ? { machine_label: reg.machine_label } : {}),
+          ...(reg.ssh_user ? { ssh_user: reg.ssh_user } : {}),
           ...(reg.connection_url !== undefined
             ? { connection_url: reg.connection_url }
             : {}),
