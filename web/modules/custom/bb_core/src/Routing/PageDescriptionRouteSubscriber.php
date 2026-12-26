@@ -39,6 +39,7 @@ final class PageDescriptionRouteSubscriber extends RouteSubscriberBase {
     'view.bb_ticket_templates.workspace_list' => 'The ticket templates of this workspace and its projects.',
     'view.conductors.project_list' => 'The runners of this project.',
     'view.conductors.user_list' => 'The runners owned by this account, in every workspace.',
+    'view.machines.team_machines' => "The machines of this team's service accounts.",
     'view.machines.user_list' => 'The machines owned by this account, in every workspace.',
     'view.groups.workspace_list' => 'The groups of this workspace; a group grants no permissions of its own.',
     'view.projects.group_projects_page' => 'The projects of this group.',

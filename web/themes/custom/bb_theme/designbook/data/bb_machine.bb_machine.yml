@@ -34,3 +34,40 @@
     full-capacity host</a>
   __designbook:
     section: machines
+- id: '3'
+  created: '2026-04-02T07:45:00+00:00'
+  changed: '2026-06-30T08:00:00+00:00'
+  name: north-bot-runner
+  host_key: 5f0c1d5e-7a44-4a0e-9a53-1f6f0f3f2b10
+  max_parallel: 4
+  current_load: 2
+  tickets_taken: 2
+  owner_user_id: '1'
+  owner_label: automation
+  runner_status: online
+  status_label: Online
+  status_tone: running
+  ssh_command: ssh -p 2222 coder@bb-north-bot-runner.tail1234.ts.net
+  name_formatted: >-
+    <a
+    href="/?path=/story/designbook-sections-projects-scenes--machine-detail-overview">north-bot-runner</a>
+  __designbook:
+    section: machines
+- id: '4'
+  created: '2026-04-02T07:45:00+00:00'
+  changed: '2026-06-30T08:00:00+00:00'
+  name: north-bot-runner
+  host_key: b7f0a6c2-31de-4f8b-8a7c-6f3f1d2c9e55
+  max_parallel: 4
+  current_load: 0
+  tickets_taken: 0
+  owner_user_id: '1'
+  owner_label: automation
+  runner_status: offline
+  status_label: Offline
+  status_tone: offline
+  name_formatted: >-
+    <a
+    href="/?path=/story/designbook-sections-projects-scenes--machine-detail-overview">north-bot-runner</a>
+  __designbook:
+    section: machines

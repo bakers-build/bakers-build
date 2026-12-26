@@ -915,7 +915,8 @@ content:
         per-project runner; a runner links its machine. host_key is the
         machine-context stem, not the composed runner registration key.
         Machines are not in the workspace read scope: the owner sees them under
-        the account Machines listing, and the full view is the machine page
+        the account Machines listing, a service account's machine is also on its
+        teams' Machines tab, and the full view is the machine page
         /user/{user}/machine/{bb_machine}.
       view_modes:
         full:
@@ -923,6 +924,9 @@ content:
         list_item:
           builder: entity-binding
           label: List item
+        list_item_team:
+          builder: entity-binding
+          label: Team list item
       fields:
         created:
           type: datetime
@@ -991,6 +995,46 @@ content:
           description: >-
             Computed, internal: when the machine last started a run. The listing
             row shows it relative, captioned "Last run".
+          required: false
+          multiple: false
+          computed: true
+          readonly: true
+        runner_status:
+          type: string
+          title: Status
+          description: >-
+            Computed, internal: online while any runner of the machine is online,
+            else offline. The team row shows it as a badge.
+          required: false
+          multiple: false
+          computed: true
+          readonly: true
+        status_label:
+          type: string
+          title: Status label
+          description: >-
+            Design-only. Not a Drupal field: the bb_status_badge formatter
+            labels runner_status. Present so the badge component has a prop.
+          required: false
+          multiple: false
+          computed: true
+          readonly: true
+        status_tone:
+          type: string
+          title: Status tone
+          description: >-
+            Design-only. Not a Drupal field: the bb_status_badge formatter keys
+            the tone on runner_status. Present so the badge component has a prop.
+          required: false
+          multiple: false
+          computed: true
+          readonly: true
+        ssh_command:
+          type: string
+          title: SSH command
+          description: >-
+            Design-only. Not a Drupal field: the bb_ssh_command formatter derives
+            it from the connection address; empty without an SSH address.
           required: false
           multiple: false
           computed: true
@@ -3000,7 +3044,8 @@ config:
       title: Machines
       purpose: |-
         The user-area rail item (user_list) is the machines assigned to the
-        account in the URL, any workspace.
+        account in the URL, any workspace; a team's Machines tab (team_machines) is
+        the machines of its service accounts.
       base_table: bb_machine
       items_per_page: 50
       columns:
@@ -3015,16 +3060,23 @@ config:
         user_list:
           plugin: page
           path: /user/%user/machines
+        team_machines:
+          plugin: page
+          path: /_workspace/%bb_workspace/team/%bb_team/machines
       view_modes:
         default:
           builder: list-binding
+        team:
+          builder: list-binding
+          label: Team
       fields:
         rows:
           type: view_rows
           title: Rows
           description: >-
             bb_machine records the View lists; Drupal renders each row as the
-            machine in its `list_item` view mode.
+            machine in its `list_item` view mode, on a team page in
+            `list_item_team`.
           required: true
           multiple: true
         items_per_page:

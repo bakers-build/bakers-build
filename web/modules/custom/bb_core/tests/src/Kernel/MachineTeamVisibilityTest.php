@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Database\Database;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Access\MachineVisibilityInterface;
@@ -18,6 +19,7 @@ use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\DomCrawler\Crawler;
 
 /**
  * A bot's machine is visible to the developers of the bot's teams.
@@ -42,7 +44,8 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
     'text', 'link', 'filter', 'markdown_easy', 'field', 'state_machine', 'entity', 'og',
     'consumers', 'simple_oauth', 'views', 'island', 'bb_core', 'bb_api_key',
     'jsonapi', 'tool', 'better_exposed_filters', 'ui_patterns', 'ui_patterns_views',
-    'display_builder', 'display_builder_views',
+    'ui_patterns_field', 'ui_patterns_field_formatters',
+    'display_builder', 'display_builder_views', 'display_builder_entity_view',
   ];
 
   /**
@@ -330,6 +333,141 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
   }
 
   /**
+   * The team tab lists the service accounts' machines of this team only.
+   */
+  public function testTeamTabListsTheMachinesOfItsServiceAccounts(): void {
+    $this->installTeamTab();
+    $other = $this->create('bb_team', ['name' => 'Other', 'workspace_id' => $this->workspace->id()]);
+    $elsewhere = $this->bot('elsewhere');
+    $this->addMembership($this->workspace, $elsewhere, ['contributor']);
+    $this->addMembership($other, $elsewhere);
+    $this->addMembership($other, $this->accounts['dev']);
+    $other_box = $this->machine('other-box', $elsewhere);
+    // A member's own machine never appears, opted in or not.
+    $own = $this->machine('dev-box', $this->accounts['dev']);
+    self::assertSame([(string) $this->botMachine->id()], $this->teamTabAs('dev', $this->team));
+    $own->set('vpn_opt_in', TRUE)->save();
+    self::assertSame([(string) $this->botMachine->id()], $this->teamTabAs('dev', $this->team));
+    self::assertSame([(string) $other_box->id()], $this->teamTabAs('dev', $other));
+
+    // An account in two teams: its machine is listed in both.
+    $this->addMembership($other, $this->accounts['bot']);
+    self::assertSame([(string) $this->botMachine->id()], $this->teamTabAs('dev', $this->team));
+    self::assertSame(
+      [(string) $this->botMachine->id(), (string) $other_box->id()],
+      $this->teamTabAs('dev', $other),
+    );
+  }
+
+  /**
+   * Who sees no machine gets one text, whether hidden machines exist or not.
+   */
+  public function testTeamTabHidesThatHiddenMachinesExist(): void {
+    $this->installTeamTab();
+    $empty = $this->create('bb_team', ['name' => 'Empty', 'workspace_id' => $this->workspace->id()]);
+    $this->addMembership($empty, $this->accounts['reporter'], ['reporter']);
+
+    foreach ([$this->team, $empty] as $team) {
+      $html = $this->renderTeamTabAs('reporter', $team);
+      self::assertStringContainsString('This team has no machines that you can see.', $html);
+      self::assertStringNotContainsString('data-list-item', $html);
+      self::assertStringNotContainsString('bot-box', $html);
+    }
+  }
+
+  /**
+   * With caches on, each visitor gets their own rows, also after a seat ends.
+   */
+  public function testTeamTabCacheKeepsVisitorsAndSeatsApart(): void {
+    $this->installTeamTab();
+    $lists = fn (string $name): bool => str_contains($this->renderTeamTabAs($name, $this->team), 'bot-box');
+
+    self::assertTrue($lists('dev'));
+    self::assertFalse($lists('reporter'));
+    self::assertTrue($lists('lead'));
+    self::assertTrue($lists('dev'));
+
+    // Another shared team still grants the view after the seat here ends.
+    $other = $this->create('bb_team', ['name' => 'Other', 'workspace_id' => $this->workspace->id()]);
+    $this->addMembership($other, $this->accounts['bot']);
+    $this->addMembership($other, $this->accounts['dev']);
+    $this->seat($this->team, $this->accounts['dev'])->delete();
+    self::assertTrue($lists('dev'), 'The other shared team still grants the row.');
+    $this->seat($other, $this->accounts['dev'])->delete();
+    self::assertFalse($lists('dev'), 'No shared team is left.');
+
+    self::assertTrue($lists('lead'));
+    $this->seat($this->team, $this->accounts['bot'])->delete();
+    self::assertFalse($lists('lead'), 'The service account left this team.');
+  }
+
+  /**
+   * A team row shows what the machine is, whose, how busy and how to reach it.
+   */
+  public function testTeamRowShowsStatusCapacityAndSshCommand(): void {
+    $this->installTeamTab();
+    $twin = $this->machine('bot-box', $this->accounts['bot'], 'host-twin');
+    $this->botMachine->set('max_parallel', 4)->set('connection_url', 'ssh://coder@100.64.0.10:2222')->save();
+    $twin->set('connection_url', 'https://example.com/connect')->save();
+    $project = $this->create('bb_project', [
+      'name' => 'Shop',
+      'workspace_id' => $this->workspace->id(),
+      'teams' => [$this->team->id()],
+    ]);
+    foreach (['online', 'offline'] as $status) {
+      $this->create('bb_conductor', [
+        'conductor_id' => "runner-$status",
+        'label' => "runner-$status",
+        'project_id' => $project->id(),
+        'machine' => $this->botMachine->id(),
+        'owner_user_id' => $this->accounts['bot']->id(),
+        'status' => $status,
+      ]);
+    }
+    $this->create('bb_ticket', [
+      'title' => 'Holds a place',
+      'project_id' => $project->id(),
+      'place_machine' => $this->botMachine->id(),
+    ]);
+
+    Database::startLog('team-tab');
+    $rows = (new Crawler($this->renderTeamTabAs('dev', $this->team)))->filter('li[data-list-item]');
+    $status_queries = array_filter(
+      Database::getLog('team-tab'),
+      static fn (array $entry): bool => str_contains($entry['query'], 'bb_conductor') && str_contains($entry['query'], 'GROUP BY')
+        && in_array('online', $entry['args'], TRUE),
+    );
+    self::assertCount(1, $status_queries, 'One status query serves the page.');
+    self::assertCount(2, $rows);
+
+    $machine = $rows->eq(0);
+    self::assertSame('Online', trim($machine->filter('[data-cell="runner_status"]')->text()));
+    self::assertStringContainsString('bot', $machine->filter('[data-cell="owner_user_id"]')->text());
+    self::assertStringContainsString('host-bot-box', $machine->filter('[data-cell="host_key"]')->text());
+    self::assertSame('4 places', $machine->filter('[data-cell="max_parallel"] [title]')->attr('title'));
+    self::assertSame('1 ticket taken', $machine->filter('[data-cell="tickets_taken"] [title]')->attr('title'));
+    self::assertSame('ssh -p 2222 coder@100.64.0.10', $machine->filter('[data-cell="ssh_command"] code')->text());
+    self::assertStringEndsWith(
+      '/machine/' . $this->botMachine->id(),
+      (string) $machine->filter('[data-list-region="headline"] a')->attr('href'),
+    );
+
+    // Same name, same account: the host key tells them apart. Without runners
+    // it is offline; an address other than SSH shows no command.
+    $other = $rows->eq(1);
+    self::assertSame('Offline', trim($other->filter('[data-cell="runner_status"]')->text()));
+    self::assertStringContainsString('host-twin', $other->filter('[data-cell="host_key"]')->text());
+    self::assertCount(0, $other->filter('[data-cell="ssh_command"]'));
+
+    foreach ($this->container->get('entity_type.manager')->getStorage('bb_conductor')->loadMultiple() as $runner) {
+      self::assertInstanceOf(ContentEntityInterface::class, $runner);
+      $runner->set('status', 'offline')->save();
+    }
+    $rows = (new Crawler($this->renderTeamTabAs('dev', $this->team)))->filter('li[data-list-item]');
+    self::assertSame('Offline', trim($rows->eq(0)->filter('[data-cell="runner_status"]')->text()));
+  }
+
+  /**
    * T14: the machine list tool lists the bot's machine to developers.
    */
   public function testMachineListToolListsTheBotsMachine(): void {
@@ -400,6 +538,45 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
   }
 
   /**
+   * Installs the shipped machines view with the theme its rows render in.
+   */
+  private function installTeamTab(): void {
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $this->config('system.theme')->set('default', 'bb_theme')->save();
+    $this->installShippedView('views.view.machines');
+    $this->container->get('router.builder')->rebuild();
+  }
+
+  /**
+   * The machine ids of a team's Machines tab, for one account.
+   *
+   * @return array<int, string>
+   *   The row ids.
+   */
+  private function teamTabAs(string $name, ContentEntityInterface $team): array {
+    $this->container->get('account_switcher')->switchTo($this->accounts[$name]);
+    $ids = $this->viewResultIds('machines', ['acme', (string) $team->id()], 'team_machines');
+    $this->container->get('account_switcher')->switchBack();
+    return $ids;
+  }
+
+  /**
+   * A team's Machines tab as one account gets it, caches included.
+   */
+  private function renderTeamTabAs(string $name, ContentEntityInterface $team): string {
+    $this->container->get('account_switcher')->switchTo($this->accounts[$name]);
+    $build = [
+      '#type' => 'view',
+      '#name' => 'machines',
+      '#display_id' => 'team_machines',
+      '#arguments' => ['acme', (string) $team->id()],
+    ];
+    $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+    $this->container->get('account_switcher')->switchBack();
+    return $html;
+  }
+
+  /**
    * The machine visibility service.
    */
   private function visibility(): MachineVisibilityInterface {
@@ -467,10 +644,10 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
   /**
    * Creates a machine owned by an account.
    */
-  private function machine(string $name, UserInterface $owner): BbMachineInterface {
+  private function machine(string $name, UserInterface $owner, ?string $host_key = NULL): BbMachineInterface {
     $machine = $this->create('bb_machine', [
       'name' => $name,
-      'host_key' => 'host-' . $name,
+      'host_key' => $host_key ?? 'host-' . $name,
       'owner_user_id' => $owner->id(),
     ]);
     self::assertInstanceOf(BbMachineInterface::class, $machine);

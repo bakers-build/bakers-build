@@ -19,5 +19,7 @@ default:
   - value: 0
   owner_user_id:
   - entity: 685a0000-0000-4000-8000-000000000001
+  connection_url:
+  - value: ssh://bakers@bb-north-bot-runner
   assignment:
   - value: forbid

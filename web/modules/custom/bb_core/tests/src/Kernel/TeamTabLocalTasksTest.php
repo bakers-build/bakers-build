@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * The five team tabs, and the reason they are local tasks (BB-396 D8/T9).
+ * The team tabs, and the reason they are local tasks (BB-396 D8/T9).
  *
  * WHAT THIS IS NOT. The plan's T9 asks for a `local_tasks` **ui_patterns source
  * plugin**. That plugin does not exist: spec D8 was redecided on 2026-08-30
@@ -51,6 +51,7 @@ final class TeamTabLocalTasksTest extends KernelTestBase {
   use UserCreationTrait;
   use TicketNavigationViewsTrait;
   use RunsNavigationViewsTrait;
+  use MachinesNavigationViewsTrait;
   use ProjectsNavigationViewsTrait;
 
   /**
@@ -66,7 +67,7 @@ final class TeamTabLocalTasksTest extends KernelTestBase {
   ];
 
   /**
-   * The five faces, Overview first — Overview being the canonical route itself.
+   * The faces, Overview first — Overview being the canonical route itself.
    *
    * @var array<string>
    */
@@ -76,6 +77,7 @@ final class TeamTabLocalTasksTest extends KernelTestBase {
     'view.projects.team_projects_page',
     'view.tickets.team_tickets',
     'view.runs.team_runs',
+    'view.machines.team_machines',
     'bb_core.bb_team.members',
     'bb_core.bb_team.settings',
   ];
@@ -111,6 +113,7 @@ final class TeamTabLocalTasksTest extends KernelTestBase {
     $this->setUpCurrentUser(['uid' => 1], ['administer bakers']);
     $this->installTicketNavigationViews();
     $this->installRunsNavigationViews();
+    $this->installMachinesNavigationViews();
     $this->installProjectsTabRoute();
     $this->container->get('router.builder')->rebuild();
 
@@ -130,21 +133,21 @@ final class TeamTabLocalTasksTest extends KernelTestBase {
   }
 
   /**
-   * On each of the five routes the bar carries all five, exactly one active.
+   * On each of the routes the bar carries all of them, exactly one active.
    *
    * Asserted per route rather than once, because "exactly one active" is a
    * about the ROUTE MATCH: a single-route check passes against a provider that
    * marks the same task active everywhere, which is precisely the shape of a
    * broken `base_route`.
    */
-  public function testEachRouteCarriesFiveTabsWithExactlyItselfActive(): void {
+  public function testEachRouteCarriesAllTabsWithExactlyItselfActive(): void {
     foreach (self::TAB_ROUTES as $route_name) {
       $tabs = $this->tabsOn($route_name);
 
       self::assertSame(
         self::TAB_ROUTES,
         array_keys($tabs),
-        sprintf('On %s the tab bar carries all five faces.', $route_name),
+        sprintf('On %s the tab bar carries all faces.', $route_name),
       );
 
       $active = array_keys(array_filter($tabs, static fn(array $tab): bool => $tab['active']));
@@ -215,7 +218,7 @@ final class TeamTabLocalTasksTest extends KernelTestBase {
   }
 
   /**
-   * The five tabs as the presenter template reads them, on one route.
+   * The tabs as the presenter template reads them, on one route.
    *
    * Reduced to the two facts the template uses — `#active` and the built URL's
    * route parameters — and keyed by route name, so a failure names the tab.

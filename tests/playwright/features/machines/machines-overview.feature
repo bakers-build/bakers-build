@@ -235,3 +235,35 @@ Feature: User Machines listing and View
     Then my connection machine is denied to me
     Given I am logged in as the account "south-lead"
     Then my connection machine is denied to me
+
+  Scenario: A lead finds the team's shared machine and copies its SSH command
+    Given I am logged in as the account "north-lead"
+    When I visit the team "Automation Crew"
+    And I click the tab "Machines"
+    Then the address ends with "/machines"
+    And the tab "Machines" is current
+    And the page shows "north-bot-runner"
+    When clipboard writes succeed
+    And I press the copy button "Copy the SSH command"
+    Then the clipboard holds "ssh bakers@bb-north-bot-runner"
+    And the address ends with "/machines"
+    When I click the machine "north-bot-runner" in the listing
+    Then the address is the detail of the machine "north-bot-runner"
+    And the tab "Settings" is offered
+
+  Scenario: Who sees the team but none of its machines gets one fixed text
+    Given I am logged in as the account "north-contributor"
+    When I visit the team "Automation Crew" tab "Machines"
+    Then the page shows "This team has no machines that you can see."
+    And the page does not show the machine "north-bot-runner"
+
+  Scenario: A guest gets no Machines tab on a team
+    Given I am logged in as the account "north-guest"
+    When I visit the team "Automation Crew"
+    Then the tab "Overview" is current
+    And there is no tab "Machines"
+    And the team "Automation Crew" tab "Machines" answers 403
+
+  Scenario: Another workspace's lead is denied the team's machines
+    Given I am logged in as the account "south-lead"
+    Then the team "Automation Crew" tab "Machines" answers 403

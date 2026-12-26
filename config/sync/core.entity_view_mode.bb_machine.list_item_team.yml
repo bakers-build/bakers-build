@@ -1,0 +1,11 @@
+uuid: 8dd5426b-fc50-4bba-850a-ac5cb34312fb
+langcode: en
+status: true
+dependencies:
+  module:
+    - bb_core
+id: bb_machine.list_item_team
+label: Team list item
+description: One row of the machines on a team page.
+targetEntityType: bb_machine
+cache: true

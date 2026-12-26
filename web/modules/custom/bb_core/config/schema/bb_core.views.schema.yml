@@ -207,6 +207,10 @@ views.argument.bb_comment_neighbor:
       type: string
       label: 'Before or after'
 
+views.argument.bb_machine_team:
+  type: views_argument
+  label: "Machines of a team's service accounts"
+
 views.argument_validator.bb_project_has_tickets:
   type: views.argument_validator_entity
   label: 'bakers.build project with viewable tickets'

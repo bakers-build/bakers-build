@@ -60,6 +60,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
   use OgScopeFixtureTrait;
   use TicketNavigationViewsTrait;
   use RunsNavigationViewsTrait;
+  use MachinesNavigationViewsTrait;
 
   /**
    * {@inheritdoc}
@@ -181,6 +182,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
 
     $this->installTicketNavigationViews();
     $this->installRunsNavigationViews();
+    $this->installMachinesNavigationViews();
     // The shared trait stubs `project_tickets`/`team_tickets` only; the
     // sitemap's Rail row additionally needs `view.tickets.my_work`.
     $tickets = View::load('tickets');
@@ -426,33 +428,6 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
       ],
     ])->save();
 
-    View::create([
-      'id' => 'machines',
-      'label' => 'machines',
-      'base_table' => 'bb_machine',
-      'display' => [
-        'default' => [
-          'id' => 'default',
-          'display_title' => 'Default',
-          'display_plugin' => 'default',
-          'position' => 0,
-          'display_options' => [
-            'access' => ['type' => 'perm', 'options' => ['perm' => 'view bb_machine']],
-          ],
-        ],
-        'user_list' => [
-          'id' => 'user_list',
-          'display_title' => 'User machines',
-          'display_plugin' => 'page',
-          'position' => 1,
-          'display_options' => [
-            'path' => 'user/%user/machines',
-            'access' => ['type' => 'perm', 'options' => ['perm' => 'view bb_machine']],
-          ],
-        ],
-      ],
-    ])->save();
-
     // THE RANKS ARE lead, contributor, guest — not `member`. BB-462 emptied
     // the workspace `member` role to a bare `required` marker carrying no
     // permission at all, and moved the working rank to `contributor`. Driving
@@ -617,14 +592,14 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     // Same literal-count guard as the project case above, against the
     // parser's silent-drop failure mode rather than the parser's own count.
     self::assertCount(
-      7,
+      8,
       $this->tabOrder['Team detail'],
-      'The sitemap file must parse exactly seven Team detail tab rows.',
+      'The sitemap file must parse exactly eight Team detail tab rows.',
     );
     self::assertSame(
       $this->tabOrder['Team detail'],
       $this->tabRoutesOn('entity.bb_team.canonical', $this->accounts['lead']),
-      'The team tab row is exactly the agreed seven, in order.',
+      'The team tab row is exactly the agreed eight, in order.',
     );
   }
 
@@ -939,7 +914,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
       $rows[$route_name] = ['place' => $place, 'table' => $table];
       $tab_tables = [
         'Project detail — nine tabs, Overview default' => 'Project detail',
-        'Team detail — five tabs, Overview default' => 'Team detail',
+        'Team detail — eight tabs, Overview default' => 'Team detail',
         'Workspace settings — five tabs, Settings default' => 'Workspace settings',
         'Catalog — three tabs under Workspace settings › Catalog, Types default' => 'Catalog',
         'Group detail — three tabs, Overview default' => 'Group detail',
@@ -958,7 +933,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     // downstream able to tell the difference from a genuinely six/five-row
     // table.
     self::assertCount(9, $order['Project detail'] ?? [], 'The sitemap file must declare exactly nine Project detail tabs.');
-    self::assertCount(7, $order['Team detail'] ?? [], 'The sitemap file must declare exactly seven Team detail tabs.');
+    self::assertCount(8, $order['Team detail'] ?? [], 'The sitemap file must declare exactly eight Team detail tabs.');
     self::assertCount(5, $order['Workspace settings'] ?? [], 'The sitemap file must declare exactly five Workspace settings tabs.');
     self::assertCount(3, $order['Catalog'] ?? [], 'The sitemap file must declare exactly three Catalog tabs.');
     self::assertCount(3, $order['Group detail'] ?? [], 'The sitemap file must declare exactly three Group detail tabs.');
@@ -1047,6 +1022,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     'bb_core.bb_team.settings' => 403,
     'view.tickets.team_tickets' => 403,
     'view.runs.team_runs' => 403,
+    'view.machines.team_machines' => 403,
     'view.projects.team_projects_page' => 403,
     'entity.bb_group.canonical' => 403,
     'view.projects.group_projects_page' => 403,
@@ -1140,6 +1116,7 @@ final class WebUiSitemapStructureTest extends KernelTestBase {
     // Guest carries no `view bb_conductor` in any shipped workspace rank.
     'view.conductors.user_list' => ['lead' => 200, 'contributor' => 200, 'guest' => 403],
     'view.machines.user_list' => ['lead' => 200, 'contributor' => 200, 'guest' => 403],
+    'view.machines.team_machines' => ['lead' => 200, 'contributor' => 200, 'guest' => 403],
     'view.conductors.project_list' => ['lead' => 200, 'contributor' => 200, 'guest' => 403],
     // No shipped guest rank carries `view bb_ticket_template`.
     'view.bb_ticket_templates.project_list' => ['lead' => 200, 'contributor' => 200, 'guest' => 403],

@@ -61,6 +61,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   use UserCreationTrait;
   use TicketNavigationViewsTrait;
   use RunsNavigationViewsTrait;
+  use MachinesNavigationViewsTrait;
 
   /**
    * {@inheritdoc}
@@ -146,6 +147,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $this->setUpCurrentUser(['uid' => 1], ['administer bakers']);
     $this->installTicketNavigationViews();
     $this->installRunsNavigationViews();
+    $this->installMachinesNavigationViews();
     // bb_track's Time tab on a team needs the route of its view's display.
     $worklog = Yaml::decode((string) file_get_contents(dirname(DRUPAL_ROOT) . '/recipes/bakers/config/views.view.worklog.yml'));
     View::create([
@@ -1577,12 +1579,13 @@ final class TicketDetailScreenTest extends KernelTestBase {
         'view.projects.team_projects_page',
         'view.tickets.team_tickets',
         'view.runs.team_runs',
+        'view.machines.team_machines',
         'bb_core.bb_team.members',
         'bb_core.bb_team.settings',
         'view.worklog.team',
       ],
       $tabs,
-      'A team is an entity place with six faces, plus Time, and keeps its tab row.',
+      'A team is an entity place with eight faces, plus Time, and keeps its tab row.',
     );
   }
 

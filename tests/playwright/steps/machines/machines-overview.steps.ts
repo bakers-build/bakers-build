@@ -103,6 +103,10 @@ When('I click the machine {string} in the listing', async ({ page }, name: strin
   await markDocument(page);
 });
 
+Then('the page does not show the machine {string}', async ({ page }, name: string) => {
+  await expect(page.locator(CONTENT_ISLAND)).not.toContainText(name);
+});
+
 When('I visit the machine {string}', async ({ page }, name: string) => {
   current = machine(name);
   const response = await page.goto(current.url);
