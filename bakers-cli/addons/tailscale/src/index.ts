@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 import type { HookListener } from '@bakers-build/conductor/contract';
 import { homeBbDir, isValidMachineConnectionUrl } from '@bakers-build/core';
 import { sshUserOf } from './policy.js';
-import { checkVpn, joinedHost, joinVpn } from './vpn.js';
+import { checkVpn, joinedHost, joinVpn, vpnUrl } from './vpn.js';
 
 export interface TailscaleOptions {
   /** Account in the published Tailscale IPv4 address; without it none is published. The private network ignores it. */
@@ -62,8 +62,7 @@ export function tailscaleHook(
         }
         // Unknown: the stored address stays, instead of a wrong one.
         if (user === undefined) return;
-        // Tailscale SSH listens on 22 of the tailnet name.
-        const url = `ssh://${user}@${joined}`;
+        const url = vpnUrl(user, joined);
         if (isValidMachineConnectionUrl(url)) machine.connection_url = url;
         return;
       }

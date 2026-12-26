@@ -198,6 +198,12 @@ When('I open my disposable connection machine from the listing', async ({ page }
   await expect.poll(() => new URL(page.url()).pathname).toBe(connectionMachine!.url);
 });
 
+Then('my connection machine is denied to me', async ({ page }) => {
+  const response = await page.goto(connectionMachine!.url);
+  expect([403, 404]).toContain(response?.status());
+  await expect(page.locator('body')).not.toContainText('ssh christian@');
+});
+
 When('my connection machine sends a heartbeat without an address', async ({ page }) => {
   registerConnection(); await page.reload();
 });

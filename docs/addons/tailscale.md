@@ -1,7 +1,7 @@
 # Tailscale
 
 `@bakers-build/addon-tailscale` joins this machine to its workspace's private
-network and publishes an SSH connection URL at registration.
+network and publishes its SSH address.
 Machine scope only; every runner loads it without an entry.
 On your computer, run [`bakers tailscale up`](/cli/#bakers-tailscale-up).
 
@@ -21,12 +21,13 @@ start:
 A person's machine needs its owner's [opt-in](../self-hosting/vpn.md#a-person-s-machine).
 
 A machine already joined stays. One signed in to another control server, even
-stopped, is reported and left unchanged. Once joined, the next runner
-start (a new runner's second) publishes `ssh://<user>@bb-<machine_id>` with the machine's
-[SSH user](../self-hosting/vpn.md#_4-choose-the-ssh-user), not `ssh_user`. A manual `connection_url` takes precedence.
+stopped, is reported and left unchanged. Once joined, the runner publishes
+`ssh://<user>@bb-<machine_id>` with the machine's
+[SSH user](../self-hosting/vpn.md#_4-choose-the-ssh-user), not `ssh_user`; its page shows the
+[command](/configuration/machine#connection-address). A manual `connection_url` takes precedence.
 
 A new machine starts with the runner's own user. **Everyone who sees a service account's machine gets
-that user's rights at once, including access to the runners' tokens.**
+that user's rights at once, including the runners' tokens.**
 
 ### Join with a client secret
 
@@ -52,19 +53,19 @@ sharing a secret can pose as each other.
 
 `bakers runner check` then prints `vpn: ok — joined as
 bb-<machine_id>`, or `vpn: off` without a login server or opt-in. Secret, key and login ID
-appear in no log, output or registration.
+appear in no log, check output or registration.
 
 ## Tailscale address
 
 With `ssh_user` set and no private network, the addon publishes the
-Tailscale IPv4 address instead. Set up Tailscale and an SSH server yourself:
+Tailscale IPv4 address instead. Sign in to Tailscale and run an SSH server yourself:
 
 ```js
 { use: '@bakers-build/addon-tailscale', with: { ssh_user: 'christian', ssh_port: 22 } }
 ```
 
 Unless `tailscale ip -4` prints one IPv4 address, registration stays unchanged. Restart the runner after
-changes.
+address or user changes.
 
 ## Secrets
 
