@@ -35,8 +35,7 @@ theme-relative paths and full `http` URLs (`OUT=<file>` before `bash` keeps long
 Storybook runs there too and needs no DDEV: once per worktree
 `(cd web/themes/custom/bb_theme && corepack pnpm install --frozen-lockfile && corepack pnpm build)`, then that
 command with `storybook start --port 6006 --force`, `stop` or `status`, and `storybook build`; it answers at
-`http://localhost:6006`. `ports_up` cannot see a process of the VM: only to share Storybook with a
-person, start it in web instead (`http://<site>:6005`), with the `ddev` call below.
+`http://localhost:6006`. `ports_up` cannot see a process of the VM yet: show a person screenshots.
 Designbook steps that call `drush` run in web:
 `ddev(['exec', '--raw', '--', 'bash', '.bakers/scripts/designbook-cli.sh', …])`. Designbook's plan, task-list and result files live under `web/themes/custom/bb_theme/designbook/`, paths relative to the theme.
 Captures of Drupal (`sync-verify`'s actual side) sign a persona in first:
