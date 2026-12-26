@@ -246,17 +246,23 @@ view.runs.team_runs:
   base_route: entity.bb_team.canonical
   weight: 4
 
+view.machines.team_machines:
+  title: 'Machines'
+  route_name: view.machines.team_machines
+  base_route: entity.bb_team.canonical
+  weight: 5
+
 bb_core.bb_team.members:
   title: 'Members'
   route_name: bb_core.bb_team.members
   base_route: entity.bb_team.canonical
-  weight: 5
+  weight: 6
 
 bb_core.bb_team.settings:
   title: 'Settings'
   route_name: bb_core.bb_team.settings
   base_route: entity.bb_team.canonical
-  weight: 6
+  weight: 7
 
 
 # --- Workspace settings: Settings, Members, Addons, Service accounts, Templates ---

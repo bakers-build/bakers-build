@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\bb_core\Field\MachineAvailabilityItemList;
 use Drupal\bb_core\Field\MachineLastRunItemList;
+use Drupal\bb_core\Field\MachineRunnerStatusItemList;
 use Drupal\bb_core\Field\MachineTicketsTakenItemList;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\entity\EntityPermissionProvider;
@@ -182,6 +183,13 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setSetting('allowed_values', ['disabled' => 'Disabled'])
       ->setComputed(TRUE)
       ->setClass(MachineAvailabilityItemList::class)
+      ->setInternal(TRUE);
+    // The team listing's badge: online while any of its runners is.
+    $fields['runner_status'] = BaseFieldDefinition::create('list_string')
+      ->setLabel(new TranslatableMarkup('Status'))
+      ->setSetting('allowed_values', ['online' => 'Online', 'offline' => 'Offline'])
+      ->setComputed(TRUE)
+      ->setClass(MachineRunnerStatusItemList::class)
       ->setInternal(TRUE);
 
     return $fields;

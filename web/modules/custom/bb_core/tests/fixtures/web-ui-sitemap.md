@@ -99,7 +99,7 @@ route; without JavaScript it is its own page.
 | Environments | `view.bb_environments.project_list` | `/{ws}/project/{id}/environments` | View (page display) | `view bb_environment` | view's own `access: type: perm`, so a guest has no such tab. Rows are this project's environments; a row opens the environment's edit form in the dialog. Its *Add environment* header action opens `entity.bb_environment.add_for_project`. |
 | Settings | `bb_core.bb_project.settings` | `/{ws}/project/{id}/settings` | Controller | `bb_project.update` (→ `edit bb_project`, or `update own bb_project` as owner) | `_entity_access` |
 
-## Team detail — five tabs, Overview default
+## Team detail — eight tabs, Overview default
 
 | Tab | Route name | Path | Renders | Gate | Mechanism |
 |---|---|---|---|---|---|
@@ -108,6 +108,7 @@ route; without JavaScript it is its own page.
 | Projects | `view.projects.team_projects_page` | `/{ws}/team/{id}/projects` | View (page display) | `view bb_project` | view's own `access: type: perm` |
 | Tickets | `view.tickets.team_tickets` | `/{ws}/team/{id}/tickets` | View (page display) | workspace membership | `_bb_workspace_match` (the display delegates: `access: type: none`) |
 | Runs | `view.runs.team_runs` | `/{ws}/team/{id}/runs` | View (page display) | `view bb_run` | view's own `access: type: perm` |
+| Machines | `view.machines.team_machines` | `/{ws}/team/{id}/machines` | View (page display) | `view bb_machine` | view's own `access: type: perm` plus the `{bb_team}` argument validator (`entity:bb_team`, view). Rows are the machines of the team's service accounts that the visitor may see. |
 | Members | `bb_core.bb_team.members` | `/{ws}/team/{id}/members` | Controller (island) | `bb_team.view` | `_entity_access` |
 | Settings | `bb_core.bb_team.settings` | `/{ws}/team/{id}/settings` | Entity form | `bb_team.update` (→ `update any bb_team`, workspace lead) | `_entity_form` + `_entity_access` |
 

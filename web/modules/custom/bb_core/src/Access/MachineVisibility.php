@@ -83,6 +83,15 @@ final class MachineVisibility implements MachineVisibilityInterface {
   /**
    * {@inheritdoc}
    */
+  public function teamMachineIds(int $team_id): array {
+    $holders = array_map(static fn (OgMembershipInterface $seat): int => (int) $seat->getOwnerId(), $this->teamSeats('entity_id', $team_id));
+    $bots = array_values(array_filter($holders, $this->isBot(...)));
+    return $bots === [] ? [] : $this->ownedBy($bots);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function syncMachineIds(AccountInterface $account): array {
     $uid = (int) $account->id();
     if ($uid === 0) {

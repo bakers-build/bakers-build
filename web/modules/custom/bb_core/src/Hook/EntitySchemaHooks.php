@@ -227,6 +227,15 @@ final class EntitySchemaHooks {
       ];
     }
 
+    if (isset($data['bb_machine'])) {
+      $data['bb_machine']['bb_machine_team'] = [
+        'title' => new TranslatableMarkup("Machines of a team's service accounts"),
+        'help' => new TranslatableMarkup('Machines whose owner is a service account in the argument team.'),
+        'real field' => 'id',
+        'argument' => ['id' => 'bb_machine_team'],
+      ];
+    }
+
     // Core's combined-fields filter, with the LIKE escape clause it drops.
     if (isset($data['views']['combine']['filter'])) {
       $data['views']['combine']['filter']['id'] = 'bb_combine';

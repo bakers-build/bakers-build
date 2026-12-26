@@ -68,6 +68,11 @@ When('I visit the team {string} tab {string}', async ({ page }, label: string, t
   await markDocument(page);
 });
 
+Then('the team {string} tab {string} answers {int}', async ({ page }, label: string, tab: string, status: number) => {
+  const response = await page.goto(`${teamUrl(label)}/${tabPathSegment(tab)}`);
+  expect(response?.status()).toBe(status);
+});
+
 /**
  * Clicks a tab and waits for the swap to land.
  *
