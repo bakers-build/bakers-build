@@ -1,0 +1,13 @@
+component: bb_theme:segmented_control
+name: Form field
+props:
+  label: Type
+  name: billing_type
+  items:
+    - label: Time & materials
+      value: time_materials
+      active: true
+    - label: Fixed fee
+      value: fixed_fee
+    - label: Non-billable
+      value: non_billable

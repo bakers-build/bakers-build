@@ -70,7 +70,8 @@ fi
 #     a documented procedure.
 #
 # How to run — no DDEV environment, no Drupal bootstrap and no theme build required; every check is a
-# read of repository content:
+# read of repository content, except the last one, which runs a chart's script and needs the theme's
+# `pnpm install`:
 #   bash tests/contract/data-display-components.sh
 #
 # Exit code is the verdict: 0 = every check passed, 1 = at least one failed.
@@ -393,7 +394,15 @@ DELETED_ALLOWLIST=''
 # Code/Context, with a +N disclosure for a group past its limit. `page_header`
 # places it in its `links` slot; `link-group` stacks rows for the inspector and
 # cannot run as one wrapping row of pills. Data Display (kebab-case). 80 + 1 = 81.
-TARGET_COMPONENT_COUNT=81
+# 84, BAKERS-689: the parts the time tracking, billing and Insights epics share.
+# `form_rows`, a repeatable set of form entries with an add button, and
+# `form_entry`, one of them: a Drupal form passes rendered fields, which fit
+# slots and not a `rows` prop, so an entry is its own component like
+# `list-item`; `form` lays out one dialog and repeats nothing. Both Form
+# (snake_case). `threshold-chart`, one amount over time against a limit:
+# `stat-comparison` and `flow-chart` compare series and know no limit at which
+# a line changes colour. Data Display (kebab-case). 81 + 3 = 84.
+TARGET_COMPONENT_COUNT=84
 
 # The three containers and the props that make them containers (D2).
 CONTAINER_COMPONENTS='table list form'
@@ -425,7 +434,9 @@ DISPLAY_GROUPS='Data Display|Media'
 # `chip_field` joins as a widget of the invite and add-member dialogs: it
 # wraps a `form_textarea` or `form_select` and appears in no filter or inline
 # edit.
-FORM_COMPONENTS='chip_field form form_check form_field form_input form_label form_rich_text form_select form_textarea image_crop inline_edit property_pill'
+#
+# `form_rows` and `form_entry` join as the repeatable part of an edit form.
+FORM_COMPONENTS='chip_field form form_check form_entry form_field form_input form_label form_rich_text form_rows form_select form_textarea image_crop inline_edit property_pill'
 
 # A `<tr>` open tag. The trailing guard is "anything that is not a name character", because the tag
 # is written `<tr{{ attributes }}` in this theme — a space/`>` guard would match none of the five row
@@ -1700,6 +1711,12 @@ PY
 
 check "B10 no display component's name, prop or template names a bakers.build entity or bundle" \
   b10_no_component_names_a_bb_concept
+
+# --- Behaviour ----------------------------------------------------------------------------------
+
+# Needs the theme's installed dependencies (Chart.js), unlike the checks above.
+check "threshold-chart splits its line exactly where it crosses the limit" \
+  node "$ROOT/tests/contract/threshold-chart.mjs"
 
 # --- Verdict -------------------------------------------------------------------------------------
 

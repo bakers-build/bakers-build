@@ -3,9 +3,20 @@
    and `hidden` in place, so a wrapper inside it would be wiped on the first
    update. An empty message renders hidden; the unlayered
    `[data-form-autosave-status][hidden]` rule in css/app.src.css keeps a hidden
-   fixed node off the screen. #}
+   fixed node off the screen. With `action` it is a dark bar instead: the status
+   role sits on the message, so the control is not part of the announcement. #}
+{% if action %}
+<div{{ (attributes ?: create_attribute()).addClass([
+    'fixed', 'bottom-4', 'right-4', 'max-md:left-4', 'z-50', 'flex', 'items-center', 'justify-between', 'gap-group',
+    'px-stack', 'py-inline', 'rounded-sm', 'bg-title', 'text-body', 'text-surface', 'shadow-shadow-1',
+  ]) }}{% if not message %} hidden{% endif %}>
+  <span class="min-w-0" role="status">{{ message }}</span>
+  <span class="flex shrink-0 *:bg-transparent! *:border-surface! *:text-surface! *:hover:bg-surface! *:hover:text-title! *:focus-visible:outline-surface!">{{ action }}</span>
+</div>
+{% else %}
 <div{{ (attributes ?: create_attribute()).setAttribute('role', 'status').addClass([
     'fixed', 'bottom-4', 'right-4', 'z-50', 'px-stack', 'py-inline', 'rounded-sm',
     'bg-state-running-tint', 'border', 'border-state-running',
     'text-body', 'text-state-running-ink', 'shadow-shadow-1',
   ]) }}{% if not message %} hidden{% endif %}>{{ message }}</div>
+{% endif %}

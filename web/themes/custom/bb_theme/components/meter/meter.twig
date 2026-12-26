@@ -1,8 +1,12 @@
 {# One load against a capacity: a bar filled to the caller's `share` and the
    caller's words for it. Without a share the words stand alone and faint - an
-   unknown capacity is not zero. #}
+   unknown capacity is not zero. With `limit_share` the load is above its limit:
+   the full bar is the load, split where the limit sits. #}
 <span{{ (attributes ?: create_attribute()).addClass(['inline-flex', 'items-center', 'gap-inline']) }}>
-  {%- if share is defined and share is not null -%}
+  {%- if limit_share is defined and limit_share is not null -%}
+  <svg class="block h-2 w-30 shrink-0 rounded-full overflow-hidden" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="{{ limit_share }}" height="6" class="fill-title"></rect><rect x="{{ limit_share }}" width="{{ 100 - limit_share }}" height="6" class="fill-state-unassigned"></rect></svg>
+  <span class="text-meta text-text">{{ label }}</span>
+  {%- elseif share is defined and share is not null -%}
   <svg class="block h-2 w-30 shrink-0 rounded-full overflow-hidden" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="100" height="6" class="fill-surface-3"></rect><rect width="{{ share }}" height="6" class="fill-state-running"></rect></svg>
   <span class="text-meta text-text">{{ label }}</span>
   {%- else -%}

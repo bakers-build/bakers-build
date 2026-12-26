@@ -53,12 +53,14 @@ props:
         - neutral
         - attention
         - muted
+        - critical
       title: Tone
       description: >-
         Optional accent on the value. Never the only carrier of meaning: the
         label and the value say the same thing in text, so the tile stays
         readable in greyscale (BB-333 C2). `muted` greys the value for a figure
-        withheld as a small sample (shown as —).
+        withheld as a small sample (shown as —). `critical` colours the value and
+        the `detail` line of a figure that is past its limit.
     size:
       type: string
       enum:

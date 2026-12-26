@@ -1,0 +1,26 @@
+{# A repeatable set of `form_entry` items with an add button. The form that uses
+   it supplies the controls and what add and remove do; there is no script here.
+   The head of `lines` carries the column widths of a `form_entry` line. #}
+{% set is_lines = layout|default('cards') == 'lines' %}
+<div{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-col', 'gap-stack']).setAttribute('role', 'group').setAttribute('aria-label', label) }}>
+  {% if is_lines %}
+    <div class="flex flex-col">
+      {% if head %}
+      <div class="flex max-md:hidden items-center gap-inline border-b border-border-2 pb-inline text-label text-text-light" aria-hidden="true">
+        <span class="flex-1 min-w-0">{{ head.wide }}</span>
+        <span class="w-30 text-right">{{ head.narrow }}</span>
+        <span class="w-40">{{ head.date }}</span>
+        <span class="w-touch shrink-0"></span>
+      </div>
+      {% endif %}
+      <div class="flex flex-col *:border-b *:border-border-2 *:py-inline">{{ entries }}</div>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-inline">
+      <div>{{ add }}</div>
+      {% if summary %}<p class="m-0 text-body-strong tabular-nums text-text">{{ summary }}</p>{% endif %}
+    </div>
+  {% else %}
+    {{ entries }}
+    {% if add %}<div class="*:w-full *:min-h-touch *:border-dashed">{{ add }}</div>{% endif %}
+  {% endif %}
+</div>

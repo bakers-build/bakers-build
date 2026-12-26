@@ -1,0 +1,115 @@
+component: bb_theme:form_entry
+name: Line
+props:
+  label: Concept
+  layout: line
+  captions:
+    wide: Milestone
+    narrow: Fee in €
+    date: Planned
+slots:
+  wide:
+    - type: component
+      component: bb_theme:form_field
+      props:
+        type: textfield
+        name: milestone-0
+        title_display: invisible
+        label_display: invisible
+        description_display: after
+      slots:
+        label:
+          - type: component
+            component: bb_theme:form_label
+            props:
+              for: milestone-0
+              title_display: invisible
+            slots:
+              title:
+                - type: component
+                  component: bb_theme:text
+                  props:
+                    text: Milestone
+                    as: span
+        children:
+          - type: component
+            component: bb_theme:form_input
+            props:
+              type: text
+              id: milestone-0
+              name: milestone-0
+              value: Concept
+  narrow:
+    - type: component
+      component: bb_theme:form_field
+      props:
+        type: textfield
+        name: fee-0
+        title_display: invisible
+        label_display: invisible
+        description_display: after
+      slots:
+        label:
+          - type: component
+            component: bb_theme:form_label
+            props:
+              for: fee-0
+              title_display: invisible
+            slots:
+              title:
+                - type: component
+                  component: bb_theme:text
+                  props:
+                    text: Fee in €
+                    as: span
+        children:
+          - type: component
+            component: bb_theme:form_input
+            props:
+              type: text
+              id: fee-0
+              name: fee-0
+              value: 18,400
+  date:
+    - type: component
+      component: bb_theme:form_field
+      props:
+        type: textfield
+        name: planned-0
+        title_display: invisible
+        label_display: invisible
+        description_display: after
+      slots:
+        label:
+          - type: component
+            component: bb_theme:form_label
+            props:
+              for: planned-0
+              title_display: invisible
+            slots:
+              title:
+                - type: component
+                  component: bb_theme:text
+                  props:
+                    text: Planned
+                    as: span
+        children:
+          - type: component
+            component: bb_theme:form_input
+            props:
+              type: date
+              id: planned-0
+              name: planned-0
+              value: "2026-08-14"
+  remove:
+    - type: component
+      component: bb_theme:button
+      props:
+        variant: ghost
+        icon_only: true
+        label: Remove milestone Concept
+      slots:
+        icon:
+          - type: element
+            tag: span
+            value: ×

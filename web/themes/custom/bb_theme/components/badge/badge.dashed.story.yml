@@ -1,0 +1,5 @@
+component: bb_theme:badge
+name: Dashed
+props:
+  label: Not booked
+  appearance: dashed

@@ -1,0 +1,97 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Threshold Chart
+status: stable
+group: Data Display
+description: >-
+  One amount over time against a limit, such as a budget: a solid line, a dashed
+  limit line at its true height, and the part above the limit in the critical
+  colour. Drawn by Chart.js; the component formats and sums nothing. The status
+  text and the exact values are plain markup and stay readable without the
+  canvas.
+provider: bb_theme
+props:
+  type: object
+  properties:
+    label:
+      type: string
+      title: Label
+      description: Heading and accessible name of the plot.
+    caption:
+      type: string
+      title: Caption
+      description: Short context beside the heading.
+    status:
+      type: string
+      title: Status in words
+      description: Says in text what the critical colour shows, e.g. "€1,018 over budget".
+    over:
+      type: boolean
+      title: Over the limit
+      description: The caller's verdict for the end of the line; colours `status`.
+    points:
+      type: array
+      title: Recorded points
+      description: In time order.
+      items:
+        type: object
+        required:
+          - at
+          - value
+        properties:
+          at:
+            type: string
+            title: ISO 8601 date
+          value:
+            type: number
+          label:
+            type: string
+            title: Date in words
+          value_label:
+            type: string
+            title: Amount in words
+    limit:
+      type: object
+      title: Limit line
+      description: Absent draws no line and never turns critical.
+      properties:
+        value:
+          type: number
+        label:
+          type: string
+          title: Label, e.g. "Budget €58,080"
+    end_label:
+      type: string
+      title: End label
+      description: Text at the last point, e.g. "Recorded €59,098".
+    ticks:
+      type: array
+      title: Amount axis
+      description: Four to five grid lines from 0, formatted by the caller.
+      items:
+        type: object
+        properties:
+          value:
+            type: number
+          label:
+            type: string
+            title: Label
+    dates:
+      type: array
+      title: Date axis
+      items:
+        type: object
+        properties:
+          at:
+            type: string
+            title: ISO 8601 date
+          label:
+            type: string
+            title: Label
+  required:
+    - label
+    - points
+    - ticks
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true

@@ -13465,7 +13465,7 @@ a pass.
 ### Step: write-component
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:story-image-node-renderer, ctx:region-properties, ctx:referenced-content-view-mode, ctx:presenter-composition, ctx:markup-derivation, ctx:local-image-assets, ctx:icon-sprite, ctx:component-contract-index, ctx:token-backed-utilities, ctx:region-properties-2, ctx:font-availability, ctx:component-styling, ctx:component-source, ctx:navigation, ctx:slot-rendering, ctx:sdc-components, ctx:region-properties-3, ctx:reference-field-semantics, ctx:layout-constraints, ctx:js-behavior, ctx:static-assets, ctx:section, ctx:pager, ctx:page, ctx:navigation-2, ctx:logo, ctx:link, ctx:js-behavior-2, ctx:icon, ctx:header, ctx:grid, ctx:form, ctx:footer, ctx:container, ctx:component-template, ctx:button]
 
-- [ ] write-component — badge
+- [x] write-component — badge
 
   Instruction: task:write-component
 
@@ -13632,9 +13632,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — meter
+- [x] write-component — meter
 
   Instruction: task:write-component
 
@@ -13713,9 +13713,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — toast
+- [x] write-component — toast
 
   Instruction: task:write-component
 
@@ -13784,9 +13784,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — segmented_control
+- [x] write-component — segmented_control
 
   Instruction: task:write-component
 
@@ -13892,9 +13892,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — stat-tile
+- [x] write-component — stat-tile
 
   Instruction: task:write-component
 
@@ -14053,9 +14053,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — table
+- [x] write-component — table
 
   Instruction: task:write-component
 
@@ -14690,9 +14690,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — form_entry
+- [x] write-component — form_entry
 
   Instruction: task:write-component
 
@@ -14993,9 +14993,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — form_rows
+- [x] write-component — form_rows
 
   Instruction: task:write-component
 
@@ -15813,9 +15813,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-component — threshold-chart
+- [x] write-component — threshold-chart
 
   Instruction: task:write-component
 
@@ -16137,9 +16137,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — badge-dashed
+- [x] create-variant-story — badge-dashed
 
   Instruction: task:create-variant-story
 
@@ -16287,9 +16287,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — meter-over
+- [x] create-variant-story — meter-over
 
   Instruction: task:create-variant-story
 
@@ -16349,9 +16349,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — toast-action
+- [x] create-variant-story — toast-action
 
   Instruction: task:create-variant-story
 
@@ -16401,9 +16401,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — segmented_control-field
+- [x] create-variant-story — segmented_control-field
 
   Instruction: task:create-variant-story
 
@@ -16490,9 +16490,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — stat-tile-critical
+- [x] create-variant-story — stat-tile-critical
 
   Instruction: task:create-variant-story
 
@@ -16632,9 +16632,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — table-day_actions
+- [x] create-variant-story — table-day_actions
 
   Instruction: task:create-variant-story
 
@@ -17250,9 +17250,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — table-cell_states
+- [x] create-variant-story — table-cell_states
 
   Instruction: task:create-variant-story
 
@@ -17868,9 +17868,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — table-error_line
+- [x] create-variant-story — table-error_line
 
   Instruction: task:create-variant-story
 
@@ -18486,9 +18486,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — table-group_rows
+- [x] create-variant-story — table-group_rows
 
   Instruction: task:create-variant-story
 
@@ -19104,9 +19104,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — form_entry-line
+- [x] create-variant-story — form_entry-line
 
   Instruction: task:create-variant-story
 
@@ -19487,9 +19487,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — form_rows-lines
+- [x] create-variant-story — form_rows-lines
 
   Instruction: task:create-variant-story
 
@@ -20801,9 +20801,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — threshold-chart-within
+- [x] create-variant-story — threshold-chart-within
 
   Instruction: task:create-variant-story
 
@@ -21165,9 +21165,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — threshold-chart-no_limit
+- [x] create-variant-story — threshold-chart-no_limit
 
   Instruction: task:create-variant-story
 
@@ -21524,9 +21524,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] create-variant-story — message-second_line
+- [x] create-variant-story — message-second_line
 
   Instruction: task:create-variant-story
 
@@ -21579,12 +21579,12 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 ### Step: refresh-components
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:component-contract-index, ctx:sdc-components]
 
-- [ ] refresh-components — shared components
+- [x] refresh-components — shared components
 
   Instruction: task:refresh-components
 
@@ -21638,12 +21638,12 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 ### Step: write-scene
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:story-image-node-renderer, ctx:shell-scene-constraints, ctx:screen-scene-constraints, ctx:scenes-constraints, ctx:referenced-content-view-mode, ctx:presenter-composition, ctx:markup-derivation, ctx:local-image-assets, ctx:icon-sprite, ctx:entity-reference-rendering, ctx:component-contract-index, ctx:token-backed-utilities, ctx:scenes-constraints-2, ctx:font-availability, ctx:component-styling, ctx:component-source, ctx:navigation, ctx:scenes-constraints-3, ctx:slot-rendering, ctx:layout-constraints, ctx:js-behavior, ctx:static-assets, ctx:section, ctx:pager, ctx:page, ctx:navigation-2, ctx:logo, ctx:link, ctx:js-behavior-2, ctx:icon, ctx:header, ctx:grid, ctx:form, ctx:footer, ctx:container, ctx:button]
 
-- [ ] write-scene — form rows
+- [x] write-scene — form rows
 
   Instruction: task:write-scene
 
@@ -22384,9 +22384,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] write-scene — threshold chart
+- [x] write-scene — threshold chart
 
   Instruction: task:write-scene
 
@@ -22473,12 +22473,12 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
 ### Step: validate
 Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, ctx:playwright-validate, ctx:component-contract-index, ctx:sdc-components]
 
-- [ ] validate — bb-theme-data-display-badge--dashed
+- [x] validate — bb-theme-data-display-badge--dashed
 
   Instruction: task:validate
 
@@ -22505,9 +22505,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-meter--over
+- [x] validate — bb-theme-data-display-meter--over
 
   Instruction: task:validate
 
@@ -22534,9 +22534,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-toast--action
+- [x] validate — bb-theme-data-display-toast--action
 
   Instruction: task:validate
 
@@ -22563,9 +22563,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-action-segmented-control--field
+- [x] validate — bb-theme-action-segmented-control--field
 
   Instruction: task:validate
 
@@ -22592,9 +22592,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-stat-tile--critical
+- [x] validate — bb-theme-data-display-stat-tile--critical
 
   Instruction: task:validate
 
@@ -22621,9 +22621,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-table--day-actions
+- [x] validate — bb-theme-data-display-table--day-actions
 
   Instruction: task:validate
 
@@ -22650,9 +22650,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-table--cell-states
+- [x] validate — bb-theme-data-display-table--cell-states
 
   Instruction: task:validate
 
@@ -22679,9 +22679,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-table--error-line
+- [x] validate — bb-theme-data-display-table--error-line
 
   Instruction: task:validate
 
@@ -22708,9 +22708,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-table--group-rows
+- [x] validate — bb-theme-data-display-table--group-rows
 
   Instruction: task:validate
 
@@ -22737,9 +22737,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-form-form-entry--default
+- [x] validate — bb-theme-form-form-entry--default
 
   Instruction: task:validate
 
@@ -22766,9 +22766,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-form-form-entry--line
+- [x] validate — bb-theme-form-form-entry--line
 
   Instruction: task:validate
 
@@ -22795,9 +22795,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-form-form-rows--default
+- [x] validate — bb-theme-form-form-rows--default
 
   Instruction: task:validate
 
@@ -22824,9 +22824,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-form-form-rows--lines
+- [x] validate — bb-theme-form-form-rows--lines
 
   Instruction: task:validate
 
@@ -22853,9 +22853,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-threshold-chart--default
+- [x] validate — bb-theme-data-display-threshold-chart--default
 
   Instruction: task:validate
 
@@ -22882,9 +22882,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-threshold-chart--within
+- [x] validate — bb-theme-data-display-threshold-chart--within
 
   Instruction: task:validate
 
@@ -22911,9 +22911,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-threshold-chart--no-limit
+- [x] validate — bb-theme-data-display-threshold-chart--no-limit
 
   Instruction: task:validate
 
@@ -22940,9 +22940,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-message--second-line
+- [x] validate — bb-theme-data-display-message--second-line
 
   Instruction: task:validate
 
@@ -22969,9 +22969,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-badge--default
+- [x] validate — bb-theme-data-display-badge--default
 
   Instruction: task:validate
 
@@ -22998,9 +22998,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-meter--default
+- [x] validate — bb-theme-data-display-meter--default
 
   Instruction: task:validate
 
@@ -23027,9 +23027,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-toast--default
+- [x] validate — bb-theme-data-display-toast--default
 
   Instruction: task:validate
 
@@ -23056,9 +23056,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-action-segmented-control--default
+- [x] validate — bb-theme-action-segmented-control--default
 
   Instruction: task:validate
 
@@ -23085,9 +23085,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-stat-tile--default
+- [x] validate — bb-theme-data-display-stat-tile--default
 
   Instruction: task:validate
 
@@ -23114,9 +23114,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-table--default
+- [x] validate — bb-theme-data-display-table--default
 
   Instruction: task:validate
 
@@ -23143,9 +23143,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — bb-theme-data-display-message--default
+- [x] validate — bb-theme-data-display-message--default
 
   Instruction: task:validate
 
@@ -23172,9 +23172,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — designbook-sections-component-demos-scenes--form-rows
+- [x] validate — designbook-sections-component-demos-scenes--form-rows
 
   Instruction: task:validate
 
@@ -23201,9 +23201,9 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
-- [ ] validate — designbook-sections-component-demos-scenes--threshold-chart
+- [x] validate — designbook-sections-component-demos-scenes--threshold-chart
 
   Instruction: task:validate
 
@@ -23230,5 +23230,5 @@ Context: [ctx:cli-surface, ctx:variant-transport, ctx:typed-component-boundary, 
   ```
 
   #### Results
-  <!-- pending -->
+  <!-- done -->
 
