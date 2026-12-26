@@ -561,6 +561,7 @@ function runnerContext(
   config: ConductorFileConfig,
   remote: BbRemote,
   logger: RunnerContext['logger'],
+  publishConnectionUrl?: (url: string) => void,
 ): RunnerContext {
   const id = conductorIdOf(config);
   const { previewSession, previewHost, vpnSession, vpnJoin } = remote;
@@ -568,6 +569,7 @@ function runnerContext(
     conductorId: id,
     home: homeBbDir(),
     logger,
+    ...(publishConnectionUrl ? { publishConnectionUrl } : {}),
     ...(config.host_key ? { machineId: config.host_key } : {}),
     ...(vpnSession
       ? {
@@ -935,7 +937,9 @@ async function cmdStartForeground(
   // What lives as long as this runner, such as the managed preview tunnel.
   const stopRunnerHooks = startRunnerHooks(
     config.hookListeners ?? [],
-    runnerContext(config, remote, logger),
+    runnerContext(config, remote, logger, (url) =>
+      conductor.publishConnectionUrl(url),
+    ),
   );
   const controller = new AbortController();
   let restart = false;

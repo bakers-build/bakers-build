@@ -487,6 +487,75 @@ describe('Conductor', () => {
       expect(reg).not.toHaveProperty('connection_url');
   });
 
+  describe('an address published after registration', () => {
+    const address = 'ssh://bakers@bb-box-1';
+    const sent = (heartbeat: { mock: { calls: unknown[][] } }) =>
+      heartbeat.mock.calls.map(
+        ([reg]) => (reg as { connection_url?: unknown }).connection_url,
+      );
+    async function serving(config = {}) {
+      const remote = new FakeBbRemote();
+      const heartbeat = vi.spyOn(remote, 'heartbeat');
+      const { log, calls } = spyLogger();
+      const conductor = await testConductor({
+        config: makeConfig(config),
+        remote,
+        ...recorded(new RecordingExecutor(), new FakeWorkspace()),
+        logger: log,
+      });
+      conductor.claimServeProcess();
+      await conductor.start();
+      return { conductor, heartbeat, calls };
+    }
+
+    it('goes out with the next heartbeat only', async () => {
+      const { conductor, heartbeat } = await serving();
+      conductor.publishConnectionUrl(address);
+      await conductor.tick();
+      await conductor.tick();
+      expect(sent(heartbeat)).toEqual([address, undefined]);
+    });
+
+    it.each([
+      'https://manual.example',
+      null,
+    ])('never replaces the manual value %s', async (connection_url) => {
+      const { conductor, heartbeat } = await serving({ connection_url });
+      conductor.publishConnectionUrl(address);
+      await conductor.tick();
+      expect(sent(heartbeat)).toEqual([undefined]);
+    });
+
+    it('drops an invalid address without quoting it', async () => {
+      const { conductor, heartbeat, calls } = await serving();
+      conductor.publishConnectionUrl('ssh://user@host/secret');
+      await conductor.tick();
+      expect(sent(heartbeat)).toEqual([undefined]);
+      expect(JSON.stringify(calls)).toContain('invalid connection URL');
+      expect(JSON.stringify(calls)).not.toContain('secret');
+    });
+
+    it('costs no heartbeat when the server refuses it', async () => {
+      const { conductor, heartbeat, calls } = await serving();
+      heartbeat.mockRejectedValueOnce(new HttpError(422, `422 ${address}`, {}));
+      conductor.publishConnectionUrl(address);
+      await conductor.tick();
+      await conductor.tick();
+      expect(sent(heartbeat)).toEqual([address, undefined, undefined]);
+      expect(JSON.stringify(calls)).toContain('refused the connection URL');
+      expect(JSON.stringify(calls)).not.toContain(address);
+    });
+
+    it('is sent again after any other failed heartbeat', async () => {
+      const { conductor, heartbeat } = await serving();
+      heartbeat.mockRejectedValueOnce(new HttpError(503, 'HTTP 503', {}));
+      conductor.publishConnectionUrl(address);
+      await expect(conductor.tick()).rejects.toThrow('HTTP 503');
+      await conductor.tick();
+      expect(sent(heartbeat)).toEqual([address, address]);
+    });
+  });
+
   it('starts without the connection address when the server refuses it', async () => {
     const remote = new FakeBbRemote();
     const register = vi

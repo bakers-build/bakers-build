@@ -127,6 +127,12 @@ export interface RunnerContext {
   home: string;
   /** Absent when the server slot offers no previews. */
   preview?: PreviewAccess;
+  /**
+   * Sends this machine's SSH or HTTPS address with the next heartbeat, for a
+   * listener that learns it after registration. A configured `connection_url`
+   * wins. Absent in `runner check`.
+   */
+  publishConnectionUrl?(url: string): void;
   logger: Pick<ConductorLogger, 'info' | 'warn' | 'error'>;
 }
 

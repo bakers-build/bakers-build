@@ -101,12 +101,12 @@ Terminal UI tabs are layered. The three lists concatenate in the order machine, 
 1. Create a JavaScript package with `"type": "module"` and an export such as `"./preset": "./preset.js"`. The [harness tutorial](/addons/build/add-a-new-agent-harness#create-the-package) includes a complete manifest. A local package can live in `.bakers/addons/`; it does not need to be added to the bakers.build source repository.
 2. Export only the contributions you need. Accumulators preserve previous contributions, for example `(acc, opts) => [...acc, myWorkspace(opts)]`. `tools` and `inbox` are values with their own contract versions.
 3. For TypeScript, import `BbPreset` from `@bakers-build/core`, or the typed runner `Preset` from `@bakers-build/conductor/contract`. That subpath also exports `RemotePlugin`, `ExecutorPlugin`, `WorkspacePlugin`, `AgentPlugin` and their interfaces. Use `import type` for types and compile before loading the package; export the compiled JavaScript path.
-4. Declare the contract packages you use as peer dependencies with compatible published versions. You can also use them as development dependencies for local type checking. Keep preset imports light: commands return lazy module descriptors, UI entries return module specifiers, and tool/message handler factories load their implementation only when needed.
+4. Declare the contract packages you use as peer dependencies with compatible published versions. You can use them as development dependencies for local type checking. Keep preset imports light: commands return lazy module descriptors, UI entries return module specifiers, and tool/message handler factories load their implementation only when needed.
 5. Make the package resolvable from the configuration directory, working directory or CLI installation. Add it to the correct `addons` list, validate configuration and restart the runner, which [installs packages listed beside the configuration](/configuration/guides/install-addon-packages).
 
-Do not export project identity, scheduler settings or shell-hook configuration from a preset; those belong to the project's configuration. For hooks, use the listener accumulator and its [lifecycle contract](/provision/add-lifecycle-hooks#add-a-listener-from-an-addon). Runtimes may add `expose_port` (a tunnel's host-reachable `{ service }`) and `unexpose_port`.
+Do not export project identity, scheduler settings or shell-hook configuration from a preset; those belong to the project. For hooks, use the listener accumulator and its [lifecycle contract](/provision/add-lifecycle-hooks#add-a-listener-from-an-addon). Runtimes may add `expose_port` (a tunnel's host-reachable `{ service }`) and `unexpose_port`.
 
-Validate the actual example through its loader and input/result validators, then exercise it on a disposable ticket. A successful type check or config report does not prove runtime behavior. Specialized [executor/workspace contracts](/addons/build/executor-and-workspace-api) also require lifecycle and cleanup tests.
+Validate the example through its loader and input/result validators, then exercise it on a disposable ticket. A type check or config report does not prove runtime behavior. Specialized [executor/workspace contracts](/addons/build/executor-and-workspace-api) also require lifecycle and cleanup tests.
 
 ## Addon inbox messages
 
@@ -125,3 +125,5 @@ An addon can offer messages that run on the runner's machine and are triggered f
 Serve-only dispatch preserves identity and manual URLs.
 Invalid changes, errors or the five-second deadline discard all changes.
 Late callbacks cannot affect registration. Diagnostics omit values.
+
+`runner_started(ctx)` may call `ctx.publishConnectionUrl?.(url)`.
