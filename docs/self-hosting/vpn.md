@@ -9,7 +9,7 @@ A private network connects people's devices to machines without opening ports on
 and runs none: a workspace brings its own [Headscale](https://headscale.net), an open control server for
 the Tailscale client. It works with hosted and self-hosted bakers.build.
 
-Members sign in with their bakers.build account, and a sync that the CLI runs on your side
+Members sign in to it with their bakers.build account, and a sync that the CLI runs on your side
 writes the access rules, admits machines and removes the devices of people who leave. bakers.build
 gets no key to your Headscale and never connects to it.
 
@@ -93,8 +93,8 @@ bakers daemon install
 Run it again after changing the entry or key. Log: `journalctl --user -u bakers-daemon -f`. `bakers tailscale sync` runs it in the foreground;
 never run both.
 
-Renew the Headscale API key before it expires. It can change every rule: keep it on this host only, and
-run no agents there: without isolation they can read it.
+Renew the Headscale API key before it expires. It can change every rule: keep it on this host only.
+Run no agents there: without isolation they can read it.
 
 - **The key goes only to the address the sync first got**, kept in `~/.bakers/vpn-sync.json`. When the
   workspace settings name another one, the sync logs it and changes nothing. To accept it, set
@@ -107,7 +107,7 @@ run no agents there: without isolation they can read it.
   [share the network](#share-the-network-with-another-workspace).
 - A cycle runs every 15 seconds. People get their rules in the first one after signing in;
   losing sight of a machine ends access within a minute.
-- **While the sync is stopped or failing, the rules stay.** It logs a failed cycle.
+- **While the sync is stopped or failing, the rules stay**, so nobody loses access. It logs a failed cycle.
 - Devices of people who left or are blocked are deleted.
   Local Headscale users and their devices stay.
 - The sync logs every access it adds or removes. `unconfirmed` marks a write that
@@ -116,7 +116,7 @@ run no agents there: without isolation they can read it.
 ### 3. Let the machines join
 
 A runner without `client_secret` asks bakers.build to be admitted, and the sync admits
-its machine within seconds as `bb-<machine>`. Nothing has to be set on the machine
+its machine within seconds as `bb-<machine>`, with nothing to set on it
 ([Tailscale addon](../addons/tailscale.md#private-network)).
 
 A machine that joined with a [client secret](../addons/tailscale.md#join-with-a-client-secret) carries no
@@ -124,8 +124,8 @@ tag of its own, so it gets no rule. Remove `client_secret` from its machine conf
 `tailscale logout`, and restart the runner.
 
 Each admitted machine carries `tag:bb-m-<uuid>`, its UUID in bakers.build, which only the sync can give.
-Rules follow that tag, so a new machine with a removed one's name opens no old device,
-which the sync renames to `old-<id>`.
+Rules follow that tag, so a new machine that takes a removed one's name gets no rule to the old
+device, which the sync renames to `old-<id>`.
 
 #### A person's machine
 
@@ -135,11 +135,10 @@ restart its runner. It is off by default; nobody else can set it, admins include
 
 Only the owner reaches such a machine; who sees it in bakers.build stays the same. Every service
 account that is a Contributor of the workspace and a Member of one of the owner's teams can read the
-machine's ID, SSH user and waiting login, not only the sync's. Clearing the tick closes
+machine's ID, SSH user and waiting login. Clearing the tick closes
 the machine within a minute, while the sync runs; its device stays in Headscale without a rule.
 
-**After an update from a version without this setting**, every person's machine is off until its owner
-ticks the box.
+**After an update from a version without this setting**, every person's machine is off too.
 
 ### 4. Choose the SSH user
 
@@ -150,8 +149,8 @@ account's, never `root`.
 
 ::: warning
 Everyone who sees a service account's machine gets this user's rights, on a new machine the runner user's
-at once, including access to the runners' tokens. Whoever must not have them must not see it. The
-account's token can register new machines with any user but `root`.
+at once, including access to the runners' tokens. The account's token can
+delete a machine and register it again, or a new one, with any user but `root`.
 :::
 
 A change applies to new sign-ins within a minute, and to the published address at the next runner start.
@@ -181,10 +180,10 @@ An attached workspace brings:
 - **Its machine IDs.** An ID that two machines of the network use closes both, the owner's too.
   Change one.
 
-**To detach**, an admin of either side uses the same place in their settings. That workspace's unused
-codes stop working. Within a minute, while the sync runs, that workspace's machines are closed,
+**To detach**, an admin of either side uses the same place in their settings. Unused codes for
+that workspace stop working. Within a minute, while the sync runs, that workspace's machines are closed,
 and people in no other workspace of the network lose their devices. **If an attached workspace has no active
-member left**, the sync and new sign-ins get an error, so nothing is deleted by mistake; detach it.
+member left**, the sync and new sign-ins get an error until you detach it, so nothing is deleted by mistake.
 
 **Two Headscales are not merged.** To give one up, clear its *VPN login server*, wait until its sync has
 ended all access, stop that sync, then attach. Machines and people run `tailscale logout` and join again.
