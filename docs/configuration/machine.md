@@ -72,7 +72,7 @@ New machines start with `forbid`; those older than this setting have `allow`. On
 
 ## Preview-link tunnels
 
-`tunnel: true` tells workflow agents to share addon-claimed HTTP(S) services through [Ports](/addons/ports), using this machine's configured transport. The flag starts no transport. Agents receive `BAKERS_TUNNEL` (`1` or `0`); omitted or `false` means share local URLs only. Report an unknown policy or failed share as local-only. Public URLs are on the internet while the tunnel is active. `bakers config check --scope machine` reports the effective policy and its source.
+`tunnel: true` tells workflow agents to share addon-claimed HTTP(S) services through [Ports](/addons/ports), using this machine's configured transport. The flag installs or starts no transport. Agents receive `BAKERS_TUNNEL` (`1` or `0`); omitted or `false` means share local URLs only. Report an unknown policy or failed share as local-only. Public URLs are on the internet while the tunnel is active. `bakers config check --scope machine` reports the effective policy and its source.
 
 ## Shared service tunnels (`bakers ports`)
 
@@ -136,7 +136,7 @@ bakers config check --scope machine
 bakers agents
 ```
 
-Check host identity; in a connected checkout, the agent catalog must list an authenticated harness.
+Check host identity; in a connected checkout, the catalog must list an installed, authenticated harness.
 
 ## Connection address
 
