@@ -122,10 +122,14 @@ primitive:
     fontFamily:
       sans:
         $value: >-
-          'Spline Sans', system-ui, -apple-system, 'Segoe UI', Roboto,
-          'Helvetica Neue', Arial, sans-serif
+          'Comic Sans MS', 'Comic Sans', 'Spline Sans', system-ui,
+          -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+          sans-serif
         $type: fontFamily
-        $description: Text face of the CI, observed on the CI board.
+        $description: >-
+          Text face of the CI, observed on the CI board. Addition: the
+          installed system face Comic Sans comes first by the requester's
+          choice; it is never shipped as a webfont.
         $extensions:
           designbook:
             provenance: observation
@@ -148,9 +152,14 @@ primitive:
             nodes:
               - '550:9021'
       display:
-        $value: '''Bricolage Grotesque'', ''Spline Sans'', system-ui, sans-serif'
+        $value: >-
+          'Comic Sans MS', 'Comic Sans', 'Bricolage Grotesque', 'Spline Sans',
+          system-ui, sans-serif
         $type: fontFamily
-        $description: Page titles only, observed on the CI board at opsz 14.
+        $description: >-
+          Page titles only, observed on the CI board at opsz 14. Addition: the
+          installed system face Comic Sans comes first by the requester's
+          choice; it is never shipped as a webfont.
         $extensions:
           designbook:
             provenance: observation
