@@ -33,6 +33,25 @@ final class MachineConnectionUrl {
   }
 
   /**
+   * The terminal command for an SSH address, NULL for any other.
+   *
+   * People paste it into a shell: a decoded user beyond plain name characters,
+   * or one that reads as an option, gives none.
+   */
+  public static function sshCommand(string $url): ?string {
+    if (!self::isValid($url)
+      || !preg_match('~^ssh://(?:([^@]+)@)?(\[[^\]]+\]|[^:/]+)(?::([0-9]+))?/?\z~i', $url, $parts)) {
+      return NULL;
+    }
+    $user = rawurldecode($parts[1]);
+    if ($user !== '' && !preg_match('/^[A-Za-z0-9_][A-Za-z0-9._-]*\z/', $user)) {
+      return NULL;
+    }
+    $port = (int) ($parts[3] ?? 22);
+    return 'ssh ' . ($port === 22 ? '' : "-p $port ") . ($user === '' ? '' : "$user@") . trim($parts[2], '[]');
+  }
+
+  /**
    * Rejects credentials, malformed hosts and out-of-range ports.
    */
   private static function validAuthority(string $authority, bool $ssh): bool {

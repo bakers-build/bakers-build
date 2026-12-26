@@ -74,7 +74,7 @@ The [Playwright addon](/addons/playwright) puts Chromium and `playwright-cli` in
 
 | Addon | What it adds |
 |---|---|
-| [Tailscale](/addons/tailscale) | Detects a private SSH address once at runner start |
+| [Tailscale](/addons/tailscale) | Joins the private network and publishes its SSH address |
 | [Docker runtime](/addons/runtime-docker) | Starts each agent run in its own container |
 | [Bubblewrap runtime](/addons/runtime-bwrap) | Isolates complete agent processes on Linux |
 | [microsandbox runtime](/addons/runtime-microsandbox) | Runs a ticket's agent, worktree and DDEV in one msb microVM per ticket on Linux/KVM, without a Docker account (experimental) |

@@ -33,8 +33,12 @@ type VpnState =
       login: string;
       host: string;
       uuid: string | null | undefined;
+      sshUser: string;
       secret?: string;
     };
+
+/** Tailscale SSH listens on 22 of the tailnet name. */
+export const vpnUrl = (user: string, host: string) => `ssh://${user}@${host}`;
 
 /** `runner_check`: the VPN row. */
 export async function checkVpn(
@@ -79,11 +83,16 @@ export async function joinVpn(
     const state = await vpnState(ctx, secret);
     if (state.kind === 'missing') ctx.logger.warn({}, state.text);
     if (state.kind !== 'join') return undefined;
+    const publish = () =>
+      ctx.publishConnectionUrl?.(vpnUrl(state.sshUser, state.host));
     if (!state.secret) {
       const { login, host, uuid } = state;
       const end = new AbortController();
       void askToJoin(ctx, login, host, uuid, secrets, end.signal).then(
-        () => ctx.logger.info({}, `vpn: joined ${login} as ${host}`),
+        () => {
+          ctx.logger.info({}, `vpn: joined ${login} as ${host}`);
+          if (!end.signal.aborted) publish();
+        },
         (err: unknown) => {
           if (!end.signal.aborted) joinFailed(err);
         },
@@ -111,6 +120,7 @@ export async function joinVpn(
     );
     if (!up.ok) throw new Error(`tailscale up failed: ${up.stderr.trim()}`);
     ctx.logger.info({}, `vpn: joined ${state.login} as ${state.host}`);
+    publish();
   } catch (err) {
     joinFailed(err);
   }
@@ -277,7 +287,14 @@ async function vpnState(
       'client_secret of the Tailscale addon is not set',
       "set it in ~/.bakers/machine.config.js to the runners' OAuth client secret from your VPN operator",
     );
-  return { kind: 'join', login, host, uuid, ...(secret ? { secret } : {}) };
+  return {
+    kind: 'join',
+    login,
+    host,
+    uuid,
+    sshUser,
+    ...(secret ? { secret } : {}),
+  };
 }
 
 type Json = Record<string, unknown>;

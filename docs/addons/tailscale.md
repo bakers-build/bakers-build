@@ -1,7 +1,7 @@
 # Tailscale
 
 `@bakers-build/addon-tailscale` joins this machine to its workspace's private
-network and publishes an SSH connection URL at registration.
+network and publishes its SSH address.
 It works only in machine scope; every runner loads it without an entry.
 On your computer, run [`bakers tailscale up`](/cli/#bakers-tailscale-up).
 
@@ -21,9 +21,10 @@ start:
 A person's machine needs its owner's [opt-in](../self-hosting/vpn.md#a-person-s-machine).
 
 A machine already joined stays. One signed in to another control server, even
-while stopped, is reported and left unchanged. Once joined, the next runner
-start (a new runner's second) publishes `ssh://<user>@bb-<machine_id>` with the machine's
-[SSH user](../self-hosting/vpn.md#_4-choose-the-ssh-user), not `ssh_user`. A manual `connection_url` takes precedence.
+while stopped, is reported and left unchanged. Once joined, the runner publishes
+`ssh://<user>@bb-<machine_id>` without a restart, with the machine's
+[SSH user](../self-hosting/vpn.md#_4-choose-the-ssh-user), not `ssh_user`; its page shows the
+[command](/configuration/machine#connection-address). A manual `connection_url` takes precedence.
 
 ### Join with a client secret
 
