@@ -17,7 +17,7 @@ web_environment:
   - KEYTEC_REGISTRY_WRITE_TOKEN=
 omit_containers: [ddev-ssh-agent]
 corepack_enable: true
-# Storybook (designbook-cli.sh storybook start, WORKFLOW.md) at https://<project>.ddev.site:6007.
+# Storybook when it is shared with a person (WORKFLOW.md) at https://<project>.ddev.site:6007.
 web_extra_exposed_ports:
   - name: storybook
     container_port: 6006
