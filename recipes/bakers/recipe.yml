@@ -550,6 +550,7 @@ config:
       - core.entity_view_mode.bb_group.list_item
       - core.entity_view_mode.bb_project.list_item
       - core.entity_view_mode.bb_machine.list_item
+      - core.entity_view_mode.bb_machine.list_item_team
       - core.entity_view_mode.bb_conductor.list_item
       - core.entity_view_mode.bb_ticket.list_item_compact
       - core.entity_view_mode.bb_conductor.list_item_board

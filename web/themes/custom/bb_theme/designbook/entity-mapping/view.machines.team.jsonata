@@ -1,0 +1,20 @@
+(
+  /* A TEAM'S MACHINES (views.view.machines, display team_machines): `bb_theme:list` whose
+     `rows` slot holds each machine in its `list_item_team` view mode, as Drupal's `bb_rows`
+     style renders the display. The row's look lives in `bb_machine.bb_machine.list_item_team.jsonata`.
+
+     A view mapping takes no record, so it names the listed records itself: two machines of one
+     service account with the same name, one online with an SSH address, one without either. */
+  [
+    {
+      "component": "$DESIGNBOOK_COMPONENT_NAMESPACE:list",
+      "props": { "layout": "lines" },
+      "slots": {
+        "rows": [
+          { "type": "entity", "entity_type": "bb_machine", "bundle": "bb_machine", "view_mode": "list_item_team", "record": 2 },
+          { "type": "entity", "entity_type": "bb_machine", "bundle": "bb_machine", "view_mode": "list_item_team", "record": 3 }
+        ]
+      }
+    }
+  ]
+)

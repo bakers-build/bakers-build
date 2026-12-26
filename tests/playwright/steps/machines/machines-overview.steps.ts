@@ -103,6 +103,10 @@ When('I click the machine {string} in the listing', async ({ page }, name: strin
   await markDocument(page);
 });
 
+Then('the page does not show the machine {string}', async ({ page }, name: string) => {
+  await expect(page.locator(CONTENT_ISLAND)).not.toContainText(name);
+});
+
 When('I visit the machine {string}', async ({ page }, name: string) => {
   current = machine(name);
   const response = await page.goto(current.url);
@@ -157,15 +161,15 @@ After({ tags: '@machine-ssh-user' }, async () => {
 let connectionHost: string | undefined;
 let connectionMachine: { url: string; uuid: string; name: string } | undefined;
 
-function registerConnection(value?: string): void {
+// Automation Crew's project: north-lead and the service account both see it.
+function registerConnection(value?: string, owner = 'north-lead', sshUser?: string): void {
   connectionHost ??= `connection-${randomUUID()}`;
   connectionMachine = JSON.parse(php(
     '$etm = \\Drupal::entityTypeManager();' +
-    '$owner = current($etm->getStorage("user")->loadByProperties(["name" => "north-lead"]));' +
-    '$existing = current($etm->getStorage("bb_conductor")->loadByProperties(["owner_user_id" => $owner->id()]));' +
-    '$project = $existing->get("project_id")->entity->label();' +
-    `$attrs = ["conductor_id" => "${connectionHost}", "host_key" => "${connectionHost}", "machine_label" => "${connectionHost}", "project" => $project, "create_new" => TRUE];` +
+    `$owner = current($etm->getStorage("user")->loadByProperties(["name" => "${safe(owner)}"]));` +
+    `$attrs = ["conductor_id" => "${connectionHost}", "host_key" => "${connectionHost}", "machine_label" => "${connectionHost}", "project" => "Template fixtures", "create_new" => TRUE];` +
     (value === undefined ? '' : `$attrs["connection_url"] = ${value === 'null' ? 'NULL' : `"${safe(value)}"`};`) +
+    (sshUser === undefined ? '' : `$attrs["ssh_user"] = "${safe(sshUser)}";`) +
     '$m = \\Drupal::service("bb_core.conductor_registrar")->heartbeat($owner, $attrs)->getMachine();' +
     'print json_encode(["url" => $m->toUrl()->toString(), "uuid" => $m->uuid(), "name" => $m->label()]);',
   ));
@@ -176,11 +180,32 @@ When('I register a disposable connection machine with {string}', async ({ page }
   if (new URL(page.url()).pathname === connectionMachine!.url) await page.reload();
 });
 
+When('{string} registers a disposable connection machine as the local user {string}', async ({}, owner: string, sshUser: string) => {
+  registerConnection(undefined, owner, sshUser);
+});
+
+When('I open the Settings of my disposable connection machine', async ({ page }) => {
+  const response = await page.goto(`${connectionMachine!.url}/settings`);
+  expect(response?.status()).toBe(200);
+});
+
+Then('the Settings of my disposable connection machine are denied', async ({ page }) => {
+  const response = await page.goto(`${connectionMachine!.url}/settings`);
+  expect([403, 404]).toContain(response?.status());
+  await expect(page.getByLabel('SSH user', { exact: true })).toHaveCount(0);
+});
+
 When('I open my disposable connection machine from the listing', async ({ page }) => {
   await page.goto(`/user/${uidOf('north-lead')}/machines`);
   await searchUserMachines(page, connectionMachine!.name);
   await page.getByRole('link', { name: connectionMachine!.name, exact: true }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe(connectionMachine!.url);
+});
+
+Then('my connection machine is denied to me', async ({ page }) => {
+  const response = await page.goto(connectionMachine!.url);
+  expect([403, 404]).toContain(response?.status());
+  await expect(page.locator('body')).not.toContainText('ssh christian@');
 });
 
 When('my connection machine sends a heartbeat without an address', async ({ page }) => {

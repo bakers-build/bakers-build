@@ -9,8 +9,14 @@ import type {
   ConductorRegistration,
   ResolvedAgent,
 } from '@bakers-build/conductor/contract';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Conductor } from '../../src/core/conductor.js';
+
+const os = vi.hoisted(() => ({ userInfo: vi.fn() }));
+vi.mock('node:os', async (original) => ({
+  ...(await original<typeof import('node:os')>()),
+  userInfo: os.userInfo,
+}));
 
 /**
  * The conductor reports its own process identity — but only when it *is* the
@@ -106,6 +112,34 @@ describe('conductor process identity', () => {
     );
     expect(defaultRemote.lastRegistration?.conductor_name).toBe('conductor');
     expect(shopRemote.lastRegistration?.conductor_name).toBe('shop');
+  });
+});
+
+describe('the local user the runner works as', () => {
+  afterEach(() => os.userInfo.mockReset());
+
+  it('is reported at start and on every heartbeat', async () => {
+    os.userInfo.mockReturnValue({ username: 'coder' });
+    const remote = new RecordingRemote();
+    const conductor = makeConductor(remote);
+
+    await conductor.start();
+    expect(remote.lastRegistration?.ssh_user).toBe('coder');
+
+    await conductor.tick();
+    expect(remote.heartbeats.at(-1)?.ssh_user).toBe('coder');
+  });
+
+  it('is left out when the system does not know it, and the start succeeds', async () => {
+    os.userInfo.mockImplementation(() => {
+      throw new Error('uv_os_get_passwd returned ENOENT');
+    });
+    const remote = new RecordingRemote();
+
+    await makeConductor(remote).start();
+
+    expect(remote.lastRegistration).toBeDefined();
+    expect(remote.lastRegistration).not.toHaveProperty('ssh_user');
   });
 });
 

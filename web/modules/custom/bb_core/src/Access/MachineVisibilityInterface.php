@@ -35,6 +35,17 @@ interface MachineVisibilityInterface {
   public function machineIds(AccountInterface $account): array;
 
   /**
+   * The machines of the service accounts with an active seat in a team.
+   *
+   * Grants nothing: it says which machines belong to a team's list, not who
+   * may see them. Pair it with machineIds() or the query access.
+   *
+   * @return list<int>
+   *   The machine ids, ascending.
+   */
+  public function teamMachineIds(int $team_id): array;
+
+  /**
    * The machine ids the private-network policy sync of an account gets.
    *
    * For that sync alone: it grants no view of a machine. Unlike machineIds(),

@@ -1,0 +1,21 @@
+(
+  $fields := $;
+  [
+    {
+      "component": "bb_theme:list-item",
+      "slots": {
+        "headline": { "component": "bb_theme:list-cell", "props": {"key": "name", "primary": true}, "slots": { "value": $fields.name } },
+        "meta": [
+          { "component": "bb_theme:list-cell", "props": {"key": "runner_status"}, "slots": { "value": { "component": "bb_theme:badge", "props": { "dot": true, "tone": $fields.status_tone, "label": $fields.status_label } } } },
+          { "component": "bb_theme:list-cell", "props": {"key": "owner_user_id", "caption": "Service account"}, "slots": { "value": $fields.owner_label } },
+          { "component": "bb_theme:list-cell", "props": {"key": "host_key", "caption": "Host key"}, "slots": { "value": $fields.host_key } }
+        ],
+        "description": $fields.ssh_command ? { "component": "bb_theme:list-cell", "props": {"key": "ssh_command"}, "slots": { "value": { "component": "bb_theme:setup_command", "props": { "command": $fields.ssh_command, "label": "Copy the SSH command" } } } } : [],
+        "right": [
+          { "component": "bb_theme:list-cell", "props": {"key": "max_parallel", "align": "end", "fallback": "—"}, "slots": { "value": { "component": "bb_theme:badge", "props": { "icon": "machine", "tone": "neutral", "label": $fields.max_parallel } } } },
+          { "component": "bb_theme:list-cell", "props": {"key": "tickets_taken", "align": "end", "fallback": "—"}, "slots": { "value": { "component": "bb_theme:badge", "props": { "icon": "ticket", "tone": "neutral", "label": $fields.tickets_taken } } } }
+        ]
+      }
+    }
+  ]
+)

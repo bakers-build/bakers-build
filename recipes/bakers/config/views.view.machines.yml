@@ -3,6 +3,7 @@ status: true
 dependencies:
   config:
     - core.entity_view_mode.bb_machine.list_item
+    - core.entity_view_mode.bb_machine.list_item_team
   module:
     - bb_core
     - better_exposed_filters
@@ -12,7 +13,8 @@ label: Machines
 module: views
 description: |-
   The user-area rail item (user_list) is the machines assigned to the
-  account in the URL, any workspace.
+  account in the URL, any workspace; a team's Machines tab (team_machines) is
+  the machines of its service accounts.
 tag: ''
 base_table: bb_machine
 base_field: id
@@ -127,6 +129,7 @@ display:
       relationships: {  }
       header: {  }
       footer: {  }
+      link_display: user_list
       display_extenders:
         display_builder:
           profile: default
@@ -170,6 +173,132 @@ display:
         - 'url.query_args:sort_order'
         - user.permissions
       tags: {  }
+  team_machines:
+    id: team_machines
+    display_title: 'Team machines'
+    display_plugin: page
+    position: 2
+    display_options:
+      title: 'Team machines'
+      empty:
+        area_text_custom:
+          id: area_text_custom
+          table: views
+          field: area_text_custom
+          relationship: none
+          group_type: group
+          admin_label: 'No results text'
+          plugin_id: text_custom
+          empty: true
+          content: 'This team has no machines that you can see.'
+          tokenize: false
+      arguments:
+        'null':
+          id: 'null'
+          table: views
+          field: 'null'
+          relationship: none
+          group_type: group
+          admin_label: 'Workspace route segment'
+          plugin_id: 'null'
+          default_action: 'not found'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: false
+          validate:
+            type: none
+            fail: 'not found'
+          validate_options: {  }
+          must_not_be: false
+        bb_machine_team:
+          id: bb_machine_team
+          table: bb_machine
+          field: bb_machine_team
+          relationship: none
+          group_type: group
+          admin_label: Team
+          entity_type: bb_machine
+          plugin_id: bb_machine_team
+          default_action: 'access denied'
+          exception:
+            value: ''
+            title_enable: false
+            title: All
+          title_enable: false
+          title: ''
+          default_argument_type: fixed
+          default_argument_options: {  }
+          summary_options: {  }
+          summary:
+            sort_order: asc
+            number_of_records: 0
+            format: default_summary
+          specify_validation: true
+          validate:
+            type: 'entity:bb_team'
+            fail: 'not found'
+          validate_options:
+            bundles: {  }
+            access: true
+            operation: view
+            multiple: 0
+      row:
+        type: 'entity:bb_machine'
+        options:
+          relationship: none
+          view_mode: list_item_team
+      defaults:
+        empty: false
+        title: false
+        arguments: false
+        row: false
+      display_extenders:
+        display_builder:
+          profile: default
+          sources:
+            -
+              source_id: component
+              source:
+                component:
+                  component_id: 'bb_theme:canvas'
+                  variant_id: null
+                  props: {  }
+                  slots:
+                    main:
+                      sources:
+                        -
+                          source_id: view_rows
+                          source: {  }
+                          node_id: team_machines_rows
+                        -
+                          source_id: view_pager
+                          source: {  }
+                          node_id: team_machines_pager
+              node_id: team_machines_canvas
+      path: _workspace/%bb_workspace/team/%bb_team/machines
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+        - 'url.query_args:sort_by'
+        - 'url.query_args:sort_order'
+        - user
+        - user.permissions
+      tags:
+        - og_membership_list
   user_list:
     id: user_list
     display_title: 'User machines'

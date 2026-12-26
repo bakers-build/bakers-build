@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import {
   backupRunClone,
@@ -8,6 +9,7 @@ import {
   envLayerPaths,
   homeBbDir,
   isDispatchBlocked,
+  isValidMachineConnectionUrl,
   killRunProcesses,
   loadRunClone,
   lockedPaths,
@@ -277,6 +279,15 @@ function renderPrompt(
     .replaceAll('{ticket_uuid}', values.ticketUuid);
 }
 
+/** The local user this process runs as; undefined for a UID without a passwd entry. */
+function localUser(): string | undefined {
+  try {
+    return userInfo().username;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * A conductor's registration payload, built from its config: what the engine
  * heartbeats with, and what `runner start` registers before it spawns one.
@@ -290,6 +301,7 @@ export function registrationOf(
   const stem = config.config_path
     ? stemForConfigFile(basename(config.config_path))
     : undefined;
+  const sshUser = localUser();
   return {
     id: config.conductor_id ?? '',
     ...(config.host_key ? { host_key: config.host_key } : {}),
@@ -298,6 +310,7 @@ export function registrationOf(
     workspace: checkoutRoot,
     label: config.label,
     ...(config.machine_label ? { machine_label: config.machine_label } : {}),
+    ...(sshUser ? { ssh_user: sshUser } : {}),
     conductor_name: stem ?? config.variant,
     daemon: readDaemonState(),
   };
@@ -389,6 +402,8 @@ export interface ConductorDeps {
 
 export class Conductor {
   private uuid: string | null = null;
+  /** An address published after registration, until a heartbeat carried it. */
+  private pendingConnectionUrl: string | undefined;
   /** While the server refuses claims (426): the current backoff, else 0. */
   private claimBackoffMs = 0;
   /** No claim before this epoch ms while refused. */
@@ -768,6 +783,47 @@ export class Conductor {
     }
   }
 
+  /** `RunnerContext.publishConnectionUrl`: warnings never quote the address. */
+  publishConnectionUrl(url: string): void {
+    if (this.config.connection_url !== undefined) return;
+    if (!isValidMachineConnectionUrl(url)) {
+      this.logger.warn(
+        { conductorId: this.id },
+        'an addon published an invalid connection URL; ignored',
+      );
+      return;
+    }
+    this.pendingConnectionUrl = url;
+  }
+
+  /** The tick's heartbeat, with a published address until the server took or refused it. */
+  private async heartbeat(count: number): Promise<void> {
+    const send = (extra: Partial<ConductorRegistration> = {}) =>
+      this.remote.heartbeat(
+        { ...this.registration(), ...extra },
+        count,
+        this.config.lease_seconds,
+      );
+    const url = this.pendingConnectionUrl;
+    if (url === undefined) {
+      await send();
+      return;
+    }
+    try {
+      await send({ connection_url: url });
+    } catch (err) {
+      if (!(err instanceof HttpError) || err.status !== 422) throw err;
+      this.logger.warn(
+        { conductorId: this.id },
+        'the server refused the connection URL; heartbeat repeated without it',
+      );
+      await send();
+    }
+    // Unless a newer one was published meanwhile.
+    if (this.pendingConnectionUrl === url)
+      this.pendingConnectionUrl = undefined;
+  }
+
   async start() {
     const registration = this.registration();
     const { vpnSession } = this.remote;
@@ -930,11 +986,7 @@ export class Conductor {
     // it never 404s and recreates a vanished registration) and refreshes the
     // lease — no client-side re-register, no separate status read. It also
     // recomputes bb_machine.current_load, the runs the machine reports.
-    await this.remote.heartbeat(
-      this.registration(),
-      count,
-      this.config.lease_seconds,
-    );
+    await this.heartbeat(count);
     const capacity = await this.remote.machineCapacity(this.hostKey);
     // Without a readable machine row, claim nothing this tick and retry on the next.
     if (!capacity) {
