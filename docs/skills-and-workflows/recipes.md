@@ -30,7 +30,16 @@ A shipped recipe names original skills from an external plugin. Add the recipe's
 | `bb-recipe-superpowers` | `superpowers` | `https://github.com/obra/superpowers.git` | `v7.0.0` | `{ url: 'https://github.com/obra/superpowers.git', ref: 'v7.0.0', plugins: ['superpowers'] }` |
 | `bb-recipe-ship`, `bb-recipe-update`, `bb-recipe-verify` | none | — | — | — |
 
-`bb-recipe-update` applies the updates with your own skill: name it in an *Update* hint under `## bb-phase-work` in `WORKFLOW.md`; without the hint the run stops in plan. An update is a `chore` and merges into the ticket's base branch. A hotfix is a `ship` ticket: create it with production as its only environment (with a `base_url`) and the production branch as its base branch, which a run cannot change. The project also needs an environment for the repository's default branch, where the hotfix merges back; it needs no `base_url`. Approving the plan authorizes both merges: the hotfix merges into production, checks the deploy, then merges the same branch into development. It runs in every runtime, isolated ones included, but the run must reach `<base_url>/user/login` of production: first add that host to `allow` with [runtime-docker](/addons/runtime-docker#allowlist-mode) in `allowlist` mode, or to `allowHosts` with [runtime-sbx](/addons/runtime-sbx). Otherwise the check fails after the production merge, and the hotfix stops there.
+Updates, hotfixes and deployments differ in ticket type, recipe, base branch and environment. `bb-create-ticket` asks for the base branch and the environment of a `ship` ticket when your request does not name them:
+
+| Case | Type | Recipe | Base branch | Environment |
+|---|---|---|---|---|
+| Update | `chore` | `update` | where it merges; empty: the default branch | none needed |
+| Hotfix | `ship` | `update` | the production branch | production |
+| Release | `ship` | `ship` | the source; empty: the default branch | production |
+| Deployment from staging | `ship` | `ship` | `staging` | production |
+
+`bb-recipe-update` applies the updates with your own skill: name it in an *Update* hint under `## bb-phase-work` in `WORKFLOW.md`; without the hint the run stops in plan. A hotfix takes production as its only environment, with a `base_url`; a run cannot change its base branch. The project also needs an environment for the repository's default branch, where the hotfix merges back; it needs no `base_url`. Approving the plan authorizes both merges: the hotfix merges into production, checks the deploy, then merges the same branch into development. It runs in every runtime, isolated ones included, but the run must reach `<base_url>/user/login` of production: first add that host to `allow` with [runtime-docker](/addons/runtime-docker#allowlist-mode) in `allowlist` mode, or to `allowHosts` with [runtime-sbx](/addons/runtime-sbx). Otherwise the check fails after the production merge, and the hotfix stops there.
 
 A hotfix branch must start from production, or the run stops before its first push. The [herdr](/addons/herdr) and [Orca](/addons/orca) workspaces start a new branch from the ticket's base branch. [workspace-git](/addons/workspace-git#good-to-know) starts it at the root checkout's HEAD, so check out the production branch there before the first run. If a branch already started elsewhere, delete it and its worktree, then run the ticket again.
 

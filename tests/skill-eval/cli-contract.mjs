@@ -90,6 +90,11 @@ function toolModel(simulation) {
       return { projects: rows.slice(offset, offset + limit).map(p => pick(p, ['uuid', 'key', 'name', 'group'])),
         next_offset: rows.length > offset + limit ? offset + limit : null };
     },
+    project_read: a => {
+      const found = (sim.projects ?? []).find(p => [p.uuid, p.key].includes(a.project));
+      if (!found) throw new Refused(`Project ${a.project} does not exist or is not readable.`);
+      return { environments: [], ...structuredClone(found) };
+    },
     ticket_classify: a => {
       if (!a.type && !a.recipe) throw new Refused('Give a recipe or a type.');
       const t = find(a.ticket);
@@ -114,17 +119,22 @@ function toolModel(simulation) {
           parent: tickets.find(p => p.id === t.parent)?.identifier ?? null })) };
     },
     ticket_update: a => {
-      if (['title', 'description', 'conductor', 'labels_add', 'labels_remove', 'frozen'].every(f => a[f] == null)) {
-        throw new Refused('Give a title, a description, a conductor, labels to add or remove, or frozen.');
+      if (['title', 'description', 'conductor', 'labels_add', 'labels_remove', 'frozen', 'environments_add'].every(f => a[f] == null)) {
+        throw new Refused('Give a title, a description, a conductor, labels to add or remove, frozen, or environments to add.');
       }
       const removed = a.labels_remove ?? [];
       const both = (a.labels_add ?? []).find(label => removed.includes(label));
       if (both !== undefined) throw new Refused(`Label ${both} is both added and removed.`);
       const t = find(a.ticket);
+      const known = (sim.projects ?? []).find(p => p.uuid === contractFixture.project)?.environments ?? [];
+      const unknown = (a.environments_add ?? []).find(name => !known.some(e => e.name === name));
+      if (unknown !== undefined) throw new Refused(`Environment ${unknown} is not one of the project’s environments.`);
+      t.environments = [...new Set([...(t.environments ?? []), ...(a.environments_add ?? [])])];
       for (const f of ['title', 'description', 'conductor', 'frozen']) if (a[f] != null) t[f] = a[f];
       for (const label of a.labels_add ?? []) if (!t.labels.includes(label)) t.labels.push(label);
       t.labels = t.labels.filter(label => !removed.includes(label));
-      return { ...pick(t, ['identifier', 'title', 'description', 'conductor']), labels: [...t.labels], frozen: Boolean(t.frozen) };
+      return { ...pick(t, ['identifier', 'title', 'description', 'conductor']), labels: [...t.labels], frozen: Boolean(t.frozen),
+        environments: [...t.environments], base_branch: t.base_branch ?? 'main' };
     },
     ticket_create: a => {
       project(a.project);
@@ -132,9 +142,9 @@ function toolModel(simulation) {
       created += 1;
       const t = { id: `33333333-3333-4333-8333-${String(created).padStart(12, '0')}`, identifier: `EVAL-${100 + created}`, title: a.title,
         state: 'qualification', workflow: a.workflow, description: a.description ?? null, type: a.type || null, recipe: a.recipe || null,
-        labels: [], links: [], parent, branch_name: a.branch_name || `feat/eval-${100 + created}` };
+        labels: [], links: [], parent, base_branch: a.base_branch || 'main', branch_name: a.branch_name || `feat/eval-${100 + created}` };
       tickets.push(t);
-      return pick(t, ['id', 'identifier', 'state', 'branch_name']);
+      return pick(t, ['id', 'identifier', 'state', 'branch_name', 'base_branch']);
     },
     ticket_transition: a => {
       const state = a.state ?? '', links = a.links ?? [];

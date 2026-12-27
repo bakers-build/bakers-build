@@ -5,15 +5,15 @@ description: Recipe for tickets of type chore or ship — apply listed updates; 
 
 # Update
 
-The project's WORKFLOW.md `## bb-phase-work` *Update* hint names the **update skill**; this
-recipe owns only branches and merge requests.
+WORKFLOW.md's `## bb-phase-work` *Update* hint names the **update skill**; this recipe owns only
+branches and merge requests.
 
 A **hotfix** is a `ship` ticket whose `base_branch` is production's. One branch goes into
 **production**, the `bakers_project_read` `environments` entry with that `branch`, then
-**development**, the entry on the repository's `default_branch`.
+**development**, the entry on `default_branch`.
 
 **Fork check**: after `forge_fetch`, `git log origin/<base_branch>..HEAD` lists only this ticket's
-commits. Any other would reach production unreleased: stop; a person recreates the branch.
+commits. Others would reach production unreleased: stop; a person recreates the branch.
 
 ## bb-gates
 
@@ -35,7 +35,7 @@ Only a person can set a hotfix's `base_branch` to production: ask.
 
 Publish a `summary` with the reason and stop when:
 
-- the *Update* hint is missing or its skill cannot be loaded;
+- the *Update* hint is missing or its skill cannot load;
 - a hotfix's one environment is not production, or has no `base_url`;
 - its development environment is missing or on production's `branch`;
 - the fork check fails.
@@ -58,7 +58,8 @@ Apply only listed updates; commit.
 
 ### bb-phase-deliver
 
-A hotfix replaces the frame's delivery and merge:
+A hotfix replaces the frame's delivery and merge; save both merge request links, production's and
+development's, on the ticket:
 
 1. `forge_push`, `forge_pr_upsert` into production, `forge_checks` until `success`,
    `forge_merge`.

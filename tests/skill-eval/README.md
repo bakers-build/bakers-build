@@ -48,7 +48,7 @@ and `--output <new-report.html>`. The operator guide shows HTTP serving and cond
 through `bakers ports` when the tunnel policy is enabled. Serving remains separate from offline replay.
 
 For publish-comment, create-ticket and transition-ticket, see
-[Test a skill's tool calls](../../docs/development/test-skill-tools.md). Twelve cases exercise
+[Test a skill's tool calls](../../docs/development/test-skill-tools.md). Fourteen cases exercise
 actual MCP calls against a local simulator, including exact Markdown, prior-art decisions, confirmation,
 uncertain publication, links-only transitions, a refused transition, and a requester's conversation from
 its start to the hand-over. `bakers(argv)` simulates

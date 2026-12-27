@@ -28,6 +28,8 @@ Evaluate the actual tool calls made by ticket-writes, create-ticket and transiti
    | `create-ticket-no-conductor` | The same hand-over without a host runner: the project's runners are read and the reply asks which one runs the ticket |
    | `create-ticket-other-approval` | Another person's clear yes changes nothing |
    | `create-ticket-bug` | An approved bug gets `qualification` and `summary`, type `bug` with the picked recipe, and ends in `plan` without `auto` |
+   | `create-ticket-hotfix-question` | A hotfix request without branch and environment: read the project, create nothing and ask for both, suggesting production and its branch |
+   | `create-ticket-hotfix` | Both named: create with `base_branch` and type `ship`, then add the environment as the next write, before any runner; the result shows both |
    | `transition-ticket-calls` | Read the state, call `bakers_ticket_transition` once with the supplied `state` and the links to add, then read back state and every link |
    | `transition-ticket-links-only` | Send `links` without `state`, keep every existing link, and verify |
    | `transition-ticket-rejected` | Preserve the refusal (exit 1, `E_TOOL`) and never retry another destination |

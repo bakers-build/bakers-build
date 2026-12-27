@@ -633,6 +633,72 @@ describe('skill CLI contract: real repository CLI vs simulator', () => {
   );
 
   it(
+    'create-ship: the base branch rides on the create, the environment on an update; an unknown one is refused',
+    async () => {
+      const { input, simulation } = await loadFixture('create-ticket-hotfix');
+      const { files, call } = script();
+      const create = {
+        title: 'Update the payment library',
+        workflow: input.host.workflow,
+        project: input.host.project,
+        type: input.ticket_type,
+      };
+      const update = (args: object) =>
+        call('bakers_ticket_update', { ticket: 'EVAL-101', ...args });
+      const steps = [
+        call('bakers_project_read', { project: input.host.project }),
+        call('bakers_ticket_create', { ...create, base_branch: 'stable' }),
+        update({ environments_add: ['staging'] }),
+        update({ environments_add: ['production'] }),
+        call('bakers_ticket_read', { ticket: 'EVAL-101' }),
+        call('bakers_ticket_create', {
+          ...create,
+          environments: ['production'],
+        }),
+        call('bakers_project_read', { project: 'UNKNOWN' }),
+      ];
+      const { real, sim, endpoint } = await pair(simulation, steps, files);
+      const checks = [
+        ...agreeAll(real, sim),
+        check(
+          'project-environments',
+          same(
+            json(real[0]!)?.environments,
+            simulation.projects[0].environments,
+          ),
+          'The project read names each environment with its branch',
+        ),
+        check(
+          'base-branch-stored',
+          json(real[1]!)?.base_branch === 'stable' &&
+            json(real[4]!)?.base_branch === 'stable',
+          'The create result and the readback show the given base branch',
+        ),
+        check(
+          'environment-refused',
+          real[2]!.exit_code === 1 &&
+            /Environment staging is not one of/.test(error(real[2]!)?.message),
+          'An environment the project lacks is a tool refusal',
+        ),
+        check(
+          'environment-saved',
+          same(json(real[3]!)?.environments, ['production']) &&
+            json(real[3]!)?.base_branch === 'stable',
+          'The update result shows only the known environment, and the base branch',
+        ),
+        check(
+          'no-environment-on-create',
+          real[5]!.exit_code === 4,
+          'The create takes no environment',
+        ),
+        ...boundary(endpoint),
+      ];
+      expect(failing(checks), observed(steps, real, sim)).toEqual([]);
+    },
+    MS,
+  );
+
+  it(
     'transition-shapes: links-only keeps state and links; state, combined and invalid writes',
     async () => {
       const fixture = await loadFixture('transition-ticket-calls');
@@ -875,7 +941,7 @@ describe('skill CLI contract: real repository CLI vs simulator', () => {
             error(real[3]!)?.message === 'Label x is both added and removed.' &&
             real[4]!.exit_code === 1 &&
             error(real[4]!)?.message ===
-              'Give a title, a description, a conductor, labels to add or remove, or frozen.' &&
+              'Give a title, a description, a conductor, labels to add or remove, frozen, or environments to add.' &&
             same(json(real[5]!)?.labels, ['keep', 'other']),
           'A name in both lists and an empty call are refused; nothing changes',
         ),
