@@ -23,7 +23,7 @@ use Drupal\bb_core\Run\TicketRetry;
  * member's Retry or Restart lifts it at once: only runs changed after a retry
  * request count, and a cancelled run is not failed.
  *
- * Split out of TicketClaimService so the claim service stays under the phpmd
+ * Split out of TicketClaimRules so the ticket rules stay under the phpmd
  * class-complexity budget. The thresholds are fixed constants.
  */
 final class FailedRunCircuitBreaker {

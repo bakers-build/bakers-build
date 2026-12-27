@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Claim\ClaimConflictException;
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Claim\TicketClaimedEvent;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Verifies the TicketClaimService claim and claimNext logic.
+ * Verifies the RunClaimService claim and claimNext logic.
  *
  * Covers lease creation, conflict detection, the states/project eligibility
  * model, the conductor-assignment rule, priority-based ordering, and
@@ -209,13 +209,13 @@ final class TicketClaimServiceTest extends KernelTestBase {
   }
 
   /**
-   * Returns the TicketClaimService from the service container.
+   * Returns the RunClaimService from the service container.
    *
-   * @return \Drupal\bb_core\Claim\TicketClaimService
+   * @return \Drupal\bb_core\Claim\RunClaimService
    *   The claim service.
    */
-  private function claim(): TicketClaimService {
-    return $this->container->get('bb_core.ticket_claim');
+  private function claim(): RunClaimService {
+    return $this->container->get('bb_core.run_claim');
   }
 
   /**

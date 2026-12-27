@@ -29,6 +29,11 @@ interface BbRunInterface extends BbContentEntityInterface {
   public const array TERMINAL_STATES = ['done', 'expired', 'failed', 'cancelled'];
 
   /**
+   * Returns what this run works on, or NULL if absent.
+   */
+  public function getSubject(): ?RunSubjectInterface;
+
+  /**
    * Returns the entity ID of the ticket this run is processing, or NULL.
    *
    * @return int|null

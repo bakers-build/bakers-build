@@ -127,7 +127,7 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
   public function testClaimNextSkipsAssignedTicket(): void {
     $this->createAssignedPlanTicket();
 
-    self::assertNull($this->container->get('bb_core.ticket_claim')->claimNext($this->conductor));
+    self::assertNull($this->container->get('bb_core.run_claim')->claimNext($this->conductor));
   }
 
   /**
@@ -140,7 +140,7 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
       'project_id' => $this->fixture('b', 'bb_project')->id(),
     ]);
 
-    self::assertNull($this->container->get('bb_core.ticket_claim')->claimNext($this->conductor));
+    self::assertNull($this->container->get('bb_core.run_claim')->claimNext($this->conductor));
   }
 
   /**
@@ -151,7 +151,7 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
 
     $this->expectException(ClaimConflictException::class);
     $this->expectExceptionMessage('claim_conflict: runner owner has no access to the project.');
-    $this->container->get('bb_core.ticket_claim')->claim($ticket, $this->conductor);
+    $this->container->get('bb_core.run_claim')->claim($ticket, $this->conductor);
   }
 
   /**
@@ -164,7 +164,7 @@ final class ConductorOwnerAccessTest extends KernelTestBase {
     $ticket = $this->ticketEditedByContributor();
     $ticket->set('conductor_id', $this->conductor->id());
     self::assertSame([], $this->conductorViolations($ticket));
-    self::assertInstanceOf(BbRunInterface::class, $this->container->get('bb_core.ticket_claim')->claimNext($this->conductor));
+    self::assertInstanceOf(BbRunInterface::class, $this->container->get('bb_core.run_claim')->claimNext($this->conductor));
   }
 
   /**
