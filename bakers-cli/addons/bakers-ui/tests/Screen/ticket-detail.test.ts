@@ -58,7 +58,7 @@ const document: TicketDetailDocument = {
   },
   included: [
     {
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       id: 'run-1',
       attributes: { status: 'running', state: 'running' },
     },
@@ -177,7 +177,7 @@ describe('TicketDetailScreen interaction ownership', () => {
       ...document,
       included: [
         {
-          type: 'bb_run--bb_run',
+          type: 'bb_run--ticket',
           id: 'run-1',
           attributes: { status: 'cancelled', state: 'cancelled' },
         },

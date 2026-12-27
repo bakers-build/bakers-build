@@ -68,7 +68,7 @@ final class RunAttributionTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'bb_workspace', 'bb_group', 'bb_project',
-      'bb_conductor', 'bb_ticket', 'bb_comment', 'bb_run', 'bb_term',
+      'bb_conductor', 'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
       'og_membership',
     ] as $type) {
       $this->installEntitySchema($type);

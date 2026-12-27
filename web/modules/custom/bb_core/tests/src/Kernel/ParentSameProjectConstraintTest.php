@@ -47,7 +47,7 @@ final class ParentSameProjectConstraintTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_project', 'bb_workspace',
-      'bb_conductor', 'bb_ticket', 'bb_run', 'bb_term', 'bb_comment',
+      'bb_conductor', 'bb_ticket', 'bb_thread', 'bb_run', 'bb_term', 'bb_comment',
     ] as $type) {
       $this->installEntitySchema($type);
     }

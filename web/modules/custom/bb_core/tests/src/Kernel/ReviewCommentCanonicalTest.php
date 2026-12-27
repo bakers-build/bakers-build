@@ -74,7 +74,7 @@ final class ReviewCommentCanonicalTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_comment', 'bb_run',
+      'bb_project', 'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run',
       'bb_conductor', 'bb_term', 'file',
     ] as $type) {
       $this->installEntitySchema($type);

@@ -137,13 +137,13 @@ describe('TUI cross-tenant read isolation (BB-315 AC2)', () => {
   describe('bb_run', () => {
     it('a search filtered onto the OTHER workspace ticket returns nothing', async () => {
       const foundFromHome = await home.api
-        .collection('bb_run')
+        .collection('bb_run/ticket')
         .where('ticket_id.id', '=', ticketOther)
         .first();
       expect(foundFromHome).toBeNull();
 
       const foundFromOther = await other.api
-        .collection('bb_run')
+        .collection('bb_run/ticket')
         .where('ticket_id.id', '=', ticketHome)
         .first();
       expect(foundFromOther).toBeNull();
@@ -153,13 +153,13 @@ describe('TUI cross-tenant read isolation (BB-315 AC2)', () => {
       // ticket.other, so only the ticket relation — not a specific run id —
       // is asserted.)
       const ownFromHome = await home.api
-        .collection('bb_run')
+        .collection('bb_run/ticket')
         .where('ticket_id.id', '=', ticketHome)
         .first();
       expect(ownFromHome?.rel('ticket_id')).toBe(ticketHome);
 
       const ownFromOther = await other.api
-        .collection('bb_run')
+        .collection('bb_run/ticket')
         .where('ticket_id.id', '=', ticketOther)
         .first();
       expect(ownFromOther?.rel('ticket_id')).toBe(ticketOther);

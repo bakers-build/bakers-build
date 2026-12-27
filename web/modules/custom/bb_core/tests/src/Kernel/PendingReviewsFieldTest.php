@@ -41,7 +41,7 @@ final class PendingReviewsFieldTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_comment', 'bb_run',
+      'bb_project', 'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run',
     ] as $type) {
       $this->installEntitySchema($type);
     }

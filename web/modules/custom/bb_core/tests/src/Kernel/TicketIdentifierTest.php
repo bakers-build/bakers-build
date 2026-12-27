@@ -46,7 +46,7 @@ final class TicketIdentifierTest extends KernelTestBase {
       'bb_conductor',
       'bb_ticket',
       'bb_comment',
-      'bb_run',
+      'bb_thread', 'bb_run',
       'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);

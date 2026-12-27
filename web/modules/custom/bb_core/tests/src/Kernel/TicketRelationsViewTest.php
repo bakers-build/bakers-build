@@ -77,7 +77,7 @@ final class TicketRelationsViewTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_run',
+      'bb_project', 'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_thread', 'bb_run',
       'bb_comment', 'bb_term', 'bb_environment', 'path_alias',
     ] as $type) {
       $this->installEntitySchema($type);

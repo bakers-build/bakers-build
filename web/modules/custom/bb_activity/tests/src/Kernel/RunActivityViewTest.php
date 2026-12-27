@@ -69,7 +69,7 @@ final class RunActivityViewTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_activity', 'bb_notification_setting', 'bb_comment', 'bb_run',
+      'bb_project', 'bb_ticket', 'bb_activity', 'bb_notification_setting', 'bb_comment', 'bb_thread', 'bb_run',
       'bb_conductor', 'bb_term', 'file',
     ] as $type) {
       $this->installEntitySchema($type);
@@ -238,8 +238,8 @@ final class RunActivityViewTest extends KernelTestBase {
     foreach ([
       'core.entity_view_mode.bb_run.full' => $module . '/config/optional',
       'core.entity_view_mode.bb_run.overlay' => $module . '/config/optional',
-      'core.entity_view_display.bb_run.bb_run.full' => $recipe,
-      'core.entity_view_display.bb_run.bb_run.overlay' => $recipe,
+      'core.entity_view_display.bb_run.ticket.full' => $recipe,
+      'core.entity_view_display.bb_run.ticket.overlay' => $recipe,
       'core.entity_view_mode.bb_comment.full' => $module . '/config/optional',
       'core.entity_view_display.bb_comment.bb_comment.full' => $recipe,
       'core.entity_view_mode.bb_comment.teaser' => $module . '/config/optional',

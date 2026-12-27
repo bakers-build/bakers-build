@@ -236,6 +236,22 @@ final class TenancyGraphDriftTest extends UnitTestCase {
   }
 
   /**
+   * A run is anchored on its ticket, else its thread.
+   */
+  public function testRunIsAnchoredOnTicketOrThreadInAllSources(): void {
+    self::assertSame('thread_id', self::constant(BbRankEntityFence::class, 'ALTERNATE_HOP_FIELDS')['bb_run'] ?? NULL);
+    self::assertSame(
+      ['thread_id', 'project_id', 'group_id', 'workspace_id'],
+      self::constant(WorkspaceResolver::class, 'ALTERNATE_CHAINS')['bb_run'] ?? NULL,
+    );
+    self::assertSame(
+      [['ticket_id.entity.project_id', 'projects'], ['thread_id.entity.project_id', 'projects']],
+      self::readScopeRules()['bb_run']['terms'] ?? NULL,
+    );
+    self::assertSame('OR', self::readScopeRules()['bb_run']['conjunction'] ?? NULL);
+  }
+
+  /**
    * The ticket trigger is anchored on its own workspace, not a dotted rule.
    *
    * Its target is a bundle field that differs per bundle, so the trigger

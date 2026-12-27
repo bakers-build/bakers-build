@@ -19,7 +19,7 @@ const ticketWithRun = (state: string): TicketDetailDocument => ({
   included: [
     {
       id: 'r1',
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: { drupal_internal__id: 7, state },
     },
   ],

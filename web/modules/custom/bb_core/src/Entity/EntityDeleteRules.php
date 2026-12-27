@@ -55,6 +55,7 @@ final class EntityDeleteRules {
       [self::CASCADE, 'bb_run', 'ticket_id'],
       [self::CASCADE, 'bb_inbox_message', 'ticket_id'],
       [self::CASCADE, 'bb_activity', 'ticket_id'],
+      [self::DETACH, 'bb_thread', 'ticket_id'],
       [self::DETACH, 'bb_ticket', 'parent_id'],
       [self::DETACH, 'bb_ticket', 'blocked_by'],
       [self::DETACH, 'bb_ticket', 'referenced_tickets'],
@@ -67,12 +68,16 @@ final class EntityDeleteRules {
       // Worklogs block above, so no logged time goes with its account.
       [self::CASCADE, 'bb_track_account', 'project_id'],
       [self::CASCADE, 'bb_environment', 'project_id'],
+      [self::CASCADE, 'bb_thread', 'project_id'],
       // A conductor serves one project; its own rules detach the rest.
       [self::CASCADE, 'bb_conductor', 'project_id'],
       // Their triggers follow through TicketTriggerHooks::entityDelete().
       [self::CASCADE, 'bb_ticket_template', 'project_id'],
       [self::CASCADE, 'bb_webhook', 'project_id'],
       [self::DETACH, 'bb_profile', 'favorite_projects'],
+    ],
+    'bb_thread' => [
+      [self::CASCADE, 'bb_run', 'thread_id'],
     ],
     'bb_track_account' => [
       [self::BLOCK, 'bb_track_worklog', 'account_id'],
@@ -106,6 +111,8 @@ final class EntityDeleteRules {
     'bb_conductor' => [
       [self::DETACH, 'bb_ticket', 'conductor_id'],
       [self::DETACH, 'bb_run', 'conductor_id'],
+      // After the runs: it ends the thread, which ends its open run.
+      [self::DETACH, 'bb_thread', 'conductor_id'],
       [self::DETACH, 'bb_ticket_template', 'conductor_id'],
       [self::DETACH, 'bb_inbox_message', 'conductor_id'],
       [self::DETACH, 'bb_activity', 'conductor_id'],

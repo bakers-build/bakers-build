@@ -39,7 +39,7 @@ final class EntityDeleteRulesTest extends KernelTestBase {
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_project',
       'bb_team', 'bb_environment', 'bb_conductor', 'bb_machine', 'bb_ticket',
-      'bb_ticket_template', 'bb_comment', 'bb_run', 'bb_term', 'bb_invite',
+      'bb_ticket_template', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term', 'bb_invite',
       'bb_profile',
     ] as $type) {
       $this->installEntitySchema($type);

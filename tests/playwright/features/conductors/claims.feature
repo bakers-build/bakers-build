@@ -48,7 +48,7 @@ Feature: Conductor claims over HTTP
     Then the API response status is 201
     And the API document contains:
       """
-      {"data":{"type":"bb_run--bb_run","relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.first}"}}}}}
+      {"data":{"type":"bb_run--ticket","relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.first}"}}}}}
       """
     When the API client sends "POST" to "/jsonapi/bakers/claim-next":
       """
@@ -57,7 +57,7 @@ Feature: Conductor claims over HTTP
     Then the API response status is 201
     And the API document contains:
       """
-      {"data":{"type":"bb_run--bb_run","relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.second}"}}}}}
+      {"data":{"type":"bb_run--ticket","relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.second}"}}}}}
       """
     When the API client sends "POST" to "/jsonapi/bakers/claim-next":
       """
@@ -97,7 +97,7 @@ Feature: Conductor claims over HTTP
     Then the API response status is 201
     And the API document contains:
       """
-      {"data":{"type":"bb_run--bb_run","relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.first}"}}}}}
+      {"data":{"type":"bb_run--ticket","relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.first}"}}}}}
       """
     When the API client sends "POST" to "/jsonapi/bakers/claim-next":
       """
@@ -106,7 +106,7 @@ Feature: Conductor claims over HTTP
     Then the API response status is 201
     And the API document contains:
       """
-      {"data":{"type":"bb_run--bb_run","relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.second}"}}}}}
+      {"data":{"type":"bb_run--ticket","relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.second}"}}}}}
       """
     When the API client sends "POST" to "/jsonapi/bakers/claim-next":
       """
@@ -138,7 +138,7 @@ Feature: Conductor claims over HTTP
     Then the API response status is 201
     And the API document contains:
       """
-      {"data":{"type":"bb_run--bb_run","relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.first}"}}}}}
+      {"data":{"type":"bb_run--ticket","relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.first}"}}}}}
       """
     When the API client sends "POST" to "/jsonapi/bb_ticket/{saved.first}/claim":
       """

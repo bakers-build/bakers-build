@@ -83,7 +83,7 @@ export function buildConductorRunQueryParams(
   params.addFilter('state', [...HELD_RUN_STATES], 'IN');
   params.addInclude(['ticket_id']);
   params.addFields('bb_ticket--bb_ticket', CONDUCTOR_RUN_TICKET_INCLUDE_FIELDS);
-  params.addFields('bb_run--bb_run', RUN_LIST_FIELDS);
+  params.addFields('bb_run--ticket', RUN_LIST_FIELDS);
   params.addSort('started_at', 'DESC');
   params.addSort('drupal_internal__id', 'DESC');
   params.addPageLimit(page.size);
@@ -102,7 +102,7 @@ function applyRunCriteria(
   // Unlike the ticket list, this fieldset governs the INCLUDES only — the
   // primary type here is `bb_run` (BB-292 D3).
   params.addFields('bb_ticket--bb_ticket', RUN_TICKET_INCLUDE_FIELDS);
-  params.addFields('bb_run--bb_run', RUN_LIST_FIELDS);
+  params.addFields('bb_run--ticket', RUN_LIST_FIELDS);
   params.addSort('started_at', 'DESC');
   params.addSort('drupal_internal__id', 'DESC');
   params.addPageLimit(page.size);

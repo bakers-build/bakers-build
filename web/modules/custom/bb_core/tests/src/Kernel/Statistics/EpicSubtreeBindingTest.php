@@ -59,7 +59,7 @@ final class EpicSubtreeBindingTest extends KernelTestBase {
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
       'bb_project', 'bb_conductor', 'bb_ticket', 'bb_comment',
-      'bb_run', 'bb_term',
+      'bb_thread', 'bb_run', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
     }

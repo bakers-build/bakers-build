@@ -13,6 +13,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\entity\EntityAccessControlHandler;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Entity\ThreadRun;
 
 /**
  * Allows conductor accounts to update their own run lease/observability data.
@@ -79,6 +80,11 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
    * {@inheritdoc}
    */
   protected function checkAccess(EntityInterface $entity, $operation, AccountInterface $account): AccessResultInterface {
+    if ($entity instanceof ThreadRun && !in_array($operation, ['view', 'view_log'], TRUE)) {
+      // No rank and no administrator acts on another person's machine.
+      return $this->ownerAccess($entity, $operation, $account)
+        ?? AccessResult::forbidden('Only the runner\'s owner changes a thread\'s run.')->cachePerUser()->addCacheableDependency($entity);
+    }
     if ($operation === 'view_log') {
       // Logs may carry paths and tool output: reading them follows managing
       // the run (admin, owner, subject editor), not viewing it.
@@ -97,6 +103,17 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
     return $this->ownerAccess($entity, $operation, $account)
       ?? $this->subjectEditorAccess($entity, $operation, $account)
       ?? $result;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Only the claim creates a thread's run.
+   */
+  protected function checkCreateAccess(AccountInterface $account, array $context, $entity_bundle = NULL): AccessResultInterface {
+    return $entity_bundle === 'thread'
+      ? AccessResult::forbidden('Only a claim creates a thread\'s run.')
+      : parent::checkCreateAccess($account, $context, $entity_bundle);
   }
 
   /**

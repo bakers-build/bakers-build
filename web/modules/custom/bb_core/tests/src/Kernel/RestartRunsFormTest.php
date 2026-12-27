@@ -172,7 +172,8 @@ final class RestartRunsFormTest extends ClaimKernelTestBase {
    * Only the owner reaches the dialog; others get the not-found verdict.
    */
   public function testOnlyTheOwnerMayRestart(): void {
-    $run = $this->seedRun($this->seedAssignedTicket('working'), 'working', 'running');
+    $ticket = $this->seedAssignedTicket('working');
+    $run = $this->seedRun($ticket, 'working', 'running');
     $other = $this->container->get('entity_type.manager')->getStorage('user')
       ->create(['name' => 'north-lead', 'status' => 1]);
     $other->save();
@@ -192,7 +193,7 @@ final class RestartRunsFormTest extends ClaimKernelTestBase {
     // A forged post by another account changes no run.
     $this->container->get('current_user')->setAccount($other);
     self::assertSame([], $this->buttonLabels($this->form($this->conductor)));
-    $this->confirm($this->conductor, (string) $run->getTicketId(), [$run->getTicket()]);
+    $this->confirm($this->conductor, (string) $run->get('ticket_id')->target_id, [$ticket]);
     self::assertSame('running', $this->reloadRun($run)->getRunState());
   }
 

@@ -279,8 +279,8 @@ describe('project tab screens own their asynchronous lifecycle', () => {
   it('Runs hides closed runs by default, cycles on x, and states the mode', async () => {
     const get = vi.fn().mockResolvedValue({
       data: [
-        { id: 'r1', type: 'bb_run--bb_run', attributes: {} },
-        { id: 'r2', type: 'bb_run--bb_run', attributes: { closed: true } },
+        { id: 'r1', type: 'bb_run--ticket', attributes: {} },
+        { id: 'r2', type: 'bb_run--ticket', attributes: { closed: true } },
       ],
       included: [],
     });
@@ -329,13 +329,13 @@ describe('project tab screens own their asynchronous lifecycle', () => {
     const { context } = harness(screen, async () => ({
       data: [
         {
-          type: 'bb_run--bb_run',
+          type: 'bb_run--ticket',
           id: 'run-1',
           attributes: {},
           relationships: { ticket_id: { data: { id: 'ticket-1' } } },
         },
         {
-          type: 'bb_run--bb_run',
+          type: 'bb_run--ticket',
           id: 'run-2',
           attributes: {},
           relationships: { ticket_id: { data: { id: 'ticket-2' } } },

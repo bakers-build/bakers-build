@@ -232,7 +232,14 @@ final class WorkspaceReadScopeSubscriber implements EventSubscriberInterface {
         'conjunction' => 'OR',
         'terms' => [['project_id', self::SET_PROJECTS]],
       ],
-      'bb_run' => self::deriveFromTicket($anchor),
+      // A run belongs to a ticket or to a thread, and both to a project.
+      'bb_run' => [
+        'conjunction' => 'OR',
+        'terms' => [
+          ...self::deriveFromTicket($anchor)['terms'],
+          ['thread_id.entity.project_id', self::SET_PROJECTS],
+        ],
+      ],
       'bb_comment' => self::deriveFromTicket($anchor),
       'user' => [
         'conjunction' => 'OR',

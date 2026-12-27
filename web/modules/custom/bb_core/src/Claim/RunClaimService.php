@@ -117,6 +117,7 @@ final class RunClaimService {
 
       $now = $this->time->getRequestTime();
       $run = $this->entityTypeManager->getStorage('bb_run')->create([
+        'type' => $fresh->getRunBundle(),
         $fresh->getRunField() => $fresh->id(),
         'conductor_id' => $conductor->id(),
         // Written explicitly from the conductor rather than defaulted from the
@@ -198,11 +199,13 @@ final class RunClaimService {
    * @param string[] $exclude
    *   UUIDs of subjects the conductor holds after a dispatch that cannot heal
    *   by itself; they are not claimed.
+   * @param list<string>|null $subject_types
+   *   The entity types of the subjects to offer; NULL for every kind.
    *
    * @return \Drupal\bb_core\Claim\ClaimNextResult
    *   A run, an observed capacity refusal, or an empty result.
    */
-  public function claimNextResult(BbConductorInterface $conductor, ?int $lease_seconds = NULL, array $exclude = []): ClaimNextResult {
+  public function claimNextResult(BbConductorInterface $conductor, ?int $lease_seconds = NULL, array $exclude = [], ?array $subject_types = NULL): ClaimNextResult {
     if (!(bool) $conductor->get('active')->value) {
       return new ClaimNextResult();
     }
@@ -221,6 +224,9 @@ final class RunClaimService {
 
     $withheld = NULL;
     foreach ($this->rules as $rules) {
+      if ($subject_types !== NULL && !in_array($rules->subjectType(), $subject_types, TRUE)) {
+        continue;
+      }
       foreach ($rules->candidates($conductor, (int) $project_id, $exclude) as $candidate) {
         try {
           return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds));

@@ -17,7 +17,7 @@ final class TestSubjectRun extends BbRun {
    */
   public function getSubject(): ?RunSubjectInterface {
     $subject = $this->get('test_subject_id')->entity;
-    return $subject instanceof RunSubjectInterface ? $subject : parent::getSubject();
+    return $subject instanceof RunSubjectInterface ? $subject : NULL;
   }
 
 }

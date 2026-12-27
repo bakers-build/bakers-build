@@ -24,7 +24,7 @@ Then('the API collection has {int} rows and reports total {int}', async ({ apiCl
 Then('walking both run pages yields exactly the 25 owned fixtures', async ({ apiClient }) => {
     const seen: string[] = [];
     for (const offset of [0, 20]) {
-        await apiClient.read(`/jsonapi/bb_run/bb_run?page[limit]=20&page[offset]=${offset}&sort=drupal_internal__id`);
+        await apiClient.read(`/jsonapi/bb_run/ticket?page[limit]=20&page[offset]=${offset}&sort=drupal_internal__id`);
         expect(apiClient.response!.status(), await apiClient.response!.text()).toBe(200);
         const document = await apiClient.response!.json();
         expect(document.meta).not.toHaveProperty('omitted');

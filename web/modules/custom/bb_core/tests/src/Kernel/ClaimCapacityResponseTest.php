@@ -84,7 +84,7 @@ final class ClaimCapacityResponseTest extends ClaimKernelTestBase {
     $this->reloadTicket($ticket)->set('frozen', TRUE)->save();
     $claimed = $this->claimService->claimNext($this->conductor);
     $this->assertNotNull($claimed);
-    $this->assertSame((int) $target->id(), $claimed->getTicketId());
+    $this->assertSame((int) $target->id(), (int) $claimed->get('ticket_id')->target_id);
     $this->assertSame(204, $resource->process($request)->getStatusCode());
   }
 

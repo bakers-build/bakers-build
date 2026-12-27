@@ -32,9 +32,9 @@ third_party_settings:
                 source: {  }
             slots: {  }
         node_id: run_teaser_list
-id: bb_run.bb_run.teaser
+id: bb_run.ticket.teaser
 targetEntityType: bb_run
-bundle: bb_run
+bundle: ticket
 mode: teaser
 content: {  }
 hidden:

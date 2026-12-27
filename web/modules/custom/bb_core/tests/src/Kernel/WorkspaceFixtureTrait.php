@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\RunLog\RunLogPolicy;
 
 /**
@@ -41,7 +41,7 @@ trait WorkspaceFixtureTrait {
   /**
    * Creates a run at the end of a fresh workspace -> ... -> ticket chain.
    */
-  protected function createRunInWorkspace(): BbRunInterface {
+  protected function createRunInWorkspace(): TicketRun {
     $suffix = ++$this->workspaceFixtureSequence;
     $etm = $this->container->get('entity_type.manager');
 
@@ -76,7 +76,7 @@ trait WorkspaceFixtureTrait {
     ]);
     $run->save();
 
-    self::assertInstanceOf(BbRunInterface::class, $run);
+    self::assertInstanceOf(TicketRun::class, $run);
     return $run;
   }
 

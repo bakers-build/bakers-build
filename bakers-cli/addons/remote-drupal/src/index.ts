@@ -185,7 +185,7 @@ export class DrupalBbRemote implements BbRemote {
     // bb_run links to its owning conductor via the `conductor_id` entity-ref;
     // filter on the related conductor's registration string field.
     const rows = await this.api
-      .collection('bb_run')
+      .collection('bb_run/ticket')
       .where('conductor_id.conductor_id', '=', id)
       .whereIn('state', ACTIVE)
       .fields(['state', 'state_at_start', 'worktree_path'])
@@ -207,7 +207,7 @@ export class DrupalBbRemote implements BbRemote {
   async activeRunCount(id: string): Promise<number> {
     // Filter on the related conductor's registration string field.
     return this.api
-      .collection('bb_run')
+      .collection('bb_run/ticket')
       .where('conductor_id.conductor_id', '=', id)
       .whereIn('state', ACTIVE)
       .fields(['drupal_internal__id'])
@@ -461,12 +461,12 @@ export class DrupalBbRemote implements BbRemote {
   }
 
   async getRunWorktree(uuid: string): Promise<string> {
-    const r = await this.api.resource('bb_run', uuid);
+    const r = await this.api.resource('bb_run/ticket', uuid);
     return r.attr<string>('worktree_path') ?? '';
   }
 
   async getRunTicketIdentifier(uuid: string): Promise<string> {
-    const run = await this.api.resource('bb_run', uuid);
+    const run = await this.api.resource('bb_run/ticket', uuid);
     const ticketUuid = run.rel('ticket_id');
     if (!ticketUuid) {
       return '';
@@ -476,7 +476,7 @@ export class DrupalBbRemote implements BbRemote {
   }
 
   async getRunTicketBranchName(uuid: string): Promise<string> {
-    const run = await this.api.resource('bb_run', uuid);
+    const run = await this.api.resource('bb_run/ticket', uuid);
     const ticketUuid = run.rel('ticket_id');
     if (!ticketUuid) {
       return '';
@@ -795,7 +795,7 @@ export class DrupalBbRemote implements BbRemote {
         : typeof attrs.startedAt === 'number'
           ? Math.floor(attrs.startedAt)
           : Math.floor(new Date(attrs.startedAt).getTime() / 1000);
-    await this.api.update('bb_run', uuid, {
+    await this.api.update('bb_run/ticket', uuid, {
       attributes: {
         state: 'running',
         heartbeat: t,
@@ -809,14 +809,14 @@ export class DrupalBbRemote implements BbRemote {
   }
 
   async saveWorktree(uuid: string, worktreePath: string): Promise<void> {
-    await this.api.update('bb_run', uuid, {
+    await this.api.update('bb_run/ticket', uuid, {
       attributes: { worktree_path: worktreePath },
     });
   }
 
   async markFailed(uuid: string, errorLog: string): Promise<void> {
     const t = Math.floor(Date.now() / 1000);
-    await this.api.update('bb_run', uuid, {
+    await this.api.update('bb_run/ticket', uuid, {
       attributes: {
         state: 'failed',
         error_log: errorLog,
@@ -862,7 +862,7 @@ export class DrupalBbRemote implements BbRemote {
 
   private async finalizableRunsInState(id: string, state: string) {
     return this.api
-      .collection('bb_run')
+      .collection('bb_run/ticket')
       .where('conductor_id.conductor_id', '=', id)
       .where('state', '=', state)
       .where('closed', '=', '0')
@@ -891,7 +891,7 @@ export class DrupalBbRemote implements BbRemote {
       ...(metrics ?? {}),
     };
     try {
-      await this.api.update('bb_run', uuid, {
+      await this.api.update('bb_run/ticket', uuid, {
         attributes: {
           ...close,
           ...(log ? { log } : {}),
@@ -916,7 +916,7 @@ export class DrupalBbRemote implements BbRemote {
     close: Record<string, unknown>,
   ): Promise<void> {
     try {
-      await this.api.update('bb_run', uuid, {
+      await this.api.update('bb_run/ticket', uuid, {
         attributes: {
           ...close,
           log_upload_omitted: true,
@@ -935,7 +935,7 @@ export class DrupalBbRemote implements BbRemote {
 
   private async runIsClosed(uuid: string): Promise<boolean> {
     try {
-      const run = await this.api.resource('bb_run', uuid);
+      const run = await this.api.resource('bb_run/ticket', uuid);
       return Boolean(run.attr('closed'));
     } catch {
       return false;
@@ -1060,7 +1060,7 @@ export class DrupalBbRemote implements BbRemote {
     ticketUuid: string,
   ): Promise<{ runUuid: string; worktreePath: string }> {
     const rows = await this.api
-      .collection('bb_run')
+      .collection('bb_run/ticket')
       .where('ticket_id.id', '=', ticketUuid)
       .fields(['worktree_path', 'drupal_internal__id'])
       .sort('-drupal_internal__id')
@@ -1083,7 +1083,7 @@ export class DrupalBbRemote implements BbRemote {
     // refuse rather than let `fetchRunLog` treat a 404 caused by a missing run
     // the same way it treats a fresh run with no transcript yet.
     const run = await this.api
-      .collection('bb_run')
+      .collection('bb_run/ticket')
       .where('id', '=', runUuid)
       .fields(['id', 'run_log_storage_allowed'])
       .first();
@@ -1107,7 +1107,7 @@ export class DrupalBbRemote implements BbRemote {
     // so the real current transcript can only be read through the download
     // route. A run with no transcript yet (or whose file 404s) reads as ''.
     const existing = await this.fetchRunLog(runUuid);
-    await this.api.update('bb_run', runUuid, {
+    await this.api.update('bb_run/ticket', runUuid, {
       attributes: { log: existing ? `${existing}\n${note}` : note },
     }); // NO state/closed — the run is already closed.
   }
@@ -1146,7 +1146,7 @@ export class DrupalBbRemote implements BbRemote {
       .first();
     if (!t) return null;
     const active = await this.api
-      .collection('bb_run')
+      .collection('bb_run/ticket')
       .where('ticket_id.id', '=', t.id)
       .whereIn('state', ACTIVE)
       .fields(['drupal_internal__id'])

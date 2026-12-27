@@ -14,14 +14,17 @@ use Drupal\bb_core\Claim\FailedRunCircuitBreaker;
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Routing\BbConductorRouteProvider;
 use Drupal\bb_core\Routing\BbMachineRouteProvider;
 use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
 
 /**
- * Cancels, retries, re-dispatches and restarts runs.
+ * Cancels, retries, re-dispatches and restarts ticket runs.
+ *
+ * A thread's run is refused like an unknown one: only the owner of its runner
+ * ends it, through ThreadLifecycle.
  *
  * Every write reloads its targets, checks each for the acting account and
  * only then changes the first one: a refusal is an \InvalidArgumentException
@@ -75,10 +78,10 @@ final class RunInterventions {
    *
    * @param string $action
    *   One of the action constants.
-   * @param \Drupal\bb_core\Entity\BbRunInterface $run
+   * @param \Drupal\bb_core\Entity\TicketRun $run
    *   The run.
    */
-  public function allowed(string $action, BbRunInterface $run): bool {
+  public function allowed(string $action, TicketRun $run): bool {
     return match ($action) {
       self::CANCEL => $this->mayCancelOpenRun($run, $this->currentUser),
       self::RETRY => $this->mayRetry($run, $this->currentUser),
@@ -90,21 +93,21 @@ final class RunInterventions {
   /**
    * Cancels these open runs, or none, under the rule of Cancel run.
    *
-   * @param array<int|string, \Drupal\bb_core\Entity\BbRunInterface> $runs
+   * @param array<int|string, \Drupal\bb_core\Entity\TicketRun> $runs
    *   The runs.
    * @param \Drupal\Core\Session\AccountInterface $as
    *   The account cancelling them.
    * @param string $reason
    *   Why they end; each run's error log gets it with the account.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The cancelled runs, keyed as given.
    *
    * @throws \InvalidArgumentException
    *   When one of them may not be cancelled; no run changed.
    */
   public function cancel(array $runs, AccountInterface $as, string $reason): array {
-    $stored = $this->checked($runs, fn (BbRunInterface $run): bool => $this->mayCancelOpenRun($run, $as) && self::isValidCancelled($run));
+    $stored = $this->checked($runs, fn (TicketRun $run): bool => $this->mayCancelOpenRun($run, $as) && self::isValidCancelled($run));
     return $this->cancelAll($stored, $as, $reason);
   }
 
@@ -114,21 +117,21 @@ final class RunInterventions {
    * Each is an open run the account may end, or a run Restart runs covers on
    * the account's machine or of a ticket it may edit.
    *
-   * @param array<int|string, \Drupal\bb_core\Entity\BbRunInterface> $runs
+   * @param array<int|string, \Drupal\bb_core\Entity\TicketRun> $runs
    *   The runs.
    * @param \Drupal\Core\Session\AccountInterface $as
    *   The account cancelling them.
    * @param string $reason
    *   Why they end.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The cancelled runs, keyed as given.
    *
    * @throws \InvalidArgumentException
    *   When one of them may not be cancelled; no run changed.
    */
   public function cancelSelected(array $runs, AccountInterface $as, string $reason): array {
-    return $this->cancelAll($this->checked($runs, fn (BbRunInterface $run): bool => $this->maySelect($run, $as)), $as, $reason);
+    return $this->cancelAll($this->checked($runs, fn (TicketRun $run): bool => $this->maySelect($run, $as)), $as, $reason);
   }
 
   /**
@@ -146,7 +149,7 @@ final class RunInterventions {
    * @param string $name
    *   How the caller named the ticket, for a refusal.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The cancelled runs.
    *
    * @throws \InvalidArgumentException
@@ -157,7 +160,7 @@ final class RunInterventions {
     if ($runs === []) {
       throw new \InvalidArgumentException(sprintf('Ticket %s has no active run and is not parked after repeated failed runs.', $name));
     }
-    return $this->cancelAll($this->checked($runs, fn (BbRunInterface $run): bool => $this->mayCancel($run, $as), ' of ticket ' . $name), $as, $reason);
+    return $this->cancelAll($this->checked($runs, fn (TicketRun $run): bool => $this->mayCancel($run, $as), ' of ticket ' . $name), $as, $reason);
   }
 
   /**
@@ -174,7 +177,7 @@ final class RunInterventions {
    * @param string $reason
    *   Why they end.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The cancelled runs.
    *
    * @throws \InvalidArgumentException
@@ -192,7 +195,7 @@ final class RunInterventions {
     ]);
     $machine = reset($machines);
     $runs = $machine instanceof BbMachineInterface ? array_map($this->stored(...), $this->activeRuns->openOnMachine($machine)) : [];
-    $runs = array_filter($runs, fn (?BbRunInterface $run): bool => $run !== NULL && $this->mayCancel($run, $as));
+    $runs = array_filter($runs, fn (?TicketRun $run): bool => $run !== NULL && $this->mayCancel($run, $as));
     // Validated before any run changes.
     $comments = $this->traceComments($runs, $as, $reason);
     $this->cancelAll($runs, $as, $reason);
@@ -226,7 +229,7 @@ final class RunInterventions {
    * @throws \InvalidArgumentException
    *   When the account may not retry the run; nothing changed.
    */
-  public function retry(BbRunInterface $run, AccountInterface $as): void {
+  public function retry(TicketRun $run, AccountInterface $as): void {
     $stored = $this->stored($run);
     $ticket = $stored?->getTicket();
     if ($stored === NULL || $ticket === NULL || !$this->mayRetry($stored, $as) || count($ticket->validate()) > 0) {
@@ -246,7 +249,7 @@ final class RunInterventions {
    * @throws \InvalidArgumentException
    *   When the account may not move the ticket there; nothing changed.
    */
-  public function redispatch(BbRunInterface $run, int $conductorId, AccountInterface $as): BbTicketInterface {
+  public function redispatch(TicketRun $run, int $conductorId, AccountInterface $as): BbTicketInterface {
     $stored = $this->stored($run);
     $ticket = $stored?->getTicket();
     $moved = NULL;
@@ -275,7 +278,7 @@ final class RunInterventions {
    * @param string $reason
    *   Why their runs end.
    *
-   * @return array<int, non-empty-array<int|string, \Drupal\bb_core\Entity\BbRunInterface>>
+   * @return array<int, non-empty-array<int|string, \Drupal\bb_core\Entity\TicketRun>>
    *   The cancelled runs by ticket id; restarted tickets only.
    *
    * @throws \InvalidArgumentException
@@ -319,7 +322,7 @@ final class RunInterventions {
    * Only the ticket's newest failed run speaks for the ticket; an older one,
    * or one the reader may retry, shows none.
    */
-  public function retryStall(BbRunInterface $run): string {
+  public function retryStall(TicketRun $run): string {
     if ($run->getRunState() !== 'failed' || !$this->isNewestRun($run) || $this->mayRetry($run, $this->currentUser)) {
       return '';
     }
@@ -333,7 +336,7 @@ final class RunInterventions {
    * blockers, the project's conductors and their machines; a claim's words
    * change in time.
    */
-  public static function runCacheability(BbRunInterface $run): CacheableMetadata {
+  public static function runCacheability(TicketRun $run): CacheableMetadata {
     $ticket = $run->getTicket();
     $cache = $ticket instanceof BbTicketInterface
       ? TicketStallReason::cacheability($ticket)->addCacheTags(['bb_conductor_list', 'bb_machine_list'])
@@ -348,13 +351,13 @@ final class RunInterventions {
   /**
    * The run with this uuid as stored now, with its ticket, if it exists.
    */
-  public function runByUuid(mixed $uuid): ?BbRunInterface {
+  public function runByUuid(mixed $uuid): ?TicketRun {
     if (!is_string($uuid) || $uuid === '') {
       return NULL;
     }
     $runs = $this->entityTypeManager->getStorage('bb_run')->loadByProperties(['uuid' => $uuid]);
     $run = reset($runs);
-    return $run instanceof BbRunInterface ? $this->stored($run) : NULL;
+    return $run instanceof TicketRun ? $this->stored($run) : NULL;
   }
 
   /**
@@ -364,20 +367,20 @@ final class RunInterventions {
    * the target's conductors. Loaded without access checks; callers decide who
    * may restart.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The covered runs keyed by id.
    */
   public function restartCoveredRuns(BbMachineInterface|BbConductorInterface $target): array {
     $storage = $this->entityTypeManager->getStorage('bb_run');
     $ids = $storage->getQuery()->accessCheck(FALSE)
       ->condition($target instanceof BbMachineInterface ? 'conductor_id.entity.machine' : 'conductor_id', $target->id())
-      ->condition('state', [...BbRunInterface::ACTIVE_STATES, 'failed'], 'IN')
+      ->condition('state', [...TicketRun::ACTIVE_STATES, 'failed'], 'IN')
       ->sort('id')
       ->execute();
     $runs = [];
     $sets = [];
     foreach ($storage->loadMultiple($ids) as $id => $run) {
-      $ticket = $run instanceof BbRunInterface ? $run->getTicket() : NULL;
+      $ticket = $run instanceof TicketRun ? $run->getTicket() : NULL;
       if ($ticket === NULL) {
         continue;
       }
@@ -396,7 +399,7 @@ final class RunInterventions {
    * its newest run in the failed-run breaker's order when that one failed.
    * Loaded without access checks.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The runs keyed by id.
    */
   public function ticketRestartRuns(BbTicketInterface $ticket): array {
@@ -430,10 +433,10 @@ final class RunInterventions {
   /**
    * The runs grouped by ticket id, in the given order.
    *
-   * @param array<int|string, \Drupal\bb_core\Entity\BbRunInterface> $runs
+   * @param array<int|string, \Drupal\bb_core\Entity\TicketRun> $runs
    *   The runs.
    *
-   * @return array<int, non-empty-array<int|string, \Drupal\bb_core\Entity\BbRunInterface>>
+   * @return array<int, non-empty-array<int|string, \Drupal\bb_core\Entity\TicketRun>>
    *   The runs keyed by run id, keyed by ticket id.
    */
   public static function byTicket(array $runs): array {
@@ -473,14 +476,14 @@ final class RunInterventions {
   /**
    * The stored state of these runs, each one checked.
    *
-   * @param array<int|string, \Drupal\bb_core\Entity\BbRunInterface> $runs
+   * @param array<int|string, \Drupal\bb_core\Entity\TicketRun> $runs
    *   The runs.
-   * @param \Closure(\Drupal\bb_core\Entity\BbRunInterface): bool $allowed
+   * @param \Closure(\Drupal\bb_core\Entity\TicketRun): bool $allowed
    *   Whether the stored run may be cancelled.
    * @param string $where
    *   Follows the run's uuid in a refusal.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The stored runs, keyed as given.
    *
    * @throws \InvalidArgumentException
@@ -500,9 +503,9 @@ final class RunInterventions {
   /**
    * The run as stored now, with its ticket as stored now.
    */
-  private function stored(BbRunInterface $run): ?BbRunInterface {
+  private function stored(ContentEntityInterface $run): ?TicketRun {
     $stored = $this->entityTypeManager->getStorage('bb_run')->loadUnchanged((int) $run->id());
-    if (!$stored instanceof BbRunInterface) {
+    if (!$stored instanceof TicketRun) {
       return NULL;
     }
     // Refreshes the static cache that getTicket() reads.
@@ -513,7 +516,7 @@ final class RunInterventions {
   /**
    * Whether the run stays valid once cancelled, tried on a copy.
    */
-  private static function isValidCancelled(BbRunInterface $run): bool {
+  private static function isValidCancelled(TicketRun $run): bool {
     $copy = clone $run;
     self::runState($copy)->applyTransitionById(self::cancelTransition($copy));
     return count($copy->validate()) === 0;
@@ -522,14 +525,14 @@ final class RunInterventions {
   /**
    * Cancels checked runs; each error log says who and why.
    *
-   * @param array<int|string, \Drupal\bb_core\Entity\BbRunInterface> $runs
+   * @param array<int|string, \Drupal\bb_core\Entity\TicketRun> $runs
    *   The runs.
    * @param \Drupal\Core\Session\AccountInterface $as
    *   The account cancelling them.
    * @param string $reason
    *   Why they end.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The same runs.
    */
   private function cancelAll(array $runs, AccountInterface $as, string $reason): array {
@@ -542,7 +545,7 @@ final class RunInterventions {
   /**
    * Cancels the run and appends the note to its error log.
    */
-  private function end(BbRunInterface $run, string $note): void {
+  private function end(TicketRun $run, string $note): void {
     self::runState($run)->applyTransitionById(self::cancelTransition($run));
     $log = rtrim($run->getErrorLog() ?? '', "\r\n");
     $run->setErrorLog($log === '' ? $note : $log . "\n" . $note);
@@ -559,7 +562,7 @@ final class RunInterventions {
   /**
    * One validated, unsaved trace comment per ticket of these runs.
    *
-   * @param array<int|string, \Drupal\bb_core\Entity\BbRunInterface> $runs
+   * @param array<int|string, \Drupal\bb_core\Entity\TicketRun> $runs
    *   The runs about to be cancelled.
    * @param \Drupal\Core\Session\AccountInterface $as
    *   The account cancelling them, the comments' author.
@@ -574,7 +577,7 @@ final class RunInterventions {
   private function traceComments(array $runs, AccountInterface $as, string $reason): array {
     $comments = [];
     foreach (self::byTicket($runs) as $ticket_id => $group) {
-      $lines = array_map(static fn (BbRunInterface $run): string => sprintf('Run %s %s', $run->uuid(), self::cancelNote($as, $reason)), $group);
+      $lines = array_map(static fn (TicketRun $run): string => sprintf('Run %s %s', $run->uuid(), self::cancelNote($as, $reason)), $group);
       $comment = $this->entityTypeManager->getStorage('bb_comment')->create([
         'ticket_id' => $ticket_id,
         'author' => $as->id(),
@@ -595,24 +598,24 @@ final class RunInterventions {
    *
    * A parked ticket's failed run is restarted through Restart runs instead.
    */
-  private function mayCancelOpenRun(BbRunInterface $run, AccountInterface $as): bool {
-    return in_array($run->getRunState(), BbRunInterface::ACTIVE_STATES, TRUE) && $this->mayEnd($run, $as);
+  private function mayCancelOpenRun(TicketRun $run, AccountInterface $as): bool {
+    return in_array($run->getRunState(), TicketRun::ACTIVE_STATES, TRUE) && $this->mayEnd($run, $as);
   }
 
   /**
    * Whether the account may cancel this open run or its ticket's parked run.
    */
-  private function mayCancel(BbRunInterface $run, AccountInterface $as): bool {
+  private function mayCancel(TicketRun $run, AccountInterface $as): bool {
     $ticket = $run->getTicket();
     return $ticket !== NULL
-      && (in_array($run->getRunState(), BbRunInterface::ACTIVE_STATES, TRUE) || $this->parkedRun($ticket)?->id() === $run->id())
+      && (in_array($run->getRunState(), TicketRun::ACTIVE_STATES, TRUE) || $this->parkedRun($ticket)?->id() === $run->id())
       && $this->mayEnd($run, $as);
   }
 
   /**
    * Whether the account may end this run by its state.
    */
-  private function mayEnd(BbRunInterface $run, AccountInterface $as): bool {
+  private function mayEnd(TicketRun $run, AccountInterface $as): bool {
     $ticket = $run->getTicket();
     return $ticket !== NULL
       && $ticket->access('update', $as)
@@ -625,7 +628,7 @@ final class RunInterventions {
   /**
    * Whether the account may cancel this run as part of a selection.
    */
-  private function maySelect(BbRunInterface $run, AccountInterface $as): bool {
+  private function maySelect(TicketRun $run, AccountInterface $as): bool {
     $ticket = $run->getTicket();
     if ($ticket === NULL) {
       return FALSE;
@@ -635,7 +638,7 @@ final class RunInterventions {
     if ($restartable && $conductor instanceof BbConductorInterface && self::mayRestartRuns($conductor, $as)) {
       return self::runState($run)->isTransitionAllowed(self::cancelTransition($run));
     }
-    return ($restartable || in_array($run->getRunState(), BbRunInterface::ACTIVE_STATES, TRUE)) && $this->mayEnd($run, $as);
+    return ($restartable || in_array($run->getRunState(), TicketRun::ACTIVE_STATES, TRUE)) && $this->mayEnd($run, $as);
   }
 
   /**
@@ -644,7 +647,7 @@ final class RunInterventions {
    * Offered on the ticket's newest run while a conductor can claim again: a
    * frozen, blocked, closed or unassigned ticket would not change.
    */
-  private function mayRetry(BbRunInterface $run, AccountInterface $as): bool {
+  private function mayRetry(TicketRun $run, AccountInterface $as): bool {
     $ticket = $run->getTicket();
     return $ticket !== NULL
       && $run->getRunState() === 'failed'
@@ -660,7 +663,7 @@ final class RunInterventions {
   /**
    * Whether the account may re-dispatch this failed run's ticket now.
    */
-  private function mayRedispatch(BbRunInterface $run, AccountInterface $as): bool {
+  private function mayRedispatch(TicketRun $run, AccountInterface $as): bool {
     $ticket = $run->getTicket();
     return $ticket !== NULL
       && $this->mayRetry($run, $as)
@@ -675,7 +678,7 @@ final class RunInterventions {
    * restarts the ticket: a non-failed newest run ends the failure streak.
    * Loaded without access checks.
    */
-  private function parkedRun(BbTicketInterface $ticket): ?BbRunInterface {
+  private function parkedRun(BbTicketInterface $ticket): ?TicketRun {
     if (!$this->circuitBreaker->isTripped($ticket)) {
       return NULL;
     }
@@ -688,7 +691,7 @@ final class RunInterventions {
    * Newer in the ticket's Run history order (`RunsItemList`), so the run that
    * offers Retry is the top row.
    */
-  private function isNewestRun(BbRunInterface $run): bool {
+  private function isNewestRun(TicketRun $run): bool {
     $newest = $this->entityTypeManager->getStorage('bb_run')->getQuery()
       ->accessCheck(FALSE)
       ->condition('ticket_id', $run->getTicketId())
@@ -702,7 +705,7 @@ final class RunInterventions {
   /**
    * The ticket's newest run in the failed-run breaker's order, if any.
    */
-  private function newestByChange(int $ticket_id): ?BbRunInterface {
+  private function newestByChange(int $ticket_id): ?TicketRun {
     $storage = $this->entityTypeManager->getStorage('bb_run');
     $ids = $storage->getQuery()->accessCheck(FALSE)
       ->condition('ticket_id', $ticket_id)
@@ -711,20 +714,20 @@ final class RunInterventions {
       ->range(0, 1)
       ->execute();
     $run = $ids ? $storage->load(reset($ids)) : NULL;
-    return $run instanceof BbRunInterface ? $run : NULL;
+    return $run instanceof TicketRun ? $run : NULL;
   }
 
   /**
    * The transition that cancels this run: `cancel_failed` for a failed run.
    */
-  private static function cancelTransition(BbRunInterface $run): string {
+  private static function cancelTransition(TicketRun $run): string {
     return $run->getRunState() === 'failed' ? self::CANCEL_FAILED : self::CANCEL;
   }
 
   /**
    * The run's workflow state item.
    */
-  private static function runState(BbRunInterface $run): StateItemInterface {
+  private static function runState(TicketRun $run): StateItemInterface {
     $item = $run->get('state')->first();
     assert($item instanceof StateItemInterface);
     return $item;

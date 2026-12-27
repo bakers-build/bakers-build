@@ -9,8 +9,8 @@ use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbRun;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Form\InterventionLinks;
 use Drupal\bb_core\Inspector\InspectorRows;
 use Drupal\bb_core\Time\BbDate;
@@ -76,7 +76,7 @@ final class BbRunInspectorRows extends InspectorRows {
    * @return array<string, mixed>
    *   The zone render array, always present.
    */
-  public function status(BbRunInterface $run): array {
+  public function status(TicketRun $run): array {
     $state = $run->getRunState();
     [$glyph, $tone] = BbRun::STATE_MARKS[$state] ?? ['info-circle', 'neutral'];
     $rows = [
@@ -126,7 +126,7 @@ final class BbRunInspectorRows extends InspectorRows {
    * @return array<string, mixed>
    *   The zone, or empty when nothing remains.
    */
-  public function attribution(BbRunInterface $run): array {
+  public function attribution(TicketRun $run): array {
     $items = [];
     $ticket = $run->getTicket();
     if ($ticket instanceof BbTicketInterface) {
@@ -161,7 +161,7 @@ final class BbRunInspectorRows extends InspectorRows {
    * @return array<string, mixed>
    *   The zone, or empty when every timestamp is missing.
    */
-  public function timing(BbRunInterface $run): array {
+  public function timing(TicketRun $run): array {
     $items = [];
     foreach (self::TIMING as $field => $label) {
       $raw = $run->get($field)->value;
@@ -181,7 +181,7 @@ final class BbRunInspectorRows extends InspectorRows {
    * @return array<string, mixed>
    *   The zone, or empty.
    */
-  public function footprint(BbRunInterface $run): array {
+  public function footprint(TicketRun $run): array {
     $values = [];
     $any = FALSE;
     foreach (array_keys(self::FOOTPRINT) as $field) {
@@ -216,7 +216,7 @@ final class BbRunInspectorRows extends InspectorRows {
    * @return array<string, mixed>
    *   The zone, or empty when neither log is stored.
    */
-  public function downloads(BbRunInterface $run): array {
+  public function downloads(TicketRun $run): array {
     if (!$run->access('view_log')) {
       return [];
     }
@@ -253,7 +253,7 @@ final class BbRunInspectorRows extends InspectorRows {
    * @return array<string, array<string, mixed>>
    *   Render arrays keyed by group.
    */
-  public function blocks(BbRunInterface $run): array {
+  public function blocks(TicketRun $run): array {
     return array_filter([
       'status' => $this->status($run),
       'attribution' => $this->attribution($run),
@@ -296,7 +296,7 @@ final class BbRunInspectorRows extends InspectorRows {
    * @return array<string, array<string, mixed>>
    *   Button render arrays keyed by action.
    */
-  private function buttons(BbRunInterface $run, BbTicketInterface $ticket): array {
+  private function buttons(TicketRun $run, BbTicketInterface $ticket): array {
     $buttons = [];
     if ($this->interventions->allowed(RunInterventions::RETRY, $run)) {
       $buttons['retry'] = $this->button((string) $this->t('Retry'), 'primary', InterventionLinks::runActionUrl($ticket, $run, RunInterventions::RETRY, FALSE), InterventionLinks::runActionHx($ticket, $run, RunInterventions::RETRY));

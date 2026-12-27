@@ -40,7 +40,7 @@ function jsonApiDoc(
   id = RUN_UUID,
 ): string {
   return JSON.stringify({
-    data: { type: 'bb_run--bb_run', id, attributes },
+    data: { type: 'bb_run--ticket', id, attributes },
   });
 }
 
@@ -88,7 +88,7 @@ async function listen(
 function okRunDoc(id = RUN_UUID): string {
   return JSON.stringify({
     data: {
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       id,
       attributes: { log: null },
     },
@@ -99,7 +99,7 @@ function okCollection(id = RUN_UUID): string {
   return JSON.stringify({
     data: [
       {
-        type: 'bb_run--bb_run',
+        type: 'bb_run--ticket',
         id,
         // A server that permits transcript storage for this run.
         attributes: { run_log_storage_allowed: true },
@@ -128,7 +128,7 @@ describe('createRunLogHttp', () => {
     const http = createRunLogHttp(harness.base, '/jsonapi');
     await http.send({
       method: 'PATCH',
-      url: `${harness.base}/jsonapi/bb_run/bb_run/${RUN_UUID}`,
+      url: `${harness.base}/jsonapi/bb_run/ticket/${RUN_UUID}`,
       headers: { 'Content-Type': 'application/vnd.api+json' },
       body: originalJson,
     });
@@ -148,14 +148,14 @@ describe('createRunLogHttp', () => {
     harness = await listen(() => ({ status: 200, body: okRunDoc() }));
     const originalJson = JSON.stringify({
       data: {
-        type: 'bb_run--bb_run',
+        type: 'bb_run--ticket',
         attributes: { error_log: LOG },
       },
     });
     const http = createRunLogHttp(harness.base, '/api/jsonapi');
     await http.send({
       method: 'POST',
-      url: `${harness.base}/api/jsonapi/bb_run/bb_run`,
+      url: `${harness.base}/api/jsonapi/bb_run/ticket`,
       headers: { 'Content-Type': 'application/vnd.api+json' },
       body: originalJson,
     });
@@ -174,7 +174,7 @@ describe('createRunLogHttp', () => {
     const identity = jsonApiDoc({ closed: true });
     await http.send({
       method: 'PATCH',
-      url: `${harness.base}/jsonapi/bb_run/bb_run/${RUN_UUID}`,
+      url: `${harness.base}/jsonapi/bb_run/ticket/${RUN_UUID}`,
       headers: { 'Content-Type': 'application/vnd.api+json' },
       body: identity,
     });
@@ -193,18 +193,18 @@ describe('createRunLogHttp', () => {
     });
     await http.send({
       method: 'GET',
-      url: `${harness.base}/jsonapi/bb_run/bb_run/${RUN_UUID}`,
+      url: `${harness.base}/jsonapi/bb_run/ticket/${RUN_UUID}`,
     });
     const binary = new Uint8Array([1, 2, 3, 4]);
     await http.send({
       method: 'POST',
-      url: `${harness.base}/jsonapi/bb_run/bb_run`,
+      url: `${harness.base}/jsonapi/bb_run/ticket`,
       body: binary,
     });
     const already = jsonApiDoc({ log: LOG });
     await http.send({
       method: 'PATCH',
-      url: `${harness.base}/jsonapi/bb_run/bb_run/${RUN_UUID}`,
+      url: `${harness.base}/jsonapi/bb_run/ticket/${RUN_UUID}`,
       headers: {
         'Content-Type': 'application/vnd.api+json',
         'Content-Encoding': 'gzip',
@@ -232,7 +232,7 @@ describe('createRunLogHttp', () => {
     await expect(
       http.send({
         method: 'PATCH',
-        url: `${harness.base}/jsonapi/bb_run/bb_run/${RUN_UUID}`,
+        url: `${harness.base}/jsonapi/bb_run/ticket/${RUN_UUID}`,
         body: huge,
       }),
     ).rejects.toBeInstanceOf(RunLogSizeError);
@@ -248,7 +248,7 @@ describe('createRunLogHttp', () => {
     await expect(
       http.send({
         method: 'PATCH',
-        url: `${harness.base}/jsonapi/bb_run/bb_run/${RUN_UUID}`,
+        url: `${harness.base}/jsonapi/bb_run/ticket/${RUN_UUID}`,
         body: jsonApiDoc({ log: LOG }),
       }),
     ).rejects.toBeInstanceOf(RunLogSizeError);
@@ -263,7 +263,7 @@ describe('createRunLogHttp', () => {
     await expect(
       http.send({
         method: 'PATCH',
-        url: `${harness.base}/jsonapi/bb_run/bb_run/${RUN_UUID}`,
+        url: `${harness.base}/jsonapi/bb_run/ticket/${RUN_UUID}`,
         body: jsonApiDoc({ log: LOG }),
       }),
     ).rejects.toBeInstanceOf(RunLogSizeError);
@@ -301,7 +301,7 @@ describe('createRunLogHttp', () => {
       const err = await http
         .send({
           method: 'PATCH',
-          url: `${harness.base}/jsonapi/bb_run/bb_run/${RUN_UUID}`,
+          url: `${harness.base}/jsonapi/bb_run/ticket/${RUN_UUID}`,
           body: jsonApiDoc({ log: LOG }),
         })
         .then(
@@ -320,7 +320,7 @@ describe('createRunLogHttp', () => {
     await expect(
       http.send({
         method: 'PATCH',
-        url: `${harness.base}/jsonapi/bb_run/bb_run/${RUN_UUID}`,
+        url: `${harness.base}/jsonapi/bb_run/ticket/${RUN_UUID}`,
         body: jsonApiDoc({ log: LOG }),
       }),
     ).rejects.toBeInstanceOf(RunLogSizeError);
@@ -548,7 +548,7 @@ describe('finalizeRun omission close', () => {
     assertOmissionFallback(patches(harness.captured)[1]);
     const gets = harness.captured.filter((row) => row.method === 'GET');
     expect(gets).toHaveLength(1);
-    expect(gets[0]?.url).toContain(`/bb_run/bb_run/${RUN_UUID}`);
+    expect(gets[0]?.url).toContain(`/bb_run/ticket/${RUN_UUID}`);
   });
 
   it('does not send another PATCH when a lost fallback left the run unclosed', async () => {
@@ -585,7 +585,7 @@ function assertGzippedLogPatch(
   expect(originalJson).toBe(
     JSON.stringify({
       data: {
-        type: 'bb_run--bb_run',
+        type: 'bb_run--ticket',
         id: RUN_UUID,
         attributes: JSON.parse(originalJson).data.attributes,
       },

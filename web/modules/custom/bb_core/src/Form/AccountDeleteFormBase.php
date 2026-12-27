@@ -140,6 +140,7 @@ abstract class AccountDeleteFormBase extends ConfirmFormBase {
         'bb_ticket' => $this->formatPlural($count, '1 ticket', '@count tickets'),
         'bb_comment' => $this->formatPlural($count, '1 comment', '@count comments'),
         'bb_run' => $this->formatPlural($count, '1 run', '@count runs'),
+        'bb_thread' => $this->formatPlural($count, '1 thread', '@count threads'),
         default => $this->formatPlural($count, '1 worklog', '@count worklogs'),
       };
     }

@@ -67,8 +67,11 @@ $term = function (string $vid, string $name) use ($types, $workspace) {
   $term->save();
   return $term;
 };
-$types->getStorage("bb_ticket")->create(["identifier" => "UPD-1", "title" => "Update shipment", "workflow" => "bb_work", "project_id" => $project->id(),
-  "ticket_type" => $term("type", "ship")->id(), "recipe" => $term("recipe", "ship")->id()])->save();
+$ticket = $types->getStorage("bb_ticket")->create(["identifier" => "UPD-1", "title" => "Update shipment", "workflow" => "bb_work", "project_id" => $project->id(),
+  "ticket_type" => $term("type", "ship")->id(), "recipe" => $term("recipe", "ship")->id()]);
+$ticket->save();
+// A failed run as the release stores it: a run has no kind yet.
+$types->getStorage("bb_run")->create(["ticket_id" => $ticket->id(), "state" => "failed", "tokens" => 4321])->setErrorLog("update error log")->save();
 // Worklogs open, in a draft and in a billed sheet, where the release has billing sheets.
 $account = $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]);
 $account = reset($account);
@@ -111,6 +114,11 @@ foreach (["bb_track_account.bb_track_account.full", "bb_invite.bb_invite.full", 
 $ticket = $types->getStorage("bb_ticket")->loadByProperties(["identifier" => "UPD-1"]);
 $ticket = reset($ticket) ?: throw new \RuntimeException("ship ticket lost");
 $ticket->get("ticket_type")->entity?->label() === "ship" && $ticket->get("recipe")->entity?->label() === "ship" ?: throw new \RuntimeException("ship ticket lost its type or recipe");
+// Every released run is a run of its ticket and keeps its data.
+$runs = $types->getStorage("bb_run")->loadByProperties(["ticket_id" => $ticket->id()]);
+$run = reset($runs) ?: throw new \RuntimeException("run lost");
+$kept = [$run->bundle(), $run->get("state")->value, (int) $run->get("tokens")->value, $run->getErrorLog()];
+$kept === ["ticket", "failed", 4321, "update error log"] ?: throw new \RuntimeException("run changed: " . json_encode($kept));
 // Each seeded worklog carries the billing status of its sheet; the open one always exists.
 foreach (["open", "draft", "billed"] as $kind) {
   $found = $types->getStorage("bb_track_worklog")->loadByProperties(["description" => "Update $kind"]);

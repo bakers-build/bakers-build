@@ -144,7 +144,7 @@ describe('cancel ticket through the confirmation dialog', () => {
 });
 
 const run = (id: string, state: string, number: number) => ({
-  type: 'bb_run--bb_run',
+  type: 'bb_run--ticket',
   id,
   attributes: { state, drupal_internal__id: number },
 });

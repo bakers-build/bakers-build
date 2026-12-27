@@ -2,7 +2,7 @@ langcode: en
 status: true
 dependencies:
   config:
-    - core.entity_view_mode.bb_run.teaser
+    - core.entity_view_mode.bb_run.overlay
   module:
     - bb_core
     - display_builder
@@ -16,29 +16,24 @@ third_party_settings:
     profile: default
     sources:
       -
-        source_id: component
+        source_id: bb_run_overlay
         source:
-          component:
-            component_id: 'bb_theme:list'
-            variant_id: null
-            props:
-              layout:
-                source_id: select
-                source:
-                  value: lines
-              items:
-                source_id: bb_run_row
-                source: {  }
-            slots: {  }
-        node_id: run_teaser_list
-id: bb_run.bb_run.teaser
+          context_mapping:
+            entity: entity
+        node_id: run_overlay
+id: bb_run.ticket.overlay
 targetEntityType: bb_run
-bundle: bb_run
-mode: teaser
+bundle: ticket
+mode: overlay
 content: {  }
 hidden:
   active_s: true
+  agent: true
   agent_turns: true
+  claim_expires_at: true
+  closed: true
+  closed_date: true
+  conductor_id: true
   duration: true
   duration_s: true
   error_log: true
@@ -46,15 +41,23 @@ hidden:
   error_log_file: true
   error_log_sha256: true
   harness: true
+  heartbeat: true
+  log: true
   log_bytes: true
   log_file: true
   log_sha256: true
   log_upload_omitted: true
   model: true
   model_version: true
+  owner_user_id: true
   search_api_excerpt: true
+  started_at: true
+  state: true
+  state_at_start: true
   state_flow: true
+  ticket_id: true
   tokens: true
   tool_calls: true
   user_prompt_words: true
   user_prompts: true
+  worktree_path: true

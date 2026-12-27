@@ -256,9 +256,9 @@ third_party_settings:
                                             third_party_settings: {  }
                     node_id: list_item_duration_s
         node_id: bb_run_list_item
-id: bb_run.bb_run.list_item
+id: bb_run.ticket.list_item
 targetEntityType: bb_run
-bundle: bb_run
+bundle: ticket
 mode: list_item
 content: {  }
 hidden:

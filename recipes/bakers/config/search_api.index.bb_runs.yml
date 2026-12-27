@@ -109,8 +109,9 @@ field_settings:
 datasource_settings:
   'entity:bb_run':
     bundles:
-      default: true
-      selected: {  }
+      default: false
+      selected:
+        - ticket
     languages:
       default: true
       selected: {  }

@@ -73,7 +73,7 @@ final class TeamActivityFeedTest extends KernelTestBase {
     parent::setUp();
     $types = [
       'user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_project',
-      'bb_group', 'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_run',
+      'bb_group', 'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_thread', 'bb_run',
       'bb_activity', 'bb_notification_setting',
     ];
     foreach ($types as $type) {
