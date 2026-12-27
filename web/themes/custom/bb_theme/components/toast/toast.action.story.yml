@@ -1,0 +1,11 @@
+component: bb_theme:toast
+name: With action
+props:
+  message: Wed 16 discarded · 3 proposed entries, 7:15 h
+slots:
+  action:
+    - type: component
+      component: bb_theme:button
+      props:
+        label: Undo
+        variant: neutral

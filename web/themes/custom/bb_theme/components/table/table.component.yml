@@ -88,7 +88,8 @@ props:
         line, no longer sticky, and each non-empty value after it with its
         column label; the header row is visually hidden but kept for assistive
         technology. For a sheet whose columns cannot fit a phone (Submission
-        review). From `lg` up the table is unchanged.
+        review). From `lg` up the table is unchanged. Not with column
+        `actions`: the hidden header would hide them, so such a table scrolls.
     columns:
       type: array
       title: Columns
@@ -147,6 +148,26 @@ props:
               A second header line under `label`, aligned like the column: the
               recorded total of a day above that day's hours in a week grid.
               Absent renders the label alone, as before.
+          sublabel_note:
+            type: string
+            title: Sublabel note
+            description: Regular-weight text after `sublabel`, e.g. "of 8:00".
+          note:
+            type: string
+            title: Header note
+            description: One more quiet header line, e.g. "4:45 proposed".
+          current:
+            type: boolean
+            title: Current column
+            description: A dot before the label, announced as "Today".
+          actions:
+            type: array
+            title: Header actions
+            description: >-
+              `action` cells under the header lines, such as Save and Discard
+              of a day. Not with `stack`: its header is hidden below lg.
+            items:
+              type: object
           row_header:
             type: boolean
             title: Row header
@@ -251,6 +272,30 @@ props:
             description: >-
               One mono line in the critical colour beneath the row, spanning
               every column, e.g. the failure of a run.
+          errors:
+            type: array
+            title: Error lines
+            description: >-
+              One line per error beneath the row, spanning every column. An
+              `input` cell names its line through `described_by`.
+            items:
+              type: object
+              properties:
+                id:
+                  type: string
+                  title: Element ID
+                text:
+                  type: string
+                  title: Error text
+              required:
+                - id
+                - text
+          group:
+            type: string
+            title: Group name
+            description: >-
+              Makes the row a quiet heading over the rows after it, across the
+              full width. Its other keys are ignored.
           badges:
             type: array
             title: Name badges
@@ -664,6 +709,7 @@ props:
                   type: string
                   enum:
                     - primary
+                    - neutral
                     - ghost
                     - danger
                   title: Action weight
@@ -674,6 +720,21 @@ props:
                     primary-weight control emphasises nothing. `danger` is the
                     quiet outline for an intervention on the row's record —
                     Cancel run on a running run.
+                type:
+                  type: string
+                  enum:
+                    - button
+                    - submit
+                  title: Action type
+                  description: >-
+                    An `action` cell's button type. A `submit` with a `name`
+                    posts that name with the cell's `value`. Default `button`.
+                aria_label:
+                  type: string
+                  title: Action accessible name
+                  description: >-
+                    An `action` cell's accessible name when its label does not
+                    say enough: "Save Mon 14" for a "Save" under a day.
                 icon_only:
                   type: boolean
                   title: Icon-only action
@@ -753,6 +814,27 @@ props:
                     An `input` cell's field error, shown under the input and
                     tied to it with aria-describedby; the input is marked
                     invalid.
+                look:
+                  type: string
+                  enum:
+                    - recorded
+                    - proposed
+                    - empty
+                    - day_off
+                    - error
+                  title: Input look
+                  description: >-
+                    What an `input` cell's value is, drawn by its border:
+                    recorded solid, proposed dashed, empty faint, day_off faint
+                    and filled, error red and marked invalid. Proposed and day
+                    off are also said in the accessible name. Absent, the input
+                    is drawn as before.
+                described_by:
+                  type: string
+                  title: Input described by
+                  description: >-
+                    The `id` of the row's error line that explains an `input`
+                    cell.
                 hint:
                   type: string
                   title: Input hint
@@ -891,6 +973,7 @@ props:
                   enum:
                     - soft
                     - outline
+                    - dashed
                   title: Badge appearance
                   description: >-
                     A `badge` cell: passes `appearance` to the badge; `outline`

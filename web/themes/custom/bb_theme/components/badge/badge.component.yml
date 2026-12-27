@@ -211,10 +211,12 @@ props:
       description: >-
         `outline`: the neutral run status chip (surface-2, full radius, text
         colour, 28 px), shaped like the state chip; only the dot (a run dot) or
-        the icon carries the tone. `soft` keeps the tint.
+        the icon carries the tone. `soft` keeps the tint. `dashed`: a dashed
+        hairline without a ground, for something that does not exist yet.
       enum:
         - soft
         - outline
+        - dashed
       default: soft
   required:
     - label

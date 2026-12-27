@@ -1,0 +1,59 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Form Rows
+status: stable
+group: Form
+description: >-
+  A repeatable set of form entries with an add button. `cards` puts each entry
+  in its own bordered card; `lines` puts one entry per line under column labels,
+  with a sum beside the add button. The entries are `form_entry`; the form that
+  uses it supplies the controls and what add and remove do.
+provider: bb_theme
+props:
+  type: object
+  properties:
+    label:
+      type: string
+      title: Accessible name
+      description: Names the group, e.g. "Milestones".
+    layout:
+      type: string
+      enum:
+        - cards
+        - lines
+      default: cards
+      title: Layout
+    head:
+      type: object
+      title: Column labels
+      description: >-
+        Lines only: the labels above the entries, keyed by the entry region.
+        Hidden below md, where each entry shows its own.
+      properties:
+        wide:
+          type: string
+          title: Wide column
+        narrow:
+          type: string
+          title: Narrow column
+        date:
+          type: string
+          title: Date column
+    summary:
+      type: string
+      title: Sum
+      description: >-
+        Lines only: the bold text at the end of the add line, e.g. "5 milestones
+        · €133,760".
+  required:
+    - label
+slots:
+  entries:
+    title: Entries
+    description: The `form_entry` items, in order.
+  add:
+    title: Add
+    description: The add button, a `button` or the form's own submit.
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true

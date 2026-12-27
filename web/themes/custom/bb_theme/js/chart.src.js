@@ -17,3 +17,4 @@
  */
 import './../components/stat-comparison/stat-comparison.src.js';
 import './../components/flow-chart/flow-chart.src.js';
+import './../components/threshold-chart/threshold-chart.src.js';

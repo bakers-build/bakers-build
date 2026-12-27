@@ -1,0 +1,60 @@
+component: bb_theme:threshold-chart
+name: Default
+props:
+  label: Budget over time
+  caption: Harbour website
+  status: €1,018 over budget
+  over: true
+  end_label: Recorded €59,098
+  limit:
+    value: 58080
+    label: Budget €58,080
+  points:
+    - at: "2026-07-20"
+      value: 0
+      label: 20 Jul
+      value_label: €0
+    - at: "2026-08-17"
+      value: 11200
+      label: 17 Aug
+      value_label: €11,200
+    - at: "2026-09-14"
+      value: 24650
+      label: 14 Sep
+      value_label: €24,650
+    - at: "2026-10-12"
+      value: 37900
+      label: 12 Oct
+      value_label: €37,900
+    - at: "2026-11-09"
+      value: 49300
+      label: 9 Nov
+      value_label: €49,300
+    - at: "2026-12-07"
+      value: 57200
+      label: 7 Dec
+      value_label: €57,200
+    - at: "2026-12-21"
+      value: 59098
+      label: 21 Dec
+      value_label: €59,098
+  ticks:
+    - value: 0
+      label: €0
+    - value: 15000
+      label: €15,000
+    - value: 30000
+      label: €30,000
+    - value: 45000
+      label: €45,000
+    - value: 60000
+      label: €60,000
+  dates:
+    - at: "2026-07-20"
+      label: 20 Jul
+    - at: "2026-09-01"
+      label: Sep
+    - at: "2026-11-01"
+      label: Nov
+    - at: "2026-12-21"
+      label: Today

@@ -25,6 +25,15 @@ props:
         or zero.
       minimum: 0
       maximum: 100
+    limit_share:
+      type: integer
+      title: Limit within the bar
+      description: >-
+        Set only when the load is above its limit: where the limit sits in the
+        full bar, 0 to 100, so €10,920 of €13,552 is 81. `share` is then not
+        drawn, and the label says the overrun.
+      minimum: 0
+      maximum: 100
   required:
     - label
 thirdPartySettings:

@@ -1,0 +1,61 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Form Entry
+status: stable
+group: Form
+description: >-
+  One entry of `form_rows`: a bordered card or one line. Its regions are named
+  by width, not by content, so any form can fill them.
+provider: bb_theme
+props:
+  type: object
+  properties:
+    label:
+      type: string
+      title: Accessible name
+      description: Names the entry, e.g. "Entry 1".
+    layout:
+      type: string
+      enum:
+        - card
+        - line
+      default: card
+      title: Layout
+    captions:
+      type: object
+      title: Phone captions
+      description: >-
+        Line only: the column labels repeated above each control below md, where
+        the head line is hidden. Decorative: each control keeps its own
+        accessible name.
+      properties:
+        wide:
+          type: string
+          title: Wide caption
+        narrow:
+          type: string
+          title: Narrow caption
+        date:
+          type: string
+          title: Date caption
+  required:
+    - label
+slots:
+  narrow:
+    title: Narrow
+    description: "The narrow control: a duration or an amount."
+  wide:
+    title: Wide
+    description: "The wide control: a description or a name."
+  date:
+    title: Date
+    description: "Line only: the date control."
+  option:
+    title: Option
+    description: "Card only: a check below the controls, e.g. \"Non-billable\"."
+  remove:
+    title: Remove
+    description: The remove button; its accessible name says which entry it removes.
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true

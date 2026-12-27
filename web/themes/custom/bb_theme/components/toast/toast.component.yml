@@ -8,6 +8,7 @@ description: >-
   is one element without children, so a script can rewrite its text, `role` and
   `hidden` in place. An empty message renders hidden. It announces through
   `role="status"`; a caller that reports a failure switches it to `alert`.
+  With an `action` it is a dark bar with the control at its end.
 provider: bb_theme
 props:
   type: object
@@ -16,6 +17,10 @@ props:
       type: string
       title: Message
       description: The confirmation text. Empty renders the toast hidden.
+slots:
+  action:
+    title: Action
+    description: One control such as "Undo". Turns the toast into a dark bar.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

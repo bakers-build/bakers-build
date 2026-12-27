@@ -1,0 +1,5 @@
+component: bb_theme:meter
+name: Above the limit
+props:
+  label: €13,552 of €10,920 · 24% over
+  limit_share: 81

@@ -1,0 +1,10 @@
+component: bb_theme:stat-tile
+name: Critical
+props:
+  value: −€1,018
+  label: Budget left
+  size: kpi
+  tone: critical
+  detail: 2% over
+  source: budget minus recorded amount
+  info: What is left of the budget.

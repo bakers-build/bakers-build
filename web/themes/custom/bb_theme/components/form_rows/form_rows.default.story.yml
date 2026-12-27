@@ -1,0 +1,242 @@
+component: bb_theme:form_rows
+name: Default
+props:
+  label: Time entries, Mon 14
+  layout: cards
+slots:
+  entries:
+    - type: component
+      component: bb_theme:form_entry
+      props:
+        label: Entry 1
+        layout: card
+      slots:
+        narrow:
+          - type: component
+            component: bb_theme:form_field
+            props:
+              type: textfield
+              name: duration-1
+              title_display: before
+              label_display: before
+              description_display: after
+            slots:
+              label:
+                - type: component
+                  component: bb_theme:form_label
+                  props:
+                    for: duration-1
+                  slots:
+                    title:
+                      - type: component
+                        component: bb_theme:text
+                        props:
+                          text: Duration
+                          as: span
+                      - type: component
+                        component: bb_theme:text
+                        props:
+                          text: hours:minutes
+                          as: span
+                          size: meta
+                          tone: light
+              children:
+                - type: component
+                  component: bb_theme:form_input
+                  props:
+                    type: text
+                    id: duration-1
+                    name: duration-1
+                    value: "4:00"
+        wide:
+          - type: component
+            component: bb_theme:form_field
+            props:
+              type: textfield
+              name: description-1
+              title_display: before
+              label_display: before
+              description_display: after
+            slots:
+              label:
+                - type: component
+                  component: bb_theme:form_label
+                  props:
+                    for: description-1
+                    title_display: before
+                  slots:
+                    title:
+                      - type: component
+                        component: bb_theme:text
+                        props:
+                          text: Description
+                          as: span
+              children:
+                - type: component
+                  component: bb_theme:form_textarea
+                  props:
+                    id: description-1
+                    name: description-1
+                    rows: 2
+                    value: "Week view: columns and day totals"
+        option:
+          - type: component
+            component: bb_theme:form_field
+            props:
+              type: checkbox
+              name: non-billable-1
+              title_display: after
+              label_display: after
+              description_display: after
+            slots:
+              label:
+                - type: component
+                  component: bb_theme:form_label
+                  props:
+                    for: non-billable-1
+                    inline: true
+                  slots:
+                    title:
+                      - type: element
+                        tag: span
+                        value: Non-billable
+              children:
+                - type: component
+                  component: bb_theme:form_check
+                  props:
+                    attributes:
+                      type: checkbox
+                    id: non-billable-1
+                    name: non-billable-1
+                    value: "1"
+        remove:
+          - type: component
+            component: bb_theme:button
+            props:
+              variant: danger
+              label: Remove
+              aria_label: Remove entry 1
+    - type: component
+      component: bb_theme:form_entry
+      props:
+        label: Entry 2
+        layout: card
+      slots:
+        narrow:
+          - type: component
+            component: bb_theme:form_field
+            props:
+              type: textfield
+              name: duration-2
+              title_display: before
+              label_display: before
+              description_display: after
+            slots:
+              label:
+                - type: component
+                  component: bb_theme:form_label
+                  props:
+                    for: duration-2
+                  slots:
+                    title:
+                      - type: component
+                        component: bb_theme:text
+                        props:
+                          text: Duration
+                          as: span
+                      - type: component
+                        component: bb_theme:text
+                        props:
+                          text: hours:minutes
+                          as: span
+                          size: meta
+                          tone: light
+              children:
+                - type: component
+                  component: bb_theme:form_input
+                  props:
+                    type: text
+                    id: duration-2
+                    name: duration-2
+                    value: "2:15"
+        wide:
+          - type: component
+            component: bb_theme:form_field
+            props:
+              type: textfield
+              name: description-2
+              title_display: before
+              label_display: before
+              description_display: after
+            slots:
+              label:
+                - type: component
+                  component: bb_theme:form_label
+                  props:
+                    for: description-2
+                    title_display: before
+                  slots:
+                    title:
+                      - type: component
+                        component: bb_theme:text
+                        props:
+                          text: Description
+                          as: span
+              children:
+                - type: component
+                  component: bb_theme:form_textarea
+                  props:
+                    id: description-2
+                    name: description-2
+                    rows: 2
+                    value: Review with the Harbour Institute
+        option:
+          - type: component
+            component: bb_theme:form_field
+            props:
+              type: checkbox
+              name: non-billable-2
+              title_display: after
+              label_display: after
+              description_display: after
+            slots:
+              label:
+                - type: component
+                  component: bb_theme:form_label
+                  props:
+                    for: non-billable-2
+                    inline: true
+                  slots:
+                    title:
+                      - type: element
+                        tag: span
+                        value: Non-billable
+              children:
+                - type: component
+                  component: bb_theme:form_check
+                  props:
+                    attributes:
+                      type: checkbox
+                    id: non-billable-2
+                    name: non-billable-2
+                    value: "1"
+        remove:
+          - type: component
+            component: bb_theme:button
+            props:
+              variant: danger
+              label: Remove
+              aria_label: Remove entry 2
+  add:
+    - type: component
+      component: bb_theme:button
+      props:
+        variant: neutral
+        label: Add entry
+      slots:
+        icon:
+          - type: component
+            component: bb_theme:icon
+            props:
+              name: plus
+              size: sm
