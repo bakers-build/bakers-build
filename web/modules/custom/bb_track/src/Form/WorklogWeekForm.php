@@ -12,6 +12,7 @@ use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Url;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
+use Drupal\bb_track\Proposals;
 use Drupal\bb_track\WeekRowLabels;
 use Drupal\bb_track\WeekSheet;
 use Drupal\bb_track\WeekSheetCell;
@@ -31,6 +32,11 @@ final class WorklogWeekForm extends FormBase {
    * Week reads and the all-or-nothing save.
    */
   protected WeekSheet $sheet;
+
+  /**
+   * Save, Discard and Undo of one day.
+   */
+  protected WeekDayActions $dayActions;
 
   /**
    * The viewer's timezone.
@@ -63,6 +69,7 @@ final class WorklogWeekForm extends FormBase {
   public static function create(ContainerInterface $container): static {
     $form = new static();
     $form->sheet = $container->get('bb_track.week_sheet');
+    $form->dayActions = $container->get('bb_track.week_day_actions');
     $form->calendar = $container->get('bb_track.worklog_calendar');
     $form->settings = $container->get('bb_track.settings');
     $form->labels = $container->get('bb_track.week_row_labels');
@@ -87,16 +94,21 @@ final class WorklogWeekForm extends FormBase {
    *   Form state.
    * @param \Drupal\bb_track\WorklogSelection|null $selection
    *   The own week.
-   * @param string $hint
-   *   What Save week does in the week's present state.
    */
-  public function buildForm(array $form, FormStateInterface $form_state, ?WorklogSelection $selection = NULL, string $hint = ''): array {
+  public function buildForm(array $form, FormStateInterface $form_state, ?WorklogSelection $selection = NULL): array {
     if (!$selection instanceof WorklogSelection || !$selection->isOwn()) {
       return $form;
     }
     $form_state->set('selection', $selection);
     $form['#attributes']['data-hx-boost'] = 'false';
     $form['#attributes']['autocomplete'] = 'off';
+    $form['default'] = [
+      // Enter in a cell presses the first submit button: not the first day's.
+      '#type' => 'submit',
+      '#value' => $this->t('Save week'),
+      '#name' => 'save',
+      '#attributes' => ['hidden' => TRUE],
+    ];
     $rows = $this->shownRows($selection);
     $totals = $this->sheet->totals($selection->weekStart, $rows);
     $weekdays = $this->settings->weekdays();
@@ -118,10 +130,22 @@ final class WorklogWeekForm extends FormBase {
         ],
       ],
     ];
+    foreach (array_keys(array_filter($totals['proposed'])) as $date) {
+      $form['seen'][$date] = [
+        '#type' => 'hidden',
+        '#name' => "seen[$date]",
+        '#value' => Proposals::digest(WeekDayActions::entries($rows, $date)),
+      ];
+    }
+    if ($form_state->get('undo') !== NULL) {
+      $form['undo'] = $this->dayActions->toast($form_state->get('undo'));
+    }
+    // For the card above the form.
+    $form['#day_result'] = $form_state->get('day_result');
+    $form['#day_submissions'] = $form_state->get('day_submissions') ?? [];
     $form['actions'] = [
       '#type' => 'actions',
       '#theme_wrappers' => ['container__form_actions'],
-      '#bb_hint' => $hint,
       'save' => [
         '#type' => 'submit',
         '#value' => $this->t('Save week'),
@@ -173,15 +197,20 @@ final class WorklogWeekForm extends FormBase {
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
-    $cells = [];
-    foreach ((array) ($form_state->getUserInput()['cells'] ?? []) as $key => $cell) {
-      $parsed = $this->cell((string) $key, is_array($cell) ? $cell : []);
-      if ($parsed instanceof WeekSheetCell) {
-        $cells[] = $parsed;
+    $input = $form_state->getUserInput();
+    $form_state->set('day_result', NULL);
+    $cells = $this->postedCells($form_state);
+    $button = array_find(WeekDayActions::BUTTONS, static fn (string $name): bool => is_string($input[$name] ?? NULL));
+    $selection = $form_state->get('selection');
+    if ($button !== NULL && $selection instanceof WorklogSelection) {
+      $this->dayActions->run($form_state, $button, $selection, (string) $this->getRequest()->query->get('rows', ''), $cells);
+      $refused = count($form_state->get('cell_errors'));
+      if ($refused > 0) {
+        $this->messenger()->addError($this->refusal($refused, $input[$button]));
       }
+      return;
     }
     try {
-      $selection = $form_state->get('selection');
       $result = $selection instanceof WorklogSelection
         ? $this->sheet->save($cells, $this->shownCells($selection), $selection->submission['id'] ?? NULL)
         : $this->sheet->save($cells);
@@ -203,19 +232,42 @@ final class WorklogWeekForm extends FormBase {
       '@changes' => $this->formatPlural($result['changed'], '1 change', '@count changes'),
       '@recorded' => $this->formatPlural($result['recorded'], '1 proposed entry recorded', '@count proposed entries recorded'),
     ]));
-    $selection = $form_state->get('selection');
     if ($selection instanceof WorklogSelection) {
       $form_state->setRedirectUrl(Url::fromRoute('<current>', [], ['query' => $selection->query()]));
     }
   }
 
   /**
-   * The refusal: what happened, then how many cells and what stays.
+   * The posted grid cells.
+   *
+   * @return list<\Drupal\bb_track\WeekSheetCell>
+   *   Cells with a well-formed key.
    */
-  private function refusal(int $cells): MarkupInterface {
+  private function postedCells(FormStateInterface $form_state): array {
+    $cells = [];
+    foreach ((array) ($form_state->getUserInput()['cells'] ?? []) as $key => $cell) {
+      $parsed = $this->cell((string) $key, is_array($cell) ? $cell : []);
+      if ($parsed instanceof WeekSheetCell) {
+        $cells[] = $parsed;
+      }
+    }
+    return $cells;
+  }
+
+  /**
+   * The refusal: what happened, then how many cells and what stays.
+   *
+   * @param int $cells
+   *   Refused cells.
+   * @param string|null $date
+   *   The refused day, or NULL for the week.
+   */
+  private function refusal(int $cells, ?string $date = NULL): MarkupInterface {
     $lines = [
       [
-        'text' => (string) $this->t('The week was not saved. Correct the marked cells; nothing was changed.'),
+        'text' => (string) ($date === NULL
+          ? $this->t('The week was not saved. Correct the marked cells; nothing was changed.')
+          : $this->t('@day was not saved. Correct the marked cells; nothing was changed.', ['@day' => WeekDayActions::label($date)])),
         'tone' => 'strong',
       ],
       [
@@ -300,7 +352,7 @@ final class WorklogWeekForm extends FormBase {
       $sum = $this->sum('day:' . $date, $recorded + $proposed, ($schedule[$date] ?? NULL) === 0);
       $column = [
         'key' => $date,
-        'label' => self::dayLabel($date),
+        'label' => WeekDayActions::label($date),
         'num' => TRUE,
         'sublabel' => $sum['value'],
       ] + array_diff_key($sum, ['value' => TRUE]);
@@ -313,6 +365,7 @@ final class WorklogWeekForm extends FormBase {
           'note_sum' => 'proposed:' . $date,
           'note_seconds' => $proposed,
           'note' => (string) $this->t('proposed'),
+          'actions' => $this->dayActions->buttons($date),
         ];
       }
       if ($date === $today) {
@@ -322,13 +375,6 @@ final class WorklogWeekForm extends FormBase {
     }
     $columns[] = ['key' => 'total', 'label' => (string) $this->t('Total'), 'num' => TRUE];
     return $columns;
-  }
-
-  /**
-   * A date as "Mon 14", for columns, cell names and errors.
-   */
-  private static function dayLabel(string $date): string {
-    return (new \DateTimeImmutable($date))->format('D d');
   }
 
   /**
@@ -374,8 +420,9 @@ final class WorklogWeekForm extends FormBase {
   private function entryRows(WorklogSelection $selection, array $rows, ?array $schedule, bool $reviewing, FormStateInterface $form_state): array {
     $errors = $form_state->get('cell_errors') ?? [];
     $typed = (array) ($form_state->getUserInput()['cells'] ?? []);
-    // A refused cell keeps its row, also when its entry is gone by now.
-    foreach (array_keys($errors) as $key) {
+    // A refused or typed cell keeps its row, also when its entry is gone.
+    $kept = array_filter($typed, static fn (mixed $cell): bool => is_array($cell) && ($cell['duration'] ?? '') !== '');
+    foreach (array_keys($errors + $kept) as $key) {
       $rows[explode(':', (string) $key, 2)[1]] ??= [];
     }
     $dates = array_keys($this->sheet->totals($selection->weekStart, [])['recorded']);
@@ -387,14 +434,14 @@ final class WorklogWeekForm extends FormBase {
         $key = $date . ':' . $row_key;
         $entries = $cells[$date] ?? [];
         $posted = is_array($typed[$key] ?? NULL) ? $typed[$key] : [];
-        $cell = $this->dayCell($selection, $key, $entries, $posted, isset($errors[$key]));
+        $cell = $this->dayCell($selection, $key, $entries, $posted);
         if ($cell['kind'] === 'input') {
           $cell += $this->cellSums($date, $row_key, $entries, $reviewing);
           $cell['look'] = $this->look($entries, ($schedule[$date] ?? NULL) === 0);
         }
         if (isset($errors[$key])) {
           $error_id = 'week-error-' . str_replace(':', '-', $key);
-          $row['errors'][] = ['id' => $error_id, 'text' => self::dayLabel($date) . ' · ' . $errors[$key]];
+          $row['errors'][] = ['id' => $error_id, 'text' => WeekDayActions::label($date) . ' · ' . $errors[$key]];
           $cell = ['look' => 'error', 'described_by' => $error_id, 'autofocus' => $key === array_key_first($errors)] + $cell;
         }
         $row['cells'][$date] = $cell;
@@ -534,17 +581,17 @@ final class WorklogWeekForm extends FormBase {
    *   Live entries of the cell.
    * @param array<string, mixed> $posted
    *   The duration, entry and version last posted for this cell, if any.
-   * @param bool $refused
-   *   TRUE when the last save refused this cell.
    *
    * @return array<string, mixed>
    *   Cell of bb_theme:table.
-   *
-   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function dayCell(WorklogSelection $selection, string $key, array $entries, array $posted, bool $refused): array {
+  private function dayCell(WorklogSelection $selection, string $key, array $entries, array $posted): array {
     [$date, $row_key] = explode(':', $key, 2);
     $typed = $posted['duration'] ?? NULL;
+    if ($typed === '' && !isset($posted['entry'])) {
+      // Empty when posted: an entry stored since then shows as it is.
+      $typed = NULL;
+    }
     $sum = self::seconds($entries);
     $locked = $this->lockedCell($entries, $date, $row_key, $sum);
     if ($locked !== NULL) {
@@ -555,15 +602,16 @@ final class WorklogWeekForm extends FormBase {
       'kind' => 'input',
       'name' => 'cells[' . $key . '][duration]',
       'value' => is_string($typed) ? $typed : ($entry ? WorklogFormLayout::formatDuration($sum) : ''),
-      'label' => self::dayLabel($date) . ' · ' . $this->labels->name($row_key),
+      'label' => WeekDayActions::label($date) . ' · ' . $this->labels->name($row_key),
       'time' => 'duration',
     ];
     if ($entry instanceof Worklog) {
       $cell += $this->entryCellDetails($selection, $key, $entry);
     }
-    if ($refused) {
-      // A refused cell keeps the entry and version it was edited against, so
-      // a retry cannot silently overwrite the change that made it stale.
+    if (is_string($typed)) {
+      // A posted cell keeps the entry and version it was typed against, so a
+      // later save cannot silently overwrite a change made elsewhere.
+      $cell['hidden'] = [];
       foreach (['entry', 'version'] as $field) {
         if (is_string($posted[$field] ?? NULL)) {
           $cell['hidden']['cells[' . $key . '][' . $field . ']'] = $posted[$field];

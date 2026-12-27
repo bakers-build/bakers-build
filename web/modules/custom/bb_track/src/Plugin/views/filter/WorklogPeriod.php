@@ -229,7 +229,8 @@ final class WorklogPeriod extends FilterPluginBase {
     ];
     $form['next'] = $this->stepButton($selection, 'next', (string) $this->t('Next'), 'arrow-right');
     if ($selection->mode === 'week') {
-      $form['week_total'] = $this->weekTotal($selection);
+      // At render: this form is built before the calendar runs a posted action.
+      $form['week_total'] = ['#pre_render' => [[$this, 'weekTotal']]];
     }
     $form['page'] = [
       '#type' => 'hidden',
@@ -438,6 +439,13 @@ final class WorklogPeriod extends FilterPluginBase {
   }
 
   /**
+   * {@inheritdoc}
+   */
+  public static function trustedCallbacks(): array {
+    return [...parent::trustedCallbacks(), 'weekTotal'];
+  }
+
+  /**
    * The week total, "Week total 4:30 of 40:00", at the end of the toolbar row.
    *
    * On the own week it is the grid's Total, proposed time included, and
@@ -446,7 +454,8 @@ final class WorklogPeriod extends FilterPluginBase {
    * @return array<string, mixed>
    *   The render array.
    */
-  private function weekTotal(WorklogSelection $selection): array {
+  public function weekTotal(): array {
+    $selection = $this->selection();
     $own = $this->sheet->isEditable($selection);
     $rows = $own ? $this->sheet->rows($selection, (string) $this->requestStack->getCurrentRequest()?->query->get('rows', '')) : [];
     $seconds = $own

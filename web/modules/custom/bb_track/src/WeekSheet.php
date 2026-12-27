@@ -27,6 +27,7 @@ final class WeekSheet {
     private WorkTimeRecords $records,
     private WorkAssignments $assignments,
     private WorkTargetOptions $targets,
+    private Proposals $proposals,
   ) {}
 
   /**
@@ -173,13 +174,19 @@ final class WeekSheet {
    *   posted cell carried (locked cells) are booked as well.
    * @param int|null $submission_id
    *   Limits that booking to one submission.
+   * @param string|null $seen
+   *   Digest of the entries shown on the one day being saved; NULL saves the
+   *   week. A day's new time is recorded even while other days stay proposed.
    *
    * @return array{errors: array<string, string>, changed: int, recorded: int}
    *   Errors keyed by cell key; when non-empty nothing was written.
    */
-  public function save(array $cells, array $shown = [], ?int $submission_id = NULL): array {
+  public function save(array $cells, array $shown = [], ?int $submission_id = NULL, ?string $seen = NULL): array {
     $owner = $this->records->owner();
-    return $this->mutation->run('owner:' . $owner, function () use ($cells, $owner, $shown, $submission_id): array {
+    return $this->mutation->run('owner:' . $owner, function () use ($cells, $owner, $shown, $submission_id, $seen): array {
+      if ($seen !== NULL) {
+        $this->shownEntries($owner, $shown, $seen);
+      }
       $errors = [];
       $plan = [];
       foreach ($cells as $cell) {
@@ -190,12 +197,58 @@ final class WeekSheet {
           $errors[$cell->key()] = $error->getMessage();
         }
       }
-      $plan = [...$plan, ...$this->planUnpostedProposals($owner, $shown, $submission_id, $plan, $errors)];
+      $limit = $seen === NULL ? $submission_id : NULL;
+      $plan = [...$plan, ...$this->planUnpostedProposals($owner, $shown, $limit, $plan, $errors)];
       if ($errors !== []) {
         return ['errors' => $errors, 'changed' => 0, 'recorded' => 0];
       }
-      return ['errors' => []] + $this->apply($plan);
+      return ['errors' => []] + $this->apply($plan, $seen === NULL);
     });
+  }
+
+  /**
+   * Takes a day's shown proposed entries out of the proposal.
+   *
+   * @param list<string> $shown
+   *   Keys of the day's cells the grid showed.
+   * @param string $seen
+   *   Digest of the entries shown in them.
+   *
+   * @return array{ids: list<int>, kept: list<int>, closed: bool, seconds: int}
+   *   The discarded entries, the entries left beside them and whether that
+   *   closed the proposal, as Proposals::restore() needs them; their seconds.
+   */
+  public function discardDay(array $shown, string $seen): array {
+    $owner = $this->records->owner();
+    return $this->mutation->run('owner:' . $owner, function () use ($owner, $shown, $seen): array {
+      $entries = $this->shownEntries($owner, $shown, $seen);
+      $proposed = array_values(array_filter($entries, static fn (Worklog $entry): bool => $entry->get('state')->value === 'proposed'));
+      $ids = array_map(static fn (Worklog $entry): int => (int) $entry->id(), $proposed);
+      return [
+        'ids' => $ids,
+        'kept' => array_values(array_diff(array_map(static fn (Worklog $entry): int => (int) $entry->id(), $entries), $ids)),
+        'closed' => $this->proposals->void($proposed),
+        'seconds' => array_sum(array_map(static fn (Worklog $entry): int => (int) $entry->get('duration_seconds')->value, $proposed)),
+      ];
+    });
+  }
+
+  /**
+   * The stored entries of the shown cells, unless they changed since.
+   *
+   * @return list<\Drupal\bb_track\Entity\Worklog>
+   *   Entries.
+   */
+  private function shownEntries(int $owner, array $shown, string $seen): array {
+    $entries = [];
+    foreach ($shown as $key) {
+      [$date, $project, $ticket] = explode(':', $key);
+      array_push($entries, ...$this->stored(new WeekSheetCell($date, (int) $project, (int) $ticket ?: NULL, '', NULL, NULL), $owner));
+    }
+    if ($entries === [] || Proposals::digest($entries) !== $seen) {
+      throw new \DomainException('This day has changed since you opened it. Nothing was changed; check the day and try again.');
+    }
+    return $entries;
   }
 
   /**
@@ -203,11 +256,13 @@ final class WeekSheet {
    *
    * @param list<array{0: string, 1: ?\Drupal\bb_track\Entity\Worklog, 2: int}> $plan
    *   Operation, row and seconds per cell.
+   * @param bool $whole_week
+   *   FALSE for a single day, whose new time is always recorded.
    *
    * @return array{changed: int, recorded: int}
    *   Counts.
    */
-  private function apply(array $plan): array {
+  private function apply(array $plan, bool $whole_week): array {
     $storage = $this->entities->getStorage('bb_track_worklog');
     $changed = $recorded = 0;
     $proposals = $joins = [];
@@ -233,40 +288,33 @@ final class WeekSheet {
       $this->persist($row);
     }
     foreach (array_keys($proposals) as $id) {
-      $this->closeBookedProposal($id);
+      $this->proposals->close($id);
     }
-    $this->join($joins);
+    $this->join($joins, $whole_week);
     return ['changed' => $changed, 'recorded' => $recorded];
   }
 
   /**
    * Stores rows added under a submission once its shown proposals are booked.
    *
-   * A proposal still open in another week keeps them proposed.
+   * A proposal still open in another week keeps them proposed. One that ended
+   * as discarded takes no time: the row stands on its own.
    *
    * @param list<array{0: \Drupal\bb_track\Entity\Worklog, 1: int}> $joins
    *   New rows and their seconds.
+   * @param bool $whole_week
+   *   FALSE for a single day, whose new time is always recorded.
    */
-  private function join(array $joins): void {
+  private function join(array $joins, bool $whole_week): void {
     foreach ($joins as [$row, $seconds]) {
       $submission = $this->entities->getStorage('bb_track_submission')->loadUnchanged($row->get('submission_id')->target_id);
-      $row->set('state', $submission instanceof Submission && $submission->get('state')->value === 'proposed' ? 'proposed' : 'recorded');
+      $state = $submission instanceof Submission ? $submission->get('state')->value : NULL;
+      $row->set('state', $whole_week && $state === 'proposed' ? 'proposed' : 'recorded');
+      if ($state === 'discarded') {
+        $row->set('submission_id', NULL);
+      }
       $row->set('duration_seconds', $seconds);
       $this->persist($row);
-    }
-  }
-
-  /**
-   * A proposal whose rows are all booked becomes an ordinary draft.
-   */
-  private function closeBookedProposal(int $id): void {
-    $submission = $this->entities->getStorage('bb_track_submission')->loadUnchanged($id);
-    $open = (int) $this->entities->getStorage('bb_track_worklog')->getQuery()->accessCheck(FALSE)
-      ->condition('submission_id', $id)->condition('state', 'proposed')->condition('voided', 0)
-      ->count()->execute();
-    if ($submission instanceof Submission && $submission->get('state')->value === 'proposed' && $open === 0) {
-      $submission->serviceTransition = TRUE;
-      $submission->set('state', 'draft')->save();
     }
   }
 

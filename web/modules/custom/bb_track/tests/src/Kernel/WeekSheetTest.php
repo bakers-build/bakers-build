@@ -8,6 +8,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
+use Drupal\bb_track\Proposals;
 use Drupal\bb_track\WeekSheet;
 use Drupal\bb_track\WeekSheetCell;
 use Drupal\user\UserInterface;
@@ -239,6 +240,94 @@ final class WeekSheetTest extends WorkTimeTestBase {
     $cell = $this->cell($row, '2:00');
     $this->reload($row)->set('duration_seconds', 4200)->save();
     self::assertNotSame([], $this->sheet()->save([$cell])['errors']);
+  }
+
+  /**
+   * Saving a day books its typed and new values; other days stay proposed.
+   */
+  public function testDaySaveBooksOnlyThatDay(): void {
+    $monday = $this->proposedRow('2026-08-03', 3600);
+    $submission = (int) $monday->get('submission_id')->target_id;
+    $tuesday = Worklog::create([
+      'owner_user_id' => $this->employee->id(),
+      'work_date' => '2026-08-04',
+      'timezone' => 'UTC',
+      'duration_seconds' => 1800,
+      'description' => 'Same proposal',
+      'project_id' => $this->project->id(),
+      'state' => 'proposed',
+      'submission_id' => $submission,
+    ]);
+    $tuesday->save();
+    $new = new WeekSheetCell('2026-08-03', (int) $this->project->id(), (int) $this->ticket->id(), '0:45', NULL, NULL);
+    $result = $this->sheet()->save([$this->cell($monday, '1:30'), $new], $this->dayKeys('2026-08-03'), $submission, $this->seen('2026-08-03'));
+    self::assertSame([], $result['errors']);
+    self::assertSame(['recorded', 'recorded'], array_map(static fn (Worklog $row): string => $row->get('state')->value, $this->rowsOn('2026-08-03')));
+    self::assertEquals(5400, $this->reload($monday)->get('duration_seconds')->value);
+    self::assertSame('proposed', $this->reload($tuesday)->get('state')->value);
+    self::assertSame('proposed', Submission::load($submission)->get('state')->value);
+  }
+
+  /**
+   * A wrong value on the saved day stores nothing of it.
+   */
+  public function testDaySaveWithWrongValueStoresNothing(): void {
+    $row = $this->proposedRow('2026-08-03', 3600);
+    $wrong = new WeekSheetCell('2026-08-03', (int) $this->project->id(), (int) $this->ticket->id(), 'abc', NULL, NULL);
+    $result = $this->sheet()->save([$this->cell($row, '2:00'), $wrong], $this->dayKeys('2026-08-03'), NULL, $this->seen('2026-08-03'));
+    self::assertSame([$wrong->key()], array_keys($result['errors']));
+    self::assertSame('proposed', $this->reload($row)->get('state')->value);
+    self::assertEquals(3600, $this->reload($row)->get('duration_seconds')->value);
+  }
+
+  /**
+   * An entry added after the day was shown is not booked unseen.
+   */
+  public function testDaySaveOfAnOutdatedDayChangesNothing(): void {
+    $row = $this->proposedRow('2026-08-03', 3600);
+    $seen = $this->seen('2026-08-03');
+    $this->recorded('2026-08-03', 600);
+    try {
+      $this->sheet()->save([], $this->dayKeys('2026-08-03'), NULL, $seen);
+      self::fail('An outdated day must be refused.');
+    }
+    catch (\DomainException) {
+    }
+    self::assertSame('proposed', $this->reload($row)->get('state')->value);
+  }
+
+  /**
+   * Clearing the only proposed cell keeps newly typed time as recorded time.
+   */
+  public function testTimeTypedWhileTheProposalIsClearedIsRecorded(): void {
+    $row = $this->proposedRow('2026-08-05', 3600);
+    $submission = (int) $row->get('submission_id')->target_id;
+    $result = $this->sheet()->save([
+      $this->cell($row, ''),
+      new WeekSheetCell('2026-08-06', (int) $this->project->id(), NULL, '0:45', NULL, NULL),
+    ], [], $submission);
+    self::assertSame([], $result['errors']);
+    self::assertSame('recorded', $this->rowsOn('2026-08-06')[0]->get('state')->value);
+    self::assertSame('discarded', Submission::load($submission)->get('state')->value);
+  }
+
+  /**
+   * The keys of a day's cells.
+   *
+   * @return list<string>
+   *   Cell keys.
+   */
+  private function dayKeys(string $date): array {
+    $cells = $this->sheet()->cells((int) $this->employee->id(), '2026-08-03', NULL);
+    return array_values(array_filter(array_keys($cells), static fn (string $key): bool => str_starts_with($key, $date)));
+  }
+
+  /**
+   * Digest of the day as the page showed it.
+   */
+  private function seen(string $date): string {
+    $cells = $this->sheet()->cells((int) $this->employee->id(), '2026-08-03', NULL);
+    return Proposals::digest(array_merge(...array_values(array_intersect_key($cells, array_flip($this->dayKeys($date))))));
   }
 
   /**

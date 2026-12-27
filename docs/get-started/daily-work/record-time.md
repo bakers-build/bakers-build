@@ -12,9 +12,9 @@
 
    Mention holidays, illness and other exceptions. Its **proposal** books nothing: only you see it. Agent run duration is not your working time.
 
-2. **Review it.** The link opens the whole proposal, **My time** its week. Dashed cells are proposed, days off shaded. Adjust durations (`1:30` is ninety minutes). **Discard proposal** removes all of it, other weeks included.
+2. **Review it.** The link opens its week in **My time**. Dashed cells are proposed, days off shaded. Adjust durations (`1:30` is ninety minutes). A proposal over several weeks names and links the others.
 
-3. **Save.** **Save time** records the whole proposal, **Save week** the week shown. A wrong cell stops the save, turns red and states why under its row.
+3. **Save or discard.** **Save** above a day records that day, **Save week** the week shown. A wrong cell stops the save, turns red and states why under its row. **Discard** above a day drops its proposed entries; **Undo** brings them back until you leave the page. **Discard proposal** asks, then removes all of it for good, other weeks included.
 
 4. **Submit week** closes the saved week.
 

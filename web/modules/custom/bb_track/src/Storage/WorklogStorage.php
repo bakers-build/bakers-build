@@ -10,6 +10,7 @@ use Drupal\bb_track\Entity\Worklog;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\bb_track\WorklogChanges;
+use Drupal\bb_track\Proposals;
 use Drupal\bb_track\WorklogIntegrity;
 use Drupal\bb_track\WorkTimeMutation;
 use Drupal\Core\Entity\EntityStorageException;
@@ -31,6 +32,11 @@ final class WorklogStorage extends SqlContentEntityStorage {
   protected WorklogIntegrity $integrity;
 
   /**
+   * Closes proposals without entries.
+   */
+  protected Proposals $proposals;
+
+  /**
    * Audits changes by someone other than the author.
    */
   protected WorklogChanges $changes;
@@ -47,6 +53,7 @@ final class WorklogStorage extends SqlContentEntityStorage {
     $instance = parent::createInstance($container, $entity_type);
     $instance->mutation = $container->get('bb_track.mutation');
     $instance->integrity = $container->get('bb_track.integrity');
+    $instance->proposals = $container->get('bb_track.proposals');
     $instance->changes = $container->get('bb_track.worklog_changes');
     $instance->currentUser = $container->get('current_user');
     return $instance;
@@ -112,6 +119,7 @@ final class WorklogStorage extends SqlContentEntityStorage {
         $remove[] = $entity;
       }
       parent::delete($remove);
+      $this->closeProposals($persisted);
       $this->changes->deleteFor(array_map(static fn($entity) => $entity->id(), $remove));
     };
     foreach (array_reverse($owners) as $owner) {
@@ -119,6 +127,20 @@ final class WorklogStorage extends SqlContentEntityStorage {
       $remove = fn() => $this->mutation->run('owner:' . $owner, $inner);
     }
     $remove();
+  }
+
+  /**
+   * Closes the owner's proposals that lost their last proposed entry.
+   *
+   * @param list<\Drupal\bb_track\Entity\Worklog> $deleted
+   *   The deleted entries.
+   */
+  private function closeProposals(array $deleted): void {
+    $actor = (int) $this->currentUser->id();
+    $proposed = array_filter($deleted, static fn (Worklog $entry): bool => $entry->get('state')->value === 'proposed' && (int) $entry->getOwnerId() === $actor);
+    foreach (Proposals::submissionIds(array_values($proposed)) as $id) {
+      $this->proposals->close($id);
+    }
   }
 
   /**

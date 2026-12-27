@@ -9,7 +9,7 @@ use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
 
 /**
- * Reviews, records or discards an owner's complete AI proposal.
+ * Discards, restores and closes an owner's AI proposals.
  */
 final class Proposals {
 
@@ -22,164 +22,217 @@ final class Proposals {
     private EntityTypeManagerInterface $entities,
     private WorkTimeMutation $mutation,
     private WorkTimeRecords $records,
-    private WorkAssignments $assignments,
   ) {}
 
   /**
-   * Live entries of the owned submission, in chronological order.
+   * What a reader saw: changes with any entry added, removed or edited.
    *
-   * @return array<int, \Drupal\bb_track\Entity\Worklog>
-   *   Entries keyed by id.
+   * @param array<int, \Drupal\bb_track\Entity\Worklog> $entries
+   *   The shown entries.
    */
-  public function rows(Submission $submission): array {
-    $fresh = $this->reloadOwn($submission, $this->records->owner());
-    $storage = $this->entities->getStorage('bb_track_worklog');
-    $ids = $storage->getQuery()->accessCheck(FALSE)
-      ->condition('submission_id', $fresh->id())
-      ->condition('owner_user_id', $fresh->getOwnerId())
-      ->condition('voided', 0)->sort('work_date')->sort('id')->execute();
-    $storage->resetCache($ids);
-    /** @var array<int, \Drupal\bb_track\Entity\Worklog> $rows */
-    $rows = $storage->loadMultiple($ids);
-    return $rows;
+  public static function digest(array $entries): string {
+    $versions = array_map(static fn (Worklog $entry): string => $entry->version(), $entries);
+    sort($versions);
+    return hash('sha256', implode(' ', $versions));
   }
 
   /**
-   * Validates and records a complete proposal under its owner's lock.
+   * Live proposed entries of the owned submissions, in chronological order.
+   *
+   * @param list<int> $ids
+   *   Submission ids.
+   *
+   * @return list<\Drupal\bb_track\Entity\Worklog>
+   *   Entries.
+   */
+  public function proposed(array $ids): array {
+    return $this->entries($ids, 'proposed');
+  }
+
+  /**
+   * Removes every proposed entry of the submissions and closes them.
+   *
+   * @param list<int> $ids
+   *   Submission ids.
+   * @param string $seen
+   *   Digest of the entries the reader confirmed.
+   *
+   * @return int
+   *   Entries removed.
+   */
+  public function discard(array $ids, string $seen): int {
+    return $this->mutation->run('owner:' . $this->records->owner(), function () use ($ids, $seen): int {
+      foreach ($ids as $id) {
+        $this->loadOwn($id);
+      }
+      $entries = $this->proposed($ids);
+      if (self::digest($entries) !== $seen) {
+        throw new \DomainException('This proposal has changed since you opened it. Nothing was discarded; check the week and try again.');
+      }
+      // Sourced rows become voided tombstones, so a retry cannot revive them.
+      $this->entities->getStorage('bb_track_worklog')->delete($entries);
+      array_walk($ids, $this->close(...));
+      return count($entries);
+    });
+  }
+
+  /**
+   * Takes proposed entries out of the proposal so that Undo can restore them.
+   *
+   * @param list<\Drupal\bb_track\Entity\Worklog> $entries
+   *   Proposed entries, read under the owner's lock.
+   *
+   * @return bool
+   *   TRUE when this closed a proposal as discarded.
+   */
+  public function void(array $entries): bool {
+    foreach ($entries as $entry) {
+      $this->persist($entry->set('voided', TRUE));
+    }
+    $discarded = array_filter(self::submissionIds($entries), fn (int $id): bool => $this->close($id) === 'discarded');
+    return $discarded !== [];
+  }
+
+  /**
+   * Restores the entries of a discarded day, or nothing.
+   *
+   * @param array{ids: list<int>, kept: list<int>, closed: bool} $undo
+   *   What WeekSheet::discardDay() returned.
+   */
+  public function restore(array $undo): void {
+    $owner = $this->records->owner();
+    $this->mutation->run('owner:' . $owner, function () use ($undo, $owner): void {
+      $storage = $this->entities->getStorage('bb_track_worklog');
+      $entries = [];
+      foreach ($undo['ids'] as $id) {
+        $entry = $storage->loadUnchanged($id);
+        if (!$entry instanceof Worklog || (int) $entry->getOwnerId() !== $owner
+          || !$entry->get('voided')->value || $entry->get('state')->value !== 'proposed') {
+          throw new \DomainException('These entries can no longer be restored. Nothing was changed.');
+        }
+        $this->requireFreeCell($entry, $undo['kept']);
+        $entries[] = $entry;
+      }
+      foreach (self::submissionIds($entries) as $id) {
+        $this->reopen($this->loadOwn($id), $undo['closed']);
+      }
+      foreach ($entries as $entry) {
+        $this->persist($entry->set('voided', FALSE));
+      }
+    });
+  }
+
+  /**
+   * Closes a proposal without proposed entries; the one rule for every path.
+   *
+   * With recorded time it is a draft to submit, without it is discarded.
+   *
+   * @return string
+   *   The resulting state.
+   */
+  public function close(int $id): string {
+    $submission = $this->loadOwn($id);
+    if ($submission->get('state')->value === 'proposed' && $this->proposed([$id]) === []) {
+      $submission->serviceTransition = TRUE;
+      $submission->set('state', $this->entries([$id], 'recorded') === [] ? 'discarded' : 'draft')->save();
+    }
+    return $submission->get('state')->value;
+  }
+
+  /**
+   * Refuses to restore into a cell that holds time added since the discard.
+   *
+   * @param \Drupal\bb_track\Entity\Worklog $entry
+   *   The entry to restore.
+   * @param list<int> $kept
+   *   Entries that were live beside it when it was discarded.
+   */
+  private function requireFreeCell(Worklog $entry, array $kept): void {
+    $query = $this->entities->getStorage('bb_track_worklog')->getQuery()->accessCheck(FALSE)
+      ->condition('owner_user_id', $entry->getOwnerId())
+      ->condition('voided', 0)
+      ->condition('work_date', $entry->get('work_date')->value)
+      ->condition('project_id', $entry->get('project_id')->target_id);
+    $ticket = $entry->get('ticket_id')->target_id;
+    $ticket ? $query->condition('ticket_id', $ticket) : $query->notExists('ticket_id');
+    if (array_diff(array_map('intval', $query->execute()), $kept) !== []) {
+      throw new \DomainException('This day holds new time in the same place, so the discarded entries were not restored. Nothing was changed.');
+    }
+  }
+
+  /**
+   * Makes a closed proposal open again for its restored entries.
    *
    * @param \Drupal\bb_track\Entity\Submission $submission
-   *   The owned proposal.
-   * @param array<int, array> $changes
-   *   Duration, description, project and ticket per rendered entry.
-   * @param array<int, string> $versions
-   *   Version tokens of every rendered entry.
+   *   The stored submission.
+   * @param bool $closed
+   *   Whether discarding the day itself closed it as discarded.
    *
-   * @return int
-   *   Newly recorded entries, or zero for an unchanged replay.
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  public function save(Submission $submission, array $changes, array $versions): int {
-    $owner = $this->records->owner();
-    return $this->mutation->run('owner:' . $owner, function () use ($submission, $changes, $versions, $owner): int {
-      $fresh = $this->reloadOwn($submission, $owner);
-      $rows = $this->rows($fresh);
-      $this->checkRowSet($rows, $changes, $versions);
-      if ($fresh->get('state')->value === 'draft' && $this->isReplay($rows, $changes)) {
-        return 0;
-      }
-      if ($fresh->get('state')->value !== 'proposed' || $rows === []) {
-        throw new \DomainException('This proposal is no longer open or has no entries. Reload the submission.');
-      }
-      $plan = [];
-      foreach ($rows as $id => $row) {
-        if ($row->version() !== $versions[$id] || !$row->access('update')) {
-          throw new \DomainException('An entry changed or is no longer editable. Reload the submission.');
-        }
-        $plan[] = $this->prepareRow($row, $changes[$id]);
-      }
-      $recorded = 0;
-      foreach ($plan as $row) {
-        if ($row->get('state')->value === 'proposed') {
-          $row->set('state', 'recorded');
-          $recorded++;
-        }
-        $this->persist($row);
-      }
-      $fresh->serviceTransition = TRUE;
-      $fresh->set('state', 'draft')->save();
-      return $recorded;
-    });
-  }
-
-  /**
-   * Requires exactly the reviewed entries, including concurrent additions.
-   */
-  private function checkRowSet(array $rows, array $changes, array $versions): void {
-    $ids = array_keys($rows);
-    $changed = array_keys($changes);
-    $seen = array_keys($versions);
-    sort($ids);
-    sort($changed);
-    sort($seen);
-    if ($ids !== $changed || $ids !== $seen) {
-      throw new \DomainException('The submission entries changed. Reload the submission.');
+  private function reopen(Submission $submission, bool $closed): void {
+    $state = $submission->get('state')->value;
+    if ($state === 'submitted' || ($state === 'discarded' && !$closed)) {
+      throw new \DomainException('This week was submitted or its proposal discarded in the meantime. Nothing was changed.');
+    }
+    if ($state !== 'proposed') {
+      $submission->serviceTransition = TRUE;
+      $submission->set('state', 'proposed')->save();
     }
   }
 
   /**
-   * An unchanged repeated booking never writes again.
-   */
-  private function isReplay(array $rows, array $changes): bool {
-    foreach ($rows as $id => $row) {
-      $change = $changes[$id];
-      if ($row->get('state')->value !== 'recorded'
-        || (int) $row->get('duration_seconds')->value !== $change['duration_seconds']
-        || $row->get('description')->value !== $change['description']
-        || (int) $row->get('project_id')->target_id !== $change['project_id']
-        || (int) $row->get('ticket_id')->target_id !== (int) $change['ticket_id']
-        || (isset($change['account_id']) && (int) $row->get('account_id')->target_id !== (int) $change['account_id'])) {
-        return FALSE;
-      }
-    }
-    return TRUE;
-  }
-
-  /**
-   * Validates a detached copy so failed validation cannot alter cached rows.
-   */
-  private function prepareRow(Worklog $row, array $change): Worklog {
-    WorkTimeRules::seconds($change['duration_seconds']);
-    $this->assignments->recordingTarget($change['project_id'], $change['ticket_id']);
-    $copy = clone $row;
-    foreach (['duration_seconds', 'description', 'project_id', 'ticket_id'] as $field) {
-      $copy->set($field, $change[$field]);
-    }
-    // The reviewer's choice is checked against the (possibly reassigned)
-    // target; without one the target's own account is resolved.
-    $copy->set('account_id', $this->assignments->assignment($change['project_id'], $change['ticket_id'], $change['account_id'] ?? NULL)['id']);
-    $violations = $copy->validate();
-    if ($violations->count() > 0) {
-      throw new \DomainException((string) $violations->get(0)->getMessage());
-    }
-    return $copy;
-  }
-
-  /**
-   * Removes the proposed rows and closes the proposal.
+   * Live entries of the owned submissions in one state.
    *
-   * @return int
-   *   Rows removed; 0 when the proposal was already closed.
+   * @param list<int> $ids
+   *   Submission ids.
+   * @param string $state
+   *   Entry state.
+   *
+   * @return list<\Drupal\bb_track\Entity\Worklog>
+   *   Entries in chronological order.
    */
-  public function discard(Submission $submission): int {
-    $owner = $this->records->owner();
-    return $this->mutation->run('owner:' . $owner, function () use ($submission, $owner): int {
-      $fresh = $this->reloadOwn($submission, $owner);
-      if ($fresh->get('state')->value !== 'proposed') {
-        return 0;
-      }
-      $storage = $this->entities->getStorage('bb_track_worklog');
-      $rows = $storage->loadByProperties([
-        'submission_id' => $fresh->id(),
-        'state' => 'proposed',
-        'voided' => 0,
-      ]);
-      // Sourced rows become voided tombstones, so a retry cannot revive them.
-      $storage->delete($rows);
-      $fresh->serviceTransition = TRUE;
-      $fresh->set('state', 'discarded')->save();
-      return count($rows);
-    });
+  private function entries(array $ids, string $state): array {
+    if ($ids === []) {
+      return [];
+    }
+    $storage = $this->entities->getStorage('bb_track_worklog');
+    $found = $storage->getQuery()->accessCheck(FALSE)
+      ->condition('submission_id', $ids, 'IN')
+      ->condition('owner_user_id', $this->records->owner())
+      ->condition('state', $state)
+      ->condition('voided', 0)->sort('work_date')->sort('id')->execute();
+    $storage->resetCache($found);
+    /** @var list<\Drupal\bb_track\Entity\Worklog> $entries */
+    $entries = array_values($storage->loadMultiple($found));
+    return $entries;
+  }
+
+  /**
+   * The submissions the entries belong to.
+   *
+   * @param list<\Drupal\bb_track\Entity\Worklog> $entries
+   *   Entries.
+   *
+   * @return list<int>
+   *   Submission ids.
+   */
+  public static function submissionIds(array $entries): array {
+    return array_values(array_unique(array_filter(array_map(
+      static fn (Worklog $entry): int => (int) $entry->get('submission_id')->target_id,
+      $entries,
+    ))));
   }
 
   /**
    * Loads the stored submission and requires the current owner.
    */
-  private function reloadOwn(Submission $submission, int $owner): Submission {
-    $storage = $this->entities->getStorage('bb_track_submission');
-    $fresh = $storage->loadUnchanged($submission->id());
-    if (!$fresh instanceof Submission || (int) $fresh->getOwnerId() !== $owner) {
+  private function loadOwn(int $id): Submission {
+    $submission = $this->entities->getStorage('bb_track_submission')->loadUnchanged($id);
+    if (!$submission instanceof Submission || (int) $submission->getOwnerId() !== $this->records->owner()) {
       throw new \DomainException('Submission unavailable.');
     }
-    return $fresh;
+    return $submission;
   }
 
 }

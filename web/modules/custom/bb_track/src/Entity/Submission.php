@@ -46,15 +46,18 @@ final class Submission extends ContentEntityBase implements EntityOwnerInterface
   }
 
   /**
-   * Allowed state changes; proposal changes also need $serviceTransition.
+   * Allowed state changes; those of a proposal also need $serviceTransition.
+   *
+   * Only Undo leads back to proposed.
    */
   public const TRANSITIONS = [
-    'draft' => ['submitted'],
+    'draft' => ['submitted', 'proposed'],
     'proposed' => ['draft', 'discarded'],
+    'discarded' => ['proposed'],
   ];
 
   /**
-   * Set only by the week save and the proposal service.
+   * Set only by the proposal service.
    */
   public bool $serviceTransition = FALSE;
 
@@ -110,7 +113,7 @@ final class Submission extends ContentEntityBase implements EntityOwnerInterface
       return in_array($state, ['draft', 'proposed'], TRUE);
     }
     return $from === $state
-      || (in_array($state, self::TRANSITIONS[$from] ?? [], TRUE) && ($from !== 'proposed' || $this->serviceTransition));
+      || (in_array($state, self::TRANSITIONS[$from] ?? [], TRUE) && (!in_array('proposed', [$from, $state], TRUE) || $this->serviceTransition));
   }
 
   /**

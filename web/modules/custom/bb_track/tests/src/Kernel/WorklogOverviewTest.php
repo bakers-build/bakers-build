@@ -14,6 +14,7 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\bb_track\Controller\SubmissionController;
 use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
@@ -324,18 +325,7 @@ final class WorklogOverviewTest extends KernelTestBase {
    * Hours on another workspace's project stay off this workspace's list.
    */
   public function testOtherWorkspaceHoursAreExcluded(): void {
-    $other = $this->container->get('entity_type.manager')
-      ->getStorage('bb_workspace')
-      ->create([
-        'name' => 'Workspace B',
-        'slug' => 'workspace-b',
-        'owner_user_id' => $this->worldOwner->id(),
-      ]);
-    $other->save();
-    self::assertInstanceOf(BbWorkspaceInterface::class, $other);
-    $foreign_group = $this->createGroup('Foreign customer', $other);
-    $foreign_project = $this->createProject('PRJF', $foreign_group);
-    $this->addMembership($other, $this->employee, ['lead']);
+    $foreign_project = $this->createForeignProject();
     $this->createRecorded($this->employee, [
       'work_date' => '2026-10-06',
       'duration_seconds' => 3600,
@@ -612,6 +602,7 @@ final class WorklogOverviewTest extends KernelTestBase {
       'https://example.com/' . $ws . '/time',
       '//example.com/' . $ws . '/time',
       '/' . $ws . '/projects',
+      '/time/submission/6b0f6a52-5e6d-4b9e-8f43-0c6a1f9d2a11',
       '/' . $ws . '/time?person=abc',
       '/' . $ws . '/time?mode=month',
       '/' . $ws . '/time?billing=paid',
@@ -806,11 +797,181 @@ final class WorklogOverviewTest extends KernelTestBase {
     self::assertSame('Not booked', trim($card->filter('[data-badge]')->text()));
     self::assertSame('2 entries · Mon 5 – Wed 7 Oct · 3:30 h · prepared yesterday at 08:12 from your runs and activities', trim($card->filter('p')->text()));
     self::assertSame(
-      ['Proposed — recorded when you save the week', 'Recorded'],
+      ['Proposed — save or discard each day above its column', 'Recorded'],
       $card->filter('li')->each(static fn (Crawler $li): string => trim($li->text())),
     );
     self::assertStringContainsString('Discard proposal', $card->text());
     self::assertStringContainsString('proposed entries included', $page->filter('form.bb-track-week-form')->text());
+  }
+
+  /**
+   * Only days with proposed time offer Save and Discard, named by day.
+   */
+  public function testOnlyProposedDaysOfferSaveAndDiscard(): void {
+    $this->proposedRow($this->employee, '2026-10-05', 5400);
+    $this->proposedRow($this->employee, '2026-10-07', 7200);
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-08', 'duration_seconds' => 3600]);
+    $page = $this->week();
+    self::assertSame(
+      ['Save Mon 05', 'Discard Mon 05', 'Save Wed 07', 'Discard Wed 07'],
+      $page->filter('table thead button')->each(static fn (Crawler $button): string => (string) $button->attr('aria-label')),
+    );
+    // Enter in a cell presses the form's first submit button.
+    self::assertSame('Save week', $page->filter('form.bb-track-week-form [type="submit"]')->first()->attr('value'));
+  }
+
+  /**
+   * Saving a day keeps what was typed on other days, right or wrong.
+   */
+  public function testSavedDayKeepsTypedValuesOfOtherDays(): void {
+    $p = $this->projectP->id();
+    $monday = $this->proposedRow($this->employee, '2026-10-05', 5400);
+    $tuesday = $this->proposedRow($this->employee, '2026-10-06', 7200);
+    $page = $this->week();
+    $version = $tuesday->version();
+    // Another tab changes Tuesday while the reader types there.
+    Worklog::load($tuesday->id())->set('description', 'Other tab')->save();
+    $page = $this->pressDay($page, 'save_day', '2026-10-05', ["2026-10-05:$p:0" => '1:15', "2026-10-06:$p:0" => 'abc']);
+    self::assertSame('recorded', $this->stored($monday)->get('state')->value);
+    self::assertEquals(4500, $this->stored($monday)->get('duration_seconds')->value);
+    self::assertSame('proposed', $this->stored($tuesday)->get('state')->value);
+    self::assertSame('abc', $page->filter("input[name=\"cells[2026-10-06:$p:0][duration]\"]")->attr('value'));
+    self::assertSame($version, $page->filter("input[name=\"cells[2026-10-06:$p:0][version]\"]")->attr('value'));
+    self::assertStringContainsString('Mon 05 saved: 1 entry, 1:15 h are recorded. The rest stays proposed.', $this->cardText($page));
+    self::assertStringContainsString('1 entry · Tue 6 Oct · 2:00 h', $this->cardText($page));
+    self::assertSame(['Save Tue 06', 'Discard Tue 06'], $page->filter('table thead button')->each(static fn (Crawler $button): string => (string) $button->attr('aria-label')));
+    // The toolbar total already counts the shorter Monday.
+    self::assertSame('11700', $page->filter('[data-sheet-sum="total"]')->first()->attr('data-sheet-seconds'));
+  }
+
+  /**
+   * A wrong value on the saved day marks its cell and stores nothing.
+   */
+  public function testWrongValueOnTheSavedDayMarksItsCell(): void {
+    $p = $this->projectP->id();
+    $monday = $this->proposedRow($this->employee, '2026-10-05', 5400);
+    $page = $this->pressDay($this->week(), 'save_day', '2026-10-05', [
+      "2026-10-05:$p:0" => '25:61',
+      "2026-10-06:$p:0" => '1:00',
+    ]);
+    self::assertSame('proposed', $this->stored($monday)->get('state')->value);
+    $cell = $page->filter("input[name=\"cells[2026-10-05:$p:0][duration]\"]");
+    self::assertSame('25:61', $cell->attr('value'));
+    self::assertSame('true', $cell->attr('aria-invalid'));
+    self::assertSame('1:00', $page->filter("input[name=\"cells[2026-10-06:$p:0][duration]\"]")->attr('value'));
+    self::assertStringContainsString('Mon 05 was not saved.', $this->errors());
+  }
+
+  /**
+   * Saving the last proposed day leaves the draft card with the result.
+   */
+  public function testSavingTheLastDayLeavesSubmittableWeek(): void {
+    $this->proposedRow($this->employee, '2026-10-05', 5400);
+    $card = $this->cardText($this->pressDay($this->week(), 'save_day', '2026-10-05'));
+    self::assertStringContainsString('This week is not submitted', $card);
+    self::assertStringContainsString('Mon 05 saved: 1 entry, 1:30 h are recorded.', $card);
+    self::assertStringNotContainsString('stays proposed', $card);
+  }
+
+  /**
+   * A discarded day offers Undo, which brings the same entries back.
+   */
+  public function testDiscardedDayCanBeUndone(): void {
+    $p = $this->projectP->id();
+    $q = $this->projectQ->id();
+    // The only entry of its row: the row stays for the value typed beside it.
+    $wednesday = $this->proposedRow($this->employee, '2026-10-07', 7200, $this->projectQ);
+    $this->proposedRow($this->employee, '2026-10-05', 5400);
+    $page = $this->pressDay($this->week(), 'discard_day', '2026-10-07', [
+      "2026-10-06:$q:0" => '0:45',
+      "2026-10-05:$p:0" => '1:00',
+    ]);
+    self::assertTrue((bool) $this->stored($wednesday)->get('voided')->value);
+    self::assertStringContainsString('Wed 07 discarded · 1 proposed entry, 2:00 h', $page->filter('form.bb-track-week-form [role="status"]')->text());
+    $undo = $page->filter('button[name="undo_day"]');
+    self::assertSame('Undo discarding Wed 07', $undo->attr('aria-label'));
+    self::assertSame('0:45', $page->filter("input[name=\"cells[2026-10-06:$q:0][duration]\"]")->attr('value'));
+    self::assertSame('', (string) $page->filter("input[name=\"cells[2026-10-07:$q:0][duration]\"]")->attr('value'));
+
+    $page = $this->pressDay($page, 'undo_day', '2026-10-07');
+    self::assertFalse((bool) $this->stored($wednesday)->get('voided')->value);
+    self::assertSame('2:00', $page->filter("input[name=\"cells[2026-10-07:$q:0][duration]\"]")->attr('value'));
+    self::assertSame('0:45', $page->filter("input[name=\"cells[2026-10-06:$q:0][duration]\"]")->attr('value'));
+    self::assertSame('1:00', $page->filter("input[name=\"cells[2026-10-05:$p:0][duration]\"]")->attr('value'));
+    self::assertCount(0, $page->filter('button[name="undo_day"]'));
+  }
+
+  /**
+   * A day that changed since it was shown is neither saved nor discarded.
+   */
+  public function testOutdatedDayClickChangesNothing(): void {
+    foreach (['save_day', 'discard_day'] as $index => $action) {
+      $date = '2026-10-0' . (5 + $index);
+      $row = $this->proposedRow($this->employee, $date, 5400);
+      $page = $this->week();
+      Worklog::load($row->id())->set('duration_seconds', 60)->save();
+      $this->pressDay($page, $action, $date);
+      self::assertStringContainsString('has changed since you opened it', $this->errors());
+      self::assertSame('proposed', $this->stored($row)->get('state')->value);
+      self::assertFalse((bool) $this->stored($row)->get('voided')->value);
+    }
+    // An Undo the page never offered.
+    $this->pressDay($this->week(), 'undo_day', '2026-10-05');
+    self::assertStringContainsString('Nothing was changed', $this->errors());
+  }
+
+  /**
+   * The card counts the whole proposal and links its other weeks.
+   */
+  public function testCardNamesTheProposalsOtherWeeks(): void {
+    $here = $this->proposedRow($this->employee, '2026-10-05', 5400);
+    $this->joinProposal($here, '2026-09-28', 3600);
+    $this->joinProposal($here, '2026-09-30', 1800);
+    $page = $this->week();
+    $card = $this->cardText($page);
+    self::assertStringContainsString('3 entries · Mon 28 Sep – Mon 5 Oct · 3:00 h', $card);
+    self::assertStringContainsString('1 of them is in this week. 2 entries (1:30 h) are in 28 Sep – 4 Oct and stay proposed until you save that week.', $card);
+    $link = $page->filter('section[aria-labelledby^="notice-card-"] a')->reduce(static fn (Crawler $a): bool => str_starts_with($a->text(), 'Open '));
+    self::assertStringStartsWith('Open 28 Sep – 4 Oct', $link->text());
+    self::assertStringContainsString('mode=week&date=2026-09-28', (string) $link->attr('href'));
+    self::assertStringContainsString('Saving records the 1 proposed entry of this week. The 2 entries of 28 Sep – 4 Oct stay proposed.', $page->filter('form.bb-track-week-form')->text());
+  }
+
+  /**
+   * The card counts entries a filter hides and says they are not shown.
+   */
+  public function testCardSaysWhatFiltersHide(): void {
+    $shown = $this->proposedRow($this->employee, '2026-10-05', 5400);
+    $hidden = $this->joinProposal($shown, '2026-10-05', 1800, $this->projectQ);
+    $query = ['project' => (string) $this->projectP->id()];
+    $card = $this->cardText($this->week($query));
+    self::assertStringContainsString('2 entries · Mon 5 Oct · 2:00 h', $card);
+    self::assertStringContainsString('1 entry (0:30 h) of this week is not shown here', $card);
+    // The day buttons act on the shown entries only.
+    $this->pressDay($this->week($query), 'discard_day', '2026-10-05', [], $query);
+    self::assertTrue((bool) $this->stored($shown)->get('voided')->value);
+    self::assertFalse((bool) $this->stored($hidden)->get('voided')->value);
+  }
+
+  /**
+   * The submission address leads its owner to the week of the first entry.
+   */
+  public function testSubmissionAddressLeadsToTheWeek(): void {
+    $row = $this->proposedRow($this->employee, '2026-10-06', 5400);
+    $this->week();
+    $submission = $row->get('submission_id')->entity;
+    self::assertInstanceOf(Submission::class, $submission);
+    $target = fn (): string => (new SubmissionController($this->container->get('entity_type.manager'), $this->container->get('current_user')))->week($submission)->getTargetUrl();
+    self::assertStringEndsWith('/' . $this->workspace->getSlug() . '/time?mode=week&date=2026-10-06', $target());
+    // A second workspace: only the personal calendar shows everything.
+    $other = $this->createForeignProject();
+    $this->joinProposal($row, '2026-10-07', 1800, $other);
+    self::assertStringEndsWith('/user/' . $this->employee->id() . '/time?mode=week&date=2026-10-06', $target());
+    // Without entries it is the current week.
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog');
+    $storage->delete($storage->loadByProperties(['submission_id' => $submission->id()]));
+    self::assertStringEndsWith('/user/' . $this->employee->id() . '/time?mode=week', $target());
+    self::assertFalse($submission->access('view', $this->peer));
   }
 
   /**
@@ -1415,6 +1576,113 @@ final class WorklogOverviewTest extends KernelTestBase {
       $markup = $this->renderDisplay($this->calendar($display, $w['L'], $attributes, $query), $display);
       self::assertStringContainsString('name="billing"', $markup, $display);
     }
+  }
+
+  /**
+   * The rendered own week of 2026-10-05.
+   *
+   * @param array<string, string> $filters
+   *   Extra calendar query.
+   */
+  private function week(array $filters = []): Crawler {
+    return new Crawler($this->renderView($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05'] + $filters)));
+  }
+
+  /**
+   * Presses a day button of a rendered week as a browser does.
+   *
+   * @param \Symfony\Component\DomCrawler\Crawler $page
+   *   The page that offers the button.
+   * @param string $action
+   *   The button's name.
+   * @param string $date
+   *   The button's value.
+   * @param array<string, string> $typed
+   *   Typed durations by cell key.
+   * @param array<string, string> $filters
+   *   Extra calendar query.
+   *
+   * @return \Symfony\Component\DomCrawler\Crawler
+   *   The answering page.
+   */
+  private function pressDay(Crawler $page, string $action, string $date, array $typed = [], array $filters = []): Crawler {
+    $pairs = [rawurlencode($action) . '=' . $date];
+    $page->filter('form.bb-track-week-form input:not([type="submit"])')->each(static function (Crawler $input) use (&$pairs, $typed): void {
+      $name = (string) $input->attr('name');
+      $key = preg_match('/^cells\[(.+)\]\[duration\]$/', $name, $match) === 1 ? $match[1] : '';
+      $pairs[] = rawurlencode($name) . '=' . rawurlencode($typed[$key] ?? (string) $input->attr('value'));
+    });
+    parse_str(implode('&', $pairs), $post);
+    $query = ['mode' => 'week', 'date' => '2026-10-05'] + $filters;
+    $view = $this->overview($this->employee, $query);
+    $stack = $this->container->get('request_stack');
+    $get = $stack->getCurrentRequest();
+    self::assertInstanceOf(Request::class, $get);
+    $request = Request::create('/time?' . http_build_query($query), 'POST', $post);
+    $request->attributes->add($get->attributes->all());
+    $request->setSession($get->getSession());
+    $stack->push($request);
+    $this->container->get('messenger')->deleteAll();
+    return new Crawler($this->renderView($view));
+  }
+
+  /**
+   * The text of the week's card, on one line.
+   */
+  private function cardText(Crawler $page): string {
+    return trim((string) preg_replace('/\s+/', ' ', $page->filter('section[aria-labelledby^="notice-card-"]')->text()));
+  }
+
+  /**
+   * The error messages of the last request.
+   */
+  private function errors(): string {
+    return strip_tags(implode(' ', array_map('strval', $this->container->get('messenger')->messagesByType('error'))));
+  }
+
+  /**
+   * The entry as stored.
+   */
+  private function stored(Worklog $entry): Worklog {
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($entry->id());
+    self::assertInstanceOf(Worklog::class, $stored);
+    return $stored;
+  }
+
+  /**
+   * A project of a second workspace the employee leads too.
+   */
+  private function createForeignProject(): BbProjectInterface {
+    $other = $this->container->get('entity_type.manager')
+      ->getStorage('bb_workspace')
+      ->create([
+        'name' => 'Workspace B',
+        'slug' => 'workspace-b',
+        'owner_user_id' => $this->worldOwner->id(),
+      ]);
+    $other->save();
+    self::assertInstanceOf(BbWorkspaceInterface::class, $other);
+    $foreign_group = $this->createGroup('Foreign customer', $other);
+    $project = $this->createProject('PRJF', $foreign_group);
+    $this->addMembership($other, $this->employee, ['lead']);
+    return $project;
+  }
+
+  /**
+   * Adds a proposed entry to another entry's proposal.
+   */
+  private function joinProposal(Worklog $first, string $date, int $seconds, ?BbProjectInterface $project = NULL): Worklog {
+    $this->container->get('current_user')->setAccount($this->employee);
+    return $this->container->get('bb_track.activity_input')->input([
+      'source_system' => 'test',
+      'source_key' => 'joined-' . $date . '-' . $seconds,
+      'source_version' => '1',
+      'work_date' => $date,
+      'description' => 'Proposed work',
+      'project_id' => (int) ($project ?? $this->projectP)->id(),
+      'duration_seconds' => $seconds,
+      'submission_id' => (int) $first->get('submission_id')->target_id,
+    ]);
   }
 
   /**

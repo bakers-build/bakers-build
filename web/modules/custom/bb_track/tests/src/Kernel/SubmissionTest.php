@@ -90,6 +90,29 @@ final class SubmissionTest extends WorkTimeTestBase {
   }
 
   /**
+   * Only the proposal service reopens a closed proposal, never a submitted one.
+   */
+  public function testOnlyTheServiceReopensProposals(): void {
+    foreach (['draft', 'discarded'] as $closed) {
+      $submission = Submission::create(['state' => 'proposed']);
+      $submission->save();
+      $submission->serviceTransition = TRUE;
+      $submission->set('state', $closed)->save();
+      self::assertRejected(Submission::load($submission->id())->set('state', 'proposed'), "$closed -> proposed");
+      $again = $this->container->get('entity_type.manager')->getStorage('bb_track_submission')->loadUnchanged($submission->id());
+      self::assertInstanceOf(Submission::class, $again);
+      $again->serviceTransition = TRUE;
+      $again->set('state', 'proposed')->save();
+      self::assertSame('proposed', Submission::load($submission->id())->get('state')->value);
+    }
+    $submitted = Submission::create();
+    $submitted->save();
+    $submitted->set('state', 'submitted')->save();
+    $submitted->serviceTransition = TRUE;
+    self::assertRejected($submitted->set('state', 'proposed'), 'submitted -> proposed');
+  }
+
+  /**
    * Asserts that saving the submission is refused by its state rules.
    */
   private static function assertRejected(Submission $submission, string $case): void {

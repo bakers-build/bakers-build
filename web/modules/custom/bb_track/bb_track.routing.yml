@@ -119,18 +119,26 @@ bb_track.account_edit:
 entity.bb_track_submission.canonical:
   path: '/time/submission/{bb_track_submission}'
   defaults:
-    _form: '\Drupal\bb_track\Form\SubmissionReviewForm'
-    _title: 'Submission'
-    _description: 'Review the hours of this time submission.'
+    _controller: '\Drupal\bb_track\Controller\SubmissionController::week'
   requirements:
     _entity_access: 'bb_track_submission.view'
     _user_is_logged_in: 'TRUE'
   options:
-    _bb_user_area: TRUE
     parameters:
       bb_track_submission:
         type: entity:bb_track_submission
         converter: bb_core.paramconverter.entity_uuid
+
+# Several ids joined by "_": one week can show several open proposals. The form
+# refuses any that is not the reader's own.
+bb_track.proposal.discard:
+  path: '/time/proposal/{submissions}/discard'
+  defaults:
+    _form: '\Drupal\bb_track\Form\ProposalDiscardForm'
+    _title: 'Discard this proposal?'
+  requirements:
+    _user_is_logged_in: 'TRUE'
+    submissions: '\d+(_\d+)*'
 
 # The ticket inspector's Billing row posts here, never to the ticket page:
 # that page's Properties form claims every POST to its own address.

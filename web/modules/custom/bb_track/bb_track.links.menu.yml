@@ -7,7 +7,6 @@ bb_track.account.time:
   weight: 1
   options:
     icon: clock
-    active_routes: [entity.bb_track_submission.canonical]
 
 bb_track.account.schedule:
   title: 'Schedule'
