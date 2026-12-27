@@ -65,9 +65,9 @@ final class WorkspaceAnchorContractTest extends KernelTestBase {
     // Exactly one of project_id / workspace_id; neither is required alone.
     'bb_ticket_template' => 'scope',
     'bb_environment' => 'project_id',
+    'bb_milestone' => 'project_id',
     'bb_conductor' => 'project_id',
     'bb_thread' => 'project_id',
-    'bb_milestone' => 'project_id',
     // Each bundle requires its own subject.
     'bb_run' => 'bundle',
     'bb_comment' => 'ticket_id',
