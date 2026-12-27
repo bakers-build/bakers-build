@@ -107,6 +107,16 @@ final class BillingSheetController implements ContainerInjectionInterface {
       'details' => $this->zone($this->t('Details'), $this->table(['label' => '', 'value' => ''], $this->detailRows($read))),
       'totals' => $this->zone($this->t('Totals'), $this->table(['label' => '', 'value' => ''], $this->totalRows($read))),
     ];
+    if ($read['fees'] !== []) {
+      $content['fees'] = $this->zone($this->t('Fees'), $this->table(
+        ['fee' => $this->t('Fee'), 'amount' => $this->t('Amount')],
+        array_map(fn(array $fee): array => [
+          'fee' => $this->text($fee['label']),
+          'amount' => $this->text($this->money($fee['amount'])),
+        ], $read['fees']),
+        ['amount'],
+      ));
+    }
     foreach ($read['persons'] as $person) {
       $heading = $person['name'] . ' · ' . $this->hours($person['seconds']) . ($person['amount'] === NULL ? '' : ' · ' . $this->money($person['amount']));
       $content['person_' . $person['uid']] = $this->zone($heading, $this->table(

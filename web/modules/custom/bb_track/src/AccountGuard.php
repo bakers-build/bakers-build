@@ -77,11 +77,12 @@ final class AccountGuard {
       static fn (mixed $value, string $name): bool => is_numeric($value) ? (float) $value !== (float) $stored[$name] : $value !== $stored[$name],
       ARRAY_FILTER_USE_BOTH,
     ));
+    // First: a fee on a sheet is also released, but cannot be taken back.
+    $this->checkTaken($billing_account, $kind, $changed);
     $locked = ['billing_type', 'fee_kind', 'fixed_fee', 'fee_planned'];
     if ($kind === 'single' && !$original->get('fee_released')->isEmpty() && array_intersect($changed, $locked) !== []) {
       throw new \DomainException('The fee is released. Take the release back before changing it.');
     }
-    $this->checkTaken($billing_account, $kind, $changed);
   }
 
   /**

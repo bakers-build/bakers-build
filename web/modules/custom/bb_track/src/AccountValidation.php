@@ -177,11 +177,12 @@ final class AccountValidation {
    */
   public static function merge(array $stored, array $given): array {
     $terms = $given + $stored;
-    if ($terms['billing_type'] !== 'fixed_fee') {
-      $terms['fee_kind'] = $given['fee_kind'] ?? NULL;
+    $shape = $terms['billing_type'];
+    if ($shape === 'fixed_fee') {
+      $shape = $terms['fee_kind'] ?? 'single';
     }
-    $shape = $terms['billing_type'] === 'fixed_fee' ? $terms['fee_kind'] ?? 'single' : $terms['billing_type'];
-    $foreign = isset(self::SHAPES[$shape]) ? array_diff(self::TERMS, ['billing_type'], self::SHAPES[$shape][1], array_keys($given)) : [];
+    // An unknown type or kind keeps all terms; terms() refuses it.
+    $foreign = array_diff(self::TERMS, ['billing_type'], self::SHAPES[$shape][1] ?? self::TERMS, array_keys($given));
     $empty = ['budget_kind' => 'none', 'budget_resets_monthly' => FALSE];
     foreach ($foreign as $name) {
       $terms[$name] = $empty[$name] ?? NULL;

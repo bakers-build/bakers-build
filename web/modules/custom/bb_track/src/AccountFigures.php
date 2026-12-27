@@ -72,16 +72,14 @@ final class AccountFigures {
       'amount' => self::cents($value),
       default => NULL,
     };
+    $rows = $this->time($account);
+    $ready = $type === 'non_billable' ? 0 : self::seconds($rows, 'billed', FALSE);
     // A budget of the month is compared with that month's time only.
-    $month = $account->get('budget_resets_monthly')->value ? $this->fees->currentMonth() : NULL;
-    $recorded = $ready = 0;
-    foreach ($this->time($account) as $row) {
-      $recorded += $month === NULL || $row['month'] === $month ? $row['seconds'] : 0;
-      $ready += $row['billed'] ? 0 : $row['seconds'];
-    }
+    $recorded = $account->get('budget_resets_monthly')->value
+      ? self::seconds($rows, 'month', $this->fees->currentMonth())
+      : array_sum(array_column($rows, 'seconds'));
     $amount = self::cost($recorded, $rate);
     $used = $unit === 'hours' ? $recorded : $amount;
-    $billable = $type !== 'non_billable';
     return [
       'unit' => $unit,
       'rate' => $rate,
@@ -90,11 +88,25 @@ final class AccountFigures {
         'recorded_seconds' => $recorded,
         'recorded_amount' => $amount,
         'remaining' => $budget === NULL || $used === NULL ? NULL : $budget - $used,
-        'ready_seconds' => $billable ? $ready : 0,
-        'ready_amount' => $billable ? self::cost($ready, $rate) : 0,
+        'ready_seconds' => $ready,
+        'ready_amount' => $type === 'non_billable' ? 0 : self::cost($ready, $rate),
       ],
       'parts' => [],
     ];
+  }
+
+  /**
+   * The seconds of the rows with this value.
+   *
+   * @param list<array<string, mixed>> $rows
+   *   Rows of time().
+   * @param string $key
+   *   The row key to compare.
+   * @param mixed $value
+   *   Its value.
+   */
+  private static function seconds(array $rows, string $key, mixed $value): int {
+    return array_sum(array_column(array_filter($rows, static fn (array $row): bool => $row[$key] === $value), 'seconds'));
   }
 
   /**

@@ -143,16 +143,21 @@ final class AccountFees {
       default => [],
     };
     $sheets = $fees === [] ? [] : $this->sheets($account);
-    foreach (array_intersect_key($sheets, $fees) as $key => $sheet) {
-      $fees[$key]['sheet'] = [
-        'uuid' => (string) $sheet->uuid(),
-        'number' => (string) $sheet->get('number')->value,
-        'state' => (string) $sheet->get('state')->value,
-      ];
-      if ($fees[$key]['sheet']['state'] === 'billed') {
-        $snapshot = json_decode((string) $sheet->get('snapshot')->value, TRUE);
-        $fees[$key]['amount'] = array_column($snapshot['fees'] ?? [], 'amount', 'key')[$key] ?? $fees[$key]['amount'];
+    foreach ($fees as $key => $fee) {
+      if (!isset($sheets[$key])) {
+        continue;
       }
+      $state = (string) $sheets[$key]->get('state')->value;
+      $fee['sheet'] = [
+        'uuid' => (string) $sheets[$key]->uuid(),
+        'number' => (string) $sheets[$key]->get('number')->value,
+        'state' => $state,
+      ];
+      if ($state === 'billed') {
+        $snapshot = json_decode((string) $sheets[$key]->get('snapshot')->value, TRUE);
+        $fee['amount'] = array_column($snapshot['fees'] ?? [], 'amount', 'key')[$key] ?? $fee['amount'];
+      }
+      $fees[$key] = $fee;
     }
     return $fees;
   }
@@ -209,7 +214,7 @@ final class AccountFees {
   /**
    * The fee, if it can be released or taken back at all.
    *
-   * @return array<string, mixed>
+   * @return array{label: string, amount: int, planned: ?string, released: ?int, released_by: ?array{uid: int, name: string}, due: bool, sheet: ?array{uuid: string, number: string, state: string}}
    *   The fee as fees() returns it.
    */
   private function releasable(Account $account, string $key): array {
@@ -291,7 +296,7 @@ final class AccountFees {
   /**
    * The monthly fee per month from the first up to now or the last month.
    *
-   * @return array<string, array<string, mixed>>
+   * @return array<string, array{label: string, amount: int, planned: ?string, released: ?int, released_by: ?array{uid: int, name: string}, due: bool, sheet: ?array{uuid: string, number: string, state: string}}>
    *   Fees by key.
    */
   private function months(Account $account): array {
@@ -301,7 +306,9 @@ final class AccountFees {
     $month = new \DateTimeImmutable($account->get('month_first')->value . '-01');
     while ($month->format('Y-m') <= $last) {
       $name = $month->format('Y-m');
-      $fees['month:' . $name] = ['due' => $name < $current] + self::fee($name, $account->get('fixed_fee')->value);
+      $fee = self::fee($name, $account->get('fixed_fee')->value);
+      $fee['due'] = $name < $current;
+      $fees['month:' . $name] = $fee;
       $month = $month->modify('+1 month');
     }
     return $fees;
@@ -310,7 +317,7 @@ final class AccountFees {
   /**
    * One fee on no sheet yet.
    *
-   * @return array<string, mixed>
+   * @return array{label: string, amount: int, planned: ?string, released: ?int, released_by: ?array{uid: int, name: string}, due: bool, sheet: ?array{uuid: string, number: string, state: string}}
    *   The fee.
    */
   private static function fee(string $label, ?string $amount, ?string $planned = NULL, mixed $released = NULL, mixed $user = NULL): array {
