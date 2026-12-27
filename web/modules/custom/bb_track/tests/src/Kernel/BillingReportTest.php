@@ -67,6 +67,18 @@ final class BillingReportTest extends WorkTimeTestBase {
   }
 
   /**
+   * Non-billable time counts in the hours and in none of the billing columns.
+   */
+  public function testNonBillableTimeIsNoOpenTime(): void {
+    $this->worklog(3600);
+    $free = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($this->worklog(1800)->id());
+    assert($free instanceof Worklog);
+    $free->setNonBillable(TRUE)->save();
+    $node = $this->find($this->report(), 'a' . $this->accountId);
+    self::assertSame([5400, 3600, 0, 0], [$node['hours'], $node['open'], $node['draft'], $node['billed']]);
+  }
+
+  /**
    * Hours count on the account the worklog was booked on.
    */
   public function testHoursStayOnTheWorklogsOwnAccount(): void {

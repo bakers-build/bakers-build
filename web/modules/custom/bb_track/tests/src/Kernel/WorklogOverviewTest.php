@@ -1362,6 +1362,23 @@ final class WorklogOverviewTest extends KernelTestBase {
   }
 
   /**
+   * Non-billable time counts in day and week totals, not in the open filter.
+   */
+  public function testNonBillableTimeCountsInTotalsNotInOpen(): void {
+    $open = $this->createRecorded($this->employee, ['work_date' => '2026-10-06', 'duration_seconds' => 3600]);
+    $free = $this->createRecorded($this->employee, ['work_date' => '2026-10-06', 'duration_seconds' => 1800]);
+    $free = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($free->id());
+    assert($free instanceof Worklog);
+    $free->setNonBillable(TRUE)->save();
+    foreach (['day', 'week'] as $mode) {
+      $query = ['mode' => $mode, 'date' => '2026-10-06'];
+      self::assertSame('1:30', $this->total($this->overview($this->employee, $query)), $mode);
+      self::assertSame('1:00', $this->total($this->overview($this->employee, $query + ['billing' => 'open'])), $mode);
+    }
+    self::assertSame([(int) $open->id()], $this->rowIds($this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-06', 'billing' => 'open'])));
+  }
+
+  /**
    * A billing filter shows the own week read-only, as filtered as its total.
    */
   public function testBillingFilterShowsOwnWeekReadOnly(): void {

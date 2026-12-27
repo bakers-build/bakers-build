@@ -123,6 +123,26 @@ final class BillingSheetsCreateTest extends WorkTimeTestBase {
   }
 
   /**
+   * Non-billable time joins no sheet, neither by period nor by UUID.
+   */
+  public function testNonBillableTimeJoinsNoSheet(): void {
+    $billable = $this->worklog('2026-08-04');
+    $free = $this->worklog('2026-08-05');
+    $this->makeNonBillable($free);
+    try {
+      $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', [$free->uuid()], NULL);
+      self::fail('Not refused.');
+    }
+    catch (\InvalidArgumentException $error) {
+      self::assertStringContainsString('is not open in this account and period', $error->getMessage());
+    }
+    $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    self::assertSame([(int) $billable->id()], $this->members($sheet));
+    $this->expectException(\InvalidArgumentException::class);
+    $this->sheets()->update($sheet, [$free->uuid()], [], NULL);
+  }
+
+  /**
    * Every refused create leaves no sheet and no linked worklog.
    */
   public function testRefusalsSaveNothing(): void {

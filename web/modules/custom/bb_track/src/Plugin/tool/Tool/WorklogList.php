@@ -61,7 +61,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           'ticket_id' => new OutputDefinition('string', new TranslatableMarkup('Ticket'), new TranslatableMarkup('Ticket UUID, or null.'), nullable: TRUE),
           'submission_id' => new OutputDefinition('string', new TranslatableMarkup('Submission'), new TranslatableMarkup('Submission UUID, or null.'), nullable: TRUE),
           'account' => new OutputDefinition('string', new TranslatableMarkup('Billing account'), new TranslatableMarkup('Billing account UUID, or null.'), nullable: TRUE),
-          'billing_status' => new OutputDefinition('string', new TranslatableMarkup('Billing status'), new TranslatableMarkup('open, draft or billed.')),
+          'billing_status' => new OutputDefinition('string', new TranslatableMarkup('Billing status'), new TranslatableMarkup('open, non_billable, draft or billed.')),
         ],
       ),
     ),

@@ -13,9 +13,11 @@
 {% set actions_content %}{% block actions %}{{ actions }}{% endblock %}{% endset %}
 <div class="test-hull"{% if open %} data-open{% endif %}>
   <h2 class="test-hull__title">{{ title }}</h2>
+  {%- if meta %}<span class="test-hull__meta">{{ meta }}</span>{% endif %}
   {%- if dismissible %}<button class="test-hull__close" data-dialog-close>Close</button>{% endif %}
   <div class="test-hull__message">{% block message %}{{ message }}{% endblock %}</div>
   <div class="test-hull__body">{% block body %}{{ body }}{% endblock %}</div>
+  {%- if actions_start %}<div class="test-hull__start">{{ actions_start }}</div>{% endif %}
   {%- if actions_content|trim is not empty %}
     <div class="test-hull__actions">{{ actions_content }}</div>
   {% endif %}

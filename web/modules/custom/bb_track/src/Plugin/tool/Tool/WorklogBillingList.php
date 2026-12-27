@@ -53,7 +53,7 @@ use Drupal\user\UserInterface;
           'seconds' => new OutputDefinition('integer', new TranslatableMarkup('Seconds'), new TranslatableMarkup('Duration.')),
           'sheet' => new OutputDefinition('string', new TranslatableMarkup('Sheet'), new TranslatableMarkup('Billing sheet number, or null when open.'), nullable: TRUE),
           'state' => new OutputDefinition('string', new TranslatableMarkup('State'), new TranslatableMarkup('recorded or approved.')),
-          'billing_status' => new OutputDefinition('string', new TranslatableMarkup('Billing status'), new TranslatableMarkup('open, draft or billed.')),
+          'billing_status' => new OutputDefinition('string', new TranslatableMarkup('Billing status'), new TranslatableMarkup('open, non_billable, draft or billed.')),
         ],
       ),
     ),

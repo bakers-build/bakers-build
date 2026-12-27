@@ -430,6 +430,9 @@ final class BillingSheets {
       $totals = $this->read($other)['totals'];
       $before += $hours ? $totals['seconds'] : (int) $totals['amount'];
     }
+    if ($hours) {
+      $before += $this->nonBillableSeconds($account, $sheet);
+    }
     $this_sheet = $hours ? $seconds : (int) $amount;
     return [
       'type' => $type,
@@ -438,6 +441,26 @@ final class BillingSheets {
       'this' => $this_sheet,
       'remaining' => $total - $before - $this_sheet,
     ];
+  }
+
+  /**
+   * Recorded and approved non-billable seconds that use the hours budget.
+   *
+   * The whole account, or the sheet's month when the budget resets monthly.
+   */
+  private function nonBillableSeconds(Account $account, BillingSheet $sheet): int {
+    $query = $this->entityTypeManager->getStorage('bb_track_worklog')->getAggregateQuery()->accessCheck(FALSE)
+      ->condition('account_id', $account->id())
+      ->condition('billing_status', 'non_billable')
+      ->condition('state', ['recorded', 'approved'], 'IN')
+      ->condition('voided', 0)
+      ->aggregate('duration_seconds', 'SUM');
+    if ($account->get('budget_resets_monthly')->value) {
+      $query->condition('work_date', substr((string) $sheet->get('period_from')->value, 0, 7), 'STARTS_WITH');
+    }
+    /** @var list<array<string, string|null>> $result */
+    $result = $query->execute();
+    return (int) ($result[0]['duration_seconds_sum'] ?? 0);
   }
 
   /**

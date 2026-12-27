@@ -144,18 +144,42 @@ final class Worklog extends ContentEntityBase implements EntityOwnerInterface {
       ->setLabel(new TranslatableMarkup('Source revision'))->setDefaultValue(0);
     $fields['billing_sheet_id'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Billing sheet'))->setSetting('target_type', 'bb_track_billing_sheet');
-    // Mirrors the state of billing_sheet_id's sheet; only BillingSheets
-    // writes it.
+    // Mirrors the state of billing_sheet_id's sheet, which only BillingSheets
+    // writes; without a sheet setNonBillable() switches open time.
     $fields['billing_status'] = BaseFieldDefinition::create('list_string')
       ->setLabel(new TranslatableMarkup('Billing status'))->setRequired(TRUE)
       ->setSetting('allowed_values', [
         'open' => 'Open',
+        'non_billable' => 'Non-billable',
         'draft' => 'Draft',
         'billed' => 'Billed',
       ])->setDefaultValue('open')->setInitialValue('open');
     $fields['voided'] = BaseFieldDefinition::create('boolean')
       ->setLabel(new TranslatableMarkup('Voided'))->setDefaultValue(FALSE);
     return $fields;
+  }
+
+  /**
+   * Whether this time never goes on a billing sheet.
+   */
+  public function isNonBillable(): bool {
+    return $this->get('billing_status')->value === 'non_billable';
+  }
+
+  /**
+   * Marks time on no billing sheet as non-billable, or as open again.
+   *
+   * @throws \DomainException
+   *   When the entry is on a billing sheet.
+   */
+  public function setNonBillable(bool $non_billable): static {
+    if ($non_billable === $this->isNonBillable()) {
+      return $this;
+    }
+    if ($non_billable && $this->get('billing_status')->value !== 'open') {
+      throw new \DomainException('This entry is on a billing sheet and stays billable.');
+    }
+    return $this->set('billing_status', $non_billable ? 'non_billable' : 'open');
   }
 
   /**
@@ -194,6 +218,8 @@ final class Worklog extends ContentEntityBase implements EntityOwnerInterface {
       'description' => (string) $this->get('description')->value,
       'derivation' => (string) $this->get('derivation')->value,
       'state' => (string) $this->get('state')->value,
+      // Not the whole status: a sheet change is no concurrent edit.
+      'non_billable' => $this->isNonBillable(),
       'project_id' => (string) ($this->get('project_id')->target_id ?? ''),
       'ticket_id' => (string) ($this->get('ticket_id')->target_id ?? ''),
     ];

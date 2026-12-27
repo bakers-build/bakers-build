@@ -40,6 +40,18 @@ final class WorkTimeRules {
   }
 
   /**
+   * Explains why a description is refused, or NULL.
+   */
+  public static function descriptionError(string $description): ?TranslatableMarkup {
+    $length = mb_strlen(trim($description));
+    return match (TRUE) {
+      $length === 0 => new TranslatableMarkup('Enter a description of the work.'),
+      $length > 2000 => new TranslatableMarkup('Description cannot exceed 2000 characters.'),
+      default => NULL,
+    };
+  }
+
+  /**
    * Formats seconds as H:MM for error messages.
    */
   private static function format(int $seconds): string {

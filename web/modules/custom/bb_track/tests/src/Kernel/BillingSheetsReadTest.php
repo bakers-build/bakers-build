@@ -135,6 +135,27 @@ final class BillingSheetsReadTest extends WorkTimeTestBase {
   }
 
   /**
+   * Non-billable time uses the hours budget, not an amount budget.
+   */
+  public function testNonBillableTimeUsesTheHoursBudget(): void {
+    $this->account()->set('budget_kind', 'hours')->set('budget_value', '10.00')->set('budget_resets_monthly', TRUE)->save();
+    $this->worklog('2026-08-04', ['seconds' => 3600]);
+    foreach (['2026-08-05', '2026-07-05'] as $date) {
+      $this->makeNonBillable($this->worklog($date, ['seconds' => 1800]));
+    }
+    $voided = $this->worklog('2026-08-06', ['seconds' => 7200]);
+    $this->makeNonBillable($voided);
+    $this->voidWorklog($voided);
+    $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+
+    self::assertSame(['type' => 'hours', 'total' => 36000, 'before' => 1800, 'this' => 3600, 'remaining' => 30600], $this->sheets()->read($sheet)['budget']);
+    $this->account()->set('budget_resets_monthly', FALSE)->save();
+    self::assertSame(3600, $this->sheets()->read($sheet)['budget']['before'] ?? NULL);
+    $this->account()->set('budget_kind', 'amount')->set('budget_value', '500.00')->save();
+    self::assertSame(0, $this->sheets()->read($sheet)['budget']['before'] ?? NULL);
+  }
+
+  /**
    * The list filters by workspace, account, state and period, and pages.
    */
   public function testListFiltersAndPages(): void {
