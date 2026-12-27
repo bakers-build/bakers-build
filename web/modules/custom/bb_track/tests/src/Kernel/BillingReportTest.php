@@ -94,6 +94,25 @@ final class BillingReportTest extends WorkTimeTestBase {
   }
 
   /**
+   * Tokens of a thread's run are not billed.
+   */
+  public function testThreadRunsAreNotBilled(): void {
+    $this->createRun($this->ticket('Plain'), 50);
+    $etm = $this->container->get('entity_type.manager');
+    $thread = $etm->getStorage('bb_thread')->create(['title' => 'Ask', 'project_id' => $this->project->id()]);
+    $thread->save();
+    $etm->getStorage('bb_run')->create([
+      'type' => 'thread',
+      'thread_id' => $thread->id(),
+      'state' => 'running',
+      'created' => $this->period()->from() + 10 * 86400,
+      'tokens' => 500,
+    ])->save();
+
+    self::assertSame(50, array_sum(array_column($this->report(), 'tokens')));
+  }
+
+  /**
    * Tokens on a project without any active account form their own group.
    */
   public function testTokensWithoutAccountGoToNoBillingAccount(): void {

@@ -126,7 +126,13 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
       || !$this->ownsRun($entity, $account)) {
       return NULL;
     }
-    return AccessResult::allowed()->cachePerUser()->addCacheableDependency($entity);
+    $result = AccessResult::allowed()->cachePerUser()->addCacheableDependency($entity);
+    if ($entity instanceof ThreadRun && $operation === 'view') {
+      // A thread's run is read with its project, also by the runner's owner.
+      $thread_access = $entity->getSubject()?->access('view', $account, TRUE);
+      return $thread_access?->isAllowed() ? $result->addCacheableDependency($thread_access) : NULL;
+    }
+    return $result;
   }
 
   /**
@@ -154,9 +160,11 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
   protected function checkFieldAccess($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL): AccessResultInterface {
     $run = $items?->getEntity();
     if ($operation === 'view') {
-      $log_access = $this->logFieldViewAccess($run, $field_definition, $account);
-      $result = parent::checkFieldAccess($operation, $field_definition, $account, $items);
-      return $log_access === NULL ? $result : $log_access->orIf($result);
+      return $this->logFieldViewAccess($run, $field_definition, $account)
+        ->orIf(parent::checkFieldAccess($operation, $field_definition, $account, $items));
+    }
+    if ($operation === 'edit' && $this->isFixed($run, $field_definition)) {
+      return AccessResult::forbidden('A thread\'s run only takes lease and observability fields.');
     }
     if ($operation !== 'edit' || $account->hasPermission('administer bakers')) {
       return parent::checkFieldAccess($operation, $field_definition, $account, $items);
@@ -193,13 +201,23 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
   }
 
   /**
+   * Whether nobody may edit the field, not even an administrator.
+   *
+   * Moved to another thread or runner, a thread's run would act on another
+   * person's.
+   */
+  private function isFixed(?EntityInterface $run, FieldDefinitionInterface $field_definition): bool {
+    return $run instanceof ThreadRun && !in_array($field_definition->getName(), self::CONDUCTOR_WRITABLE_FIELDS, TRUE);
+  }
+
+  /**
    * A log field's view verdict: forbidden, or neutral, with its cacheability.
    *
-   * NULL for any other field.
+   * Neutral for any other field.
    */
-  private function logFieldViewAccess(?EntityInterface $run, FieldDefinitionInterface $field_definition, AccountInterface $account): ?AccessResultInterface {
+  private function logFieldViewAccess(?EntityInterface $run, FieldDefinitionInterface $field_definition, AccountInterface $account): AccessResultInterface {
     if (!$run instanceof BbRunInterface || !in_array($field_definition->getName(), self::LOG_FIELDS, TRUE)) {
-      return NULL;
+      return AccessResult::neutral();
     }
     $log_access = $run->access('view_log', $account, TRUE);
     return ($log_access->isAllowed()

@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Covers bakers_thread_start, bakers_thread_continue and bakers_thread_end.
@@ -27,15 +28,20 @@ final class ThreadMoveToolsTest extends ThreadToolTestBase {
   }
 
   /**
-   * A lead reads the thread but moves it nowhere.
+   * A lead reads the thread but moves it nowhere, also as an administrator.
    */
-  public function testLeadIsRefused(): void {
+  #[TestWith([FALSE])]
+  #[TestWith([TRUE])]
+  public function testLeadIsRefused(bool $administrator): void {
     $threads = [
       'start' => $this->thread('A'),
       'end' => $this->thread('B', 'waiting'),
       'continue' => $this->thread('C', 'ended'),
     ];
-    $this->actAs('lead', TRUE);
+    $lead = $this->actAs('lead', TRUE);
+    if ($administrator) {
+      $this->makeAdministrator($lead);
+    }
     foreach ($threads as $move => $thread) {
       $this->assertFailure($this->runTool('bakers_thread_' . $move, ['thread' => $thread->uuid()]), 'owner may do this.');
       self::assertSame($thread->getThreadState(), $this->outputs($this->runTool('bakers_thread_read', ['thread' => $thread->uuid()]))['state']);

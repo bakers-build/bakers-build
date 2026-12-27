@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbThread;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 
 /**
@@ -67,6 +68,15 @@ abstract class ThreadToolTestBase extends BakersToolTestBase {
     }
     $this->container->get('current_user')->setAccount($account);
     return $account;
+  }
+
+  /**
+   * Gives the account the site-wide administrator permission.
+   */
+  protected function makeAdministrator(UserInterface $account): void {
+    Role::create(['id' => 'administrator', 'label' => 'Administrator'])->grantPermission('administer bakers')->save();
+    $account->addRole('administrator')->save();
+    self::assertTrue($account->hasPermission('administer bakers'));
   }
 
   /**

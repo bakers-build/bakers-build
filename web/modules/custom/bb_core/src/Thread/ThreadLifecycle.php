@@ -14,7 +14,7 @@ use Drupal\bb_core\Entity\BbThread;
 use Drupal\bb_core\Entity\BbTicketInterface;
 
 /**
- * Creates, starts, continues and ends threads: the only way to change one.
+ * Creates, starts, continues and ends threads for the account that asks.
  *
  * A thread opens an agent on its runner, a person's own machine. So only the
  * runner's owner may do it, whatever the runner's assignment setting says;

@@ -118,11 +118,11 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
   private function excludeTickets(Request $request): array {
     $exclude = $this->requestAttributes($request)['exclude_tickets'] ?? [];
     if (!is_array($exclude) || !array_is_list($exclude)) {
-      throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket UUIDs.');
+      throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket and thread UUIDs.');
     }
     foreach ($exclude as $uuid) {
       if (!is_string($uuid) || !Uuid::isValid($uuid)) {
-        throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket UUIDs.');
+        throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket and thread UUIDs.');
       }
     }
     return $exclude;

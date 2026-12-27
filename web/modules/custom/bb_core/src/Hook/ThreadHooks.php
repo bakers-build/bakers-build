@@ -16,6 +16,11 @@ use Drupal\bb_core\Run\ActiveRuns;
  */
 final class ThreadHooks {
 
+  /**
+   * Whether a thread that ends is ending its runs now.
+   */
+  private bool $ending = FALSE;
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly ActiveRuns $activeRuns,
@@ -28,7 +33,7 @@ final class ThreadHooks {
   #[Hook('bb_run_update')]
   public function runUpdate(BbRunInterface $run): void {
     $original = $run->getOriginal();
-    if (!$run instanceof ThreadRun || !$original instanceof BbRunInterface
+    if ($this->ending || !$run instanceof ThreadRun || !$original instanceof BbRunInterface
       || !in_array($original->getRunState(), BbRunInterface::ACTIVE_STATES, TRUE)
       || in_array($run->getRunState(), BbRunInterface::ACTIVE_STATES, TRUE)) {
       return;
@@ -41,15 +46,24 @@ final class ThreadHooks {
   }
 
   /**
-   * A thread that ended, also with its runner, ends its open run.
+   * A thread that ends, also with its runner, ends its open run.
+   *
+   * Before the thread is written: a run that finishes writes run, then thread,
+   * and the opposite order here could deadlock with it.
    */
-  #[Hook('bb_thread_update')]
-  public function threadUpdate(BbThread $thread): void {
-    if ($thread->getThreadState() !== 'ended') {
+  #[Hook('bb_thread_presave')]
+  public function threadPresave(BbThread $thread): void {
+    if ($thread->isNew() || $thread->getThreadState() !== 'ended') {
       return;
     }
-    foreach ($this->activeRuns->openRuns($thread) as $run) {
-      $run->setRunState('cancelled')->save();
+    $this->ending = TRUE;
+    try {
+      foreach ($this->activeRuns->openRuns($thread) as $run) {
+        $run->setRunState('cancelled')->save();
+      }
+    }
+    finally {
+      $this->ending = FALSE;
     }
   }
 

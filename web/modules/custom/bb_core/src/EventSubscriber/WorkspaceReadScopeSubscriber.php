@@ -402,7 +402,12 @@ final class WorkspaceReadScopeSubscriber implements EventSubscriberInterface {
     // $account->id() is passed VERBATIM: a cast breaks
     // the identity comparison entity_jsonapi_entity_filter_access() makes on
     // the owner subset.
-    $scope->addCondition($owner_key, $account->id());
+    $owned = (new ConditionGroup('AND'))->addCondition($owner_key, $account->id());
+    if ($entity_type_id === 'bb_run') {
+      // A thread's run is read with its project only.
+      $owned->addCondition('type', 'ticket');
+    }
+    $scope->addCondition($owned);
     if ($anchor->count() > 0) {
       $scope->addCondition($anchor);
     }

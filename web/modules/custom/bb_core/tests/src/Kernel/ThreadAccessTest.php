@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\bb_core\Entity\BbThread;
+use Drupal\bb_core\Entity\ThreadRun;
 use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
 use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Who reads a thread and its runs, and who changes them.
@@ -27,7 +31,7 @@ final class ThreadAccessTest extends KernelTestBase {
    */
   protected static $modules = [
     'file', 'image', 'system', 'user', 'options', 'entity', 'state_machine',
-    'link', 'text', 'filter', 'field', 'og', 'views', 'bb_core',
+    'link', 'text', 'filter', 'field', 'og', 'views', 'serialization', 'jsonapi', 'bb_core',
   ];
 
   /**
@@ -55,6 +59,8 @@ final class ThreadAccessTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->installReadScopeEnvironment();
+    $this->installConfig(['jsonapi']);
+    $this->config('jsonapi.settings')->set('read_only', FALSE)->save();
     $this->buildTwoWorkspaceWorld();
     $this->owner = $this->seated('north-contributor', 'contributor', ['register bakers conductor']);
     $this->fixture('a', 'bb_conductor')->set('owner_user_id', $this->owner->id())->save();
@@ -142,6 +148,123 @@ final class ThreadAccessTest extends KernelTestBase {
       self::assertFalse($handler->createAccess('thread', $account), "$name create");
     }
     self::assertTrue($this->runs['a']->get('state')->access('edit', $this->owner));
+  }
+
+  /**
+   * A JSON:API filter finds the project's threads and runs, no others.
+   */
+  public function testFilteredReadsFollowTheProject(): void {
+    $member = $this->seated('member', 'guest', ['access content']);
+    foreach (['a', 'b'] as $side) {
+      foreach ([
+        '/jsonapi/bb_thread/bb_thread' => ['title' => "thread-$side"],
+        '/jsonapi/bb_run/thread' => ['thread_id.title' => "thread-$side"],
+      ] as $path => $filter) {
+        [$status, $document] = $this->jsonApi($member, 'GET', $path . '?' . http_build_query(['filter' => $filter]));
+        self::assertSame(200, $status);
+        self::assertCount($side === 'a' ? 1 : 0, $document['data'], "$path $side");
+      }
+    }
+  }
+
+  /**
+   * An owner who left the project finds its thread runs no more.
+   */
+  public function testOwnerWithoutProjectFindsNoThreadRuns(): void {
+    $run = $this->runs['a'];
+    self::assertContains((int) $run->id(), $this->queryIdsAs('bb_run', $this->owner));
+
+    $storage = $this->container->get('entity_type.manager')->getStorage('og_membership');
+    $storage->delete($storage->loadByProperties(['uid' => $this->owner->id()]));
+    $this->container->get('bb_core.workspace_read_scope')->reset();
+
+    self::assertNotContains((int) $run->id(), $this->queryIdsAs('bb_run', $this->owner));
+    self::assertFalse($run->access('view', $this->owner));
+  }
+
+  /**
+   * A thread's run keeps its thread, runner and owner, whoever asks.
+   *
+   * Moved to another person's running thread, a run that ends would end it.
+   */
+  public function testThreadRunStaysOnItsThread(): void {
+    $admin = $this->seated('admin-owner', 'lead', ['administer bakers', 'register bakers conductor']);
+    $this->fixture('a', 'bb_conductor')->set('owner_user_id', $admin->id())->save();
+    foreach ($this->threads as $thread) {
+      $thread->set('state', 'running')->save();
+    }
+    $run = $this->container->get('entity_type.manager')->getStorage('bb_run')->loadUnchanged($this->runs['a']->id());
+    self::assertInstanceOf(ThreadRun::class, $run);
+    foreach (['thread_id', 'conductor_id', 'owner_user_id'] as $field) {
+      self::assertFalse($run->get($field)->access('edit', $admin), $field);
+    }
+
+    [$status] = $this->jsonApi($admin, 'PATCH', '/jsonapi/bb_run/thread/' . $run->uuid(), [
+      'data' => [
+        'type' => 'bb_run--thread',
+        'id' => $run->uuid(),
+        'attributes' => ['state' => 'done'],
+        'relationships' => [
+          'thread_id' => ['data' => ['type' => 'bb_thread--bb_thread', 'id' => $this->threads['b']->uuid()]],
+        ],
+      ],
+    ]);
+
+    self::assertSame(403, $status);
+    foreach ($this->threads as $side => $thread) {
+      $stored = $this->container->get('entity_type.manager')->getStorage('bb_thread')->loadUnchanged($thread->id());
+      self::assertInstanceOf(BbThread::class, $stored);
+      self::assertSame('running', $stored->getThreadState(), $side);
+    }
+  }
+
+  /**
+   * A thread's run has no edit page, while its owner updates it by the API.
+   */
+  public function testThreadRunHasNoEditPage(): void {
+    $access = $this->container->get('access_manager');
+    $this->fixture('a', 'bb_workspace')->set('slug', 'north')->save();
+    $parameters = static fn (ContentEntityInterface $run): array => ['bb_workspace' => 'north', 'bb_run' => $run->id()];
+    $ticket_run = $this->fixture('a', 'bb_run');
+
+    self::assertTrue($access->checkNamedRoute('entity.bb_run.edit_form', $parameters($ticket_run), $this->owner));
+    self::assertFalse($access->checkNamedRoute('entity.bb_run.edit_form', $parameters($this->runs['a']), $this->owner));
+
+    [$status, $document] = $this->jsonApi($this->owner, 'PATCH', '/jsonapi/bb_run/thread/' . $this->runs['a']->uuid(), [
+      'data' => [
+        'type' => 'bb_run--thread',
+        'id' => $this->runs['a']->uuid(),
+        'attributes' => ['worktree_path' => '/tmp/t'],
+      ],
+    ]);
+    self::assertSame(200, $status);
+    self::assertSame('/tmp/t', $document['data']['attributes']['worktree_path']);
+  }
+
+  /**
+   * Sends a JSON:API request as the account.
+   *
+   * @param \Drupal\user\UserInterface $account
+   *   The account.
+   * @param string $method
+   *   The HTTP method.
+   * @param string $url
+   *   The path and query.
+   * @param array<string, mixed>|null $document
+   *   The body.
+   *
+   * @return array{int, array<string, mixed>}
+   *   The status code and the decoded answer.
+   */
+  private function jsonApi(UserInterface $account, string $method, string $url, ?array $document = NULL): array {
+    $this->container->get('current_user')->setAccount($account);
+    $this->container->get('bb_core.workspace_read_scope')->reset();
+    $response = $this->container->get('http_kernel')->handle(Request::create($url, $method, [], [], [], [
+      'CONTENT_TYPE' => 'application/vnd.api+json',
+      'HTTP_ACCEPT' => 'application/vnd.api+json',
+    ], $document === NULL ? NULL : json_encode($document, JSON_THROW_ON_ERROR)));
+    $this->container->get('request_stack')->pop();
+    return [$response->getStatusCode(), json_decode((string) $response->getContent(), TRUE) ?? []];
   }
 
   /**

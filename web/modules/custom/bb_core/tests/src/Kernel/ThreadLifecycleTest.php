@@ -135,12 +135,19 @@ final class ThreadLifecycleTest extends ClaimKernelTestBase {
    * An owner without access to the project is refused.
    */
   public function testOwnerWithoutProjectAccessIsRefused(): void {
-    $thread = $this->threads()->create($this->runnerOwner(), $this->conductor, 'mine');
+    $threads = [];
+    foreach (['start' => 'new', 'end' => 'running', 'continue' => 'ended'] as $move => $state) {
+      $threads[$move] = $this->threads()->create($this->runnerOwner(), $this->conductor, $move);
+      $threads[$move]->set('state', $state)->save();
+    }
     $this->loseAccess();
 
-    self::assertTrue($this->refuses(fn () => $this->threads()->start($thread, $this->runnerOwner())));
     self::assertTrue($this->refuses(fn () => $this->threads()->create($this->runnerOwner(), $this->conductor, 'more')));
-    self::assertSame('new', $this->threadState($thread));
+    foreach ($threads as $move => $thread) {
+      $state = $thread->getThreadState();
+      self::assertTrue($this->refuses(fn () => $this->threads()->{$move}($thread, $this->runnerOwner())), $move);
+      self::assertSame($state, $this->threadState($thread), $move);
+    }
   }
 
   /**

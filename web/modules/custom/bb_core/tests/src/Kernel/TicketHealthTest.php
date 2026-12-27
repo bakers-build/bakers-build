@@ -173,6 +173,32 @@ final class TicketHealthTest extends ClaimKernelTestBase {
   }
 
   /**
+   * A long thread run is no ticket's stall, and cron does not trip over it.
+   */
+  public function testCronLeavesThreadRunsOut(): void {
+    $ticket = $this->seedAssignedTicket('working');
+    $storage = $this->container->get('entity_type.manager');
+    $thread = $storage->getStorage('bb_thread')->create([
+      'title' => 'Ask',
+      'state' => 'running',
+      'project_id' => $ticket->getProjectId(),
+      'conductor_id' => $this->conductor->id(),
+    ]);
+    $thread->save();
+    $storage->getStorage('bb_run')->create([
+      'type' => 'thread',
+      'thread_id' => $thread->id(),
+      'conductor_id' => $this->conductor->id(),
+      'state' => 'running',
+    ])->save();
+    $this->clock += 21601;
+
+    $this->container->get('module_handler')->invokeAll('cron');
+
+    self::assertSame('healthy', $this->reloadTicket($ticket)->get('health')->value);
+  }
+
+  /**
    * Cron leaves healthy tickets alone that moved within the last two days.
    */
   public function testCronSkipsRecentlyMovedHealthyTickets(): void {

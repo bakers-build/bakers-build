@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Covers bakers_thread_create.
@@ -30,10 +31,15 @@ final class ThreadCreateToolTest extends ThreadToolTestBase {
   }
 
   /**
-   * A lead of the workspace may not open an agent on someone's runner.
+   * Neither a lead nor an administrator opens an agent on someone's runner.
    */
-  public function testLeadIsRefused(): void {
-    $this->actAs('lead', TRUE);
+  #[TestWith([FALSE])]
+  #[TestWith([TRUE])]
+  public function testLeadIsRefused(bool $administrator): void {
+    $lead = $this->actAs('lead', TRUE);
+    if ($administrator) {
+      $this->makeAdministrator($lead);
+    }
     self::assertFalse($this->runTool('bakers_thread_create', ['conductor' => $this->runner->uuid(), 'title' => 'Ask'])->isSuccess());
     $count = $this->container->get('entity_type.manager')->getStorage('bb_thread')->getQuery()->accessCheck(FALSE)->count()->execute();
     self::assertSame(0, (int) $count);

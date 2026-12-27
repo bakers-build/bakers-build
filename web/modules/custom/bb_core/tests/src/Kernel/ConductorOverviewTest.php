@@ -687,6 +687,30 @@ final class ConductorOverviewTest extends KernelTestBase {
   }
 
   /**
+   * A thread takes no place, so its run leaves the page as it was.
+   */
+  public function testThreadRunIsNoOccupancy(): void {
+    $this->freezeTime();
+    $this->actAs($this->accounts['lead']);
+    $thread = $this->create('bb_thread', [
+      'title' => 'Ask',
+      'state' => 'running',
+      'project_id' => $this->homeProject->id(),
+      'conductor_id' => $this->labelled->id(),
+    ]);
+    $this->create('bb_run', [
+      'type' => 'thread',
+      'thread_id' => $thread->id(),
+      'conductor_id' => $this->labelled->id(),
+      'state' => 'running',
+    ]);
+
+    $html = $this->occupancyHtml($this->labelled);
+    self::assertStringContainsString('Live occupancy: 0', $html);
+    self::assertStringNotContainsString('visible to you', $html);
+  }
+
+  /**
    * Independent occupancy oracle: request time 2000000000.
    *
    * @return array<string, array{0: string, 1: int|null, 2: bool}>
