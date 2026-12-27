@@ -42,6 +42,7 @@ final class TicketChanges {
     'blocked_by_remove' => 'blocked_by',
     'base_branch' => 'base_branch_override',
     'parent' => 'parent_id',
+    'milestone' => 'milestone_id',
   ];
 
   public function __construct(
@@ -64,13 +65,17 @@ final class TicketChanges {
       'reviewers_remove' => $this->removeReviewers($ticket, $value),
       'labels_add' => $this->append($ticket, 'labels', array_map(fn (string $name) => $this->references->term($workspace, 'label', $name, $as)->id(), array_unique($value))),
       'labels_remove' => $this->drop($ticket, 'labels', $this->references->termIds($workspace, 'label', 'name', $value)),
-      'environments_add' => $this->append($ticket, 'environments', array_map(fn (string $name): string => $this->references->environmentIds($ticket, [$name])[0]
+      'environments_add' => $this->append($ticket, 'environments', array_map(fn (string $name): string => $this->references
+        ->projectIds('bb_environment', $ticket, [$name])[0]
         ?? throw new TicketInputException(sprintf('Environment %s is not one of the project’s environments.', $name)), array_unique($value))),
-      'environments_remove' => $this->drop($ticket, 'environments', $this->references->environmentIds($ticket, $value)),
+      'environments_remove' => $this->drop($ticket, 'environments', $this->references->projectIds('bb_environment', $ticket, $value)),
       'referenced_tickets_add' => $this->append($ticket, 'referenced_tickets', array_map(fn (string $ref) => $this->references->ticket($ref, $as)->id(), array_unique($value))),
       'referenced_tickets_remove' => $this->drop($ticket, 'referenced_tickets', $this->references->ticketIds($value)),
       'blocked_by_add' => $this->addBlockers($ticket, $value, $as),
       'blocked_by_remove' => $this->drop($ticket, 'blocked_by', $this->references->ticketIds($value)),
+      'milestone' => $ticket->set('milestone_id', $value === '' ? NULL : $this->references
+        ->projectIds('bb_milestone', $ticket, [$value])[0]
+        ?? throw new TicketInputException(sprintf('Milestone %s is not one of the project’s milestones.', $value))),
       default => $ticket->set(self::FIELDS[$input], $this->single($input, $value, $as)),
     };
   }

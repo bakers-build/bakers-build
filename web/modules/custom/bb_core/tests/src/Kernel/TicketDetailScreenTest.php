@@ -120,7 +120,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     // its schema every save here dies with a missing-table SQL error.
     $types = [
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_comment', 'bb_run',
+      'bb_project', 'bb_ticket', 'bb_milestone', 'bb_comment', 'bb_run',
       'bb_conductor', 'bb_term', 'bb_environment', 'bb_addon',
       'bb_track_account', 'bb_track_worklog', 'bb_track_worklog_change',
     ];
@@ -496,7 +496,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertEqualsCanonicalizing(
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
-        'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id',
+        'time_estimate', 'ticket_type', 'recipe', 'labels', 'milestone_id', 'parent_id',
         'blocked_by', 'origin',
       ],
       array_keys(json_decode(base64_decode(strtr($input['property_baseline'], '-_', '+/')), TRUE)),
@@ -1271,7 +1271,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertEqualsCanonicalizing(
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
-        'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id',
+        'time_estimate', 'ticket_type', 'recipe', 'labels', 'milestone_id', 'parent_id',
         'blocked_by', 'origin',
       ],
       array_keys($display->getComponents()),
@@ -1285,6 +1285,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
         'ticket_type' => 'No type',
         'recipe' => 'No recipe',
         'labels' => 'No labels',
+        'milestone_id' => 'No milestone',
         'parent_id' => 'No parent',
         'blocked_by' => 'Nothing blocking',
       ],
@@ -1311,7 +1312,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $form = $source->getPropValue();
     self::assertSame('bb_theme:zone', $form['readonly']['properties']['#component']);
     self::assertSame('bb_theme:zone', $form['readonly']['relations']['#component']);
-    self::assertCount(12, self::blockItems($form['readonly']), 'Nine property rows and three relations.');
+    self::assertCount(13, self::blockItems($form['readonly']), 'Ten property rows and three relations.');
     self::assertFalse($form['actions']['submit']['#access']);
     $ordinary = $this->container->get('plugin.manager.ui_patterns_source')->createInstance('entity_form', [
       'settings' => ['operation' => 'default'],
@@ -1364,6 +1365,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertSame(
       [
         'Stall' => 'badge',
+        'Milestone' => 'text',
         'Created by' => 'text',
         'Runs' => 'badge',
         'Estimate' => 'text',

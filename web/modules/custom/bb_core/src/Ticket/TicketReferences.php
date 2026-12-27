@@ -143,18 +143,20 @@ final class TicketReferences {
   }
 
   /**
-   * The ids of the ticket's project environments with these names or UUIDs.
+   * The ids of the ticket's project entities with these names or UUIDs.
    *
+   * @param string $type
+   *   Either bb_environment or bb_milestone.
    * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
    *   The ticket whose project the names resolve in.
    * @param array<string> $values
-   *   Environment names or UUIDs.
+   *   Names or UUIDs.
    *
    * @return array<string>
-   *   Environment ids, in input order; unknown values match none.
+   *   Ids, in input order; unknown values match none.
    */
-  public function environmentIds(BbTicketInterface $ticket, array $values): array {
-    $storage = $this->entityTypeManager->getStorage('bb_environment');
+  public function projectIds(string $type, BbTicketInterface $ticket, array $values): array {
+    $storage = $this->entityTypeManager->getStorage($type);
     $ids = [];
     foreach ($values as $value) {
       $found = $storage->getQuery()

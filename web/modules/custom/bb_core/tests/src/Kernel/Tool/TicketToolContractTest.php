@@ -33,6 +33,7 @@ final class TicketToolContractTest extends BakersToolTestBase {
     'environments' => [],
     'referenced_tickets' => [],
     'blocked_by' => [],
+    'milestone' => NULL,
   ];
 
   /**
@@ -123,6 +124,7 @@ final class TicketToolContractTest extends BakersToolTestBase {
       'children' => [$this->row($child)],
       'blocks' => [$this->row($waiting)],
       'deployments' => [['identifier' => $ship->getIdentifier(), 'environments' => ['production']]],
+      'milestone' => NULL,
       'comments' => [],
       'comment_facets' => ['type' => [], 'author' => []],
     ], 'bakers_ticket_read', ['ticket' => $ticket->uuid()]);
@@ -151,6 +153,7 @@ final class TicketToolContractTest extends BakersToolTestBase {
       'blocked_by' => [$this->row($blocker)],
       'base_branch' => 'develop',
       'parent' => $this->row($epic),
+      'milestone' => NULL,
     ], 'bakers_ticket_update', ['ticket' => $ticket->uuid(), 'title' => 'Renamed']);
     $bare = $this->ticket('Bare');
     $this->assertResult(self::NONE + [

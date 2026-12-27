@@ -161,6 +161,14 @@ interface BbTicketInterface extends BbContentEntityInterface {
   public function getParentId(): ?int;
 
   /**
+   * Returns the milestone this ticket works towards.
+   *
+   * @return \Drupal\bb_core\Entity\BbMilestone|null
+   *   Its own milestone, else the nearest ancestor's; NULL when none has one.
+   */
+  public function getMilestone(): ?BbMilestone;
+
+  /**
    * Returns the entity IDs of all tickets that block this ticket.
    *
    * @return int[]

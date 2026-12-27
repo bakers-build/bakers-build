@@ -66,6 +66,7 @@ final class EntityDeleteRules {
       [self::BLOCK, 'bb_track_worklog', 'project_id'],
       // Worklogs block above, so no logged time goes with its account.
       [self::CASCADE, 'bb_track_account', 'project_id'],
+      [self::CASCADE, 'bb_milestone', 'project_id'],
       [self::CASCADE, 'bb_environment', 'project_id'],
       // A conductor serves one project; its own rules detach the rest.
       [self::CASCADE, 'bb_conductor', 'project_id'],
@@ -91,6 +92,9 @@ final class EntityDeleteRules {
     ],
     'bb_environment' => [
       [self::DETACH, 'bb_ticket', 'environments'],
+    ],
+    'bb_milestone' => [
+      [self::DETACH, 'bb_ticket', 'milestone_id'],
     ],
     'bb_comment' => [
       [self::DETACH, 'bb_activity', 'comment_id'],
