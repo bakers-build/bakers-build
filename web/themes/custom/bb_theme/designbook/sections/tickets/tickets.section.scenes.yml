@@ -14131,8 +14131,10 @@ scenes:
                                     value: BB-142
                                   - kind: text
                                     value: ·
+                                    emphasis: faint
                                   - kind: text
                                     value: Harbour Portal (WP 2) · Harbour Institute
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:1:142][duration]
@@ -14254,8 +14256,10 @@ scenes:
                                     value: BB-146
                                   - kind: text
                                     value: ·
+                                    emphasis: faint
                                   - kind: text
                                     value: Harbour Portal (WP 2) · Harbour Institute
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:1:146][duration]
@@ -14375,8 +14379,10 @@ scenes:
                                     value: BB-150
                                   - kind: text
                                     value: ·
+                                    emphasis: faint
                                   - kind: text
                                     value: D11 Updates · Millstone International
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:2:150][duration]
@@ -14494,6 +14500,7 @@ scenes:
                                     emphasis: strong
                                 - - kind: text
                                     value: No ticket · Lakeside Media Institute
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:3:0][duration]
@@ -14611,6 +14618,7 @@ scenes:
                                     emphasis: strong
                                 - - kind: text
                                     value: No ticket · Northside Bakery
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:4:0][duration]
@@ -15245,8 +15253,10 @@ scenes:
                                     value: BB-142
                                   - kind: text
                                     value: ·
+                                    emphasis: faint
                                   - kind: text
                                     value: Harbour Portal (WP 2) · Harbour Institute
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:1:142][duration]
@@ -15372,8 +15382,10 @@ scenes:
                                     value: BB-146
                                   - kind: text
                                     value: ·
+                                    emphasis: faint
                                   - kind: text
                                     value: Harbour Portal (WP 2) · Harbour Institute
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:1:146][duration]
@@ -15493,8 +15505,10 @@ scenes:
                                     value: BB-150
                                   - kind: text
                                     value: ·
+                                    emphasis: faint
                                   - kind: text
                                     value: D11 Updates · Millstone International
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:2:150][duration]
@@ -15616,6 +15630,7 @@ scenes:
                                     emphasis: strong
                                 - - kind: text
                                     value: No ticket · Lakeside Media Institute
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:3:0][duration]
@@ -15733,6 +15748,7 @@ scenes:
                                     emphasis: strong
                                 - - kind: text
                                     value: No ticket · Northside Bakery
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:4:0][duration]
@@ -16338,8 +16354,10 @@ scenes:
                                     value: BB-142
                                   - kind: text
                                     value: ·
+                                    emphasis: faint
                                   - kind: text
                                     value: Harbour Portal (WP 2) · Harbour Institute
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:1:142][duration]
@@ -16461,8 +16479,10 @@ scenes:
                                     value: BB-146
                                   - kind: text
                                     value: ·
+                                    emphasis: faint
                                   - kind: text
                                     value: Harbour Portal (WP 2) · Harbour Institute
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:1:146][duration]
@@ -16582,8 +16602,10 @@ scenes:
                                     value: BB-150
                                   - kind: text
                                     value: ·
+                                    emphasis: faint
                                   - kind: text
                                     value: D11 Updates · Millstone International
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:2:150][duration]
@@ -16701,6 +16723,7 @@ scenes:
                                     emphasis: strong
                                 - - kind: text
                                     value: No ticket · Lakeside Media Institute
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:3:0][duration]
@@ -16818,6 +16841,7 @@ scenes:
                                     emphasis: strong
                                 - - kind: text
                                     value: No ticket · Northside Bakery
+                                    emphasis: faint
                             "2026-12-14":
                               kind: input
                               name: cells[2026-12-14:4:0][duration]

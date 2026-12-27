@@ -607,6 +607,7 @@ scenes:
                                     emphasis: strong
                                 - - kind: text
                                     value: No ticket · keytec
+                                    emphasis: faint
                             '2026-08-03':
                               kind: input
                               name: cells[2026-08-03:1:0][duration]

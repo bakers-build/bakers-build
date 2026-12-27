@@ -62,9 +62,13 @@ final class WeekRowLabels {
    *   Stack cell of bb_theme:table.
    */
   private static function stack(string $title, array $facts = [], string $key = ''): array {
-    $line = array_map(static fn (string $fact): array => ['kind' => 'text', 'value' => $fact], $facts);
+    $line = array_map(static fn (string $fact): array => [
+      'kind' => 'text',
+      'value' => $fact,
+      'emphasis' => 'faint',
+    ], $facts);
     if ($key !== '') {
-      array_unshift($line, ['kind' => 'mono', 'value' => $key], ['kind' => 'text', 'value' => '·']);
+      array_unshift($line, ['kind' => 'mono', 'value' => $key], ['kind' => 'text', 'value' => '·', 'emphasis' => 'faint']);
     }
     return [
       'kind' => 'stack',

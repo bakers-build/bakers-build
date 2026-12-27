@@ -80,6 +80,8 @@ Feature: Employees record their week in an editable grid
     Then "north-lead" of "Time capture" on "2027-01-13" totals 900 seconds
     And the page does not scroll sideways
 
-  Scenario: Today's column says so
+  Scenario: Today's column says so, also on a phone
+    Given I use a phone-sized screen
     When I visit "/bakers/time?mode=week"
     Then the week grid marks only today's column as "Today"
+    And the page does not scroll sideways

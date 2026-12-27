@@ -626,7 +626,8 @@
       {% for column in columns %}
         <th class="text-left {{ neutral_head ? 'text-body' : 'text-label' }} text-text-light {{ neutral_head ? 'border-border' : 'bg-app border-border-2' }} {{ listing_width[loop.index]|default('') }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }}{{ tall_head ? ' align-top' : '' }}"
           {%- if column.sort %} aria-sort="{{ sort_aria[column.sort]|default('none') }}"{% endif %}>
-          {%- if column.current %}<span class="inline-flex items-center gap-inline-xs"><span class="w-2 h-2 shrink-0 rounded-full bg-title" aria-hidden="true"></span>{% endif -%}
+          {#- `relative` keeps the hidden word inside the table's own scroll area. #}
+          {%- if column.current %}<span class="relative inline-flex items-center gap-inline-xs"><span class="w-2 h-2 shrink-0 rounded-full bg-title" aria-hidden="true"></span>{% endif -%}
           {%- if column.sort %}
             <a data-table-sort class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
               {{- column.label -}}
