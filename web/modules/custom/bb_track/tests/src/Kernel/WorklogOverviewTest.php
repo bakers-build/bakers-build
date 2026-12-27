@@ -999,6 +999,24 @@ final class WorklogOverviewTest extends KernelTestBase {
   }
 
   /**
+   * A refused cell with several entries is marked and names its error line.
+   */
+  public function testRefusedCellWithSeveralEntriesIsMarked(): void {
+    $this->proposedRow($this->employee, '2026-10-05', 7200);
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $key = '2026-10-05:' . $this->projectP->id() . ':0';
+    $state = new FormState();
+    $state->set('cell_errors', [$key => 'This project no longer takes time.']);
+    $state->addBuildInfo('args', [$this->weekSelection()]);
+    $form = $this->container->get('form_builder')->buildForm(WorklogWeekForm::class, $state);
+    $page = new Crawler((string) $this->container->get('renderer')->renderInIsolation($form));
+    $link = $page->filter('td[data-table-refused] a');
+    self::assertCount(1, $link);
+    self::assertStringContainsString('2 entries', $link->text());
+    self::assertStringContainsString('no longer takes time', $page->filter('#' . $link->attr('aria-describedby'))->text());
+  }
+
+  /**
    * The team grid's day headers carry the day totals; no Total row repeats.
    */
   public function testTeamGridHeaderCarriesDayTotals(): void {

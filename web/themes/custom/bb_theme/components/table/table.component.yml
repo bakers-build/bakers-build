@@ -856,13 +856,14 @@ props:
                     recorded solid, proposed dashed, empty faint, day_off faint
                     and filled, error red and marked invalid. Proposed and day
                     off are also said in the accessible name. Absent, the input
-                    is drawn as before.
+                    is drawn as before. On a cell of another kind only error
+                    applies: it draws the red border around the cell.
                 described_by:
                   type: string
                   title: Input described by
                   description: >-
                     The `id` of the row's error line that explains an `input`
-                    cell.
+                    cell, or any other cell with the error look.
                 hint:
                   type: string
                   title: Input hint
