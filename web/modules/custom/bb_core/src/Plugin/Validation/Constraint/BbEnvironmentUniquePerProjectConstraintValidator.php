@@ -7,12 +7,13 @@ namespace Drupal\bb_core\Plugin\Validation\Constraint;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\bb_core\Entity\BbEnvironmentInterface;
+use Drupal\bb_core\Entity\BbMilestone;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 
 /**
- * Validates that an environment name is unique within its project.
+ * Validates that an environment or milestone name is unique in its project.
  */
 final class BbEnvironmentUniquePerProjectConstraintValidator extends ConstraintValidator implements ContainerInjectionInterface {
 
@@ -20,7 +21,7 @@ final class BbEnvironmentUniquePerProjectConstraintValidator extends ConstraintV
    * Constructs the validator.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
-   *   The entity type manager used to query sibling environments.
+   *   The entity type manager used to query sibling entities.
    */
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -40,7 +41,7 @@ final class BbEnvironmentUniquePerProjectConstraintValidator extends ConstraintV
   public function validate(mixed $items, Constraint $constraint): void {
     assert($constraint instanceof BbEnvironmentUniquePerProjectConstraint);
     $entity = $items->getEntity();
-    if (!$entity instanceof BbEnvironmentInterface) {
+    if (!$entity instanceof BbEnvironmentInterface && !$entity instanceof BbMilestone) {
       return;
     }
     $name = (string) $items->value;
@@ -52,7 +53,7 @@ final class BbEnvironmentUniquePerProjectConstraintValidator extends ConstraintV
       return;
     }
 
-    $query = $this->entityTypeManager->getStorage('bb_environment')->getQuery()
+    $query = $this->entityTypeManager->getStorage($entity->getEntityTypeId())->getQuery()
       ->accessCheck(FALSE)
       ->condition('name', $name)
       ->condition('project_id', $project_id)

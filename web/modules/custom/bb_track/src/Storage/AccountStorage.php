@@ -54,10 +54,15 @@ final class AccountStorage extends SqlContentEntityStorage {
    */
   public function save($entity) {
     assert($entity instanceof Account);
-    return $this->mutation->run('assignments', function () use ($entity) {
+    $save = function () use ($entity) {
+      if ($entity->get('billing_type')->value !== 'fixed_fee' && $entity->get('fee_kind')->value === 'single') {
+        $entity->set('fee_kind', NULL);
+      }
       $this->guard->validate($entity);
       return parent::save($entity);
-    });
+    };
+    // The account lock keeps sheet writes out while its fees are checked.
+    return $this->mutation->run('assignments', fn () => $entity->isNew() ? $save() : $this->mutation->run('account:' . $entity->id(), $save));
   }
 
   /**

@@ -1,0 +1,7 @@
+uuid: 4dfe4971-6e36-491c-99be-04de92da6fd3
+langcode: en
+status: true
+dependencies: {  }
+id: bakers_milestone_delete
+tool_id: bakers_milestone_delete
+description: null

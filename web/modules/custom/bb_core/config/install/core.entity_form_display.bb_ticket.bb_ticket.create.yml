@@ -218,6 +218,7 @@ hidden:
   identifier: true
   links: true
   metrics: true
+  milestone_id: true
   number: true
   owner_user_id: true
   priority: true

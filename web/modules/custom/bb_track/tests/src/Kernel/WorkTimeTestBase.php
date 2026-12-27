@@ -77,6 +77,7 @@ abstract class WorkTimeTestBase extends KernelTestBase {
       'bb_project',
       'bb_ticket',
       'bb_track_submission', 'bb_track_account',
+      'bb_track_milestone_fee', 'bb_track_billing_sheet',
       'bb_track_worklog',
       'bb_track_worklog_change',
     ] as $type) {

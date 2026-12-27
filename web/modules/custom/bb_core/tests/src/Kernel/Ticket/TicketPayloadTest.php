@@ -306,6 +306,7 @@ final class TicketPayloadTest extends BakersToolTestBase {
       'blocked_by' => [['blocked_by' => [], 'blocks' => []], []],
       'sub_tickets' => [['children' => []], []],
       'deployments' => [['deployments' => []], []],
+      'milestone_id' => [['milestone' => NULL], []],
     ];
     $rows = [];
     foreach ($cases as $field => [$full, $summary]) {
@@ -320,8 +321,10 @@ final class TicketPayloadTest extends BakersToolTestBase {
   private function filled(): BbTicketInterface {
     $this->project->set('key', 'K')->save();
     $production = $this->entity('bb_environment', ['name' => 'production', 'project_id' => $this->project->id()])->id();
+    $this->installEntitySchema('bb_milestone');
     $near = [$this->ticket('blocker-near')->id()];
     $ticket = $this->ticket('Filled', [
+      'milestone_id' => $this->entity('bb_milestone', ['name' => 'Launch', 'project_id' => $this->project->id()])->id(),
       'description' => ['value' => 'Goal', 'format' => 'bb_rich'],
       'ticket_type' => $this->term('type', 'feature')->id(),
       'recipe' => $this->term('recipe', 'matt')->id(),

@@ -75,9 +75,9 @@ $types->getStorage("bb_run")->create(["ticket_id" => $ticket->id(), "state" => "
 // Worklogs open, in a draft and in a billed sheet, where the release has billing sheets.
 $account = $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]);
 $account = reset($account);
-$log = function (string $date, string $kind) use ($types, $member, $project, $account) {
+$log = function (string $date, string $kind, ?object $on = NULL) use ($types, $member, $project, $account) {
   $entry = $types->getStorage("bb_track_worklog")->create(["owner_user_id" => $member->id(), "work_date" => $date, "timezone" => "UTC",
-    "duration_seconds" => 3600, "description" => "Update $kind", "project_id" => $project->id(), "account_id" => $account->id()]);
+    "duration_seconds" => 3600, "description" => "Update $kind", "project_id" => $project->id(), "account_id" => ($on ?? $account)->id()]);
   $entry->save();
   return $entry;
 };
@@ -90,6 +90,13 @@ if ($types->hasDefinition("bb_track_billing_sheet")) {
   $sheets = \Drupal::service("bb_track.billing_sheets");
   $sheets->bill($sheets->create($account, "2026-01-07", "2026-01-07", [$billed->uuid()], NULL), "UPD-INV");
   $sheets->create($account, "2026-01-06", "2026-01-06", [$draft->uuid()], NULL);
+  // Fixed-fee accounts as the release stores them: no kind of fee; one billed, one only on a draft.
+  foreach (["billed", "draft"] as $kind) {
+    $fixed = $types->getStorage("bb_track_account")->create(["name" => "Update fee $kind", "project_id" => $project->id(), "billing_type" => "fixed_fee", "fixed_fee" => "1500.00"]);
+    $fixed->save();
+    $sheet = $sheets->create($fixed, "2026-01-08", "2026-01-08", [$log("2026-01-08", $kind, $fixed)->uuid()], NULL);
+    $kind === "billed" && $sheets->bill($sheet, "UPD-FEE");
+  }
 }
 echo "seeded\n";'
 
@@ -125,6 +132,16 @@ foreach (["open", "draft", "billed"] as $kind) {
   $kind === "open" && !$found && throw new \RuntimeException("billing status lost: open");
   foreach ($found as $entry) {
     $entry->get("billing_status")->value === $kind ?: throw new \RuntimeException("billing status lost: $kind");
+  }
+}
+// A fixed fee becomes one single fee, not released; only the billed sheet holds it.
+foreach (["billed" => ["single"], "draft" => []] as $kind => $fees) {
+  foreach ($types->getStorage("bb_track_account")->loadByProperties(["name" => "Update fee $kind"]) as $fixed) {
+    $fixed->get("fee_kind")->value === "single" && $fixed->get("fee_released")->isEmpty() && (float) $fixed->get("fixed_fee")->value === 1500.0
+      ?: throw new \RuntimeException("fixed fee not kept as a single fee: $kind");
+    foreach ($types->getStorage("bb_track_billing_sheet")->loadByProperties(["account_id" => $fixed->id()]) as $sheet) {
+      array_column($sheet->get("fees")->getValue(), "value") === $fees ?: throw new \RuntimeException("wrong fees on the $kind sheet");
+    }
   }
 }
 echo "update checks passed\n";'

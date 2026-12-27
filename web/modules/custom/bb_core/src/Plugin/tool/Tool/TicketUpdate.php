@@ -237,6 +237,12 @@ use Drupal\tool\TypedData\MapInputDefinition;
       description: new TranslatableMarkup('Identifier or UUID of a readable ticket of the same project that creates no cycle, else nothing is saved; empty clears it. Without a base_branch of its own, the ticket’s base branch follows the parent’s branch. Refused while a run is active (running, or claimed within its lease), in review, or when closed.'),
       required: FALSE,
     ),
+    'milestone' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Milestone'),
+      description: new TranslatableMarkup('Name or UUID of a milestone of the ticket’s project (bakers_milestone_list), else nothing is saved; empty clears it. Sub-tickets without one inherit it.'),
+      required: FALSE,
+    ),
   ],
   // The outputs come from TicketOutputFields.
 )]

@@ -83,12 +83,12 @@ final class TicketWriter {
     $ticket = $this->write($as, function () use ($ticketRef, $changes, $as): BbTicketInterface {
       $given = array_filter(array_intersect_key($changes, TicketChanges::FIELDS), static fn ($value): bool => $value !== NULL);
       if (!$given) {
-        throw new TicketInputException('Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments or referenced tickets to add or remove, blockers to add or remove, a base branch or a parent.');
+        throw new TicketInputException('Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments or referenced tickets to add or remove, blockers to add or remove, a base branch, a parent or a milestone.');
       }
       $this->assertDisjointLists($given);
       $this->assertChangeableWhenClosed($this->references->ticket($ticketRef, $as), $ticketRef, $given);
       $ticket = $this->references->ticket($ticketRef, $as, array_values(array_intersect_key(TicketChanges::FIELDS, $given)));
-      if (array_intersect($this->references->environmentIds($ticket, $given['environments_add'] ?? []), $this->references->environmentIds($ticket, $given['environments_remove'] ?? []))) {
+      if (array_intersect($this->references->projectIds('bb_environment', $ticket, $given['environments_add'] ?? []), $this->references->projectIds('bb_environment', $ticket, $given['environments_remove'] ?? []))) {
         throw new TicketInputException('An environment is both added and removed.');
       }
       $this->assertBranchMovable($ticket, $given);

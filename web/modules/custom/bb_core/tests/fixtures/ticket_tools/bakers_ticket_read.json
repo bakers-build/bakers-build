@@ -601,6 +601,48 @@
             }
         }
     },
+    "milestone": {
+        "type": "map",
+        "label": "Milestone",
+        "description": "The readable milestone the ticket works towards, its own or the nearest ancestor’s; null when none.",
+        "required": true,
+        "nullable": true,
+        "constraints": [],
+        "properties": {
+            "date": {
+                "type": "string",
+                "label": "Date",
+                "description": "The planned day, YYYY-MM-DD.",
+                "required": true,
+                "nullable": true,
+                "constraints": []
+            },
+            "inherited": {
+                "type": "boolean",
+                "label": "Inherited",
+                "description": "Whether an ancestor holds it, not the ticket itself.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "name": {
+                "type": "string",
+                "label": "Name",
+                "description": "The milestone name.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            },
+            "uuid": {
+                "type": "string",
+                "label": "UUID",
+                "description": "The milestone UUID.",
+                "required": true,
+                "nullable": false,
+                "constraints": []
+            }
+        }
+    },
     "origin": {
         "type": "string",
         "label": "Origin",

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_track\Kernel\Tool;
 
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Tests\bb_track\Kernel\WorkTimeTestBase;
 use Drupal\tool\FormattedToolResultInterface;
 
@@ -33,6 +34,13 @@ abstract class TimeToolTestBase extends WorkTimeTestBase {
    */
   protected function runTool(string $id, array $values): FormattedToolResultInterface {
     return $this->container->get('tool.runner')->run($id, $values)->getFormattedResult();
+  }
+
+  /**
+   * Runs the following tools as the user.
+   */
+  protected function as(AccountInterface $user): void {
+    $this->container->get('current_user')->setAccount($user);
   }
 
   /**
