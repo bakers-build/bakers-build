@@ -303,13 +303,29 @@ final class WorklogForm extends FormBase {
       $form_state->setErrorByName('', $this->t('The time entry could not be saved. Try again.'));
     }
     if ($existing instanceof Worklog) {
-      $fresh = $this->reload($existing);
-      $expected = (string) $form_state->getValue('expected_version');
-      if ($fresh === NULL || $expected === '' || $fresh->version() !== $expected) {
-        $form_state->setErrorByName('', $this->t('This entry changed. Reload it before saving.'));
-      }
+      $this->validateUnchanged($form_state, $existing);
     }
     $this->focusFirstError($form, $form_state);
+  }
+
+  /**
+   * Refuses a post that no longer fits the stored entry.
+   */
+  private function validateUnchanged(FormStateInterface $form_state, Worklog $existing): void {
+    $fresh = $this->reload($existing);
+    $expected = (string) $form_state->getValue('expected_version');
+    if ($fresh === NULL || $expected === '' || $fresh->version() !== $expected) {
+      $form_state->setErrorByName('', $this->t('This entry changed. Reload it before saving.'));
+      return;
+    }
+    try {
+      // The posted value: when a sheet took the entry since opening, the
+      // control is disabled and Form API ignores what was ticked.
+      $fresh->setNonBillable(!empty($form_state->getUserInput()['non_billable']));
+    }
+    catch (\DomainException $error) {
+      $form_state->setErrorByName('', $error->getMessage());
+    }
   }
 
   /**
@@ -463,7 +479,7 @@ final class WorklogForm extends FormBase {
         'derivation' => 'manual',
         'state' => $submission?->get('state')->value === 'proposed' ? 'proposed' : 'recorded',
         'submission_id' => $submission?->id(),
-        'timezone' => $this->snapshotTimezone($account),
+        'timezone' => $this->timezone($account)->getName(),
       ]);
     }
     $fresh = $this->reload($existing);
@@ -513,13 +529,6 @@ final class WorklogForm extends FormBase {
    */
   private function defaultWorkDate(AccountProxyInterface $account): string {
     return (new \DateTimeImmutable('now', $this->timezone($account)))->format('Y-m-d');
-  }
-
-  /**
-   * Snapshots the actor timezone, then site, then UTC.
-   */
-  private function snapshotTimezone(AccountInterface $account): string {
-    return $this->timezone($account)->getName();
   }
 
   /**

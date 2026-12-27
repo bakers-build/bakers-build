@@ -487,6 +487,31 @@ final class WorklogFormTest extends KernelTestBase {
   }
 
   /**
+   * Non-billable is refused aloud when a draft sheet took the entry meanwhile.
+   */
+  public function testNonBillableIsRefusedOnceOnDraftSheet(): void {
+    $this->installEntitySchema('bb_track_billing_sheet');
+    $this->actAs($this->employee);
+    $entry = $this->createRecorded($this->employee);
+    $this->container->get('database')->update('bb_track_worklog')
+      ->fields(['billing_status' => 'draft', 'billing_sheet_id' => 1])->condition('id', $entry->id())->execute();
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog');
+    $drafted = $storage->loadUnchanged($entry->id());
+    self::assertInstanceOf(Worklog::class, $drafted);
+    $form_state = $this->submitEdit($drafted, [
+      'work_date' => $drafted->get('work_date')->value,
+      'duration' => '1:00',
+      'project' => $this->autocomplete($this->projectP),
+      'description' => 'Changed',
+      'non_billable' => 1,
+    ]);
+    self::assertSame(['This entry is on a billing sheet and stays billable.'], array_values(array_map('strval', $form_state->getErrors())));
+    $stored = $storage->loadUnchanged($entry->id());
+    self::assertInstanceOf(Worklog::class, $stored);
+    self::assertNotSame('Changed', $stored->get('description')->value);
+  }
+
+  /**
    * Makes bb_theme, whose components label the fields, the site's theme.
    */
   private function useTheme(): void {

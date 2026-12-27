@@ -6,6 +6,7 @@ namespace Drupal\bb_track;
 
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\bb_core\Element\Time;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\Form\WorklogFormLayout;
@@ -156,7 +157,7 @@ final class WeekCellEditor {
    *   Posted values.
    */
   private static function changed(Worklog $entry, array $values): ?Worklog {
-    if (!$entry->isNew() && (self::isLocked($entry) || self::isUnchanged($entry, $values))) {
+    if (!$entry->isNew() && self::isUnchanged($entry, $values)) {
       return NULL;
     }
     return $entry->set('duration_seconds', WorklogFormLayout::parseDuration($values['duration']))
@@ -201,10 +202,10 @@ final class WeekCellEditor {
         '' => $refused ? 'This entry can no longer be changed.' : ($row->version() === $values['version'] ? '' : self::CHANGED),
       ]);
     }
-    if (self::isLocked($row) || self::isUnchanged($row, $values)) {
+    if (self::isUnchanged($row, $values)) {
       return [];
     }
-    return $row->version() === $values['version'] ? self::fieldErrors($values, $row) : ['' => self::CHANGED];
+    return !self::isLocked($row) && $row->version() === $values['version'] ? self::fieldErrors($values, $row) : ['' => self::CHANGED];
   }
 
   /**
@@ -234,7 +235,7 @@ final class WeekCellEditor {
   }
 
   /**
-   * Whether the entry already stores the posted values.
+   * Whether the entry already stores the posted values, as the dialog shows it.
    *
    * @param \Drupal\bb_track\Entity\Worklog $row
    *   The stored entry.
@@ -242,8 +243,10 @@ final class WeekCellEditor {
    *   Posted values.
    */
   private static function isUnchanged(Worklog $row, array $values): bool {
-    return (int) $row->get('duration_seconds')->value === WorklogFormLayout::parseDuration($values['duration'])
-      && $row->get('description')->value === trim($values['description'])
+    // Browsers post line breaks as CRLF.
+    $text = static fn (?string $value): string => trim(str_replace("\r\n", "\n", (string) $value));
+    return WorklogFormLayout::formatDuration((int) $row->get('duration_seconds')->value) === Time::normalize($values['duration'])
+      && $text($row->get('description')->value) === $text($values['description'])
       && $row->isNonBillable() === $values['non_billable'];
   }
 

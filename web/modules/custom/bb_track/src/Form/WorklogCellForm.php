@@ -246,10 +246,16 @@ final class WorklogCellForm extends FormBase implements TrustedCallbackInterface
    *   Elements by worklog id or new UUID.
    */
   private function entryElements(FormStateInterface $form_state, array $stored): array {
-    $input = $form_state->getUserInput()['entries'] ?? NULL;
+    $raw = $form_state->getUserInput();
+    $input = $raw['entries'] ?? NULL;
+    if ($input !== NULL) {
+      // Drop what no browser posts: Form API fails on it.
+      $input = array_filter((array) $input, static fn (mixed $entry): bool => is_array($entry) && !is_array($entry['version'] ?? ''));
+      $form_state->setUserInput(['entries' => $input] + $raw);
+    }
     $elements = [];
     $number = 0;
-    foreach (is_array($input) ? $input : $stored as $key => $posted) {
+    foreach ($input ?? $stored as $key => $posted) {
       if (!is_int($key) && !Uuid::isValid($key)) {
         continue;
       }
@@ -316,7 +322,10 @@ final class WorklogCellForm extends FormBase implements TrustedCallbackInterface
       $card['badge'] = [
         '#type' => 'component',
         '#component' => 'bb_theme:badge',
-        '#props' => ['label' => $entry->billedLabel() ?? (string) $this->t('Approved'), 'tone' => 'neutral'],
+        '#props' => [
+          'label' => $entry->billedLabel() ?? (string) ($entry->get('state')->value === 'approved' ? $this->t('Approved') : $this->t('Read-only')),
+          'tone' => 'neutral',
+        ],
       ];
       return $card;
     }
@@ -452,17 +461,33 @@ final class WorklogCellForm extends FormBase implements TrustedCallbackInterface
   /**
    * The posted entries, as the editor takes them.
    *
+   * Form API gives a disabled control its stored value. When the entry was
+   * locked only after the dialog opened, the browser still posted what was
+   * typed: the editor gets that, so it refuses the change instead of losing it.
+   *
    * @return array<int|string, PostedEntry>
    *   Entries by worklog id or new UUID.
    */
   private function posted(FormStateInterface $form_state): array {
+    $entries = array_filter((array) $form_state->getValue('entries'), is_array(...));
+    foreach ($entries as $key => $values) {
+      $typed = $form_state->getUserInput()['entries'][$key] ?? [];
+      // Without a posted duration the entry was locked from the start.
+      if (is_string($typed['duration'] ?? NULL) && is_string($typed['description'] ?? NULL)) {
+        $entries[$key] = [
+          'duration' => $typed['duration'],
+          'description' => $typed['description'],
+          'non_billable' => $typed['non_billable'] ?? NULL,
+        ] + $values;
+      }
+    }
     return array_map(static fn (array $values): array => [
       'version' => (string) ($values['version'] ?? ''),
       'duration' => (string) ($values['duration'] ?? ''),
       'description' => (string) ($values['description'] ?? ''),
       'non_billable' => !empty($values['non_billable']),
       'removed' => !empty($values['removed']),
-    ], array_filter((array) $form_state->getValue('entries'), is_array(...)));
+    ], $entries);
   }
 
   /**

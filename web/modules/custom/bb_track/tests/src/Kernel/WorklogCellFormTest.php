@@ -154,7 +154,7 @@ final class WorklogCellFormTest extends WorkTimeTestBase {
    */
   public function testBilledEntryIsShownLocked(): void {
     $billed = $this->entry(2700);
-    $this->sheets()->bill($this->sheets()->create($this->account(), '2026-08-03', '2026-08-03', NULL, NULL), 'INV-1');
+    $this->billMonday();
     $open = $this->entry(900);
     [$form] = $this->build();
     $page = $this->page($form);
@@ -165,6 +165,84 @@ final class WorklogCellFormTest extends WorkTimeTestBase {
     self::assertStringContainsString('billed · INV-1', $page->text());
     self::assertCount(0, $page->filter('[name="remove_' . $billed->id() . '"]'));
     self::assertCount(1, $page->filter('[name="remove_' . $open->id() . '"]'));
+  }
+
+  /**
+   * An entry billed or approved while its dialog is open refuses the change.
+   */
+  public function testChangeOfAnEntryLockedSinceOpeningIsRefused(): void {
+    foreach (['billed', 'approved'] as $case) {
+      $entry = $this->entry(2700);
+      $other = $this->entry(900);
+      $typed = $this->input([$entry, $other], ['duration' => '1:30', 'description' => "Refined\r\ntext"]);
+      $case === 'billed' ? $this->billMonday() : $this->approve($entry);
+      [, $state] = $this->post($typed + ['op' => 'Apply']);
+      self::assertSame(['This entry changed. Reload the week.'], array_values(array_map('strval', $state->getErrors())), $case);
+      self::assertSame([], $this->container->get('messenger')->messagesByType('status'), $case);
+      self::assertSame([2700, 'Work'], [
+        (int) $this->load($entry)->get('duration_seconds')->value,
+        $this->load($entry)->get('description')->value,
+      ], $case);
+      $this->container->get('messenger')->deleteAll();
+      $this->container->get('database')->update('bb_track_worklog')->fields(['voided' => 1])->execute();
+    }
+  }
+
+  /**
+   * An untouched entry locked since opening does not block the others.
+   */
+  public function testUntouchedEntryLockedSinceOpeningBlocksNothing(): void {
+    $locked = $this->entry(2700);
+    $open = $this->entry(900);
+    $typed = $this->input([$open, $locked], ['duration' => '0:30']);
+    $typed['entries'][$locked->id()]['duration'] = '0:45';
+    $this->approve($locked);
+    [, $state] = $this->post($typed + ['op' => 'Apply']);
+    self::assertSame([], $state->getErrors());
+    self::assertEquals(1800, $this->load($open)->get('duration_seconds')->value);
+  }
+
+  /**
+   * Non-billable is refused aloud when a draft sheet took the entry meanwhile.
+   */
+  public function testNonBillableIsRefusedOnceOnDraftSheet(): void {
+    $entry = $this->entry(2700);
+    $typed = $this->input([$entry], ['duration' => '0:45', 'non_billable' => '1']);
+    $this->sheets()->create($this->account(), '2026-08-03', '2026-08-03', NULL, NULL);
+    [, $state] = $this->post($typed + ['op' => 'Apply']);
+    self::assertSame(['This entry is on a billing sheet and stays billable.'], array_values(array_map('strval', $state->getErrors())));
+    self::assertSame([], $this->container->get('messenger')->messagesByType('status'));
+    self::assertFalse($this->load($entry)->isNonBillable());
+  }
+
+  /**
+   * An entry its owner may no longer update is read-only, not approved.
+   */
+  public function testEntryWithoutUpdateAccessIsLabelledReadOnly(): void {
+    $guest = $this->createUser(['view bb_project', 'view bb_group'], 'guest');
+    $this->addMembership($this->fixtureWorkspace(), $guest, ['guest']);
+    $this->load($this->worklog('2026-08-03', ['owner' => $guest->id()]));
+    $approved = $this->load($this->worklog('2026-08-03', ['owner' => $guest->id()]));
+    $this->approve($approved);
+    $this->container->get('current_user')->setAccount($guest);
+    [$form] = $this->build();
+    $text = $this->page($form)->text();
+    self::assertSame(1, substr_count($text, 'Read-only'));
+    self::assertSame(1, substr_count($text, 'Approved'));
+  }
+
+  /**
+   * A malformed post is refused like any other wrong input.
+   */
+  public function testMalformedPostIsRefused(): void {
+    $entry = $this->entry(2700);
+    $id = $entry->id();
+    $nested = array_fill_keys(['duration', 'description', 'version', 'removed'], ['x']);
+    foreach (['x', [$id => 'x'], [$id => $nested]] as $entries) {
+      [, $state] = $this->post(['entries' => $entries, 'op' => 'Apply']);
+      self::assertNotSame([], $state->getErrors());
+      self::assertEquals(2700, $this->load($entry)->get('duration_seconds')->value);
+    }
   }
 
   /**
@@ -311,6 +389,21 @@ final class WorklogCellFormTest extends WorkTimeTestBase {
     $request = Request::create('/time/week/cell/2026-08-03/' . $this->project->id() . '/0?' . http_build_query(['destination' => self::WEEK] + $query), $method);
     $request->setSession(new Session(new MockArraySessionStorage()));
     $this->container->get('request_stack')->push($request);
+  }
+
+  /**
+   * Bills all open time of Monday.
+   */
+  private function billMonday(): void {
+    $this->sheets()->bill($this->sheets()->create($this->account(), '2026-08-03', '2026-08-03', NULL, NULL), 'INV-1');
+  }
+
+  /**
+   * Approves the entry in storage.
+   */
+  private function approve(Worklog $entry): void {
+    $this->container->get('database')->update('bb_track_worklog')->fields(['state' => 'approved'])->condition('id', $entry->id())->execute();
+    $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache([$entry->id()]);
   }
 
   /**

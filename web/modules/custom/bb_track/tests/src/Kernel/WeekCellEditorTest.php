@@ -150,7 +150,7 @@ final class WeekCellEditorTest extends WorkTimeTestBase {
   }
 
   /**
-   * Billed and approved entries ignore posted values and refuse removal.
+   * Billed and approved entries refuse other values and removal.
    */
   public function testLockedEntriesStay(): void {
     $billed = $this->entry(2700);
@@ -162,7 +162,13 @@ final class WeekCellEditorTest extends WorkTimeTestBase {
       $billed->id() => ['duration' => '9:00', 'description' => '', 'non_billable' => TRUE] + $this->posted($billed),
       $approved->id() => ['duration' => '9:00', 'non_billable' => TRUE] + $this->posted($approved),
     ];
-    self::assertSame([], $this->editor()->apply($this->cell(), $locked + [$open->id() => ['duration' => '0:30'] + $this->posted($open)]));
+    $change = [$open->id() => ['duration' => '0:30'] + $this->posted($open)];
+    $stale = ['' => 'This entry changed. Reload the week.'];
+    self::assertSame([$billed->id() => $stale, $approved->id() => $stale], $this->editor()->apply($this->cell(), $locked + $change));
+    self::assertSame([2700, 1800, 900], $this->durations());
+
+    $locked = [$billed->id() => $this->posted($billed), $approved->id() => $this->posted($approved)];
+    self::assertSame([], $this->editor()->apply($this->cell(), $locked + $change));
     self::assertSame([2700, 1800, 1800], $this->durations());
     self::assertSame([TRUE, TRUE, FALSE], array_map(WeekCellEditor::isLocked(...), $this->editor()->entries($this->cell())));
 
