@@ -226,6 +226,9 @@ final class BillingSheets {
           ->set('billed', $this->time->getRequestTime())
           ->set('billed_by', $this->currentUser->id());
         $read = $this->live($sheet);
+        if ($read['billing_type'] === 'non_billable') {
+          throw new \InvalidArgumentException('A non-billable account has no billing sheets. Void this draft.');
+        }
         if ($read['billing_type'] === 'fixed_fee' && $read['fees'] === []) {
           throw new \InvalidArgumentException('A fixed-fee billing sheet is billed with at least one fee.');
         }

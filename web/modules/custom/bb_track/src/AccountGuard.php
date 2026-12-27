@@ -61,12 +61,16 @@ final class AccountGuard {
 
   /**
    * Keeps releases, milestone fees and fees on a sheet as they are.
+   *
+   * @throws \DomainException
+   *   When refused.
    */
-  private function checkFees(Account $billing_account, ?Account $original): void {
+  public function checkFees(Account $billing_account, ?Account $original): void {
     $this->checkRelease($billing_account, $original);
     if (!$original instanceof Account) {
       return;
     }
+    $this->checkDrafts($billing_account, $original);
     $kind = AccountValidation::feeKind($original);
     if ($kind === 'milestones' && AccountValidation::feeKind($billing_account) !== $kind && $this->fees->milestoneFees($original) !== []) {
       throw new \DomainException('This billing account has milestone fees. Remove them before changing its type.');
@@ -82,6 +86,22 @@ final class AccountGuard {
     $locked = ['billing_type', 'fee_kind', 'fixed_fee', 'fee_planned'];
     if ($kind === 'single' && !$original->get('fee_released')->isEmpty() && array_intersect($changed, $locked) !== []) {
       throw new \DomainException('The fee is released. Take the release back before changing it.');
+    }
+  }
+
+  /**
+   * Refuses to make an account non-billable while a draft holds its time.
+   */
+  private function checkDrafts(Account $billing_account, Account $original): void {
+    if ($billing_account->get('billing_type')->value !== 'non_billable' || $original->get('billing_type')->value === 'non_billable') {
+      return;
+    }
+    $drafts = $this->entities->getStorage('bb_track_billing_sheet')->getQuery()->accessCheck(FALSE)
+      ->condition('account_id', $original->id())
+      ->condition('state', 'draft')
+      ->count()->execute();
+    if ($drafts > 0) {
+      throw new \DomainException('This billing account has a draft billing sheet. Bill or void it before making the account non-billable.');
     }
   }
 

@@ -18,7 +18,7 @@ The billing tools are called like any other [bakers tool](/cli/tools#tools). `ba
 | Tool | Arguments | Result |
 |---|---|---|
 | `bakers_billing_account_read` | `account` or `project` (key or UUID) | The account, or all of the project, with its terms, `total` and `fees` |
-| `bakers_billing_account_update` | `account`; any of `billing_type`, `fee_kind`, `fixed_fee`, `fee_planned`, `month_first`, `month_last`, `hourly_rate`, `budget_kind`, `budget_value`, `budget_resets_monthly`, `milestone_fees` | Changes terms and fees; omitted terms stay, `""` clears one, and a new type or kind of fee clears what it cannot carry. `milestone_fees` (`[{milestone, fee}]`, milestone by name or UUID) replaces the whole list |
+| `bakers_billing_account_update` | `account`; any of `billing_type`, `fee_kind`, `fixed_fee`, `fee_planned`, `month_first`, `month_last`, `hourly_rate`, `budget_kind`, `budget_value`, `budget_resets_monthly`, `milestone_fees` | Changes terms and fees; omitted terms stay, `""` clears one, and a new type or kind of fee clears what it cannot carry. An account with a draft sheet cannot become non-billable: bill or void the sheet first. `milestone_fees` (`[{milestone, fee}]`, milestone by name or UUID) replaces the whole list |
 | `bakers_billing_account_release` | `account`, `fee`; optional `take_back` | Releases a fee for billing, or takes the release back |
 
 `total` and each fee carry `budget`, `recorded_seconds`, `recorded_amount`, `remaining`, `ready_seconds` and `ready_amount`: money in cents, time in seconds. Without an hourly rate, amounts of time are `null`. Recorded are recorded and approved worklogs that are not voided. For Time & Materials, ready is what no billed sheet holds, drafts included; non-billable time is never ready.

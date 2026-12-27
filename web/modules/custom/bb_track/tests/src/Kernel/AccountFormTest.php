@@ -354,6 +354,35 @@ final class AccountFormTest extends WorkTimeTestBase {
   }
 
   /**
+   * The dialog renames and archives an account whose fee is locked.
+   */
+  public function testDialogEditsAccountWithLockedFee(): void {
+    $values = ['active' => TRUE, 'billing_type' => 'fixed_fee', 'budget_kind' => 'none', 'fixed_fee' => '500'];
+    $account = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Single', 'fee_kind' => 'single'] + $values);
+    $this->container->get('bb_track.account_fees')->release($account, 'single');
+    self::assertSame(['status'], $this->submitForMessages($account, ['name' => 'Released'] + $values));
+    $released = $this->named('Released');
+    assert($released instanceof Account);
+    self::assertFalse($released->get('fee_released')->isEmpty());
+
+    // The kind as the update stores it.
+    $this->container->get('database')->update('bb_track_account')
+      ->fields(['fee_kind' => 'single'])
+      ->condition('id', $account->id())
+      ->execute();
+    $sheets = $this->container->get('bb_track.billing_sheets');
+    $sheets->bill($sheets->create($released, '2026-08-01', '2026-08-31', NULL, NULL, ['single']), 'INV-1');
+    self::assertSame(['error'], $this->submitForMessages($account, ['name' => 'Billed', 'fixed_fee' => '600'] + $values));
+    // An unticked checkbox posts no value.
+    self::assertSame(['status'], $this->submitForMessages($account, ['name' => 'Billed', 'active' => NULL] + $values));
+    $billed = $this->named('Billed');
+    assert($billed instanceof Account);
+    self::assertFalse((bool) $billed->get('active')->value);
+    self::assertFalse($billed->get('fee_released')->isEmpty());
+    self::assertSame(500.0, (float) $billed->get('fixed_fee')->value);
+  }
+
+  /**
    * A non-numeric amount is a field error, not a failed write.
    */
   public function testDialogRejectsNonNumericAmount(): void {
@@ -507,6 +536,22 @@ final class AccountFormTest extends WorkTimeTestBase {
       $stored->get('fixed_fee')->value,
       $stored->get('hourly_rate')->value,
     ];
+  }
+
+  /**
+   * Submits the dialog and returns the types of the messages it shows.
+   *
+   * @param \Drupal\bb_track\Entity\Account $account
+   *   The account to edit.
+   * @param array<string, mixed> $values
+   *   Submitted values.
+   *
+   * @return list<string>
+   *   Message types.
+   */
+  private function submitForMessages(Account $account, array $values): array {
+    $this->submitDialog($account, $values);
+    return array_keys($this->container->get('messenger')->deleteAll());
   }
 
   /**

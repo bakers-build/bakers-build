@@ -139,6 +139,44 @@ final class BillingSheetsBillVoidTest extends WorkTimeTestBase {
   }
 
   /**
+   * Non-billable time is never billed, also from a draft made before.
+   */
+  public function testNonBillableAccountIsNeverBilled(): void {
+    $this->worklog('2026-08-04');
+    $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $non_billable = fn(): int => $this->account()->set('billing_type', 'non_billable')->set('hourly_rate', NULL)->save();
+    try {
+      $non_billable();
+      self::fail('An account with a draft became non-billable.');
+    }
+    catch (\DomainException $error) {
+      self::assertStringContainsString('draft billing sheet', $error->getMessage());
+    }
+
+    // A draft left from before the change was refused.
+    $this->storeType('non_billable');
+    $this->assertRefused('non-billable', fn() => $this->sheets()->bill($sheet, 'INV-1'));
+    self::assertSame('draft', $this->reload($sheet)->get('state')->value);
+    $this->account()->set('name', 'Renamed')->save();
+
+    $this->storeType('time_material');
+    $this->sheets()->void($sheet);
+    $non_billable();
+    self::assertSame('non_billable', $this->account()->get('billing_type')->value);
+  }
+
+  /**
+   * Stores a billing type without a rate, past the account's checks.
+   */
+  private function storeType(string $type): void {
+    $this->container->get('database')->update('bb_track_account')
+      ->fields(['billing_type' => $type, 'hourly_rate' => NULL])
+      ->condition('id', $this->accountId)
+      ->execute();
+    $this->account();
+  }
+
+  /**
    * The stored sheet.
    */
   private function reload(BillingSheet $sheet): BillingSheet {

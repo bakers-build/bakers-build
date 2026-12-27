@@ -66,12 +66,7 @@ final class AccountFigures {
   private function hourly(Account $account, string $type, ?int $rate): array {
     $kind = $account->get('budget_kind')->value;
     $unit = in_array($kind, ['hours', 'amount'], TRUE) ? $kind : NULL;
-    $value = $account->get('budget_value')->value;
-    $budget = match ($unit) {
-      'hours' => (int) round((float) $value * 3600),
-      'amount' => self::cents($value),
-      default => NULL,
-    };
+    $budget = self::budget($unit, $account->get('budget_value')->value);
     $rows = $this->time($account);
     $ready = $type === 'non_billable' ? 0 : self::seconds($rows, 'billed', FALSE);
     // A budget of the month is compared with that month's time only.
@@ -93,6 +88,17 @@ final class AccountFigures {
       ],
       'parts' => [],
     ];
+  }
+
+  /**
+   * The budget value in seconds or cents, NULL without a unit.
+   */
+  private static function budget(?string $unit, ?string $value): ?int {
+    return match ($unit) {
+      'hours' => (int) round((float) $value * 3600),
+      'amount' => self::cents($value),
+      default => NULL,
+    };
   }
 
   /**

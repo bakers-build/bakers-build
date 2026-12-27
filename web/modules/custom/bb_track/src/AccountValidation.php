@@ -288,6 +288,10 @@ final class AccountValidation {
     foreach (self::TERMS as $name) {
       $terms[$name] = $billing_account->get($name)->value;
     }
+    if ($terms['billing_type'] === 'fixed_fee') {
+      // Clients that know no fee kind leave it empty; that is Single.
+      $terms['fee_kind'] ??= 'single';
+    }
     $terms['budget_resets_monthly'] = (bool) $terms['budget_resets_monthly'];
     return $terms;
   }
