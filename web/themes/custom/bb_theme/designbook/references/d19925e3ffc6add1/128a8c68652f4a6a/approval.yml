@@ -1,4 +1,6 @@
+decided_at: '2026-12-27T11:55:34.000Z'
 fingerprint: f23d7aedb9111c40301d8eec63301d0656fce006aa70b057abfc1ffa4a3b570c
+note: 'User approved the eleven screens in the conversation: ja bitte mergen.'
 scope:
   states:
     - proposal-open
@@ -26,4 +28,4 @@ scope:
     - time-discard-dialog
   views:
     - desktop
-status: pending
+status: approved
