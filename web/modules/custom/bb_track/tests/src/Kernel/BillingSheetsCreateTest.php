@@ -8,6 +8,7 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\bb_track\Entity\Account;
+use Drupal\bb_track\LockContention;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DependencyInjection\Reference;
@@ -20,6 +21,7 @@ use Symfony\Component\DependencyInjection\Reference;
 final class BillingSheetsCreateTest extends WorkTimeTestBase {
 
   use BillingSheetFixtureTrait;
+  use FeeFixtureTrait;
 
   /**
    * {@inheritdoc}
@@ -35,13 +37,15 @@ final class BillingSheetsCreateTest extends WorkTimeTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->installEntitySchema('bb_track_billing_sheet');
+    $this->installFees();
     // Noon UTC on New Year's Eve is already next year in the site timezone.
     $this->config('system.date')->set('timezone.default', 'Pacific/Auckland')->save();
     $time = $this->createMock(TimeInterface::class);
     $time->method('getRequestTime')->willReturn(strtotime('2026-12-31 12:00:00 UTC'));
     $time->method('getCurrentTime')->willReturn(strtotime('2026-12-31 12:00:00 UTC'));
     $this->container->set('datetime.time', $time);
+    // Built with the real clock when setUp saved the account.
+    $this->container->set('bb_track.account_fees', NULL);
   }
 
   /**
@@ -215,6 +219,68 @@ final class BillingSheetsCreateTest extends WorkTimeTestBase {
     $sheet->set('state', 'billed')->save();
     $this->assertRefused('Only a draft', fn() => $this->sheets()->update($sheet, [$kept->uuid()], [], 'Late'), 1);
     self::assertSame([(int) $added->id()], $this->members($sheet));
+  }
+
+  /**
+   * Released fees and ended months need no worklog; anything else is refused.
+   */
+  public function testFeesWithoutWorklogs(): void {
+    $fees = $this->container->get('bb_track.account_fees');
+    $period = ['2026-12-01', '2026-12-31', NULL, NULL];
+    $create = fn(string ...$keys) => $this->sheets()->create($this->account(), ...[...$period, array_values($keys)]);
+    $this->assertRefused('no fee', fn() => $create('single'));
+
+    // Already January in Auckland: December has ended.
+    $fees->saveFees($this->account(), [
+      'billing_type' => 'fixed_fee',
+      'fee_kind' => 'monthly',
+      'fixed_fee' => '100',
+      'month_first' => '2026-11',
+    ], NULL);
+    $this->assertRefused('not ended', fn() => $create('month:2027-01'));
+    $this->assertRefused('no fee', fn() => $create('month:2026-10'));
+    $this->assertRefused('No open worklog', fn() => $create());
+    $sheet = $create('month:2026-11', 'month:2026-12', 'month:2026-12');
+    self::assertSame(['month:2026-11', 'month:2026-12'], array_column($sheet->get('fees')->getValue(), 'value'));
+    self::assertSame([], $this->members($sheet));
+    $this->assertRefused('already on billing sheet', fn() => $create('month:2026-12'), 1);
+
+    $sheet = $this->sheets()->update($sheet, [], [], NULL, [], ['month:2026-12']);
+    self::assertSame(['month:2026-11'], array_column($sheet->get('fees')->getValue(), 'value'));
+    $this->assertRefused('not on this billing sheet', fn() => $this->sheets()->update($sheet, [], [], NULL, [], [
+      'month:2026-12',
+    ]), 1);
+    $this->sheets()->void($sheet);
+
+    $fees->saveFees($this->account(), ['fee_kind' => 'single', 'fee_planned' => '2026-01-01'], NULL);
+    $this->assertRefused('not released', fn() => $create('single'), 1);
+    $fees->release($this->account(), 'single');
+    $create('single');
+    $this->assertRefused('already on billing sheet', fn() => $create('single'), 2);
+  }
+
+  /**
+   * Two requests bill the same fee: the second waits, then is refused.
+   */
+  public function testConcurrentCreatesBillOneFeeOnce(): void {
+    $fees = $this->container->get('bb_track.account_fees');
+    $fees->saveFees($this->account(), ['billing_type' => 'fixed_fee', 'fixed_fee' => '100'], NULL);
+    $fees->release($this->account(), 'single');
+    $create = fn() => $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL, ['single']);
+    $release = $this->holdLockAsAnotherRequest('bb_track:account:' . $this->accountId);
+    try {
+      $create();
+      self::fail('A second request billed while the first held the account.');
+    }
+    catch (LockContention) {
+      self::assertSame(0, $this->sheetCount());
+    }
+    finally {
+      $release();
+    }
+    // The first request committed its sheet after this one read the account.
+    $this->sheetWithFees('draft', 'single');
+    $this->assertRefused('already on billing sheet', $create, 1);
   }
 
   /**

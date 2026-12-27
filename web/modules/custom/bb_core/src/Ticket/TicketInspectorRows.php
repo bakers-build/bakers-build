@@ -32,6 +32,7 @@ final class TicketInspectorRows extends InspectorRows {
     'ticket_type' => 'Type',
     'recipe' => 'Recipe',
     'labels' => 'Labels',
+    'milestone_id' => 'Milestone',
     'owner_user_id' => 'Created by',
     'runs' => 'Runs',
     'time_estimate' => 'Estimate',
@@ -64,7 +65,7 @@ final class TicketInspectorRows extends InspectorRows {
    * Builds the rail's `items` array.
    *
    * @return array<string, array<string, mixed>>
-   *   Twenty `list` items, in the order the scene fixes.
+   *   One `list` item per field, in the order the scene fixes.
    */
   public function build(BbTicketInterface $ticket): array {
     return $this->buildRows($ticket, self::FIELDS);
@@ -121,7 +122,7 @@ final class TicketInspectorRows extends InspectorRows {
   public const array PROPERTY_BLOCKS = [
     'properties' => [
       ['assignee_user_id', 'reviewers'],
-      ['ticket_type', 'priority', 'labels'],
+      ['ticket_type', 'priority', 'labels', 'milestone_id'],
       ['conductor_id', 'recipe'],
       ['time_estimate', 'time_logged'],
     ],

@@ -196,6 +196,24 @@ final class TicketPropertyRelationsTest extends KernelTestBase {
   }
 
   /**
+   * Milestone is a picker of the project's milestones, read-only when closed.
+   */
+  public function testMilestoneOffersOnlyTheProjects(): void {
+    $own = $this->createEntity('bb_milestone', [
+      'name' => 'Launch',
+      'project_id' => $this->fixture('a', 'bb_project')->id(),
+    ]);
+    $this->createEntity('bb_milestone', ['name' => 'Sibling', 'project_id' => $this->load('b1')->getProjectId()]);
+    $this->load('host')->set('milestone_id', $own->id())->save();
+
+    $cell = $this->propertyCells($this->load('host'))['Milestone'];
+    self::assertSame('picker', $cell['kind']);
+    self::assertSame(['Launch'], $cell['value_labels']);
+    self::assertSame([(string) $own->id()], array_values(array_filter(array_map('strval', array_column($cell['options'], 'value')))));
+    self::assertNotSame('picker', $this->propertyCells($this->load('closed'))['Milestone']['kind'] ?? NULL);
+  }
+
+  /**
    * The field errors the property form's relation rule reports.
    *
    * @param array<string, mixed> $values

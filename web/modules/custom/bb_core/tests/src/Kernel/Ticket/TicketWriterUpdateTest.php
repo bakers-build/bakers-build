@@ -395,7 +395,7 @@ final class TicketWriterUpdateTest extends BakersToolTestBase {
     $ticket = $this->ticket('TU-3');
     $this->assertRefused([
       'ticket' => $ticket->getIdentifier(),
-    ], 'Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments or referenced tickets to add or remove, blockers to add or remove, a base branch or a parent.');
+    ], 'Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments or referenced tickets to add or remove, blockers to add or remove, a base branch, a parent or a milestone.');
     self::assertSame('TU-3', $this->reload($ticket)->label());
   }
 

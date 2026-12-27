@@ -1,6 +1,6 @@
 # Record time
 
-**Your agent proposes your hours. You review them and save. Only saved time counts.**
+**Your agent proposes hours; you review and save. Only saved time counts.**
 
 **You need:** permission to record time on the selected project, normally Contributor rank in its workspace.
 
@@ -10,17 +10,17 @@
    Propose my attributable activities for this week with concrete durations, then give me the review link.
    ```
 
-   Mention holidays and illness. The **proposal** books nothing; only you see it.
+   Mention holidays and illness. Only you see the **proposal**; it books nothing.
 
 2. **Review it.** The link opens the whole proposal, **My time** its week. Dashed cells are proposed, days off shaded. Adjust durations (`1:30` is ninety minutes). **Discard proposal** removes all of it, other weeks included.
 
 3. **Save.** **Save time** records the whole proposal, **Save week** the week shown. A wrong cell stops the save and states why.
 
-   A numbered cell holds several entries. Save typed hours, then open it: **Apply** stores all your changes together; proposed entries stay proposed until **Save week**. **Details** of a proposed entry show its source; **Remove entry** drops it for good.
+   A numbered cell holds several entries. Save typed hours, then open it: **Apply** stores all changes together; proposed entries stay proposed until **Save week**. **Details** of a proposed entry show its source; **Remove entry** drops it for good.
 
 4. **Submit week** closes the saved week.
 
-5. **Add time yourself.** **Record time** (the plus button) adds an entry. Its billing account comes from the project or ticket, or you pick another.
+5. **Add time yourself.** **Record time** (the plus button) adds an entry. Its billing account comes from project or ticket, or you choose.
 
 ## Where you see your time
 
@@ -45,6 +45,8 @@ Workspace leads group one billing account's recorded time into a billing sheet, 
 
 Billed entries are locked until the sheet is voided.
 
+[Fixed fees](/cli/billing-sheet-tools#fees) go on sheets too. Time counts for its ticket's **Milestone**.
+
 All time views filter by [billing status](/cli/billing-sheet-tools#billing-status): Open (on no sheet), Draft or Billed.
 
 ## Who sees what
@@ -55,8 +57,8 @@ All time views filter by [billing status](/cli/billing-sheet-tools#billing-statu
 | A lead of your team | Recorded entries in that team's workspace | Unbilled recorded entries, not their project; you see changes |
 | Anyone else | No | No |
 
-Approved entries are read-only. Managing billing accounts gives no access to other people's hours.
+Approved entries are read-only. Managing billing accounts opens nobody else's hours.
 
 **Done when:** your saved entries match your work.
 
-**Next:** return to **My time** to check totals or correct entries.
+**Next:** check totals in **My time**.

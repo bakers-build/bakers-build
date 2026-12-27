@@ -55,6 +55,7 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
       'blocked_by' => [],
       'base_branch' => 'main',
       'parent' => NULL,
+      'milestone' => NULL,
     ], $out);
     $stored = $this->reload($ticket);
     self::assertSame('Clarified title', $stored->label());
@@ -155,7 +156,7 @@ final class TicketUpdateToolTest extends BakersToolTestBase {
       'ticket', 'title', 'description', 'conductor', 'assignee', 'labels_add', 'labels_remove', 'frozen', 'priority',
       'time_estimate', 'origin', 'environments_add', 'environments_remove', 'referenced_tickets_add', 'referenced_tickets_remove', 'reviewers_add',
       'reviewers_remove', 'links_add', 'links_remove',
-      'blocked_by_add', 'blocked_by_remove', 'base_branch', 'parent',
+      'blocked_by_add', 'blocked_by_remove', 'base_branch', 'parent', 'milestone',
     ], array_keys($definition->getInputDefinitions()));
   }
 

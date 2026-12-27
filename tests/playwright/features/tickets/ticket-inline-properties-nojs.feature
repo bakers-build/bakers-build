@@ -22,3 +22,8 @@ Feature: Ticket properties persist inline without JavaScript
   @nojs
   Scenario: The origin is saved with the manual Save button without JavaScript
     Then saving the origin "https://github.com/acme/app/issues/8" with the manual Save button persists it
+
+  @nojs
+  Scenario: A submitted milestone is saved and cleared without JavaScript
+    Then submitting the property form with the milestone "Spring release" persists it
+    And submitting the property form with the milestone "No milestone" persists it

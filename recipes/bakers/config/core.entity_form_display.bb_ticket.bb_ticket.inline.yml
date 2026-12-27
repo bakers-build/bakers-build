@@ -44,6 +44,7 @@ hidden:
   labels: true
   links: true
   metrics: true
+  milestone_id: true
   origin: true
   owner_user_id: true
   parent_id: true

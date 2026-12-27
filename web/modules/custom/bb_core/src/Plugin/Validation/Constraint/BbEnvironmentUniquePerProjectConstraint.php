@@ -13,6 +13,7 @@ use Symfony\Component\Validator\Constraint as SymfonyConstraint;
  *
  * Applied to the name field of BbEnvironment. Two environments in the same
  * project may not share a name; the same name in different projects is allowed.
+ * BbMilestone uses it with its own message.
  */
 #[Constraint(
   id: 'BbEnvironmentUniquePerProject',

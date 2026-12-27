@@ -147,6 +147,7 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
     $this->deriveAssigneeFromConductor();
     $this->dropProtectedLabelsOnConductorChange();
     $this->normalizeReviewers();
+    $this->dropForeignMilestone();
     $this->set('links', LinkNormalizer::normalize($this->get('links')->getValue()));
     // Terminal-close/cleanup lifecycle rules (@see TicketClosure).
     TicketClosure::coerceCleanedUpNull($this);
@@ -294,6 +295,16 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
       return;
     }
     $this->set('assignee_user_id', $owner_id);
+  }
+
+  /**
+   * Leaves the milestone behind when the ticket moved to another project.
+   */
+  private function dropForeignMilestone(): void {
+    $milestone = $this->get('milestone_id')->entity;
+    if ($milestone instanceof BbMilestone && (int) $milestone->get('project_id')->target_id !== $this->getProjectId()) {
+      $this->set('milestone_id', NULL);
+    }
   }
 
   /**
@@ -611,6 +622,14 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
       ->setDisplayConfigurable('view', TRUE)
       ->setDisplayOptions('form', ['type' => 'entity_reference_autocomplete_tags', 'weight' => 15])
       ->setDisplayOptions('view', ['type' => 'entity_reference_label', 'label' => 'above', 'weight' => 15]);
+    // The selection handler limits it to the ticket's own project.
+    $fields['milestone_id'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Milestone'))
+      ->setDescription(new TranslatableMarkup("The milestone of the ticket's project it works towards. Sub-tickets without one inherit it."))
+      ->setSetting('target_type', 'bb_milestone')
+      ->setSetting('handler', 'bb_milestone_in_ticket_project')
+      ->setDisplayConfigurable('form', TRUE)
+      ->setDisplayConfigurable('view', TRUE);
     // Import audit, set by the import tool only; server-derived for clients.
     $fields['imported_by'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Imported by'))
@@ -782,6 +801,21 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
     }
     $value = $this->get('parent_id')->target_id;
     return is_numeric($value) ? (int) $value : NULL;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getMilestone(): ?BbMilestone {
+    $seen = [];
+    for ($ticket = $this; $ticket instanceof self && !isset($seen[$ticket->uuid()]); $ticket = $ticket->get('parent_id')->entity) {
+      $seen[$ticket->uuid()] = TRUE;
+      $milestone = $ticket->get('milestone_id')->entity;
+      if ($milestone instanceof BbMilestone) {
+        return $milestone;
+      }
+    }
+    return NULL;
   }
 
   /**

@@ -33,11 +33,12 @@ Feature: Ticket properties save each pick on their own
     Then the inline "<property>" selection is empty
 
     Examples:
-      | property | value   | clear       |
-      | Assignee | north-member | Unassigned  |
-      | Priority | High    | No priority |
-      | Labels   | bug     | No labels   |
-      | Type     | Chore   | No type     |
+      | property  | value          | clear        |
+      | Assignee  | north-member   | Unassigned   |
+      | Priority  | High           | No priority  |
+      | Labels    | bug            | No labels    |
+      | Type      | Chore          | No type      |
+      | Milestone | Spring release | No milestone |
 
   Scenario: Saving another property preserves earlier inline changes
     When I select inline "Priority" option "High"
@@ -159,6 +160,11 @@ Feature: Ticket properties save each pick on their own
     And I am logged in as the account "north-guest"
     When I visit the ticket "BB-142"
     Then the Properties show the estimate "6 h 30 min" without an input
+
+  Scenario: A reader without edit rights sees no picker
+    Given I am logged in as the account "north-guest"
+    When I visit the ticket "BB-142"
+    Then the Properties offer no picker
 
   # The origin writes run on BB-146: ticket-detail.feature reads BB-142's origin
   # from another worker at the same time.

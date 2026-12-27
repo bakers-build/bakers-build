@@ -18,7 +18,13 @@ services:
     arguments: ['@entity_type.manager', '@bb_track.mutation', '@current_user', '@bb_track.records']
   bb_track.account_guard:
     class: Drupal\bb_track\AccountGuard
-    arguments: ['@entity_type.manager', '@bb_track.assignments']
+    arguments: ['@entity_type.manager', '@bb_track.assignments', '@bb_track.account_fees']
+  bb_track.account_fees:
+    class: Drupal\bb_track\AccountFees
+    arguments: ['@entity_type.manager', '@bb_track.mutation', '@current_user', '@datetime.time', '@config.factory']
+  bb_track.account_figures:
+    class: Drupal\bb_track\AccountFigures
+    arguments: ['@entity_type.manager', '@bb_track.account_fees']
   bb_track.activity_input:
     class: Drupal\bb_track\WorkActivityInput
     arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records', '@bb_track.assignments']
@@ -71,7 +77,7 @@ services:
     arguments: ['@bb_track.billing_report', '@bb_core.insights_filter_options', '@entity.repository', '@datetime.time', '@form_builder']
   bb_track.billing_sheets:
     class: Drupal\bb_track\BillingSheets
-    arguments: ['@bb_core.rank_capability', '%security.enable_super_user%', '@entity_type.manager', '@bb_track.mutation', '@current_user', '@datetime.time', '@config.factory']
+    arguments: ['@bb_core.rank_capability', '%security.enable_super_user%', '@entity_type.manager', '@bb_track.mutation', '@current_user', '@datetime.time', '@config.factory', '@bb_track.account_fees', '@bb_track.account_figures']
   bb_track.workspace_transfer_step:
     class: Drupal\bb_track\WorkspaceTransfer\BillingSheetStep
     arguments: ['@database']
