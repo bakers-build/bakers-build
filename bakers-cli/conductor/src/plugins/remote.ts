@@ -76,12 +76,17 @@ export interface ClaimOptions {
   excludeTickets?: string[];
 }
 
-export interface ClaimedRun {
+/** A claimed run, whatever it works on. */
+export interface ClaimedRunBase {
   runUuid: string;
   runId: number;
-  ticketUuid: string;
   stateAtStart: string;
   handler: string;
+}
+
+/** A claimed run of a ticket. */
+export interface ClaimedRun extends ClaimedRunBase {
+  ticketUuid: string;
 }
 
 export interface Ticket {
