@@ -907,7 +907,7 @@ scenes:
                 actions:
                   - component: bb_theme:button
                     props:
-                      variant: ghost
+                      variant: neutral
                       label: Cancel
                   - component: bb_theme:button
                     props:
@@ -1067,7 +1067,7 @@ scenes:
                 actions:
                   - component: bb_theme:button
                     props:
-                      variant: ghost
+                      variant: neutral
                       label: Cancel
                   - component: bb_theme:button
                     props:
@@ -1188,7 +1188,7 @@ scenes:
                 actions:
                   - component: bb_theme:button
                     props:
-                      variant: ghost
+                      variant: neutral
                       label: Cancel
                   - component: bb_theme:button
                     props:
