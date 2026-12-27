@@ -94,6 +94,18 @@ props:
       type: boolean
       title: Dismissible
       description: Render the ghost icon-only close button in the title row.
+    badge:
+      type: string
+      title: Badge
+      description: >-
+        Short state after the title, in the dashed badge of something not
+        booked yet, e.g. "Not booked".
+    meta:
+      type: string
+      title: Facts
+      description: >-
+        One line of facts after the title and badge, e.g. "Mon 14 Dec 2026 · 2
+        entries · 1:00 h".
   required:
     - title
 slots:
@@ -118,6 +130,11 @@ slots:
     description: >-
       The action row. Exactly one submit plus cancel for a create or edit; two
       actions for a confirmation.
+  actions_start:
+    title: Leading action
+    description: >-
+      The one action at the start of the footer, apart from submit and cancel:
+      "Remove entry" of an entry dialog.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

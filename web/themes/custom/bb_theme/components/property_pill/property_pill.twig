@@ -44,6 +44,8 @@
    its own: a pill is the picker, and a wrapper here would sit between the lead
    row or the property row and the flex child it lays out. The single root this
    component has is `option_picker`'s, so the caller's attributes go there. #}
+{%- set is_facet = appearance|default('pill') == 'facet' -%}
+{%- set help_id = is_facet and help ? picker_id|default('bakers-option-picker') ~ '__help' : '' -%}
 {%- set panel_props = {
   multiple: multiple|default(false),
   options: options|default([]),
@@ -56,7 +58,7 @@
   {{- include('bb_theme:option_list', panel_props, with_context = false) -}}
 {% endset -%}
 {%- set picker_props = {
-  variant: 'field',
+  variant: is_facet ? 'facet' : 'field',
   label: label,
   name: name,
   id: picker_id,
@@ -75,10 +77,22 @@
   values: values|default([]),
   open: open|default(false),
 }|filter(value => value is not null) -%}
+{#- A FACET shares one wrapper with its help sentence. Its value may use the full width. The picker opens only with Alpine, so Alpine
+    also ties the sentence to the trigger, whose attributes belong to `option_picker`. #}
+{%- if is_facet %}
+<div{{ (attributes ?: create_attribute()).addClass(['flex', 'flex-col', 'gap-inline-xs', 'w-full', '[&_[data-picker-part=value]]:max-w-none']) }}
+  {%- if help_id %} x-data x-init="$el.querySelector('[data-option-picker-trigger]')?.setAttribute('aria-describedby', '{{ help_id }}')"{% endif %}>
+{%- endif %}
 {{ include('bb_theme:option_picker', picker_props|merge({
   options: panel,
-  attributes: attributes ?: create_attribute(),
+  attributes: is_facet ? create_attribute() : (attributes ?: create_attribute()),
 }), with_context = false) }}
+{%- if is_facet %}
+  {%- if help_id %}
+  {{ include('bb_theme:text', { text: help, size: 'meta', tone: 'light', attributes: create_attribute().setAttribute('id', help_id) }, with_context = false) }}
+  {%- endif %}
+</div>
+{%- endif %}
 {#- WITHOUT JAVASCRIPT the panel never opens, so `fallback` adds the same rows as real form controls
     under the field's own name. They follow the picker's hidden inputs in the document, so a choice
     made here is the value the form submits. #}
