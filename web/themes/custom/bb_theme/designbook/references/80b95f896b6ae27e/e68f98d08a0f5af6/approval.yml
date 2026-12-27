@@ -1,0 +1,30 @@
+decided_at: '2026-12-28T14:33:17.453Z'
+fingerprint: 51808f8751ae176cff4dd8250f0b72c4c06b9d839cc4de2f0870acf8f4d00f1e
+scope:
+  states:
+    - dialog-fixed-milestones
+    - dialog-fixed-monthly
+    - dialog-fixed-single
+    - dialog-non-billable
+    - dialog-time-and-materials
+    - fixed-milestones
+    - fixed-monthly
+    - fixed-single
+    - non-billable
+    - several-accounts
+    - time-and-materials
+  subjects:
+    - billing-account-dialog-fixed-milestones
+    - billing-account-dialog-fixed-monthly
+    - billing-account-dialog-fixed-single
+    - billing-account-dialog-non-billable
+    - billing-account-dialog-time-and-materials
+    - billing-account-fixed-milestones
+    - billing-account-fixed-monthly
+    - billing-account-fixed-single
+    - billing-account-list
+    - billing-account-non-billable
+    - billing-account-time-and-materials
+  views:
+    - desktop
+status: approved

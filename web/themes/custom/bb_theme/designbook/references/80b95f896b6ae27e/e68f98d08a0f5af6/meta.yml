@@ -1,0 +1,231 @@
+{
+  "role": "reference",
+  "source": {
+    "kind": "figma",
+    "identity": "https://www.figma.com/design/sr31HfHNWbCeNsxvXbt4wv?node-id=1309-6304",
+    "revision": "1ff36a8812d5bbb56e322d92da53f3ae06288c236f8b0cb3a2577ae414522f3c"
+  },
+  "elements": [
+    {
+      "id": "billing-account-time-and-materials",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:6305"
+      },
+      "states": [
+        {
+          "name": "time-and-materials",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1618
+        }
+      ]
+    },
+    {
+      "id": "billing-account-fixed-single",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:6834"
+      },
+      "states": [
+        {
+          "name": "fixed-single",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1369
+        }
+      ]
+    },
+    {
+      "id": "billing-account-fixed-milestones",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:7305"
+      },
+      "states": [
+        {
+          "name": "fixed-milestones",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1705
+        }
+      ]
+    },
+    {
+      "id": "billing-account-fixed-monthly",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:7917"
+      },
+      "states": [
+        {
+          "name": "fixed-monthly",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1393
+        }
+      ]
+    },
+    {
+      "id": "billing-account-non-billable",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:8442"
+      },
+      "states": [
+        {
+          "name": "non-billable",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1230
+        }
+      ]
+    },
+    {
+      "id": "billing-account-dialog-time-and-materials",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:6792"
+      },
+      "states": [
+        {
+          "name": "dialog-time-and-materials",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 800,
+          "height": 610
+        }
+      ]
+    },
+    {
+      "id": "billing-account-dialog-fixed-single",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:7262"
+      },
+      "states": [
+        {
+          "name": "dialog-fixed-single",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 800,
+          "height": 680
+        }
+      ]
+    },
+    {
+      "id": "billing-account-dialog-fixed-milestones",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:7803"
+      },
+      "states": [
+        {
+          "name": "dialog-fixed-milestones",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 800,
+          "height": 856
+        }
+      ]
+    },
+    {
+      "id": "billing-account-dialog-fixed-monthly",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:8394"
+      },
+      "states": [
+        {
+          "name": "dialog-fixed-monthly",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 800,
+          "height": 680
+        }
+      ]
+    },
+    {
+      "id": "billing-account-dialog-non-billable",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:8866"
+      },
+      "states": [
+        {
+          "name": "dialog-non-billable",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 800,
+          "height": 518
+        }
+      ]
+    },
+    {
+      "id": "billing-account-list",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:8902"
+      },
+      "states": [
+        {
+          "name": "several-accounts",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 900
+        }
+      ]
+    }
+  ],
+  "assets_dir": "assets"
+}
