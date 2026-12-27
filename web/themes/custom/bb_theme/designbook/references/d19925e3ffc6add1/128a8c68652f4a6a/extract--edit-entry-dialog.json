@@ -1,0 +1,2004 @@
+{
+  "format": "designbook-observations",
+  "capture": {
+    "role": "reference",
+    "source": {
+      "kind": "figma",
+      "identity": "https://www.figma.com/design/sr31HfHNWbCeNsxvXbt4wv?node-id=1309-427",
+      "revision": "2437301405967309419"
+    },
+    "scope": [
+      {
+        "subject": "time-week-proposal",
+        "view": "desktop",
+        "state": "proposal-open",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:3646"
+        }
+      },
+      {
+        "subject": "time-week-day-saved",
+        "view": "desktop",
+        "state": "day-saved",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:4166"
+        }
+      },
+      {
+        "subject": "time-week-day-discarded",
+        "view": "desktop",
+        "state": "day-discarded-undo",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:4681"
+        }
+      },
+      {
+        "subject": "time-week-multiple-entries",
+        "view": "desktop",
+        "state": "multiple-entries-cell",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:5196"
+        }
+      },
+      {
+        "subject": "time-week-two-weeks",
+        "view": "desktop",
+        "state": "proposal-two-weeks",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:2007"
+        }
+      },
+      {
+        "subject": "time-week-save-failed",
+        "view": "desktop",
+        "state": "save-failed",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:2530"
+        }
+      },
+      {
+        "subject": "time-week-saved",
+        "view": "desktop",
+        "state": "week-saved-not-submitted",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:1012"
+        }
+      },
+      {
+        "subject": "time-entry-dialog",
+        "view": "desktop",
+        "state": "edit-entry-dialog",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:428"
+        }
+      },
+      {
+        "subject": "time-entry-dialog-error",
+        "view": "desktop",
+        "state": "edit-entry-dialog-error",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:3061"
+        }
+      },
+      {
+        "subject": "time-entries-dialog",
+        "view": "desktop",
+        "state": "edit-multiple-entries-dialog",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:5720"
+        }
+      },
+      {
+        "subject": "time-discard-dialog",
+        "view": "desktop",
+        "state": "discard-proposal-dialog",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:1472"
+        }
+      }
+    ]
+  },
+  "state": "edit-entry-dialog",
+  "captured_at": "2026-12-26T17:10:44.769728+00:00",
+  "extract": {
+    "subjects": [
+      {
+        "id": "time-entry-dialog",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:428"
+        },
+        "samples": [
+          {
+            "view": "desktop",
+            "state": "edit-entry-dialog",
+            "structure": {
+              "roots": [
+                "1309:428"
+              ],
+              "nodes": [
+                {
+                  "id": "1309:428",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:428"
+                  },
+                  "children": [
+                    "1309:948",
+                    "1309:949"
+                  ]
+                },
+                {
+                  "id": "1309:948",
+                  "kind": "rectangle",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:948"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:949",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:949"
+                  },
+                  "children": [
+                    "1309:950",
+                    "1309:959",
+                    "1309:1004"
+                  ]
+                },
+                {
+                  "id": "1309:950",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:950"
+                  },
+                  "children": [
+                    "1309:951",
+                    "1309:957"
+                  ]
+                },
+                {
+                  "id": "1309:951",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:951"
+                  },
+                  "children": [
+                    "1309:952"
+                  ]
+                },
+                {
+                  "id": "1309:952",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:952"
+                  },
+                  "children": [
+                    "1309:953",
+                    "1309:954",
+                    "1309:956"
+                  ]
+                },
+                {
+                  "id": "1309:953",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:953"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:954",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:954"
+                  },
+                  "children": [
+                    "1309:955"
+                  ]
+                },
+                {
+                  "id": "1309:955",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:955"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:956",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:956"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:957",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:957"
+                  },
+                  "children": [
+                    "1325:1060"
+                  ]
+                },
+                {
+                  "id": "1325:1060",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1325:1060"
+                  },
+                  "children": [
+                    "1325:1061",
+                    "1325:1062"
+                  ]
+                },
+                {
+                  "id": "1325:1061",
+                  "kind": "vector",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1325:1061"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1325:1062",
+                  "kind": "vector",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1325:1062"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:959",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:959"
+                  },
+                  "children": [
+                    "1309:960",
+                    "1309:966",
+                    "1325:1069",
+                    "1309:984",
+                    "1309:991",
+                    "1309:997"
+                  ]
+                },
+                {
+                  "id": "1309:960",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:960"
+                  },
+                  "children": [
+                    "1309:961",
+                    "1309:964"
+                  ]
+                },
+                {
+                  "id": "1309:961",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:961"
+                  },
+                  "children": [
+                    "1309:962",
+                    "1309:963"
+                  ]
+                },
+                {
+                  "id": "1309:962",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:962"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:963",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:963"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:964",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:964"
+                  },
+                  "children": [
+                    "1309:965"
+                  ]
+                },
+                {
+                  "id": "1309:965",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:965"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:966",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:966"
+                  },
+                  "children": [
+                    "1309:967",
+                    "1309:969"
+                  ]
+                },
+                {
+                  "id": "1309:967",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:967"
+                  },
+                  "children": [
+                    "1309:968"
+                  ]
+                },
+                {
+                  "id": "1309:968",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:968"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:969",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:969"
+                  },
+                  "children": [
+                    "1309:970"
+                  ]
+                },
+                {
+                  "id": "1309:970",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:970"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1325:1069",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1325:1069"
+                  },
+                  "children": [
+                    "1309:971",
+                    "1309:977"
+                  ]
+                },
+                {
+                  "id": "1309:971",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:971"
+                  },
+                  "children": [
+                    "1309:972",
+                    "1309:974"
+                  ]
+                },
+                {
+                  "id": "1309:972",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:972"
+                  },
+                  "children": [
+                    "1309:973"
+                  ]
+                },
+                {
+                  "id": "1309:973",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:973"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:974",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:974"
+                  },
+                  "children": [
+                    "1309:975",
+                    "1325:1063"
+                  ]
+                },
+                {
+                  "id": "1309:975",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:975"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1325:1063",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1325:1063"
+                  },
+                  "children": [
+                    "1325:1064"
+                  ]
+                },
+                {
+                  "id": "1325:1064",
+                  "kind": "vector",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1325:1064"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:977",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:977"
+                  },
+                  "children": [
+                    "1309:978",
+                    "1309:980"
+                  ]
+                },
+                {
+                  "id": "1309:978",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:978"
+                  },
+                  "children": [
+                    "1309:979"
+                  ]
+                },
+                {
+                  "id": "1309:979",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:979"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:980",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:980"
+                  },
+                  "children": [
+                    "1309:981",
+                    "1309:982",
+                    "1325:1065"
+                  ]
+                },
+                {
+                  "id": "1309:981",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:981"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:982",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:982"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1325:1065",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1325:1065"
+                  },
+                  "children": [
+                    "1325:1066"
+                  ]
+                },
+                {
+                  "id": "1325:1066",
+                  "kind": "vector",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1325:1066"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:984",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:984"
+                  },
+                  "children": [
+                    "1309:985",
+                    "1309:987",
+                    "1309:990"
+                  ]
+                },
+                {
+                  "id": "1309:985",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:985"
+                  },
+                  "children": [
+                    "1309:986"
+                  ]
+                },
+                {
+                  "id": "1309:986",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:986"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:987",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:987"
+                  },
+                  "children": [
+                    "1309:988",
+                    "1325:1067"
+                  ]
+                },
+                {
+                  "id": "1309:988",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:988"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1325:1067",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1325:1067"
+                  },
+                  "children": [
+                    "1325:1068"
+                  ]
+                },
+                {
+                  "id": "1325:1068",
+                  "kind": "vector",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1325:1068"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:990",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:990"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:991",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:991"
+                  },
+                  "children": [
+                    "1309:992",
+                    "1309:995"
+                  ]
+                },
+                {
+                  "id": "1309:992",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:992"
+                  },
+                  "children": [
+                    "1309:993",
+                    "1309:994"
+                  ]
+                },
+                {
+                  "id": "1309:993",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:993"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:994",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:994"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:995",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:995"
+                  },
+                  "children": [
+                    "1309:996"
+                  ]
+                },
+                {
+                  "id": "1309:996",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:996"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:997",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:997"
+                  },
+                  "children": [
+                    "1309:998",
+                    "1309:999",
+                    "1309:1003"
+                  ]
+                },
+                {
+                  "id": "1309:998",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:998"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:999",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:999"
+                  },
+                  "children": [
+                    "1309:1000",
+                    "1309:1001",
+                    "1309:1002"
+                  ]
+                },
+                {
+                  "id": "1309:1000",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1000"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:1001",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1001"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:1002",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1002"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:1003",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1003"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:1004",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1004"
+                  },
+                  "children": [
+                    "1309:1010",
+                    "1309:1009",
+                    "1309:1007",
+                    "1309:1005"
+                  ]
+                },
+                {
+                  "id": "1309:1010",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1010"
+                  },
+                  "children": [
+                    "1309:1011"
+                  ]
+                },
+                {
+                  "id": "1309:1011",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1011"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:1009",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1009"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:1007",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1007"
+                  },
+                  "children": [
+                    "1309:1008"
+                  ]
+                },
+                {
+                  "id": "1309:1008",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1008"
+                  },
+                  "children": []
+                },
+                {
+                  "id": "1309:1005",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1005"
+                  },
+                  "children": [
+                    "1309:1006"
+                  ]
+                },
+                {
+                  "id": "1309:1006",
+                  "kind": "text",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:1006"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            "observations": {
+              "layout": {
+                "box_format": "[x, y, width, height] in px, relative to the parent node",
+                "boxes": {
+                  "1309:428": [
+                    0,
+                    0,
+                    1440,
+                    1377
+                  ],
+                  "1309:948": [
+                    0,
+                    0,
+                    1440,
+                    1377
+                  ],
+                  "1309:949": [
+                    360,
+                    321,
+                    720,
+                    735
+                  ],
+                  "1309:950": [
+                    1,
+                    1,
+                    718,
+                    65
+                  ],
+                  "1309:951": [
+                    24,
+                    18,
+                    644,
+                    28
+                  ],
+                  "1309:952": [
+                    0,
+                    0,
+                    367,
+                    28
+                  ],
+                  "1309:953": [
+                    0,
+                    0,
+                    151,
+                    28
+                  ],
+                  "1309:954": [
+                    161,
+                    1,
+                    91,
+                    26
+                  ],
+                  "1309:955": [
+                    11,
+                    4,
+                    69,
+                    18
+                  ],
+                  "1309:956": [
+                    262,
+                    4,
+                    105,
+                    20
+                  ],
+                  "1309:957": [
+                    668,
+                    12,
+                    34,
+                    40
+                  ],
+                  "1325:1060": [
+                    8,
+                    11,
+                    18,
+                    18
+                  ],
+                  "1325:1061": [
+                    1.5,
+                    1.5,
+                    15,
+                    15
+                  ],
+                  "1325:1062": [
+                    6.8,
+                    6.8,
+                    4.5,
+                    4.5
+                  ],
+                  "1309:959": [
+                    1,
+                    66,
+                    718,
+                    595
+                  ],
+                  "1309:960": [
+                    24,
+                    20,
+                    670,
+                    70
+                  ],
+                  "1309:961": [
+                    0,
+                    0,
+                    148,
+                    20
+                  ],
+                  "1309:962": [
+                    0,
+                    0,
+                    56,
+                    20
+                  ],
+                  "1309:963": [
+                    62,
+                    0,
+                    86,
+                    18
+                  ],
+                  "1309:964": [
+                    0,
+                    28,
+                    120,
+                    42
+                  ],
+                  "1309:965": [
+                    13,
+                    10,
+                    94,
+                    22
+                  ],
+                  "1309:966": [
+                    24,
+                    110,
+                    670,
+                    94
+                  ],
+                  "1309:967": [
+                    0,
+                    0,
+                    76,
+                    20
+                  ],
+                  "1309:968": [
+                    0,
+                    0,
+                    76,
+                    20
+                  ],
+                  "1309:969": [
+                    0,
+                    28,
+                    670,
+                    66
+                  ],
+                  "1309:970": [
+                    13,
+                    11,
+                    644,
+                    44
+                  ],
+                  "1325:1069": [
+                    24,
+                    224,
+                    670,
+                    70
+                  ],
+                  "1309:971": [
+                    0,
+                    0,
+                    327,
+                    70
+                  ],
+                  "1309:972": [
+                    0,
+                    0,
+                    47,
+                    20
+                  ],
+                  "1309:973": [
+                    0,
+                    0,
+                    47,
+                    20
+                  ],
+                  "1309:974": [
+                    0,
+                    28,
+                    327,
+                    42
+                  ],
+                  "1309:975": [
+                    13,
+                    10,
+                    277,
+                    22
+                  ],
+                  "1325:1063": [
+                    298,
+                    13,
+                    16,
+                    16
+                  ],
+                  "1325:1064": [
+                    4,
+                    6,
+                    8,
+                    4
+                  ],
+                  "1309:977": [
+                    343,
+                    0,
+                    327,
+                    70
+                  ],
+                  "1309:978": [
+                    0,
+                    0,
+                    40,
+                    20
+                  ],
+                  "1309:979": [
+                    0,
+                    0,
+                    40,
+                    20
+                  ],
+                  "1309:980": [
+                    0,
+                    28,
+                    327,
+                    42
+                  ],
+                  "1309:981": [
+                    13,
+                    12,
+                    47,
+                    18
+                  ],
+                  "1309:982": [
+                    68,
+                    10,
+                    222,
+                    22
+                  ],
+                  "1325:1065": [
+                    298,
+                    13,
+                    16,
+                    16
+                  ],
+                  "1325:1066": [
+                    4,
+                    6,
+                    8,
+                    4
+                  ],
+                  "1309:984": [
+                    24,
+                    314,
+                    670,
+                    96
+                  ],
+                  "1309:985": [
+                    0,
+                    0,
+                    95,
+                    20
+                  ],
+                  "1309:986": [
+                    0,
+                    0,
+                    95,
+                    20
+                  ],
+                  "1309:987": [
+                    0,
+                    28,
+                    670,
+                    42
+                  ],
+                  "1309:988": [
+                    13,
+                    10,
+                    620,
+                    22
+                  ],
+                  "1325:1067": [
+                    641,
+                    13,
+                    16,
+                    16
+                  ],
+                  "1325:1068": [
+                    4,
+                    6,
+                    8,
+                    4
+                  ],
+                  "1309:990": [
+                    0,
+                    78,
+                    670,
+                    18
+                  ],
+                  "1309:991": [
+                    24,
+                    430,
+                    396,
+                    36
+                  ],
+                  "1309:992": [
+                    0,
+                    0,
+                    107,
+                    18
+                  ],
+                  "1309:993": [
+                    0,
+                    0,
+                    18,
+                    18
+                  ],
+                  "1309:994": [
+                    28,
+                    0.5,
+                    79,
+                    17
+                  ],
+                  "1309:995": [
+                    0,
+                    22,
+                    396,
+                    14
+                  ],
+                  "1309:996": [
+                    28,
+                    0,
+                    368,
+                    14
+                  ],
+                  "1309:997": [
+                    24,
+                    486,
+                    670,
+                    85
+                  ],
+                  "1309:998": [
+                    0,
+                    17,
+                    45,
+                    20
+                  ],
+                  "1309:999": [
+                    0,
+                    43,
+                    228,
+                    18
+                  ],
+                  "1309:1000": [
+                    0,
+                    0,
+                    80,
+                    18
+                  ],
+                  "1309:1001": [
+                    86,
+                    0,
+                    3,
+                    18
+                  ],
+                  "1309:1002": [
+                    95,
+                    0,
+                    133,
+                    18
+                  ],
+                  "1309:1003": [
+                    0,
+                    67,
+                    670,
+                    18
+                  ],
+                  "1309:1004": [
+                    1,
+                    661,
+                    718,
+                    73
+                  ],
+                  "1309:1010": [
+                    24,
+                    17,
+                    105,
+                    40
+                  ],
+                  "1309:1011": [
+                    8,
+                    10,
+                    89,
+                    20
+                  ],
+                  "1309:1009": [
+                    137,
+                    36.5,
+                    392,
+                    1
+                  ],
+                  "1309:1007": [
+                    537,
+                    17,
+                    79,
+                    40
+                  ],
+                  "1309:1008": [
+                    17,
+                    10,
+                    45,
+                    20
+                  ],
+                  "1309:1005": [
+                    624,
+                    17,
+                    70,
+                    40
+                  ],
+                  "1309:1006": [
+                    16,
+                    10,
+                    38,
+                    20
+                  ]
+                }
+              },
+              "typography": [
+                {
+                  "font_family": "Bricolage Grotesque",
+                  "font_style": "Bold",
+                  "font_weight": 700,
+                  "font_size": "20px",
+                  "line_height": "28px",
+                  "paint": "fill #2b2116=color/text",
+                  "nodes": [
+                    "1309:953"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "Medium",
+                  "font_weight": 500,
+                  "font_size": "13px",
+                  "line_height": "18px",
+                  "paint": "fill #2b2116=color/text",
+                  "nodes": [
+                    "1309:955"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "Regular",
+                  "font_weight": 400,
+                  "font_size": "14px",
+                  "line_height": "20px",
+                  "paint": "fill #63584a=color/text-light",
+                  "nodes": [
+                    "1309:956"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "Medium",
+                  "font_weight": 500,
+                  "font_size": "14px",
+                  "line_height": "20px",
+                  "paint": "fill #2b2116=color/text",
+                  "nodes": [
+                    "1309:962",
+                    "1309:968",
+                    "1309:973",
+                    "1309:979",
+                    "1309:986",
+                    "1309:998",
+                    "1309:1008"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "Regular",
+                  "font_weight": 400,
+                  "font_size": "13px",
+                  "line_height": "18px",
+                  "paint": "fill #63584a=color/text-light",
+                  "nodes": [
+                    "1309:963",
+                    "1309:990",
+                    "1309:1000",
+                    "1309:1001",
+                    "1309:1003"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "Regular",
+                  "font_weight": 400,
+                  "font_size": "15px",
+                  "line_height": "22px",
+                  "paint": "fill #2b2116=color/text",
+                  "nodes": [
+                    "1309:965",
+                    "1309:970",
+                    "1309:975",
+                    "1309:982",
+                    "1309:988"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans Mono",
+                  "font_style": "Medium",
+                  "font_weight": 500,
+                  "font_size": "13px",
+                  "line_height": "18px",
+                  "paint": "fill #63584a=color/text-light",
+                  "nodes": [
+                    "1309:981",
+                    "1309:1002"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "Medium",
+                  "font_weight": 500,
+                  "font_size": "14px",
+                  "line_height": "auto",
+                  "paint": "fill #2b2116",
+                  "nodes": [
+                    "1309:994"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "Regular",
+                  "font_weight": 400,
+                  "font_size": "12px",
+                  "line_height": "auto",
+                  "paint": "fill #63584a",
+                  "nodes": [
+                    "1309:996"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "Medium",
+                  "font_weight": 500,
+                  "font_size": "14px",
+                  "line_height": "20px",
+                  "paint": "fill #e5383b",
+                  "nodes": [
+                    "1309:1011"
+                  ]
+                },
+                {
+                  "font_family": "Spline Sans",
+                  "font_style": "SemiBold",
+                  "font_weight": 600,
+                  "font_size": "14px",
+                  "line_height": "20px",
+                  "paint": "fill #ffffff=color/on-primary",
+                  "nodes": [
+                    "1309:1006"
+                  ]
+                }
+              ],
+              "content": [
+                {
+                  "node": "1309:953",
+                  "text": "Proposed entry"
+                },
+                {
+                  "node": "1309:955",
+                  "text": "Not booked"
+                },
+                {
+                  "node": "1309:956",
+                  "text": "Mon 14 Dec 2026"
+                },
+                {
+                  "node": "1309:962",
+                  "text": "Duration"
+                },
+                {
+                  "node": "1309:963",
+                  "text": "hours:minutes"
+                },
+                {
+                  "node": "1309:965",
+                  "text": "3:30"
+                },
+                {
+                  "node": "1309:968",
+                  "text": "Description"
+                },
+                {
+                  "node": "1309:970",
+                  "text": "Export der Prüfprotokolle als CSV und PDF umgesetzt, Feldzuordnung mit dem Fachbereich abgestimmt und Tests für den Export ergänzt."
+                },
+                {
+                  "node": "1309:973",
+                  "text": "Project"
+                },
+                {
+                  "node": "1309:975",
+                  "text": "Harbour Portal (WP 2)"
+                },
+                {
+                  "node": "1309:979",
+                  "text": "Ticket"
+                },
+                {
+                  "node": "1309:981",
+                  "text": "BB-142"
+                },
+                {
+                  "node": "1309:982",
+                  "text": "Export der Prüfprotokolle"
+                },
+                {
+                  "node": "1309:986",
+                  "text": "Billing account"
+                },
+                {
+                  "node": "1309:988",
+                  "text": "Harbour Portal (WP 2) · default"
+                },
+                {
+                  "node": "1309:990",
+                  "text": "Resolved from the ticket. Change it only for an exception."
+                },
+                {
+                  "node": "1309:994",
+                  "text": "Non-billable"
+                },
+                {
+                  "node": "1309:996",
+                  "text": "Counts as your time and against the budget, never on a billing sheet."
+                },
+                {
+                  "node": "1309:998",
+                  "text": "Source"
+                },
+                {
+                  "node": "1309:1000",
+                  "text": "prepare-time"
+                },
+                {
+                  "node": "1309:1001",
+                  "text": "·"
+                },
+                {
+                  "node": "1309:1002",
+                  "text": "2026-12-14/BB-142"
+                },
+                {
+                  "node": "1309:1003",
+                  "text": "Estimated from your activity on BB-142 that day. Run time is not counted as your time."
+                },
+                {
+                  "node": "1309:1011",
+                  "text": "Remove entry"
+                },
+                {
+                  "node": "1309:1008",
+                  "text": "Cancel"
+                },
+                {
+                  "node": "1309:1006",
+                  "text": "Apply"
+                }
+              ],
+              "interactions": [
+                {
+                  "kind": "button",
+                  "label": "Button · Close dialog",
+                  "nodes": [
+                    "1309:957"
+                  ]
+                },
+                {
+                  "kind": "input",
+                  "label": "Input",
+                  "nodes": [
+                    "1309:964",
+                    "1309:969",
+                    "1309:974",
+                    "1309:980",
+                    "1309:987"
+                  ]
+                },
+                {
+                  "kind": "checkbox",
+                  "label": "Checkbox line",
+                  "nodes": [
+                    "1309:992"
+                  ]
+                },
+                {
+                  "kind": "checkbox",
+                  "label": "Checkbox",
+                  "nodes": [
+                    "1309:993"
+                  ]
+                },
+                {
+                  "kind": "button",
+                  "label": "Button · Remove entry",
+                  "nodes": [
+                    "1309:1010"
+                  ]
+                },
+                {
+                  "kind": "button",
+                  "label": "Button · Cancel",
+                  "nodes": [
+                    "1309:1007"
+                  ]
+                },
+                {
+                  "kind": "button",
+                  "label": "Button · Apply",
+                  "nodes": [
+                    "1309:1005"
+                  ]
+                }
+              ],
+              "properties": {
+                "style_format": "auto layout, fill, stroke, radius, effects; \"#hex=name\" is a colour bound to the Figma variable name",
+                "styles": [
+                  {
+                    "style": "column gap 0 pad 0 0 0 0 main MIN cross MIN; fill #f7f2e8=color/app",
+                    "nodes": [
+                      "1309:428"
+                    ]
+                  },
+                  {
+                    "style": "fill #2b2117@0.18",
+                    "nodes": [
+                      "1309:948"
+                    ]
+                  },
+                  {
+                    "style": "column gap 0 pad 0 0 0 0 main MIN cross MIN; fill #fffdf8=color/surface; stroke #e0d6c4=color/border 1; radius 14; effects DROP_SHADOW 0,12 40",
+                    "nodes": [
+                      "1309:949"
+                    ]
+                  },
+                  {
+                    "style": "row gap 0 pad 12 16 12 24 main MIN cross CENTER; stroke #e0d6c4=color/border 0/0/1/0",
+                    "nodes": [
+                      "1309:950"
+                    ]
+                  },
+                  {
+                    "style": "column gap 6 pad 0 0 0 0 main MIN cross MIN",
+                    "nodes": [
+                      "1309:951"
+                    ]
+                  },
+                  {
+                    "style": "row gap 10 pad 0 0 0 0 main MIN cross CENTER",
+                    "nodes": [
+                      "1309:952",
+                      "1309:992"
+                    ]
+                  },
+                  {
+                    "style": "fill #2b2116=color/text",
+                    "nodes": [
+                      "1309:953",
+                      "1309:955",
+                      "1309:962",
+                      "1309:965",
+                      "1309:968",
+                      "1309:970",
+                      "1309:973",
+                      "1309:975",
+                      "1309:979",
+                      "1309:982",
+                      "1309:986",
+                      "1309:988",
+                      "1309:998",
+                      "1309:1008"
+                    ]
+                  },
+                  {
+                    "style": "row gap 0 pad 3 10 3 10 main MIN cross MIN; stroke #857a68=color/control-border 1 dashed 3,2; radius 999",
+                    "nodes": [
+                      "1309:954"
+                    ]
+                  },
+                  {
+                    "style": "fill #63584a=color/text-light",
+                    "nodes": [
+                      "1309:956",
+                      "1309:963",
+                      "1309:981",
+                      "1309:990",
+                      "1309:1000",
+                      "1309:1001",
+                      "1309:1002",
+                      "1309:1003"
+                    ]
+                  },
+                  {
+                    "style": "row gap 0 pad 0 8 0 8 main CENTER cross CENTER; radius 8",
+                    "nodes": [
+                      "1309:957",
+                      "1309:1010"
+                    ]
+                  },
+                  {
+                    "style": "stroke #2b2116=color/text 1.5",
+                    "nodes": [
+                      "1325:1061",
+                      "1325:1062"
+                    ]
+                  },
+                  {
+                    "style": "column gap 20 pad 20 24 24 24 main MIN cross MIN",
+                    "nodes": [
+                      "1309:959"
+                    ]
+                  },
+                  {
+                    "style": "column gap 8 pad 0 0 0 0 main MIN cross MIN",
+                    "nodes": [
+                      "1309:960",
+                      "1309:966",
+                      "1309:971",
+                      "1309:977",
+                      "1309:984"
+                    ]
+                  },
+                  {
+                    "style": "row gap 6 pad 0 0 0 0 main MIN cross MIN",
+                    "nodes": [
+                      "1309:961",
+                      "1309:967",
+                      "1309:972",
+                      "1309:978",
+                      "1309:985"
+                    ]
+                  },
+                  {
+                    "style": "row gap 8 pad 0 12 0 12 main MIN cross CENTER; fill #fffdf8=color/surface; stroke #857a68=color/control-border 1; radius 8",
+                    "nodes": [
+                      "1309:964",
+                      "1309:974",
+                      "1309:980",
+                      "1309:987"
+                    ]
+                  },
+                  {
+                    "style": "row gap 8 pad 10 12 10 12 main MIN cross MIN; fill #fffdf8=color/surface; stroke #857a68=color/control-border 1; radius 8",
+                    "nodes": [
+                      "1309:969"
+                    ]
+                  },
+                  {
+                    "style": "row gap 16 pad 0 0 0 0 main MIN cross MIN",
+                    "nodes": [
+                      "1325:1069"
+                    ]
+                  },
+                  {
+                    "style": "stroke #63584a=color/text-light 1.3333333730697632",
+                    "nodes": [
+                      "1325:1064",
+                      "1325:1066",
+                      "1325:1068"
+                    ]
+                  },
+                  {
+                    "style": "column gap 4 pad 0 0 0 0 main MIN cross MIN",
+                    "nodes": [
+                      "1309:991"
+                    ]
+                  },
+                  {
+                    "style": "fill #fffdf8; stroke #857a68 1.5; radius 4",
+                    "nodes": [
+                      "1309:993"
+                    ]
+                  },
+                  {
+                    "style": "fill #2b2116",
+                    "nodes": [
+                      "1309:994"
+                    ]
+                  },
+                  {
+                    "style": "row gap 0 pad 0 0 0 28 main MIN cross MIN",
+                    "nodes": [
+                      "1309:995"
+                    ]
+                  },
+                  {
+                    "style": "fill #63584a",
+                    "nodes": [
+                      "1309:996"
+                    ]
+                  },
+                  {
+                    "style": "column gap 6 pad 16 0 0 0 main MIN cross MIN; stroke #e0d6c4=color/border 1/0/0/0",
+                    "nodes": [
+                      "1309:997"
+                    ]
+                  },
+                  {
+                    "style": "row gap 6 pad 0 0 0 0 main MIN cross CENTER",
+                    "nodes": [
+                      "1309:999"
+                    ]
+                  },
+                  {
+                    "style": "row gap 8 pad 16 24 16 24 main MIN cross CENTER; stroke #e0d6c4=color/border 1/0/0/0",
+                    "nodes": [
+                      "1309:1004"
+                    ]
+                  },
+                  {
+                    "style": "fill #e5383b",
+                    "nodes": [
+                      "1309:1011"
+                    ]
+                  },
+                  {
+                    "style": "row gap 0 pad 0 0 0 0 main MIN cross MIN",
+                    "nodes": [
+                      "1309:1009"
+                    ]
+                  },
+                  {
+                    "style": "row gap 0 pad 0 16 0 16 main CENTER cross CENTER; stroke #857a68=color/control-border 1; radius 8",
+                    "nodes": [
+                      "1309:1007"
+                    ]
+                  },
+                  {
+                    "style": "row gap 0 pad 0 16 0 16 main CENTER cross CENTER; fill #2b2116=color/primary; radius 8",
+                    "nodes": [
+                      "1309:1005"
+                    ]
+                  },
+                  {
+                    "style": "fill #ffffff=color/on-primary",
+                    "nodes": [
+                      "1309:1006"
+                    ]
+                  }
+                ],
+                "layer_names": {
+                  "My time · Eintrag eines Vorschlags im Modal bearbeiten (Vorschlag)": [
+                    "1309:428"
+                  ],
+                  "Scrim": [
+                    "1309:948"
+                  ],
+                  "Dialog · Proposed entry": [
+                    "1309:949"
+                  ],
+                  "Header": [
+                    "1309:950"
+                  ],
+                  "Title": [
+                    "1309:951"
+                  ],
+                  "Title line": [
+                    "1309:952"
+                  ],
+                  "Chip · Not booked": [
+                    "1309:954"
+                  ],
+                  "icon/x-circle": [
+                    "1325:1060"
+                  ],
+                  "Fields": [
+                    "1309:959"
+                  ],
+                  "Field · Duration": [
+                    "1309:960"
+                  ],
+                  "Field · Description": [
+                    "1309:966"
+                  ],
+                  "Project and ticket": [
+                    "1325:1069"
+                  ],
+                  "Field · Project": [
+                    "1309:971"
+                  ],
+                  "icon/chevron-down": [
+                    "1325:1063",
+                    "1325:1065",
+                    "1325:1067"
+                  ],
+                  "Field · Ticket": [
+                    "1309:977"
+                  ],
+                  "Field · Billing account": [
+                    "1309:984"
+                  ],
+                  "Field · Non-billable": [
+                    "1309:991"
+                  ],
+                  "Hint": [
+                    "1309:995"
+                  ],
+                  "Source": [
+                    "1309:997"
+                  ],
+                  "Source key": [
+                    "1309:999"
+                  ],
+                  "Footer": [
+                    "1309:1004"
+                  ],
+                  "Spacer": [
+                    "1309:1009"
+                  ]
+                }
+              }
+            },
+            "dependencies": {
+              "parent_ids": [],
+              "asset_ids": [],
+              "font_families": [
+                "Bricolage Grotesque",
+                "Spline Sans",
+                "Spline Sans Mono"
+              ]
+            },
+            "unavailable": [
+              {
+                "property": "sidebar",
+                "reason": "Workspace navigation left out of the structure; it is visible in the screenshot only",
+                "required": false
+              },
+              {
+                "property": "icons.files",
+                "reason": "Icon vectors are recorded with size and stroke; no SVG was exported",
+                "required": false
+              },
+              {
+                "property": "fonts.files",
+                "reason": "Figma tools expose no font binaries",
+                "required": false
+              },
+              {
+                "property": "page behind the scrim",
+                "reason": "Not repeated in the structure; see the screenshot and the week screens",
+                "required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "parents": [],
+    "images": [],
+    "fonts": [
+      {
+        "family": "Bricolage Grotesque",
+        "source": "google",
+        "weights": [
+          700
+        ],
+        "styles": [
+          "normal"
+        ],
+        "files": []
+      },
+      {
+        "family": "Spline Sans",
+        "source": "google",
+        "weights": [
+          400,
+          500,
+          600
+        ],
+        "styles": [
+          "normal"
+        ],
+        "files": []
+      },
+      {
+        "family": "Spline Sans Mono",
+        "source": "google",
+        "weights": [
+          500
+        ],
+        "styles": [
+          "normal"
+        ],
+        "files": []
+      }
+    ],
+    "captures": [
+      {
+        "subject": "time-entry-dialog",
+        "view": "desktop",
+        "state": "edit-entry-dialog",
+        "path": "desktop--time-entry-dialog--edit-entry-dialog.png",
+        "width": 1440,
+        "height": 1377
+      }
+    ]
+  }
+}
