@@ -1,0 +1,540 @@
+component: bb_theme:table
+name: Live header
+props:
+  live_sums: true
+  row_height: md
+  columns:
+    - key: label
+      label: Project and ticket
+      row_header: true
+    - key: '2026-12-14'
+      label: Mon 14
+      num: true
+      sublabel: '4:30'
+      sum: day:2026-12-14
+      seconds: 16200
+      sublabel_note: of 8:00
+      note_value: '3:30'
+      note_sum: proposed:2026-12-14
+      note_seconds: 12600
+      note: proposed
+    - key: '2026-12-15'
+      label: Tue 15
+      num: true
+      sublabel: '2:00'
+      sum: day:2026-12-15
+      seconds: 7200
+      sublabel_note: of 8:00
+      note_value: '2:00'
+      note_sum: proposed:2026-12-15
+      note_seconds: 7200
+      note: proposed
+    - key: '2026-12-16'
+      label: Wed 16
+      num: true
+      sublabel: '3:00'
+      sum: day:2026-12-16
+      seconds: 10800
+      sublabel_note: of 8:00
+      note_value: '3:00'
+      note_sum: proposed:2026-12-16
+      note_seconds: 10800
+      note: proposed
+    - key: '2026-12-17'
+      label: Thu 17
+      num: true
+      sublabel: '0:45'
+      sum: day:2026-12-17
+      seconds: 2700
+      sublabel_note: of 8:00
+      current: true
+    - key: '2026-12-18'
+      label: Fri 18
+      num: true
+      sublabel: '0:00'
+      sum: day:2026-12-18
+      seconds: 0
+      sublabel_note: of 8:00
+    - key: '2026-12-19'
+      label: Sat 19
+      num: true
+      sublabel: —
+      sum: day:2026-12-19
+      seconds: 0
+      zero: —
+    - key: '2026-12-20'
+      label: Sun 20
+      num: true
+      sublabel: —
+      sum: day:2026-12-20
+      seconds: 0
+      zero: —
+    - key: total
+      label: Total
+      num: true
+  rows:
+    - cells:
+        label:
+          kind: stack
+          lines:
+            - - kind: text
+                value: Export of the test protocols
+                emphasis: strong
+            - - kind: mono
+                value: BB-142
+              - kind: text
+                value: ·
+              - kind: text
+                value: Harbour Portal (WP 2) · Harbour Institute
+        '2026-12-14':
+          kind: input
+          name: cells[2026-12-14:1:142][duration]
+          value: '3:30'
+          label: Mon 14 · Export of the test protocols
+          time: duration
+          stored: 12600
+          look: proposed
+          sums:
+            - row:1:142
+            - day:2026-12-14
+            - total
+            - proposed:2026-12-14
+            - proposed:total
+          url: '#'
+          url_label: Details
+        '2026-12-15':
+          kind: input
+          name: cells[2026-12-15:1:142][duration]
+          value: '2:00'
+          label: Tue 15 · Export of the test protocols
+          time: duration
+          stored: 7200
+          look: proposed
+          sums:
+            - row:1:142
+            - day:2026-12-15
+            - total
+            - proposed:2026-12-15
+            - proposed:total
+          url: '#'
+          url_label: Details
+        '2026-12-16':
+          kind: input
+          name: cells[2026-12-16:1:142][duration]
+          value: '3:00'
+          label: Wed 16 · Export of the test protocols
+          time: duration
+          stored: 10800
+          look: proposed
+          sums:
+            - row:1:142
+            - day:2026-12-16
+            - total
+            - proposed:2026-12-16
+            - proposed:total
+          url: '#'
+          url_label: Details
+        '2026-12-17':
+          kind: input
+          name: cells[2026-12-17:1:142][duration]
+          value: ''
+          label: Thu 17 · Export of the test protocols
+          time: duration
+          stored: 0
+          look: empty
+          sums:
+            - row:1:142
+            - day:2026-12-17
+            - total
+            - proposed:2026-12-17
+            - proposed:total
+        '2026-12-18':
+          kind: input
+          name: cells[2026-12-18:1:142][duration]
+          value: ''
+          label: Fri 18 · Export of the test protocols
+          time: duration
+          stored: 0
+          look: empty
+          sums:
+            - row:1:142
+            - day:2026-12-18
+            - total
+            - proposed:2026-12-18
+            - proposed:total
+        '2026-12-19':
+          kind: input
+          name: cells[2026-12-19:1:142][duration]
+          value: ''
+          label: Sat 19 · Export of the test protocols
+          time: duration
+          stored: 0
+          look: day_off
+          sums:
+            - row:1:142
+            - day:2026-12-19
+            - total
+            - proposed:2026-12-19
+            - proposed:total
+        '2026-12-20':
+          kind: input
+          name: cells[2026-12-20:1:142][duration]
+          value: ''
+          label: Sun 20 · Export of the test protocols
+          time: duration
+          stored: 0
+          look: day_off
+          sums:
+            - row:1:142
+            - day:2026-12-20
+            - total
+            - proposed:2026-12-20
+            - proposed:total
+        total:
+          kind: text
+          value: '8:30'
+          emphasis: strong
+          sum: row:1:142
+          seconds: 30600
+    - cells:
+        label:
+          kind: stack
+          lines:
+            - - kind: text
+                value: Media Library – Maintenance
+                emphasis: strong
+            - - kind: text
+                value: No ticket · Lakeside Media Institute
+        '2026-12-14':
+          kind: input
+          name: cells[2026-12-14:3:0][duration]
+          value: '1:00'
+          label: Mon 14 · Media Library – Maintenance
+          time: duration
+          stored: 3600
+          look: recorded
+          sums:
+            - row:3:0
+            - day:2026-12-14
+            - total
+            - recorded:2026-12-14
+            - recorded:total
+          url: '#'
+          url_label: Details
+        '2026-12-15':
+          kind: input
+          name: cells[2026-12-15:3:0][duration]
+          value: ''
+          label: Tue 15 · Media Library – Maintenance
+          time: duration
+          stored: 0
+          look: empty
+          sums:
+            - row:3:0
+            - day:2026-12-15
+            - total
+            - proposed:2026-12-15
+            - proposed:total
+        '2026-12-16':
+          kind: input
+          name: cells[2026-12-16:3:0][duration]
+          value: ''
+          label: Wed 16 · Media Library – Maintenance
+          time: duration
+          stored: 0
+          look: empty
+          sums:
+            - row:3:0
+            - day:2026-12-16
+            - total
+            - proposed:2026-12-16
+            - proposed:total
+        '2026-12-17':
+          kind: input
+          name: cells[2026-12-17:3:0][duration]
+          value: '0:45'
+          label: Thu 17 · Media Library – Maintenance
+          time: duration
+          stored: 2700
+          look: recorded
+          sums:
+            - row:3:0
+            - day:2026-12-17
+            - total
+            - recorded:2026-12-17
+            - recorded:total
+          url: '#'
+          url_label: Details
+        '2026-12-18':
+          kind: input
+          name: cells[2026-12-18:3:0][duration]
+          value: ''
+          label: Fri 18 · Media Library – Maintenance
+          time: duration
+          stored: 0
+          look: empty
+          sums:
+            - row:3:0
+            - day:2026-12-18
+            - total
+            - proposed:2026-12-18
+            - proposed:total
+        '2026-12-19':
+          kind: input
+          name: cells[2026-12-19:3:0][duration]
+          value: ''
+          label: Sat 19 · Media Library – Maintenance
+          time: duration
+          stored: 0
+          look: day_off
+          sums:
+            - row:3:0
+            - day:2026-12-19
+            - total
+            - proposed:2026-12-19
+            - proposed:total
+        '2026-12-20':
+          kind: input
+          name: cells[2026-12-20:3:0][duration]
+          value: ''
+          label: Sun 20 · Media Library – Maintenance
+          time: duration
+          stored: 0
+          look: day_off
+          sums:
+            - row:3:0
+            - day:2026-12-20
+            - total
+            - proposed:2026-12-20
+            - proposed:total
+        total:
+          kind: text
+          value: '1:45'
+          emphasis: strong
+          sum: row:3:0
+          seconds: 6300
+    - cells:
+        label:
+          kind: action
+          label: Add row
+          icon: plus
+          href: '#'
+    - cells:
+        label:
+          kind: text
+          value: Proposed — not yet recorded
+          emphasis: faint
+        '2026-12-14':
+          kind: text
+          value: '3:30'
+          emphasis: faint
+          sum: proposed:2026-12-14
+          seconds: 12600
+          zero: —
+        '2026-12-15':
+          kind: text
+          value: '2:00'
+          emphasis: faint
+          sum: proposed:2026-12-15
+          seconds: 7200
+          zero: —
+        '2026-12-16':
+          kind: text
+          value: '3:00'
+          emphasis: faint
+          sum: proposed:2026-12-16
+          seconds: 10800
+          zero: —
+        '2026-12-17':
+          kind: text
+          value: —
+          emphasis: faint
+          sum: proposed:2026-12-17
+          seconds: 0
+          zero: —
+        '2026-12-18':
+          kind: text
+          value: —
+          emphasis: faint
+          sum: proposed:2026-12-18
+          seconds: 0
+          zero: —
+        '2026-12-19':
+          kind: text
+          value: —
+          emphasis: faint
+          sum: proposed:2026-12-19
+          seconds: 0
+          zero: —
+        '2026-12-20':
+          kind: text
+          value: —
+          emphasis: faint
+          sum: proposed:2026-12-20
+          seconds: 0
+          zero: —
+        total:
+          kind: text
+          value: '8:30'
+          emphasis: faint
+          sum: proposed:total
+          seconds: 30600
+    - cells:
+        label:
+          kind: text
+          value: Recorded
+          emphasis: faint
+        '2026-12-14':
+          kind: text
+          value: '1:00'
+          emphasis: faint
+          sum: recorded:2026-12-14
+          seconds: 3600
+          zero: —
+        '2026-12-15':
+          kind: text
+          value: —
+          emphasis: faint
+          sum: recorded:2026-12-15
+          seconds: 0
+          zero: —
+        '2026-12-16':
+          kind: text
+          value: —
+          emphasis: faint
+          sum: recorded:2026-12-16
+          seconds: 0
+          zero: —
+        '2026-12-17':
+          kind: text
+          value: '0:45'
+          emphasis: faint
+          sum: recorded:2026-12-17
+          seconds: 2700
+          zero: —
+        '2026-12-18':
+          kind: text
+          value: —
+          emphasis: faint
+          sum: recorded:2026-12-18
+          seconds: 0
+          zero: —
+        '2026-12-19':
+          kind: text
+          value: —
+          emphasis: faint
+          sum: recorded:2026-12-19
+          seconds: 0
+          zero: —
+        '2026-12-20':
+          kind: text
+          value: —
+          emphasis: faint
+          sum: recorded:2026-12-20
+          seconds: 0
+          zero: —
+        total:
+          kind: text
+          value: '1:45'
+          emphasis: faint
+          sum: recorded:total
+          seconds: 6300
+    - cells:
+        label:
+          kind: text
+          value: Total
+          emphasis: strong
+        '2026-12-14':
+          kind: text
+          value: '4:30'
+          emphasis: strong
+          sum: day:2026-12-14
+          seconds: 16200
+        '2026-12-15':
+          kind: text
+          value: '2:00'
+          emphasis: strong
+          sum: day:2026-12-15
+          seconds: 7200
+        '2026-12-16':
+          kind: text
+          value: '3:00'
+          emphasis: strong
+          sum: day:2026-12-16
+          seconds: 10800
+        '2026-12-17':
+          kind: text
+          value: '0:45'
+          emphasis: strong
+          sum: day:2026-12-17
+          seconds: 2700
+        '2026-12-18':
+          kind: text
+          value: '0:00'
+          emphasis: strong
+          sum: day:2026-12-18
+          seconds: 0
+        '2026-12-19':
+          kind: text
+          value: —
+          emphasis: strong
+          sum: day:2026-12-19
+          seconds: 0
+          zero: —
+        '2026-12-20':
+          kind: text
+          value: —
+          emphasis: strong
+          sum: day:2026-12-20
+          seconds: 0
+          zero: —
+        total:
+          kind: text
+          value: '10:15'
+          emphasis: strong
+          sum: total
+          seconds: 36900
+    - cells:
+        label:
+          kind: text
+          value: Schedule
+          emphasis: faint
+        '2026-12-14':
+          kind: text
+          value: '8:00'
+          emphasis: faint
+          zero: —
+        '2026-12-15':
+          kind: text
+          value: '8:00'
+          emphasis: faint
+          zero: —
+        '2026-12-16':
+          kind: text
+          value: '8:00'
+          emphasis: faint
+          zero: —
+        '2026-12-17':
+          kind: text
+          value: '8:00'
+          emphasis: faint
+          zero: —
+        '2026-12-18':
+          kind: text
+          value: '8:00'
+          emphasis: faint
+          zero: —
+        '2026-12-19':
+          kind: text
+          value: —
+          emphasis: faint
+          zero: —
+        '2026-12-20':
+          kind: text
+          value: —
+          emphasis: faint
+          zero: —
+        total:
+          kind: text
+          value: '40:00'
+          emphasis: faint
