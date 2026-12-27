@@ -32,6 +32,33 @@ props:
       type: string
       title: Facts
       description: One line of facts, separated by " · ".
+    result:
+      type: string
+      title: Result
+      description: >-
+        What the last action on this state did, such as "Mon 14 saved: 2
+        entries, 4:45 h are recorded. The rest stays proposed." Announced
+        through role="status".
+    note:
+      type: string
+      title: Note
+      description: >-
+        One sentence on what the state covers outside the content below, such as
+        entries in another week.
+    links:
+      type: array
+      title: Links
+      description: Where the note points, one link per place. Each label names its place.
+      items:
+        type: object
+        properties:
+          label:
+            type: string
+          url:
+            type: string
+        required:
+          - label
+          - url
     legend:
       type: array
       title: Legend
@@ -64,6 +91,12 @@ variants:
   draft:
     title: Draft
     description: Outline badge, no legend.
+  result:
+    title: Result
+    description: 'After one day was saved: the result line under the facts.'
+  other_weeks:
+    title: Other weeks
+    description: A note with one link per other week.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

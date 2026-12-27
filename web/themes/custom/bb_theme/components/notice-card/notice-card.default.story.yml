@@ -9,7 +9,7 @@ props:
     your runs and activities
   legend:
     - look: proposed
-      label: Proposed — recorded when you save the week
+      label: Proposed — save or discard each day above its column
     - look: recorded
       label: Recorded
 slots:

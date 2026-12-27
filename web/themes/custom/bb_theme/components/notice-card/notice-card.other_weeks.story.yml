@@ -1,0 +1,28 @@
+component: bb_theme:notice-card
+name: Other weeks
+variant: other_weeks
+props:
+  title: Time proposal for review
+  badge: Not booked
+  badge_appearance: dashed
+  text: >-
+    10 entries · Thu 10 – Wed 16 Dec · 25:00 h · prepared today at 08:12 from
+    your runs and activities
+  note: >-
+    7 of them are in this week. 3 entries (6:30 h) are in 7 – 13 Dec and stay
+    proposed until you save that week.
+  links:
+    - label: Open 7 – 13 Dec
+      url: '?mode=week&date=2026-12-07'
+  legend:
+    - look: proposed
+      label: Proposed — save or discard each day above its column
+    - look: recorded
+      label: Recorded
+slots:
+  actions:
+    - type: component
+      component: bb_theme:button
+      props:
+        variant: neutral
+        label: Discard proposal
