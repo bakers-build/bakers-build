@@ -11,7 +11,19 @@ export interface ExecutorCapabilities {
   persistent: boolean;
 }
 
-export interface SpawnRunInput {
+/** What every launch carries, whatever the run works on. */
+export interface SpawnRunInputBase {
+  run: { uuid: string; id: number; handler: string };
+  workspacePath: string;
+  instructions: { path: string; sha256: string; text: string } | null;
+  command?: string;
+  env?: Record<string, string>;
+  /** The harness's herdr agent name, set only for an isolated run: the launcher carries it. */
+  agent?: string;
+}
+
+/** The launch of a run that works on a ticket. */
+export interface SpawnRunInput extends SpawnRunInputBase {
   ticket: {
     uuid: string;
     identifier: string;
@@ -20,13 +32,6 @@ export interface SpawnRunInput {
     state: string;
     url?: string;
   };
-  run: { uuid: string; id: number; handler: string };
-  workspacePath: string;
-  instructions: { path: string; sha256: string; text: string } | null;
-  command?: string;
-  env?: Record<string, string>;
-  /** The harness's herdr agent name, set only for an isolated run: the launcher carries it. */
-  agent?: string;
 }
 
 /** The lifecycle-hook slots, keyed exactly like `config.hooks`. */
@@ -251,7 +256,8 @@ export interface BbExecutor {
    * implementations log and swallow a failure so it never wedges dispatch.
    */
   openWorkspace?(path: string, ctx: OpenWorkspaceContext): Promise<void>;
-  startRun(input: SpawnRunInput): Promise<SpawnedSession>;
+  /** A ticket's run always comes as {@link SpawnRunInput}. */
+  startRun(input: SpawnRunInputBase): Promise<SpawnedSession>;
   /**
    * Signal the run's agent to stop. Called by the conductor's run-finalise pass
    * BEFORE it captures the agent transcript (BB-132), so a stop must not

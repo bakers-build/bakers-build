@@ -191,7 +191,7 @@ Given('the project has an open run and a closed run', async () => {
     '}',
     // `closed` is not a self-healing projection on `bb_run` the way it is on
     // `bb_ticket` (`TicketClosure::closeIfTerminal()`): a run's own closure
-    // normally rides `TicketRunClosureHooks`/`TicketClaimService` when the
+    // normally rides `TicketRunClosureHooks`/`RunClaimService` when the
     // TICKET it belongs to reaches a terminal state, not a state written
     // directly onto the run. A fixture that only sets `state: done` here
     // leaves `closed` at its default FALSE, so it is set explicitly via

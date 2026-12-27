@@ -105,7 +105,7 @@ export default {
       },
       storybook: {
         // The run starts Storybook on this port (WORKFLOW.md › bb-phase-provision); the link starts nothing.
-        command: 'echo http://127.0.0.1:6006/',
+        command: 'bash .bakers/provision.sh link storybook',
         description: 'Open Storybook, when a run has started it',
       },
     },

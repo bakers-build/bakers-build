@@ -676,21 +676,24 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
       $form['actions']['submit'] = [
         '#type' => 'submit',
         '#value' => $this->t('Save'),
+        '#theme_wrappers' => ['input__submit__bb_button'],
       ];
     }
+    $return = $destination !== NULL
+      ? Url::fromUserInput($destination)
+      : Url::fromRoute('entity.user.canonical', ['user' => $account->id()]);
     $form['actions']['cancel'] = [
-      '#type' => 'link',
-      '#title' => $this->t('Cancel'),
-      '#url' => $destination !== NULL
-        ? Url::fromUserInput($destination)
-        : Url::fromRoute('entity.user.canonical', [
-          'user' => $account->id(),
-        ]),
-      // island.dialog.js closes X/Escape from this href. Create dialogs stamp
-      // the same hook via BbCreateDialogFormBase::actions().
-      '#attributes' => [
-        'data-dialog-cancel' => 'data-dialog-cancel',
+      '#type' => 'component',
+      '#component' => 'bb_theme:button',
+      '#props' => [
+        'variant' => 'neutral',
+        'label' => (string) $this->t('Cancel'),
+        'href' => $return->toString(),
+        // island.dialog.js closes X/Escape from this href. Create dialogs stamp
+        // the same hook via BbCreateDialogFormBase::actions().
+        'attributes' => new Attribute(['data-dialog-cancel' => 'data-dialog-cancel']),
       ],
+      '#weight' => -10,
     ];
     if ($entry instanceof Worklog) {
       $this->addExistingActions($form, $entry, $account, $destination);

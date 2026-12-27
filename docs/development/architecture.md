@@ -12,7 +12,7 @@ The control plane is a Drupal application. Its code lives in `web/modules/custom
 
 ### Claims
 
-A claim is made by `TicketClaimService`, which rechecks eligibility on the server and mints a run in one atomic step. A ticket is eligible when:
+Every claim is made by `RunClaimService`, which rechecks eligibility on the server and mints a run in one atomic step. What a kind of work adds, its candidates and eligibility, sits in its claim rules, a service tagged `bb_core.run_claim_rules`; tickets have `TicketClaimRules`. A ticket is eligible when:
 
 - the runner is active, its project matches the ticket's, and the ticket's state is claimable, inside the runner's optional list of served states;
 - the ticket is assigned to that runner. A ticket with no workflow yet is the exception: any runner of the project may claim it to qualify it;

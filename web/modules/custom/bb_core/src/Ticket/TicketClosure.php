@@ -155,7 +155,7 @@ final class TicketClosure {
    * Frees the ticket's place on its machine once it is closed or frozen.
    *
    * Otherwise the stored place stands: only a claim takes one
-   * (TicketClaimService), so saving a ticket loaded before that claim must
+   * (RunClaimService), so saving a ticket loaded before that claim must
    * not lose it.
    *
    * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket

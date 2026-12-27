@@ -52,6 +52,12 @@ props:
         the one property that is not a peer. A prop rather than a reading off
         the lead itself, because the lead is rendered by the caller. Omit it and
         the row carries no group role.
+    hint:
+      type: string
+      title: Action hint
+      description: >-
+        One quiet sentence at the start of the action row that says what the
+        submit does.
 slots:
   lead:
     title: The one property that is not a peer

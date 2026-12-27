@@ -459,7 +459,7 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
     // Three-level priority. Stored as an integer column (list_integer keeps
     // the int storage, so no schema change), constrained to an allowed-values
     // map. The level→int mapping is forced by dispatch ordering
-    // (TicketClaimService::compareCandidates sorts "priority asc, null last"):
+    // (TicketClaimRules::compareCandidates sorts "priority asc, null last"):
     // High is most urgent, null = no priority = dispatched last.
     $fields['priority'] = BaseFieldDefinition::create('list_integer')
       ->setLabel(new TranslatableMarkup('Priority'))
@@ -723,6 +723,20 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
     }
     $value = $this->get('project_id')->target_id;
     return is_numeric($value) ? (int) $value : NULL;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getRunField(): string {
+    return 'ticket_id';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getRunStartState(): string {
+    return (string) $this->get('state')->value;
   }
 
   /**

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -157,10 +157,10 @@ final class QualificationClaimTest extends KernelTestBase {
   }
 
   /**
-   * Returns the TicketClaimService from the service container.
+   * Returns the RunClaimService from the service container.
    */
-  private function claim(): TicketClaimService {
-    return $this->container->get('bb_core.ticket_claim');
+  private function claim(): RunClaimService {
+    return $this->container->get('bb_core.run_claim');
   }
 
   /**

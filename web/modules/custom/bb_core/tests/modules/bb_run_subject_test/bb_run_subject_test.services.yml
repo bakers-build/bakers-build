@@ -1,0 +1,6 @@
+services:
+  bb_run_subject_test.claim_rules:
+    class: Drupal\bb_run_subject_test\TestSubjectClaimRules
+    arguments: ['@entity_type.manager', '@bb_core.claim_project_guard']
+    tags:
+      - { name: bb_core.run_claim_rules }

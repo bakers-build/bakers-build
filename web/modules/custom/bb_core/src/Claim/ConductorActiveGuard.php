@@ -9,7 +9,7 @@ use Drupal\bb_core\Entity\BbConductorInterface;
 /**
  * The one place a direct claim rejects an inactive conductor.
  *
- * `TicketClaimService::claimNextResult()` guards the same flag inline as a
+ * `RunClaimService::claimNextResult()` guards the same flag inline as a
  * query-saving shortcut, before it ever reaches a specific ticket; a direct
  * claim of a specific ticket (`claim()`, reached from `TicketClaimResource`
  * on route `bb_core.ticket_claim`) has no such shortcut to take, so it

@@ -1065,14 +1065,14 @@ final class WorklogFormTest extends KernelTestBase {
     $post = (string) ($form['#attributes']['data-hx-post'] ?? '');
     self::assertStringContainsString('_wrapper_format=island_dialog', $post);
     $row = $form[WrappedRouteRenderer::ACTIONS_SLOT_PROPERTY] ?? $form['actions'] ?? [];
-    $cancel = $row['cancel']['#url'] ?? NULL;
-    self::assertInstanceOf(Url::class, $cancel);
-    self::assertStringContainsString('/workspace-a/time', $cancel->toString());
-    self::assertSame(
-      'data-dialog-cancel',
-      $row['cancel']['#attributes']['data-dialog-cancel'] ?? NULL,
+    $cancel = $row['cancel']['#props'] ?? [];
+    self::assertStringContainsString('/workspace-a/time', $cancel['href'] ?? '');
+    self::assertTrue(
+      isset($cancel['attributes']['data-dialog-cancel']),
       'island.dialog.js closes the hull from [data-dialog-cancel]; without it the X is a no-op.',
     );
+    self::assertSame('bb_theme:button', $row['cancel']['#component']);
+    self::assertSame(['cancel', 'submit'], Element::children($row, TRUE), 'Cancel is a button before Save.');
   }
 
   /**
@@ -1141,7 +1141,7 @@ final class WorklogFormTest extends KernelTestBase {
     $this->pushFormRequest('/time/' . $entry->uuid() . '/edit', ['destination' => $destination]);
     $form = $this->container->get('form_builder')->getForm(WorklogForm::class, $entry);
     self::assertSame($destination, $this->deleteHref($form)[1]['destination'] ?? NULL);
-    self::assertSame($destination, $form['actions']['cancel']['#url']->toString());
+    self::assertSame($destination, $form['actions']['cancel']['#props']['href']);
   }
 
   /**

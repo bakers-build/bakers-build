@@ -1,6 +1,6 @@
 # Record time
 
-**Your agent proposes hours; you review and save them. Only saved time counts.**
+**Your agent proposes hours; you review and save. Only saved time counts.**
 
 **You need:** permission to record time on the selected project, normally Contributor rank in its workspace.
 
@@ -10,13 +10,15 @@
    Propose my attributable activities for this week with concrete durations, then give me the review link.
    ```
 
-   Mention holidays, illness and other exceptions. Its **proposal** books nothing: only you see it, marked **Proposed**. Agent run duration is not your working time.
+   Mention holidays, illness and other exceptions. Its **proposal** books nothing: only you see it. Agent run duration is not your working time.
 
-2. **Review it.** The link opens a table with activities as rows and dates as columns. Adjust durations in the cells (`1:30` is ninety minutes) and expand a row to change description, project or ticket.
+2. **Review it.** The link opens the whole proposal, **My time** its week. Dashed cells are proposed, days off shaded. Adjust durations (`1:30` is ninety minutes). **Discard proposal** removes all of it, other weeks included.
 
-3. **Save.** **Save time** records the whole proposal at once; saving twice never books twice. **Discard proposal** removes it.
+3. **Save.** **Save time** records the whole proposal, **Save week** the week shown. A wrong cell stops the save, turns red and states why under its row.
 
-4. **Add time yourself.** **Record time** (the plus button) asks for project, optional ticket, date, duration and description. The billing account comes from the project or ticket; you can pick another active one.
+4. **Submit week** closes the saved week.
+
+5. **Add time yourself.** **Record time** (the plus button) adds an entry. Its billing account comes from project or ticket, or you choose.
 
 ## Where you see your time
 

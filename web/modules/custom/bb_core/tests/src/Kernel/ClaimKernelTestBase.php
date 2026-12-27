@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
@@ -61,7 +61,7 @@ abstract class ClaimKernelTestBase extends KernelTestBase {
   /**
    * The claim service under test.
    */
-  protected TicketClaimService $claimService;
+  protected RunClaimService $claimService;
 
   /**
    * The default project entity ID.
@@ -108,7 +108,7 @@ abstract class ClaimKernelTestBase extends KernelTestBase {
       'node-base',
       ['plan', 'working', 'review'],
     );
-    $this->claimService = $this->container->get('bb_core.ticket_claim');
+    $this->claimService = $this->container->get('bb_core.run_claim');
   }
 
   /**
@@ -200,7 +200,7 @@ abstract class ClaimKernelTestBase extends KernelTestBase {
    * Creates an assigned ticket in the given workflow state.
    *
    * The ticket is assigned to the shared conductor so it passes the
-   * conductor-assignment gate in TicketClaimService.
+   * conductor-assignment gate in TicketClaimRules.
    *
    * @param string $state
    *   The workflow state to put the ticket in (e.g. 'working', 'plan').

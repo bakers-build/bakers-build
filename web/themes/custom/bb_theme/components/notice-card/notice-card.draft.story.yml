@@ -1,0 +1,14 @@
+component: bb_theme:notice-card
+name: Draft
+variant: draft
+props:
+  title: This week is not submitted
+  badge: Draft
+  text: 7 entries recorded · 22:15 h this week · submit when the week is complete
+slots:
+  actions:
+    - type: component
+      component: bb_theme:button
+      props:
+        variant: neutral
+        label: Submit week

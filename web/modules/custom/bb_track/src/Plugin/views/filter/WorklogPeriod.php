@@ -7,9 +7,12 @@ namespace Drupal\bb_track\Plugin\views\filter;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_track\Form\WorklogFormLayout;
+use Drupal\bb_track\WeekSheet;
+use Drupal\bb_track\WorkTimeSettings;
 use Drupal\bb_track\WorklogAggregates;
 use Drupal\bb_track\WorklogCalendar;
 use Drupal\bb_track\WorklogSelection;
@@ -57,6 +60,8 @@ final class WorklogPeriod extends FilterPluginBase {
     protected readonly AccountInterface $currentUser,
     protected readonly WorklogCalendar $calendar,
     protected readonly WorklogAggregates $aggregates,
+    protected readonly WeekSheet $sheet,
+    protected readonly WorkTimeSettings $settings,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
@@ -73,6 +78,8 @@ final class WorklogPeriod extends FilterPluginBase {
       $container->get('current_user'),
       $container->get('bb_track.worklog_calendar'),
       $container->get('bb_track.worklog_aggregates'),
+      $container->get('bb_track.week_sheet'),
+      $container->get('bb_track.settings'),
     );
   }
 
@@ -431,15 +438,27 @@ final class WorklogPeriod extends FilterPluginBase {
   }
 
   /**
-   * The week total, "Week total 4:30", at the end of the toolbar row.
+   * The week total, "Week total 4:30 of 40:00", at the end of the toolbar row.
+   *
+   * On the own week it is the grid's Total, proposed time included, and
+   * follows typing with it.
    *
    * @return array<string, mixed>
    *   The render array.
    */
   private function weekTotal(WorklogSelection $selection): array {
-    $seconds = array_sum($this->aggregates->secondsByDay($selection));
+    $own = $this->sheet->isEditable($selection);
+    $rows = $own ? $this->sheet->rows($selection, (string) $this->requestStack->getCurrentRequest()?->query->get('rows', '')) : [];
+    $seconds = $own
+      ? array_sum(array_map(array_sum(...), $this->sheet->totals($selection->weekStart, $rows)))
+      : array_sum($this->aggregates->secondsByDay($selection));
+    $schedule = $own ? $this->settings->weekdays() : NULL;
+    $attributes = ['data-sheet-sum' => 'total', 'data-sheet-seconds' => (string) $seconds];
+    $live = $own ? ['attributes' => new Attribute($attributes)] : [];
     return [
       '#type' => 'container',
+      // A changed schedule changes the scheduled hours.
+      '#cache' => ['tags' => ['user:' . $selection->viewer]],
       'label' => [
         '#type' => 'component',
         '#component' => 'bb_theme:text',
@@ -449,9 +468,21 @@ final class WorklogPeriod extends FilterPluginBase {
       'value' => [
         '#type' => 'component',
         '#component' => 'bb_theme:text',
-        '#props' => ['text' => WorklogFormLayout::formatDuration($seconds), 'as' => 'span', 'size' => 'section-title'],
+        '#props' => ['text' => WorklogFormLayout::formatDuration($seconds), 'as' => 'span', 'size' => 'section-title'] + $live,
       ],
-    ];
+    ] + ($schedule === NULL ? [] : [
+      'schedule_gap' => ['#plain_text' => ' '],
+      'schedule' => [
+        '#type' => 'component',
+        '#component' => 'bb_theme:text',
+        '#props' => [
+          'text' => (string) $this->t('of @hours', ['@hours' => WorklogFormLayout::formatDuration(array_sum($schedule))]),
+          'as' => 'span',
+          'size' => 'meta',
+          'tone' => 'light',
+        ],
+      ],
+    ]);
   }
 
   /**
