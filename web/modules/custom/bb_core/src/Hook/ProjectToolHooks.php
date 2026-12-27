@@ -11,7 +11,7 @@ use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 
 /**
- * Adds the shared outputs of the project and the environment tools.
+ * Adds the shared outputs of the project, environment and milestone tools.
  *
  * ProjectInputTrait returns the values under the same names.
  */
@@ -31,6 +31,7 @@ final class ProjectToolHooks {
       $shared = match ($id) {
         'bakers_project_create', 'bakers_project_read', 'bakers_project_update' => $this->projectOutputs(),
         'bakers_environment_create', 'bakers_environment_update' => $this->environmentOutputs(),
+        'bakers_milestone_create', 'bakers_milestone_update' => $this->milestoneOutputs(),
         default => [],
       };
       $definition->set('outputDefinitions', $shared + $definition->getOutputDefinitions());
@@ -110,6 +111,21 @@ final class ProjectToolHooks {
         description: new TranslatableMarkup('The coder configuration map; null when unset or not viewable.'),
         nullable: TRUE,
       ),
+    ];
+  }
+
+  /**
+   * The outputs of ProjectInputTrait::milestoneOutput().
+   *
+   * @return array<string, \Drupal\tool\TypedData\OutputDefinitionInterface>
+   *   Output definitions keyed by name.
+   */
+  private function milestoneOutputs(): array {
+    return [
+      'uuid' => new OutputDefinition('string', new TranslatableMarkup('UUID'), new TranslatableMarkup('The milestone UUID.')),
+      'name' => new OutputDefinition('string', new TranslatableMarkup('Name'), new TranslatableMarkup('The milestone name.')),
+      'date' => new OutputDefinition('string', new TranslatableMarkup('Date'), new TranslatableMarkup('The planned day, YYYY-MM-DD.'), nullable: TRUE),
+      'project' => new OutputDefinition('string', new TranslatableMarkup('Project'), new TranslatableMarkup('The project identifier prefix.')),
     ];
   }
 

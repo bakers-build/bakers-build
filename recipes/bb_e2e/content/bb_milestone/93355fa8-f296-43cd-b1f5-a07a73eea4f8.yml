@@ -1,0 +1,14 @@
+_meta:
+  version: '1.0'
+  entity_type: bb_milestone
+  uuid: 93355fa8-f296-43cd-b1f5-a07a73eea4f8
+  default_langcode: en
+  depends:
+    dbf00000-0000-4000-8000-000000000001: bb_project
+default:
+  name:
+  - value: Spring release
+  date:
+  - value: '2027-04-30'
+  project_id:
+  - entity: dbf00000-0000-4000-8000-000000000001

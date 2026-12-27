@@ -385,6 +385,7 @@ that is not listed here, and on a listed one that no longer exists. One line per
 - `inspector:links` — the web shows the ticket's links as a strip under the title; the terminal header box has no room for them, so they are a Details group below Properties.
 - `inspector:billing` — the CLI is not served the billing account; reading it would be a new public API.
 - `inspector:status` — closed, frozen, stall, time spent, created, changed and creator are the web page header's; the terminal header has no room for them.
+- `properties:milestone-id` — no terminal row yet; `bakers_ticket_read` returns the milestone.
 - `reviews:write` — writing a review is a web form; the TUI has none.
 - `code:env-vars` — the ticket read does not carry environment variables.
 - `code:deployments` — deployments are a separate view the ticket read does not carry.

@@ -288,6 +288,7 @@ hidden:
   frozen_at: true
   links: true
   metrics: true
+  milestone_id: true
   number: true
   owner_initials: true
   owner_name: true

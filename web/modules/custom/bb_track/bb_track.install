@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+use Drupal\bb_track\Entity\BillingSheet;
+
 /**
  * Installs the billing sheet entity and the worklog's billing sheet field.
  */
@@ -49,5 +51,45 @@ function bb_track_update_11003(): void {
   $manager = \Drupal::entityDefinitionUpdateManager();
   if ($manager->getEntityType('bb_track_worklog_change') === NULL) {
     $manager->installEntityType(\Drupal::entityTypeManager()->getDefinition('bb_track_worklog_change'));
+  }
+}
+
+/**
+ * Installs fee kinds, milestone fees and the fees a billing sheet bills.
+ *
+ * Existing fixed fees become Single and unreleased. A sheet billed as fixed
+ * fee holds that fee; an open draft does not, until it is released and added.
+ */
+function bb_track_update_11004(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getEntityType('bb_track_milestone_fee') === NULL) {
+    $manager->installEntityType(\Drupal::entityTypeManager()->getDefinition('bb_track_milestone_fee'));
+  }
+  $fields = [
+    'bb_track_account' => ['fee_kind', 'fee_planned', 'month_first', 'month_last', 'fee_released', 'fee_released_by'],
+    'bb_track_billing_sheet' => ['fees'],
+  ];
+  foreach ($fields as $type => $names) {
+    $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions($type);
+    foreach ($names as $name) {
+      if ($manager->getFieldStorageDefinition($name, $type) === NULL) {
+        $manager->installFieldStorageDefinition($name, $type, 'bb_track', $definitions[$name]);
+      }
+    }
+  }
+  // A database update: old accounts may fail checks this change is not about.
+  \Drupal::database()->update('bb_track_account')
+    ->fields(['fee_kind' => 'single'])
+    ->condition('billing_type', 'fixed_fee')
+    ->isNull('fee_kind')
+    ->execute();
+  \Drupal::entityTypeManager()->getStorage('bb_track_account')->resetCache();
+  $storage = \Drupal::entityTypeManager()->getStorage('bb_track_billing_sheet');
+  foreach ($storage->loadMultiple($storage->getQuery()->accessCheck(FALSE)->exists('snapshot')->execute()) as $sheet) {
+    assert($sheet instanceof BillingSheet);
+    $snapshot = json_decode((string) $sheet->get('snapshot')->value, TRUE);
+    if (($snapshot['billing_type'] ?? NULL) === 'fixed_fee' && $sheet->get('fees')->isEmpty()) {
+      $sheet->set('fees', ['single'])->save();
+    }
   }
 }

@@ -32,6 +32,10 @@ final class AccountValidationTest extends UnitTestCase {
       'budget_resets_monthly' => FALSE,
       'fixed_fee' => NULL,
       'hourly_rate' => NULL,
+      'fee_kind' => NULL,
+      'fee_planned' => NULL,
+      'month_first' => NULL,
+      'month_last' => NULL,
     ];
     self::assertSame($errors, array_keys(AccountValidation::terms($terms)));
   }
@@ -47,6 +51,8 @@ final class AccountValidationTest extends UnitTestCase {
     $amount = ['budget_kind' => 'amount', 'budget_value' => '10'];
     $reset = ['budget_resets_monthly' => TRUE];
     $fixed = ['billing_type' => 'fixed_fee', 'fixed_fee' => '1'];
+    $milestones = ['billing_type' => 'fixed_fee', 'fee_kind' => 'milestones'];
+    $monthly = $fixed + ['fee_kind' => 'monthly', 'month_first' => '2027-01'];
     return [
       'T&M without budget' => [[], []],
       'T&M hours budget with reset' => [$hours + $reset, []],
@@ -72,11 +78,42 @@ final class AccountValidationTest extends UnitTestCase {
       'FF reset without budget' => [$fixed + $reset, ['budget_resets_monthly']],
       'FF amount budget without value' => [$fixed + ['budget_kind' => 'amount'], ['budget_value']],
       'NB bare' => [['billing_type' => 'non_billable'], []],
-      'NB with budget kind' => [['billing_type' => 'non_billable', 'budget_kind' => 'hours'], ['budget_kind']],
+      'NB hours budget' => [['billing_type' => 'non_billable'] + $hours, []],
+      'NB hours budget without value' => [
+        ['billing_type' => 'non_billable', 'budget_kind' => 'hours'],
+        ['budget_value'],
+      ],
+      'NB amount budget' => [['billing_type' => 'non_billable'] + $amount, ['budget_kind']],
+      'NB hours budget with reset' => [['billing_type' => 'non_billable'] + $hours + $reset, ['budget_resets_monthly']],
       'NB with budget value' => [['billing_type' => 'non_billable', 'budget_value' => '5'], ['budget_value']],
       'NB with reset' => [['billing_type' => 'non_billable'] + $reset, ['budget_resets_monthly']],
       'NB with fee' => [['billing_type' => 'non_billable', 'fixed_fee' => '5'], ['fixed_fee']],
       'NB with rate' => [['billing_type' => 'non_billable', 'hourly_rate' => '90'], ['hourly_rate']],
+      'T&M with leftover single kind' => [['fee_kind' => 'single'], []],
+      'T&M with milestones kind' => [['fee_kind' => 'milestones'], ['fee_kind']],
+      'T&M with planned date' => [['fee_planned' => '2027-01-31'], ['fee_planned']],
+      'NB with month' => [['billing_type' => 'non_billable', 'month_first' => '2027-01'], ['month_first']],
+      'single with planned date' => [$fixed + ['fee_kind' => 'single', 'fee_planned' => '2027-01-31'], []],
+      'single with impossible date' => [$fixed + ['fee_planned' => '2027-02-30'], ['fee_planned']],
+      'single with months' => [
+        $fixed + ['month_first' => '2027-01', 'month_last' => '2027-02'],
+        ['month_first', 'month_last'],
+      ],
+      'milestones' => [$milestones + ['hourly_rate' => '80'], []],
+      'milestones with fee and date' => [
+        $milestones + ['fixed_fee' => '1', 'fee_planned' => '2027-01-31'],
+        ['fixed_fee', 'fee_planned'],
+      ],
+      'monthly open-ended' => [$monthly, []],
+      'monthly for one month' => [$monthly + ['month_last' => '2027-01'], []],
+      'monthly without fee and month' => [
+        ['billing_type' => 'fixed_fee', 'fee_kind' => 'monthly'],
+        ['fixed_fee', 'month_first'],
+      ],
+      'monthly ending before it starts' => [$monthly + ['month_last' => '2026-12'], ['month_last']],
+      'monthly with impossible month' => [$monthly + ['month_last' => '2027-13'], ['month_last']],
+      'monthly with planned date' => [$monthly + ['fee_planned' => '2027-01-31'], ['fee_planned']],
+      'unknown fee kind' => [$fixed + ['fee_kind' => 'weekly'], ['fee_kind']],
       'unknown type' => [['billing_type' => 'internal'], ['billing_type']],
       'unknown budget kind' => [['budget_kind' => 'days'], ['budget_kind']],
     ];

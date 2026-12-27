@@ -9,6 +9,7 @@ use Drupal\Core\Entity\ContentEntityBase;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\datetime\Plugin\Field\FieldType\DateTimeItem;
 use Drupal\bb_track\Access\AccountAccess;
 use Drupal\bb_track\Access\AccountQueryAccessHandler;
 use Drupal\bb_track\Storage\AccountStorage;
@@ -42,6 +43,11 @@ use Drupal\bb_track\Storage\AccountStorage;
 final class Account extends ContentEntityBase {
 
   /**
+   * Set by AccountFees, which alone changes a release or drops fees.
+   */
+  public bool $checkedFees = FALSE;
+
+  /**
    * {@inheritdoc}
    */
   public static function baseFieldDefinitions(EntityTypeInterface $entity_type): array {
@@ -70,8 +76,23 @@ final class Account extends ContentEntityBase {
     $fields['budget_value'] = self::amount(new TranslatableMarkup('Budget value'));
     $fields['budget_resets_monthly'] = BaseFieldDefinition::create('boolean')->setLabel(new TranslatableMarkup('Budget resets every month'))
       ->setDefaultValue(FALSE)->setInitialValue(FALSE);
-    $fields['fixed_fee'] = self::amount(new TranslatableMarkup('Fixed fee'));
+    $fields['fixed_fee'] = self::amount(new TranslatableMarkup('Fixed fee'))
+      ->setDescription(new TranslatableMarkup('The single fee, or the fee per month.'));
     $fields['hourly_rate'] = self::amount(new TranslatableMarkup('Hourly rate'));
+    // Empty on a fixed-fee account means Single; milestone fees are
+    // bb_track_milestone_fee entities.
+    $fields['fee_kind'] = BaseFieldDefinition::create('list_string')->setLabel(new TranslatableMarkup('Fee kind'))
+      ->setSetting('allowed_values', ['single' => 'Single', 'milestones' => 'Milestones', 'monthly' => 'Monthly']);
+    $fields['fee_planned'] = BaseFieldDefinition::create('datetime')->setLabel(new TranslatableMarkup('Planned billing date'))
+      ->setSetting('datetime_type', DateTimeItem::DATETIME_TYPE_DATE);
+    $fields['month_first'] = BaseFieldDefinition::create('string')->setLabel(new TranslatableMarkup('First month'))
+      ->setDescription(new TranslatableMarkup('YYYY-MM.'))->setSetting('max_length', 7);
+    $fields['month_last'] = BaseFieldDefinition::create('string')->setLabel(new TranslatableMarkup('Last month'))
+      ->setDescription(new TranslatableMarkup('YYYY-MM; empty means open-ended.'))->setSetting('max_length', 7);
+    // Written by AccountFees only.
+    $fields['fee_released'] = BaseFieldDefinition::create('timestamp')->setLabel(new TranslatableMarkup('Fee released'));
+    $fields['fee_released_by'] = BaseFieldDefinition::create('entity_reference')->setLabel(new TranslatableMarkup('Fee released by'))
+      ->setSetting('target_type', 'user');
     return $fields;
   }
 
