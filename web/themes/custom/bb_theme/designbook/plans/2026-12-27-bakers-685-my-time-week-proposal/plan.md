@@ -1,5 +1,5 @@
 # Plan: design-screen
-<!-- digest: 593032da09bc94d737f184bbb23175765fd622a9d21c28ca5214f25ba1316efe -->
+<!-- digest: 55673083e2b3aa77ec4e1a691aae98d55c6039ea8ef72aadc2b3b30157a35073 -->
 
 ## Schemas
 ```yaml
@@ -29394,7 +29394,7 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
                     title: Time proposal for review
                     badge: Not booked
                     badge_appearance: dashed
-                    text: 7 entries · Mon 14 – Wed 16 Dec · 18:30 h · prepared 5 hours ago from your runs and activities
+                    text: 7 entries · Mon 14 – Wed 16 Dec · 18:30 h · prepared today at 08:12 from your runs and activities
                     legend:
                       - look: proposed
                         label: Proposed — recorded when you save the week
@@ -30528,7 +30528,7 @@ Context: [ctx:cli-surface, ctx:theme-2, ctx:variant-transport, ctx:typed-compone
                     title: Time proposal for review
                     badge: Not booked
                     badge_appearance: dashed
-                    text: 7 entries · Mon 14 – Wed 16 Dec · 18:30 h · prepared 5 hours ago from your runs and activities
+                    text: 7 entries · Mon 14 – Wed 16 Dec · 18:30 h · prepared today at 08:12 from your runs and activities
                     legend:
                       - look: proposed
                         label: Proposed — recorded when you save the week
