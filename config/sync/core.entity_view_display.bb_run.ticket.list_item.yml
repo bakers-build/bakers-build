@@ -42,8 +42,8 @@ third_party_settings:
                               -
                                 source_id: entity_reference
                                 source:
-                                  derivable_context: 'entity_reference:bb_run:bb_run:ticket_id:bb_ticket:bb_ticket'
-                                  'entity_reference:bb_run:bb_run:ticket_id:bb_ticket:bb_ticket':
+                                  derivable_context: 'entity_reference:bb_run:ticket:ticket_id:bb_ticket:bb_ticket'
+                                  'entity_reference:bb_run:ticket:ticket_id:bb_ticket:bb_ticket':
                                     value:
                                       sources:
                                         -
@@ -77,12 +77,12 @@ third_party_settings:
                               -
                                 source_id: entity_field
                                 source:
-                                  derivable_context: 'field:bb_run:bb_run:state'
-                                  'field:bb_run:bb_run:state':
+                                  derivable_context: 'field:bb_run:ticket:state'
+                                  'field:bb_run:ticket:state':
                                     value:
                                       sources:
                                         -
-                                          source_id: 'field_formatter:bb_run:bb_run:state'
+                                          source_id: 'field_formatter:bb_run:ticket:state'
                                           source:
                                             type: bb_ticket_state_cell
                                             settings: {  }
@@ -109,12 +109,12 @@ third_party_settings:
                               -
                                 source_id: entity_field
                                 source:
-                                  derivable_context: 'field:bb_run:bb_run:state_at_start'
-                                  'field:bb_run:bb_run:state_at_start':
+                                  derivable_context: 'field:bb_run:ticket:state_at_start'
+                                  'field:bb_run:ticket:state_at_start':
                                     value:
                                       sources:
                                         -
-                                          source_id: 'field_formatter:bb_run:bb_run:state_at_start'
+                                          source_id: 'field_formatter:bb_run:ticket:state_at_start'
                                           source:
                                             type: string
                                             settings:
@@ -140,12 +140,12 @@ third_party_settings:
                               -
                                 source_id: entity_field
                                 source:
-                                  derivable_context: 'field:bb_run:bb_run:conductor_id'
-                                  'field:bb_run:bb_run:conductor_id':
+                                  derivable_context: 'field:bb_run:ticket:conductor_id'
+                                  'field:bb_run:ticket:conductor_id':
                                     value:
                                       sources:
                                         -
-                                          source_id: 'field_formatter:bb_run:bb_run:conductor_id'
+                                          source_id: 'field_formatter:bb_run:ticket:conductor_id'
                                           source:
                                             type: bb_ticket_conductor_cell
                                             settings: {  }
@@ -168,12 +168,12 @@ third_party_settings:
                               -
                                 source_id: entity_field
                                 source:
-                                  derivable_context: 'field:bb_run:bb_run:agent'
-                                  'field:bb_run:bb_run:agent':
+                                  derivable_context: 'field:bb_run:ticket:agent'
+                                  'field:bb_run:ticket:agent':
                                     value:
                                       sources:
                                         -
-                                          source_id: 'field_formatter:bb_run:bb_run:agent'
+                                          source_id: 'field_formatter:bb_run:ticket:agent'
                                           source:
                                             type: string
                                             settings:
@@ -201,12 +201,12 @@ third_party_settings:
                               -
                                 source_id: entity_field
                                 source:
-                                  derivable_context: 'field:bb_run:bb_run:started_at'
-                                  'field:bb_run:bb_run:started_at':
+                                  derivable_context: 'field:bb_run:ticket:started_at'
+                                  'field:bb_run:ticket:started_at':
                                     value:
                                       sources:
                                         -
-                                          source_id: 'field_formatter:bb_run:bb_run:started_at'
+                                          source_id: 'field_formatter:bb_run:ticket:started_at'
                                           source:
                                             type: bb_time
                                             settings:
@@ -244,12 +244,12 @@ third_party_settings:
                               -
                                 source_id: entity_field
                                 source:
-                                  derivable_context: 'field:bb_run:bb_run:duration_s'
-                                  'field:bb_run:bb_run:duration_s':
+                                  derivable_context: 'field:bb_run:ticket:duration_s'
+                                  'field:bb_run:ticket:duration_s':
                                     value:
                                       sources:
                                         -
-                                          source_id: 'field_formatter:bb_run:bb_run:duration_s'
+                                          source_id: 'field_formatter:bb_run:ticket:duration_s'
                                           source:
                                             type: bb_integer_unit
                                             settings:
