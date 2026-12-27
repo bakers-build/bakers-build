@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_track\Kernel\Tool;
 
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Session\AccountInterface;
 use Drupal\Tests\bb_track\Kernel\BillingSheetFixtureTrait;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -194,13 +193,6 @@ final class BillingSheetToolTest extends TimeToolTestBase {
     self::assertSame([$draft->uuid()], array_column($drafts, 'id'));
     self::assertSame('draft', $drafts[0]['billing_status']);
     self::assertSame([], $listed('billed'));
-  }
-
-  /**
-   * Runs the following tools as the user.
-   */
-  private function as(AccountInterface $user): void {
-    $this->container->get('current_user')->setAccount($user);
   }
 
 }

@@ -21,7 +21,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_billing_sheet_create',
   label: new TranslatableMarkup('Create a billing sheet'),
-  description: new TranslatableMarkup('Creates a draft billing sheet from the open recorded worklogs of a billing account in an inclusive period, or from exactly the given open worklogs. The caller must manage billing in the account’s workspace. Returns the sheet.'),
+  description: new TranslatableMarkup('Creates a draft billing sheet from the open recorded worklogs of a billing account in an inclusive period, or from exactly the given open worklogs, and from released fees and ended months. The caller must manage billing in the account’s workspace. Returns the sheet.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   input_definitions: [
@@ -29,6 +29,7 @@ use Drupal\tool\TypedData\OutputDefinition;
     'from' => new InputDefinition('string', new TranslatableMarkup('From'), new TranslatableMarkup('First day, Y-m-d.')),
     'to' => new InputDefinition('string', new TranslatableMarkup('To'), new TranslatableMarkup('Last day, Y-m-d, inclusive.')),
     'worklogs' => new ListInputDefinition(label: new TranslatableMarkup('Worklogs'), description: new TranslatableMarkup('Exactly these open worklog UUIDs instead of all open ones.'), required: FALSE, item_definition: new InputDefinition('string', new TranslatableMarkup('Worklog'), new TranslatableMarkup('Worklog UUID.'))),
+    'fees' => new ListInputDefinition(label: new TranslatableMarkup('Fees'), description: new TranslatableMarkup('Keys of fees ready to bill, from bakers_billing_account_read; give no worklogs ([]) for a sheet of fees only.'), required: FALSE, item_definition: new InputDefinition('string', new TranslatableMarkup('Fee'), new TranslatableMarkup('Fee key.'))),
     'note' => new InputDefinition('string', new TranslatableMarkup('Note'), new TranslatableMarkup('Optional note.'), required: FALSE),
   ],
   output_definitions: [
@@ -50,6 +51,7 @@ use Drupal\tool\TypedData\OutputDefinition;
         'project' => new MapOutputDefinition(new TranslatableMarkup('Project'), new TranslatableMarkup('uuid and name, or null.'), nullable: TRUE),
         'totals' => new MapOutputDefinition(new TranslatableMarkup('Totals'), new TranslatableMarkup('seconds, people, tickets, rate and amount in cents, billing_type.')),
         'budget' => new MapOutputDefinition(new TranslatableMarkup('Budget'), new TranslatableMarkup('type, total, before, this, remaining; or null.'), nullable: TRUE),
+        'fees' => new ListOutputDefinition(label: new TranslatableMarkup('Fees'), description: new TranslatableMarkup('Per fee: key, label, amount in cents.')),
         'persons' => new ListOutputDefinition(label: new TranslatableMarkup('People'), description: new TranslatableMarkup('Per person: uid, name, seconds, amount, rows.')),
         'tickets' => new ListOutputDefinition(label: new TranslatableMarkup('Tickets'), description: new TranslatableMarkup('Per ticket: identifier, title, seconds.')),
       ],
@@ -65,7 +67,7 @@ final class BillingSheetCreate extends ToolBase {
    */
   protected function doExecute(array $values): ExecutableResult {
     $account = $this->managedAccount($values['account']);
-    $sheet = $this->refusable(fn() => $this->sheets->create($account, (string) $values['from'], (string) $values['to'], $values['worklogs'] ?? NULL, $values['note'] ?? NULL));
+    $sheet = $this->refusable(fn() => $this->sheets->create($account, (string) $values['from'], (string) $values['to'], $values['worklogs'] ?? NULL, $values['note'] ?? NULL, $values['fees'] ?? []));
     return $this->sheetResult($sheet, new TranslatableMarkup('Billing sheet created.'));
   }
 
