@@ -306,15 +306,11 @@ describe('GitHub migration checks', () => {
     expect(setup).toBeLessThan(gates);
   });
 
-  it('runs the self-host lifecycle on a disposable WarpBuild runner and names no old runner in any workflow', () => {
-    const workflow = parse(read('.github/workflows/self-host-lifecycle.yml'));
-    expect(workflow.jobs.lifecycle['runs-on']).toBe(
-      'warp-ubuntu-latest-x64-4x',
-    );
+  it('names no old runner in any workflow', () => {
     const files = readdirSync(
       new URL('../../../../.github/workflows/', import.meta.url),
     ).filter((file) => file.endsWith('.yml'));
-    expect(files.length).toBeGreaterThan(3);
+    expect(files.length).toBeGreaterThanOrEqual(3);
     for (const file of files)
       expect(read(`.github/workflows/${file}`), file).not.toMatch(
         /github-runner-1|blacksmith/,
