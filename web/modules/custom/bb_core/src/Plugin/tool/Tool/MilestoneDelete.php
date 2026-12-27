@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -65,8 +66,13 @@ final class MilestoneDelete extends ToolBase {
     $this->assertWritesMilestones($project);
     $milestone = $this->readableMilestone($project, $values['milestone']);
     $output = ['uuid' => $milestone->uuid(), 'name' => $milestone->getName()];
-    // EntityDeleteRules clears it on tickets.
-    $milestone->delete();
+    // EntityDeleteRules clears it on tickets and keeps one that has a fee.
+    try {
+      $milestone->delete();
+    }
+    catch (EntityStorageException $error) {
+      throw new \InvalidArgumentException(sprintf('Milestone %s has a fee on a billing account; remove the fee first.', $milestone->getName()), 0, $error);
+    }
     return ExecutableResult::success(new TranslatableMarkup('Milestone deleted.'), $output);
   }
 

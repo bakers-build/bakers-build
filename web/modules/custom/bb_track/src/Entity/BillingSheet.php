@@ -82,6 +82,10 @@ final class BillingSheet extends ContentEntityBase implements EntityOwnerInterfa
     $fields['billed'] = BaseFieldDefinition::create('timestamp')->setLabel(new TranslatableMarkup('Billed'));
     $fields['billed_by'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Billed by'))->setSetting('target_type', 'user');
+    // AccountFees::takenKeys() reads them; a voided sheet frees its fees.
+    $fields['fees'] = BaseFieldDefinition::create('string')->setLabel(new TranslatableMarkup('Fees'))
+      ->setDescription(new TranslatableMarkup('single, milestone:<uuid> or month:YYYY-MM.'))
+      ->setSetting('max_length', 64)->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED);
     // JSON of the complete read payload, written on bill.
     $fields['snapshot'] = BaseFieldDefinition::create('string_long')->setLabel(new TranslatableMarkup('Snapshot'));
     return $fields;

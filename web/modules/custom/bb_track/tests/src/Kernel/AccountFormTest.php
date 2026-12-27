@@ -310,6 +310,50 @@ final class AccountFormTest extends WorkTimeTestBase {
   }
 
   /**
+   * What the dialog cannot show stays stored: it edits only the plain fields.
+   */
+  public function testDialogKeepsTermsItCannotShow(): void {
+    $monthly = $this->assignments()->saveAccount($this->projectId(), [
+      'name' => 'Monthly',
+      'billing_type' => 'fixed_fee',
+      'fee_kind' => 'monthly',
+      'fixed_fee' => '500',
+      'month_first' => '2027-01',
+    ]);
+    $internal = $this->assignments()->saveAccount($this->projectId(), [
+      'name' => 'Internal',
+      'billing_type' => 'non_billable',
+      'budget_kind' => 'hours',
+      'budget_value' => '20',
+    ]);
+    foreach ([$monthly, $internal] as $account) {
+      $stored = $this->terms($account);
+      $form = $this->dialogForm($account, []);
+      self::assertArrayNotHasKey('billing_type', $form);
+      self::assertArrayNotHasKey('terms', $form);
+      $state = $this->submitDialog($account, ['name' => 'Renamed', 'active' => TRUE, 'billing_type' => 'time_material']);
+      self::assertSame([], $state->getErrors());
+      self::assertSame($stored, $this->terms($account));
+      self::assertSame('Renamed', $this->named('Renamed')?->label());
+    }
+
+    $single = $this->assignments()->saveAccount($this->projectId(), [
+      'name' => 'Single',
+      'billing_type' => 'fixed_fee',
+      'fixed_fee' => '500',
+      'fee_planned' => '2027-01-31',
+    ]);
+    $values = ['name' => 'Single', 'active' => TRUE, 'budget_kind' => 'none', 'fixed_fee' => '600'];
+    self::assertSame([], $this->submitDialog($single, ['billing_type' => 'fixed_fee'] + $values)->getErrors());
+    self::assertSame(['2027-01-31', 600.0], [
+      $this->named('Single')?->get('fee_planned')->value,
+      (float) $this->named('Single')?->get('fixed_fee')->value,
+    ]);
+    self::assertSame([], $this->submitDialog($single, ['billing_type' => 'time_material'] + $values)->getErrors());
+    self::assertNull($this->named('Single')?->get('fee_planned')->value);
+  }
+
+  /**
    * A non-numeric amount is a field error, not a failed write.
    */
   public function testDialogRejectsNonNumericAmount(): void {

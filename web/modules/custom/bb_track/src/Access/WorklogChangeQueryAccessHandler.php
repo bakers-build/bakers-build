@@ -10,6 +10,8 @@ use Drupal\entity\QueryAccess\QueryAccessHandlerBase;
 
 /**
  * Access-checked queries find no change rows; readers go through the worklog.
+ *
+ * Milestone fees use it too: readers go through the account.
  */
 final class WorklogChangeQueryAccessHandler extends QueryAccessHandlerBase {
 

@@ -22,6 +22,7 @@ final class AccountGuard {
   public function __construct(
     private EntityTypeManagerInterface $entities,
     private WorkAssignments $assignments,
+    private AccountFees $fees,
   ) {}
 
   /**
@@ -44,6 +45,7 @@ final class AccountGuard {
     if ($terms !== []) {
       throw new \InvalidArgumentException(reset($terms));
     }
+    $this->checkFees($billing_account, $original);
     $default = (bool) $billing_account->get('is_default')->value;
     if ($default && $tickets !== []) {
       throw new \DomainException('The project default cannot be linked to tickets.');
@@ -55,6 +57,76 @@ final class AccountGuard {
       return;
     }
     $this->uniqueActive($project_id, $billing_account->isNew() ? NULL : (int) $billing_account->id(), $default, $tickets);
+  }
+
+  /**
+   * Keeps releases, milestone fees and fees on a sheet as they are.
+   */
+  private function checkFees(Account $billing_account, ?Account $original): void {
+    $this->checkRelease($billing_account, $original);
+    if (!$original instanceof Account) {
+      return;
+    }
+    $kind = AccountValidation::feeKind($original);
+    if ($kind === 'milestones' && AccountValidation::feeKind($billing_account) !== $kind && $this->fees->milestoneFees($original) !== []) {
+      throw new \DomainException('This billing account has milestone fees. Remove them before changing its type.');
+    }
+    $stored = AccountValidation::termsOf($original);
+    $changed = array_keys(array_filter(
+      AccountValidation::termsOf($billing_account),
+      static fn (mixed $value, string $name): bool => is_numeric($value) ? (float) $value !== (float) $stored[$name] : $value !== $stored[$name],
+      ARRAY_FILTER_USE_BOTH,
+    ));
+    $locked = ['billing_type', 'fee_kind', 'fixed_fee', 'fee_planned'];
+    if ($kind === 'single' && !$original->get('fee_released')->isEmpty() && array_intersect($changed, $locked) !== []) {
+      throw new \DomainException('The fee is released. Take the release back before changing it.');
+    }
+    $this->checkTaken($billing_account, $kind, $changed);
+  }
+
+  /**
+   * Refuses a release that did not pass AccountFees.
+   */
+  private function checkRelease(Account $billing_account, ?Account $original): void {
+    $released = static fn (?Account $account): array => [
+      $account?->get('fee_released')->value,
+      $account?->get('fee_released_by')->target_id,
+    ];
+    if (!$billing_account->checkedFees && $released($billing_account) != $released($original)) {
+      throw new \DomainException('A fee is released or taken back by AccountFees only.');
+    }
+  }
+
+  /**
+   * Refuses changes that would alter or drop a fee on a draft or billed sheet.
+   *
+   * The fee per month may change: a billed sheet keeps its snapshot.
+   *
+   * @param \Drupal\bb_track\Entity\Account $billing_account
+   *   The account being saved.
+   * @param string|null $kind
+   *   Its stored fee kind.
+   * @param list<string> $changed
+   *   The changed terms.
+   */
+  private function checkTaken(Account $billing_account, ?string $kind, array $changed): void {
+    $locked = match ($kind) {
+      'single' => ['billing_type', 'fee_kind', 'fixed_fee', 'fee_planned'],
+      'monthly' => ['billing_type', 'fee_kind', 'month_first', 'month_last'],
+      default => ['billing_type', 'fee_kind'],
+    };
+    if ($kind === NULL || array_intersect($changed, $locked) === []) {
+      return;
+    }
+    $first = $billing_account->get('month_first')->value;
+    $last = $billing_account->get('month_last')->value;
+    $still_monthly = AccountValidation::feeKind($billing_account) === 'monthly';
+    foreach (array_keys($this->fees->takenKeys($billing_account)) as $key) {
+      $month = str_starts_with($key, 'month:') ? substr($key, 6) : NULL;
+      if ($month === NULL || !$still_monthly || $month < $first || ($last !== NULL && $month > $last)) {
+        throw new \DomainException('A fee on a billing sheet cannot be changed or removed. Void the sheet first.');
+      }
+    }
   }
 
   /**
