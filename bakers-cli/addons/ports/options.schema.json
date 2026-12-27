@@ -46,7 +46,7 @@
           }
         }
       },
-      "description": "Host processes shared as services; see Shared processes."
+      "description": "Processes shared as services; see Shared processes."
     },
     "all_node": {
       "type": "boolean",

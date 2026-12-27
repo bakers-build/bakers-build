@@ -50,8 +50,7 @@ See [prerequisites](/provision/security/shared-settings#verify). Cleanup removes
 
 ## Delivery and limits
 
-Commit inside the run: only checked commits come back, as
-[isolated Git delivery](/provision/security/shared-settings#isolated-git-delivery) describes.
+Commit inside the run; only [checked commits](/provision/security/shared-settings#isolated-git-delivery) come back.
 Install dependencies and build inside the run.
 
 The DDEV web container is as untrusted as the run. bakers checks only a host command's entry
@@ -63,7 +62,7 @@ With `egress: 'allowlist'`, runs join the internal network `bb-runtime-<conducto
 Each runner’s proxy is its runs’ only way out: HTTPS to [`network.allow`](/configuration/slot-catalogs#network) hosts (others get `403` and are logged), the agent's model API with the
 real credential added by the proxy, and the runner tool server. The run holds a placeholder key.
 Each runner's proxy serves one model API. The host's `127.0.0.1` is not
-reachable; use the runner tools for DDEV and ports.
+reachable; use the runner tools for DDEV and ports. `ports` cannot see the run's services.
 
 
 On macOS use allowlist mode; host networking cannot reach the host. macOS is untested.

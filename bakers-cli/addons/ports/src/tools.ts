@@ -26,7 +26,7 @@ import {
   takeDownTunnel,
   withProblems,
 } from './core.js';
-import { nodeDeps, nodeHttpProbe, nodeTunnelOpsDeps } from './deps-node.js';
+import { nodeTunnelOpsDeps } from './deps-node.js';
 import {
   currentBranch,
   liveTunnel,
@@ -37,7 +37,7 @@ import {
   unclaimedLine,
 } from './index.js';
 import { stateHome } from './managed.js';
-import { type PlacedRun, placedClaimerDeps } from './placed.js';
+import { type PlacedRun, placedDeps } from './placed.js';
 import { findLinkTarget } from './resolve-link.js';
 import { serviceRules } from './service-config.js';
 import type { OpResult, ReapLiveness, ReapResult } from './tunnel-ops.js';
@@ -48,7 +48,7 @@ export interface PortsToolDeps {
     | { readonly ok: true; readonly transport: PortsTransport }
     | { readonly ok: false; readonly message: string }
   >;
-  /** `run`: the placed run bound to `worktree`; claimers discover through it. */
+  /** `run`: the placed run bound to `worktree`; discovery runs through it and fails without one. */
   discover(
     worktree: string,
     ticket: string,
@@ -98,6 +98,10 @@ function ticketOf(
   if (!resolved.ok) throw new Error(resolved.message);
   return resolved.identifier;
 }
+
+/** Why services may be missing from a pass: what blinded all of it. */
+const withheld = (discovery: ClaimedDiscovery): string[] =>
+  discovery.diagnostics.filter((d) => d.wholePass).map((d) => d.message);
 
 /** The caller's placed run, bound to `worktree`. */
 function placedAt(
@@ -347,7 +351,11 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
       if (key === undefined) {
         const toShare = servicesToShare(discovery);
         if (toShare.length === 0)
-          return { text: 'no eligible service to share' };
+          return {
+            text: ['no eligible service to share', ...withheld(discovery)].join(
+              '\n',
+            ),
+          };
         const outcomes = await shareAll(toShare, (claimed) =>
           upExposed(deps, claimed.rules[0]!, ctx, req, req.signal),
         );
@@ -363,12 +371,14 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
               : `${claimed.key}: ${result.message}`,
           );
         }
+        lines.push(...withheld(discovery));
         if (outcomes.some(({ result }) => !result.ok))
           throw new Error(lines.join('\n'));
         return { text: ['## Preview links', '', ...lines].join('\n') };
       }
       const selection = selectService(discovery, key);
-      if (!selection.ok) throw new Error(selection.message);
+      if (!selection.ok)
+        throw new Error([selection.message, ...withheld(discovery)].join('\n'));
       const claimed = selection.service;
       if (claimed.rules.length === 0)
         throw new Error(
@@ -406,6 +416,7 @@ export function portsTools(deps: PortsToolDeps): Record<string, ToolHandler> {
       ];
       if (discovery.services.length + discovery.unclaimed.length === 0)
         lines.push('No claimed services for this worktree.');
+      lines.push(...withheld(discovery));
       return { text: lines.join('\n') };
     },
 
@@ -498,15 +509,18 @@ export function portsDeps(options: unknown): PortsToolDeps {
         };
       }
     },
-    discover: async (worktree, ticket, zone, run) =>
-      discoverClaimedServices(worktree, nodeDeps, {
-        ...(run ? { claimerDeps: placedClaimerDeps(run, worktree) } : {}),
+    discover: async (worktree, ticket, zone, run) => {
+      // Never the host instead: a process there could be shared in place of the VM's service.
+      if (!run) throw new Error('ports discovery needs a placed run');
+      const at = placedDeps(run, worktree);
+      return discoverClaimedServices(worktree, at, {
         ticket,
         zone,
-        probe: nodeHttpProbe,
+        probe: at.probe,
         rules: serviceRules(options),
         claimers: await loadClaimers(options, homeBbDir()),
-      }),
+      });
+    },
     readRecords: (worktree) =>
       readMachineTunnelRecords(worktree, stateHome(), nodeTunnelOpsDeps),
     bringUp: (rule, ctx) => bringUpTunnel(rule, ctx, nodeTunnelOpsDeps),

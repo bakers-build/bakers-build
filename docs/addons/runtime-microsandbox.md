@@ -49,7 +49,7 @@ Without one the runner refuses to start.
 - **Runs:** the agent starts in a work tree on the VM's own disk, at the host's branch tip;
   uncommitted work does not carry over. It has `sudo`: the boundary is the VM, not the user.
 - **Provisioning:** `provision_up` and `ddev` run inside.
-- **Tunnels:** `bakers ports` shares DDEV through host loopback ports, at most eight per VM.
+- **Tunnels:** `bakers ports` shares DDEV and VM processes through host loopback ports, at most eight per VM.
 - **Commits:** kept in the host's Git directory, under its `user.name` and `user.email`.
 - **Holds:** a failed setup holds 5 minutes with msb's error; a VM in use, until free;
   one for another agent or changed kits (list, version, argument), until removed: a ticket
@@ -67,9 +67,9 @@ Without one the runner refuses to start.
 
 ## Limits
 
-- A process a command tool leaves in the background ends with that command; containers stay.
-- After a runner restart, the model credential is a dummy until the ticket's next run.
-- The preview ports are fixed when the VM is created. After a replacement, run `provision_up`, then
+- A process a command tool leaves in the background ends with it, unless started with `setsid`; containers stay.
+- After a runner restart, the model credential is a dummy until the next run.
+- Preview ports are fixed at VM creation. After replacement, run `provision_up`, then
   `ports_up`.
 
 Unverified: agents other than Claude.
