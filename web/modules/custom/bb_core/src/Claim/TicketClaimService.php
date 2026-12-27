@@ -13,6 +13,7 @@ use Drupal\bb_core\Conductor\ConductorOwnerAccess;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\RunSubjectInterface;
 use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\bb_core\Workflow\TypeWorkflows;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -33,13 +34,13 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * claiming. Unclassified tickets (no workflow) are exempt — any conductor for
  * the project may claim them for qualification.
  *
+ * @extends \Drupal\bb_core\Claim\RunClaimServiceBase<\Drupal\bb_core\Entity\BbTicketInterface>
+ *
  * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
-final class TicketClaimService {
+final class TicketClaimService extends RunClaimServiceBase {
 
   private const CANDIDATE_LIMIT = 50;
-  public const DEFAULT_LEASE_SECONDS = 300;
-  public const MAX_LEASE_SECONDS = 3600;
 
   /**
    * Constructs a TicketClaimService.
@@ -62,192 +63,40 @@ final class TicketClaimService {
    *   Says which runs are active and which are still open.
    */
   public function __construct(
-    private readonly EntityTypeManagerInterface $entityTypeManager,
-    private readonly TimeInterface $time,
-    private readonly LockBackendInterface $lock,
-    private readonly Connection $database,
+    EntityTypeManagerInterface $entityTypeManager,
+    TimeInterface $time,
+    LockBackendInterface $lock,
+    Connection $database,
     private readonly FailedRunCircuitBreaker $circuitBreaker,
     private readonly EventDispatcherInterface $dispatcher,
-    private readonly ConductorOwnerAccess $ownerAccess,
-    private readonly ActiveRuns $activeRuns,
+    ConductorOwnerAccess $ownerAccess,
+    ActiveRuns $activeRuns,
   ) {
+    parent::__construct($entityTypeManager, $time, $lock, $database, $ownerAccess, $activeRuns);
   }
 
   /**
-   * Atomically claims a ticket for the given conductor and returns the new run.
-   *
-   * Acquires a distributed lock, reloads and re-validates the ticket inside a
-   * database transaction, creates a BbRun entity with state "claimed", and
-   * performs a final consistency check before committing.
-   *
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The ticket to claim.
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor requesting the claim.
-   * @param int $lease_seconds
-   *   Requested lease duration in seconds; clamped to MAX_LEASE_SECONDS.
-   *
-   * @return \Drupal\bb_core\Entity\BbRunInterface
-   *   The newly created and saved run entity.
-   *
-   * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when the ticket cannot be claimed (concurrent claim, eligibility
-   *   check failure, or a state change detected during the transaction).
+   * {@inheritdoc}
    */
-  public function claim(BbTicketInterface $ticket, BbConductorInterface $conductor, ?int $lease_seconds = NULL): BbRunInterface {
-    $lease_seconds = max(1, min($lease_seconds ?? self::DEFAULT_LEASE_SECONDS, self::MAX_LEASE_SECONDS));
-    $lock_name = 'bb_claim:' . $ticket->id();
-    if (!$this->lock->acquire($lock_name, 10.0)) {
-      throw new ClaimConflictException('claim_conflict: ticket is being claimed concurrently.');
-    }
-
-    $transaction = $this->database->startTransaction();
-    try {
-      $ticket_storage = $this->entityTypeManager->getStorage('bb_ticket');
-      $select = $this->database->select('bb_ticket', 't');
-      $select->fields('t', ['state']);
-      $select->condition('id', (string) $ticket->id());
-      $select->forUpdate();
-      $select->execute()->fetchField();
-      $ticket_storage->resetCache([$ticket->id()]);
-      $fresh = $ticket_storage->load($ticket->id());
-      if (!$fresh instanceof BbTicketInterface) {
-        throw new ClaimConflictException('claim_conflict: ticket vanished.');
-      }
-
-      $checked_state = (string) $fresh->get('state')->value;
-      $this->assertEligible($fresh, $conductor);
-      $machine_lock = $this->assertMachineCapacity($fresh, $conductor);
-
-      $now = $this->time->getRequestTime();
-      $run = $this->entityTypeManager->getStorage('bb_run')->create([
-        'ticket_id' => $fresh->id(),
-        'conductor_id' => $conductor->id(),
-        // Written explicitly from the conductor rather than defaulted from the
-        // acting account: a run's visibility must not depend on who happened to
-        // hold the session when it was claimed.
-        'owner_user_id' => $conductor->get('owner_user_id')->target_id,
-        'state' => 'claimed',
-        'claim_expires_at' => $now + $lease_seconds,
-        'state_at_start' => $checked_state,
-        'started_at' => $now,
-      ]);
-      $run->save();
-      assert($run instanceof BbRunInterface);
-      $this->takePlace($fresh, $conductor);
-
-      $ticket_storage->resetCache([$fresh->id()]);
-      $recheck = $ticket_storage->load($fresh->id());
-      if (!$recheck instanceof BbTicketInterface
-        || (string) $recheck->get('state')->value !== $checked_state
-        || $recheck->hasOpenBlockers()
-        || $recheck->isFrozen()) {
-        throw new ClaimConflictException('claim_conflict: ticket changed during claim.');
-      }
-
-      $this->dispatcher->dispatch(new TicketClaimedEvent($fresh, $run, $conductor), TicketClaimedEvent::NAME);
-      $transaction->commitOrRelease();
-      return $run;
-    }
-    catch (\Throwable $e) {
-      $transaction->rollBack();
-      throw $e instanceof ClaimConflictException
-        ? $e
-        : new ClaimConflictException('claim_conflict: ' . $e->getMessage(), 0, $e);
-    }
-    finally {
-      if (isset($machine_lock)) {
-        $this->lock->release($machine_lock);
-      }
-      $this->lock->release($lock_name);
-    }
+  protected function noun(): string {
+    return 'ticket';
   }
 
   /**
-   * Claims the best matching ticket for the conductor, or NULL when none found.
-   *
-   * Queries up to CANDIDATE_LIMIT tickets in the conductor's project that are
-   * assigned to it (or that are unclassified — no workflow yet), plus those
-   * that already hold a place on its machine, sorts them by
-   * priority then creation time, and attempts to claim each one in order,
-   * skipping candidates that race away. A configured state list narrows the
-   * candidates to those states; an empty list applies no state filter — the
-   * conductor serves every claimable state in its project.
-   *
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor requesting the next assignment.
-   * @param int $lease_seconds
-   *   Requested lease duration in seconds; clamped to MAX_LEASE_SECONDS.
-   *
-   * @return \Drupal\bb_core\Entity\BbRunInterface|null
-   *   The newly created run entity, or NULL when nothing was claimed.
+   * {@inheritdoc}
    */
-  public function claimNext(BbConductorInterface $conductor, ?int $lease_seconds = NULL): ?BbRunInterface {
-    return $this->claimNextResult($conductor, $lease_seconds)->run;
+  protected function lockName(RunSubjectInterface $subject): string {
+    return 'bb_claim:' . $subject->id();
   }
 
   /**
-   * Claims the next ticket and preserves any machine-capacity refusal.
+   * {@inheritdoc}
    *
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor requesting the next assignment.
-   * @param int|null $lease_seconds
-   *   Requested lease duration in seconds.
-   * @param string[] $exclude_tickets
-   *   UUIDs of tickets the conductor holds after a dispatch that cannot heal
-   *   by itself; they are not claimed.
-   *
-   * @return \Drupal\bb_core\Claim\ClaimNextResult
-   *   A run, an observed capacity refusal, or an empty result.
+   * The newest CANDIDATE_LIMIT tickets assigned to the conductor (or
+   * unclassified, no workflow yet) and all that hold a place on its machine,
+   * by priority, then creation time.
    */
-  public function claimNextResult(BbConductorInterface $conductor, ?int $lease_seconds = NULL, array $exclude_tickets = []): ClaimNextResult {
-    if (!(bool) $conductor->get('active')->value) {
-      return new ClaimNextResult();
-    }
-    $project_id = $conductor->get('project_id')->target_id;
-    if (!is_numeric($project_id) || !$this->ownerAccess->ownerHasAccess($conductor, (int) $project_id)) {
-      return new ClaimNextResult();
-    }
-
-    // Reap this conductor's claimed-but-never-started zombies up front: any of
-    // its runs still `claimed` past their lease is expired here, so it stops
-    // blocking its ticket, which becomes claimable again — including as a
-    // candidate in this very call. No cron: a claimed run carries no work (no
-    // transcript), so there is nothing to preserve; the next claim mints a
-    // fresh run.
-    $this->expireStaleClaims($conductor);
-
-    $withheld = NULL;
-    foreach ($this->candidates($conductor, (int) $project_id, $exclude_tickets) as $candidate) {
-      try {
-        return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds));
-      }
-      catch (MachineCapacityException $e) {
-        // Keep trying: another candidate may already hold a place.
-        $withheld = $e;
-      }
-      catch (ClaimConflictException) {
-        // Candidate raced away or failed a per-conductor dimension.
-      }
-    }
-    return new ClaimNextResult(capacity: $withheld);
-  }
-
-  /**
-   * The tickets the conductor may try to claim, in claim order.
-   *
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor requesting the next assignment.
-   * @param int $project_id
-   *   The conductor's project.
-   * @param string[] $exclude_tickets
-   *   UUIDs of tickets to leave out.
-   *
-   * @return list<\Drupal\bb_core\Entity\BbTicketInterface>
-   *   The newest CANDIDATE_LIMIT tickets and all that hold a place on the
-   *   conductor's machine.
-   */
-  private function candidates(BbConductorInterface $conductor, int $project_id, array $exclude_tickets): array {
+  protected function candidates(BbConductorInterface $conductor, int $project_id, array $exclude): array {
     $storage = $this->entityTypeManager->getStorage('bb_ticket');
     $query = $storage->getQuery()
       ->accessCheck(FALSE)
@@ -270,8 +119,8 @@ final class TicketClaimService {
       // live (non-closed) set ever exceeds CANDIDATE_LIMIT.
       ->sort('changed', 'DESC')
       ->sort('id', 'DESC');
-    if ($exclude_tickets !== []) {
-      $query->condition('uuid', $exclude_tickets, 'NOT IN');
+    if ($exclude !== []) {
+      $query->condition('uuid', $exclude, 'NOT IN');
     }
     // Include classified tickets assigned to this conductor, plus unclassified
     // tickets (no workflow) that any conductor may qualify. A configured state
@@ -333,34 +182,39 @@ final class TicketClaimService {
   }
 
   /**
-   * Throws ClaimConflictException when the conductor is ineligible for ticket.
+   * {@inheritdoc}
    *
-   * Check order: claimable state (+ optional per-conductor state list), project
-   * match, conductor assignment, owner access, open blockers, then
-   * retire-or-conflict on active runs.
-   *
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The freshly reloaded ticket to validate.
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor requesting the claim.
-   *
-   * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when any eligibility dimension is not satisfied.
+   * Check order: frozen, claimable state (+ optional per-conductor state list),
+   * project match, conductor assignment, owner access, open blockers, breaker.
    */
-  private function assertEligible(BbTicketInterface $ticket, BbConductorInterface $conductor): void {
-    ConductorActiveGuard::assertActive($conductor);
-    $this->assertNotFrozen($ticket);
-    $this->assertClaimableState($ticket, $conductor);
-    $this->assertProjectMatch($ticket, $conductor);
-    $this->assertConductorAssignment($ticket, $conductor);
-    if (!$this->ownerAccess->ownerHasAccess($conductor, (int) $ticket->get('project_id')->target_id)) {
-      throw new ClaimConflictException('claim_conflict: runner owner has no access to the project.');
-    }
-    if ($ticket->hasOpenBlockers()) {
+  protected function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor): void {
+    $this->assertNotFrozen($subject);
+    $this->assertClaimableState($subject, $conductor);
+    $this->assertProjectMatch($subject, $conductor);
+    $this->assertConductorAssignment($subject, $conductor);
+    $this->assertOwnerAccess($subject, $conductor);
+    if ($subject->hasOpenBlockers()) {
       throw new ClaimConflictException('claim_conflict: ticket has open blockers.');
     }
-    $this->circuitBreaker->assertClaimable($ticket);
-    $this->retireSupersededRuns($ticket);
+    $this->circuitBreaker->assertClaimable($subject);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Takes the ticket's place, checks that nobody changed the ticket meanwhile
+   * and announces the claim.
+   */
+  protected function runCreated(RunSubjectInterface $subject, BbRunInterface $run, BbConductorInterface $conductor): void {
+    $this->takePlace($subject, $conductor);
+    $recheck = $this->reload($subject);
+    if ($recheck === NULL
+      || $recheck->getRunStartState() !== (string) $run->get('state_at_start')->value
+      || $recheck->hasOpenBlockers()
+      || $recheck->isFrozen()) {
+      throw new ClaimConflictException('claim_conflict: ticket changed during claim.');
+    }
+    $this->dispatcher->dispatch(new TicketClaimedEvent($subject, $run, $conductor), TicketClaimedEvent::NAME);
   }
 
   /**
@@ -376,6 +230,8 @@ final class TicketClaimService {
   }
 
   /**
+   * {@inheritdoc}
+   *
    * Refuses a new ticket while all places of the machine are taken.
    *
    * The machine's own `max_parallel` bounds the tickets it has taken on,
@@ -384,20 +240,8 @@ final class TicketClaimService {
    * the count-and-mint so two concurrent claims on the same machine cannot
    * both pass the count. A conductor with no linked machine is unbounded,
    * matching today's behaviour.
-   *
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The freshly reloaded ticket to claim.
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor requesting the claim.
-   *
-   * @return string|null
-   *   The acquired machine lock name, to be released by the caller once the
-   *   run is minted, or NULL when the conductor carries no machine link.
-   *
-   * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when the ticket holds no place and none is free.
    */
-  private function assertMachineCapacity(BbTicketInterface $ticket, BbConductorInterface $conductor): ?string {
+  protected function acquireExtraLock(RunSubjectInterface $subject, BbConductorInterface $conductor): ?string {
     $machine = $conductor->getMachine();
     if ($machine === NULL) {
       return NULL;
@@ -406,7 +250,7 @@ final class TicketClaimService {
     if (!$this->lock->acquire($lock_name, 10.0)) {
       throw new ClaimConflictException('claim_conflict: machine is being claimed concurrently.');
     }
-    if ((int) $ticket->get('place_machine')->target_id === (int) $machine->id()) {
+    if ((int) $subject->get('place_machine')->target_id === (int) $machine->id()) {
       return $lock_name;
     }
     $taken = $machine->getTicketsTaken();
@@ -439,107 +283,6 @@ final class TicketClaimService {
   }
 
   /**
-   * Enforces the single-active-run invariant when claiming.
-   *
-   * A same-state active run is a genuine concurrent claim and conflicts; the
-   * stale (different-state) runs are closed via closeRunsForState().
-   *
-   * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when an active run for the current state already exists.
-   */
-  private function retireSupersededRuns(BbTicketInterface $ticket): void {
-    $state = (string) $ticket->get('state')->value;
-    foreach ($this->activeRuns->openRuns($ticket) as $run) {
-      if ((string) $run->get('state_at_start')->value !== $state) {
-        continue;
-      }
-      // A same-state `claimed` run whose lease has lapsed is a claimed-but-
-      // never-started zombie: expire it out of the way (same reaping as
-      // expireStaleClaims, applied to a direct claim of a specific ticket) so
-      // the ticket re-claims instead of conflicting.
-      if (!$this->activeRuns->isActive($run)) {
-        $run->setRunState('expired')->save();
-        continue;
-      }
-      throw new ClaimConflictException('claim_conflict: an active run exists for this state.');
-    }
-    $this->closeRunsForState($ticket);
-  }
-
-  /**
-   * Expires this conductor's claimed-but-never-started runs past their lease.
-   *
-   * A run created `claimed` whose agent never started (never → `running`) lets
-   * its `claim_expires_at` lapse. Nothing else enforces the lease, so such a
-   * run would sit `claimed` forever, blocking its ticket via the
-   * single-active-run gate. Flipping it to the terminal `expired` state frees
-   * the ticket, which keeps its place on the machine. Only `claimed` runs are
-   * touched — a `running` run is genuinely live; with no lease-renewal path
-   * its lease says nothing about liveness.
-   *
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor whose stale claims to reap.
-   *
-   * @return int
-   *   The number of runs terminalised to `expired`.
-   */
-  public function expireStaleClaims(BbConductorInterface $conductor): int {
-    $storage = $this->entityTypeManager->getStorage('bb_run');
-    $ids = $storage->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('conductor_id', $conductor->id())
-      ->condition('state', 'claimed')
-      ->execute();
-    $count = 0;
-    foreach ($storage->loadMultiple($ids) as $run) {
-      if (!$run instanceof BbRunInterface) {
-        continue;
-      }
-      // Re-check under the freshly loaded entity: this method holds no lock, so
-      // an agent may have transitioned the run `claimed` -> `running` between
-      // the query and this load (lease expiry no longer gates `start`). A bare
-      // ->save() bypasses the state_machine transition guard, so without this
-      // re-check we would clobber a genuinely live `running` run to `expired` —
-      // exactly the invariant this fix promises never to break. Mirrors the
-      // same guard in retireSupersededRuns().
-      if ($run->getRunState() !== 'claimed' || $this->activeRuns->isActive($run)) {
-        continue;
-      }
-      $run->setRunState('expired')->save();
-      $count++;
-    }
-    return $count;
-  }
-
-  /**
-   * Closes open runs whose start-state no longer matches the ticket state.
-   *
-   * Fires on claim (via retireSupersededRuns) and on every ticket transition
-   * (TicketTransitionSubscriber): the run that executed the PREVIOUS state has
-   * finished and is set to `done`. The run's `log` is left
-   * untouched — the conductor finalisation tick writes the real transcript
-   * once the run is done; there is no "superseded by claim" placeholder.
-   *
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The ticket whose current state is the new state.
-   *
-   * @return list<int>
-   *   The ids of the runs retired.
-   */
-  public function closeRunsForState(BbTicketInterface $ticket): array {
-    $state = (string) $ticket->get('state')->value;
-    $retired = [];
-    foreach ($this->activeRuns->openRuns($ticket) as $run) {
-      if ((string) $run->get('state_at_start')->value === $state) {
-        continue;
-      }
-      $run->setRunState('done')->save();
-      $retired[] = (int) $run->id();
-    }
-    return $retired;
-  }
-
-  /**
    * Validates the ticket state is claimable (and handled by the conductor).
    *
    * The workflow's per-state `claimable` flag is the primary state gate. A
@@ -568,28 +311,6 @@ final class TicketClaimService {
     $states = $conductor->getStates();
     if ($states !== [] && !in_array($state, $states, TRUE)) {
       throw new ClaimConflictException('claim_conflict: runner does not handle this state.');
-    }
-  }
-
-  /**
-   * Validates that the ticket and conductor belong to the same project.
-   *
-   * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket
-   *   The ticket to validate.
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor requesting the claim.
-   *
-   * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when the projects differ or the ticket has no project.
-   */
-  private function assertProjectMatch(BbTicketInterface $ticket, BbConductorInterface $conductor): void {
-    $ticket_project = $ticket->getProjectId();
-    $conductor_project = $conductor->get('project_id')->target_id;
-    if ($ticket_project === NULL || !is_numeric($conductor_project)) {
-      throw new ClaimConflictException('claim_conflict: ticket or runner has no project.');
-    }
-    if ($ticket_project !== (int) $conductor_project) {
-      throw new ClaimConflictException('claim_conflict: runner project mismatch.');
     }
   }
 

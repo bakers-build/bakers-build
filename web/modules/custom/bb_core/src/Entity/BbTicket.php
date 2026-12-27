@@ -709,6 +709,20 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
   /**
    * {@inheritdoc}
    */
+  public function getRunField(): string {
+    return 'ticket_id';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getRunStartState(): string {
+    return (string) $this->get('state')->value;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getProject(): ?BbProjectInterface {
     $entity = $this->get('project_id')->entity;
     return $entity instanceof BbProjectInterface ? $entity : NULL;

@@ -14,7 +14,7 @@ use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
  * identity fields, its workflow state, dispatch-related metadata such as
  * priority, and the blocker graph used to determine eligibility for processing.
  */
-interface BbTicketInterface extends BbContentEntityInterface {
+interface BbTicketInterface extends RunSubjectInterface {
 
   /**
    * Returns the human-readable unique identifier of this ticket (e.g. PRJ-42).
@@ -67,14 +67,6 @@ interface BbTicketInterface extends BbContentEntityInterface {
    *   The state item, which can be used to apply transitions.
    */
   public function getState(): StateItemInterface;
-
-  /**
-   * Returns the entity ID of the project this ticket belongs to, or NULL.
-   *
-   * @return int|null
-   *   The project entity ID, or NULL if not set.
-   */
-  public function getProjectId(): ?int;
 
   /**
    * Returns the loaded project entity for this ticket, or NULL if absent.

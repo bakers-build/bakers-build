@@ -37,6 +37,8 @@ use Drupal\user\EntityOwnerTrait;
  * a claimed-but-never-started run is reaped past its lease).  The conductor
  * identity, lease timing, and execution context
  * (worktree path, log) are persisted here for auditing.
+ *
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 #[ContentEntityType(
   id: 'bb_run',
@@ -81,7 +83,7 @@ use Drupal\user\EntityOwnerTrait;
   constraints: ['BbRunLogOmission' => []],
   base_table: 'bb_run',
 )]
-final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityOwnerInterface {
+class BbRun extends BbContentEntityBase implements BbRunInterface, EntityOwnerInterface {
 
   // owner_user_id is defined in ::baseFieldDefinitions() and written from the
   // conductor at claim time, so ownerBaseFieldDefinitions() is deliberately not
@@ -546,6 +548,13 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
     $reference = $ticket->getIdentifier();
     $parameters['bb_ticket'] = $reference !== '' ? mb_strtolower($reference) : $ticket->id();
     return $parameters;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getSubject(): ?RunSubjectInterface {
+    return $this->getTicket();
   }
 
   /**
