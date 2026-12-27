@@ -104,7 +104,8 @@
       dialog do not disagree about where the submit is. #}
   {% set actions_content %}{% block actions %}{% if actions %}{{ actions }}{% endif %}{% endblock %}{% endset %}
   {% if actions_content is not empty %}
-    <div class="form__actions flex items-center justify-end gap-inline pt-stack mt-[10px] border-t border-border-2">
+    <div class="form__actions flex {{ hint ? 'flex-wrap ' }}items-center justify-end gap-inline pt-stack mt-[10px] border-t border-border-2">
+      {% if hint %}{{ include('bb_theme:text', { text: hint, size: 'meta', tone: 'light', attributes: create_attribute({ class: ['mr-auto'] }) }, with_context = false) }}{% endif %}
       {{ actions_content }}
     </div>
   {% endif %}

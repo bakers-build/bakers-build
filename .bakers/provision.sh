@@ -18,6 +18,7 @@ if [ "${1:-}" = link ]; then
           bash .bakers/scripts/docs-preview.sh url
       }
       ;;
+    storybook) echo http://127.0.0.1:6006/ ;;
     *) echo "Unsupported link: $2" >&2; exit 1 ;;
   esac
   exit

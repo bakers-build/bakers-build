@@ -1,0 +1,69 @@
+$schema: >-
+  https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Notice card
+status: stable
+group: Data Display
+description: >-
+  A bordered card that states where the content below it stands and offers the
+  one action on that state: a title with a badge, one line of facts, an optional
+  legend of cell looks, and the action at the end. Not `message`: it reports a
+  standing state, not an event.
+provider: bb_theme
+props:
+  type: object
+  properties:
+    title:
+      type: string
+      title: Title
+      description: The state in a few words; names the card as a region.
+    badge:
+      type: string
+      title: Badge
+      description: Short state label after the title.
+    badge_appearance:
+      type: string
+      enum:
+        - outline
+        - dashed
+      default: outline
+      title: Badge appearance
+      description: 'Forwarded to `badge`: `dashed` for something that does not exist yet.'
+    text:
+      type: string
+      title: Facts
+      description: One line of facts, separated by " · ".
+    legend:
+      type: array
+      title: Legend
+      description: What the cell borders of the table below mean.
+      items:
+        type: object
+        properties:
+          look:
+            type: string
+            enum:
+              - proposed
+              - recorded
+            description: Dashed or solid sample, as the `look` of a table input cell.
+          label:
+            type: string
+        required:
+          - look
+          - label
+  required:
+    - title
+  additionalProperties: false
+slots:
+  actions:
+    title: Actions
+    description: The action on the state, such as a rendered form with one button.
+variants:
+  default:
+    title: Default
+    description: Dashed badge and a legend.
+  draft:
+    title: Draft
+    description: Outline badge, no legend.
+thirdPartySettings:
+  sdcStorybook:
+    disableBasicStory: true

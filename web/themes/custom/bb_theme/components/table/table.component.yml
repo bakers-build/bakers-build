@@ -88,8 +88,8 @@ props:
         line, no longer sticky, and each non-empty value after it with its
         column label; the header row is visually hidden but kept for assistive
         technology. For a sheet whose columns cannot fit a phone (Submission
-        review). From `lg` up the table is unchanged. Not with column
-        `actions`: the hidden header would hide them, so such a table scrolls.
+        review). From `lg` up the table is unchanged. Not with column `actions`:
+        the hidden header would hide them, so such a table scrolls.
     columns:
       type: array
       title: Columns
@@ -152,10 +152,38 @@ props:
             type: string
             title: Sublabel note
             description: Regular-weight text after `sublabel`, e.g. "of 8:00".
+          sum:
+            type: string
+            title: Live sum of the sublabel
+            description: >-
+              With `live_sums`: the total key `sublabel` shows while the reader
+              types.
+          seconds:
+            type: integer
+            title: Sublabel seconds
+            description: Stored seconds behind `sublabel`, the base of `sum`.
+          zero:
+            type: string
+            title: Zero text
+            description: >-
+              What a live sublabel shows at zero, e.g. "—" on a day off. Default
+              "0:00".
           note:
             type: string
             title: Header note
             description: One more quiet header line, e.g. "4:45 proposed".
+          note_value:
+            type: string
+            title: Note value
+            description: A duration before `note`, e.g. "4:45" before "proposed".
+          note_sum:
+            type: string
+            title: Live sum of the note
+            description: The total key `note_value` shows.
+          note_seconds:
+            type: integer
+            title: Note seconds
+            description: Stored seconds behind `note_value`.
           current:
             type: boolean
             title: Current column
@@ -164,8 +192,8 @@ props:
             type: array
             title: Header actions
             description: >-
-              `action` cells under the header lines, such as Save and Discard
-              of a day. Not with `stack`: its header is hidden below lg.
+              `action` cells under the header lines, such as Save and Discard of
+              a day. Not with `stack`: its header is hidden below lg.
             items:
               type: object
           row_header:
@@ -435,8 +463,8 @@ props:
                   type: string
                   title: Badge width of
                   description: >-
-                    A `badge` cell's `sizer`: text the badge is at least as
-                    wide as, so chips given the longest label share one width.
+                    A `badge` cell's `sizer`: text the badge is at least as wide
+                    as, so chips given the longest label share one width.
                 full_load:
                   type: boolean
                   title: Full document load
@@ -828,13 +856,14 @@ props:
                     recorded solid, proposed dashed, empty faint, day_off faint
                     and filled, error red and marked invalid. Proposed and day
                     off are also said in the accessible name. Absent, the input
-                    is drawn as before.
+                    is drawn as before. On a cell of another kind only error
+                    applies: it draws the red border around the cell.
                 described_by:
                   type: string
                   title: Input described by
                   description: >-
                     The `id` of the row's error line that explains an `input`
-                    cell.
+                    cell, or any other cell with the error look.
                 hint:
                   type: string
                   title: Input hint
@@ -895,6 +924,12 @@ props:
                   type: integer
                   title: Total base seconds
                   description: A live total `text` cell's stored seconds.
+                zero:
+                  type: string
+                  title: Zero text
+                  description: >-
+                    What a `text` cell with a `sum` shows at zero, e.g. "—".
+                    Default "0:00".
                 markup:
                   type: string
                   title: Rendered markup
@@ -982,8 +1017,8 @@ props:
                   type: boolean
                   title: Badge pulse
                   description: >-
-                    A `badge` cell: passes `pulse` to the badge, the pulsing
-                    dot of a running run.
+                    A `badge` cell: passes `pulse` to the badge, the pulsing dot
+                    of a running run.
                 placeholder:
                   type: boolean
                   title: Placeholder avatar
