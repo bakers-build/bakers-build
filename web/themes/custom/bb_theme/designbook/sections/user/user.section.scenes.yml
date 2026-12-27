@@ -420,847 +420,14 @@ scenes:
                         right:
                           - duration
                           - open
-  - name: personal-time-week
-    group: User
-    section: user
-    docs: >-
-      THE EDITABLE WEEK (BB-642, decision D3): the employee's own week is the
-      timesheet — days as columns, one row per project/ticket, one h:mm input
-      per day. A cell with one entry carries a Details link to the shared Record
-      time form; a cell with several entries is locked and links to that day
-      (D10). An AI proposal shows its cells marked Proposed, its own
-      not-yet-recorded line and the proposal bar with Discard; Save week books
-      everything all or nothing (D6). Team and project calendars keep the
-      read-only grid.
-    items:
-      - scene: design-system:account-shell
-        with:
-          overlay: ''
-          content:
-            - component: bb_theme:canvas
-              slots:
-                header:
-                  - component: bb_theme:page_header
-                    props:
-                      title: My time
-                      description: Your recorded hours in all workspaces
-                    slots:
-                      actions:
-                        component: bb_theme:button
-                        props:
-                          variant: primary
-                          icon_only: true
-                          label: Record time
-                          type: button
-                        slots:
-                          icon:
-                            component: bb_theme:icon
-                            props:
-                              name: plus
-                              size: sm
-                main:
-                  - component: bb_theme:filters
-                    props:
-                      label: Time filters
-                      layout: toolbar
-                      pinned_width: auto
-                    slots:
-                      pinned:
-                        - component: bb_theme:segmented_control
-                          props:
-                            label: Period
-                            items:
-                              - label: Day
-                                url: '?mode=day&date=2026-08-03'
-                                active: false
-                              - label: Week
-                                url: '?mode=week&date=2026-08-03'
-                                active: true
-                      controls:
-                        - component: bb_theme:button
-                          props:
-                            variant: neutral
-                            label: Previous
-                            href: '?mode=week&date=2026-07-27'
-                            icon_only: true
-                          slots:
-                            icon:
-                              component: bb_theme:icon
-                              props:
-                                name: arrow-left
-                                size: sm
-                        - component: bb_theme:button
-                          props:
-                            variant: ghost
-                            label: 3 – 9 Aug 2026
-                            href: '?mode=week&date=2026-08-03'
-                            aria_label: Go to today, 3 – 9 Aug 2026
-                        - component: bb_theme:button
-                          props:
-                            variant: neutral
-                            label: Next
-                            href: '?mode=week&date=2026-08-10'
-                            icon_only: true
-                          slots:
-                            icon:
-                              component: bb_theme:icon
-                              props:
-                                name: arrow-right
-                                size: sm
-                        - component: bb_theme:option_picker
-                          props:
-                            variant: field
-                            label: Project
-                            id: filter-project
-                            icon: project
-                            open: false
-                            multiple: false
-                            value_label: All
-                            prominent: false
-                            searchable: false
-                          slots:
-                            options:
-                              component: bb_theme:option_list
-                              props:
-                                multiple: false
-                                options:
-                                  - value: keytec · Time capture
-                                    label: keytec · Time capture
-                                    selected: false
-                                  - value: keytec · Time capture two
-                                    label: keytec · Time capture two
-                                    selected: false
-                                  - value: API home · API home
-                                    label: API home · API home
-                                    selected: false
-                      actions:
-                        - component: bb_theme:text
-                          props:
-                            text: Week total
-                            as: span
-                            size: meta
-                            tone: light
-                        - component: bb_theme:text
-                          props:
-                            text: '4:30'
-                            as: span
-                            size: section-title
-                  - component: bb_theme:message
-                    props:
-                      status: status
-                    slots:
-                      body: >-
-                        AI proposal · 1 entry · 2:00 — review and Save week to
-                        record it
-                  - component: bb_theme:button
-                    props:
-                      variant: ghost
-                      label: Discard proposal
-                      type: submit
-                  - component: bb_theme:table
-                    props:
-                      columns:
-                        - key: label
-                          label: Project
-                          row_header: true
-                        - key: '2026-08-03'
-                          label: Mon 03
-                          num: true
-                          sublabel: '2:15'
-                        - key: '2026-08-04'
-                          label: Tue 04
-                          num: true
-                          sublabel: '2:15'
-                        - key: '2026-08-05'
-                          label: Wed 05
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-06'
-                          label: Thu 06
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-07'
-                          label: Fri 07
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-08'
-                          label: Sat 08
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-09'
-                          label: Sun 09
-                          num: true
-                          sublabel: '0:00'
-                        - key: total
-                          label: Total
-                          num: true
-                      rows:
-                        - cells:
-                            label:
-                              kind: text
-                              value: >-
-                                keytec · Time capture · TIME-12 Review the week
-                                grid
-                            '2026-08-03':
-                              kind: input
-                              name: cells[2026-08-03:1:12][duration]
-                              value: '1:30'
-                              label: >-
-                                Mon 03 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              url: /time/a1/edit
-                              url_label: Details
-                              hidden:
-                                cells[2026-08-03:1:12][entry]: '41'
-                                cells[2026-08-03:1:12][version]: v41
-                              stored: 5400
-                              sums:
-                                - row:1:12
-                              hx:
-                                get: /time/a1/edit?_wrapper_format=island_dialog
-                                target: '#bakers-overlay'
-                                select: dialog:not(dialog dialog)
-                                swap: innerHTML
-                            '2026-08-04':
-                              kind: input
-                              name: cells[2026-08-04:1:12][duration]
-                              value: ''
-                              label: >-
-                                Tue 04 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-04
-                                - proposed:total
-                            '2026-08-05':
-                              kind: input
-                              name: cells[2026-08-05:1:12][duration]
-                              value: '2:00'
-                              label: >-
-                                Wed 05 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              hint: Proposed
-                              url: /time/a2/edit
-                              url_label: Details
-                              stored: 7200
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-05
-                                - proposed:total
-                              hx:
-                                get: /time/a2/edit?_wrapper_format=island_dialog
-                                target: '#bakers-overlay'
-                                select: dialog:not(dialog dialog)
-                                swap: innerHTML
-                            '2026-08-06':
-                              kind: input
-                              name: cells[2026-08-06:1:12][duration]
-                              value: ''
-                              label: >-
-                                Thu 06 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-06
-                                - proposed:total
-                            '2026-08-07':
-                              kind: input
-                              name: cells[2026-08-07:1:12][duration]
-                              value: ''
-                              label: >-
-                                Fri 07 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-07
-                                - proposed:total
-                            '2026-08-08':
-                              kind: input
-                              name: cells[2026-08-08:1:12][duration]
-                              value: ''
-                              label: >-
-                                Sat 08 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-08
-                                - proposed:total
-                            '2026-08-09':
-                              kind: input
-                              name: cells[2026-08-09:1:12][duration]
-                              value: ''
-                              label: >-
-                                Sun 09 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-09
-                                - proposed:total
-                            total:
-                              kind: text
-                              value: '3:30'
-                              sum: row:1:12
-                              seconds: 12600
-                        - cells:
-                            label:
-                              kind: text
-                              value: keytec · Time capture
-                            '2026-08-03':
-                              kind: input
-                              name: cells[2026-08-03:1:0][duration]
-                              value: '0:45'
-                              label: Mon 03 · keytec · Time capture
-                              url: /time/a3/edit
-                              url_label: Details
-                              stored: 2700
-                              sums:
-                                - row:1:0
-                              hx:
-                                get: /time/a3/edit?_wrapper_format=island_dialog
-                                target: '#bakers-overlay'
-                                select: dialog:not(dialog dialog)
-                                swap: innerHTML
-                            '2026-08-04':
-                              kind: link
-                              value: 2:15 · 2 entries
-                              url: '?mode=day&date=2026-08-04&project=1'
-                            '2026-08-05':
-                              kind: input
-                              name: cells[2026-08-05:1:0][duration]
-                              value: ''
-                              label: Wed 05 · keytec · Time capture
-                              stored: 0
-                              sums:
-                                - row:1:0
-                                - proposed:2026-08-05
-                                - proposed:total
-                            '2026-08-06':
-                              kind: input
-                              name: cells[2026-08-06:1:0][duration]
-                              value: ''
-                              label: Thu 06 · keytec · Time capture
-                              stored: 0
-                              sums:
-                                - row:1:0
-                                - proposed:2026-08-06
-                                - proposed:total
-                            '2026-08-07':
-                              kind: input
-                              name: cells[2026-08-07:1:0][duration]
-                              value: ''
-                              label: Fri 07 · keytec · Time capture
-                              stored: 0
-                              sums:
-                                - row:1:0
-                                - proposed:2026-08-07
-                                - proposed:total
-                            '2026-08-08':
-                              kind: input
-                              name: cells[2026-08-08:1:0][duration]
-                              value: ''
-                              label: Sat 08 · keytec · Time capture
-                              stored: 0
-                              sums:
-                                - row:1:0
-                                - proposed:2026-08-08
-                                - proposed:total
-                            '2026-08-09':
-                              kind: input
-                              name: cells[2026-08-09:1:0][duration]
-                              value: ''
-                              label: Sun 09 · keytec · Time capture
-                              stored: 0
-                              sums:
-                                - row:1:0
-                                - proposed:2026-08-09
-                                - proposed:total
-                            total:
-                              kind: text
-                              value: '3:00'
-                              sum: row:1:0
-                              seconds: 10800
-                        - cells:
-                            label:
-                              kind: text
-                              value: Proposed — not yet recorded
-                              emphasis: faint
-                            '2026-08-03':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-03
-                              seconds: 0
-                            '2026-08-04':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-04
-                              seconds: 0
-                            '2026-08-05':
-                              kind: text
-                              value: '2:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-05
-                              seconds: 7200
-                            '2026-08-06':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-06
-                              seconds: 0
-                            '2026-08-07':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-07
-                              seconds: 0
-                            '2026-08-08':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-08
-                              seconds: 0
-                            '2026-08-09':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-09
-                              seconds: 0
-                            total:
-                              kind: text
-                              value: '2:00'
-                              emphasis: faint
-                              sum: proposed:total
-                              seconds: 7200
-                      live_sums: true
-                      row_height: md
-                  - component: bb_theme:button
-                    props:
-                      variant: ghost
-                      label: Add row
-                      href: >-
-                        /time/week/row?destination=/workspace/time%3Fmode=week%26date=2026-08-03
-                  - component: bb_theme:button
-                    props:
-                      variant: primary
-                      label: Save week
-                      type: submit
-  - name: personal-time-week-errors
-    group: User
-    section: user
-    docs: >-
-      A REFUSED WEEK SAVE: nothing was written. Every typed value stays in its
-      cell, each invalid cell names its own error under the input (tied with
-      aria-describedby) and focus moves to the first one; the message bar says
-      the week was not saved.
-    items:
-      - scene: design-system:account-shell
-        with:
-          overlay: ''
-          content:
-            - component: bb_theme:canvas
-              slots:
-                header:
-                  - component: bb_theme:page_header
-                    props:
-                      title: My time
-                      description: Your recorded hours in all workspaces
-                    slots:
-                      actions:
-                        component: bb_theme:button
-                        props:
-                          variant: primary
-                          icon_only: true
-                          label: Record time
-                          type: button
-                        slots:
-                          icon:
-                            component: bb_theme:icon
-                            props:
-                              name: plus
-                              size: sm
-                main:
-                  - component: bb_theme:filters
-                    props:
-                      label: Time filters
-                      layout: toolbar
-                      pinned_width: auto
-                    slots:
-                      pinned:
-                        - component: bb_theme:segmented_control
-                          props:
-                            label: Period
-                            items:
-                              - label: Day
-                                url: '?mode=day&date=2026-08-03'
-                                active: false
-                              - label: Week
-                                url: '?mode=week&date=2026-08-03'
-                                active: true
-                      controls:
-                        - component: bb_theme:button
-                          props:
-                            variant: neutral
-                            label: Previous
-                            href: '?mode=week&date=2026-07-27'
-                            icon_only: true
-                          slots:
-                            icon:
-                              component: bb_theme:icon
-                              props:
-                                name: arrow-left
-                                size: sm
-                        - component: bb_theme:button
-                          props:
-                            variant: ghost
-                            label: 3 – 9 Aug 2026
-                            href: '?mode=week&date=2026-08-03'
-                            aria_label: Go to today, 3 – 9 Aug 2026
-                        - component: bb_theme:button
-                          props:
-                            variant: neutral
-                            label: Next
-                            href: '?mode=week&date=2026-08-10'
-                            icon_only: true
-                          slots:
-                            icon:
-                              component: bb_theme:icon
-                              props:
-                                name: arrow-right
-                                size: sm
-                        - component: bb_theme:option_picker
-                          props:
-                            variant: field
-                            label: Project
-                            id: filter-project
-                            icon: project
-                            open: false
-                            multiple: false
-                            value_label: All
-                            prominent: false
-                            searchable: false
-                          slots:
-                            options:
-                              component: bb_theme:option_list
-                              props:
-                                multiple: false
-                                options:
-                                  - value: keytec · Time capture
-                                    label: keytec · Time capture
-                                    selected: false
-                                  - value: keytec · Time capture two
-                                    label: keytec · Time capture two
-                                    selected: false
-                                  - value: API home · API home
-                                    label: API home · API home
-                                    selected: false
-                      actions:
-                        - component: bb_theme:text
-                          props:
-                            text: Week total
-                            as: span
-                            size: meta
-                            tone: light
-                        - component: bb_theme:text
-                          props:
-                            text: '4:30'
-                            as: span
-                            size: section-title
-                  - component: bb_theme:message
-                    props:
-                      status: error
-                    slots:
-                      body: >-
-                        The week was not saved. Correct the marked cells;
-                        nothing was changed.
-                  - component: bb_theme:table
-                    props:
-                      columns:
-                        - key: label
-                          label: Project
-                          row_header: true
-                        - key: '2026-08-03'
-                          label: Mon 03
-                          num: true
-                          sublabel: '2:15'
-                        - key: '2026-08-04'
-                          label: Tue 04
-                          num: true
-                          sublabel: '2:15'
-                        - key: '2026-08-05'
-                          label: Wed 05
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-06'
-                          label: Thu 06
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-07'
-                          label: Fri 07
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-08'
-                          label: Sat 08
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-09'
-                          label: Sun 09
-                          num: true
-                          sublabel: '0:00'
-                        - key: total
-                          label: Total
-                          num: true
-                      rows:
-                        - cells:
-                            label:
-                              kind: text
-                              value: >-
-                                keytec · Time capture · TIME-12 Review the week
-                                grid
-                            '2026-08-03':
-                              kind: input
-                              name: cells[2026-08-03:1:12][duration]
-                              value: '1:30'
-                              label: >-
-                                Mon 03 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              url: /time/a1/edit
-                              url_label: Details
-                              hidden:
-                                cells[2026-08-03:1:12][entry]: '41'
-                                cells[2026-08-03:1:12][version]: v41
-                              stored: 5400
-                              sums:
-                                - row:1:12
-                              hx:
-                                get: /time/a1/edit?_wrapper_format=island_dialog
-                                target: '#bakers-overlay'
-                                select: dialog:not(dialog dialog)
-                                swap: innerHTML
-                            '2026-08-04':
-                              kind: input
-                              name: cells[2026-08-04:1:12][duration]
-                              value: ''
-                              label: >-
-                                Tue 04 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                            '2026-08-05':
-                              kind: input
-                              name: cells[2026-08-05:1:12][duration]
-                              value: '2:00'
-                              label: >-
-                                Wed 05 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              hint: Proposed
-                              url: /time/a2/edit
-                              url_label: Details
-                              stored: 7200
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-05
-                                - proposed:total
-                              hx:
-                                get: /time/a2/edit?_wrapper_format=island_dialog
-                                target: '#bakers-overlay'
-                                select: dialog:not(dialog dialog)
-                                swap: innerHTML
-                            '2026-08-06':
-                              kind: input
-                              name: cells[2026-08-06:1:12][duration]
-                              value: '25:61'
-                              label: >-
-                                Thu 06 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              error: Duration must be bounded whole minutes.
-                              autofocus: true
-                              stored: 0
-                              sums:
-                                - row:1:12
-                            '2026-08-07':
-                              kind: input
-                              name: cells[2026-08-07:1:12][duration]
-                              value: ''
-                              label: >-
-                                Fri 07 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                            '2026-08-08':
-                              kind: input
-                              name: cells[2026-08-08:1:12][duration]
-                              value: ''
-                              label: >-
-                                Sat 08 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                            '2026-08-09':
-                              kind: input
-                              name: cells[2026-08-09:1:12][duration]
-                              value: ''
-                              label: >-
-                                Sun 09 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                            total:
-                              kind: text
-                              value: '3:30'
-                              sum: row:1:12
-                              seconds: 12600
-                        - cells:
-                            label:
-                              kind: text
-                              value: keytec · Time capture
-                            '2026-08-03':
-                              kind: input
-                              name: cells[2026-08-03:1:0][duration]
-                              value: '0:45'
-                              label: Mon 03 · keytec · Time capture
-                              url: /time/a3/edit
-                              url_label: Details
-                              stored: 2700
-                              sums:
-                                - row:1:0
-                              hx:
-                                get: /time/a3/edit?_wrapper_format=island_dialog
-                                target: '#bakers-overlay'
-                                select: dialog:not(dialog dialog)
-                                swap: innerHTML
-                            '2026-08-04':
-                              kind: link
-                              value: 2:15 · 2 entries
-                              url: '?mode=day&date=2026-08-04&project=1'
-                            '2026-08-05':
-                              kind: input
-                              name: cells[2026-08-05:1:0][duration]
-                              value: abc
-                              label: Wed 05 · keytec · Time capture
-                              error: Duration must be bounded whole minutes.
-                              stored: 0
-                              sums:
-                                - row:1:0
-                            '2026-08-06':
-                              kind: input
-                              name: cells[2026-08-06:1:0][duration]
-                              value: ''
-                              label: Thu 06 · keytec · Time capture
-                              stored: 0
-                              sums:
-                                - row:1:0
-                            '2026-08-07':
-                              kind: input
-                              name: cells[2026-08-07:1:0][duration]
-                              value: ''
-                              label: Fri 07 · keytec · Time capture
-                              stored: 0
-                              sums:
-                                - row:1:0
-                            '2026-08-08':
-                              kind: input
-                              name: cells[2026-08-08:1:0][duration]
-                              value: ''
-                              label: Sat 08 · keytec · Time capture
-                              stored: 0
-                              sums:
-                                - row:1:0
-                            '2026-08-09':
-                              kind: input
-                              name: cells[2026-08-09:1:0][duration]
-                              value: ''
-                              label: Sun 09 · keytec · Time capture
-                              stored: 0
-                              sums:
-                                - row:1:0
-                            total:
-                              kind: text
-                              value: '3:00'
-                              sum: row:1:0
-                              seconds: 10800
-                        - cells:
-                            label:
-                              kind: text
-                              value: Proposed — not yet recorded
-                              emphasis: faint
-                            '2026-08-03':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-03
-                              seconds: 0
-                            '2026-08-04':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-04
-                              seconds: 0
-                            '2026-08-05':
-                              kind: text
-                              value: '2:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-05
-                              seconds: 7200
-                            '2026-08-06':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-06
-                              seconds: 0
-                            '2026-08-07':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-07
-                              seconds: 0
-                            '2026-08-08':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-08
-                              seconds: 0
-                            '2026-08-09':
-                              kind: text
-                              value: '0:00'
-                              emphasis: faint
-                              sum: proposed:2026-08-09
-                              seconds: 0
-                            total:
-                              kind: text
-                              value: '2:00'
-                              emphasis: faint
-                              sum: proposed:total
-                              seconds: 7200
-                      live_sums: true
-                      row_height: md
-                  - component: bb_theme:button
-                    props:
-                      variant: ghost
-                      label: Add row
-                      href: >-
-                        /time/week/row?destination=/workspace/time%3Fmode=week%26date=2026-08-03
-                  - component: bb_theme:button
-                    props:
-                      variant: primary
-                      label: Save week
-                      type: submit
   - name: personal-time-week-empty
     group: User
     section: user
     docs: >-
       AN EMPTY WEEK: the empty state, and below it the grid with the row the
-      employee added through the Project and Ticket pills (Add row), ready to
-      type hours into.
+      employee added in the Add row dialog, ready to type hours into, over the
+      Total row that follows typing. Without a proposal or a submission there is
+      no card, without a saved schedule no Schedule row.
     items:
       - scene: design-system:account-shell
         with:
@@ -1383,44 +550,64 @@ scenes:
                     props:
                       columns:
                         - key: label
-                          label: Project
+                          label: Project and ticket
                           row_header: true
                         - key: '2026-08-03'
                           label: Mon 03
                           num: true
                           sublabel: '0:00'
+                          sum: day:2026-08-03
+                          seconds: 0
                         - key: '2026-08-04'
                           label: Tue 04
                           num: true
                           sublabel: '0:00'
+                          sum: day:2026-08-04
+                          seconds: 0
                         - key: '2026-08-05'
                           label: Wed 05
                           num: true
                           sublabel: '0:00'
+                          sum: day:2026-08-05
+                          seconds: 0
                         - key: '2026-08-06'
                           label: Thu 06
                           num: true
                           sublabel: '0:00'
+                          sum: day:2026-08-06
+                          seconds: 0
                         - key: '2026-08-07'
                           label: Fri 07
                           num: true
                           sublabel: '0:00'
+                          sum: day:2026-08-07
+                          seconds: 0
                         - key: '2026-08-08'
                           label: Sat 08
                           num: true
                           sublabel: '0:00'
+                          sum: day:2026-08-08
+                          seconds: 0
                         - key: '2026-08-09'
                           label: Sun 09
                           num: true
                           sublabel: '0:00'
+                          sum: day:2026-08-09
+                          seconds: 0
                         - key: total
                           label: Total
                           num: true
                       rows:
                         - cells:
                             label:
-                              kind: text
-                              value: keytec · Time capture
+                              kind: stack
+                              lines:
+                                - - kind: text
+                                    value: Time capture
+                                    emphasis: strong
+                                - - kind: text
+                                    value: No ticket · keytec
+                                    emphasis: faint
                             '2026-08-03':
                               kind: input
                               name: cells[2026-08-03:1:0][duration]
@@ -1429,6 +616,11 @@ scenes:
                               stored: 0
                               sums:
                                 - row:1:0
+                                - day:2026-08-03
+                                - total
+                                - recorded:2026-08-03
+                                - recorded:total
+                              look: empty
                             '2026-08-04':
                               kind: input
                               name: cells[2026-08-04:1:0][duration]
@@ -1437,6 +629,11 @@ scenes:
                               stored: 0
                               sums:
                                 - row:1:0
+                                - day:2026-08-04
+                                - total
+                                - recorded:2026-08-04
+                                - recorded:total
+                              look: empty
                             '2026-08-05':
                               kind: input
                               name: cells[2026-08-05:1:0][duration]
@@ -1445,6 +642,11 @@ scenes:
                               stored: 0
                               sums:
                                 - row:1:0
+                                - day:2026-08-05
+                                - total
+                                - recorded:2026-08-05
+                                - recorded:total
+                              look: empty
                             '2026-08-06':
                               kind: input
                               name: cells[2026-08-06:1:0][duration]
@@ -1453,6 +655,11 @@ scenes:
                               stored: 0
                               sums:
                                 - row:1:0
+                                - day:2026-08-06
+                                - total
+                                - recorded:2026-08-06
+                                - recorded:total
+                              look: empty
                             '2026-08-07':
                               kind: input
                               name: cells[2026-08-07:1:0][duration]
@@ -1461,6 +668,11 @@ scenes:
                               stored: 0
                               sums:
                                 - row:1:0
+                                - day:2026-08-07
+                                - total
+                                - recorded:2026-08-07
+                                - recorded:total
+                              look: empty
                             '2026-08-08':
                               kind: input
                               name: cells[2026-08-08:1:0][duration]
@@ -1469,6 +681,11 @@ scenes:
                               stored: 0
                               sums:
                                 - row:1:0
+                                - day:2026-08-08
+                                - total
+                                - recorded:2026-08-08
+                                - recorded:total
+                              look: empty
                             '2026-08-09':
                               kind: input
                               name: cells[2026-08-09:1:0][duration]
@@ -1477,305 +694,103 @@ scenes:
                               stored: 0
                               sums:
                                 - row:1:0
+                                - day:2026-08-09
+                                - total
+                                - recorded:2026-08-09
+                                - recorded:total
+                              look: empty
                             total:
                               kind: text
                               value: '0:00'
+                              emphasis: strong
                               sum: row:1:0
                               seconds: 0
-                      live_sums: true
-                      row_height: md
-                  - component: bb_theme:button
-                    props:
-                      variant: ghost
-                      label: Add row
-                      href: >-
-                        /time/week/row?destination=/workspace/time%3Fmode=week%26date=2026-08-03
-                  - component: bb_theme:button
-                    props:
-                      variant: primary
-                      label: Save week
-                      type: submit
-  - name: personal-time-week-submission
-    group: User
-    section: user
-    docs: >-
-      A SAVED PROPOSAL opened through its review link (?submission=…): every
-      proposed cell is recorded, the proposal became a draft submission, and the
-      bar offers Submit. The grid shows only that submission's rows.
-    items:
-      - scene: design-system:account-shell
-        with:
-          overlay: ''
-          content:
-            - component: bb_theme:canvas
-              slots:
-                header:
-                  - component: bb_theme:page_header
-                    props:
-                      title: My time
-                      description: Your recorded hours in all workspaces
-                    slots:
-                      actions:
-                        component: bb_theme:button
-                        props:
-                          variant: primary
-                          icon_only: true
-                          label: Record time
-                          type: button
-                        slots:
-                          icon:
-                            component: bb_theme:icon
-                            props:
-                              name: plus
-                              size: sm
-                main:
-                  - component: bb_theme:filters
-                    props:
-                      label: Time filters
-                      layout: toolbar
-                      pinned_width: auto
-                    slots:
-                      pinned:
-                        - component: bb_theme:segmented_control
-                          props:
-                            label: Period
-                            items:
-                              - label: Day
-                                url: '?mode=day&date=2026-08-03'
-                                active: false
-                              - label: Week
-                                url: '?mode=week&date=2026-08-03'
-                                active: true
-                      controls:
-                        - component: bb_theme:button
-                          props:
-                            variant: neutral
-                            label: Previous
-                            href: '?mode=week&date=2026-07-27'
-                            icon_only: true
-                          slots:
-                            icon:
-                              component: bb_theme:icon
-                              props:
-                                name: arrow-left
-                                size: sm
-                        - component: bb_theme:button
-                          props:
-                            variant: ghost
-                            label: 3 – 9 Aug 2026
-                            href: '?mode=week&date=2026-08-03'
-                            aria_label: Go to today, 3 – 9 Aug 2026
-                        - component: bb_theme:button
-                          props:
-                            variant: neutral
-                            label: Next
-                            href: '?mode=week&date=2026-08-10'
-                            icon_only: true
-                          slots:
-                            icon:
-                              component: bb_theme:icon
-                              props:
-                                name: arrow-right
-                                size: sm
-                        - component: bb_theme:option_picker
-                          props:
-                            variant: field
-                            label: Project
-                            id: filter-project
-                            icon: project
-                            open: false
-                            multiple: false
-                            value_label: All
-                            prominent: false
-                            searchable: false
-                          slots:
-                            options:
-                              component: bb_theme:option_list
-                              props:
-                                multiple: false
-                                options:
-                                  - value: keytec · Time capture
-                                    label: keytec · Time capture
-                                    selected: false
-                                  - value: keytec · Time capture two
-                                    label: keytec · Time capture two
-                                    selected: false
-                                  - value: API home · API home
-                                    label: API home · API home
-                                    selected: false
-                      actions:
-                        - component: bb_theme:text
-                          props:
-                            text: Week total
-                            as: span
-                            size: meta
-                            tone: light
-                        - component: bb_theme:text
-                          props:
-                            text: '3:30'
-                            as: span
-                            size: section-title
-                  - component: bb_theme:message
-                    props:
-                      status: status
-                    slots:
-                      body: Submission of this week
-                  - component: bb_theme:button
-                    props:
-                      variant: primary
-                      label: Submit
-                      type: submit
-                  - component: bb_theme:table
-                    props:
-                      columns:
-                        - key: label
-                          label: Project
-                          row_header: true
-                        - key: '2026-08-03'
-                          label: Mon 03
-                          num: true
-                          sublabel: '1:30'
-                        - key: '2026-08-04'
-                          label: Tue 04
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-05'
-                          label: Wed 05
-                          num: true
-                          sublabel: '2:00'
-                        - key: '2026-08-06'
-                          label: Thu 06
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-07'
-                          label: Fri 07
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-08'
-                          label: Sat 08
-                          num: true
-                          sublabel: '0:00'
-                        - key: '2026-08-09'
-                          label: Sun 09
-                          num: true
-                          sublabel: '0:00'
-                        - key: total
-                          label: Total
-                          num: true
-                      rows:
+                        - cells:
+                            label:
+                              kind: action
+                              label: Add row
+                              icon: plus
+                              href: >-
+                                /time/week/row?destination=/workspace/time%3Fmode=week%26date=2026-08-03
+                            '2026-08-03':
+                              kind: text
+                              value: ''
+                            '2026-08-04':
+                              kind: text
+                              value: ''
+                            '2026-08-05':
+                              kind: text
+                              value: ''
+                            '2026-08-06':
+                              kind: text
+                              value: ''
+                            '2026-08-07':
+                              kind: text
+                              value: ''
+                            '2026-08-08':
+                              kind: text
+                              value: ''
+                            '2026-08-09':
+                              kind: text
+                              value: ''
+                            total:
+                              kind: text
+                              value: ''
                         - cells:
                             label:
                               kind: text
-                              value: >-
-                                keytec · Time capture · TIME-12 Review the week
-                                grid
+                              value: Total
+                              emphasis: strong
                             '2026-08-03':
-                              kind: input
-                              name: cells[2026-08-03:1:12][duration]
-                              value: '1:30'
-                              label: >-
-                                Mon 03 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              url: /time/a1/edit
-                              url_label: Details
-                              stored: 5400
-                              sums:
-                                - row:1:12
-                              hx:
-                                get: /time/a1/edit?_wrapper_format=island_dialog
-                                target: '#bakers-overlay'
-                                select: dialog:not(dialog dialog)
-                                swap: innerHTML
-                            '2026-08-05':
-                              kind: input
-                              name: cells[2026-08-05:1:12][duration]
-                              value: '2:00'
-                              label: >-
-                                Wed 05 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              url: /time/a2/edit
-                              url_label: Details
-                              stored: 7200
-                              sums:
-                                - row:1:12
-                              hx:
-                                get: /time/a2/edit?_wrapper_format=island_dialog
-                                target: '#bakers-overlay'
-                                select: dialog:not(dialog dialog)
-                                swap: innerHTML
+                              kind: text
+                              value: '0:00'
+                              emphasis: strong
+                              sum: day:2026-08-03
+                              seconds: 0
                             '2026-08-04':
-                              kind: input
-                              name: cells[2026-08-04:1:12][duration]
-                              value: ''
-                              label: >-
-                                Tue 04 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-04
-                                - proposed:total
+                              kind: text
+                              value: '0:00'
+                              emphasis: strong
+                              sum: day:2026-08-04
+                              seconds: 0
+                            '2026-08-05':
+                              kind: text
+                              value: '0:00'
+                              emphasis: strong
+                              sum: day:2026-08-05
+                              seconds: 0
                             '2026-08-06':
-                              kind: input
-                              name: cells[2026-08-06:1:12][duration]
-                              value: ''
-                              label: >-
-                                Thu 06 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-06
-                                - proposed:total
+                              kind: text
+                              value: '0:00'
+                              emphasis: strong
+                              sum: day:2026-08-06
+                              seconds: 0
                             '2026-08-07':
-                              kind: input
-                              name: cells[2026-08-07:1:12][duration]
-                              value: ''
-                              label: >-
-                                Fri 07 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-07
-                                - proposed:total
+                              kind: text
+                              value: '0:00'
+                              emphasis: strong
+                              sum: day:2026-08-07
+                              seconds: 0
                             '2026-08-08':
-                              kind: input
-                              name: cells[2026-08-08:1:12][duration]
-                              value: ''
-                              label: >-
-                                Sat 08 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-08
-                                - proposed:total
+                              kind: text
+                              value: '0:00'
+                              emphasis: strong
+                              sum: day:2026-08-08
+                              seconds: 0
                             '2026-08-09':
-                              kind: input
-                              name: cells[2026-08-09:1:12][duration]
-                              value: ''
-                              label: >-
-                                Sun 09 · keytec · Time capture · TIME-12 Review
-                                the week grid
-                              stored: 0
-                              sums:
-                                - row:1:12
-                                - proposed:2026-08-09
-                                - proposed:total
+                              kind: text
+                              value: '0:00'
+                              emphasis: strong
+                              sum: day:2026-08-09
+                              seconds: 0
                             total:
                               kind: text
-                              value: '3:30'
-                              sum: row:1:12
-                              seconds: 12600
+                              value: '0:00'
+                              emphasis: strong
+                              sum: total
+                              seconds: 0
                       live_sums: true
                       row_height: md
-                  - component: bb_theme:button
-                    props:
-                      variant: ghost
-                      label: Add row
-                      href: >-
-                        /time/week/row?destination=/workspace/time%3Fmode=week%26date=2026-08-03
                   - component: bb_theme:button
                     props:
                       variant: primary
@@ -1892,7 +907,7 @@ scenes:
                 actions:
                   - component: bb_theme:button
                     props:
-                      variant: ghost
+                      variant: neutral
                       label: Cancel
                   - component: bb_theme:button
                     props:
@@ -2052,7 +1067,7 @@ scenes:
                 actions:
                   - component: bb_theme:button
                     props:
-                      variant: ghost
+                      variant: neutral
                       label: Cancel
                   - component: bb_theme:button
                     props:
@@ -2173,7 +1188,7 @@ scenes:
                 actions:
                   - component: bb_theme:button
                     props:
-                      variant: ghost
+                      variant: neutral
                       label: Cancel
                   - component: bb_theme:button
                     props:

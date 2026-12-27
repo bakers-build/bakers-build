@@ -10,6 +10,7 @@ use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbGroupInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
+use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Form\FormStateInterface;
@@ -772,21 +773,247 @@ final class WorklogOverviewTest extends KernelTestBase {
   }
 
   /**
-   * Proposed time has its own line and never reaches recorded totals.
+   * The own week counts proposed time in its total; the day view does not.
    */
-  public function testProposalsStayOutOfRecordedTotals(): void {
+  public function testProposedTimeCountsInTheWeekOnly(): void {
     $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
     $this->proposedRow($this->employee, '2026-10-06', 7200);
-    $markup = $this->renderView($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05']));
-    self::assertSame('1:00', $this->total($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05'])));
-    // Week mode carries the proposal as its own table row, not a sentence.
-    self::assertStringNotContainsString('Proposed — not yet recorded:', $markup);
-    self::assertContains(
-      'Proposed — not yet recorded',
-      (new Crawler($markup))->filter('table tbody th[scope="row"]')->each(static fn (Crawler $th): string => trim($th->text())),
+    $week = ['mode' => 'week', 'date' => '2026-10-05'];
+    self::assertSame('3:00', $this->total($this->overview($this->employee, $week)));
+    self::assertSame(
+      ['Proposed — not yet recorded', 'Recorded', 'Total'],
+      array_slice(array_keys($this->sumRows($this->weekForm())), -3),
     );
     $day = $this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-06']);
     self::assertSame('0:00', $this->total($day));
+  }
+
+  /**
+   * The proposal card states entries, days, hours and when it was prepared.
+   */
+  public function testProposalCardStatesTheFacts(): void {
+    $first = $this->proposedRow($this->employee, '2026-10-05', 5400);
+    $this->proposedRow($this->employee, '2026-10-07', 7200, $this->projectQ);
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-08', 'duration_seconds' => 3600]);
+    $prepared = (new \DateTimeImmutable('yesterday 08:12', new \DateTimeZone('Europe/Berlin')))->getTimestamp();
+    \Drupal::database()->update('bb_track_worklog')->fields(['created' => $prepared])->condition('id', $first->id())->execute();
+    $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache();
+
+    $page = new Crawler($this->renderView($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05'])));
+    $card = $page->filter('section[aria-labelledby^="notice-card-"]');
+    self::assertCount(1, $card);
+    self::assertSame('Time proposal for review', trim($card->filter('h2')->text()));
+    self::assertSame('Not booked', trim($card->filter('[data-badge]')->text()));
+    self::assertSame('2 entries · Mon 5 – Wed 7 Oct · 3:30 h · prepared yesterday at 08:12 from your runs and activities', trim($card->filter('p')->text()));
+    self::assertSame(
+      ['Proposed — recorded when you save the week', 'Recorded'],
+      $card->filter('li')->each(static fn (Crawler $li): string => trim($li->text())),
+    );
+    self::assertStringContainsString('Discard proposal', $card->text());
+    self::assertStringContainsString('proposed entries included', $page->filter('form.bb-track-week-form')->text());
+  }
+
+  /**
+   * A saved proposal leaves a draft card on every visit until it is submitted.
+   */
+  public function testDraftCardStaysUntilTheWeekIsSubmitted(): void {
+    $row = $this->proposedRow($this->employee, '2026-10-06', 7200);
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-07', 'duration_seconds' => 3600]);
+    $key = '2026-10-06:' . $this->projectP->id() . ':0';
+    $this->submitWeek([$key => ['duration' => '2:00', 'entry' => (string) $row->id(), 'version' => $row->version()]]);
+    $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache();
+    $query = ['mode' => 'week', 'date' => '2026-10-05'];
+    $card = (new Crawler($this->renderView($this->overview($this->employee, $query))))->filter('section[aria-labelledby^="notice-card-"]');
+    self::assertCount(1, $card);
+    self::assertSame('This week is not submitted', trim($card->filter('h2')->text()));
+    self::assertSame('Draft', trim($card->filter('[data-badge]')->text()));
+    self::assertSame('1 entry recorded · 3:00 h this week · submit when the week is complete', trim($card->filter('p')->text()));
+    self::assertStringContainsString('Submit week', $card->text());
+
+    // An open proposal in the same week comes first: only one card shows.
+    $this->proposedRow($this->employee, '2026-10-08', 1800);
+    $both = new Crawler($this->renderView($this->overview($this->employee, $query)));
+    self::assertSame(['Time proposal for review'], $both->filter('section[aria-labelledby^="notice-card-"] h2')->each(static fn (Crawler $h): string => trim($h->text())));
+    \Drupal::database()->update('bb_track_worklog')->fields(['voided' => 1])->condition('work_date', '2026-10-08')->execute();
+
+    $submission = Submission::load($row->get('submission_id')->target_id);
+    self::assertInstanceOf(Submission::class, $submission);
+    $submission->set('state', 'submitted')->save();
+    $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache();
+    self::assertStringNotContainsString('notice-card-', $this->renderView($this->overview($this->employee, $query)));
+  }
+
+  /**
+   * A week without a submission has no card.
+   */
+  public function testWeekWithoutSubmissionHasNoCard(): void {
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $view = $this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05']);
+    self::assertStringNotContainsString('notice-card-', $this->renderView($view));
+  }
+
+  /**
+   * Cells look proposed, recorded, empty or day off, without a text hint.
+   */
+  public function testCellsShowWhatTheirValueIs(): void {
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $this->proposedRow($this->employee, '2026-10-06', 7200);
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-10', 'duration_seconds' => 600]);
+    $looks = function (): array {
+      $form = $this->weekForm();
+      return array_map(
+        fn (string $day): string => $this->sheetCell($form, "2026-10-$day:" . $this->projectP->id() . ':0')['look'],
+        ['05', '06', '07', '10', '11'],
+      );
+    };
+    self::assertSame(['recorded', 'proposed', 'empty', 'recorded', 'empty'], $looks());
+    $this->saveSchedule();
+    self::assertSame(['recorded', 'proposed', 'empty', 'recorded', 'day_off'], $looks());
+    self::assertArrayNotHasKey('hint', $this->sheetCell($this->weekForm(), '2026-10-06:' . $this->projectP->id() . ':0'));
+  }
+
+  /**
+   * A row names its ticket, or its project, over key, project and customer.
+   */
+  public function testRowLabelsNameTicketProjectAndCustomer(): void {
+    $tickets = [];
+    foreach (['Seen ticket', 'Lost ticket'] as $title) {
+      $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
+        'title' => $title,
+        'project_id' => $this->projectP->id(),
+        'workflow' => 'bb_work',
+      ]);
+      $ticket->save();
+      self::assertInstanceOf(BbTicketInterface::class, $ticket);
+      $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'ticket_id' => $ticket->id()]);
+      $tickets[] = $ticket;
+    }
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $this->removeRowsOnly($tickets[1]);
+    $labels = [];
+    foreach ($this->weekForm()['sheet']['#props']['rows'] as $row) {
+      if ($row['cells']['label']['kind'] === 'stack') {
+        $labels[] = array_map(static fn (array $line): string => implode(' ', array_column($line, 'value')), $row['cells']['label']['lines']);
+      }
+    }
+    $project = $this->projectP->label();
+    self::assertEqualsCanonicalizing([
+      ['Seen ticket', $tickets[0]->getIdentifier() . ' · ' . $project . ' · Customer P'],
+      ['Unresolved ticket', $project . ' · Customer P'],
+      [$project, 'No ticket · Customer P'],
+    ], $labels);
+  }
+
+  /**
+   * Day headers and sum rows show recorded, proposed and scheduled time.
+   */
+  public function testHeadersAndSumRowsFollowTheSchedule(): void {
+    $today = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Berlin')))->format('Y-m-d');
+    $monday = (new \DateTimeImmutable($today))->modify('monday this week')->format('Y-m-d');
+    $this->createRecorded($this->employee, ['work_date' => $monday, 'duration_seconds' => 3600]);
+    $this->proposedRow($this->employee, $monday, 7200, $this->projectQ);
+
+    $plain = $this->weekForm($monday);
+    $column = $plain['sheet']['#props']['columns'][1];
+    self::assertSame(['3:00', 10800, "day:$monday"], [$column['sublabel'], $column['seconds'], $column['sum']]);
+    self::assertSame(['2:00', 7200], [$column['note_value'], $column['note_seconds']]);
+    self::assertSame("proposed:$monday", $column['note_sum']);
+    self::assertArrayNotHasKey('sublabel_note', $column);
+    self::assertArrayNotHasKey('Schedule', $this->sumRows($plain));
+    self::assertSame([$today], array_column(array_filter($plain['sheet']['#props']['columns'], static fn (array $c): bool => $c['current'] ?? FALSE), 'key'));
+
+    $this->saveSchedule();
+    $form = $this->weekForm($monday);
+    $columns = $form['sheet']['#props']['columns'];
+    self::assertSame('of 8:00', $columns[1]['sublabel_note']);
+    self::assertSame('0:00', $columns[5]['sublabel']);
+    self::assertSame('—', $columns[7]['sublabel']);
+    self::assertArrayNotHasKey('sublabel_note', $columns[7]);
+    $rows = $this->sumRows($form);
+    self::assertSame(['Proposed — not yet recorded', 'Recorded', 'Total', 'Schedule'], array_slice(array_keys($rows), -4));
+    self::assertSame(['2:00', '1:00', '3:00', '40:00'], array_column(array_column(array_slice($rows, -4), 'total'), 'value'));
+    self::assertSame('total', $rows['Total']['total']['sum']);
+
+    $toolbar = $this->renderView($this->overview($this->employee, ['mode' => 'week', 'date' => $monday]));
+    self::assertMatchesRegularExpression('/Week total\s*3:00\s*of 40:00/', strip_tags($toolbar));
+    self::assertCount(1, (new Crawler($toolbar))->filter('[role="search"] [data-sheet-sum="total"][data-sheet-seconds="10800"]'));
+  }
+
+  /**
+   * The toolbar total equals the grid's Total under a filter and a submission.
+   */
+  public function testToolbarTotalEqualsTheGridTotal(): void {
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $proposed = $this->proposedRow($this->employee, '2026-10-06', 7200);
+    $this->createRecorded($this->employee, [
+      'work_date' => '2026-10-06',
+      'duration_seconds' => 1800,
+      'project_id' => $this->projectQ->id(),
+    ]);
+    foreach ([
+      '3:30' => [],
+      '0:30' => ['project' => (string) $this->projectQ->id()],
+      // The submission shows its rows with their other stored days.
+      '3:00' => ['submission' => $proposed->get('submission_id')->entity->uuid()],
+    ] as $total => $filter) {
+      $markup = $this->renderView($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05'] + $filter));
+      self::assertSame([$total, $total], (new Crawler($markup))->filter('[data-sheet-sum="total"]')->each(static fn (Crawler $sum): string => trim($sum->text())));
+    }
+  }
+
+  /**
+   * A refused save keeps every value and explains each cell under its row.
+   */
+  public function testRefusedSaveExplainsEachCellUnderItsRow(): void {
+    $p = (int) $this->projectP->id();
+    $q = (int) $this->projectQ->id();
+    $this->proposedRow($this->employee, '2026-10-05', 7200);
+    $cells = [
+      "2026-10-06:$p:0" => ['duration' => '1:75'],
+      "2026-10-07:$p:0" => ['duration' => '0:30'],
+      "2026-10-08:$q:0" => ['duration' => 'abc'],
+    ];
+    $refused = $this->submitWeek($cells);
+    self::assertTrue($refused->isRebuilding());
+    $messages = array_map('strval', $this->container->get('messenger')->messagesByType('error'));
+    self::assertCount(1, $messages);
+    self::assertStringContainsString('The week was not saved. Correct the marked cells; nothing was changed.', $messages[0]);
+    self::assertStringContainsString('2 cells · your other changes are kept in the form until you save again.', $messages[0]);
+
+    // A programmed submit does not rebuild, so build what the browser gets.
+    $state = new FormState();
+    $state->set('cell_errors', $refused->get('cell_errors'))->setUserInput(['cells' => $cells]);
+    $state->addBuildInfo('args', [$this->weekSelection()]);
+    $form = $this->container->get('form_builder')->buildForm(WorklogWeekForm::class, $state);
+    $wrong = $this->sheetCell($form, "2026-10-06:$p:0");
+    self::assertSame(['1:75', 'error'], [$wrong['value'], $wrong['look']]);
+    self::assertSame("week-error-2026-10-06-$p-0", $wrong['described_by']);
+    self::assertSame('0:30', $this->sheetCell($form, "2026-10-07:$p:0")['value']);
+    // A refused cell brings its row along, even one the week does not store.
+    self::assertSame('abc', $this->sheetCell($form, "2026-10-08:$q:0")['value']);
+    $errors = array_merge(...array_column($form['sheet']['#props']['rows'], 'errors'));
+    self::assertEqualsCanonicalizing(["week-error-2026-10-06-$p-0", "week-error-2026-10-08-$q-0"], array_column($errors, 'id'));
+    self::assertStringStartsWith('Tue 06 · Enter duration as whole hours', $errors[array_search("week-error-2026-10-06-$p-0", array_column($errors, 'id'), TRUE)]['text']);
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadByProperties(['owner_user_id' => $this->employee->id()]);
+    self::assertCount(1, $stored);
+  }
+
+  /**
+   * A refused cell with several entries is marked and names its error line.
+   */
+  public function testRefusedCellWithSeveralEntriesIsMarked(): void {
+    $this->proposedRow($this->employee, '2026-10-05', 7200);
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $key = '2026-10-05:' . $this->projectP->id() . ':0';
+    $state = new FormState();
+    $state->set('cell_errors', [$key => 'This project no longer takes time.']);
+    $state->addBuildInfo('args', [$this->weekSelection()]);
+    $form = $this->container->get('form_builder')->buildForm(WorklogWeekForm::class, $state);
+    $page = new Crawler((string) $this->container->get('renderer')->renderInIsolation($form));
+    $link = $page->filter('td[data-table-refused] a');
+    self::assertCount(1, $link);
+    self::assertStringContainsString('2 entries', $link->text());
+    self::assertStringContainsString('no longer takes time', $page->filter('#' . $link->attr('aria-describedby'))->text());
   }
 
   /**
@@ -901,7 +1128,7 @@ final class WorklogOverviewTest extends KernelTestBase {
     self::assertStringContainsString('value="2:00"', $markup);
     // Rows of other projects stay out of the proposal's week.
     self::assertStringNotContainsString('value="1:00"', $markup);
-    self::assertStringContainsString('AI proposal', $markup);
+    self::assertStringContainsString('Time proposal for review', $markup);
   }
 
   /**
@@ -1017,7 +1244,8 @@ final class WorklogOverviewTest extends KernelTestBase {
     $cell = $this->sheetCell($form, $key);
     self::assertSame('posted-version', $cell['hidden']["cells[$key][version]"]);
     self::assertSame('2:00', $cell['value']);
-    self::assertSame('This entry changed. Reload the week.', $cell['error']);
+    self::assertSame('error', $cell['look']);
+    self::assertSame('This entry changed. Reload the week.', substr($form['sheet']['#props']['rows'][0]['errors'][0]['text'], strlen('Mon 05 · ')));
   }
 
   /**
@@ -1043,20 +1271,20 @@ final class WorklogOverviewTest extends KernelTestBase {
     $form = $this->weekForm();
     self::assertTrue($form['sheet']['#props']['live_sums']);
     $recorded = $this->sheetCell($form, "2026-10-05:$p:0");
-    self::assertSame(["row:$p:0"], $recorded['sums']);
+    self::assertSame(["row:$p:0", 'day:2026-10-05', 'total', 'recorded:2026-10-05', 'recorded:total'], $recorded['sums']);
     self::assertSame(3600, $recorded['stored']);
     $proposed = $this->sheetCell($form, "2026-10-06:$p:0");
-    self::assertSame(["row:$p:0", 'proposed:2026-10-06', 'proposed:total'], $proposed['sums']);
+    self::assertSame(["row:$p:0", 'day:2026-10-06', 'total', 'proposed:2026-10-06', 'proposed:total'], $proposed['sums']);
     self::assertSame(7200, $proposed['stored']);
     self::assertSame(0, $this->sheetCell($form, "2026-10-07:$p:0")['stored']);
     $rows = $form['sheet']['#props']['rows'];
     $grid_row = current(array_filter($rows, static fn (array $row): bool => ($row['cells']['2026-10-05']['name'] ?? '') === "cells[2026-10-05:$p:0][duration]"));
     self::assertSame("row:$p:0", $grid_row['cells']['total']['sum']);
     self::assertSame(10800, $grid_row['cells']['total']['seconds']);
-    $line = current(array_filter($rows, static fn (array $row): bool => $row['cells']['label']['value'] === 'Proposed — not yet recorded'));
-    self::assertSame('proposed:2026-10-06', $line['cells']['2026-10-06']['sum']);
-    self::assertSame(7200, $line['cells']['2026-10-06']['seconds']);
-    self::assertSame('proposed:total', $line['cells']['total']['sum']);
+    $line = $this->sumRows($form)['Proposed — not yet recorded'];
+    self::assertSame('proposed:2026-10-06', $line['2026-10-06']['sum']);
+    self::assertSame(7200, $line['2026-10-06']['seconds']);
+    self::assertSame('proposed:total', $line['total']['sum']);
   }
 
   /**
@@ -1070,8 +1298,9 @@ final class WorklogOverviewTest extends KernelTestBase {
     ]);
     $ticket->save();
     $form = $this->weekForm();
-    self::assertStringContainsString('/time/week/row?destination=', $form['add_row']['#props']['href']);
-    self::assertStringContainsString('_wrapper_format=island_dialog', (string) $form['add_row']['#props']['attributes']);
+    $add_row = current(array_filter(array_column(array_column($form['sheet']['#props']['rows'], 'cells'), 'label'), static fn (array $label): bool => $label['kind'] === 'action'));
+    self::assertStringContainsString('/time/week/row?destination=', $add_row['href']);
+    self::assertStringContainsString('_wrapper_format=island_dialog', $add_row['hx']['get']);
     $key = '2026-10-07:' . $this->projectP->id() . ':' . $ticket->id();
     $markup = $this->renderView($this->overview($this->employee, [
       'mode' => 'week',
@@ -1189,26 +1418,53 @@ final class WorklogOverviewTest extends KernelTestBase {
   }
 
   /**
-   * The built week form of the employee's week of 2026-10-05.
+   * The built week form of the employee's week of a date.
    *
    * @return array<string, mixed>
    *   The form.
    */
-  private function weekForm(): array {
+  private function weekForm(string $date = '2026-10-05'): array {
     $state = new FormState();
-    $state->addBuildInfo('args', [$this->weekSelection()]);
+    $state->addBuildInfo('args', [$this->weekSelection($date)]);
     $form = $this->container->get('form_builder')->buildForm(WorklogWeekForm::class, $state);
     self::assertSame('off', $form['#attributes']['autocomplete'] ?? NULL);
     return $form;
   }
 
   /**
-   * The employee's own week of 2026-10-05.
+   * The employee's own week of a date.
    */
-  private function weekSelection(): WorklogSelection {
-    $this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05']);
-    $query = ['mode' => 'week', 'date' => '2026-10-05'];
+  private function weekSelection(string $date = '2026-10-05'): WorklogSelection {
+    $query = ['mode' => 'week', 'date' => $date];
+    $this->overview($this->employee, $query);
     return $this->selectionFor('workspace', $this->workspace, $this->employee, $query);
+  }
+
+  /**
+   * Saves the employee's schedule: 8:00 from Monday to Friday.
+   */
+  private function saveSchedule(): void {
+    $this->container->get('current_user')->setAccount($this->employee);
+    $this->container->get('bb_track.settings')->saveSchedule([28800, 28800, 28800, 28800, 28800, 0, 0], NULL);
+  }
+
+  /**
+   * The sum rows below the grid's editable rows.
+   *
+   * @param array<string, mixed> $form
+   *   The built week form.
+   *
+   * @return array<string, array<string, array<string, mixed>>>
+   *   Cells keyed by the row's label.
+   */
+  private function sumRows(array $form): array {
+    $rows = [];
+    foreach ($form['sheet']['#props']['rows'] as $row) {
+      if ($row['cells']['label']['kind'] === 'text') {
+        $rows[$row['cells']['label']['value']] = $row['cells'];
+      }
+    }
+    return $rows;
   }
 
   /**

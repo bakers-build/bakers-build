@@ -1,0 +1,22 @@
+{# A standing state of the content below it, with the one action on that state.
+   `message` reports an event instead. The swatches repeat the borders the
+   table's input cells draw for the same `look`. #}
+{% set title_id = 'notice-card-' ~ random(1000000) %}
+{% set actions_content %}{% block actions %}{% if actions %}{{ actions }}{% endif %}{% endblock %}{% endset %}
+<section{{ (attributes ?: create_attribute()).addClass(['flex', 'max-md:flex-col', 'md:items-center', 'justify-between', 'gap-group', 'p-group', 'bg-surface', 'border', 'border-border', 'rounded-md']) }} aria-labelledby="{{ title_id }}">
+  <div class="flex flex-col gap-1.5 min-w-0">
+    <div class="flex flex-wrap items-center gap-inline">
+      <h2 id="{{ title_id }}" class="m-0 text-section-title text-text">{{ title }}</h2>
+      {% if badge %}{{ include('bb_theme:badge', { label: badge, appearance: badge_appearance|default('outline') }, with_context = false) }}{% endif %}
+    </div>
+    {% if text %}<p class="m-0 text-meta text-text-light">{{ text }}</p>{% endif %}
+    {% if legend %}
+    <ul class="flex flex-wrap items-center gap-x-group gap-y-inline-xs m-0 p-0 list-none">
+      {% for entry in legend %}
+      <li class="flex items-center gap-inline text-body text-text-light"><span class="shrink-0 w-7 h-4.5 rounded-xs border border-control-border {{ entry.look == 'proposed' ? 'border-dashed' : 'border-solid' }}" aria-hidden="true"></span>{{ entry.label }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  {% if actions_content|trim is not empty %}<div class="shrink-0">{{ actions_content }}</div>{% endif %}
+</section>

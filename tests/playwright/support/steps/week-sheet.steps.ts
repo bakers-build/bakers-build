@@ -35,7 +35,7 @@ When('I save the week', async ({ page }) => {
 Then('the week grid row {string} on {string} shows the error {string}', async ({ page }, row: string, column: string, error: string) => {
   const input = (await gridCell(page, row, column)).locator('input[type="text"]');
   await expect(input).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.locator(`[id="${await input.getAttribute('aria-describedby')}"]`)).toHaveText(error);
+  await expect(page.locator(`[id="${await input.getAttribute('aria-describedby')}"]`)).toHaveText(`${column} · ${error}`);
 });
 
 Then('the week grid row {string} on {string} is locked', async ({ page }, row: string, column: string) => {
@@ -44,12 +44,36 @@ Then('the week grid row {string} on {string} is locked', async ({ page }, row: s
   await expect(cell.getByRole('link')).toHaveText(/entries$/);
 });
 
+/** A cell says what its value is in the input's name, after the row. */
+async function expectCellState(page: Page, row: string, column: string, name: RegExp): Promise<void> {
+  await expect((await gridCell(page, row, column)).getByRole('textbox')).toHaveAccessibleName(name);
+}
+
 Then('the week grid row {string} on {string} is marked Proposed', async ({ page }, row: string, column: string) => {
-  await expect((await gridCell(page, row, column)).getByText('Proposed', { exact: true })).toBeVisible();
+  await expectCellState(page, row, column, /, proposed$/);
 });
 
 Then('the week grid row {string} on {string} is not marked Proposed', async ({ page }, row: string, column: string) => {
-  await expect((await gridCell(page, row, column)).getByText('Proposed', { exact: true })).toHaveCount(0);
+  await expectCellState(page, row, column, /(?<!, proposed)$/);
+});
+
+Then('the week grid row {string} on {string} is marked a day off', async ({ page }, row: string, column: string) => {
+  await expectCellState(page, row, column, /, day off$/);
+});
+
+Then('the week shows the card {string} marked {string}', async ({ page }, title: string, badge: string) => {
+  await expect(page.getByRole('region', { name: title, exact: true }).getByText(badge, { exact: true })).toBeVisible();
+});
+
+Then('the week shows no card', async ({ page }) => {
+  await expect(page.getByRole('region', { name: /^(Time proposal for review|This week is not submitted)$/ })).toHaveCount(0);
+});
+
+Then("the week grid marks only today's column as {string}", async ({ page }, mark: string) => {
+  const marked = page.getByRole('table').getByRole('columnheader', { name: new RegExp(`\\b${mark}\\b`) });
+  await expect(marked).toHaveCount(1);
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit' }).format(new Date());
+  await expect(marked).toContainText(day.replace(',', ''));
 });
 
 Then('{string} of {string} on {string} totals {int} seconds', async ({}, account: string, project: string, date: string, seconds: number) => {
@@ -121,8 +145,10 @@ When('I open the proposed entry dated {string}', async ({ page }, date: string) 
   await page.goto(`/time/${uuid}/edit`);
 });
 
-Then('I see the Submit action', async ({ page }) => {
-  await expect(page.getByRole('button', { name: 'Submit', exact: true })).toBeVisible();
+When('I submit the week', async ({ page }) => {
+  await page.getByRole('button', { name: 'Submit week', exact: true }).click();
+  await page.waitForLoadState('domcontentloaded');
+  await markDocument(page);
 });
 
 Given(
@@ -197,8 +223,8 @@ When('I add the week row for project {string} and ticket {string} in the dialog'
   await addWeekRow(page, project, ticket);
 });
 
-Then('the week grid has a row ending in {string}', async ({ page }, text: string) => {
-  await expect(page.getByRole('table').getByRole('rowheader', { name: new RegExp(`${text}$`) })).toBeVisible();
+Then('the week grid has a row for the ticket {string}', async ({ page }, title: string) => {
+  await expect(page.getByRole('table').getByRole('rowheader', { name: new RegExp(`^${title} \\S+ · `) })).toBeVisible();
 });
 
 Then('the week grid has a row {string}', async ({ page }, row: string) => {

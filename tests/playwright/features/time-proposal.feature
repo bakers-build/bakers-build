@@ -9,24 +9,46 @@ Feature: AI proposals are reviewed before anything is booked
     When the AI sends the proposal again
     Then the repeated proposal is refused as already recorded
     When I open the proposal review link
-    Then the week grid row "Bread · Time capture" shows "1:30" on "Mon 14"
-    And the week grid row "Bread · Time capture" on "Mon 14" is marked Proposed
+    Then the week grid row "Time capture No ticket · Bread" shows "1:30" on "Mon 14"
+    And the week grid row "Time capture No ticket · Bread" on "Mon 14" is marked Proposed
     And the week grid row "Proposed — not yet recorded" reads "3:30" on "Total"
-    And the overview total is "0:00"
+    And the week shows the card "Time proposal for review" marked "Not booked"
+    And the overview total is "3:30"
     And "north-lead" of "Time capture" on "2026-09-14" totals 0 seconds
-    When I type "1:15" into the week grid row "Bread · Time capture" on "Mon 14"
+    When I type "1:15" into the week grid row "Time capture No ticket · Bread" on "Mon 14"
     Then the week grid row "Proposed — not yet recorded" reads "1:15" on "Mon 14"
     And the week grid row "Proposed — not yet recorded" reads "3:15" on "Total"
+    And the week grid row "Total" reads "3:15" on "Total"
+    And the day column "Mon 14" header shows "1:15"
+    And the overview total is "3:15"
     And "north-lead" of "Time capture" on "2026-09-14" totals 0 seconds
     When I save the week
     Then the page shows "2 proposed entries recorded"
-    And the week grid row "Bread · Time capture" on "Mon 14" is not marked Proposed
+    And the week grid row "Time capture No ticket · Bread" on "Mon 14" is not marked Proposed
     And "north-lead" of "Time capture" on "2026-09-14" totals 4500 seconds
     And "north-lead" of "Time capture" on "2026-09-15" totals 7200 seconds
     And the proposal is "draft"
-    And I see the Submit action
+    And the week shows the card "This week is not submitted" marked "Draft"
     When I save the week
     Then "north-lead" of "Time capture" on "2026-09-14" totals 4500 seconds
+    When I visit "/bakers/time?mode=week&date=2026-09-14"
+    Then the week shows the card "This week is not submitted" marked "Draft"
+    When I submit the week
+    Then the page shows "Week submitted."
+    And the proposal is "submitted"
+    And the week shows no card
+
+  Scenario: The week compares a proposal with the schedule on a phone
+    Given the AI proposes "1:00" on "2027-11-08" and "0:30" on "2027-11-10" for project "Time capture"
+    And I set a personal two-hour schedule as "north-lead"
+    And I use a phone-sized screen
+    When I open the proposal review link
+    Then the day column "Mon 08" header shows "of 2:00"
+    And the week grid row "Time capture No ticket · Bread" on "Tue 09" is marked a day off
+    And the page does not scroll sideways
+    When I type "0:15" into the week grid row "Time capture No ticket · Bread" on "Tue 09"
+    Then the day column "Tue 09" header shows "0:15"
+    And the overview total is "1:45"
 
   Scenario: A discarded proposal books nothing and cannot come back
     Given the AI proposes "1:00" on "2026-09-21" and "0:30" on "2026-09-22" for project "Time capture"

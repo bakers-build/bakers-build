@@ -193,7 +193,7 @@ final class WorklogCanvasTest extends KernelTestBase {
 
     self::assertSame(
       [
-        'Project',
+        'Project and ticket',
         'Mon 05 0:00',
         'Tue 06 1:30',
         'Wed 07 0:00',
@@ -256,7 +256,7 @@ final class WorklogCanvasTest extends KernelTestBase {
     $week = new Crawler($this->screen(['mode' => 'week', 'date' => '2026-10-06']));
     self::assertCount(1, $week->filter('table'));
     // The label cell is the row header, so every value is announced with it.
-    self::assertSame('Customer P · PRJP', trim($week->filter('table tbody tr')->first()->filter('th[scope="row"]')->text()));
+    self::assertSame('PRJP No ticket · Customer P', trim($week->filter('table tbody tr')->first()->filter('th[scope="row"]')->text()));
     // The employee's own week is the editable timesheet: one input per day.
     self::assertSame(['1:30', '0:30'], array_values(array_filter($week->filter('table tbody tr')->first()->filter('input[type="text"]')->each(static fn (Crawler $input): string => (string) $input->attr('value')))));
     self::assertMatchesRegularExpression('/Week total\s*2:00/', $week->text());

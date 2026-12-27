@@ -7,6 +7,7 @@ namespace Drupal\bb_track\Form;
 use Drupal\Component\Utility\UrlHelper;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\bb_track\WorkAssignments;
 use Drupal\bb_track\WorkTargetOptions;
@@ -103,12 +104,21 @@ final class WorklogWeekRowForm extends FormBase {
     ];
     $form['actions'] = [
       '#type' => 'actions',
-      'submit' => ['#type' => 'submit', '#value' => $this->t('Add row')],
       'cancel' => [
-        '#type' => 'link',
-        '#title' => $this->t('Cancel'),
-        '#url' => $this->returnUrl(),
-        '#attributes' => ['data-dialog-cancel' => 'data-dialog-cancel'],
+        '#type' => 'component',
+        '#component' => 'bb_theme:button',
+        '#props' => [
+          'variant' => 'neutral',
+          'label' => (string) $this->t('Cancel'),
+          'href' => $this->returnUrl()->toString(),
+          'attributes' => new Attribute(['data-dialog-cancel' => 'data-dialog-cancel']),
+        ],
+        '#weight' => -10,
+      ],
+      'submit' => [
+        '#type' => 'submit',
+        '#value' => $this->t('Add row'),
+        '#theme_wrappers' => ['input__submit__bb_button'],
       ],
     ];
     $this->attachDialogHtmx($form);

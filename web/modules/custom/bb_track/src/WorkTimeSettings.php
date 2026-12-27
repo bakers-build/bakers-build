@@ -29,7 +29,20 @@ final class WorkTimeSettings {
   public function schedule(): ?array {
     $user = $this->entities->getStorage('user')->loadUnchanged($this->records->owner());
     assert($user instanceof UserInterface);
-    return $user->get('work_schedule')->getValue()[0] ?? NULL;
+    $schedule = $user->get('work_schedule');
+    // Storage loads a never saved schedule as one item without values.
+    return $schedule->isEmpty() ? NULL : $schedule->getValue()[0];
+  }
+
+  /**
+   * The current owner's scheduled seconds, or NULL before the first save.
+   *
+   * @return list<int>|null
+   *   Monday to Sunday; zero is a day off.
+   */
+  public function weekdays(): ?array {
+    $schedule = $this->schedule();
+    return $schedule === NULL ? NULL : array_map(static fn (int $day): int => (int) $schedule['day_' . $day], range(0, 6));
   }
 
   /**

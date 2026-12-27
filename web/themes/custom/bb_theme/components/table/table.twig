@@ -171,7 +171,7 @@
       {#- An address outside bakers.build: styled like a prose link, opened apart. #}
       <a class="text-body text-link underline underline-offset-2 max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring break-all" href="{{ c.url|default('#') }}" target="_blank" rel="noopener noreferrer">{{ c.value }}</a>
     {%- else -%}
-    <a class="{{ c.mono ? 'font-mono text-data' : 'text-body' }} text-text no-underline max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"{% if c.full_load %} data-hx-boost="false"{% endif %} href="{{ c.url|default('#') }}">{{ c.value }}</a>
+    <a class="{{ c.mono ? 'font-mono text-data' : 'text-body' }} text-text no-underline max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"{% if c.full_load %} data-hx-boost="false"{% endif %}{% if c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% if c.autofocus %} autofocus{% endif %} href="{{ c.url|default('#') }}">{{ c.value }}</a>
     {%- endif -%}
   {%- elseif c.kind == 'badge' -%}
     {#- With `url` a badge is a linked chip; hover dims it, because underline
@@ -525,7 +525,7 @@
     {#- `mono` gives a machine name (a runner) its face; `tone: attention` is the
         run-attention status after it on a listing runner line (BAKERS-520). #}
     <span class="block max-w-full overflow-hidden text-ellipsis whitespace-pre-line {{ c.mono ? 'font-mono' : '' }} {{ c.tone == 'attention' ? 'text-run-attention' : emphasis_map[c.emphasis]|default('text-text') }}"
-      {%- if c.sum %} data-sheet-sum="{{ c.sum }}" data-sheet-seconds="{{ c.seconds|default(0) }}"{% endif %}>{{ c.value }}</span>
+      {%- if c.sum %} data-sheet-sum="{{ c.sum }}" data-sheet-seconds="{{ c.seconds|default(0) }}"{% if c.zero %} data-sheet-zero="{{ c.zero }}"{% endif %}{% endif %}>{{ c.value }}</span>
   {%- endif -%}
 {% endmacro %}
 
@@ -578,7 +578,9 @@
     save, and after a refused save already on render. Each input names its
     totals (`sums`) and the seconds it held; each total shows its base plus
     every change made into it. Unparsable text
-    counts nothing, exactly as the server would refuse it. #}
+    counts nothing, exactly as the server would refuse it. A total may stand
+    outside the table, as the toolbar's week total does.
+    shortcut: one live_sums sheet per page, prefix the keys if a page gets two. #}
 {#- STACKED below `lg`: each row becomes a wrapping line, the row header on
     its own line and no longer sticky, every value after it with its column
     label. The opaque sticky header column would otherwise cover the values
@@ -586,11 +588,14 @@
     technology; empty cells disappear. #}
 {% set stack_cell = stack ? 'max-lg:h-auto max-lg:py-inline max-lg:border-b-0 max-lg:empty:hidden' : '' %}
 {% set stack_row_header = stack ? 'max-lg:relative max-lg:basis-full max-lg:whitespace-normal' : '' %}
+{#- On a phone a two-line row label gives up width, so the inputs beside the
+    sticky column stay in reach. #}
+{% set narrow_header = 'max-md:min-w-40 max-md:max-w-40 max-md:whitespace-normal max-md:wrap-anywhere' %}
 {% set stack_value = stack ? 'max-lg:inline-flex max-lg:items-baseline max-lg:gap-inline-xs' : '' %}
 {% set table_attributes = (attributes ?: create_attribute()).addClass(['w-full', 'border-collapse', 'text-body']).addClass(stack ? ['max-lg:block'] : []) %}
 {% if live_sums %}
   {% set table_attributes = table_attributes
-    .setAttribute('x-data', "{ secs(v) { const m = /^(\\d{1,6})(?::([0-5]\\d))?$/.exec((v || '').trim()); return m ? m[1] * 3600 + (m[2] || 0) * 60 : 0 }, recalc() { const t = {}; this.$root.querySelectorAll('[data-sheet-sums]').forEach((i) => { const d = this.secs(i.value) - Number(i.dataset.sheetStored || 0); i.dataset.sheetSums.split(' ').forEach((k) => { t[k] = (t[k] || 0) + d }) }); this.$root.querySelectorAll('[data-sheet-sum]').forEach((c) => { const s = Math.max(0, Number(c.dataset.sheetSeconds || 0) + (t[c.dataset.sheetSum] || 0)); c.textContent = Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') }) } }")
+    .setAttribute('x-data', "{ secs(v) { const m = /^(\\d{1,6})(?::([0-5]\\d))?$/.exec((v || '').trim()); return m ? m[1] * 3600 + (m[2] || 0) * 60 : 0 }, recalc() { const t = {}; this.$root.querySelectorAll('[data-sheet-sums]').forEach((i) => { const d = this.secs(i.value) - Number(i.dataset.sheetStored || 0); i.dataset.sheetSums.split(' ').forEach((k) => { t[k] = (t[k] || 0) + d }) }); document.querySelectorAll('[data-sheet-sum]').forEach((c) => { const s = Math.max(0, Number(c.dataset.sheetSeconds || 0) + (t[c.dataset.sheetSum] || 0)); c.textContent = s === 0 && c.dataset.sheetZero ? c.dataset.sheetZero : Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') }) } }")
     .setAttribute('x-init', 'recalc()')
     .setAttribute('x-on:input', 'recalc()') %}
 {% endif %}
@@ -621,7 +626,8 @@
       {% for column in columns %}
         <th class="text-left {{ neutral_head ? 'text-body' : 'text-label' }} text-text-light {{ neutral_head ? 'border-border' : 'bg-app border-border-2' }} {{ listing_width[loop.index]|default('') }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }}{{ tall_head ? ' align-top' : '' }}"
           {%- if column.sort %} aria-sort="{{ sort_aria[column.sort]|default('none') }}"{% endif %}>
-          {%- if column.current %}<span class="inline-flex items-center gap-inline-xs"><span class="w-2 h-2 shrink-0 rounded-full bg-title" aria-hidden="true"></span>{% endif -%}
+          {#- `relative` keeps the hidden word inside the table's own scroll area. #}
+          {%- if column.current %}<span class="relative inline-flex items-center gap-inline-xs"><span class="w-2 h-2 shrink-0 rounded-full bg-title" aria-hidden="true"></span>{% endif -%}
           {%- if column.sort %}
             <a data-table-sort class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
               {{- column.label -}}
@@ -632,8 +638,10 @@
           {%- else %}{{ column.label }}{% endif -%}
           {%- if column.current %} <span class="sr-only">Today</span></span>{% endif -%}
           {#- The space keeps label and sublabel apart in the header's text. #}
-          {%- if column.sublabel %} <span class="block text-body-strong text-text">{{ column.sublabel }}{% if column.sublabel_note %} <span class="font-normal text-text-light">{{ column.sublabel_note }}</span>{% endif %}</span>{% endif -%}
-          {%- if column.note %} <span class="block text-meta text-text-light">{{ column.note }}</span>{% endif -%}
+          {#- A live day header: its sum and the note's amount follow typing. #}
+          {%- if column.sublabel and column.sum %} <span class="block text-body text-text"><span class="font-semibold" data-sheet-sum="{{ column.sum }}" data-sheet-seconds="{{ column.seconds|default(0) }}"{% if column.zero %} data-sheet-zero="{{ column.zero }}"{% endif %}>{{ column.sublabel }}</span>{% if column.sublabel_note %} <span class="text-text-light">{{ column.sublabel_note }}</span>{% endif %}</span>
+          {%- elseif column.sublabel %} <span class="block text-body-strong text-text">{{ column.sublabel }}{% if column.sublabel_note %} <span class="font-normal text-text-light">{{ column.sublabel_note }}</span>{% endif %}</span>{% endif -%}
+          {%- if column.note %} <span class="block {{ column.note_value ? 'text-body' : 'text-meta' }} text-text-light">{% if column.note_value %}<span{% if column.note_sum %} data-sheet-sum="{{ column.note_sum }}" data-sheet-seconds="{{ column.note_seconds|default(0) }}"{% endif %}>{{ column.note_value }}</span> {% endif %}{{ column.note }}</span>{% endif -%}
           {%- if column.actions %} <span class="flex flex-col items-end gap-inline-xs pt-inline-xs">{% for action in column.actions %}{{ cells.cell(action) }}{% endfor %}</span>{% endif -%}
         </th>
       {% endfor %}
@@ -661,7 +669,9 @@
           {#- A row-header column names its row for assistive technology and
               stays at the left edge while the table scrolls sideways. #}
           {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
-          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle {{ loop.index == title_index ? title_cell : 'whitespace-nowrap' ~ (listing ? ' md:[&_[data-table-stack]>span]:flex-nowrap md:[&_span]:whitespace-nowrap' : '') }} {{ row.detail or row.errors ? '' : 'border-b border-border-2' }} {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? (listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header) : stack_value }} {{ stack_cell }}">
+          {#- A refused value that is no input (a link, a badge) is marked on its cell. #}
+          {%- set refused = c and c.look|default('') == 'error' and c.kind != 'input' -%}
+          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %}{% if refused %} data-table-refused{% if c.kind != 'link' and c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% endif %} class="{{ refused ? 'outline-1 -outline-offset-1 outline-state-unassigned ' }}{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle {{ loop.index == title_index ? title_cell : 'whitespace-nowrap' ~ (listing ? ' md:[&_[data-table-stack]>span]:flex-nowrap md:[&_span]:whitespace-nowrap' : '') }} {{ column.row_header and c and c.kind == 'stack' and not listing and not stack ? narrow_header }} {{ row.detail or row.errors ? '' : 'border-b border-border-2' }} {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? (listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header) : stack_value }} {{ stack_cell }}">
             {%- if loop.first and not listing %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
             {%- if column.row_header and row.depth is defined -%}
               {#- A TREE ROW: indented one step per level, its disclosure a plain

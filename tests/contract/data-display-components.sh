@@ -402,7 +402,11 @@ DELETED_ALLOWLIST=''
 # (snake_case). `threshold-chart`, one amount over time against a limit:
 # `stat-comparison` and `flow-chart` compare series and know no limit at which
 # a line changes colour. Data Display (kebab-case). 81 + 3 = 84.
-TARGET_COMPONENT_COUNT=84
+# 85: `notice-card`, a standing state of the content below it with its facts and
+# one action. `message` reports an event and carries no title, badge or action
+# slot; `surface_card` is a bare panel for a side column. Data Display (kebab-case).
+# 84 + 1 = 85.
+TARGET_COMPONENT_COUNT=85
 
 # The three containers and the props that make them containers (D2).
 CONTAINER_COMPONENTS='table list form'

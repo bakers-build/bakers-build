@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace Drupal\bb_track\Form;
 
+use Drupal\Component\Render\MarkupInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Template\Attribute;
+use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\Url;
-use Drupal\bb_core\Entity\BbProjectInterface;
-use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
+use Drupal\bb_track\WeekRowLabels;
 use Drupal\bb_track\WeekSheet;
 use Drupal\bb_track\WeekSheetCell;
-use Drupal\bb_track\WorkTargetOptions;
+use Drupal\bb_track\WorkTimeSettings;
 use Drupal\bb_track\WorklogCalendar;
 use Drupal\bb_track\WorklogSelection;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -33,14 +33,24 @@ final class WorklogWeekForm extends FormBase {
   protected WeekSheet $sheet;
 
   /**
-   * Row labels.
+   * The viewer's timezone.
    */
   protected WorklogCalendar $calendar;
 
   /**
-   * Add-row candidates.
+   * The viewer's schedule.
    */
-  protected WorkTargetOptions $targets;
+  protected WorkTimeSettings $settings;
+
+  /**
+   * Names the rows.
+   */
+  protected WeekRowLabels $labels;
+
+  /**
+   * Renders the two-line refusal.
+   */
+  protected RendererInterface $renderer;
 
   /**
    * The entity type manager.
@@ -54,7 +64,9 @@ final class WorklogWeekForm extends FormBase {
     $form = new static();
     $form->sheet = $container->get('bb_track.week_sheet');
     $form->calendar = $container->get('bb_track.worklog_calendar');
-    $form->targets = $container->get('bb_track.target_options');
+    $form->settings = $container->get('bb_track.settings');
+    $form->labels = $container->get('bb_track.week_row_labels');
+    $form->renderer = $container->get('renderer');
     $form->entityTypeManager = $container->get('entity_type.manager');
     return $form;
   }
@@ -68,54 +80,52 @@ final class WorklogWeekForm extends FormBase {
 
   /**
    * {@inheritdoc}
+   *
+   * @param array<string, mixed> $form
+   *   The form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   Form state.
+   * @param \Drupal\bb_track\WorklogSelection|null $selection
+   *   The own week.
+   * @param string $hint
+   *   What Save week does in the week's present state.
    */
-  public function buildForm(array $form, FormStateInterface $form_state, ?WorklogSelection $selection = NULL): array {
+  public function buildForm(array $form, FormStateInterface $form_state, ?WorklogSelection $selection = NULL, string $hint = ''): array {
     if (!$selection instanceof WorklogSelection || !$selection->isOwn()) {
       return $form;
     }
     $form_state->set('selection', $selection);
     $form['#attributes']['data-hx-boost'] = 'false';
     $form['#attributes']['autocomplete'] = 'off';
-    $days = [];
-    for ($i = 0; $i < 7; $i++) {
-      $days[] = (new \DateTimeImmutable($selection->weekStart))->modify("+$i days")->format('Y-m-d');
-    }
-    [$table_rows, $recorded] = $this->tableRows($selection, $this->rows($selection), $days, $form_state);
+    $rows = $this->shownRows($selection);
+    $totals = $this->sheet->totals($selection->weekStart, $rows);
+    $weekdays = $this->settings->weekdays();
+    $schedule = $weekdays === NULL ? NULL : array_combine(array_keys($totals['recorded']), $weekdays);
+    $reviewing = array_sum($totals['proposed']) > 0 || $this->openProposal($selection);
     $form['sheet'] = [
       '#type' => 'component',
       '#component' => 'bb_theme:table',
+      '#attached' => ['library' => ['core/drupal.htmx', 'core/components.bb_theme--option_picker']],
       '#props' => [
         'variant' => '',
         'live_sums' => TRUE,
         'row_height' => 'md',
-        'columns' => $this->columns($recorded),
-        'rows' => $table_rows,
-      ],
-    ];
-    $add_row = $this->dialogLink(Url::fromRoute('bb_track.week.add_row'), $this->weekAddress($selection));
-    $form['add_row'] = [
-      '#type' => 'component',
-      '#component' => 'bb_theme:button',
-      '#attached' => ['library' => ['core/drupal.htmx', 'core/components.bb_theme--option_picker']],
-      '#props' => [
-        'label' => (string) $this->t('Add row'),
-        'href' => $add_row['url'],
-        'variant' => 'ghost',
-        'attributes' => new Attribute([
-          'data-hx-get' => $add_row['hx']['get'],
-          'data-hx-target' => $add_row['hx']['target'],
-          'data-hx-select' => $add_row['hx']['select'],
-          'data-hx-swap' => $add_row['hx']['swap'],
-        ]),
+        'columns' => $this->columns($totals, $schedule),
+        'rows' => [
+          ...$this->entryRows($selection, $rows, $schedule, $reviewing, $form_state),
+          $this->addRow($selection),
+          ...$this->sumRows($totals, $schedule, $reviewing),
+        ],
       ],
     ];
     $form['actions'] = [
       '#type' => 'actions',
       '#theme_wrappers' => ['container__form_actions'],
+      '#bb_hint' => $hint,
       'save' => [
         '#type' => 'submit',
         '#value' => $this->t('Save week'),
-        '#bb_variant' => 'success',
+        '#bb_variant' => 'primary',
         '#theme_wrappers' => ['input__submit__bb_button'],
         '#name' => 'save',
       ],
@@ -160,26 +170,6 @@ final class WorklogWeekForm extends FormBase {
   }
 
   /**
-   * Rows chosen in the Add row dialog that the viewer may record on.
-   *
-   * @return list<string>
-   *   "project:ticket" row keys.
-   */
-  private function addedRows(): array {
-    $rows = [];
-    foreach (explode(',', (string) $this->getRequest()->query->get('rows', '')) as $row) {
-      if (!preg_match('/^([1-9]\d*):(\d+)$/', $row, $match)) {
-        continue;
-      }
-      [, $project, $ticket] = array_map('intval', $match);
-      if (array_key_exists((string) $project, $this->targets->projects()) && ($ticket === 0 || $this->targets->ticketOf($ticket, $project) !== NULL)) {
-        $rows[] = $project . ':' . $ticket;
-      }
-    }
-    return $rows;
-  }
-
-  /**
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
@@ -204,7 +194,7 @@ final class WorklogWeekForm extends FormBase {
     }
     if ($result['errors'] !== []) {
       $form_state->set('cell_errors', $result['errors']);
-      $this->messenger()->addError($this->t('The week was not saved. Correct the marked cells; nothing was changed.'));
+      $this->messenger()->addError($this->refusal(count($result['errors'])));
       $form_state->setRebuild();
       return;
     }
@@ -217,6 +207,29 @@ final class WorklogWeekForm extends FormBase {
     if ($selection instanceof WorklogSelection) {
       $form_state->setRedirectUrl(Url::fromRoute('<current>', [], ['query' => $selection->query()]));
     }
+  }
+
+  /**
+   * The refusal: what happened, then how many cells and what stays.
+   */
+  private function refusal(int $cells): MarkupInterface {
+    $lines = [
+      [
+        'text' => (string) $this->t('The week was not saved. Correct the marked cells; nothing was changed.'),
+        'tone' => 'strong',
+      ],
+      [
+        'text' => (string) $this->formatPlural($cells, '1 cell · your other changes are kept in the form until you save again.', '@count cells · your other changes are kept in the form until you save again.'),
+        'size' => 'meta',
+        'tone' => 'light',
+      ],
+    ];
+    $build = array_map(static fn (array $props): array => [
+      '#type' => 'component',
+      '#component' => 'bb_theme:text',
+      '#props' => $props,
+    ], $lines);
+    return $this->renderer->renderInIsolation($build);
   }
 
   /**
@@ -243,41 +256,13 @@ final class WorklogWeekForm extends FormBase {
   }
 
   /**
-   * Grid rows: stored cells grouped by project/ticket plus added rows.
+   * The grid's rows, added ones included.
    *
    * @return array<string, array<string, list<\Drupal\bb_track\Entity\Worklog>>>
    *   Day cells keyed by "project:ticket", then by date.
    */
-  private function rows(WorklogSelection $selection): array {
-    $rows = [];
-    foreach (array_keys($this->sheet->cells($selection->viewer, $selection->weekStart, $selection->submission['id'] ?? NULL)) as $key) {
-      [, $project, $ticket] = explode(':', $key);
-      if ($this->isShown($selection, (int) $project, (int) $ticket)) {
-        $rows[$project . ':' . $ticket] = [];
-      }
-    }
-    foreach ($this->addedRows() as $key) {
-      $rows[$key] = [];
-    }
-    // A shown row shows every stored day, also those outside the submission:
-    // an empty input over a stored entry would make Save stale.
-    foreach ($this->sheet->cells($selection->viewer, $selection->weekStart, NULL) as $key => $entries) {
-      [$date, $project, $ticket] = explode(':', $key);
-      if (isset($rows[$project . ':' . $ticket])) {
-        $rows[$project . ':' . $ticket][$date] = $entries;
-      }
-    }
-    return $rows;
-  }
-
-  /**
-   * Whether the workspace scope and project/ticket filters show a row.
-   */
-  private function isShown(WorklogSelection $selection, int $project, int $ticket): bool {
-    $allowed = $selection->scope['projects'];
-    return ($allowed === NULL || in_array($project, $allowed, TRUE))
-      && ($selection->project === NULL || $project === $selection->project)
-      && ($selection->ticket === NULL || $ticket === $selection->ticket);
+  private function shownRows(WorklogSelection $selection): array {
+    return $this->sheet->rows($selection, (string) $this->getRequest()->query->get('rows', ''));
   }
 
   /**
@@ -288,7 +273,7 @@ final class WorklogWeekForm extends FormBase {
    */
   private function shownCells(WorklogSelection $selection): array {
     $keys = [];
-    foreach ($this->rows($selection) as $row_key => $days) {
+    foreach ($this->shownRows($selection) as $row_key => $days) {
       foreach (array_keys($days) as $date) {
         $keys[] = $date . ':' . $row_key;
       }
@@ -299,117 +284,214 @@ final class WorklogWeekForm extends FormBase {
   /**
    * Table columns: the row label, seven days and the row total.
    *
-   * @param array<string, int> $recorded
-   *   Recorded seconds per Y-m-d day; each day header carries its total.
+   * @param array{recorded: array<string, int>, proposed: array<string, int>} $totals
+   *   Seconds per Y-m-d day.
+   * @param array<string, int>|null $schedule
+   *   Scheduled seconds per day, NULL without a saved schedule.
    *
    * @return list<array<string, mixed>>
    *   Columns.
    */
-  private function columns(array $recorded): array {
-    $columns = [['key' => 'label', 'label' => (string) $this->t('Project'), 'row_header' => TRUE]];
-    foreach ($recorded as $date => $seconds) {
-      $columns[] = [
+  private function columns(array $totals, ?array $schedule): array {
+    $today = (new \DateTimeImmutable('now', $this->calendar->timezone($this->currentUser())))->format('Y-m-d');
+    $columns = [['key' => 'label', 'label' => (string) $this->t('Project and ticket'), 'row_header' => TRUE]];
+    foreach ($totals['recorded'] as $date => $recorded) {
+      $proposed = $totals['proposed'][$date];
+      $sum = $this->sum('day:' . $date, $recorded + $proposed, ($schedule[$date] ?? NULL) === 0);
+      $column = [
         'key' => $date,
-        'label' => (new \DateTimeImmutable($date))->format('D d'),
-        'sublabel' => WorklogFormLayout::formatDuration($seconds),
+        'label' => self::dayLabel($date),
         'num' => TRUE,
-      ];
+        'sublabel' => $sum['value'],
+      ] + array_diff_key($sum, ['value' => TRUE]);
+      if (($schedule[$date] ?? 0) > 0) {
+        $column['sublabel_note'] = (string) $this->t('of @hours', ['@hours' => WorklogFormLayout::formatDuration($schedule[$date])]);
+      }
+      if ($proposed > 0) {
+        $column += [
+          'note_value' => WorklogFormLayout::formatDuration($proposed),
+          'note_sum' => 'proposed:' . $date,
+          'note_seconds' => $proposed,
+          'note' => (string) $this->t('proposed'),
+        ];
+      }
+      if ($date === $today) {
+        $column['current'] = TRUE;
+      }
+      $columns[] = $column;
     }
     $columns[] = ['key' => 'total', 'label' => (string) $this->t('Total'), 'num' => TRUE];
     return $columns;
   }
 
   /**
-   * Table rows with editable cells and the proposed totals.
+   * A date as "Mon 14", for columns, cell names and errors.
+   */
+  private static function dayLabel(string $date): string {
+    return (new \DateTimeImmutable($date))->format('D d');
+  }
+
+  /**
+   * A live total: its text, key and stored seconds.
+   *
+   * @param string $key
+   *   The key inputs name in `sums`.
+   * @param int $seconds
+   *   Stored seconds.
+   * @param bool $dash
+   *   TRUE to show zero as a dash.
+   *
+   * @return array<string, int|string>
+   *   Keys value, sum, seconds and, with a dash, zero.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
+   */
+  private function sum(string $key, int $seconds, bool $dash): array {
+    return [
+      'value' => $dash && $seconds === 0 ? '—' : WorklogFormLayout::formatDuration($seconds),
+      'sum' => $key,
+      'seconds' => $seconds,
+    ] + ($dash ? ['zero' => '—'] : []);
+  }
+
+  /**
+   * The editable rows, each with the errors of its refused cells.
    *
    * @param \Drupal\bb_track\WorklogSelection $selection
    *   The active selection.
    * @param array<string, array<string, list<\Drupal\bb_track\Entity\Worklog>>> $rows
    *   Grid rows.
-   * @param list<string> $days
-   *   Y-m-d dates.
+   * @param array<string, int>|null $schedule
+   *   Scheduled seconds per day, NULL without a saved schedule.
+   * @param bool $reviewing
+   *   TRUE while the grid reviews a proposal.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   Form state.
    *
-   * @return array{0: list<array<string, mixed>>, 1: array<string, int>}
-   *   Rows of bb_theme:table, and the recorded seconds per day.
+   * @return list<array<string, mixed>>
+   *   Rows of bb_theme:table.
    */
-  private function tableRows(WorklogSelection $selection, array $rows, array $days, FormStateInterface $form_state): array {
+  private function entryRows(WorklogSelection $selection, array $rows, ?array $schedule, bool $reviewing, FormStateInterface $form_state): array {
     $errors = $form_state->get('cell_errors') ?? [];
     $typed = (array) ($form_state->getUserInput()['cells'] ?? []);
-    $recorded = $proposed = array_fill_keys($days, 0);
-    $proposal = $this->openProposal($selection);
+    // A refused cell keeps its row, also when its entry is gone by now.
+    foreach (array_keys($errors) as $key) {
+      $rows[explode(':', (string) $key, 2)[1]] ??= [];
+    }
+    $dates = array_keys($this->sheet->totals($selection->weekStart, [])['recorded']);
     $table = [];
-    $focus = TRUE;
-    uksort($rows, fn (string $a, string $b): int => strnatcasecmp($this->rowLabel($a), $this->rowLabel($b)));
+    uksort($rows, fn (string $a, string $b): int => strnatcasecmp($this->labels->name($a), $this->labels->name($b)));
     foreach ($rows as $row_key => $cells) {
-      $label = $this->rowLabel($row_key);
-      $out = ['label' => ['kind' => 'text', 'value' => $label]];
-      $row_total = 0;
-      foreach ($days as $date) {
-        $entries = $cells[$date] ?? [];
+      $row = ['cells' => ['label' => $this->labels->cell($row_key)]];
+      foreach ($dates as $date) {
         $key = $date . ':' . $row_key;
-        $row_total += $this->tally($entries, $date, $recorded, $proposed);
-        $error = $errors[$key] ?? NULL;
-        $out[$date] = $this->dayCell(
-          $selection,
-          $key,
-          $date,
-          $row_key,
-          $entries,
-          is_array($typed[$key] ?? NULL) ? $typed[$key] : [],
-          $error,
-          $error !== NULL && $focus,
-        );
-        if (($out[$date]['kind'] ?? '') === 'input') {
-          $out[$date] += $this->cellSums($date, $row_key, $entries, $proposal);
+        $entries = $cells[$date] ?? [];
+        $posted = is_array($typed[$key] ?? NULL) ? $typed[$key] : [];
+        $cell = $this->dayCell($selection, $key, $entries, $posted, isset($errors[$key]));
+        if ($cell['kind'] === 'input') {
+          $cell += $this->cellSums($date, $row_key, $entries, $reviewing);
+          $cell['look'] = $this->look($entries, ($schedule[$date] ?? NULL) === 0);
         }
-        $focus = $focus && $error === NULL;
+        if (isset($errors[$key])) {
+          $error_id = 'week-error-' . str_replace(':', '-', $key);
+          $row['errors'][] = ['id' => $error_id, 'text' => self::dayLabel($date) . ' · ' . $errors[$key]];
+          $cell = ['look' => 'error', 'described_by' => $error_id, 'autofocus' => $key === array_key_first($errors)] + $cell;
+        }
+        $row['cells'][$date] = $cell;
       }
-      $out['total'] = [
-        'kind' => 'text',
-        'value' => WorklogFormLayout::formatDuration($row_total),
-        'sum' => 'row:' . $row_key,
-        'seconds' => $row_total,
-      ];
-      $table[] = ['cells' => $out];
+      $seconds = array_sum(array_map(self::seconds(...), $cells));
+      $row['cells']['total'] = ['kind' => 'text', 'emphasis' => 'strong'] + $this->sum('row:' . $row_key, $seconds, FALSE);
+      $table[] = $row;
     }
-    if (array_sum($proposed) > 0 || $proposal) {
-      $table[] = ['cells' => $this->totalRow((string) $this->t('Proposed — not yet recorded'), $proposed, 'faint', 'proposed')];
-    }
-    return [$table, $recorded];
+    return $table;
   }
 
   /**
-   * Adds a cell's stored seconds to the recorded or proposed day totals.
+   * What an input's value is: proposed, recorded, empty or a day off.
    *
    * @param list<\Drupal\bb_track\Entity\Worklog> $entries
    *   Live entries of the cell.
-   * @param string $date
-   *   Y-m-d.
-   * @param array<string, int> $recorded
-   *   Recorded seconds per day.
-   * @param array<string, int> $proposed
-   *   Proposed seconds per day.
+   * @param bool $day_off
+   *   TRUE when the schedule has no hours on this day.
    *
-   * @return int
-   *   The cell's seconds.
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function tally(array $entries, string $date, array &$recorded, array &$proposed): int {
-    $sum = 0;
-    foreach ($entries as $entry) {
-      $seconds = (int) $entry->get('duration_seconds')->value;
-      $sum += $seconds;
-      $entry->get('state')->value === 'proposed' ? $proposed[$date] += $seconds : $recorded[$date] += $seconds;
+  private function look(array $entries, bool $day_off): string {
+    if ($entries === []) {
+      return $day_off ? 'day_off' : 'empty';
     }
-    return $sum;
+    return $entries[0]->get('state')->value === 'proposed' ? 'proposed' : 'recorded';
+  }
+
+  /**
+   * The Add row action below the editable rows.
+   *
+   * @return array{cells: array<string, array<string, mixed>>}
+   *   Row of bb_theme:table.
+   */
+  private function addRow(WorklogSelection $selection): array {
+    $link = $this->dialogLink(Url::fromRoute('bb_track.week.add_row'), $this->weekAddress($selection));
+    return [
+      'cells' => [
+        'label' => [
+          'kind' => 'action',
+          'label' => (string) $this->t('Add row'),
+          'icon' => 'plus',
+          'href' => $link['url'],
+          'hx' => $link['hx'],
+        ],
+      ],
+    ];
+  }
+
+  /**
+   * The sum rows: proposed and recorded while reviewing, total, schedule.
+   *
+   * @param array{recorded: array<string, int>, proposed: array<string, int>} $totals
+   *   Seconds per day.
+   * @param array<string, int>|null $schedule
+   *   Scheduled seconds per day, NULL without a saved schedule.
+   * @param bool $reviewing
+   *   TRUE while the grid reviews a proposal.
+   *
+   * @return list<array<string, mixed>>
+   *   Rows of bb_theme:table.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
+   */
+  private function sumRows(array $totals, ?array $schedule, bool $reviewing): array {
+    $total = ['label' => ['kind' => 'text', 'value' => (string) $this->t('Total'), 'emphasis' => 'strong']];
+    foreach ($totals['recorded'] as $date => $recorded) {
+      $total[$date] = $this->sum('day:' . $date, $recorded + $totals['proposed'][$date], ($schedule[$date] ?? NULL) === 0);
+    }
+    $total['total'] = $this->sum('total', array_sum($totals['recorded']) + array_sum($totals['proposed']), FALSE);
+    $rows = $reviewing ? [
+      $this->quietRow((string) $this->t('Proposed — not yet recorded'), $totals['proposed'], 'proposed'),
+      $this->quietRow((string) $this->t('Recorded'), $totals['recorded'], 'recorded'),
+    ] : [];
+    $rows[] = ['cells' => array_map(static fn (array $cell): array => $cell + ['kind' => 'text', 'emphasis' => 'strong'], $total)];
+    if ($schedule !== NULL) {
+      $rows[] = $this->quietRow((string) $this->t('Schedule'), $schedule);
+    }
+    return $rows;
+  }
+
+  /**
+   * Seconds of a cell's entries.
+   *
+   * @param list<\Drupal\bb_track\Entity\Worklog> $entries
+   *   Live entries.
+   */
+  private static function seconds(array $entries): int {
+    return array_sum(array_map(static fn (Worklog $entry): int => (int) $entry->get('duration_seconds')->value, $entries));
   }
 
   /**
    * The totals a cell's typed value moves before Save.
    *
-   * A proposed cell, and an empty cell while a proposal is reviewed, move the
-   * draft total; every cell moves its row total.
+   * Every cell moves its row, its day and the week. A proposed cell, and an
+   * empty cell while a proposal is reviewed, also move the proposed totals,
+   * any other the recorded ones.
    *
    * @param string $date
    *   Y-m-d.
@@ -425,13 +507,10 @@ final class WorklogWeekForm extends FormBase {
    */
   private function cellSums(string $date, string $row_key, array $entries, bool $proposal): array {
     $entry = $entries[0] ?? NULL;
-    $sums = ['row:' . $row_key];
-    if ($entry instanceof Worklog ? $entry->get('state')->value === 'proposed' : $proposal) {
-      $sums = [...$sums, 'proposed:' . $date, 'proposed:total'];
-    }
+    $state = ($entry instanceof Worklog ? $entry->get('state')->value === 'proposed' : $proposal) ? 'proposed' : 'recorded';
     return [
-      'stored' => $entry instanceof Worklog ? (int) $entry->get('duration_seconds')->value : 0,
-      'sums' => $sums,
+      'stored' => self::seconds($entries),
+      'sums' => ['row:' . $row_key, 'day:' . $date, 'total', $state . ':' . $date, $state . ':total'],
     ];
   }
 
@@ -451,29 +530,22 @@ final class WorklogWeekForm extends FormBase {
    *   The active selection.
    * @param string $key
    *   The "date:project:ticket" cell key.
-   * @param string $date
-   *   Y-m-d date of the cell.
-   * @param string $row_key
-   *   The "project:ticket" row key.
    * @param list<\Drupal\bb_track\Entity\Worklog> $entries
    *   Live entries of the cell.
    * @param array<string, mixed> $posted
    *   The duration, entry and version last posted for this cell, if any.
-   * @param string|null $error
-   *   Validation error for this cell, or NULL.
-   * @param bool $focus
-   *   TRUE when this cell should receive autofocus.
+   * @param bool $refused
+   *   TRUE when the last save refused this cell.
    *
    * @return array<string, mixed>
    *   Cell of bb_theme:table.
    *
-   * @SuppressWarnings("PHPMD.ExcessiveParameterList")
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function dayCell(WorklogSelection $selection, string $key, string $date, string $row_key, array $entries, array $posted, ?string $error, bool $focus): array {
+  private function dayCell(WorklogSelection $selection, string $key, array $entries, array $posted, bool $refused): array {
+    [$date, $row_key] = explode(':', $key, 2);
     $typed = $posted['duration'] ?? NULL;
-    $label = (new \DateTimeImmutable($date))->format('D d') . ' · ' . $this->rowLabel($row_key);
-    $sum = array_sum(array_map(static fn (Worklog $entry): int => (int) $entry->get('duration_seconds')->value, $entries));
+    $sum = self::seconds($entries);
     $locked = $this->lockedCell($entries, $date, $row_key, $sum);
     if ($locked !== NULL) {
       return $locked;
@@ -483,15 +555,13 @@ final class WorklogWeekForm extends FormBase {
       'kind' => 'input',
       'name' => 'cells[' . $key . '][duration]',
       'value' => is_string($typed) ? $typed : ($entry ? WorklogFormLayout::formatDuration($sum) : ''),
-      'label' => $label,
+      'label' => self::dayLabel($date) . ' · ' . $this->labels->name($row_key),
       'time' => 'duration',
     ];
     if ($entry instanceof Worklog) {
       $cell += $this->entryCellDetails($selection, $key, $entry);
     }
-    if ($error !== NULL) {
-      $cell['error'] = $error;
-      $cell['autofocus'] = $focus;
+    if ($refused) {
       // A refused cell keeps the entry and version it was edited against, so
       // a retry cannot silently overwrite the change that made it stale.
       foreach (['entry', 'version'] as $field) {
@@ -551,14 +621,14 @@ final class WorklogWeekForm extends FormBase {
   }
 
   /**
-   * Hidden fields, edit link and hint added when a cell has a live entry.
+   * Hidden fields and edit link added when a cell has a live entry.
    *
    * @return array<string, mixed>
    *   Additional cell keys.
    */
   private function entryCellDetails(WorklogSelection $selection, string $key, Worklog $entry): array {
     $edit = $this->dialogLink(Url::fromRoute('bb_track.worklog.edit', ['bb_track_worklog' => $entry->uuid()]), $this->weekAddress($selection));
-    $details = [
+    return [
       'hidden' => [
         'cells[' . $key . '][entry]' => (string) $entry->id(),
         'cells[' . $key . '][version]' => $entry->version(),
@@ -567,54 +637,28 @@ final class WorklogWeekForm extends FormBase {
       'hx' => $edit['hx'],
       'url_label' => (string) $this->t('Details'),
     ];
-    if ($entry->get('state')->value === 'proposed') {
-      $details['hint'] = (string) $this->t('Proposed');
-    }
-    return $details;
   }
 
   /**
-   * A totals row.
+   * A quiet sum row that shows zero as a dash.
    *
    * @param string $label
    *   The row label.
    * @param array<string, int> $days
    *   Seconds per day.
-   * @param string $emphasis
-   *   Emphasis style for the row.
-   * @param string|null $sum
-   *   Prefix of the live total keys, or NULL for a stored-only line.
+   * @param string|null $key
+   *   Prefix of the live total keys, or NULL for a fixed line.
    *
-   * @return array<string, array<string, mixed>>
-   *   Cells.
+   * @return array{cells: array<string, array<string, mixed>>}
+   *   Row of bb_theme:table.
    */
-  private function totalRow(string $label, array $days, string $emphasis, ?string $sum = NULL): array {
-    $cells = ['label' => ['kind' => 'text', 'value' => $label, 'emphasis' => $emphasis]];
+  private function quietRow(string $label, array $days, ?string $key = NULL): array {
+    $cells = ['label' => ['kind' => 'text', 'value' => $label, 'emphasis' => 'faint']];
     foreach ([...$days, 'total' => array_sum($days)] as $date => $seconds) {
-      $cells[$date] = [
-        'kind' => 'text',
-        'value' => WorklogFormLayout::formatDuration($seconds),
-        'emphasis' => $emphasis,
-      ] + ($sum === NULL ? [] : ['sum' => $sum . ':' . $date, 'seconds' => $seconds]);
+      $sum = $this->sum($key . ':' . $date, $seconds, TRUE);
+      $cells[$date] = ['kind' => 'text', 'emphasis' => 'faint'] + ($key === NULL ? ['value' => $sum['value']] : $sum);
     }
-    return $cells;
-  }
-
-  /**
-   * The "Customer · Project · KEY-1 Title" label of a row key.
-   */
-  private function rowLabel(string $row_key): string {
-    [$project_id, $ticket_id] = array_map('intval', explode(':', $row_key));
-    $project = $this->entityTypeManager->getStorage('bb_project')->load($project_id);
-    if (!$project instanceof BbProjectInterface || !$project->access('view')) {
-      return (string) $this->t('Unresolved project');
-    }
-    $label = $this->calendar->projectLabel($project);
-    if ($ticket_id > 0) {
-      $ticket = $this->entityTypeManager->getStorage('bb_ticket')->load($ticket_id);
-      $label .= ' · ' . ($ticket instanceof BbTicketInterface && $ticket->access('view') ? $this->calendar->ticketLabel($ticket) : (string) $this->t('Unresolved ticket'));
-    }
-    return $label;
+    return ['cells' => $cells];
   }
 
 }
