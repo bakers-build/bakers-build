@@ -6,6 +6,7 @@ namespace Drupal\bb_track\Plugin\Validation\Constraint;
 
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\bb_track\AccountGuard;
 use Drupal\bb_track\AccountValidation;
 use Drupal\bb_track\Entity\Account;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -13,20 +14,23 @@ use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 
 /**
- * Reports blank names, default archiving and foreign terms as violations.
+ * Reports blank names, default archiving and refused terms as violations.
  */
 final class BillingAccountConstraintValidator extends ConstraintValidator implements ContainerInjectionInterface {
 
   /**
    * Constructs the validator.
    */
-  public function __construct(private EntityTypeManagerInterface $entities) {}
+  public function __construct(
+    private EntityTypeManagerInterface $entities,
+    private AccountGuard $guard,
+  ) {}
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static {
-    return new static($container->get('entity_type.manager'));
+    return new static($container->get('entity_type.manager'), $container->get('bb_track.account_guard'));
   }
 
   /**
@@ -44,7 +48,14 @@ final class BillingAccountConstraintValidator extends ConstraintValidator implem
     if ($original instanceof Account && $value->get('is_default')->value && !$value->get('active')->value && $original->get('active')->value) {
       $this->context->buildViolation($constraint->defaultMessage)->atPath('active')->addViolation();
     }
-    $this->termViolations($value, $original instanceof Account ? $original : NULL);
+    $original = $original instanceof Account ? $original : NULL;
+    $this->termViolations($value, $original);
+    try {
+      $this->guard->checkFees($value, $original);
+    }
+    catch (\DomainException $error) {
+      $this->context->buildViolation($error->getMessage())->addViolation();
+    }
   }
 
   /**

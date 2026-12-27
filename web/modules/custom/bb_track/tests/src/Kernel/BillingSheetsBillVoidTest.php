@@ -16,13 +16,14 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 final class BillingSheetsBillVoidTest extends WorkTimeTestBase {
 
   use BillingSheetFixtureTrait;
+  use FeeFixtureTrait;
 
   /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->installEntitySchema('bb_track_billing_sheet');
+    $this->installFees();
     $this->account()->set('hourly_rate', '80.00')->save();
   }
 
@@ -104,6 +105,75 @@ final class BillingSheetsBillVoidTest extends WorkTimeTestBase {
 
     $again = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
     self::assertCount(1, $this->members($again));
+  }
+
+  /**
+   * A fixed-fee sheet is billed with a fee; voiding it frees that fee.
+   */
+  public function testFeesAreBilledOnceUntilVoided(): void {
+    $fees = $this->container->get('bb_track.account_fees');
+    $this->worklog('2026-08-04');
+    $fees->saveFees($this->account(), ['billing_type' => 'fixed_fee', 'fixed_fee' => '900'], NULL);
+    $hours_only = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $this->assertRefused('at least one fee', fn() => $this->sheets()->bill($hours_only, 'INV-1'));
+
+    $fees->release($this->account(), 'single');
+    $sheet = $this->sheets()->update($hours_only, [], [], NULL, ['single']);
+    self::assertSame(90000, $this->sheets()->read($sheet)['totals']['amount']);
+    $this->sheets()->bill($sheet, 'INV-1');
+    $this->assertRefused('already on billing sheet', fn() => $this->sheets()->create($this->account(), '2026-09-01', '2026-09-30', NULL, NULL, [
+      'single',
+    ]));
+    try {
+      $this->account()->set('fixed_fee', '1')->save();
+      self::fail('A billed fee changed.');
+    }
+    catch (\DomainException $error) {
+      self::assertStringContainsString('billing sheet', $error->getMessage());
+    }
+
+    $this->sheets()->void($sheet);
+    self::assertSame(90000, $this->sheets()->read($sheet)['totals']['amount'], 'The voided sheet reads as billed.');
+    $again = $this->sheets()->create($this->account(), '2026-09-01', '2026-09-30', NULL, NULL, ['single']);
+    self::assertSame('INV-2', $this->sheets()->bill($again, 'INV-2')->get('external_reference')->value);
+  }
+
+  /**
+   * Non-billable time is never billed, also from a draft made before.
+   */
+  public function testNonBillableAccountIsNeverBilled(): void {
+    $this->worklog('2026-08-04');
+    $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $non_billable = fn(): int => $this->account()->set('billing_type', 'non_billable')->set('hourly_rate', NULL)->save();
+    try {
+      $non_billable();
+      self::fail('An account with a draft became non-billable.');
+    }
+    catch (\DomainException $error) {
+      self::assertStringContainsString('draft billing sheet', $error->getMessage());
+    }
+
+    // A draft left from before the change was refused.
+    $this->storeType('non_billable');
+    $this->assertRefused('non-billable', fn() => $this->sheets()->bill($sheet, 'INV-1'));
+    self::assertSame('draft', $this->reload($sheet)->get('state')->value);
+    $this->account()->set('name', 'Renamed')->save();
+
+    $this->storeType('time_material');
+    $this->sheets()->void($sheet);
+    $non_billable();
+    self::assertSame('non_billable', $this->account()->get('billing_type')->value);
+  }
+
+  /**
+   * Stores a billing type without a rate, past the account's checks.
+   */
+  private function storeType(string $type): void {
+    $this->container->get('database')->update('bb_track_account')
+      ->fields(['billing_type' => $type, 'hourly_rate' => NULL])
+      ->condition('id', $this->accountId)
+      ->execute();
+    $this->account();
   }
 
   /**

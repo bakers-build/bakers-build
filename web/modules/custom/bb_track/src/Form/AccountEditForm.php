@@ -28,6 +28,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * chosen type and budget render; htmx re-renders them when either changes.
  * Without JavaScript the stored type's fields show, and a save of another
  * type is validated against that type's rules.
+ *
+ * Milestones, monthly fees and non-billable budgets have no fields here: such
+ * an account keeps its type and terms, and only the plain fields show.
  */
 final class AccountEditForm extends WrappedDialogFormBase {
 
@@ -115,6 +118,7 @@ final class AccountEditForm extends WrappedDialogFormBase {
     }
     $form_state->set('project', $bb_project);
     $form_state->set('account_id', $bb_track_account?->id());
+    $form_state->set('fee_planned', $bb_track_account?->get('fee_planned')->value);
     $form['#cache']['max-age'] = 0;
     $form['#theme'] = 'bb_create_dialog';
     $form['#title'] = $bb_track_account ? $this->t('Edit billing account') : $this->t('New billing account');
@@ -136,17 +140,9 @@ final class AccountEditForm extends WrappedDialogFormBase {
       '#maxlength' => 255,
       '#picker_region' => 'lines',
     ];
-    $types = $this->options('billing_type');
-    $type = $this->current($form_state, 'billing_type', $bb_track_account, $types);
-    $form['billing_type'] = [
-      '#type' => 'select',
-      '#title' => $this->t('Type'),
-      '#options' => $types,
-      '#default_value' => $type,
-      '#required' => TRUE,
-    ];
-    $form['terms'] = ['#type' => 'container', '#attributes' => ['id' => self::TERMS_ID]]
-      + $this->termElements($form_state, $type, $bb_track_account);
+    if (!$bb_track_account instanceof Account || $this->showsTerms($bb_track_account)) {
+      $form += $this->typeElements($form_state, $bb_track_account);
+    }
     $form['active'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Active'),
@@ -172,9 +168,43 @@ final class AccountEditForm extends WrappedDialogFormBase {
       ],
     ];
     $form['#attached']['library'][] = 'core/components.bb_theme--option_picker';
-    $this->attachTermsRefresh($form);
+    if (isset($form['billing_type'])) {
+      $this->attachTermsRefresh($form);
+    }
     $this->attachDialogHtmx($form);
     return $form;
+  }
+
+  /**
+   * Whether the dialog has a field for everything the account stores.
+   */
+  private function showsTerms(Account $billing_account): bool {
+    return in_array(AccountValidation::feeKind($billing_account), [NULL, 'single'], TRUE)
+      && ($billing_account->get('billing_type')->value !== 'non_billable' || $billing_account->get('budget_kind')->value === 'none');
+  }
+
+  /**
+   * The type select and the terms it shows.
+   *
+   * @return array<string, array<string, mixed>>
+   *   Form elements keyed by name.
+   */
+  private function typeElements(FormStateInterface $form_state, ?Account $billing_account): array {
+    $types = $this->options('billing_type');
+    $type = $this->current($form_state, 'billing_type', $billing_account, $types);
+    return [
+      'billing_type' => [
+        '#type' => 'select',
+        '#title' => $this->t('Type'),
+        '#options' => $types,
+        '#default_value' => $type,
+        '#required' => TRUE,
+      ],
+      'terms' => [
+        '#type' => 'container',
+        '#attributes' => ['id' => self::TERMS_ID],
+      ] + $this->termElements($form_state, $type, $billing_account),
+    ];
   }
 
   /**
@@ -289,7 +319,8 @@ final class AccountEditForm extends WrappedDialogFormBase {
    * {@inheritdoc}
    */
   public function validateForm(array &$form, FormStateInterface $form_state): void {
-    foreach (AccountValidation::terms($this->postedTerms($form, $form_state)) as $name => $message) {
+    $terms = $this->postedTerms($form, $form_state);
+    foreach ($terms === [] ? [] : AccountValidation::terms($terms) as $name => $message) {
       $form_state->setErrorByName($name, $message);
     }
   }
@@ -298,10 +329,18 @@ final class AccountEditForm extends WrappedDialogFormBase {
    * The type and the terms it shows; hidden terms are not taken.
    *
    * @return array<string, mixed>
-   *   Terms in the shape AccountValidation::terms() reads.
+   *   Terms in the shape AccountValidation::terms() reads; empty when the
+   *   dialog shows none, which leaves the stored ones.
    */
   private function postedTerms(array $form, FormStateInterface $form_state): array {
+    if (!isset($form['billing_type'])) {
+      return [];
+    }
     $terms = ['billing_type' => (string) $form_state->getValue('billing_type'), 'budget_kind' => 'none'];
+    if ($terms['billing_type'] === 'fixed_fee') {
+      // The dialog has no field for the planned date; keep it.
+      $terms['fee_planned'] = $form_state->get('fee_planned');
+    }
     foreach (Element::children($form['terms']) as $name) {
       $value = $form_state->getValue($name);
       $terms[$name] = match (TRUE) {

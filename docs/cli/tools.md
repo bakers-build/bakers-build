@@ -80,7 +80,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_ticket_list` | `project` (UUID); `limit`, `offset`; optional `closed` (bool), `sort` (`id` or `-changed`) | Readable tickets, closed ones too, oldest first: `id` (UUID), `identifier`, `title`, `url`, `origin`, `state`, `links` (`uri`, `title`), `labels` (names), `frozen`, `frozen_at` (ISO 8601 or `null`), `parent` (UUID, `null` when unreadable), `closed`, `ticket_type`, `changed` and `active_run` (`id`, `state` or `null`) |
 | `bakers_ticket_create` | `title`, `workflow`, `project`; optional `description`, `type`, `recipe`, `parent`, `branch_name`, `base_branch`, `assignee`, `reviewers` (user UUIDs), `blocked_by`, `priority`, `origin` | Create a ticket; returns `title`, `url` and `origin` too. Ineligible people are skipped |
 | `bakers_ticket_import` | create inputs except `base_branch`, plus `origin`, `created`; optional `changed`, `state`, `author`, `number` | Workspace leads: import with source times, state, author and number; no mail, no run |
-| `bakers_ticket_update` | `ticket`; any of `title`, `description`, `conductor`, `assignee`, `frozen`, `priority`, `time_estimate`, `origin`, `base_branch`, `parent`, and `_add`/`_remove` lists of `labels`, `environments`, `referenced_tickets`, `reviewers`, `links`, `blocked_by` | Edit a ticket; omitted values stay; `assignee` takes a user UUID or `""`; `priority: 0` and `""` for `origin`, `base_branch` or `parent` clear them; a [forbidden](/configuration/project/runners-and-variants#who-may-assign-this-runner) `conductor` is refused; closed tickets take only `time_estimate`/`origin` |
+| `bakers_ticket_update` | `ticket`; any of `title`, `description`, `conductor`, `assignee`, `frozen`, `priority`, `time_estimate`, `origin`, `base_branch`, `parent`, `milestone`, and `_add`/`_remove` lists of `labels`, `environments`, `referenced_tickets`, `reviewers`, `links`, `blocked_by` | Edit a ticket; omitted values stay; `assignee` takes a user UUID or `""`; `priority: 0` and `""` for `origin`, `base_branch`, `parent` or `milestone` clear them; a [forbidden](/configuration/project/runners-and-variants#who-may-assign-this-runner) `conductor` is refused; closed tickets take only `time_estimate`/`origin` |
 | `bakers_ticket_classify` | `ticket`; `recipe`, `type` or both | Set recipe and type by name |
 | `bakers_ticket_transition` | `ticket`; `state`, `links` or both | Change the state or add links |
 | `bakers_ticket_template_run` | `template` (UUID); optional `title`, `description`, `workflow`, `project`, `conductor`, `labels`, `target_state` | Create a ticket from a ticket template |
@@ -92,9 +92,10 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_ticket_restart` | `tickets`, `reason` | Restart tickets as they are now |
 | `bakers_inbox_send` | `ticket`, `message` (e.g. `ports.tunnel`); optional `payload` | Send an addon message to the ticket's runner, under the same access and payload rules as the web UI, and wait up to 30 s. Returns `id`, `status` (`pending`, `running`, `done` or `failed`) and the Markdown answer `markdown`; `failed` is the addon's answer, a refusal is a tool error |
 | `bakers_inbox_read` | `message` (the UUID `bakers_inbox_send` returned) | The message's current `status` and `markdown`, without waiting |
-| `bakers_billing_sheet_*`, `bakers_worklog_billing_list`, `bakers_billing_hours`, `bakers_worklog_report` | | [Billing](/cli/billing-sheet-tools) |
+| `bakers_milestone_*` | | [Milestones](/cli/billing-sheet-tools#milestones) |
+| `bakers_billing_account_*`, `bakers_billing_sheet_*`, `bakers_worklog_billing_list`, `bakers_billing_hours`, `bakers_worklog_report` | | [Billing](/cli/billing-sheet-tools) |
 
-`bakers tools` lists what your identity may call here, including tools this table omits. Type, recipe and label names are reused, or created in the ticket's workspace.
+`bakers tools` lists everything your identity may call here. Type, recipe and label names are reused, or created in the ticket's workspace.
 
 ## Writing tickets and comments
 

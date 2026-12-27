@@ -21,6 +21,9 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 final class AccountTest extends WorkTimeTestBase {
 
+  use BillingSheetFixtureTrait;
+  use FeeFixtureTrait;
+
   /**
    * Access-checked collections follow project visibility for every actor.
    */
@@ -714,6 +717,102 @@ final class AccountTest extends WorkTimeTestBase {
     assert($epic instanceof ContentEntityInterface);
     assert($child instanceof ContentEntityInterface);
     return [$epic, $child];
+  }
+
+  /**
+   * A direct save keeps milestone fees or is refused; none is ever lost.
+   */
+  public function testMilestoneFeesSurviveOtherWriters(): void {
+    $this->installFees();
+    $fee = $this->milestoneFee($this->milestone('Launch'));
+    $this->container->get('bb_track.assignments')->saveAccount((int) $this->project->id(), ['name' => 'Renamed'], $this->accountId);
+    self::assertSame(['Renamed', 'milestones'], [$this->account()->label(), $this->account()->get('fee_kind')->value]);
+    $this->assertSaveRefused('milestone fees', fn() => $this->account()->set('billing_type', 'time_material')->set('fee_kind', NULL)->save());
+    $this->assertSaveRefused('milestone fees', fn() => $this->account()->set('fee_kind', 'single')->set('fixed_fee', '5')->save());
+    self::assertNotNull($this->container->get('entity_type.manager')->getStorage('bb_track_milestone_fee')->loadUnchanged($fee->id()));
+  }
+
+  /**
+   * Only AccountFees writes milestone fees and release fields.
+   */
+  public function testFeesAndReleasesAreGuarded(): void {
+    $this->installFees();
+    $this->assertSaveRefused('released', fn() => $this->account()->set('fee_released', 1)->save());
+    $fee = $this->milestoneFee($this->milestone('Launch'));
+    $fee->checkedWrite = FALSE;
+    $this->assertSaveRefused('AccountFees', fn() => $fee->set('fee', '1')->save());
+    $this->assertSaveRefused('AccountFees', fn() => $fee->delete());
+  }
+
+  /**
+   * A fee on a draft or billed sheet is locked; a voided sheet frees it.
+   */
+  public function testTakenFeesAreLocked(): void {
+    $this->installFees();
+    $this->account()->set('billing_type', 'fixed_fee')->set('fixed_fee', '100')->save();
+    $sheet = $this->sheetWithFees('billed', 'single');
+    $this->assertSaveRefused('billing sheet', fn() => $this->account()->set('fixed_fee', '200')->save());
+    $this->assertSaveRefused('billing sheet', fn() => $this->account()->set('billing_type', 'time_material')->set('fixed_fee', NULL)->save());
+    $this->account()->set('name', 'Still editable')->save();
+    $sheet->set('state', 'voided')->save();
+    $this->account()->set('fixed_fee', '200')->save();
+    self::assertSame(200.0, (float) $this->account()->get('fixed_fee')->value);
+  }
+
+  /**
+   * A taken month stays in the range; the fee per month may change.
+   */
+  public function testTakenMonthStaysInTheRange(): void {
+    $this->installFees();
+    $this->account()->set('billing_type', 'fixed_fee')->set('fee_kind', 'monthly')->set('fixed_fee', '100')->set('month_first', '2026-01')->save();
+    $this->sheetWithFees('draft', 'month:2026-02');
+    $this->assertSaveRefused('billing sheet', fn() => $this->account()->set('month_first', '2026-03')->save());
+    $this->assertSaveRefused('billing sheet', fn() => $this->account()->set('month_last', '2026-01')->save());
+    $this->assertSaveRefused('billing sheet', fn() => $this->account()->set('fee_kind', 'single')->set('month_first', NULL)->save());
+    $this->account()->set('fixed_fee', '150')->set('month_last', '2026-02')->save();
+    self::assertSame('2026-02', $this->account()->get('month_last')->value);
+  }
+
+  /**
+   * A fee keeps its milestone; deleting the project takes both along.
+   */
+  public function testMilestoneWithFeeIsKept(): void {
+    $this->installFees();
+    $milestone = $this->milestone('Launch');
+    $this->milestoneFee($milestone);
+    $this->assertSaveRefused('still referenced', fn() => $milestone->delete());
+    $this->project->delete();
+    $types = $this->container->get('entity_type.manager');
+    foreach (['bb_milestone', 'bb_track_milestone_fee', 'bb_track_account'] as $type) {
+      self::assertSame([], $types->getStorage($type)->loadMultiple(), $type);
+    }
+  }
+
+  /**
+   * Prices of milestone fees are for project editors only.
+   */
+  public function testMilestoneFeeAccess(): void {
+    $this->installFees();
+    $fee = $this->milestoneFee($this->milestone('Launch'));
+    self::assertTrue($fee->access('view', $this->employee));
+    self::assertFalse($fee->access('view', $this->peer));
+    self::assertFalse($fee->access('update', $this->employee));
+    self::assertFalse($this->account()->get('fee_planned')->access('view', $this->peer));
+    self::assertFalse($this->account()->get('fee_released')->access('view', $this->peer));
+    self::assertFalse($this->account()->get('fee_released')->access('edit', $this->employee));
+  }
+
+  /**
+   * Asserts that the write throws with this text.
+   */
+  private function assertSaveRefused(string $message, callable $write): void {
+    try {
+      $write();
+      self::fail("Not refused: $message");
+    }
+    catch (\DomainException | \InvalidArgumentException | EntityStorageException $error) {
+      self::assertStringContainsString($message, $error->getMessage());
+    }
   }
 
 }

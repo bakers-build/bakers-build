@@ -11,7 +11,7 @@ const { After } = createBdd(test);
 const snapshots = new WeakMap<Page, { url: string; title: string; values: Record<string, string[]> }>();
 const rejectedStatuses = new WeakMap<Page, number>();
 const authenticatedCookies = new WeakMap<Page, Awaited<ReturnType<BrowserContext['cookies']>>>();
-const fields: Record<string, string> = { Assignee: 'assignee_user_id', Reviewers: 'reviewers', Runner: 'conductor_id', Priority: 'priority', Type: 'ticket_type', Recipe: 'recipe', Labels: 'labels', Parent: 'parent_id', 'Blocked by': 'blocked_by' };
+const fields: Record<string, string> = { Assignee: 'assignee_user_id', Reviewers: 'reviewers', Runner: 'conductor_id', Priority: 'priority', Type: 'ticket_type', Recipe: 'recipe', Labels: 'labels', Milestone: 'milestone_id', Parent: 'parent_id', 'Blocked by': 'blocked_by' };
 const propertyForm = (page: Page) => page.locator('form[data-form-save][action$="/property"]');
 // Confirmations land in the page's one messages place, not in the form.
 const savedMessage = (page: Page) => page.locator('#messages-status');
@@ -106,14 +106,14 @@ Then('the Properties block exposes the people pickers', async ({ page }) => {
 
 Then('the property block holds the property pickers', async ({ page }) => {
     await expect(propertyForm(page)).toHaveCount(1);
-    for (const label of ['Assignee', 'Reviewers', 'Runner', 'Type', 'Recipe', 'Labels', 'Priority', 'Parent', 'Blocked by']) {
+    for (const label of ['Assignee', 'Reviewers', 'Runner', 'Type', 'Recipe', 'Labels', 'Milestone', 'Priority', 'Parent', 'Blocked by']) {
         await reveal(page, label);
         await expect(picker(page, label).locator('[data-option-picker-trigger]')).toBeVisible();
     }
     // The rows in their groups: people, classification, execution, effort,
     // then the relations. Stall, creator and runs are the page header's.
     const labels = (await propertyForm(page).locator('[data-cell="label"]').allTextContents()).map((label) => label.trim());
-    expect(labels).toEqual(['Assignee', 'Reviewers', 'Type', 'Priority', 'Labels', 'Runner', 'Recipe', 'Estimate', 'Spent', 'Parent', 'Blocked by', 'Origin']);
+    expect(labels).toEqual(['Assignee', 'Reviewers', 'Type', 'Priority', 'Labels', 'Milestone', 'Runner', 'Recipe', 'Estimate', 'Spent', 'Parent', 'Blocked by', 'Origin']);
     await expect(page.locator('[data-canvas-region="inspector"] details > summary', { hasText: /^\s*Code/ })).toHaveCount(1);
     await expect(page.getByText('Undefined array key')).toHaveCount(0);
 });
@@ -669,6 +669,17 @@ Then(/^saving the (estimate|origin) "([^"]*)" with the manual Save button persis
     await expect(savedMessage(page)).toContainText(/bakers.build ticket .+ saved\./);
     await page.reload();
     await expect(typedInput(page, name)).toHaveValue(text);
+});
+
+// The panel opens with JavaScript only; without it the form still posts and saves the field.
+Then('submitting the property form with the milestone {string} persists it', async ({ page }, option: string) => {
+    const milestone = await picker(page, 'Milestone').getByRole('option', { name: option, exact: true, includeHidden: true }).getAttribute('data-value');
+    const { url, entries } = await formData(page);
+    const data = new URLSearchParams(entries);
+    setField(data, 'milestone_id', [milestone ?? '']);
+    expect((await post(page, url, data)).ok()).toBe(true);
+    await page.reload();
+    expect((await values(page)).milestone_id).toEqual([milestone].filter(Boolean));
 });
 
 function hasDisposableTicket(page: Page): boolean {
