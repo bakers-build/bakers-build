@@ -127,7 +127,7 @@ final class WeekCellEditor {
     }
     foreach ($posted as $key => $values) {
       $row = $stored[$key] ?? NULL;
-      $errors = $this->entryErrors($key, $values, $row);
+      $errors = $row === NULL ? self::missingErrors($key, $values) : self::storedErrors($row, $values);
       if ($errors !== []) {
         $plan['errors'][$key] = $errors;
         continue;
@@ -136,14 +136,9 @@ final class WeekCellEditor {
         $plan['delete'] = [...$plan['delete'], ...array_filter([$row])];
         continue;
       }
-      if ($row !== NULL && (self::isLocked($row) || self::isUnchanged($row, $values))) {
-        continue;
-      }
       try {
         $changed = $row === NULL ? $this->added($cell, (string) $key, $submission_id) : clone $row;
-        $plan['save'][] = $changed->set('duration_seconds', WorklogFormLayout::parseDuration($values['duration']))
-          ->set('description', trim($values['description']))
-          ->setNonBillable($values['non_billable']);
+        $plan['save'] = [...$plan['save'], ...array_filter([self::changed($changed, $values)])];
       }
       catch (\DomainException $error) {
         $plan['errors'][$key][''] = $error->getMessage();
@@ -153,33 +148,63 @@ final class WeekCellEditor {
   }
 
   /**
-   * Why a posted entry cannot be stored.
+   * The entry with the posted values, or NULL when there is nothing to store.
+   *
+   * @param \Drupal\bb_track\Entity\Worklog $entry
+   *   A copy of the stored entry, or an added one.
+   * @param PostedEntry $values
+   *   Posted values.
+   */
+  private static function changed(Worklog $entry, array $values): ?Worklog {
+    if (!$entry->isNew() && (self::isLocked($entry) || self::isUnchanged($entry, $values))) {
+      return NULL;
+    }
+    return $entry->set('duration_seconds', WorklogFormLayout::parseDuration($values['duration']))
+      ->set('description', trim($values['description']))
+      ->setNonBillable($values['non_billable']);
+  }
+
+  /**
+   * Why a posted entry the cell does not have cannot be stored.
    *
    * @param int|string $key
    *   Worklog id or new UUID.
    * @param PostedEntry $values
    *   Posted values.
-   * @param \Drupal\bb_track\Entity\Worklog|null $row
-   *   The stored entry, if the cell has it.
    *
    * @return array<string, string>
    *   Messages by field.
    */
-  private function entryErrors(int|string $key, array $values, ?Worklog $row): array {
-    if ($row === NULL) {
-      // A removed entry that is gone already is a repeated post.
-      return $values['removed'] ? [] : (is_int($key) ? ['' => self::CHANGED] : self::fieldErrors($values, NULL));
-    }
-    if (self::isLocked($row) || ($values['removed'] && !$row->access('delete'))) {
-      return $values['removed'] ? ['' => 'This entry can no longer be changed.'] : [];
-    }
-    if (!$values['removed'] && self::isUnchanged($row, $values)) {
+  private static function missingErrors(int|string $key, array $values): array {
+    if ($values['removed']) {
+      // Gone already: a repeated post.
       return [];
     }
-    if ($row->version() !== $values['version']) {
-      return ['' => self::CHANGED];
+    return is_int($key) ? ['' => self::CHANGED] : self::fieldErrors($values, NULL);
+  }
+
+  /**
+   * Why a stored entry cannot take the posted values.
+   *
+   * @param \Drupal\bb_track\Entity\Worklog $row
+   *   The stored entry.
+   * @param PostedEntry $values
+   *   Posted values.
+   *
+   * @return array<string, string>
+   *   Messages by field.
+   */
+  private static function storedErrors(Worklog $row, array $values): array {
+    if ($values['removed']) {
+      $refused = self::isLocked($row) || !$row->access('delete');
+      return array_filter([
+        '' => $refused ? 'This entry can no longer be changed.' : ($row->version() === $values['version'] ? '' : self::CHANGED),
+      ]);
     }
-    return $values['removed'] ? [] : self::fieldErrors($values, $row);
+    if (self::isLocked($row) || self::isUnchanged($row, $values)) {
+      return [];
+    }
+    return $row->version() === $values['version'] ? self::fieldErrors($values, $row) : ['' => self::CHANGED];
   }
 
   /**

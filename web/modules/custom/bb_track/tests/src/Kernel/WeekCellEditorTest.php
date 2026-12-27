@@ -82,7 +82,10 @@ final class WeekCellEditorTest extends WorkTimeTestBase {
     self::assertSame($expected, $this->editor()->check($this->cell(), $posted));
     self::assertSame($expected, $this->editor()->apply($this->cell(), $posted));
     self::assertSame([2700, 900], $this->durations());
-    $long = [$first->id() => ['description' => str_repeat('a', 2001)] + $this->posted($first), $second->id() => $this->posted($second)];
+    $long = [
+      $first->id() => ['description' => str_repeat('a', 2001)] + $this->posted($first),
+      $second->id() => $this->posted($second),
+    ];
     self::assertSame([$first->id() => ['description' => 'Description cannot exceed 2000 characters.']], $this->editor()->apply($this->cell(), $long));
   }
 
@@ -136,7 +139,7 @@ final class WeekCellEditorTest extends WorkTimeTestBase {
     foreach ([$other_day, $foreign] as $outside) {
       $posted = [$own->id() => $this->posted($own), $outside->id() => ['duration' => '5:00'] + $this->posted($outside)];
       self::assertSame([$outside->id() => ['' => 'This entry changed. Reload the week.']], $this->editor()->apply($this->cell(), $posted));
-      $posted[$outside->id()]['removed'] = TRUE;
+      $posted[$outside->id()] = ['removed' => TRUE] + $this->posted($outside);
       self::assertSame([], $this->editor()->apply($this->cell(), $posted));
       self::assertEquals(1800, $this->load($outside)->get('duration_seconds')->value);
     }
@@ -165,7 +168,7 @@ final class WeekCellEditorTest extends WorkTimeTestBase {
 
     foreach ([$billed, $approved] as $entry) {
       $posted = $locked + [$open->id() => $this->posted($this->load($open))];
-      $posted[$entry->id()]['removed'] = TRUE;
+      $posted[$entry->id()] = ['removed' => TRUE] + $this->posted($entry);
       self::assertSame([$entry->id() => ['' => 'This entry can no longer be changed.']], $this->editor()->apply($this->cell(), $posted));
     }
     self::assertCount(3, $this->durations());
@@ -275,7 +278,13 @@ final class WeekCellEditorTest extends WorkTimeTestBase {
    *   Posted values.
    */
   private function fresh(string $duration, string $description): array {
-    return ['version' => '', 'duration' => $duration, 'description' => $description, 'non_billable' => FALSE, 'removed' => FALSE];
+    return [
+      'version' => '',
+      'duration' => $duration,
+      'description' => $description,
+      'non_billable' => FALSE,
+      'removed' => FALSE,
+    ];
   }
 
   /**

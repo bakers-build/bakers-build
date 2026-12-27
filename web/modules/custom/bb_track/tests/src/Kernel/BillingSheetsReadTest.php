@@ -147,12 +147,13 @@ final class BillingSheetsReadTest extends WorkTimeTestBase {
     $this->makeNonBillable($voided);
     $this->voidWorklog($voided);
     $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $before = fn (): mixed => $this->sheets()->read($sheet)['budget']['before'] ?? NULL;
 
     self::assertSame(['type' => 'hours', 'total' => 36000, 'before' => 1800, 'this' => 3600, 'remaining' => 30600], $this->sheets()->read($sheet)['budget']);
     $this->account()->set('budget_resets_monthly', FALSE)->save();
-    self::assertSame(3600, $this->sheets()->read($sheet)['budget']['before'] ?? NULL);
+    self::assertSame(3600, $before());
     $this->account()->set('budget_kind', 'amount')->set('budget_value', '500.00')->save();
-    self::assertSame(0, $this->sheets()->read($sheet)['budget']['before'] ?? NULL);
+    self::assertSame(0, $before());
   }
 
   /**

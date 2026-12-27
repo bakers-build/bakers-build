@@ -1010,10 +1010,11 @@ final class WorklogOverviewTest extends KernelTestBase {
     $state->addBuildInfo('args', [$this->weekSelection()]);
     $form = $this->container->get('form_builder')->buildForm(WorklogWeekForm::class, $state);
     $page = new Crawler((string) $this->container->get('renderer')->renderInIsolation($form));
-    $link = $page->filter('td[data-table-refused] a');
+    $link = $page->filter('td a[aria-describedby]');
     self::assertCount(1, $link);
-    self::assertStringContainsString('2 entries', $link->text());
-    self::assertStringContainsString('no longer takes time', $page->filter('#' . $link->attr('aria-describedby'))->text());
+    self::assertStringContainsString('2 entries', (string) $link->attr('aria-label'));
+    $described = explode(' ', (string) $link->attr('aria-describedby'));
+    self::assertStringContainsString('no longer takes time', $page->filter('#' . end($described))->text());
   }
 
   /**
@@ -1085,14 +1086,38 @@ final class WorklogOverviewTest extends KernelTestBase {
   }
 
   /**
-   * A cell with two entries is locked and links to its day.
+   * A cell with two entries shows sum and count and opens their dialog.
    */
-  public function testLockedCellHasNoInput(): void {
+  public function testCellWithSeveralEntriesOpensTheirDialog(): void {
     $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
     $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 600]);
-    $markup = $this->renderView($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05']));
-    self::assertStringNotContainsString('name="cells[2026-10-05:' . $this->projectP->id() . ':0][duration]"', $markup);
-    self::assertStringContainsString('1:10 · 2 entries', $markup);
+    $page = new Crawler($this->renderView($this->overview($this->employee, ['mode' => 'week', 'date' => '2026-10-05'])));
+    self::assertCount(0, $page->filter('[name="cells[2026-10-05:' . $this->projectP->id() . ':0][duration]"]'));
+    $link = $page->filter('a[href*="/time/week/cell/2026-10-05/' . $this->projectP->id() . '/0"]');
+    self::assertCount(1, $link);
+    self::assertStringContainsString('1:10', $link->text());
+    self::assertStringEndsWith(': 1:10, 2 entries, edit', (string) $link->attr('aria-label'));
+    self::assertStringContainsString('_wrapper_format=island_dialog', (string) $link->attr('data-hx-get'));
+    parse_str((string) parse_url((string) $link->attr('href'), PHP_URL_QUERY), $query);
+    self::assertIsString($query['destination'] ?? NULL);
+    self::assertStringContainsString('date=2026-10-05', $query['destination']);
+  }
+
+  /**
+   * One proposed entry among recorded ones draws the whole cell proposed.
+   */
+  public function testCellWithAnyProposedEntryLooksProposed(): void {
+    $this->createRecorded($this->employee, ['work_date' => '2026-10-05', 'duration_seconds' => 3600]);
+    $proposed = $this->proposedRow($this->employee, '2026-10-05', 1800);
+    $submission = $proposed->get('submission_id')->entity;
+    self::assertInstanceOf(Submission::class, $submission);
+    foreach ([[], ['submission' => $submission->uuid()]] as $query) {
+      $query += ['mode' => 'week', 'date' => '2026-10-05'];
+      $page = new Crawler($this->renderView($this->overview($this->employee, $query)));
+      $link = $page->filter('a[href*="/time/week/cell/"]');
+      self::assertStringEndsWith('1:30, 2 entries, edit, proposed', (string) $link->attr('aria-label'));
+      self::assertSame(isset($query['submission']), preg_match('/[?&]submission=/', (string) $link->attr('href')) === 1);
+    }
   }
 
   /**
@@ -1375,7 +1400,8 @@ final class WorklogOverviewTest extends KernelTestBase {
       self::assertSame('1:30', $this->total($this->overview($this->employee, $query)), $mode);
       self::assertSame('1:00', $this->total($this->overview($this->employee, $query + ['billing' => 'open'])), $mode);
     }
-    self::assertSame([(int) $open->id()], $this->rowIds($this->overview($this->employee, ['mode' => 'day', 'date' => '2026-10-06', 'billing' => 'open'])));
+    $day = ['mode' => 'day', 'date' => '2026-10-06', 'billing' => 'open'];
+    self::assertSame([(int) $open->id()], $this->rowIds($this->overview($this->employee, $day)));
   }
 
   /**

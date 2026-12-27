@@ -1,9 +1,10 @@
 {# Form label. Default = uppercase field label above a text input; `inline` = the
    plain label text used to the right of a checkbox/radio. `title_display: invisible`
-   hides the label visually while keeping it for screen readers. #}
+   hides the label visually while keeping it for screen readers. A trailing
+   <span> in the title is a hint and keeps its own case. #}
 {% set vis = title_display|default('before') %}
 {% set label_classes = inline
   ? ['label', 'text-label', 'text-text-light', 'cursor-pointer', 'select-none']
-  : ['label', 'block', 'text-eyebrow', 'uppercase', 'text-state-offline-ink', 'mb-[6px]'] %}
+  : ['label', 'block', 'text-eyebrow', 'uppercase', 'text-state-offline-ink', 'mb-[6px]', '[&>span:last-child]:normal-case', '[&>span:last-child]:tracking-normal'] %}
 {% if vis == 'invisible' %}{% set label_classes = label_classes|merge(['sr-only']) %}{% endif %}
 <label{{ (attributes ?: create_attribute()).addClass(label_classes) }}{% if for %} for="{{ for }}"{% endif %}>{% if title %}{{ title }}{% endif %}</label>

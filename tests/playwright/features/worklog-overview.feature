@@ -56,10 +56,8 @@ Feature: Employees review their own time in a workspace by day and week
     Then the overview total is "4:00"
     And the week grid row "Time capture No ticket · Bread" shows "4:00" on "Total"
     And the week grid has no row "Time capture two No ticket · Bread"
-    When I open the week grid cell "Time capture No ticket · Bread" on "Tue 03"
-    Then the address includes "mode=day"
-    And the address includes "date=2026-11-03"
-    And the overview shows 2 rows
+    When I visit the overview "/bakers/time?mode=day&date=2026-11-03" for project "Time capture"
+    Then the overview shows 2 rows
     When I visit "/bakers/time?mode=day&date=2026-11-09"
     Then the overview total is "4:00"
     And the overview lists "Overview A P Monday 4:00"

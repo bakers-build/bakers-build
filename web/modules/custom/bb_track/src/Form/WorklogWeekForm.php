@@ -407,7 +407,7 @@ final class WorklogWeekForm extends FormBase {
   }
 
   /**
-   * What an input's value is: proposed, recorded, empty or a day off.
+   * What a cell's value is: proposed, recorded, empty or a day off.
    *
    * @param list<\Drupal\bb_track\Entity\Worklog> $entries
    *   Live entries of the cell.
@@ -420,7 +420,8 @@ final class WorklogWeekForm extends FormBase {
     if ($entries === []) {
       return $day_off ? 'day_off' : 'empty';
     }
-    return $entries[0]->get('state')->value === 'proposed' ? 'proposed' : 'recorded';
+    $proposed = array_filter($entries, static fn (Worklog $entry): bool => $entry->get('state')->value === 'proposed');
+    return $proposed === [] ? 'recorded' : 'proposed';
   }
 
   /**
@@ -524,7 +525,7 @@ final class WorklogWeekForm extends FormBase {
   }
 
   /**
-   * One day cell: an input for zero or one entry, a locked link otherwise.
+   * One day cell: an input for zero or one entry, a dialog link for several.
    *
    * @param \Drupal\bb_track\WorklogSelection $selection
    *   The active selection.
@@ -546,7 +547,7 @@ final class WorklogWeekForm extends FormBase {
     [$date, $row_key] = explode(':', $key, 2);
     $typed = $posted['duration'] ?? NULL;
     $sum = self::seconds($entries);
-    $locked = $this->lockedCell($entries, $date, $row_key, $sum);
+    $locked = $this->lockedCell($selection, $key, $entries, $sum);
     if ($locked !== NULL) {
       return $locked;
     }
@@ -574,23 +575,23 @@ final class WorklogWeekForm extends FormBase {
   }
 
   /**
-   * The read-only cell of several, billed or approved entries, else NULL.
+   * The cell of several, or of one billed or approved entry, else NULL.
    *
+   * @param \Drupal\bb_track\WorklogSelection $selection
+   *   The active selection.
+   * @param string $key
+   *   The "date:project:ticket" cell key.
    * @param list<\Drupal\bb_track\Entity\Worklog> $entries
    *   Live entries of the cell.
-   * @param string $date
-   *   Y-m-d.
-   * @param string $row_key
-   *   The "project:ticket" row key.
    * @param int $sum
    *   Seconds of the cell.
    *
    * @return array<string, mixed>|null
    *   Cell of bb_theme:table.
    */
-  private function lockedCell(array $entries, string $date, string $row_key, int $sum): ?array {
+  private function lockedCell(WorklogSelection $selection, string $key, array $entries, int $sum): ?array {
     if (count($entries) > 1) {
-      return $this->multiEntryCell($date, $row_key, $sum, count($entries));
+      return $this->multiEntryCell($selection, $key, $entries, $sum);
     }
     $entry = $entries[0] ?? NULL;
     $duration = WorklogFormLayout::formatDuration($sum);
@@ -602,22 +603,48 @@ final class WorklogWeekForm extends FormBase {
   }
 
   /**
-   * The locked link cell shown for more than one entry on a day.
+   * The cell of several entries: sum and count, opening them in the dialog.
+   *
+   * @param \Drupal\bb_track\WorklogSelection $selection
+   *   The active selection.
+   * @param string $key
+   *   The "date:project:ticket" cell key.
+   * @param list<\Drupal\bb_track\Entity\Worklog> $entries
+   *   Live entries of the cell.
+   * @param int $sum
+   *   Their seconds.
    *
    * @return array<string, mixed>
    *   Cell of bb_theme:table.
    */
-  private function multiEntryCell(string $date, string $row_key, int $sum, int $count): array {
-    [$project, $ticket] = array_map('intval', explode(':', $row_key));
-    $query = ['mode' => 'day', 'date' => $date, 'project' => (string) $project] + ($ticket > 0 ? ['ticket' => (string) $ticket] : []);
+  private function multiEntryCell(WorklogSelection $selection, string $key, array $entries, int $sum): array {
+    [$date, $project, $ticket] = explode(':', $key);
+    $url = Url::fromRoute('bb_track.week.cell', ['date' => $date, 'project' => $project, 'ticket' => $ticket]);
+    if ($selection->submission !== NULL) {
+      // An entry added in the dialog joins the submission under review.
+      $url->setOption('query', ['submission' => $selection->submission['uuid']]);
+    }
+    $total = WorklogFormLayout::formatDuration($sum);
+    $parts = array_map(static fn (Worklog $entry): string => self::duration($entry), $entries);
     return [
-      'kind' => 'link',
-      'value' => (string) $this->t('@total · @count entries', [
-        '@total' => WorklogFormLayout::formatDuration($sum),
-        '@count' => $count,
+      'kind' => 'entries',
+      'value' => $total,
+      'count' => count($entries),
+      'label' => self::dayLabel($date) . ' · ' . $this->labels->name($project . ':' . $ticket) . ': '
+        . $this->t('@total, @count entries, edit', ['@total' => $total, '@count' => count($entries)]),
+      'exact' => (string) $this->t('@count entries · @parts · click to edit', [
+        '@count' => count($entries),
+        '@parts' => implode(' + ', $parts),
       ]),
-      'url' => Url::fromRoute('<current>', [], ['query' => $query])->toString(),
-    ];
+      'look' => $this->look($entries, FALSE),
+    ] + $this->dialogLink($url, $this->weekAddress($selection));
+  }
+
+  /**
+   * An entry's duration as H:MM.
+   */
+  private static function duration(Worklog $entry): string {
+    return WorklogFormLayout::formatDuration((int) $entry->get('duration_seconds')->value);
   }
 
   /**

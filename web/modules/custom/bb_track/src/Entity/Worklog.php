@@ -160,6 +160,13 @@ final class Worklog extends ContentEntityBase implements EntityOwnerInterface {
   }
 
   /**
+   * Whether the entry is only proposed, so not booked yet.
+   */
+  public function isProposed(): bool {
+    return $this->get('state')->value === 'proposed';
+  }
+
+  /**
    * Whether this time never goes on a billing sheet.
    */
   public function isNonBillable(): bool {

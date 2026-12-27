@@ -154,7 +154,7 @@ final class BillingStatusTest extends WorkTimeTestBase {
   /**
    * An entry on a billing sheet is refused, on the entity and in storage.
    */
-  public function testEntryOnASheetCannotBecomeNonBillable(): void {
+  public function testSheetEntryCannotBecomeNonBillable(): void {
     $entry = $this->worklog('2026-08-04');
     $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
     $version = $this->load($entry)->version();

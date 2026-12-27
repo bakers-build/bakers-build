@@ -13,6 +13,7 @@ use Drupal\bb_core\Entity\BbGroupInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_track\Entity\Worklog;
+use Drupal\bb_track\WeekSheetCell;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -44,6 +45,15 @@ final class WorklogFormAccess {
       }
     }
     return $denied;
+  }
+
+  /**
+   * Allows a week cell to whoever has own entries in it.
+   */
+  public static function cell(string $date, string $project, string $ticket, AccountInterface $account): AccessResultInterface {
+    $cell = new WeekSheetCell($date, (int) $project, (int) $ticket ?: NULL, '', NULL, NULL);
+    $own = $account->isAnonymous() ? [] : \Drupal::service('bb_track.week_sheet')->stored($cell, (int) $account->id());
+    return AccessResult::allowedIf($own !== [])->setCacheMaxAge(0);
   }
 
   /**

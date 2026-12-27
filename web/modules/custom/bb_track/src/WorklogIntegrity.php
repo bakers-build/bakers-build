@@ -82,7 +82,8 @@ final class WorklogIntegrity {
       throw new \DomainException('Billing sheet membership changes only through its billing sheet.');
     }
     $statuses = [$entry->get('billing_status')->value, $original?->get('billing_status')->value ?? 'open'];
-    if ($statuses[0] !== $statuses[1] && ($entry->get('billing_sheet_id')->target_id || array_diff($statuses, ['open', 'non_billable']))) {
+    $by_sheet = $entry->get('billing_sheet_id')->target_id || array_diff($statuses, ['open', 'non_billable']);
+    if ($statuses[0] !== $statuses[1] && $by_sheet) {
       throw new \DomainException('Billing status changes only through its billing sheet.');
     }
     // A draft member moved to another account drops out of the draft.

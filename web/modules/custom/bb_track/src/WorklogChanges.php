@@ -22,7 +22,15 @@ final class WorklogChanges {
   /**
    * Audited fields.
    */
-  public const FIELDS = ['work_date', 'duration_seconds', 'description', 'project_id', 'ticket_id', 'account_id', 'billing_status'];
+  public const FIELDS = [
+    'work_date',
+    'duration_seconds',
+    'description',
+    'project_id',
+    'ticket_id',
+    'account_id',
+    'billing_status',
+  ];
 
   /**
    * Constructs the service.

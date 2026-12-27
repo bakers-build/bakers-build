@@ -17,15 +17,16 @@ How lead work uses sheets, and what open, draft and billed hours are, is in [Rec
 
 ## Billing status
 
-Every worklog has a billing status that only its billing sheet sets:
+Its billing sheet sets a worklog's billing status; only `non_billable` is chosen by a person:
 
 | Status | Worklogs |
 |---|---|
 | `open` | On no billing sheet: the hours still to be billed |
+| `non_billable` | Marked **Non-billable** in the web app; `bakers_billing_sheet_create` leaves them out by period and refuses them by UUID |
 | `draft` | On a draft sheet |
 | `billed` | On a billed sheet |
 
-Billing hours are recorded and approved worklogs that are not voided; proposals never count. Open + Draft + Billed equals the **Hours** column of Insights → **Billing**, and `bakers_billing_hours` returns the same figures. The **Billing** filter of every time view and `bakers_worklog_list`'s `billing_status` (your own worklogs) use the same definition.
+Billing hours are recorded and approved worklogs that are not voided; proposals never count. **Hours** in Insights → **Billing** is Open + Draft + Billed plus non-billable time, which counts in the hours and an hours budget but has no column of its own; `bakers_billing_hours` returns the same figures. The **Billing** filter of every time view and `bakers_worklog_list`'s `billing_status` (your own worklogs) use the same definition.
 
 ## Booked time on your projects
 
