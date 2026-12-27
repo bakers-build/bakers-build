@@ -266,7 +266,7 @@ final class WorklogCellForm extends FormBase implements TrustedCallbackInterface
         'removed' => ['#type' => 'hidden', '#default_value' => '0'],
       ];
       if (!$removed) {
-        $elements[$key] += $this->card($key, ++$number, $entry, $form_state->get('focus') === $key);
+        $elements[$key] += $this->card($key, ++$number, $entry, is_array($posted) ? $posted : [], $form_state->get('focus') === $key);
       }
     }
     return $elements;
@@ -275,13 +275,28 @@ final class WorklogCellForm extends FormBase implements TrustedCallbackInterface
   /**
    * The visible controls of one entry.
    *
+   * What the browser just posted stays editable, also when the entry was locked
+   * only after the dialog opened: the editor refuses the change, while Form API
+   * would replace the typed value of a disabled control by the stored one.
+   *
+   * @param int|string $key
+   *   Worklog id or new UUID.
+   * @param int $number
+   *   The entry's position.
+   * @param \Drupal\bb_track\Entity\Worklog|null $entry
+   *   The stored entry, or NULL for an added one.
+   * @param array<string, mixed> $posted
+   *   The entry's raw input; a browser posts no disabled control.
+   * @param bool $focus
+   *   Whether the entry takes the focus.
+   *
    * @return array<string, mixed>
    *   Elements duration, description, non_billable and remove or badge.
    *
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function card(int|string $key, int $number, ?Worklog $entry, bool $focus): array {
-    $locked = $entry !== NULL && WeekCellEditor::isLocked($entry);
+  private function card(int|string $key, int $number, ?Worklog $entry, array $posted, bool $focus): array {
+    $locked = $entry !== NULL && !isset($posted['duration']) && WeekCellEditor::isLocked($entry);
     $card = [
       '#label' => (string) $this->t('Entry @number', ['@number' => $number]),
       'duration' => [
@@ -314,7 +329,7 @@ final class WorklogCellForm extends FormBase implements TrustedCallbackInterface
         '#title' => $this->t('Non-billable'),
         '#default_value' => (bool) $entry?->isNonBillable(),
         // An entry on a draft sheet stays billable.
-        '#disabled' => $locked || ($entry !== NULL && !$entry->get('billing_sheet_id')->isEmpty()),
+        '#disabled' => $locked || ($entry !== NULL && empty($posted['non_billable']) && !$entry->get('billing_sheet_id')->isEmpty()),
         '#bb_inline_error' => TRUE,
       ],
     ];
@@ -448,11 +463,10 @@ final class WorklogCellForm extends FormBase implements TrustedCallbackInterface
   private function setErrors(array $form, FormStateInterface $form_state, array $errors): void {
     foreach ($errors as $key => $messages) {
       foreach ($messages as $field => $message) {
-        // A message about the whole entry stands at its first field. A
-        // disabled or removed entry has none to correct.
+        // A message about the whole entry stands at its first field. A removed
+        // entry has none; its key keeps the message apart from the others.
         $field = $field === '' ? 'duration' : $field;
-        $element = $form['cards']['entries'][$key][$field] ?? NULL;
-        $name = $element === NULL || !empty($element['#disabled']) ? '' : "entries][$key][$field";
+        $name = isset($form['cards']['entries'][$key][$field]) ? "entries][$key][$field" : (string) $key;
         $form_state->setErrorByName($name, $message);
       }
     }
@@ -461,26 +475,11 @@ final class WorklogCellForm extends FormBase implements TrustedCallbackInterface
   /**
    * The posted entries, as the editor takes them.
    *
-   * Form API gives a disabled control its stored value. When the entry was
-   * locked only after the dialog opened, the browser still posted what was
-   * typed: the editor gets that, so it refuses the change instead of losing it.
-   *
    * @return array<int|string, PostedEntry>
    *   Entries by worklog id or new UUID.
    */
   private function posted(FormStateInterface $form_state): array {
     $entries = array_filter((array) $form_state->getValue('entries'), is_array(...));
-    foreach ($entries as $key => $values) {
-      $typed = $form_state->getUserInput()['entries'][$key] ?? [];
-      // Without a posted duration the entry was locked from the start.
-      if (is_string($typed['duration'] ?? NULL) && is_string($typed['description'] ?? NULL)) {
-        $entries[$key] = [
-          'duration' => $typed['duration'],
-          'description' => $typed['description'],
-          'non_billable' => $typed['non_billable'] ?? NULL,
-        ] + $values;
-      }
-    }
     return array_map(static fn (array $values): array => [
       'version' => (string) ($values['version'] ?? ''),
       'duration' => (string) ($values['duration'] ?? ''),

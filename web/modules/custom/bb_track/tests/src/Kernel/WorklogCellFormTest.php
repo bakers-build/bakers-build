@@ -11,6 +11,7 @@ use Drupal\Core\Render\Element;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\Url;
+use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\Form\WorklogCellForm;
@@ -193,13 +194,88 @@ final class WorklogCellFormTest extends WorkTimeTestBase {
    */
   public function testUntouchedEntryLockedSinceOpeningBlocksNothing(): void {
     $locked = $this->entry(2700);
+    $locked->set('description', "First line\nSecond line")->save();
+    $locked = $this->load($locked);
     $open = $this->entry(900);
     $typed = $this->input([$open, $locked], ['duration' => '0:30']);
-    $typed['entries'][$locked->id()]['duration'] = '0:45';
+    $typed['entries'][$locked->id()] = ['duration' => '0:45', 'description' => "First line\r\nSecond line"] + $typed['entries'][$locked->id()];
     $this->approve($locked);
     [, $state] = $this->post($typed + ['op' => 'Apply']);
     self::assertSame([], $state->getErrors());
     self::assertEquals(1800, $this->load($open)->get('duration_seconds')->value);
+  }
+
+  /**
+   * Remove on an entry locked since opening does not act as Apply.
+   */
+  public function testRemoveOfAnEntryLockedSinceOpeningStoresNothing(): void {
+    $open = $this->entry(2700);
+    $locked = $this->entry(900);
+    $typed = $this->input([$open, $locked], ['duration' => '1:15']);
+    $this->approve($locked);
+    [$form, $state] = $this->post($typed + ['remove_' . $locked->id() => 'Remove']);
+    self::assertSame([], $state->getErrors());
+    self::assertSame([], $this->container->get('messenger')->messagesByType('status'));
+    self::assertEquals(2700, $this->load($open)->get('duration_seconds')->value);
+
+    [$form, $state] = $this->post($this->sent($form) + ['op' => 'Apply']);
+    self::assertSame(['This entry can no longer be changed.'], array_values(array_map('strval', $state->getErrors())));
+    self::assertSame('1:15', $this->page($form)->filter('[name="entries[' . $open->id() . '][duration]"]')->attr('value'));
+    self::assertEquals(2700, $this->load($open)->get('duration_seconds')->value);
+    self::assertEquals(900, $this->load($locked)->get('duration_seconds')->value);
+  }
+
+  /**
+   * Add entry keeps what was typed into an entry locked since opening.
+   */
+  public function testAddEntryKeepsTheChangeOfAnEntryLockedSinceOpening(): void {
+    $changes = [
+      'approved' => ['duration' => '1:30'],
+      'draft' => ['duration' => '0:45', 'non_billable' => '1'],
+    ];
+    foreach ($changes as $case => $change) {
+      $entry = $this->entry(2700);
+      $typed = $this->input([$entry], $change);
+      $case === 'approved' ? $this->approve($entry) : $this->draftMonday();
+      [$form] = $this->post($typed + ['add_entry' => 'Add entry']);
+      $sent = $this->sent($form);
+      foreach (array_keys($sent['entries']) as $key) {
+        if (!is_int($key)) {
+          $sent['entries'][$key] = ['duration' => '0:30', 'description' => 'Added'] + $sent['entries'][$key];
+        }
+      }
+      self::assertCount(2, $sent['entries'], $case);
+      [$form, $state] = $this->post($sent + ['op' => 'Apply']);
+      $field = $case === 'approved' ? 'duration' : 'non_billable';
+      self::assertSame(['entries][' . $entry->id() . '][' . $field], array_keys($state->getErrors()), $case);
+      self::assertSame([], $this->container->get('messenger')->messagesByType('status'), $case);
+      $values = $this->sent($form)['entries'][$entry->id()];
+      self::assertSame($typed['entries'][$entry->id()][$field], $values[$field] ?? NULL, $case);
+      self::assertCount(1, $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadByProperties(['voided' => 0]), $case);
+      $this->container->get('messenger')->deleteAll();
+      $this->container->get('database')->update('bb_track_worklog')->fields(['voided' => 1])->execute();
+      $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache();
+    }
+  }
+
+  /**
+   * Every refused entry shows its own message and keeps its typed values.
+   */
+  public function testEachEntryLockedSinceOpeningShowsItsError(): void {
+    $billed = $this->entry(2700);
+    $typed = $this->input([$billed], ['duration' => '1:30', 'description' => 'Refined']);
+    $this->billMonday();
+    $drafted = $this->entry(900);
+    $typed['entries'] += $this->input([$drafted], ['non_billable' => '1'])['entries'];
+    $this->draftMonday();
+    [$form, $state] = $this->post($typed + ['op' => 'Apply']);
+    self::assertSame([
+      'entries][' . $billed->id() . '][duration' => 'This entry changed. Reload the week.',
+      'entries][' . $drafted->id() . '][non_billable' => 'This entry is on a billing sheet and stays billable.',
+    ], array_map('strval', $state->getErrors()));
+    $values = $this->sent($form)['entries'];
+    self::assertSame(['1:30', 'Refined'], [$values[$billed->id()]['duration'], $values[$billed->id()]['description']]);
+    self::assertSame('1', $values[$drafted->id()]['non_billable'] ?? NULL);
   }
 
   /**
@@ -208,7 +284,7 @@ final class WorklogCellFormTest extends WorkTimeTestBase {
   public function testNonBillableIsRefusedOnceOnDraftSheet(): void {
     $entry = $this->entry(2700);
     $typed = $this->input([$entry], ['duration' => '0:45', 'non_billable' => '1']);
-    $this->sheets()->create($this->account(), '2026-08-03', '2026-08-03', NULL, NULL);
+    $this->draftMonday();
     [, $state] = $this->post($typed + ['op' => 'Apply']);
     self::assertSame(['This entry is on a billing sheet and stays billable.'], array_values(array_map('strval', $state->getErrors())));
     self::assertSame([], $this->container->get('messenger')->messagesByType('status'));
@@ -312,6 +388,8 @@ final class WorklogCellFormTest extends WorkTimeTestBase {
    */
   private function post(array $input): array {
     $state = new FormState();
+    // Form API remembers errors per request, not per form state.
+    $state->clearErrors();
     $state->addBuildInfo('args', array_values($this->cell()));
     $this->pushRequest([], 'POST');
     $state->setUserInput($input + [
@@ -378,6 +456,20 @@ final class WorklogCellFormTest extends WorkTimeTestBase {
   }
 
   /**
+   * The entries the browser sends from the answered form.
+   *
+   * @param array<string, mixed> $form
+   *   The form.
+   *
+   * @return array{entries: array<int|string, array<string, string>>}
+   *   Raw input, without disabled controls.
+   */
+  private function sent(array $form): array {
+    $page = new Crawler((string) $this->container->get('renderer')->renderInIsolation($form), 'http://localhost/');
+    return ['entries' => $page->filter('form')->form()->getPhpValues()['entries']];
+  }
+
+  /**
    * Makes the cell's address the current request.
    *
    * @param array<string, string> $query
@@ -392,10 +484,17 @@ final class WorklogCellFormTest extends WorkTimeTestBase {
   }
 
   /**
+   * Puts all open time of Monday on a draft sheet.
+   */
+  private function draftMonday(): BillingSheet {
+    return $this->sheets()->create($this->account(), '2026-08-03', '2026-08-03', NULL, NULL);
+  }
+
+  /**
    * Bills all open time of Monday.
    */
   private function billMonday(): void {
-    $this->sheets()->bill($this->sheets()->create($this->account(), '2026-08-03', '2026-08-03', NULL, NULL), 'INV-1');
+    $this->sheets()->bill($this->draftMonday(), 'INV-1');
   }
 
   /**
