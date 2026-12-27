@@ -475,7 +475,7 @@
     {%- set tip_id = 'table-exact-' ~ random(1000000) -%}
     {%- set described = [c.exact ? tip_id : '', c.look == 'error' ? c.described_by|default('') : '']|filter(id => id is not empty) -%}
     {%- set entries_attributes = create_attribute()
-      .addClass(['relative', 'inline-flex', 'items-center', 'justify-end', 'w-20', 'h-control', 'max-md:min-h-touch', 'px-2.75', 'bg-surface', 'border', 'rounded-sm', 'text-body', 'text-text', 'tabular-nums', 'no-underline', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'])
+      .addClass(['relative', 'inline-flex', 'items-center', 'justify-end', 'w-20', 'h-control', 'max-md:min-h-touch', 'px-stack', 'bg-surface', 'border', 'rounded-sm', 'text-body', 'text-text', 'tabular-nums', 'no-underline', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'])
       .addClass(c.look == 'error' ? ['border-state-unassigned'] : (c.look == 'proposed' ? ['border-dashed', 'border-control-border'] : ['border-control-border']))
       .setAttribute('href', c.url|default('#'))
       .setAttribute('data-hx-boost', 'false')
