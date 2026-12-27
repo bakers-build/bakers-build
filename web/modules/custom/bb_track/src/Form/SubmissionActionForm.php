@@ -49,7 +49,8 @@ final class SubmissionActionForm extends FormBase {
   public function buildForm(array $form, FormStateInterface $form_state, array $submissions = []): array {
     $form['#attributes']['data-hx-boost'] = 'false';
     $form['#attributes']['autocomplete'] = 'off';
-    $form['actions'] = ['#type' => 'actions', '#theme_wrappers' => ['container__form_actions']];
+    // The card around the form owns the layout.
+    $form['actions'] = ['#type' => 'actions', '#theme_wrappers' => []];
     $own = [];
     foreach ($submissions as $submission) {
       if (!$submission instanceof Submission || (int) $submission->getOwnerId() !== (int) $this->currentUser()->id()) {
@@ -59,10 +60,9 @@ final class SubmissionActionForm extends FormBase {
       $state = $submission->get('state')->value;
       if ($state === 'proposed') {
         $form['actions']['discard_' . $submission->id()] = $this->button('discard_' . $submission->id(), (string) $this->t('Discard proposal'));
-        $form['actions']['discard_' . $submission->id()]['#bb_variant'] = 'danger';
       }
       elseif ($state === 'draft') {
-        $form['actions']['submit_' . $submission->id()] = $this->button('submit_' . $submission->id(), (string) $this->t('Submit'));
+        $form['actions']['submit_' . $submission->id()] = $this->button('submit_' . $submission->id(), (string) $this->t('Submit week'));
       }
     }
     $form_state->set('submissions', array_keys($own));
@@ -119,6 +119,7 @@ final class SubmissionActionForm extends FormBase {
       '#type' => 'submit',
       '#name' => $name,
       '#value' => $label,
+      '#bb_variant' => 'neutral',
       '#theme_wrappers' => ['input__submit__bb_button'],
     ];
   }

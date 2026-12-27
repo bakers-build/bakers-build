@@ -58,6 +58,105 @@ final class WeekSheet {
   }
 
   /**
+   * Whether the selection is the viewer's editable timesheet.
+   *
+   * A billing filter shows it read-only: the timesheet cannot be filtered.
+   */
+  public function isEditable(WorklogSelection $selection): bool {
+    return $selection->mode === 'week' && $selection->isOwn() && $selection->billing === NULL;
+  }
+
+  /**
+   * Grid rows: stored cells grouped by project/ticket plus added rows.
+   *
+   * @param \Drupal\bb_track\WorklogSelection $selection
+   *   The own week.
+   * @param string $added
+   *   The address's `rows` value: "project:ticket" keys chosen in Add row.
+   *
+   * @return array<string, array<string, list<\Drupal\bb_track\Entity\Worklog>>>
+   *   Day cells keyed by "project:ticket", then by date.
+   */
+  public function rows(WorklogSelection $selection, string $added): array {
+    $rows = [];
+    foreach (array_keys($this->cells($selection->viewer, $selection->weekStart, $selection->submission['id'] ?? NULL)) as $key) {
+      [, $project, $ticket] = explode(':', $key);
+      if ($this->isShown($selection, (int) $project, (int) $ticket)) {
+        $rows[$project . ':' . $ticket] = [];
+      }
+    }
+    foreach ($this->addedRows($added) as $key) {
+      $rows[$key] = [];
+    }
+    // A shown row shows every stored day, also those outside the submission:
+    // an empty input over a stored entry would make Save stale.
+    foreach ($this->cells($selection->viewer, $selection->weekStart, NULL) as $key => $entries) {
+      [$date, $project, $ticket] = explode(':', $key);
+      if (isset($rows[$project . ':' . $ticket])) {
+        $rows[$project . ':' . $ticket][$date] = $entries;
+      }
+    }
+    return $rows;
+  }
+
+  /**
+   * Recorded and proposed seconds per day of the grid's rows.
+   *
+   * @param string $week_start
+   *   Monday, Y-m-d.
+   * @param array<string, array<string, list<\Drupal\bb_track\Entity\Worklog>>> $rows
+   *   Rows of rows().
+   *
+   * @return array{recorded: array<string, int>, proposed: array<string, int>}
+   *   Seven Y-m-d keys each, Monday to Sunday.
+   */
+  public function totals(string $week_start, array $rows): array {
+    $days = [];
+    for ($i = 0; $i < 7; $i++) {
+      $days[(new \DateTimeImmutable($week_start))->modify("+$i days")->format('Y-m-d')] = 0;
+    }
+    $totals = ['recorded' => $days, 'proposed' => $days];
+    foreach ($rows as $cells) {
+      foreach ($cells as $date => $entries) {
+        foreach ($entries as $entry) {
+          $totals[$entry->get('state')->value === 'proposed' ? 'proposed' : 'recorded'][$date] += (int) $entry->get('duration_seconds')->value;
+        }
+      }
+    }
+    return $totals;
+  }
+
+  /**
+   * Rows chosen in the Add row dialog that the viewer may record on.
+   *
+   * @return list<string>
+   *   "project:ticket" row keys.
+   */
+  private function addedRows(string $added): array {
+    $rows = [];
+    foreach (explode(',', $added) as $row) {
+      if (!preg_match('/^([1-9]\d*):(\d+)$/', $row, $match)) {
+        continue;
+      }
+      [, $project, $ticket] = array_map('intval', $match);
+      if (array_key_exists((string) $project, $this->targets->projects()) && ($ticket === 0 || $this->targets->ticketOf($ticket, $project) !== NULL)) {
+        $rows[] = $project . ':' . $ticket;
+      }
+    }
+    return $rows;
+  }
+
+  /**
+   * Whether the workspace scope and project/ticket filters show a row.
+   */
+  private function isShown(WorklogSelection $selection, int $project, int $ticket): bool {
+    $allowed = $selection->scope['projects'];
+    return ($allowed === NULL || in_array($project, $allowed, TRUE))
+      && ($selection->project === NULL || $project === $selection->project)
+      && ($selection->ticket === NULL || $ticket === $selection->ticket);
+  }
+
+  /**
    * The cell key of a stored row.
    */
   public static function keyOf(Worklog $row): string {

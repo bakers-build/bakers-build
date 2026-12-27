@@ -31,6 +31,7 @@ final class SubmissionActionFormTest extends WorkTimeTestBase {
     self::assertArrayNotHasKey('submit_' . $proposal->id(), $form['actions']);
     self::assertArrayHasKey('submit_' . $draft->id(), $form['actions']);
     self::assertArrayNotHasKey('discard_' . $draft->id(), $form['actions']);
+    self::assertSame('Submit week', (string) $form['actions']['submit_' . $draft->id()]['#value']);
     $this->press([$proposal, $draft], 'discard_' . $proposal->id());
     self::assertSame('discarded', Submission::load($proposal->id())->get('state')->value);
     $this->press([$draft], 'submit_' . $draft->id());

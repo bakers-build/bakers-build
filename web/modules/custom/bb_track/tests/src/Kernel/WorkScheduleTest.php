@@ -161,6 +161,13 @@ final class WorkScheduleTest extends WorkTimeTestBase {
   }
 
   /**
+   * An account that never saved its schedule has none.
+   */
+  public function testScheduleIsNullBeforeTheFirstSave(): void {
+    self::assertNull(\Drupal::service('bb_track.settings')->schedule());
+  }
+
+  /**
    * Bare hours save as whole hours.
    */
   public function testScheduleFormSavesBareHours(): void {

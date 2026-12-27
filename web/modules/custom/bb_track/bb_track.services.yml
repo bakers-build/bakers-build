@@ -34,6 +34,9 @@ services:
   bb_track.week_sheet:
     class: Drupal\bb_track\WeekSheet
     arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records', '@bb_track.assignments', '@bb_track.target_options']
+  bb_track.week_row_labels:
+    class: Drupal\bb_track\WeekRowLabels
+    arguments: ['@entity_type.manager', '@bb_track.worklog_calendar']
   bb_track.integrity:
     class: Drupal\bb_track\WorklogIntegrity
     arguments: ['@bb_track.assignments', '@bb_track.activity_input', '@bb_track.week_sheet', '@bb_track.proposals', '@entity_type.manager']
