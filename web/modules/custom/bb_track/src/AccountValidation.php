@@ -165,6 +165,39 @@ final class AccountValidation {
   }
 
   /**
+   * The given terms on top of the stored ones that still fit the new kind.
+   *
+   * @param array<string, mixed> $stored
+   *   All stored TERMS.
+   * @param array<string, mixed> $given
+   *   The terms to write; kept as given, so terms() can refuse them.
+   *
+   * @return array<string, mixed>
+   *   All TERMS.
+   */
+  public static function merge(array $stored, array $given): array {
+    $terms = $given + $stored;
+    if ($terms['billing_type'] !== 'fixed_fee') {
+      $terms['fee_kind'] = $given['fee_kind'] ?? NULL;
+    }
+    $shape = $terms['billing_type'] === 'fixed_fee' ? $terms['fee_kind'] ?? 'single' : $terms['billing_type'];
+    $foreign = isset(self::SHAPES[$shape]) ? array_diff(self::TERMS, ['billing_type'], self::SHAPES[$shape][1], array_keys($given)) : [];
+    $empty = ['budget_kind' => 'none', 'budget_resets_monthly' => FALSE];
+    foreach ($foreign as $name) {
+      $terms[$name] = $empty[$name] ?? NULL;
+    }
+    return $terms;
+  }
+
+  /**
+   * Why a milestone fee is no valid amount, or NULL.
+   */
+  public static function feeError(mixed $fee): ?string {
+    $error = $fee === NULL ? ' is missing.' : self::amountError($fee, TRUE);
+    return $error === NULL ? NULL : 'Milestone fee' . $error;
+  }
+
+  /**
    * What the type or fee kind may not carry, and what it lacks.
    *
    * @param string $shape

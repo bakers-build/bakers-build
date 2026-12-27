@@ -21,7 +21,10 @@ services:
     arguments: ['@entity_type.manager', '@bb_track.assignments', '@bb_track.account_fees']
   bb_track.account_fees:
     class: Drupal\bb_track\AccountFees
-    arguments: ['@entity_type.manager']
+    arguments: ['@entity_type.manager', '@bb_track.mutation', '@current_user', '@datetime.time', '@config.factory']
+  bb_track.account_figures:
+    class: Drupal\bb_track\AccountFigures
+    arguments: ['@entity_type.manager', '@bb_track.account_fees']
   bb_track.activity_input:
     class: Drupal\bb_track\WorkActivityInput
     arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records', '@bb_track.assignments']
