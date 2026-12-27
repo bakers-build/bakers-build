@@ -87,7 +87,12 @@ final class ProposalFacts {
     $weeks = self::otherWeeks($entries, $week_start);
     $here = array_udiff($entries, array_merge(...array_values($weeks)), static fn (Worklog $a, Worklog $b): int => (int) $a->id() <=> (int) $b->id());
     $hidden = array_filter($here, static fn (Worklog $entry): bool => !in_array((int) $entry->id(), $shown, TRUE));
-    $lines = $weeks === [] ? [] : [$this->formatPlural(count($here), '1 of them is in this week.', '@count of them are in this week.')];
+    $lines = [];
+    if ($weeks !== []) {
+      $lines[] = $here === []
+        ? $this->t('None of them is in this week.')
+        : $this->formatPlural(count($here), '1 of them is in this week.', '@count of them are in this week.');
+    }
     foreach ($weeks as $monday => $others) {
       $lines[] = $this->formatPlural(
         count($others),
@@ -123,8 +128,10 @@ final class ProposalFacts {
       return (string) $this->t('Save week records every change of this week, proposed entries included. Nothing is submitted yet.');
     }
     $where = count($weeks) === 1 ? self::week((string) array_key_first($weeks)) : $this->t('other weeks');
-    return $this->formatPlural($shown, 'Saving records the 1 proposed entry of this week.', 'Saving records the @count proposed entries of this week.')
-      . ' ' . $this->formatPlural(count(array_merge(...array_values($weeks))), 'The 1 entry of @weeks stays proposed.', 'The @count entries of @weeks stay proposed.', ['@weeks' => $where]);
+    $saving = $shown === 0
+      ? $this->t('Save week records every change of this week.')
+      : $this->formatPlural($shown, 'Saving records the 1 proposed entry of this week.', 'Saving records the @count proposed entries of this week.');
+    return $saving . ' ' . $this->formatPlural(count(array_merge(...array_values($weeks))), 'The 1 entry of @weeks stays proposed.', 'The @count entries of @weeks stay proposed.', ['@weeks' => $where]);
   }
 
   /**

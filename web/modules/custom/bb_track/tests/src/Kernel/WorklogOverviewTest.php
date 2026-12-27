@@ -935,6 +935,10 @@ final class WorklogOverviewTest extends KernelTestBase {
     self::assertStringStartsWith('Open 28 Sep – 4 Oct', $link->text());
     self::assertStringContainsString('mode=week&date=2026-09-28', (string) $link->attr('href'));
     self::assertStringContainsString('Saving records the 1 proposed entry of this week. The 2 entries of 28 Sep – 4 Oct stay proposed.', $page->filter('form.bb-track-week-form')->text());
+
+    $page = $this->pressDay($page, 'discard_day', '2026-10-05');
+    self::assertStringContainsString('None of them is in this week. 2 entries (1:30 h) are in 28 Sep – 4 Oct', $this->cardText($page));
+    self::assertStringContainsString('Save week records every change of this week. The 2 entries of 28 Sep – 4 Oct stay proposed.', $page->filter('form.bb-track-week-form')->text());
   }
 
   /**
