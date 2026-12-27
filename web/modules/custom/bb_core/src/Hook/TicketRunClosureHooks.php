@@ -6,7 +6,7 @@ namespace Drupal\bb_core\Hook;
 
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Hook\Attribute\Hook;
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Workflow\TypeWorkflows;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -23,8 +23,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 final class TicketRunClosureHooks {
 
   public function __construct(
-    #[Autowire(service: 'bb_core.ticket_claim')]
-    private readonly TicketClaimService $ticketClaim,
+    #[Autowire(service: 'bb_core.run_claim')]
+    private readonly RunClaimService $runClaim,
   ) {
   }
 
@@ -56,7 +56,7 @@ final class TicketRunClosureHooks {
     if ($state === $previous || !TypeWorkflows::isTerminal($workflow, $state)) {
       return;
     }
-    $this->ticketClaim->closeRunsForState($entity);
+    $this->runClaim->closeRunsForState($entity);
   }
 
 }

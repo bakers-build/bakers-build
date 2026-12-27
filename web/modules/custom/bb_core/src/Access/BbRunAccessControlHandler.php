@@ -81,13 +81,13 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
   protected function checkAccess(EntityInterface $entity, $operation, AccountInterface $account): AccessResultInterface {
     if ($operation === 'view_log') {
       // Logs may carry paths and tool output: reading them follows managing
-      // the run (admin, owner, ticket editor), not viewing it.
+      // the run (admin, owner, subject editor), not viewing it.
       $admin = AccessResult::allowedIfHasPermission($account, (string) $this->entityType->getAdminPermission());
       if ($admin->isAllowed()) {
         return $admin;
       }
       return $this->ownerAccess($entity, 'view', $account)
-        ?? $this->ticketEditorAccess($entity, 'update', $account)
+        ?? $this->subjectEditorAccess($entity, 'update', $account)
         ?? AccessResult::neutral()->cachePerUser()->addCacheableDependency($admin)->addCacheableDependency($entity);
     }
     $result = parent::checkAccess($entity, $operation, $account);
@@ -95,7 +95,7 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
       return $result;
     }
     return $this->ownerAccess($entity, $operation, $account)
-      ?? $this->ticketEditorAccess($entity, $operation, $account)
+      ?? $this->subjectEditorAccess($entity, $operation, $account)
       ?? $result;
   }
 
@@ -113,19 +113,19 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
   }
 
   /**
-   * The right to manage a run follows the right to edit its ticket.
+   * The right to manage a run follows the right to edit its subject.
    */
-  private function ticketEditorAccess(EntityInterface $entity, string $operation, AccountInterface $account): ?AccessResultInterface {
+  private function subjectEditorAccess(EntityInterface $entity, string $operation, AccountInterface $account): ?AccessResultInterface {
     if ($operation !== 'update' || !$entity instanceof BbRunInterface) {
       return NULL;
     }
-    $ticket = $entity->get('ticket_id')->entity;
-    if ($ticket === NULL) {
+    $subject = $entity->getSubject();
+    if ($subject === NULL) {
       return NULL;
     }
-    $ticket_access = $ticket->access('update', $account, TRUE);
-    return $ticket_access->isAllowed()
-      ? AccessResult::allowed()->addCacheableDependency($ticket_access)->addCacheableDependency($entity)
+    $subject_access = $subject->access('update', $account, TRUE);
+    return $subject_access->isAllowed()
+      ? AccessResult::allowed()->addCacheableDependency($subject_access)->addCacheableDependency($entity)
       : NULL;
   }
 
@@ -144,25 +144,25 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
     if ($operation !== 'edit' || $account->hasPermission('administer bakers')) {
       return parent::checkFieldAccess($operation, $field_definition, $account, $items);
     }
-    // A ticket editor cancels a run they do not own. Only the state field,
-    // and only on the strength of ticket update access, is delegated. This
+    // A subject editor cancels a run they do not own. Only the state field,
+    // and only on the strength of subject update access, is delegated. This
     // check runs regardless of `register bakers conductor`: that permission is
-    // the cockpit's own shape, not a precondition for the ticket-delegated
+    // the cockpit's own shape, not a precondition for the subject-delegated
     // grant below.
-    $ticket_access = $this->ticketStateAccess(
+    $subject_access = $this->subjectStateAccess(
       $run,
       $field_definition->getName(),
       $account,
     );
-    if ($ticket_access?->isAllowed()) {
+    if ($subject_access?->isAllowed()) {
       return AccessResult::allowed()
         ->cachePerUser()
-        ->addCacheableDependency($ticket_access)
+        ->addCacheableDependency($subject_access)
         ->addCacheableDependency($run);
     }
-    $is_ticket_editor = $run instanceof BbRunInterface
-      && $this->ticketEditorAccess($run, 'update', $account)?->isAllowed();
-    if ($is_ticket_editor && !$account->hasPermission('register bakers conductor')) {
+    $is_subject_editor = $run instanceof BbRunInterface
+      && $this->subjectEditorAccess($run, 'update', $account)?->isAllowed();
+    if ($is_subject_editor && !$account->hasPermission('register bakers conductor')) {
       // Delegated access grants only the state write above; every other
       // field of a run this account does not own is conductor telemetry and
       // stays closed — a hand-corrected telemetry value is worse
@@ -211,9 +211,9 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
   }
 
   /**
-   * Gets the ticket access result that delegates the run's state field.
+   * Gets the subject access result that delegates the run's state field.
    */
-  private function ticketStateAccess(
+  private function subjectStateAccess(
     ?EntityInterface $entity,
     string $field_name,
     AccountInterface $account,
@@ -221,7 +221,7 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
     if (!$entity instanceof BbRunInterface || $field_name !== 'state') {
       return NULL;
     }
-    return $this->ticketEditorAccess($entity, 'update', $account);
+    return $this->subjectEditorAccess($entity, 'update', $account);
   }
 
   /**

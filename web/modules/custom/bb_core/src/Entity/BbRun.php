@@ -37,6 +37,8 @@ use Drupal\user\EntityOwnerTrait;
  * a claimed-but-never-started run is reaped past its lease).  The conductor
  * identity, lease timing, and execution context
  * (worktree path, log) are persisted here for auditing.
+ *
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 #[ContentEntityType(
   id: 'bb_run',
@@ -81,7 +83,7 @@ use Drupal\user\EntityOwnerTrait;
   constraints: ['BbRunLogOmission' => []],
   base_table: 'bb_run',
 )]
-final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityOwnerInterface {
+class BbRun extends BbContentEntityBase implements BbRunInterface, EntityOwnerInterface {
 
   // owner_user_id is defined in ::baseFieldDefinitions() and written from the
   // conductor at claim time, so ownerBaseFieldDefinitions() is deliberately not
@@ -128,7 +130,7 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
       ->setDisplayOptions('form', ['type' => 'entity_reference_autocomplete', 'weight' => 3]);
     // Denormalised from the conductor so query access is a column comparison
     // rather than a join, and so entity_jsonapi_entity_filter_access() can map
-    // it. Written at claim time by TicketClaimService; a conductor that later
+    // it. Written at claim time by RunClaimService; a conductor that later
     // changes owner deliberately leaves historical runs alone — a run belongs
     // to whoever ran it.
     // Anonymous, i.e. "no owner known" — deliberately NOT the acting account.
@@ -546,6 +548,13 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
     $reference = $ticket->getIdentifier();
     $parameters['bb_ticket'] = $reference !== '' ? mb_strtolower($reference) : $ticket->id();
     return $parameters;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getSubject(): ?RunSubjectInterface {
+    return $this->getTicket();
   }
 
   /**

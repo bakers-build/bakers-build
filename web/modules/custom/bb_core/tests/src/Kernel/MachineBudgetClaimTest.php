@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\bb_core\Claim\ClaimConflictException;
@@ -162,8 +162,8 @@ final class MachineBudgetClaimTest extends KernelTestBase {
   /**
    * Returns the claim service.
    */
-  private function claimService(): TicketClaimService {
-    return $this->container->get('bb_core.ticket_claim');
+  private function claimService(): RunClaimService {
+    return $this->container->get('bb_core.run_claim');
   }
 
   /**
@@ -201,7 +201,7 @@ final class MachineBudgetClaimTest extends KernelTestBase {
     $target = $this->createAssignedTicket('LOCKED-TARGET', $conductor);
     // Kernel tests default to a null lock; use independent real lock owners.
     $this->container->set('lock', new DatabaseLockBackend($this->container->get('database')));
-    $this->container->set('bb_core.ticket_claim', NULL);
+    $this->container->set('bb_core.run_claim', NULL);
     $peer = new DatabaseLockBackend($this->container->get('database'));
     $name = 'bb_machine:' . $machine->id();
     $this->assertTrue($peer->acquire($name));

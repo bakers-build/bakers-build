@@ -1,0 +1,7 @@
+name: 'bakers.build run subject test'
+type: module
+description: 'Test helper: a run subject that is not a ticket, with its own claim rules, to exercise the shared claim and run logic.'
+package: Testing
+core_version_requirement: ^11
+dependencies:
+  - bb_core:bb_core

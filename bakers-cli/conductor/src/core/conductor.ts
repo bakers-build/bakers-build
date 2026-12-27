@@ -22,7 +22,6 @@ import {
   transferIsolatedCommit,
 } from '@bakers-build/core';
 import { HttpError } from 'dropsh/plugin';
-import { DEFAULT_AGENT_PROMPT } from '../config.js';
 import type { PluginLaunch } from '../plugins/agent.js';
 import {
   type BbAgent,
@@ -39,15 +38,11 @@ import type {
   HookListenerContext,
   HookName,
   HookResult,
+  SpawnRunInputBase,
 } from '../plugins/executor.js';
-import {
-  agentReason,
-  type ResolvedAgent,
-  resolveAgent,
-} from '../plugins/plugins.js';
+import type { ResolvedAgent } from '../plugins/plugins.js';
 import type {
   BbRemote,
-  ClaimedRun,
   ConductorRegistration,
   FinalizableRun,
   FrozenTicket,
@@ -77,7 +72,6 @@ import {
   type SlotCatalog,
   type SlotChoice,
   SlotResolver,
-  selectSlot,
 } from '../plugins/slot-catalog.js';
 import { loadTools, type ToolBinding } from '../plugins/tools.js';
 import type { BbWorkspace, EnsuredWorkspace } from '../plugins/workspace.js';
@@ -85,14 +79,20 @@ import { readDaemonState } from '../process/daemon-state.js';
 import type { ConductorFileConfig } from '../types.js';
 import { ActionQueue } from './action-queue.js';
 import { attemptFamily } from './attempt.js';
-import { ensureBaseBranch } from './base-branch.js';
 import { HoldNotices } from './hold-notice.js';
 import { type HookRunner, shellHookRunner } from './hook-runner.js';
 import { memoryWarning } from './host-memory.js';
 import { httpErrorDetail, httpErrorText } from './http-error.js';
 import { InboxRuntime, runInbox } from './inbox-runtime.js';
 import { measureMrChanges, mrChangesRows } from './mr-changes.js';
+import type { RunSubject } from './run-subject.js';
 import { runStartHooks } from './start-hooks.js';
+import {
+  bootstrapStateFileOf,
+  recordAfterCreateOutcome,
+  type TicketHost,
+  TicketSubject,
+} from './ticket-subject.js';
 import { startToolServer, type ToolServer } from './tool-server.js';
 import { signalUi } from './ui-signal.js';
 
@@ -216,67 +216,6 @@ export function mergeTicketEnv(
   }
   // Core vars overlay last — they can never be overridden.
   return { ...safe, ...core };
-}
-
-/**
- * Where a conductor keeps its own record of which worktrees have a
- * successfully completed `after_create` (BB-663), beside its config file —
- * same pattern as `frozenStateFile` — rather than inside the worktree. An
- * in-tree marker gets picked up by a stray `git add -A`/commit (review F1):
- * once merged, every checkout of that commit then LOOKS bootstrapped and
- * silently skips `after_create` forever. Keyed by worktree path, not by
- * conductor instance, so it survives both a conductor restart and a fresh
- * `Conductor` object dispatching into the same path.
- */
-function bootstrapStateFileOf(config: ConductorFileConfig): string {
-  const file = config.config_path;
-  return join(dirname(file), `${basename(file, '.js')}.bootstrapped.json`);
-}
-
-function loadBootstrapState(file: string): Record<string, boolean> {
-  if (!existsSync(file)) return {};
-  try {
-    return JSON.parse(readFileSync(file, 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-function hasSucceededAfterCreate(file: string, worktreePath: string): boolean {
-  return loadBootstrapState(file)[worktreePath] === true;
-}
-
-/** Best-effort, like `saveFrozenSeen`: an unwritable state file must not wedge dispatch. */
-function recordAfterCreateOutcome(
-  file: string,
-  worktreePath: string,
-  ok: boolean,
-): void {
-  try {
-    const state = loadBootstrapState(file);
-    if (ok) state[worktreePath] = true;
-    else delete state[worktreePath];
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, `${JSON.stringify(state)}\n`);
-  } catch {
-    // best-effort: a later dispatch simply re-runs after_create.
-  }
-}
-
-function renderPrompt(
-  template: string,
-  values: {
-    identifier: string;
-    state: string;
-    runUuid: string;
-    ticketUuid: string;
-  },
-): string {
-  return template
-    .replaceAll('{identifier}', values.identifier)
-    .replaceAll('{state}', values.state)
-    .replaceAll('{run_uuid}', values.runUuid)
-    .replaceAll('{ticket_uuid}', values.ticketUuid);
 }
 
 /** The local user this process runs as; undefined for a UID without a passwd entry. */
@@ -1071,10 +1010,11 @@ export class Conductor {
         'claimed run',
       );
       this.signalUi();
+      const subject = new TicketSubject(run, this.ticketHost());
       this.queue.enqueue({
         key: `dispatch:${run.runUuid}`,
-        lane: run.ticketUuid,
-        run: () => this.dispatchOrFail(run),
+        lane: subject.key,
+        run: () => this.dispatchOrFail(subject),
       });
       count += 1;
       claimed += 1;
@@ -2310,12 +2250,36 @@ export class Conductor {
     }
   }
 
+  /** What a {@link TicketSubject} uses of this conductor. */
+  private ticketHost(): TicketHost {
+    return {
+      id: this.id,
+      config: this.config,
+      remote: this.remote,
+      executor: this.executor,
+      workspace: this.workspace,
+      agents: this.agents,
+      runtimes: this.runtimes,
+      logger: this.logger,
+      checkoutRoot: this.checkoutRoot,
+      holdNotices: this.holdNotices,
+      frozen: {
+        has: (uuid) => this.loadFrozenSeen().has(uuid),
+        forget: (uuid) => this.forgetFrozen(uuid),
+      },
+      serialGit: (fn) => this.serialGit(fn),
+      runEnv: (...args) => this.runEnv(...args),
+      runSlot: (...args) => this.runSlot(...args),
+    };
+  }
+
   /** Dispatches one claimed run; a failure terminalises it (BB-149). */
-  private async dispatchOrFail(run: ClaimedRun): Promise<void> {
+  async dispatchOrFail(subject: RunSubject): Promise<void> {
+    const { run } = subject;
     const at: { worktree?: string } = {};
     try {
-      await this.dispatch(run, at);
-      this.holdNotices.clear(run.ticketUuid);
+      await this.dispatch(subject, at);
+      subject.onDispatched();
     } catch (err) {
       // BB-149: terminalise the run to `failed` with the error captured,
       // instead of leaving it `claimed` to expire after the ~300s lease (the
@@ -2339,9 +2303,9 @@ export class Conductor {
         this.config.runtime_env_command?.delete(at.worktree);
       }
       if (isDispatchBlocked(err)) {
-        this.heldTickets.set(run.ticketUuid, err);
+        this.heldTickets.set(subject.key, err);
         this.logger.warn(
-          { run: run.runUuid, ticket: run.ticketUuid, err: err.message },
+          { run: run.runUuid, [subject.kind]: subject.key, err: err.message },
           'dispatch blocked',
         );
       }
@@ -2355,12 +2319,7 @@ export class Conductor {
         );
       }
       if (isDispatchBlocked(err) && err.needsPerson)
-        await this.holdNotices.show(
-          run.ticketUuid,
-          err.message,
-          this.id,
-          this.remote.siteTools,
-        );
+        await subject.onHeld(err.message);
     }
   }
 
@@ -2370,8 +2329,7 @@ export class Conductor {
    */
   private async installPlugins(
     chosen: ResolvedAgent,
-    t: Ticket,
-    run: ClaimedRun,
+    subject: RunSubject,
     secrets: Record<string, string>,
   ): Promise<{ env: Record<string, string>; args: string[] }> {
     const marketplaces = this.config.marketplaces ?? [];
@@ -2381,11 +2339,11 @@ export class Conductor {
       alias: chosen.alias ?? chosen.id,
       mode: chosen.permissions,
     };
-    const log = () =>
-      this.logger.info(
-        { ticket: t.identifier, run: run.runUuid, plugins: entry },
-        'plugins',
-      );
+    const where = {
+      [subject.kind]: subject.label,
+      run: subject.run.runUuid,
+    };
+    const log = () => this.logger.info({ ...where, plugins: entry }, 'plugins');
     const off =
       marketplaces.length === 0
         ? 'none declared'
@@ -2419,7 +2377,7 @@ export class Conductor {
         ...(launch.warnings?.length ? { warnings: launch.warnings } : {}),
       });
       for (const warning of launch.warnings ?? [])
-        this.logger.warn({ ticket: t.identifier, run: run.runUuid }, warning);
+        this.logger.warn(where, warning);
     } catch (err) {
       entry.failure = err instanceof Error ? err.message : String(err);
       log();
@@ -2433,52 +2391,13 @@ export class Conductor {
     return { env: launch.env, args: launch.args };
   }
 
-  /** The agent a machine `agents.select` named. */
-  private agentFor(alias: string): ResolvedAgent {
-    const agent = this.agents.find((a) => (a.alias ?? a.id) === alias);
-    if (!agent) throw new Error(`agent alias '${alias}' is not loaded`);
-    return agent;
-  }
-
   /** `at.worktree` is set once the workspace exists, so a failure can signal it. */
-  private async dispatch(run: ClaimedRun, at: { worktree?: string } = {}) {
-    const fetched = await this.remote.getTicket(run.ticketUuid);
-    // JSON:API can return the pre-transition state; the run knows the state it was started for.
-    const t = { ...fetched, state: run.stateAtStart || fetched.state };
-    // Resolve the ticket alias and machine defaults, or the project selection hook.
-    // Persist the package id below so finalize can choose its transcript parser.
-    // The project's select_agent wins; then the machine's agents select.
-    const agentCatalog = this.config.catalogs?.agent;
-    let agentWhy: SlotChoice['reason'] = 'function';
-    let chosen: ResolvedAgent;
-    if (!this.config.selectAgent && agentCatalog?.select) {
-      const pick = selectSlot(agentCatalog, t);
-      agentWhy = pick.reason;
-      chosen = this.agentFor(pick.alias);
-    } else {
-      chosen = resolveAgent(this.agents, t, {
-        selectAgent: this.config.selectAgent,
-        routes: this.config.routes,
-        defaultAgent: this.config.default_agent,
-        warn: (message) => this.logger.warn({ ticket: t.identifier }, message),
-      });
-      if (!this.config.selectAgent)
-        agentWhy = agentReason(
-          t,
-          chosen.alias ?? chosen.id,
-          this.config.routes,
-        );
-    }
-    // An unknown alias throws and fails the run. A label may choose a
-    // runtime that does not isolate only where the machine allows it.
-    const runtime = selectSlot(this.runtimes, t, {
-      labelAllowed: (alias) =>
-        this.runtimes.entries[alias]?.isolates === true ||
-        this.config.allow_unsandboxed === true,
-      denied:
-        'does not isolate runs; ignored (set allow_unsandboxed to allow it)',
-      warn: (message) => this.logger.warn({ ticket: t.identifier }, message),
-    });
+  private async dispatch(subject: RunSubject, at: { worktree?: string }) {
+    const { run } = subject;
+    await subject.load();
+    // The package id is persisted below so finalize can choose its transcript parser.
+    const { agent: chosen, reason: agentWhy } = subject.chooseAgent();
+    const runtime = subject.chooseRuntime();
     this.runRuntimes.set(run.runUuid, runtime.alias);
     // The tick's gate may be stale by now; spawn nothing that cannot start.
     const [unavailable] = await sandboxFailures([chosen]);
@@ -2493,27 +2412,12 @@ export class Conductor {
         `agent ${chosen.alias ?? chosen.id}: ${unable}`,
         () => false,
       );
-    const baseRef = t.baseBranch ? `origin/${t.baseBranch}` : undefined;
-    // Resolve the run env once (per-ticket env_vars + core BAKERS_* vars) and
+    // Resolve the run env once (the subject's env_vars + core BAKERS_* vars) and
     // inject it into BOTH the lifecycle hooks AND the agent run
     // env (BB-99). Reserved core keys always win; values may be sensitive so
     // only key names are ever logged.
-    const env = await this.runEnv(
-      t,
-      run.runUuid,
-      run.stateAtStart,
-      chosen.agent,
-    );
-    const runPlugin = this.runtimePlugin(run.runUuid);
-    const ws = await this.serialGit(async () => {
-      // A missing base is created (the parent's branch) or stops the run here, never a silent fallback.
-      await ensureBaseBranch(this.checkoutRoot, t, this.logger);
-      return this.workspace.ensure(t.identifier, t.branchName, baseRef, {
-        clone: runPlugin.isolates === true,
-        // Only a runtime that states `shared` overrides the workspace option.
-        ...(runPlugin.shared !== undefined && { shared: runPlugin.shared }),
-      });
-    });
+    const env = await subject.env(chosen.agent);
+    const ws = await subject.ensureWorkspace(this.runtimePlugin(run.runUuid));
     at.worktree = ws.path;
     await this.remote.saveWorktree(run.runUuid, ws.path);
     // The record is the host's alone.
@@ -2532,73 +2436,32 @@ export class Conductor {
     for (const [key, value] of Object.entries(ws.env ?? {})) {
       if (!isReservedEnvKey(key)) env[key] = value;
     }
-    // The default prompt sends the agent to ./WORKFLOW.md: without the file it
-    // would idle, so fail the dispatch (markFailed shows why); an own prompt runs.
-    if (!ws.instructions && this.config.prompt === DEFAULT_AGENT_PROMPT) {
-      throw new Error(
-        `WORKFLOW.md missing in ${ws.path}: the default prompt sends the agent to ./WORKFLOW.md. ` +
-          'Add the file or set an own prompt in the project config.',
-      );
-    }
-    // BB-599: one listener context per dispatch. Its `env` IS the run env,
-    // so what a listener adds reaches later listeners, the shell hooks and
-    // `startRun`. From the first listener on, a sidecar may exist — so any
-    // failure from here unwinds through `after_run` before it propagates.
-    const ctx: HookListenerContext = {
-      worktreePath: ws.path,
-      ticket: t,
-      state: run.stateAtStart,
-      env,
-      run: { uuid: run.runUuid, id: run.runId },
-    };
+    subject.checkWorkspace(ws);
+    // From here on a sidecar may exist (BB-599), so any failure unwinds
+    // through the subject's `afterFailure` before it propagates.
     const launch = { started: false };
     try {
-      await this.launch(run, t, chosen, runtime, agentWhy, ws, ctx, launch);
+      await this.launch(subject, chosen, runtime, agentWhy, ws, env, launch);
     } catch (err) {
-      await this.unwindDispatch(ctx, launch.started);
+      await this.unwindDispatch(subject, ws, env, launch.started);
       throw err;
     }
   }
 
   /**
    * The part of a dispatch that can leave a sidecar or a worker behind
-   * (BB-599): its caller unwinds it through `after_run` on any failure.
+   * (BB-599): its caller unwinds it on any failure.
    */
   private async launch(
-    run: ClaimedRun,
-    t: Ticket,
+    subject: RunSubject,
     chosen: ResolvedAgent,
     runtimeChoice: SlotChoice,
     agentWhy: SlotChoice['reason'],
     ws: EnsuredWorkspace,
-    ctx: HookListenerContext,
+    env: Record<string, string>,
     launch: { started: boolean },
   ): Promise<void> {
-    const env = ctx.env;
-    // Lifecycle hooks are conductor-owned + best-effort (BB-84): runHook never
-    // throws, so neither call can abort dispatch or wedge a run in `claimed`.
-    // `runSlot` runs the addon listeners first under the same rule (BB-599).
-    // Both get the resolved run env so a setup/pre hook sees the same vars (e.g.
-    // a DB DSN) the agent does (BB-99).
-    //
-    // BB-237 / BB-663: `after_create` runs when the worktree was just
-    // created OR this worktree has no record of a successful `after_create`.
-    // `created` alone answers "was this worktree born just now?", which is
-    // not the question dispatch needs answered — a worktree whose bootstrap
-    // aborted, an interrupted earlier run, or a hand-made `git worktree add`
-    // all exist WITHOUT being provisioned, and under a creation-only gate
-    // they never got another chance (BB-237). But the inverse bug is just
-    // as real: a worktree whose `after_create` already succeeded got the
-    // hook re-run on EVERY later dispatch, because the conductor tracked no
-    // outcome at all — every workflow step re-ran the project bootstrap
-    // (BB-663). The record lives beside the conductor's own config file,
-    // keyed by worktree path (not inside the worktree — review F1 — and not
-    // in conductor memory, so it survives a conductor restart). `created`
-    // always wins over a leftover record: `reapOne` clears it on `after_done`
-    // (review F2), so a worktree torn down and reopened bootstraps again too.
-    const bootstrapStateFile = bootstrapStateFileOf(this.config);
-    const bootstrapped =
-      !ws.created && hasSucceededAfterCreate(bootstrapStateFile, ws.path);
+    const { run } = subject;
     const runtime = await this.runtimeFor(runtimeChoice.alias);
     // Before the first hook, so this dispatch's hooks never run in an earlier runtime;
     // kept past the run: after_run, after_done and operator links still run there.
@@ -2610,99 +2473,21 @@ export class Conductor {
       ws.path,
       runtime.envCommand?.bind(runtime) ?? null,
     );
-    // Under a runtime with `envCommand` the shell hooks run in the environment
-    // `wrap` ensures (a sandbox): their shell part waits until after `wrap`; the
-    // listeners stay here, so their env edits still reach the launch.
+    // Under a runtime with `envCommand` shell commands wait for `afterWrap`.
     const deferShell = runtime.envCommand !== undefined;
-    const early = deferShell ? { shell: false } : {};
-    const settleAfterCreate = (provisioning: HookResult) => {
-      recordAfterCreateOutcome(bootstrapStateFile, ws.path, provisioning.ok);
-      // AC-6: an agent is never dispatched into a worktree whose bootstrap failed
-      // without that being visible. Dispatch is NOT withheld — runHook's
-      // never-throw contract exists so a hook cannot wedge a run, and withholding
-      // would re-introduce that wedge — so the failure is recorded against the run
-      // instead (ticket + run + hook + workspace + err) and the run proceeds.
-      // Boundedness stays with the existing circuit breaker.
-      if (!provisioning.ok) {
-        this.logger.error(
-          {
-            hook: provisioning.hook,
-            ticket: t.identifier,
-            run: run.runUuid,
-            workspace: ws.path,
-            err: provisioning.error,
-          },
-          'lifecycle hook failed',
-        );
-      }
-    };
-    const listened = bootstrapped
-      ? undefined
-      : await this.runSlot(
-          'after_create',
-          ws.path,
-          t.identifier,
-          ctx,
-          env,
-          early,
-        );
-    if (listened && !deferShell) settleAfterCreate(listened);
-    // BB-237: open the fresh worktree in the executor HERE — after `after_create`,
-    // before the run starts. The layout's startup command names the bakers CLI
-    // that `after_create` builds; applied inside `workspace.ensure()` (where it
-    // used to live) it necessarily fired first, so a self-hosting checkout had
-    // to paper over the ordering with a sentinel wait loop inside the pane
-    // command. Ordering the two correctly removes the need for any handshake.
-    //
-    // Gated on `ws.created` — DELIBERATELY narrower than the `after_create` gate
-    // right above it, which is convergent (a worktree can exist without ever
-    // having been provisioned). Only a fresh create has an initial pane to lay
-    // out; re-applying on reuse would start a duplicate editor on reattach.
-    // Optional on the contract, so a workspace with no layout concept is a
-    // no-op. Best-effort by contract: implementations swallow their own errors.
-    if (ws.created) {
-      await this.executor.openWorkspace?.(ws.path, {
-        identifier: t.identifier,
-        branch: t.branchName,
-        title: t.title,
-      });
-    }
-    // Its `on_freeze` ran in this worktree; a new one has nothing to resume.
-    const resumes = !ws.created && this.loadFrozenSeen().has(t.uuid);
-    if (resumes)
-      await this.runSlot('on_resume', ws.path, t.identifier, ctx, env, early);
-    if (!resumes || !deferShell) this.forgetFrozen(t.uuid);
-    await this.runSlot('before_run', ws.path, t.identifier, ctx, env, early);
-    // The deferred shell hooks get the env as the listeners left it, not the launch's additions.
-    const hookEnv = { ...env };
+    await subject.beforeStart(ws, env, { deferShell });
     // Clear a leftover tab for THIS run id in a reused workspace before
     // starting it (BB-183): run-scoped so a still-open sibling run's tab is
     // never killed. A fresh dispatch has no matching tab yet → a quiet no-op;
     // a re-dispatch of the same run drops its stale duplicate before startRun
     // re-creates it. Sibling prior-state run tabs are left to the worktree reap.
-    await this.executor.cleanupRun(t.branchName, run.runId);
+    await this.executor.cleanupRun(subject.sessionKey, run.runId);
     await this.cleanupRuntime(run.runUuid, run.runId);
-    let prompt = renderPrompt(this.config.prompt, {
-      identifier: t.identifier,
-      state: t.state || 'qualification',
-      runUuid: run.runUuid,
-      ticketUuid: t.uuid,
-    });
+    let prompt = subject.prompt();
     const runtimeText = this.runtimePlugin(run.runUuid).prompt;
     if (prompt && runtimeText) prompt += `\n\n${runtimeText}`;
-    if (prompt && ws.clone) {
-      prompt +=
-        '\n\nRuntime context: fresh clone of the ticket branch. ' +
-        'Commit before you end; untracked files stay, other uncommitted changes come back as a stash. ' +
-        'forge_push transfers and pushes your commits; forge_fetch refreshes origin refs. ' +
-        (this.lockedOf(run.runUuid).length === 0
-          ? ''
-          : `Read-only here: ${this.lockedOf(run.runUuid).join(', ')}. `) +
-        'forge_update_branch merges the target into your branch; follow its sync: in_place, run the returned git merge --ff-only; conflict, resolve it in the run; if Git cannot write a read-only path, stop and report it.';
-      const stashed = ws.clone.stash?.paths.length;
-      if (stashed)
-        prompt += `\nstash@{0} holds the previous run's uncommitted changes (${stashed} file${stashed === 1 ? '' : 's'}): review with git stash show -p, then apply or drop it.`;
-    }
+    if (prompt && ws.clone)
+      prompt += subject.cloneNote(ws.clone, this.lockedOf(run.runUuid));
     // BB-473 review round 2 (Critical 1): pinning the run's own UUID
     // unconditionally makes a re-dispatch of the same run — an existing,
     // supported path (see the cleanupRun comment above) — fail to launch,
@@ -2745,7 +2530,10 @@ export class Conductor {
     const dispatchedAt = Math.floor(Date.now() / 1000);
     const tools = chosen.agent.withoutConductorTools
       ? undefined
-      : this.issueRunTools(run.runUuid, { worktreePath: ws.path, ticket: t });
+      : this.issueRunTools(run.runUuid, {
+          worktreePath: ws.path,
+          ...subject.toolBinding(),
+        });
     const toolsUrl = tools
       ? (runtime.toolsUrl?.(tools.url) ?? tools.url)
       : undefined;
@@ -2766,7 +2554,7 @@ export class Conductor {
     };
     // The runtime needs the secrets to prepare; the env additions depend on what it prepared.
     const { secrets } = resolveRunEnv(envInput);
-    const plugins = await this.installPlugins(chosen, t, run, secrets);
+    const plugins = await this.installPlugins(chosen, subject, secrets);
     Object.assign(env, plugins.env);
     const agentInfo = {
       ...(chosen.agent.installCommand
@@ -2785,7 +2573,7 @@ export class Conductor {
     const runtimeRun = {
       uuid: run.runUuid,
       id: run.runId,
-      ticket: { uuid: t.uuid, identifier: t.identifier, worktreePath: ws.path },
+      ...subject.runtimeFields(ws.path),
     };
     const runtimeContext = await runtime.prepareRun?.(runtimeRun, agentInfo);
     if (runtimeContext?.env) Object.assign(env, runtimeContext.env);
@@ -2827,7 +2615,7 @@ export class Conductor {
       for (const warning of warnings) {
         this.logger.info(
           {
-            ticket: t.identifier,
+            [subject.kind]: subject.label,
             run: run.runUuid,
             harness: chosen.agent.id,
             alias,
@@ -2875,46 +2663,9 @@ export class Conductor {
         : {}),
       ...(isolates && !runtimeContext ? { readPaths: protectedPaths } : {}),
     });
-    if (deferShell) {
-      if (listened) {
-        const shell = await this.runSlot(
-          'after_create',
-          ws.path,
-          t.identifier,
-          ctx,
-          hookEnv,
-          { listeners: false },
-        );
-        settleAfterCreate(
-          listened.ok
-            ? shell
-            : {
-                ...listened,
-                ...(shell.ok
-                  ? {}
-                  : { error: `${shell.error}; ${listened.error}` }),
-              },
-        );
-      }
-      if (resumes) {
-        await this.runSlot('on_resume', ws.path, t.identifier, ctx, hookEnv, {
-          listeners: false,
-        });
-        this.forgetFrozen(t.uuid);
-      }
-      await this.runSlot('before_run', ws.path, t.identifier, ctx, hookEnv, {
-        listeners: false,
-      });
-    }
-    await this.executor.startRun({
-      ticket: {
-        uuid: t.uuid,
-        identifier: t.identifier,
-        title: t.title,
-        branchName: t.branchName,
-        state: t.state,
-        ...(t.issueUrl ? { url: t.issueUrl } : {}),
-      },
+    if (deferShell) await subject.afterWrap(ws);
+    const input: SpawnRunInputBase = {
+      ...subject.launchFields(),
       run: { uuid: run.runUuid, id: run.runId, handler: run.handler },
       workspacePath: ws.path,
       instructions: ws.instructions,
@@ -2923,7 +2674,8 @@ export class Conductor {
       ...(isolates && chosen.agent.herdrAgent
         ? { agent: chosen.agent.herdrAgent }
         : {}),
-    });
+    };
+    await this.executor.startRun(input);
     launch.started = true;
     if (runtime.blockedHosts)
       this.blockWatch.set(run.runUuid, {
@@ -2933,9 +2685,9 @@ export class Conductor {
       });
     this.logger.info(
       {
-        ticket: t.identifier,
+        [subject.kind]: subject.label,
         run: run.runUuid,
-        state: t.state,
+        state: subject.state,
         workspace: ws.path,
         // Key names only — env values may be sensitive (BB-99).
         envKeys: Object.keys(env),
@@ -2945,20 +2697,19 @@ export class Conductor {
         runtimeAlias: runtimeChoice.alias,
         runtimeReason: runtimeChoice.reason,
         agentReason: agentWhy,
-        conductorOwner: t.conductorOwner ?? 'unknown',
-        // The launch with its options; the prompt is long and in the ticket.
+        conductorOwner: subject.conductorOwner ?? 'unknown',
+        // The launch with its options; the prompt is long and in the subject.
         launch: command.replace(shellQuote(prompt), "'<prompt>'"),
       },
       'dispatched run',
     );
     await this.recordChoices(
-      run.runUuid,
-      t,
+      subject,
       chosen.alias ?? chosen.id,
       agentWhy,
       runtimeChoice,
-      this.runtimePlugin(run.runUuid).isolates === true,
     );
+    await subject.afterStart(runtimeChoice, isolates);
     // The conductor — not the agent — knows the per-run git worktree path, so
     // it persists `worktree_path` to bb_run here alongside the running state.
     // It also persists the chosen agent id (BB-144) for finalize footprint
@@ -2971,81 +2722,57 @@ export class Conductor {
     this.signalUi(ws.path);
   }
 
-  /** The run's slot choices as a run note, and a ticket comment when a label put it on a runtime that does not isolate. Never fails the run. */
+  /** The run's slot choices as a run note. Never fails the run. */
   private async recordChoices(
-    runUuid: string,
-    t: Ticket,
+    subject: RunSubject,
     agent: string,
     agentWhy: SlotChoice['reason'],
     runtime: SlotChoice,
-    isolates: boolean,
   ): Promise<void> {
-    const owner = t.conductorOwner
-      ? `runner owner ${t.conductorOwner}`
+    const owner = subject.conductorOwner
+      ? `runner owner ${subject.conductorOwner}`
       : 'runner owner unknown';
     try {
       await this.remote.appendRunNote(
-        runUuid,
+        subject.run.runUuid,
         `agent ${agent} (${agentWhy}); runtime ${runtime.alias} (${runtime.reason}); ${owner}`,
       );
     } catch (err) {
       this.logger.warn(
-        { ticket: t.identifier, err: String(err) },
+        { [subject.kind]: subject.label, err: String(err) },
         'run note write failed',
-      );
-    }
-    if (isolates || runtime.reason !== 'label' || !this.remote.siteTools)
-      return;
-    try {
-      await this.remote.siteTools.call('bakers_comment_create', {
-        ticket: t.identifier,
-        type: 'comment',
-        body: `Run ${runUuid} uses runtime '${runtime.alias}', chosen by the label ${runtime.label ?? `runtime:${runtime.alias}`}; it is unsandboxed (does not isolate the run). ${owner}.`,
-      });
-    } catch (err) {
-      this.logger.warn(
-        { ticket: t.identifier, err: String(err) },
-        'unsandboxed comment failed',
       );
     }
   }
 
   /**
    * Stop what a failed dispatch started (BB-599): the worker if it was
-   * launched, then the `after_run` listeners and shell hook. Best-effort — it
+   * launched, then the subject's own cleanup. Best-effort — it
    * never replaces the dispatch error the caller re-throws.
    */
   private async unwindDispatch(
-    ctx: HookListenerContext,
+    subject: RunSubject,
+    ws: EnsuredWorkspace,
+    env: Record<string, string>,
     launched: boolean,
   ): Promise<void> {
-    const runUuid = ctx.run?.uuid ?? '';
+    const { runUuid, runId } = subject.run;
     this.revokeRunTools(runUuid);
     try {
       if (launched && this.executor.capabilities().persistent) {
         try {
-          await this.executor.stopRun(ctx.ticket.branchName);
+          await this.executor.stopRun(subject.sessionKey);
         } catch (err) {
           this.logger.warn(
             { run: runUuid, err: String(err) },
             'agent stop failed',
           );
         }
-        await this.closeRunTab(
-          ctx.ticket.branchName,
-          runUuid,
-          ctx.run?.id ?? 0,
-        );
+        await this.closeRunTab(subject.sessionKey, runUuid, runId);
       } else {
-        await this.cleanupRuntime(runUuid, ctx.run?.id ?? 0);
+        await this.cleanupRuntime(runUuid, runId);
       }
-      await this.runSlot(
-        'after_run',
-        ctx.worktreePath,
-        ctx.ticket.identifier,
-        ctx,
-        ctx.env,
-      );
+      await subject.afterFailure(ws, env);
     } catch (err) {
       this.logger.warn(
         { run: runUuid, err: String(err) },
