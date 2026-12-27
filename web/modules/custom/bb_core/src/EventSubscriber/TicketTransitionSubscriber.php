@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\EventSubscriber;
 
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\state_machine\Event\WorkflowTransitionEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -16,7 +16,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * state-machine transition, including a plain JSON:API/dropsh `state` write —
  * the run that executed the PREVIOUS state has finished. So every
  * still-active run whose `state_at_start` no longer matches the new state is
- * set to `done` (see TicketClaimService::closeRunsForState), on terminal and
+ * set to `done` (see RunClaimService::closeRunsForState), on terminal and
  * intermediate edges alike.
  *
  * closed/closed_date are set by BbTicket::preSave(), not here, so they also
@@ -25,7 +25,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 final class TicketTransitionSubscriber implements EventSubscriberInterface {
 
   public function __construct(
-    private readonly TicketClaimService $ticketClaim,
+    private readonly RunClaimService $runClaim,
   ) {}
 
   /**
@@ -43,7 +43,7 @@ final class TicketTransitionSubscriber implements EventSubscriberInterface {
   public function onTransition(WorkflowTransitionEvent $event): void {
     $ticket = $event->getEntity();
     if ($ticket instanceof BbTicketInterface) {
-      $this->ticketClaim->closeRunsForState($ticket);
+      $this->runClaim->closeRunsForState($ticket);
     }
   }
 

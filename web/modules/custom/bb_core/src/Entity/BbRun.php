@@ -130,7 +130,7 @@ class BbRun extends BbContentEntityBase implements BbRunInterface, EntityOwnerIn
       ->setDisplayOptions('form', ['type' => 'entity_reference_autocomplete', 'weight' => 3]);
     // Denormalised from the conductor so query access is a column comparison
     // rather than a join, and so entity_jsonapi_entity_filter_access() can map
-    // it. Written at claim time by TicketClaimService; a conductor that later
+    // it. Written at claim time by RunClaimService; a conductor that later
     // changes owner deliberately leaves historical runs alone — a run belongs
     // to whoever ran it.
     // Anonymous, i.e. "no owner known" — deliberately NOT the acting account.

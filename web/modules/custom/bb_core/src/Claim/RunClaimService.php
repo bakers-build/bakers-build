@@ -17,19 +17,17 @@ use Drupal\bb_core\Run\ActiveRuns;
 /**
  * Atomic distributed claim of a run's subject, whatever the subject is.
  *
- * Owns the lock, the transaction, the single active run per subject, the lease
- * and the end of runs. Which subjects a conductor may claim is the subclass's
- * rule.
- *
- * @template T of \Drupal\bb_core\Entity\RunSubjectInterface
+ * The one claim for every kind of subject. Owns the lock, the transaction, the
+ * single active run per subject, the lease and the end of runs. Which subjects
+ * a conductor may claim is decided by the rules of their kind.
  */
-abstract class RunClaimServiceBase {
+final class RunClaimService {
 
   public const DEFAULT_LEASE_SECONDS = 300;
   public const MAX_LEASE_SECONDS = 3600;
 
   /**
-   * Constructs a RunClaimServiceBase.
+   * Constructs a RunClaimService.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager.
@@ -43,96 +41,36 @@ abstract class RunClaimServiceBase {
    *   Whether the conductor's owner may work in the subject's project.
    * @param \Drupal\bb_core\Run\ActiveRuns $activeRuns
    *   Says which runs are active and which are still open.
+   * @param iterable<\Drupal\bb_core\Claim\RunClaimRulesInterface<\Drupal\bb_core\Entity\RunSubjectInterface>> $rules
+   *   The rules of every kind of subject, in claim order.
    */
   public function __construct(
-    protected readonly EntityTypeManagerInterface $entityTypeManager,
-    protected readonly TimeInterface $time,
-    protected readonly LockBackendInterface $lock,
-    protected readonly Connection $database,
-    protected readonly ConductorOwnerAccess $ownerAccess,
-    protected readonly ActiveRuns $activeRuns,
+    private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly TimeInterface $time,
+    private readonly LockBackendInterface $lock,
+    private readonly Connection $database,
+    private readonly ConductorOwnerAccess $ownerAccess,
+    private readonly ActiveRuns $activeRuns,
+    private readonly iterable $rules,
   ) {
   }
 
   /**
-   * What a refusal calls the subject, e.g. "ticket".
-   */
-  abstract protected function noun(): string;
-
-  /**
-   * The name of the lock that serialises claims of this subject.
+   * The rules for the subject's kind.
    *
-   * @param T $subject
-   *   The subject to claim.
-   */
-  abstract protected function lockName(RunSubjectInterface $subject): string;
-
-  /**
-   * The subjects the conductor may try to claim, in claim order.
-   *
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor requesting the next assignment.
-   * @param int $project_id
-   *   The conductor's project.
-   * @param string[] $exclude
-   *   UUIDs of subjects to leave out.
-   *
-   * @return list<T>
-   *   The candidates.
-   */
-  abstract protected function candidates(BbConductorInterface $conductor, int $project_id, array $exclude): array;
-
-  /**
-   * Refuses a subject this conductor may not claim.
-   *
-   * Runs inside the transaction. The conductor is active; whether another run
-   * is active is checked afterwards. An implementation has to call
-   * assertProjectMatch() and assertOwnerAccess() itself, as their place among
-   * its own checks decides which refusal is reported.
-   *
-   * @param T $subject
-   *   The freshly reloaded subject.
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor requesting the claim.
+   * @return \Drupal\bb_core\Claim\RunClaimRulesInterface<\Drupal\bb_core\Entity\RunSubjectInterface>
+   *   The rules.
    *
    * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when any eligibility dimension is not satisfied.
+   *   Thrown when no rules cover the subject's entity type.
    */
-  abstract protected function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor): void;
-
-  /**
-   * Takes a further lock that is held until the claim has ended.
-   *
-   * @param T $subject
-   *   The freshly reloaded subject.
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor requesting the claim.
-   *
-   * @return string|null
-   *   The name of the acquired lock, released by the caller, or NULL.
-   *
-   * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when the lock or what it guards is not available.
-   *
-   * @SuppressWarnings("PHPMD.UnusedFormalParameter")
-   */
-  protected function acquireExtraLock(RunSubjectInterface $subject, BbConductorInterface $conductor): ?string {
-    return NULL;
-  }
-
-  /**
-   * Completes the claim inside its transaction; throwing undoes the run.
-   *
-   * @param T $subject
-   *   The subject as it was checked.
-   * @param \Drupal\bb_core\Entity\BbRunInterface $run
-   *   The saved run.
-   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
-   *   The conductor requesting the claim.
-   *
-   * @SuppressWarnings("PHPMD.UnusedFormalParameter")
-   */
-  protected function runCreated(RunSubjectInterface $subject, BbRunInterface $run, BbConductorInterface $conductor): void {
+  private function rulesFor(RunSubjectInterface $subject): RunClaimRulesInterface {
+    foreach ($this->rules as $rules) {
+      if ($rules->subjectType() === $subject->getEntityTypeId()) {
+        return $rules;
+      }
+    }
+    throw new ClaimConflictException('claim_conflict: no claim rules for ' . $subject->getEntityTypeId() . '.');
   }
 
   /**
@@ -141,7 +79,7 @@ abstract class RunClaimServiceBase {
    * Acquires a distributed lock, reloads and re-validates the subject inside a
    * database transaction and creates a BbRun entity with state "claimed".
    *
-   * @param T $subject
+   * @param \Drupal\bb_core\Entity\RunSubjectInterface $subject
    *   The subject to claim.
    * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
    *   The conductor requesting the claim.
@@ -157,9 +95,10 @@ abstract class RunClaimServiceBase {
    */
   public function claim(RunSubjectInterface $subject, BbConductorInterface $conductor, ?int $lease_seconds = NULL): BbRunInterface {
     $lease_seconds = max(1, min($lease_seconds ?? self::DEFAULT_LEASE_SECONDS, self::MAX_LEASE_SECONDS));
-    $lock_name = $this->lockName($subject);
+    $rules = $this->rulesFor($subject);
+    $lock_name = $rules->lockName($subject);
     if (!$this->lock->acquire($lock_name, 10.0)) {
-      throw new ClaimConflictException('claim_conflict: ' . $this->noun() . ' is being claimed concurrently.');
+      throw new ClaimConflictException('claim_conflict: ' . $rules->noun() . ' is being claimed concurrently.');
     }
 
     $transaction = $this->database->startTransaction();
@@ -167,14 +106,14 @@ abstract class RunClaimServiceBase {
       $this->lockRow($subject);
       $fresh = $this->reload($subject);
       if ($fresh === NULL) {
-        throw new ClaimConflictException('claim_conflict: ' . $this->noun() . ' vanished.');
+        throw new ClaimConflictException('claim_conflict: ' . $rules->noun() . ' vanished.');
       }
 
       $start_state = $fresh->getRunStartState();
       ConductorActiveGuard::assertActive($conductor);
-      $this->assertEligible($fresh, $conductor);
+      $rules->assertEligible($fresh, $conductor);
       $this->retireSupersededRuns($fresh);
-      $extra_lock = $this->acquireExtraLock($fresh, $conductor);
+      $extra_lock = $rules->acquireExtraLock($fresh, $conductor);
 
       $now = $this->time->getRequestTime();
       $run = $this->entityTypeManager->getStorage('bb_run')->create([
@@ -191,7 +130,7 @@ abstract class RunClaimServiceBase {
       ]);
       $run->save();
       assert($run instanceof BbRunInterface);
-      $this->runCreated($fresh, $run, $conductor);
+      $rules->runCreated($fresh, $run, $conductor);
       $transaction->commitOrRelease();
       return $run;
     }
@@ -223,19 +162,12 @@ abstract class RunClaimServiceBase {
 
   /**
    * Loads the subject from the database, past the entity cache.
-   *
-   * @param T $subject
-   *   The subject to reload.
-   *
-   * @return T|null
-   *   The stored subject, or NULL when it is gone.
    */
-  protected function reload(RunSubjectInterface $subject): ?RunSubjectInterface {
+  private function reload(RunSubjectInterface $subject): ?RunSubjectInterface {
     $storage = $this->entityTypeManager->getStorage($subject->getEntityTypeId());
     $storage->resetCache([$subject->id()]);
-    /** @var T|null $fresh */
     $fresh = $storage->load($subject->id());
-    return $fresh;
+    return $fresh instanceof RunSubjectInterface ? $fresh : NULL;
   }
 
   /**
@@ -256,7 +188,8 @@ abstract class RunClaimServiceBase {
   /**
    * Claims the next subject and preserves any machine-capacity refusal.
    *
-   * Attempts the candidates in order, skipping those that race away.
+   * Attempts the candidates of every kind in order, skipping those that race
+   * away.
    *
    * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
    *   The conductor requesting the next assignment.
@@ -287,48 +220,22 @@ abstract class RunClaimServiceBase {
     $this->expireStaleClaims($conductor);
 
     $withheld = NULL;
-    foreach ($this->candidates($conductor, (int) $project_id, $exclude) as $candidate) {
-      try {
-        return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds));
-      }
-      catch (MachineCapacityException $e) {
-        // Keep trying: another candidate may already hold a place.
-        $withheld = $e;
-      }
-      catch (ClaimConflictException) {
-        // Candidate raced away or failed a per-conductor dimension.
+    foreach ($this->rules as $rules) {
+      foreach ($rules->candidates($conductor, (int) $project_id, $exclude) as $candidate) {
+        try {
+          return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds));
+        }
+        catch (MachineCapacityException $e) {
+          // Keep trying: another candidate may already hold a place or need
+          // none.
+          $withheld = $e;
+        }
+        catch (ClaimConflictException) {
+          // Candidate raced away or failed a per-conductor dimension.
+        }
       }
     }
     return new ClaimNextResult(capacity: $withheld);
-  }
-
-  /**
-   * Validates that the subject and conductor belong to the same project.
-   *
-   * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when the projects differ or the subject has no project.
-   */
-  protected function assertProjectMatch(RunSubjectInterface $subject, BbConductorInterface $conductor): void {
-    $subject_project = $subject->getProjectId();
-    $conductor_project = $conductor->get('project_id')->target_id;
-    if ($subject_project === NULL || !is_numeric($conductor_project)) {
-      throw new ClaimConflictException('claim_conflict: ' . $this->noun() . ' or runner has no project.');
-    }
-    if ($subject_project !== (int) $conductor_project) {
-      throw new ClaimConflictException('claim_conflict: runner project mismatch.');
-    }
-  }
-
-  /**
-   * Refuses a conductor whose owner cannot work in the subject's project.
-   *
-   * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when the owner has no access to the project.
-   */
-  protected function assertOwnerAccess(RunSubjectInterface $subject, BbConductorInterface $conductor): void {
-    if (!$this->ownerAccess->ownerHasAccess($conductor, (int) $subject->getProjectId())) {
-      throw new ClaimConflictException('claim_conflict: runner owner has no access to the project.');
-    }
   }
 
   /**

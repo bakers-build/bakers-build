@@ -244,7 +244,7 @@ final class AssigneeFromConductorTest extends KernelTestBase {
 
     // claimNext() takes no account — access is enforced at the API layer, not
     // in the service — so this is the whole claim decision, unmediated.
-    $run = $this->container->get('bb_core.ticket_claim')->claimNext($conductor);
+    $run = $this->container->get('bb_core.run_claim')->claimNext($conductor);
 
     $this->assertInstanceOf(BbRunInterface::class, $run);
     $this->assertSame((string) $ticket->id(), (string) $run->getTicket()?->id());

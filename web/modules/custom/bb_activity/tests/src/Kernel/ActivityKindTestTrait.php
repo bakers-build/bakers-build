@@ -17,7 +17,7 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 trait ActivityKindTestTrait {
 
   /**
-   * Records the claimed kind for a run, as TicketClaimService does.
+   * Records the claimed kind for a run, as RunClaimService does.
    */
   protected function claimed(BbTicketInterface $ticket, BbRunInterface $run, BbConductorInterface $conductor): ?BbActivity {
     $kind = $this->container->get('plugin.manager.bb_activity_kind')->createInstance('claimed');

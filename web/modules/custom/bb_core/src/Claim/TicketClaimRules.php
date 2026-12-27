@@ -4,22 +4,19 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Claim;
 
-use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Lock\LockBackendInterface;
-use Drupal\bb_core\Conductor\ConductorOwnerAccess;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\RunSubjectInterface;
-use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\bb_core\Workflow\TypeWorkflows;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
- * Atomic distributed ticket claim with full server-side eligibility recheck.
+ * The claim rules of tickets, with a full server-side eligibility recheck.
  *
  * Eligibility model: a conductor registers per project, optionally narrowing
  * to a list of workflow states it handles. A ticket is claimable when its
@@ -34,58 +31,58 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * claiming. Unclassified tickets (no workflow) are exempt — any conductor for
  * the project may claim them for qualification.
  *
- * @extends \Drupal\bb_core\Claim\RunClaimServiceBase<\Drupal\bb_core\Entity\BbTicketInterface>
+ * @implements \Drupal\bb_core\Claim\RunClaimRulesInterface<\Drupal\bb_core\Entity\BbTicketInterface>
  *
  * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
-final class TicketClaimService extends RunClaimServiceBase {
+final class TicketClaimRules implements RunClaimRulesInterface {
 
   private const CANDIDATE_LIMIT = 50;
 
   /**
-   * Constructs a TicketClaimService.
+   * Constructs a TicketClaimRules.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager.
-   * @param \Drupal\Component\Datetime\TimeInterface $time
-   *   The time service used to set and evaluate lease timestamps.
    * @param \Drupal\Core\Lock\LockBackendInterface $lock
-   *   The distributed lock backend used to serialise concurrent claim attempts.
+   *   The lock backend of the claim, used for the machine lock.
    * @param \Drupal\Core\Database\Connection $database
-   *   The database connection used to wrap claim logic in a transaction.
+   *   The database connection of the claim, used to store the place.
    * @param \Drupal\bb_core\Claim\FailedRunCircuitBreaker $circuitBreaker
    *   The failed-run re-claim circuit breaker.
    * @param \Symfony\Contracts\EventDispatcher\EventDispatcherInterface $dispatcher
    *   Announces a successful claim inside this transaction.
-   * @param \Drupal\bb_core\Conductor\ConductorOwnerAccess $ownerAccess
-   *   Whether the conductor's owner may work in the ticket's project.
-   * @param \Drupal\bb_core\Run\ActiveRuns $activeRuns
-   *   Says which runs are active and which are still open.
+   * @param \Drupal\bb_core\Claim\ClaimProjectGuard $projectGuard
+   *   Checks the project and the conductor owner's access to it.
    */
   public function __construct(
-    EntityTypeManagerInterface $entityTypeManager,
-    TimeInterface $time,
-    LockBackendInterface $lock,
-    Connection $database,
+    private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly LockBackendInterface $lock,
+    private readonly Connection $database,
     private readonly FailedRunCircuitBreaker $circuitBreaker,
     private readonly EventDispatcherInterface $dispatcher,
-    ConductorOwnerAccess $ownerAccess,
-    ActiveRuns $activeRuns,
+    private readonly ClaimProjectGuard $projectGuard,
   ) {
-    parent::__construct($entityTypeManager, $time, $lock, $database, $ownerAccess, $activeRuns);
   }
 
   /**
    * {@inheritdoc}
    */
-  protected function noun(): string {
+  public function subjectType(): string {
+    return 'bb_ticket';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function noun(): string {
     return 'ticket';
   }
 
   /**
    * {@inheritdoc}
    */
-  protected function lockName(RunSubjectInterface $subject): string {
+  public function lockName(RunSubjectInterface $subject): string {
     return 'bb_claim:' . $subject->id();
   }
 
@@ -96,7 +93,7 @@ final class TicketClaimService extends RunClaimServiceBase {
    * unclassified, no workflow yet) and all that hold a place on its machine,
    * by priority, then creation time.
    */
-  protected function candidates(BbConductorInterface $conductor, int $project_id, array $exclude): array {
+  public function candidates(BbConductorInterface $conductor, int $project_id, array $exclude): array {
     $storage = $this->entityTypeManager->getStorage('bb_ticket');
     $query = $storage->getQuery()
       ->accessCheck(FALSE)
@@ -187,12 +184,12 @@ final class TicketClaimService extends RunClaimServiceBase {
    * Check order: frozen, claimable state (+ optional per-conductor state list),
    * project match, conductor assignment, owner access, open blockers, breaker.
    */
-  protected function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor): void {
+  public function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor): void {
     $this->assertNotFrozen($subject);
     $this->assertClaimableState($subject, $conductor);
-    $this->assertProjectMatch($subject, $conductor);
+    $this->projectGuard->assertProjectMatch($subject, $conductor, $this->noun());
     $this->assertConductorAssignment($subject, $conductor);
-    $this->assertOwnerAccess($subject, $conductor);
+    $this->projectGuard->assertOwnerAccess($subject, $conductor);
     if ($subject->hasOpenBlockers()) {
       throw new ClaimConflictException('claim_conflict: ticket has open blockers.');
     }
@@ -205,10 +202,12 @@ final class TicketClaimService extends RunClaimServiceBase {
    * Takes the ticket's place, checks that nobody changed the ticket meanwhile
    * and announces the claim.
    */
-  protected function runCreated(RunSubjectInterface $subject, BbRunInterface $run, BbConductorInterface $conductor): void {
+  public function runCreated(RunSubjectInterface $subject, BbRunInterface $run, BbConductorInterface $conductor): void {
     $this->takePlace($subject, $conductor);
-    $recheck = $this->reload($subject);
-    if ($recheck === NULL
+    $storage = $this->entityTypeManager->getStorage('bb_ticket');
+    $storage->resetCache([$subject->id()]);
+    $recheck = $storage->load($subject->id());
+    if (!$recheck instanceof BbTicketInterface
       || $recheck->getRunStartState() !== (string) $run->get('state_at_start')->value
       || $recheck->hasOpenBlockers()
       || $recheck->isFrozen()) {
@@ -241,7 +240,7 @@ final class TicketClaimService extends RunClaimServiceBase {
    * both pass the count. A conductor with no linked machine is unbounded,
    * matching today's behaviour.
    */
-  protected function acquireExtraLock(RunSubjectInterface $subject, BbConductorInterface $conductor): ?string {
+  public function acquireExtraLock(RunSubjectInterface $subject, BbConductorInterface $conductor): ?string {
     $machine = $conductor->getMachine();
     if ($machine === NULL) {
       return NULL;
