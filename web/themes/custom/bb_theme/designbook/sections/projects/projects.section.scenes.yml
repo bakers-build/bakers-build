@@ -3509,6 +3509,9 @@ scenes:
                                     kind: text
                                     value: Total
                                     emphasis: strong
+                                  status:
+                                    kind: text
+                                    value: ''
                                   hours:
                                     kind: text
                                     value: 537 h
@@ -4483,6 +4486,12 @@ scenes:
                                     kind: text
                                     value: Total
                                     emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: ''
+                                  status:
+                                    kind: text
+                                    value: ''
                                   fee:
                                     kind: text
                                     value: €133,760
@@ -5087,6 +5096,12 @@ scenes:
                                     kind: text
                                     value: Total
                                     emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: ''
+                                  status:
+                                    kind: text
+                                    value: ''
                                   fee:
                                     kind: text
                                     value: €22,500
