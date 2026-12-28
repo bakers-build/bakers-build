@@ -90,8 +90,8 @@ browser-style back-history entries.
 | `after` | Place after this tab id in the same scope. |
 | `scopes` | Additional scopes sharing the same route and tab. |
 
-Built-in tab weights use steps of ten: ticket Overview `10`, Comments `20`,
-Related `30`, Runs `40` and Artifacts `50`. An addon with `weight: 25` appears
+Built-in tab weights leave gaps: ticket Overview `10`, Comments `20`,
+Related `30`, Runs `40`, Threads `45` and Artifacts `50`. An addon with `weight: 25` appears
 between Comments and Related.
 
 There is no built-in **Addons** tab (contract 1 is retired). Instead, Overview

@@ -16,7 +16,7 @@ tab navigation.
 |-------|---------|------|
 | Root | Personal work, projects, machines, and workspace members for leads | **My work** · **Projects** · **Members** (workspace lead only) · **Machines** |
 | Project | Project-scoped screens | **Overview** · **Tickets** · **Runs** · **Threads** · **Runners** |
-| Ticket | The ticket page, placed as on the web | **Overview** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
+| Ticket | The ticket page, placed as on the web | **Overview** · **Runs** · **Threads**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
 | Workspace member | A selected workspace member, for workspace leads only | **Overview** · **Tickets** · **Runs** |
 | Machine | A selected machine, reached with Enter from Machines | **Overview** · **Runners** |
 | Runner | A selected runner, reached with Enter from any Runners list (a machine's, or a project's) | **Overview** · **Held work** · **Assigned** · **Log** |
@@ -92,10 +92,10 @@ runner. No key acts on a row. List-level controls stay: filters, search, paging,
 | Workspace Members | `↑↓` select · `Enter` open member · `Tab`/`Shift-Tab` cycle tabs · `q` quit |
 | Projects | `↑↓` select · `Enter` open project · `Tab`/`Shift-Tab` cycle tabs · `q` quit |
 | Project | `↑↓` select · `Enter` open ticket · `Tab`/`Shift-Tab` cycle tabs · `/` search · `s` state filter · `w` assignee filter · `m` mine · `o` owner filter · `p` parent filter · `x` closed filter · `c` clear · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |
-| Ticket | `Tab`/`Shift-Tab` switch section · `↑↓`/`jk` move between the section's entries — the page's entries on Overview, one per run on Runs — and fall through to the body scroll at either end · `PgUp`/`PgDn` page the ticket body when no modal is open · `g`/`G` first/last entry · `Enter`/`Space` expand the selected entry · `Enter` on a run row opens its run detail · `e` edit ticket (assignee · runner · estimate/spent · parent · labels) · `y`/`Y` copy the identifier/link · `x` cancel the ticket (Overview) · `r` restart runs of an open, unfrozen ticket · each cancel and restart asks in a confirmation dialog with **Confirm** and **Close** buttons, **OK** and **Cancel** for Restart runs (`←→`/`Tab` button · `Enter` press · `Esc` close, writes nothing) · `Esc` back |
+| Ticket | `Tab`/`Shift-Tab` switch section · `↑↓`/`jk` move between the section's entries — the page's entries on Overview, one per run on Runs — and fall through to the body scroll at either end · `PgUp`/`PgDn` page the ticket body when no modal is open · `g`/`G` first/last entry · `Enter`/`Space` expand the selected entry · `Enter` on a run row opens its run detail · `e` edit ticket (assignee · runner · estimate/spent · parent · labels) · `y`/`Y` copy the identifier/link · `x` cancel the ticket (Overview) · `n` create a thread about the ticket (Overview of an epic or a ticket with children) · `r` restart runs of an open, unfrozen ticket · each cancel and restart asks in a confirmation dialog with **Confirm** and **Close** buttons, **OK** and **Cancel** for Restart runs (`←→`/`Tab` button · `Enter` press · `Esc` close, writes nothing) · `Esc` back |
 | Run detail | `↑↓` scroll · `x` cancel a claimed or running run, or the ticket's newest failed run (confirmation dialog) · `Esc` back to the screen it was opened from · `q` quit |
 | Runs | `↑↓` select · `Enter` open the run detail · `Tab`/`Shift-Tab` cycle tabs · `x` closed filter · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |
-| Threads | `↑↓` select · `Enter` open the thread · `n` create a thread on this checkout's runner (title only: `Enter`/`Ctrl+S` create · `Esc` close, writes nothing) · `Tab`/`Shift-Tab` cycle tabs · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |
+| Threads (project or ticket) | `↑↓` select · `Enter` open the thread · `n` create a thread on this checkout's runner (title only: `Enter`/`Ctrl+S` create · `Esc` close, writes nothing) · `Tab`/`Shift-Tab` cycle tabs · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |
 | Thread | `x` end a thread of this checkout's own runner (confirmation dialog) · `R` reload · `Esc` back |
 | Machines | `↑↓` select · `Enter` open the machine · `Tab`/`Shift-Tab` cycle tabs · `R` reload |
 | Machine | Overview: `r` restart the runs of a machine you own (confirmation dialog) · Runners: `↑↓` select · `Enter` open the runner · `m` mine · `c` clear · `Tab`/`Shift-Tab` switch tab · `R` reload · `Esc` back |
@@ -383,7 +383,9 @@ that is not listed here, and on a listed one that no longer exists. One line per
 `<region>:<item>`:
 
 - `tabs:runs` — the paged, selectable run table needs the full body height; the Overview's Runs zone keeps the summary and the trail.
+- `tabs:threads` — threads are created and listed in the terminal; the web has no thread page yet.
 - `tabs:addons` — addon tabs are the TUI's extension point; the web has no slot for them.
+- `canvas:threads` — the newest three threads of an epic or a ticket with children, below its sub-tickets, for the same reason.
 - `inspector:links` — the web shows the ticket's links as a strip under the title; the terminal header box has no room for them, so they are a Details group below Properties.
 - `inspector:billing` — the CLI is not served the billing account; reading it would be a new public API.
 - `inspector:status` — closed, frozen, stall, time spent, created, changed and creator are the web page header's; the terminal header has no room for them.

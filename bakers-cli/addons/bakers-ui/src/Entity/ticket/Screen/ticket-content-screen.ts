@@ -17,6 +17,9 @@ import type {
   ScreenId,
 } from '../../../Screen/screen.js';
 import type { TicketDetailDocument, UiViewMode } from '../../../types.js';
+import { OwnerIdentity } from '../../conductor/Data/own-rows.js';
+import { openCreatedThread, readThreads } from '../../thread/Screen/threads.js';
+import { resolveWhoCandidate } from '../../user/Data/users.js';
 import {
   ADDONS_KEY,
   hasAddonsMessages,
@@ -26,6 +29,7 @@ import {
 import {
   resolveSelectedKey,
   retainExpandedKeys,
+  showsThreads,
   ticketContentModel,
   ticketContentRowId,
 } from '../Component/ticket-content/model.js';
@@ -53,12 +57,16 @@ import {
   ticketLoaded,
   watchTicket,
 } from '../Data/store.js';
+import { ticketThreadParams, ticketThreadScope } from '../Data/threads.js';
 import { updateTicketFrozen } from '../Data/write.js';
 import { isTicketCancellable } from '../Form/edit.js';
 import { cancelTicketRequest, restartTicketRequest } from './ticket-actions.js';
 
 /** Overview width when the context carries none — a pipe has no terminal. */
 const DEFAULT_COLUMNS = 80;
+
+/** How many of its threads the page names; the Threads tab lists all. */
+const THREADS_SHOWN = 3;
 
 /**
  * Owns ticket content load, selection, chrome and paint for the three ticket
@@ -81,11 +89,16 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
   /** Overview only (BB-661); a stale load after navigating away is dropped. */
   private addonsPreview: TicketAddons | undefined;
   private addonsPreviewGeneration = 0;
+  /** An epic's or a parent's newest threads; absent when they could not be read. */
+  private threads: Awaited<ReturnType<typeof readThreads>> | undefined;
+  private threadsGeneration = 0;
+  private readonly identity = new OwnerIdentity(resolveWhoCandidate);
   private modelMemo:
     | {
         readonly document: TicketDetailDocument;
         readonly labels: AssignmentLabels | undefined;
         readonly now: number;
+        readonly threads: TicketContentScreen['threads'];
         readonly model: ReturnType<typeof ticketContentModel>;
       }
     | undefined;
@@ -147,6 +160,9 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
           else next.add(key);
           this.expanded = next;
         }),
+      openThread: (id) => {
+        if (context.isActive()) this.openThread(id, context);
+      },
       activateProperty: (item) => {
         if (!context.isActive()) return;
         if (item.ticketId !== undefined) {
@@ -193,7 +209,38 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
       context.requestDraw();
     });
     this.loadAddonsPreview(context);
+    if (this.document) this.loadThreads(this.document, context);
     context.requestDraw();
+  }
+
+  /** Beside the page like the add-on card: without the threads the page stays. */
+  private loadThreads(
+    document: TicketDetailDocument,
+    context: ScreenContext,
+  ): void {
+    const generation = ++this.threadsGeneration;
+    const scope = showsThreads(document)
+      ? ticketThreadScope(document)
+      : undefined;
+    const show = (threads: TicketContentScreen['threads']) => {
+      if (generation !== this.threadsGeneration || !context.isActive()) return;
+      this.threads = threads;
+      context.requestDraw();
+    };
+    if (!scope || this.viewMode !== 'full') {
+      show(undefined);
+      return;
+    }
+    void readThreads(context, this.identity, scope, 0, THREADS_SHOWN).then(
+      show,
+      () => show(undefined),
+    );
+  }
+  private openThread(threadId: string, context: ScreenContext): void {
+    context.navigate?.('thread.detail', {
+      ...ticketThreadParams(this.document ?? {}),
+      threadId,
+    });
   }
 
   /** The inline card's data (BB-661); Overview only, loaded once per visit. */
@@ -230,6 +277,7 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
     context: ScreenContext,
   ): void {
     this.initialize(document, context);
+    this.loadThreads(document, context);
   }
 
   saveState(): { readonly selectedKey?: string } {
@@ -291,9 +339,13 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
       this.openAddons(context);
       return true;
     }
-    const ticketId = this.syncModel(context).entries.find(
-      (entry) => entry.key === key,
-    )?.ticketId;
+    const { ticketId, threadId } =
+      this.syncModel(context).entries.find((entry) => entry.key === key) ?? {};
+    if (threadId !== undefined) {
+      this.selectedKey = key;
+      this.openThread(threadId, context);
+      return true;
+    }
     if (ticketId !== undefined) {
       this.selectedKey = key;
       context.navigate?.('ticket.detail', { ticketId });
@@ -396,6 +448,7 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
     if (input === 'x' && this.cancellable()) return 'cancel-ticket';
     if (input === 'r' && this.restartable()) return 'restart-runs';
     if (input === 'a' && this.hasAddons()) return 'open-addons';
+    if (input === 'n' && this.threads?.creatable) return 'new-thread';
     return undefined;
   }
   actionForInput(
@@ -411,6 +464,15 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
         routeId: 'ticket.addons',
         params: { ticketId: context.params?.ticketId ?? '' },
       };
+    if (command === 'new-thread' && this.document)
+      return {
+        type: 'navigate',
+        routeId: 'thread.create',
+        params: {
+          ...ticketThreadParams(this.document),
+          ticketId: this.document.data?.id ?? '',
+        },
+      };
     if (command === 'cancel-ticket' && this.document)
       return confirmNavigation(cancelTicketRequest(this.document));
     if (command === 'restart-runs' && this.document)
@@ -423,6 +485,8 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
     return undefined;
   }
   receiveResult(result: unknown, context: ScreenContext): void {
+    const threadParams = ticketThreadParams(this.document ?? {});
+    if (openCreatedThread(result, context, threadParams)) return;
     const type =
       result && typeof result === 'object'
         ? (result as { type?: unknown }).type
@@ -501,6 +565,9 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
     return [
       actionItem('detail-tab', 'Tab', 'section'),
       actionItem('detail-edit', 'e', 'edit'),
+      ...(this.threads?.creatable
+        ? [actionItem('detail-thread-new', 'n', 'new thread')]
+        : []),
       ...(this.cancellable()
         ? [actionItem('ticket-cancel', 'x', 'cancel ticket')]
         : []),
@@ -530,6 +597,9 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
     this.documentKey = undefined;
     this.addonsPreview = undefined;
     this.addonsPreviewGeneration += 1;
+    this.threads = undefined;
+    this.threadsGeneration += 1;
+    this.identity.reset();
     this.selectedKey = undefined;
     this.initializedKey = undefined;
     this.labels = undefined;
@@ -590,11 +660,13 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
       memo !== undefined &&
       memo.document === document &&
       memo.labels === this.labels &&
-      memo.now === now
+      memo.now === now &&
+      memo.threads === this.threads
     )
       return memo.model;
-    const model = ticketContentModel(document, this.labels, now);
-    this.modelMemo = { document, labels: this.labels, now, model };
+    const { labels, threads } = this;
+    const model = ticketContentModel(document, labels, now, threads?.threads);
+    this.modelMemo = { document, labels, now, threads, model };
     return model;
   }
 
