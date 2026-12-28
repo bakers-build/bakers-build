@@ -118,6 +118,7 @@ final class TeamStatsRouteTest extends KernelTestBase {
   /**
    * Every figure equals the workspace Insights with the team selected.
    *
+   * Only the workspace's intro lines over its tables are missing on a team.
    * The shared project counts fully; the other team's project not at all.
    */
   public function testFiguresEqualWorkspaceInsightsWithTeamFilter(): void {
@@ -127,7 +128,9 @@ final class TeamStatsRouteTest extends KernelTestBase {
       $tab = $this->figures($this->page($this->crew, $period === [] ? [] : ['filter' => $period]), $team);
       $insights = $this->figures($this->insights(['filter' => $period + ['team' => [$this->crew->uuid()]]]), '/north/insights');
       self::assertNotSame([], $this->components($tab, 'bb_theme:stat-tile'));
-      self::assertSame($insights, $tab, 'Period ' . ($period['period'] ?? 'month'));
+      self::assertStringNotContainsString('Sort by any column', json_encode($tab, JSON_THROW_ON_ERROR));
+      self::assertStringNotContainsString('Workspace leads only', json_encode($tab, JSON_THROW_ON_ERROR));
+      self::assertSame($this->withoutIntroLines($insights), $tab, 'Period ' . ($period['period'] ?? 'month'));
     }
     self::assertNotSame(
       $this->figures($this->insights([]), '/north/insights'),
@@ -322,6 +325,24 @@ final class TeamStatsRouteTest extends KernelTestBase {
     $json = str_replace($path, '/PAGE', $json);
     $json = (string) preg_replace('/filter%5Bteam%5D%5B\d*%5D=' . $this->crew->uuid() . '(&amp;|&)?/', '', $json);
     return json_decode(str_replace('/PAGE?"', '/PAGE"', $json), TRUE, 512, JSON_THROW_ON_ERROR);
+  }
+
+  /**
+   * Empties the workspace page's intro lines, which a team's page leaves out.
+   *
+   * @param array<mixed> $build
+   *   The figures render array.
+   *
+   * @return array<mixed>
+   *   The same array without the lines.
+   */
+  private function withoutIntroLines(array $build): array {
+    array_walk_recursive($build, static function (mixed &$value, int|string $key): void {
+      if ($key === 'description' && preg_match('/Sort by any column|Workspace leads only/', (string) $value) === 1) {
+        $value = '';
+      }
+    });
+    return $build;
   }
 
   /**

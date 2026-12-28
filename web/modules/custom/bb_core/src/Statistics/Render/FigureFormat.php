@@ -45,6 +45,13 @@ final class FigureFormat {
   }
 
   /**
+   * A signed count: "+3", "-3", or "±0" for none.
+   */
+  public static function signed(int $value): string {
+    return $value === 0 ? '±0' : sprintf('%+d', $value);
+  }
+
+  /**
    * The change against the previous value in whole percent.
    *
    * @return array{delta: string, direction: string}

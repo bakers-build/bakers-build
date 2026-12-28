@@ -179,6 +179,9 @@ placements:
               - source_id: bb_track_billing_sheet_header
                 source:
                   part: subline
+              - source_id: bb_track_account_header
+                source:
+                  part: subline
           leading:
             sources:
               - source_id: bb_entity_page_header_mark
@@ -192,6 +195,9 @@ placements:
               - source_id: bb_ticket_breadcrumb
                 source: {  }
               - source_id: bb_track_billing_sheet_header
+                source:
+                  part: breadcrumb
+              - source_id: bb_track_account_header
                 source:
                   part: breadcrumb
           links:
@@ -212,6 +218,9 @@ placements:
               - source_id: island_placement
                 source:
                   placement: shell_project_favorite
+              - source_id: bb_track_account_header
+                source:
+                  part: actions
       boost: true
       target_placement: shell_content_island
     data: {  }

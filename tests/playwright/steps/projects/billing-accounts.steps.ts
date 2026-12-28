@@ -9,7 +9,7 @@ import { safe } from '../../support/listing';
 import { openInDialog } from '../../support/dialog';
 import { CONTENT_ISLAND, PAGE_HEADER_ISLAND, markDocument } from '../../support/shell';
 
-const routeStatus = new WeakMap<object, { status: number; location: string }>();
+const routeStatus = new WeakMap<object, { status: number; location: string; body?: string }>();
 
 function projectAccountRoute(name: string): string {
   const url = php(
@@ -256,4 +256,87 @@ When('I archive the billing account {string}', async ({ page }, name: string) =>
 Then('the archived billing account {string} is still listed', async ({ page }, name: string) => {
   const archived = page.locator(CONTENT_ISLAND).locator('details, [data-collapsible]').filter({ hasText: 'Archived accounts' });
   await expect(archived).toContainText(name);
+});
+
+// "Backend: 900, Go-live: 100": milestones of the project with their fees.
+Given(
+  'the project {string} has the account {string} with the milestone fees {string}',
+  async ({}, project: string, account: string, list: string) => {
+    const fees = labels(list).map((entry) => entry.split(':').map((part) => part.trim()));
+    const created = await phpUnderLock(
+      [
+        '$etm = \\Drupal::entityTypeManager();',
+        '$lead = current($etm->getStorage("user")->loadByProperties(["name" => "north-lead"]));',
+        '\\Drupal::service("account_switcher")->switchTo($lead);',
+        `$p = current($etm->getStorage("bb_project")->loadByProperties(["name" => "${safe(project)}"]));`,
+        `$a = \\Drupal::service("bb_track.assignments")->saveAccount((int) $p->id(), ["name" => "${safe(account)}"]);`,
+        '$list = [];',
+        ...fees.map(
+          ([name, fee]) =>
+            `$m = $etm->getStorage("bb_milestone")->create(["name" => "${safe(name)}", "project_id" => $p->id()]); $m->save();` +
+            `$list[] = ["milestone" => $m, "fee" => "${safe(fee)}"];`,
+        ),
+        '\\Drupal::service("bb_track.account_fees")->saveFees($a, ["billing_type" => "fixed_fee", "fee_kind" => "milestones"], $list);',
+        'print $a->id();',
+      ].join(' '),
+    );
+    expect(created).toMatch(/^\d+$/);
+  },
+);
+
+/** The page of the newest account of this name; a rerun leaves older ones. */
+function accountPageRoute(name: string): string {
+  return php(
+    [
+      '$s = \\Drupal::entityTypeManager()->getStorage("bb_track_account");',
+      `$a = $s->load(max($s->getQuery()->accessCheck(FALSE)->condition("name", "${safe(name)}")->execute()));`,
+      'print \\Drupal::service("url_generator")->generateFromRoute("bb_track.account_page", ["bb_workspace" => "bakers",',
+      '"bb_project" => $a->get("project_id")->entity->uuid(), "bb_track_account" => $a->id()]);',
+    ].join(' '),
+  );
+}
+
+When('I visit the page of the billing account {string}', async ({ page }, name: string) => {
+  await page.goto(accountPageRoute(name));
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+});
+
+When('I request the page of the billing account {string}', async ({ page }, name: string) => {
+  const response = await page.request.get(accountPageRoute(name), { maxRedirects: 0 });
+  routeStatus.set(page, { status: response.status(), location: '', body: await response.text() });
+});
+
+Then('the answer shows no price', async ({ page }) => {
+  const body = routeStatus.get(page)?.body;
+  expect(body).toBeTruthy();
+  expect(body).not.toMatch(/€\s?\d/);
+});
+
+Then('the billing account page shows the key figure {string} with {string}', async ({ page }, label: string, value: string) => {
+  await expect(page.locator(CONTENT_ISLAND).getByRole('group', { name: `${value} ${label}`, exact: true })).toBeVisible();
+});
+
+Then('the billing account page shows the property {string} with {string}', async ({ page }, label: string, value: string) => {
+  const row = page.locator(CONTENT_ISLAND).getByRole('listitem').filter({ has: page.getByText(label, { exact: true }) });
+  await expect(row).toContainText(value);
+});
+
+When('I edit the billing account on its page to external ID {string}', async ({ page }, externalId: string) => {
+  const address = page.url();
+  await openInDialog(page, page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Edit', exact: true }));
+  const dialog = page.locator(DIALOG);
+  await dialog.getByRole('textbox', { name: 'External ID', exact: true }).fill(externalId);
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Billing account saved.')).toBeVisible();
+  await expect(page).toHaveURL(address);
+});
+
+When('I release the fee {string} on the billing account page', async ({ page }, fee: string) => {
+  await page.locator(CONTENT_ISLAND).getByRole('button', { name: `Release ${fee}`, exact: true }).click();
+});
+
+Then('the fee {string} offers no release', async ({ page }, fee: string) => {
+  const row = page.locator(CONTENT_ISLAND).getByRole('row').filter({ has: page.getByRole('rowheader', { name: fee, exact: true }) });
+  await expect(row).toContainText('Released');
+  await expect(row.getByRole('button')).toHaveCount(0);
 });

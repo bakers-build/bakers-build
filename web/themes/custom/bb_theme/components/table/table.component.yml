@@ -150,6 +150,12 @@ props:
               Where the header link points — the query the view re-sorts with. A
               Drupal view supplies it; in the designbook it is a rendered,
               reachable, inert href like every other action here.
+          id:
+            type: string
+            title: Sort link id
+            description: >-
+              A stable `id` for the sort link, so the keyboard focus returns to it
+              after the page is swapped for the re-sorted one. Unique in the page.
           num:
             type: boolean
             title: Numeric
@@ -240,6 +246,15 @@ props:
         `default`, so no existing table changes. `lg` is the 76 px listing row
         of the ticket list (BAKERS-466), with 32 px content margin; below `md`
         it shows only its first two columns and lets the row header wrap.
+    sort_hint:
+      type: boolean
+      title: Sort hint
+      description: >-
+        Marks every sortable column that is not the sort column with a faint
+        mark, and sets the sorted header in the text colour, so a reader sees
+        that any column sorts. Opt-in: without it only the sorted column is
+        marked.
+      default: false
     rows:
       type: array
       title: Rows

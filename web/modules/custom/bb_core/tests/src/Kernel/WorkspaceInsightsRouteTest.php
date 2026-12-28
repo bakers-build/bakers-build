@@ -170,6 +170,41 @@ final class WorkspaceInsightsRouteTest extends KernelTestBase {
   }
 
   /**
+   * AI usage by model and By project share one two-column zone.
+   */
+  public function testUsageListsStandSideBySide(): void {
+    $pairs = array_filter($this->components($this->page([]), 'bb_theme:zone'), static fn(array $zone): bool => ($zone['#props']['columns'] ?? 1) === 2);
+    self::assertSame([['workspace_models', 'workspace_projects_tokens']], array_values(array_map(static fn(array $zone): array => array_keys($zone['#slots']['content']), $pairs)));
+  }
+
+  /**
+   * Projects opens with the most closed first, People by name.
+   */
+  public function testTablesOpenInTheirDefaultOrder(): void {
+    $sorted = static fn(array $table): array => array_filter(array_column($table['#props']['columns'], 'sort', 'key'), static fn(string $sort): bool => $sort !== 'none');
+    self::assertSame([['closed' => 'desc'], ['label' => 'asc']], array_map($sorted, $this->components($this->page([]), 'bb_theme:table')));
+  }
+
+  /**
+   * Both tables say what they list; a filter drops the claim to list all.
+   */
+  public function testTablesCarryAnIntroLine(): void {
+    $lines = fn(array $query): array => array_column(array_column($this->components($this->page($query), 'bb_theme:zone'), '#props'), 'description');
+    $period = gmdate('M Y', $this->container->get('datetime.time')->getRequestTime());
+    $open = $lines([]);
+    self::assertContains("All projects of North, $period. Sort by any column.", $open);
+    self::assertContains('Workspace leads only. Sorted by name; click a column to sort. n = closed tickets behind the value.', $open);
+
+    $projects = $this->container->get('entity_type.manager')->getStorage('bb_project')->loadByProperties(['name' => 'atlas']);
+    $atlas = reset($projects);
+    self::assertInstanceOf(BbProjectInterface::class, $atlas);
+    self::assertContains("Projects of North, $period. Sort by any column.", $lines(['filter' => ['project' => [$atlas->uuid()]]]));
+
+    $this->north->set('name', 'Bread & Rolls')->save();
+    self::assertContains("All projects of Bread & Rolls, $period. Sort by any column.", $lines([]), 'The name is not escaped twice.');
+  }
+
+  /**
    * Without a closed ticket the figures give way to an explained empty state.
    */
   public function testEmptyStateWhenNothingClosed(): void {

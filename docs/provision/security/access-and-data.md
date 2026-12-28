@@ -33,7 +33,7 @@ A team makes its projects visible to its members. You see **every ticket of ever
 | **Member** | Sees the team's projects. |
 | **Lead** | Edits the team's projects and billing accounts, sees the team's statistics and the recorded hours of active members. |
 | **Reporter** | Creates tickets in the team's projects, without general ticket-edit rights. |
-| **Owner** | Manages team membership and edits its projects; this role does not itself grant the Lead's worklog/statistics access. |
+| **Owner** | Manages team membership and edits its projects; this role does not itself grant the Lead's worklog/statistics access, only each person's total on a billing account's page. |
 
 ### Common tasks
 
@@ -44,7 +44,7 @@ A team makes its projects visible to its members. You see **every ticket of ever
 | Review a ticket | Access to its project (a team seat or Admin), and to be listed under **Reviewers** on that ticket |
 | Record your time | Contributor; you edit your entries, a Team Lead edits members' recorded, unbilled entries |
 | See a teammate's hours | Team Lead, for active members of your team |
-| Manage billing accounts | Team Lead, Team Owner or Admin |
+| Manage billing accounts, see their prices and each person's total on them, release fees | Team Lead, Team Owner or Admin |
 | Change a runner or machine | To be its owner |
 | Invite someone | Admin |
 | Manage [webhooks](/configuration/guides/send-ticket-activity-to-a-webhook) of a project, group or the workspace | Admin |

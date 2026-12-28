@@ -1,0 +1,79 @@
+source:
+  kind: storybook
+  identity: http://localhost:6006/iframe.html?id=designbook-sections-projects-scenes--billing-account-fixed-milestones&viewMode=story
+  revision: 936e1c54+worktree
+role: actual
+elements:
+  - id: account-fixed-milestones-header
+    locator:
+      kind: css
+      value: body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div >
+        div:nth-of-type(1) > header
+    states:
+      - name: fixed-milestones
+        session: anonymous
+    views:
+      - id: desktop
+        width: 1440
+        height: 1600
+  - id: account-fixed-milestones-figures
+    locator:
+      kind: css
+      value: body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div >
+        div:nth-of-type(2) > div:nth-of-type(1) > section:nth-of-type(1)
+    states:
+      - name: fixed-milestones
+        session: anonymous
+    views:
+      - id: desktop
+        width: 1440
+        height: 1600
+  - id: account-fixed-milestones-milestones
+    locator:
+      kind: css
+      value: body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div >
+        div:nth-of-type(2) > div:nth-of-type(1) > section:nth-of-type(2)
+    states:
+      - name: fixed-milestones
+        session: anonymous
+    views:
+      - id: desktop
+        width: 1440
+        height: 1600
+  - id: account-fixed-milestones-chart
+    locator:
+      kind: css
+      value: body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div >
+        div:nth-of-type(2) > div:nth-of-type(1) > section:nth-of-type(3)
+    states:
+      - name: fixed-milestones
+        session: anonymous
+    views:
+      - id: desktop
+        width: 1440
+        height: 1600
+  - id: account-fixed-milestones-people
+    locator:
+      kind: css
+      value: body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div >
+        div:nth-of-type(2) > div:nth-of-type(1) > section:nth-of-type(4)
+    states:
+      - name: fixed-milestones
+        session: anonymous
+    views:
+      - id: desktop
+        width: 1440
+        height: 1600
+  - id: account-fixed-milestones-panel
+    locator:
+      kind: css
+      value: body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div >
+        div:nth-of-type(2) > div:nth-of-type(2) > aside
+    states:
+      - name: fixed-milestones
+        session: anonymous
+    views:
+      - id: desktop
+        width: 1440
+        height: 1600
+assets_dir: assets

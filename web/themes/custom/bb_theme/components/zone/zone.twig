@@ -104,11 +104,13 @@
     wrapped cell (a select sized to its longest option) inside the row.
     `split` (BAKERS-520) is a toolbar row: a filter left, a sort right. `band` is
     one bordered strip of equal cells with hairlines between them (grouped stat
-    tiles), on the wide 672px measure. #}
+    tiles), on the wide 672px measure. With four columns it is as wide as the page,
+    wraps to two and one, and does not clip: its tiles open tooltips over the edge. #}
+{% set strip = direction|default('column') == 'band' and columns|default(1) == 4 %}
 {% set content_classes = {
   'row': ['flex', 'flex-row', 'flex-wrap', align|default('start') == 'middle' ? 'items-center' : 'items-start', gap_class],
   'split': ['flex', 'flex-row', 'flex-wrap', 'items-center', 'justify-between', gap_class],
-  'band': ['grid', 'grid-cols-1', 'sm:grid-flow-col', 'sm:auto-cols-fr', 'divide-y', 'sm:divide-y-0', 'sm:divide-x', 'divide-border', 'border', 'border-border', 'rounded-md', 'bg-surface', 'max-w-2xl', 'overflow-hidden'],
+  'band': strip ? ['grid', 'grid-cols-1', 'sm:grid-cols-2', 'lg:grid-cols-4', 'border', 'border-border', 'rounded-md', 'bg-surface', '*:border-border', '*:not-first:border-t', 'sm:*:nth-2:border-t-0', 'sm:*:odd:border-r', 'lg:*:not-first:border-t-0', 'lg:*:not-last:border-r'] : ['grid', 'grid-cols-1', 'sm:grid-flow-col', 'sm:auto-cols-fr', 'divide-y', 'sm:divide-y-0', 'sm:divide-x', 'divide-border', 'border', 'border-border', 'rounded-md', 'bg-surface', 'max-w-2xl', 'overflow-hidden'],
   'fill': ['flex', 'flex-row', 'flex-wrap', 'items-end', gap_class, '*:first:flex-1', '*:first:basis-40', '*:first:min-w-0', '*:not-first:shrink-0', '*:not-first:max-w-full', '*:not-first:whitespace-nowrap'],
 }[direction|default('column')] ?? ['grid', col_map[columns|default(1)]|default('grid-cols-1'), gap_class]|merge(centered ? ['justify-items-center'] : []) %}
 {% set heading_content %}{% block heading %}{{ heading }}{% endblock %}{% endset %}

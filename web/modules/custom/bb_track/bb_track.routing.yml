@@ -110,6 +110,22 @@ bb_track.account_add:
         type: entity:bb_project
         converter: bb_core.paramconverter.entity_uuid
 
+bb_track.account_page:
+  path: '/_workspace/{bb_workspace}/project/{bb_project}/accounts/{bb_track_account}'
+  defaults:
+    _controller: '\Drupal\bb_track\Controller\AccountPageController::page'
+    _title_callback: '\Drupal\bb_track\Controller\AccountPageController::title'
+  requirements:
+    _entity_access: 'bb_project.update'
+    bb_track_account: '\d+'
+  options:
+    parameters:
+      bb_project:
+        type: entity:bb_project
+        converter: bb_core.paramconverter.entity_uuid
+      bb_track_account:
+        type: entity:bb_track_account
+
 bb_track.account_edit:
   path: '/_workspace/{bb_workspace}/project/{bb_project}/accounts/{bb_track_account}/edit'
   defaults:

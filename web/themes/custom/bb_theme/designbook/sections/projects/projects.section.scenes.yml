@@ -3238,3 +3238,2510 @@ scenes:
                       variant: primary
                       label: Create billing account
                       type: submit
+  - name: billing-account-time-and-materials
+    group: Screens
+    section: projects
+    docs: "A time and materials account over its budget: key figures, the course
+      against the budget on one scale, months with their billing status, people
+      and the read-only properties."
+    items:
+      - scene: design-system:shell
+        with:
+          overlay: ""
+          content:
+            - component: bb_theme:canvas
+              props:
+                inspector_width: wide
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Harbour Portal (WP 5.1)
+                    slots:
+                      breadcrumb:
+                        - component: bb_theme:breadcrumb
+                          props:
+                            label: Breadcrumb
+                            items:
+                              - label: Projects
+                                url: /?path=/story/designbook-sections-projects-scenes--projects
+                              - label: portal
+                                url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              - label: Billing accounts
+                                url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                      subline:
+                        - component: bb_theme:badge
+                          props:
+                            label: Budget exceeded by €1,018
+                            tone: critical
+                            dot: true
+                            plain: true
+                        - component: bb_theme:badge
+                          props:
+                            label: Time & materials
+                            appearance: outline
+                        - component: bb_theme:text
+                          props:
+                            text: started 20 Jul 2026
+                            as: span
+                            size: meta
+                            tone: light
+                      actions:
+                        - component: bb_theme:button
+                          props:
+                            variant: neutral
+                            label: Edit
+                            href: "#"
+                          slots:
+                            icon:
+                              - component: bb_theme:icon
+                                props:
+                                  name: pencil
+                                  size: sm
+                main:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: md
+                      columns: 4
+                    slots:
+                      content:
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Budget
+                            value: €58,080
+                            detail: 528 h at €110
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Recorded
+                            value: €59,098
+                            detail: 537 h at €110
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Remaining
+                            value: −€1,018
+                            detail: 2% over
+                            source: bb_track.account_figures
+                            tone: critical
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Ready to bill
+                            value: €30,058
+                            detail: 273 h not yet billed
+                            source: bb_track.account_figures
+                  - component: bb_theme:threshold-chart
+                    props:
+                      label: Budget over time
+                      end_label: Recorded €59,098
+                      limit:
+                        value: 58080
+                        label: Budget €58,080
+                      points:
+                        - at: 2026-07-20
+                          value: 0
+                          label: 20 Jul
+                          value_label: €0
+                        - at: 2026-07-31
+                          value: 5009
+                          label: 31 Jul
+                          value_label: €5,009
+                        - at: 2026-08-31
+                          value: 24147
+                          label: 31 Aug
+                          value_label: €24,147
+                        - at: 2026-09-30
+                          value: 33041
+                          label: 30 Sep
+                          value_label: €33,041
+                        - at: 2026-10-31
+                          value: 43858
+                          label: 31 Oct
+                          value_label: €43,858
+                        - at: 2026-11-30
+                          value: 58171
+                          label: 30 Nov
+                          value_label: €58,171
+                        - at: 2026-12-21
+                          value: 59098
+                          label: 21 Dec
+                          value_label: €59,098
+                      ticks:
+                        - value: 0
+                          label: €0
+                        - value: 20000
+                          label: €20,000
+                        - value: 40000
+                          label: €40,000
+                        - value: 60000
+                          label: €60,000
+                      dates:
+                        - at: 2026-07-20
+                          label: 20 Jul
+                        - at: 2026-09-01
+                          label: Sep
+                        - at: 2026-11-01
+                          label: Nov
+                        - at: 2026-12-21
+                          label: Today
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: Months
+                      content:
+                        - component: bb_theme:table
+                          props:
+                            stack: true
+                            columns:
+                              - key: name
+                                label: Month
+                                row_header: true
+                              - key: hours
+                                label: Hours
+                                num: true
+                              - key: amount
+                                label: Amount
+                                num: true
+                              - key: status
+                                label: Status
+                                num: true
+                            rows:
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: December 2026
+                                    emphasis: strong
+                                  hours:
+                                    kind: text
+                                    value: 8.4 h
+                                  amount:
+                                    kind: text
+                                    value: €926
+                                  status:
+                                    kind: badge
+                                    label: Open
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: November 2026
+                                    emphasis: strong
+                                  hours:
+                                    kind: text
+                                    value: 130.1 h
+                                  amount:
+                                    kind: text
+                                    value: €14,313
+                                  status:
+                                    kind: badge
+                                    label: Open
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: October 2026
+                                    emphasis: strong
+                                  hours:
+                                    kind: text
+                                    value: 98.3 h
+                                  amount:
+                                    kind: text
+                                    value: €10,817
+                                  status:
+                                    kind: badge
+                                    label: Billed · 20135
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: September 2026
+                                    emphasis: strong
+                                  hours:
+                                    kind: text
+                                    value: 80.9 h
+                                  amount:
+                                    kind: text
+                                    value: €8,894
+                                  status:
+                                    kind: badge
+                                    label: Billed · 20135
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: August 2026
+                                    emphasis: strong
+                                  hours:
+                                    kind: text
+                                    value: 174.0 h
+                                  amount:
+                                    kind: text
+                                    value: €19,138
+                                  status:
+                                    kind: badge
+                                    label: Billed · 20135
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: July 2026
+                                    emphasis: strong
+                                  hours:
+                                    kind: text
+                                    value: 45.5 h
+                                  amount:
+                                    kind: text
+                                    value: €5,009
+                                  status:
+                                    kind: badge
+                                    label: Open
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: Total
+                                    emphasis: strong
+                                  status:
+                                    kind: text
+                                    value: ''
+                                  hours:
+                                    kind: text
+                                    value: 537 h
+                                    emphasis: strong
+                                  amount:
+                                    kind: text
+                                    value: €59,098
+                                    emphasis: strong
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: People
+                      content:
+                        - component: bb_theme:table
+                          props:
+                            stack: true
+                            columns:
+                              - key: person
+                                label: Person
+                                row_header: true
+                              - key: recorded
+                                label: Recorded
+                                num: true
+                              - key: share
+                                label: Share
+                                num: true
+                            rows:
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Dana Sorel
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €16,335
+                                      - - kind: text
+                                          value: 148.5 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 28%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Tomas Marek
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €15,325
+                                      - - kind: text
+                                          value: 139.3 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 26%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Rhea Kovacs
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €11,660
+                                      - - kind: text
+                                          value: 106.0 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 20%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Mira Zelenko
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €11,029
+                                      - - kind: text
+                                          value: 100.3 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 19%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Milo Sandberg
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €3,126
+                                      - - kind: text
+                                          value: 28.4 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 5%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Petra Molnar
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €1,733
+                                      - - kind: text
+                                          value: 15.8 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 3%
+                inspector:
+                  - component: bb_theme:inspector
+                    props:
+                      surface: true
+                      label: Properties
+                    slots:
+                      rows:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Properties
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: wide
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Group
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Harbour Institute
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Project
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: portal
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Type
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Time & materials
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Hourly rate
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €110
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Budget
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €58,080
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Resets
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Never
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Default
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Yes
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: External ID
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Harvest 40000101
+                                          emphasis: faint
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Billing
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: wide
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Ready to bill
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €30,058
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Billed
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €29,040
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Last sheet
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: 20135 · Aug–Oct
+  - name: billing-account-fixed-single
+    group: Screens
+    section: projects
+    docs: "A single fee not released yet: the fee row carries Release, recorded time
+      only measures its use."
+    items:
+      - scene: design-system:shell
+        with:
+          overlay: ""
+          content:
+            - component: bb_theme:canvas
+              props:
+                inspector_width: wide
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Relaunch Website
+                    slots:
+                      breadcrumb:
+                        - component: bb_theme:breadcrumb
+                          props:
+                            label: Breadcrumb
+                            items:
+                              - label: Projects
+                                url: /?path=/story/designbook-sections-projects-scenes--projects
+                              - label: website
+                                url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              - label: Billing accounts
+                                url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                      subline:
+                        - component: bb_theme:badge
+                          props:
+                            label: Fixed fee · Single
+                            appearance: outline
+                        - component: bb_theme:text
+                          props:
+                            text: started 1 Sep 2026
+                            as: span
+                            size: meta
+                            tone: light
+                      actions:
+                        - component: bb_theme:button
+                          props:
+                            variant: neutral
+                            label: Edit
+                            href: "#"
+                          slots:
+                            icon:
+                              - component: bb_theme:icon
+                                props:
+                                  name: pencil
+                                  size: sm
+                main:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: md
+                      columns: 4
+                    slots:
+                      content:
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Fee
+                            value: €24,000
+                            detail: Single fee
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Recorded
+                            value: €14,300
+                            detail: 130.0 h at €110
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Remaining
+                            value: €9,700
+                            detail: 40% left
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Ready to bill
+                            value: €0
+                            detail: Release once accepted
+                            source: bb_track.account_figures
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: Fee
+                      content:
+                        - component: bb_theme:table
+                          props:
+                            stack: true
+                            columns:
+                              - key: name
+                                label: Payment
+                                row_header: true
+                              - key: planned
+                                label: Planned
+                              - key: fee
+                                label: Fee
+                                num: true
+                              - key: recorded
+                                label: Recorded
+                                num: true
+                              - key: remaining
+                                label: Remaining
+                                num: true
+                              - key: status
+                                label: Status
+                                num: true
+                            rows:
+                              - cells:
+                                  name:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: Project fee
+                                          emphasis: strong
+                                      - - kind: text
+                                          value: Billed once as a whole
+                                          emphasis: faint
+                                  planned:
+                                    kind: text
+                                    value: 15 Jan 2027
+                                  fee:
+                                    kind: text
+                                    value: €24,000
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €14,300
+                                      - - kind: text
+                                          value: 130.0 h
+                                          emphasis: faint
+                                  remaining:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €9,700
+                                      - - kind: text
+                                          value: 40% left
+                                          emphasis: faint
+                                  status:
+                                    kind: action
+                                    label: Release
+                                    aria_label: Release Project fee
+                                    variant: primary
+                                    type: submit
+                                    name: release
+                                    value: Project fee
+                        - component: bb_theme:text
+                          props:
+                            text: The fee is ready to bill as one amount once you release it, after the
+                              customer has accepted the project. Recorded time
+                              measures use against the fee; it is not billed.
+                            size: meta
+                            tone: light
+                  - component: bb_theme:threshold-chart
+                    props:
+                      label: Budget over time
+                      end_label: Recorded €14,300
+                      limit:
+                        value: 24000
+                        label: Fee €24,000
+                      points:
+                        - at: 2026-09-01
+                          value: 0
+                          label: 1 Sep
+                          value_label: €0
+                        - at: 2026-09-15
+                          value: 1430
+                          label: 15 Sep
+                          value_label: €1,430
+                        - at: 2026-09-30
+                          value: 4290
+                          label: 30 Sep
+                          value_label: €4,290
+                        - at: 2026-10-15
+                          value: 8580
+                          label: 15 Oct
+                          value_label: €8,580
+                        - at: 2026-11-01
+                          value: 10780
+                          label: 1 Nov
+                          value_label: €10,780
+                        - at: 2026-11-15
+                          value: 11770
+                          label: 15 Nov
+                          value_label: €11,770
+                        - at: 2026-12-01
+                          value: 13200
+                          label: 1 Dec
+                          value_label: €13,200
+                        - at: 2026-12-21
+                          value: 14300
+                          label: 21 Dec
+                          value_label: €14,300
+                      ticks:
+                        - value: 0
+                          label: €0
+                        - value: 6000
+                          label: €6,000
+                        - value: 12000
+                          label: €12,000
+                        - value: 18000
+                          label: €18,000
+                        - value: 24000
+                          label: €24,000
+                      dates:
+                        - at: 2026-09-01
+                          label: 1 Sep
+                        - at: 2026-11-01
+                          label: 1 Nov
+                        - at: 2026-12-21
+                          label: Today
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: People
+                      content:
+                        - component: bb_theme:table
+                          props:
+                            stack: true
+                            columns:
+                              - key: person
+                                label: Person
+                                row_header: true
+                              - key: recorded
+                                label: Recorded
+                                num: true
+                              - key: share
+                                label: Share
+                                num: true
+                            rows:
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Mira Zelenko
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €4,290
+                                      - - kind: text
+                                          value: 39.0 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 30%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Petra Molnar
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €3,718
+                                      - - kind: text
+                                          value: 33.8 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 26%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Milo Sandberg
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €2,717
+                                      - - kind: text
+                                          value: 24.7 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 19%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Dana Sorel
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €2,431
+                                      - - kind: text
+                                          value: 22.1 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 17%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Piet Garner
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €715
+                                      - - kind: text
+                                          value: 6.5 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 5%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Rhea Kovacs
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €429
+                                      - - kind: text
+                                          value: 3.9 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 3%
+                inspector:
+                  - component: bb_theme:inspector
+                    props:
+                      surface: true
+                      label: Properties
+                    slots:
+                      rows:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Properties
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: wide
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Group
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Millstone
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Project
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: website
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Type
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Fixed fee
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Fee
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Single
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Hourly rate
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €110
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Budget
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: The fee, €24,000
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Default
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Yes
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: External ID
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Harvest 40000102
+                                          emphasis: faint
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Billing
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: wide
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Ready to bill
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €0
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Billed
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €0
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Fee
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Not released
+  - name: billing-account-fixed-milestones
+    group: Screens
+    section: projects
+    docs: "Milestones in their order: billed, released and three to release, with
+      their total."
+    items:
+      - scene: design-system:shell
+        with:
+          overlay: ""
+          content:
+            - component: bb_theme:canvas
+              props:
+                inspector_width: wide
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Learning Hub (WP 1–5)
+                    slots:
+                      breadcrumb:
+                        - component: bb_theme:breadcrumb
+                          props:
+                            label: Breadcrumb
+                            items:
+                              - label: Projects
+                                url: /?path=/story/designbook-sections-projects-scenes--projects
+                              - label: millstone
+                                url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              - label: Billing accounts
+                                url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                      subline:
+                        - component: bb_theme:badge
+                          props:
+                            label: Fixed fee · Milestones
+                            appearance: outline
+                        - component: bb_theme:text
+                          props:
+                            text: 5 milestones · started 29 Sep 2026
+                            as: span
+                            size: meta
+                            tone: light
+                      actions:
+                        - component: bb_theme:button
+                          props:
+                            variant: neutral
+                            label: Edit
+                            href: "#"
+                          slots:
+                            icon:
+                              - component: bb_theme:icon
+                                props:
+                                  name: pencil
+                                  size: sm
+                main:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: md
+                      columns: 4
+                    slots:
+                      content:
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Budget
+                            value: €133,760
+                            detail: Sum of 5 milestones
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Recorded
+                            value: €105,930
+                            detail: 963.1 h at €110
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Remaining
+                            value: €27,830
+                            detail: 21% left
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Ready to bill
+                            value: €86,240
+                            detail: 1 milestone, released 14 Dec
+                            source: bb_track.account_figures
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: Milestones
+                      content:
+                        - component: bb_theme:table
+                          props:
+                            stack: true
+                            columns:
+                              - key: name
+                                label: Milestone
+                                row_header: true
+                              - key: planned
+                                label: Planned
+                              - key: fee
+                                label: Fee
+                                num: true
+                              - key: recorded
+                                label: Recorded
+                                num: true
+                              - key: remaining
+                                label: Remaining
+                                num: true
+                              - key: status
+                                label: Status
+                                num: true
+                            rows:
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: 1 · Backend and authentication
+                                    emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: 30 Oct 2026
+                                  fee:
+                                    kind: text
+                                    value: €20,240
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €19,800
+                                      - - kind: text
+                                          value: 180.0 h
+                                          emphasis: faint
+                                  remaining:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €440
+                                      - - kind: text
+                                          value: 2% left
+                                          emphasis: faint
+                                  status:
+                                    kind: badge
+                                    label: Billed · 20201
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: 2 · Feature development
+                                    emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: 15 Dec 2026
+                                  fee:
+                                    kind: text
+                                    value: €86,240
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €84,150
+                                      - - kind: text
+                                          value: 765.0 h
+                                          emphasis: faint
+                                  remaining:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €2,090
+                                      - - kind: text
+                                          value: 2% left
+                                          emphasis: faint
+                                  status:
+                                    kind: badge
+                                    label: Released 14 Dec
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: 3 · Integration in library and portal
+                                    emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: 15 Apr 2027
+                                  fee:
+                                    kind: text
+                                    value: €5,280
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €1,980
+                                      - - kind: text
+                                          value: 18.1 h
+                                          emphasis: faint
+                                  remaining:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €3,300
+                                      - - kind: text
+                                          value: 63% left
+                                          emphasis: faint
+                                  status:
+                                    kind: action
+                                    label: Release
+                                    aria_label: Release 3 · Integration in library and portal
+                                    variant: primary
+                                    type: submit
+                                    name: release
+                                    value: 3 · Integration in library and portal
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: 4 · Test and go-live
+                                    emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: 15 Apr 2027
+                                  fee:
+                                    kind: text
+                                    value: €13,200
+                                  recorded:
+                                    kind: text
+                                    value: —
+                                  remaining:
+                                    kind: text
+                                    value: €13,200
+                                  status:
+                                    kind: action
+                                    label: Release
+                                    aria_label: Release 4 · Test and go-live
+                                    variant: primary
+                                    type: submit
+                                    name: release
+                                    value: 4 · Test and go-live
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: 5 · Deregistration and deletion
+                                    emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: 15 May 2027
+                                  fee:
+                                    kind: text
+                                    value: €8,800
+                                  recorded:
+                                    kind: text
+                                    value: —
+                                  remaining:
+                                    kind: text
+                                    value: €8,800
+                                  status:
+                                    kind: action
+                                    label: Release
+                                    aria_label: Release 5 · Deregistration and deletion
+                                    variant: primary
+                                    type: submit
+                                    name: release
+                                    value: 5 · Deregistration and deletion
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: Total
+                                    emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: ''
+                                  status:
+                                    kind: text
+                                    value: ''
+                                  fee:
+                                    kind: text
+                                    value: €133,760
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €105,930
+                                          emphasis: strong
+                                      - - kind: text
+                                          value: 963.1 h
+                                          emphasis: faint
+                                  remaining:
+                                    kind: text
+                                    value: €27,830
+                                    emphasis: strong
+                        - component: bb_theme:text
+                          props:
+                            text: A milestone is ready to bill once you release it, after the customer has
+                              accepted the work package. The planned date orders
+                              the plan; it does not make a milestone billable.
+                            size: meta
+                            tone: light
+                  - component: bb_theme:threshold-chart
+                    props:
+                      label: Budget over time
+                      end_label: Recorded €105,930
+                      limit:
+                        value: 133760
+                        label: Budget €133,760
+                      points:
+                        - at: 2026-09-29
+                          value: 0
+                          label: 29 Sep
+                          value_label: €0
+                        - at: 2026-10-08
+                          value: 12100
+                          label: 8 Oct
+                          value_label: €12,100
+                        - at: 2026-10-17
+                          value: 36300
+                          label: 17 Oct
+                          value_label: €36,300
+                        - at: 2026-10-25
+                          value: 69300
+                          label: 25 Oct
+                          value_label: €69,300
+                        - at: 2026-11-01
+                          value: 84150
+                          label: 1 Nov
+                          value_label: €84,150
+                        - at: 2026-11-15
+                          value: 91300
+                          label: 15 Nov
+                          value_label: €91,300
+                        - at: 2026-12-01
+                          value: 101200
+                          label: 1 Dec
+                          value_label: €101,200
+                        - at: 2026-12-21
+                          value: 105930
+                          label: 21 Dec
+                          value_label: €105,930
+                      ticks:
+                        - value: 0
+                          label: €0
+                        - value: 35000
+                          label: €35,000
+                        - value: 70000
+                          label: €70,000
+                        - value: 105000
+                          label: €105,000
+                        - value: 140000
+                          label: €140,000
+                      dates:
+                        - at: 2026-09-29
+                          label: 29 Sep
+                        - at: 2026-11-01
+                          label: 1 Nov
+                        - at: 2026-12-21
+                          label: Today
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: People
+                      content:
+                        - component: bb_theme:table
+                          props:
+                            stack: true
+                            columns:
+                              - key: person
+                                label: Person
+                                row_header: true
+                              - key: recorded
+                                label: Recorded
+                                num: true
+                              - key: share
+                                label: Share
+                                num: true
+                            rows:
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Mira Zelenko
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €31,779
+                                      - - kind: text
+                                          value: 288.9 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 30%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Petra Molnar
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €27,542
+                                      - - kind: text
+                                          value: 250.4 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 26%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Milo Sandberg
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €20,127
+                                      - - kind: text
+                                          value: 183.0 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 19%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Dana Sorel
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €18,008
+                                      - - kind: text
+                                          value: 163.7 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 17%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Piet Garner
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €5,297
+                                      - - kind: text
+                                          value: 48.2 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 5%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Rhea Kovacs
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €3,178
+                                      - - kind: text
+                                          value: 28.9 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 3%
+                inspector:
+                  - component: bb_theme:inspector
+                    props:
+                      surface: true
+                      label: Properties
+                    slots:
+                      rows:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Properties
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: wide
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Group
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Lakeside Media
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Project
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: millstone
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Type
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Fixed fee
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Fee
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Milestones
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Hourly rate
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €110
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Budget
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: From milestones
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Default
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: No
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: External ID
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Harvest · 5 projects
+                                          emphasis: faint
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Billing
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: wide
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Ready to bill
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €86,240
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Billed
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €20,240
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Next to release
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €5,280 · 3 · Integration
+  - name: billing-account-fixed-monthly
+    group: Screens
+    section: projects
+    docs: "A monthly fee: every month so far, newest first, the current one running
+      and an exceeded one in words and colour."
+    items:
+      - scene: design-system:shell
+        with:
+          overlay: ""
+          content:
+            - component: bb_theme:canvas
+              props:
+                inspector_width: wide
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Media Library – Maintenance
+                    slots:
+                      breadcrumb:
+                        - component: bb_theme:breadcrumb
+                          props:
+                            label: Breadcrumb
+                            items:
+                              - label: Projects
+                                url: /?path=/story/designbook-sections-projects-scenes--projects
+                              - label: harbour
+                                url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              - label: Billing accounts
+                                url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                      subline:
+                        - component: bb_theme:badge
+                          props:
+                            label: Fixed fee · Monthly
+                            appearance: outline
+                        - component: bb_theme:text
+                          props:
+                            text: Aug 2026 – Jul 2027
+                            as: span
+                            size: meta
+                            tone: light
+                      actions:
+                        - component: bb_theme:button
+                          props:
+                            variant: neutral
+                            label: Edit
+                            href: "#"
+                          slots:
+                            icon:
+                              - component: bb_theme:icon
+                                props:
+                                  name: pencil
+                                  size: sm
+                main:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: md
+                      columns: 4
+                    slots:
+                      content:
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Fee per month
+                            value: €4,500
+                            detail: 12 months · €54,000
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Recorded in December
+                            value: €3,960
+                            detail: 36.0 h at €110
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Remaining in December
+                            value: €540
+                            detail: 12% left
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Ready to bill
+                            value: €4,500
+                            detail: November 2026
+                            source: bb_track.account_figures
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: Months
+                      content:
+                        - component: bb_theme:table
+                          props:
+                            stack: true
+                            columns:
+                              - key: name
+                                label: Month
+                                row_header: true
+                              - key: planned
+                                label: Billable from
+                              - key: fee
+                                label: Fee
+                                num: true
+                              - key: recorded
+                                label: Recorded
+                                num: true
+                              - key: remaining
+                                label: Remaining
+                                num: true
+                              - key: status
+                                label: Status
+                                num: true
+                            rows:
+                              - cells:
+                                  name:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: December 2026
+                                          emphasis: strong
+                                      - - kind: text
+                                          value: Current month
+                                          emphasis: faint
+                                  planned:
+                                    kind: text
+                                    value: 1 Jan 2027
+                                  fee:
+                                    kind: text
+                                    value: €4,500
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €3,960
+                                      - - kind: text
+                                          value: 36.0 h
+                                          emphasis: faint
+                                  remaining:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €540
+                                      - - kind: text
+                                          value: 12% left
+                                          emphasis: faint
+                                  status:
+                                    kind: badge
+                                    label: Running
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: November 2026
+                                    emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: 1 Dec 2026
+                                  fee:
+                                    kind: text
+                                    value: €4,500
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €5,170
+                                      - - kind: text
+                                          value: 47.0 h
+                                          emphasis: faint
+                                  remaining:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: −€670
+                                          emphasis: critical
+                                      - - kind: text
+                                          value: 15% over
+                                          emphasis: critical
+                                  status:
+                                    kind: badge
+                                    label: Ready to bill
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: October 2026
+                                    emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: 1 Nov 2026
+                                  fee:
+                                    kind: text
+                                    value: €4,500
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €4,290
+                                      - - kind: text
+                                          value: 39.0 h
+                                          emphasis: faint
+                                  remaining:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €210
+                                      - - kind: text
+                                          value: 5% left
+                                          emphasis: faint
+                                  status:
+                                    kind: badge
+                                    label: Billed · 20188
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: September 2026
+                                    emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: 1 Oct 2026
+                                  fee:
+                                    kind: text
+                                    value: €4,500
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €4,620
+                                      - - kind: text
+                                          value: 42.0 h
+                                          emphasis: faint
+                                  remaining:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: −€120
+                                          emphasis: critical
+                                      - - kind: text
+                                          value: 3% over
+                                          emphasis: critical
+                                  status:
+                                    kind: badge
+                                    label: Billed · 20160
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: August 2026
+                                    emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: 1 Sep 2026
+                                  fee:
+                                    kind: text
+                                    value: €4,500
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €3,850
+                                      - - kind: text
+                                          value: 35.0 h
+                                          emphasis: faint
+                                  remaining:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €650
+                                      - - kind: text
+                                          value: 14% left
+                                          emphasis: faint
+                                  status:
+                                    kind: badge
+                                    label: Billed · 20131
+                                    tone: neutral
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: Total
+                                    emphasis: strong
+                                  planned:
+                                    kind: text
+                                    value: ''
+                                  status:
+                                    kind: text
+                                    value: ''
+                                  fee:
+                                    kind: text
+                                    value: €22,500
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €21,890
+                                          emphasis: strong
+                                      - - kind: text
+                                          value: 199.0 h
+                                          emphasis: faint
+                                  remaining:
+                                    kind: text
+                                    value: €610
+                                    emphasis: strong
+                        - component: bb_theme:text
+                          props:
+                            text: Each month is ready to bill once it has ended, without a release. The fee
+                              is the month's budget and is billed unchanged; red
+                              marks a month whose recorded time exceeded it.
+                            size: meta
+                            tone: light
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: People
+                      content:
+                        - component: bb_theme:table
+                          props:
+                            stack: true
+                            columns:
+                              - key: person
+                                label: Person
+                                row_header: true
+                              - key: recorded
+                                label: Recorded
+                                num: true
+                              - key: share
+                                label: Share
+                                num: true
+                            rows:
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Mira Zelenko
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €6,567
+                                      - - kind: text
+                                          value: 59.7 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 30%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Petra Molnar
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €5,691
+                                      - - kind: text
+                                          value: 51.7 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 26%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Milo Sandberg
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €4,159
+                                      - - kind: text
+                                          value: 37.8 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 19%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Dana Sorel
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €3,721
+                                      - - kind: text
+                                          value: 33.8 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 17%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Piet Garner
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €1,095
+                                      - - kind: text
+                                          value: 10.0 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 5%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Rhea Kovacs
+                                    emphasis: strong
+                                  recorded:
+                                    kind: stack
+                                    lines:
+                                      - - kind: text
+                                          value: €657
+                                      - - kind: text
+                                          value: 6.0 h
+                                          emphasis: faint
+                                  share:
+                                    kind: text
+                                    value: 3%
+                inspector:
+                  - component: bb_theme:inspector
+                    props:
+                      surface: true
+                      label: Properties
+                    slots:
+                      rows:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Properties
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: wide
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Group
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Lakeside Media
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Project
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: harbour
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Type
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Fixed fee
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Fee
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Monthly
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Hourly rate
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €110
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Budget
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €4,500 per month
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Default
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Yes
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: External ID
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Harvest 40000103
+                                          emphasis: faint
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Billing
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: wide
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Ready to bill
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €4,500
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Billed
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: €13,500
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Next month
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: December · 1 Jan 2027
+  - name: billing-account-non-billable
+    group: Screens
+    section: projects
+    docs: "A non-billable account: hours only, without money, Ready to bill or a
+      Billing panel."
+    items:
+      - scene: design-system:shell
+        with:
+          overlay: ""
+          content:
+            - component: bb_theme:canvas
+              props:
+                inspector_width: wide
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Internal training
+                    slots:
+                      breadcrumb:
+                        - component: bb_theme:breadcrumb
+                          props:
+                            label: Breadcrumb
+                            items:
+                              - label: Projects
+                                url: /?path=/story/designbook-sections-projects-scenes--projects
+                              - label: intern
+                                url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              - label: Billing accounts
+                                url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                      subline:
+                        - component: bb_theme:badge
+                          props:
+                            label: Non-billable
+                            appearance: outline
+                        - component: bb_theme:text
+                          props:
+                            text: started 1 Jan 2026
+                            as: span
+                            size: meta
+                            tone: light
+                      actions:
+                        - component: bb_theme:button
+                          props:
+                            variant: neutral
+                            label: Edit
+                            href: "#"
+                          slots:
+                            icon:
+                              - component: bb_theme:icon
+                                props:
+                                  name: pencil
+                                  size: sm
+                main:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: md
+                      columns: 4
+                    slots:
+                      content:
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Budget
+                            value: 120 h
+                            detail: Hours, never billed
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Recorded
+                            value: 86.5 h
+                            detail: No rate
+                            source: bb_track.account_figures
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Remaining
+                            value: 33.5 h
+                            detail: 28% left
+                            source: bb_track.account_figures
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: Months
+                      content:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            columns: 2
+                          slots:
+                            content:
+                              - component: bb_theme:table
+                                props:
+                                  stack: true
+                                  columns:
+                                    - key: name
+                                      label: Month
+                                      row_header: true
+                                    - key: hours
+                                      label: Hours
+                                      num: true
+                                    - key: share
+                                      label: Of budget
+                                      num: true
+                                  rows:
+                                    - cells:
+                                        name:
+                                          kind: text
+                                          value: December 2026
+                                          emphasis: strong
+                                        hours:
+                                          kind: text
+                                          value: 6.0 h
+                                        share:
+                                          kind: text
+                                          value: 5%
+                                          emphasis: faint
+                                    - cells:
+                                        name:
+                                          kind: text
+                                          value: November 2026
+                                          emphasis: strong
+                                        hours:
+                                          kind: text
+                                          value: 14.5 h
+                                        share:
+                                          kind: text
+                                          value: 12%
+                                          emphasis: faint
+                                    - cells:
+                                        name:
+                                          kind: text
+                                          value: October 2026
+                                          emphasis: strong
+                                        hours:
+                                          kind: text
+                                          value: 12.0 h
+                                        share:
+                                          kind: text
+                                          value: 10%
+                                          emphasis: faint
+                                    - cells:
+                                        name:
+                                          kind: text
+                                          value: September 2026
+                                          emphasis: strong
+                                        hours:
+                                          kind: text
+                                          value: 18.0 h
+                                        share:
+                                          kind: text
+                                          value: 15%
+                                          emphasis: faint
+                                    - cells:
+                                        name:
+                                          kind: text
+                                          value: August 2026
+                                          emphasis: strong
+                                        hours:
+                                          kind: text
+                                          value: 21.5 h
+                                        share:
+                                          kind: text
+                                          value: 18%
+                                          emphasis: faint
+                                    - cells:
+                                        name:
+                                          kind: text
+                                          value: July 2026
+                                          emphasis: strong
+                                        hours:
+                                          kind: text
+                                          value: 14.5 h
+                                        share:
+                                          kind: text
+                                          value: 12%
+                                          emphasis: faint
+                                    - cells:
+                                        name:
+                                          kind: text
+                                          value: Total
+                                          emphasis: strong
+                                        hours:
+                                          kind: text
+                                          value: 86.5 h
+                                          emphasis: strong
+                                        share:
+                                          kind: text
+                                          value: 72%
+                                          emphasis: strong
+                        - component: bb_theme:text
+                          props:
+                            text: Time on a non-billable account is never billed and has no rate. The budget
+                              is in hours; red marks only an exceeded budget.
+                            size: meta
+                            tone: light
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: sm
+                      columns: 1
+                    slots:
+                      heading: People
+                      content:
+                        - component: bb_theme:table
+                          props:
+                            stack: true
+                            columns:
+                              - key: person
+                                label: Person
+                                row_header: true
+                              - key: recorded
+                                label: Recorded
+                                num: true
+                              - key: share
+                                label: Share
+                                num: true
+                            rows:
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Dana Sorel
+                                    emphasis: strong
+                                  recorded:
+                                    kind: text
+                                    value: 24.2 h
+                                  share:
+                                    kind: text
+                                    value: 28%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Tomas Marek
+                                    emphasis: strong
+                                  recorded:
+                                    kind: text
+                                    value: 22.5 h
+                                  share:
+                                    kind: text
+                                    value: 26%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Rhea Kovacs
+                                    emphasis: strong
+                                  recorded:
+                                    kind: text
+                                    value: 16.5 h
+                                  share:
+                                    kind: text
+                                    value: 20%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Mira Zelenko
+                                    emphasis: strong
+                                  recorded:
+                                    kind: text
+                                    value: 16.4 h
+                                  share:
+                                    kind: text
+                                    value: 19%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Milo Sandberg
+                                    emphasis: strong
+                                  recorded:
+                                    kind: text
+                                    value: 4.3 h
+                                  share:
+                                    kind: text
+                                    value: 5%
+                              - cells:
+                                  person:
+                                    kind: text
+                                    value: Petra Molnar
+                                    emphasis: strong
+                                  recorded:
+                                    kind: text
+                                    value: 2.6 h
+                                  share:
+                                    kind: text
+                                    value: 3%
+                inspector:
+                  - component: bb_theme:inspector
+                    props:
+                      surface: true
+                      label: Properties
+                    slots:
+                      rows:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Properties
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: plain
+                                  label_width: wide
+                                  items:
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Group
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Northside
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Project
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: intern
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Type
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Non-billable
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Budget
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: 120 h
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Resets
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: Never
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: Default
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: No
+                                    - cells:
+                                        label:
+                                          kind: text
+                                          value: External ID
+                                          emphasis: faint
+                                        value:
+                                          kind: text
+                                          value: —
+                                          emphasis: faint

@@ -126,6 +126,9 @@
 {% import _self as cells %}
 
 {% macro cell(c) %}
+  {#- The table's scroller clips a tooltip, so one that would leave it moves
+      back in; after a frame, once the focus has scrolled the cell into view. #}
+  {%- set tip_state %}x-data="{ dismissed: false, place() { requestAnimationFrame(() => { const tip = this.$root.querySelector('[role=tooltip]'); const scroller = this.$root.closest('.overflow-x-auto'); if (tip && scroller) { tip.style.translate = ''; const t = tip.getBoundingClientRect(); const s = scroller.getBoundingClientRect(); tip.style.translate = Math.max(s.left - t.left, Math.min(0, s.right - t.right)) + 'px'; } }) } }" @mouseenter="place()" @focusin="place()"{% endset -%}
   {#- ONE CELL, NINE KINDS, and the only place any of them is decided.
 
       `text` IS THE `else` BRANCH DELIBERATELY. An unknown `kind`, or a cell with
@@ -493,11 +496,11 @@
         {%- set entries_attributes = entries_attributes.setAttribute('data-hx-' ~ key, c.hx[key]) -%}
       {%- endif -%}
     {%- endfor -%}
-    <span class="relative inline-flex group/entries" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
+    <span class="relative inline-flex group/entries" {{ tip_state }} @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
       <span class="absolute inset-0 translate-0.5 rounded-sm border border-control-border bg-surface" aria-hidden="true"></span>
       <a{{ entries_attributes }}>{{ c.value }}</a>
       {%- if c.count %}<span class="absolute -top-2 -right-2 grid place-items-center size-4.5 rounded-full bg-text text-surface text-meta leading-none pointer-events-none" aria-hidden="true">{{ c.count }}</span>{% endif -%}
-      {%- if c.exact %}<span id="{{ tip_id }}" role="tooltip" class="absolute right-0 bottom-full z-10 mb-inline-xs w-max max-w-prose whitespace-normal text-left rounded-xs bg-text px-inline py-inline-xs text-meta font-normal text-surface pointer-events-none not-group-hover/entries:not-group-focus-within/entries:hidden" :class="{ '!hidden': dismissed }">{{ c.exact }}</span>{% endif -%}
+      {%- if c.exact %}<span id="{{ tip_id }}" role="tooltip" class="absolute right-0 bottom-full z-10 mb-inline-xs w-max max-w-prose max-md:max-w-48 whitespace-normal text-left rounded-xs bg-text px-inline py-inline-xs text-meta font-normal text-surface pointer-events-none not-group-hover/entries:not-group-focus-within/entries:hidden" :class="{ '!hidden': dismissed }">{{ c.exact }}</span>{% endif -%}
     </span>
   {%- elseif c.kind == 'meter' -%}
     {#- A load against a capacity, drawn by `meter`. -#}
@@ -547,9 +550,9 @@
         tooltip opens upwards and right-aligned: the table scrolls sideways, so
         a tooltip below the last row would be clipped, and numbers sit right. -#}
     {%- set tip_id = 'table-exact-' ~ random(1000000) -%}
-    <span class="relative inline-flex group" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
+    <span class="relative inline-flex group" {{ tip_state }} @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
       <span tabindex="0" aria-describedby="{{ tip_id }}" class="{{ emphasis_map[c.emphasis]|default('text-text') }} rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">{{ c.value }}</span>
-      <span id="{{ tip_id }}" role="tooltip" class="absolute right-0 bottom-full z-10 mb-inline-xs w-max max-w-prose whitespace-normal text-left rounded-xs bg-text px-inline py-inline-xs text-meta font-normal text-surface pointer-events-none not-group-hover:not-group-focus-within:hidden" :class="{ '!hidden': dismissed }">{{ c.exact }}</span>
+      <span id="{{ tip_id }}" role="tooltip" class="absolute right-0 bottom-full z-10 mb-inline-xs w-max max-w-prose max-md:max-w-48 whitespace-normal text-left rounded-xs bg-text px-inline py-inline-xs text-meta font-normal text-surface pointer-events-none not-group-hover:not-group-focus-within:hidden" :class="{ '!hidden': dismissed }">{{ c.exact }}</span>
     </span>
   {%- else -%}
     {#- `sum` names a live total this value shows, `seconds` its stored base;
@@ -657,19 +660,22 @@
         through the icon component, because `aria-sort` on the cell already says
         what it shows. #}
     {#- Day actions make headers of unequal height, so their first lines align. #}
+    {% set quiet_head = neutral_head or sort_hint|default(false) %}
     {% set tall_head = columns|filter(c => c.note or c.actions)|length > 0 %}
     {% set sort_aria = { 'asc': 'ascending', 'desc': 'descending', 'none': 'none' } %}
     <tr>
       {% for column in columns %}
-        <th class="text-left {{ neutral_head ? 'text-body' : 'text-label' }} text-text-light {{ neutral_head ? 'border-border' : 'bg-app border-border-2' }} {{ listing_width[loop.index]|default('') }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }}{{ tall_head ? ' align-top' : '' }}"
+        <th class="text-left {{ neutral_head ? 'text-body' : 'text-label' }} {{ sort_hint|default(false) and column.sort|default('none') != 'none' ? 'text-text' : 'text-text-light' }} {{ quiet_head ? 'border-border' : 'bg-app border-border-2' }} {{ listing_width[loop.index]|default('') }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }}{{ tall_head ? ' align-top' : '' }}"
           {%- if column.sort %} aria-sort="{{ sort_aria[column.sort]|default('none') }}"{% endif %}>
           {#- `relative` keeps the hidden word inside the table's own scroll area. #}
           {%- if column.current %}<span class="relative inline-flex items-center gap-inline-xs"><span class="w-2 h-2 shrink-0 rounded-full bg-title" aria-hidden="true"></span>{% endif -%}
           {%- if column.sort %}
-            <a data-table-sort class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
+            <a data-table-sort{% if column.id %} id="{{ column.id }}"{% endif %} class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
               {{- column.label -}}
               {%- if column.sort != 'none' %}
                 <span class="inline-flex {{ column.sort == 'asc' ? 'rotate-180' : '' }}">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'xs' }, with_context = false) }}</span>
+              {%- elseif sort_hint|default(false) %}
+                <span class="inline-flex opacity-50">{{ include('bb_theme:icon', { name: 'more-horizontal', size: 'xs' }, with_context = false) }}</span>
               {%- endif -%}
             </a>
           {%- else %}{{ column.label }}{% endif -%}

@@ -166,8 +166,15 @@ final class AccountFees {
    * The current month in the site time zone, YYYY-MM.
    */
   public function currentMonth(): string {
+    return substr($this->today(), 0, 7);
+  }
+
+  /**
+   * The current day in the site time zone, YYYY-MM-DD.
+   */
+  public function today(): string {
     $timezone = new \DateTimeZone($this->configFactory->get('system.date')->get('timezone.default') ?: 'UTC');
-    return (new \DateTimeImmutable('@' . $this->time->getRequestTime()))->setTimezone($timezone)->format('Y-m');
+    return (new \DateTimeImmutable('@' . $this->time->getRequestTime()))->setTimezone($timezone)->format('Y-m-d');
   }
 
   /**
