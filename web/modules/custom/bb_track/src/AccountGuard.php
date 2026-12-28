@@ -75,12 +75,7 @@ final class AccountGuard {
     if ($kind === 'milestones' && AccountValidation::feeKind($billing_account) !== $kind && $this->fees->milestoneFees($original) !== []) {
       throw new \DomainException('This billing account has milestone fees. Remove them before changing its type.');
     }
-    $stored = AccountValidation::termsOf($original);
-    $changed = array_keys(array_filter(
-      AccountValidation::termsOf($billing_account),
-      static fn (mixed $value, string $name): bool => is_numeric($value) ? (float) $value !== (float) $stored[$name] : $value !== $stored[$name],
-      ARRAY_FILTER_USE_BOTH,
-    ));
+    $changed = AccountValidation::changed(AccountValidation::termsOf($billing_account), AccountValidation::termsOf($original));
     // First: a fee on a sheet is also released, but cannot be taken back.
     $this->checkTaken($billing_account, $kind, $changed);
     $locked = ['billing_type', 'fee_kind', 'fixed_fee', 'fee_planned'];

@@ -53,7 +53,8 @@ final class AccountFees {
    */
   public function saveFees(Account $account, array $terms, ?array $milestoneFees): Account {
     return $this->locked($account, function (Account $account) use ($terms, $milestoneFees): Account {
-      $merged = AccountValidation::merge(AccountValidation::termsOf($account), $terms);
+      $stored = AccountValidation::termsOf($account);
+      $merged = AccountValidation::merge($stored, $terms);
       $errors = AccountValidation::terms($merged);
       if ($errors !== []) {
         throw new \InvalidArgumentException(reset($errors));
@@ -67,8 +68,8 @@ final class AccountFees {
       if ($list !== NULL) {
         $this->replaceMilestoneFees($account, $list);
       }
-      foreach ($merged as $name => $value) {
-        $account->set($name, $value);
+      foreach (AccountValidation::changed($merged, $stored) as $name) {
+        $account->set($name, $merged[$name]);
       }
       $account->save();
       return $account;
