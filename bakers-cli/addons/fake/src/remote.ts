@@ -431,25 +431,22 @@ export class FakeBbRemote implements BbRemote {
       if (run.state !== 'claimed') throw new Error('the run has ended');
       run.state = 'running';
     },
-    markFailed: async (uuid, errorLog, kept) => {
-      if (kept) await this.threads.keepWorktree(uuid, kept);
-      Object.assign(this.threadRun(uuid), {
-        state: 'failed',
-        closed: true,
-        errorLog,
-      });
+    markFailed: async (uuid, errorLog) => {
+      const run = this.threadRun(uuid);
+      // Nor does it give an ended run another end.
+      if (run.state !== 'claimed' && run.state !== 'running')
+        throw new Error('the run has ended');
+      Object.assign(run, { state: 'failed', errorLog });
     },
     saveWorktree: async (uuid, worktreePath) => {
       this.threadRun(uuid).worktreePath = worktreePath;
     },
-    keepWorktree: async (uuid, { path, reason }) => {
+    closeRun: async (uuid, kept) => {
       Object.assign(this.threadRun(uuid), {
-        ...(path ? { worktreePath: path } : {}),
-        worktreeKept: reason,
+        ...(kept?.path ? { worktreePath: kept.path } : {}),
+        ...(kept ? { worktreeKept: kept.reason } : {}),
+        closed: true,
       });
-    },
-    closeRun: async (uuid) => {
-      this.threadRun(uuid).closed = true;
     },
   };
 
