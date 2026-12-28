@@ -1,6 +1,6 @@
 // Machine listing in the user-area rail.
 import { When, Then, test } from '../../bdd.fixtures';
-import { createBdd } from 'playwright-bdd';
+import { createBdd, type DataTable } from 'playwright-bdd';
 import { randomUUID } from 'node:crypto';
 const { After } = createBdd(test);
 import { expect } from '@playwright/test';
@@ -162,13 +162,14 @@ let connectionHost: string | undefined;
 let connectionMachine: { url: string; uuid: string; name: string } | undefined;
 
 // Automation Crew's project: north-lead and the service account both see it.
-function registerConnection(value?: string, owner = 'north-lead', sshUser?: string): void {
+function registerConnection(value?: string, owner = 'north-lead', sshUser?: string, joined?: boolean): void {
   connectionHost ??= `connection-${randomUUID()}`;
   connectionMachine = JSON.parse(php(
     '$etm = \\Drupal::entityTypeManager();' +
     `$owner = current($etm->getStorage("user")->loadByProperties(["name" => "${safe(owner)}"]));` +
     `$attrs = ["conductor_id" => "${connectionHost}", "host_key" => "${connectionHost}", "machine_label" => "${connectionHost}", "project" => "Template fixtures", "create_new" => TRUE];` +
     (value === undefined ? '' : `$attrs["connection_url"] = ${value === 'null' ? 'NULL' : `"${safe(value)}"`};`) +
+    (joined === undefined ? '' : `$attrs["vpn_joined"] = ${joined ? 'TRUE' : 'FALSE'};`) +
     (sshUser === undefined ? '' : `$attrs["ssh_user"] = "${safe(sshUser)}";`) +
     '$m = \\Drupal::service("bb_core.conductor_registrar")->heartbeat($owner, $attrs)->getMachine();' +
     'print json_encode(["url" => $m->toUrl()->toString(), "uuid" => $m->uuid(), "name" => $m->label()]);',
@@ -178,6 +179,21 @@ function registerConnection(value?: string, owner = 'north-lead', sshUser?: stri
 When('I register a disposable connection machine with {string}', async ({ page }, url: string) => {
   registerConnection(url);
   if (new URL(page.url()).pathname === connectionMachine!.url) await page.reload();
+});
+
+When(/^my connection machine (joins|leaves) the private network$/, async ({ page }, change: string) => {
+  registerConnection(undefined, undefined, undefined, change === 'joins');
+  await page.reload();
+});
+
+Then('the machine offers the SSH commands:', async ({ page }, table: DataTable) => {
+  await expect(page.locator('[data-component-id="bb_theme:setup_command"] code')).toHaveText(
+    table.raw().map(([command]) => command.replace('<host>', `bb-${connectionHost}`)),
+  );
+});
+
+Then('no SSH command shows', async ({ page }) => {
+  await expect(page.locator('[data-component-id="bb_theme:setup_command"]')).toHaveCount(0);
 });
 
 When('{string} registers a disposable connection machine as the local user {string}', async ({}, owner: string, sshUser: string) => {

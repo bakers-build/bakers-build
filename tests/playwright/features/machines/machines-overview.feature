@@ -236,6 +236,24 @@ Feature: User Machines listing and View
     Given I am logged in as the account "south-lead"
     Then my connection machine is denied to me
 
+  @machine-connection
+  Scenario: The machine offers a command for each way in, the direct one first
+    Given I am logged in as the account "north-lead"
+    When I register a disposable connection machine with "ssh://christian@100.64.0.10:22"
+    And I open my disposable connection machine from the listing
+    And my connection machine joins the private network
+    Then the machine offers the SSH commands:
+      | ssh christian@100.64.0.10 |
+      | ssh bakers@<host>         |
+    And the page says "Only in the private network. Run bakers tailscale up once on your computer."
+    When I register a disposable connection machine with "null"
+    And my connection machine joins the private network
+    Then the machine offers the SSH commands:
+      | ssh bakers@<host> |
+    When my connection machine leaves the private network
+    Then no SSH command shows
+    And the "Identity" card shows "Connection URL" as "—"
+
   Scenario: A lead finds the team's shared machine and copies its SSH command
     Given I am logged in as the account "north-lead"
     When I visit the team "Automation Crew"
@@ -244,8 +262,9 @@ Feature: User Machines listing and View
     And the tab "Machines" is current
     And the page shows "north-bot-runner"
     When clipboard writes succeed
-    And I press the copy button "Copy the SSH command"
+    And I press the copy button "Copy the private network SSH command"
     Then the clipboard holds "ssh bakers@bb-north-bot-runner"
+    And the page says "Only in the private network. Run bakers tailscale up once on your computer."
     And the address ends with "/machines"
     When I click the machine "north-bot-runner" in the listing
     Then the address is the detail of the machine "north-bot-runner"

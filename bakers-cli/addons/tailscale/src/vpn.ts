@@ -8,11 +8,14 @@ import { userInfo } from 'node:os';
 import type {
   RunnerCheckRow,
   RunnerContext,
+  VpnSession,
 } from '@bakers-build/conductor/contract';
-import { sshUserOf } from './policy.js';
+import { hostOf, sshUserOf } from './policy.js';
 
 /** How long a machine waits to be admitted. */
 const JOIN_MS = 180_000;
+/** How often a running runner looks whether its machine is joined. */
+const REPORT_MS = 60_000;
 const TAG = 'tag:bb-machine';
 /** The VPN sync adds this with the machine's UUID, and access follows it. */
 const OWN_TAG = 'tag:bb-m-';
@@ -33,12 +36,8 @@ type VpnState =
       login: string;
       host: string;
       uuid: string | null | undefined;
-      sshUser: string;
       secret?: string;
     };
-
-/** Tailscale SSH listens on 22 of the tailnet name. */
-export const vpnUrl = (user: string, host: string) => `ssh://${user}@${host}`;
 
 /** `runner_check`: the VPN row. */
 export async function checkVpn(
@@ -83,16 +82,11 @@ export async function joinVpn(
     const state = await vpnState(ctx, secret);
     if (state.kind === 'missing') ctx.logger.warn({}, state.text);
     if (state.kind !== 'join') return undefined;
-    const publish = () =>
-      ctx.publishConnectionUrl?.(vpnUrl(state.sshUser, state.host));
     if (!state.secret) {
       const { login, host, uuid } = state;
       const end = new AbortController();
       void askToJoin(ctx, login, host, uuid, secrets, end.signal).then(
-        () => {
-          ctx.logger.info({}, `vpn: joined ${login} as ${host}`);
-          if (!end.signal.aborted) publish();
-        },
+        () => ctx.logger.info({}, `vpn: joined ${login} as ${host}`),
         (err: unknown) => {
           if (!end.signal.aborted) joinFailed(err);
         },
@@ -120,12 +114,54 @@ export async function joinVpn(
     );
     if (!up.ok) throw new Error(`tailscale up failed: ${up.stderr.trim()}`);
     ctx.logger.info({}, `vpn: joined ${state.login} as ${state.host}`);
-    publish();
   } catch (err) {
     joinFailed(err);
   }
   return undefined;
 }
+
+/**
+ * `runner_started`: reports whether this machine is joined, at once and every
+ * minute until stopped. Beside the heartbeat, one check at a time, so a hanging
+ * client delays nothing; without a usable answer bakers keeps the last state.
+ */
+export function reportVpn(ctx: RunnerContext): { stop(): void } {
+  const { vpn, machineId } = ctx;
+  if (!vpn || !machineId) return { stop: () => {} };
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let session: VpnSession | undefined;
+  let last = false;
+  const report = async () => {
+    session ??= await vpn.session();
+    const host = hostIn(session, machineId);
+    const current = await joinedHost(session.machine_uuid);
+    if (stopped || current === undefined) return;
+    const joined = current !== null && current === host;
+    ctx.publishVpnJoined?.(joined);
+    // An older server knows only the address; this one computes it.
+    const user = sshUserOf(session.ssh_user);
+    if (joined && !last && user !== undefined)
+      ctx.publishConnectionUrl?.(`ssh://${user}@${host}`);
+    last = joined;
+  };
+  const loop = async () => {
+    // bakers did not answer: the next round asks again.
+    await report().catch(() => {});
+    if (!stopped) timer = setTimeout(loop, REPORT_MS).unref();
+  };
+  void loop();
+  return {
+    stop: () => {
+      stopped = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
+/** The name bakers gives this machine, null without a valid one; an older server leaves it to the addon. */
+const hostIn = (session: VpnSession, machineId: string): string | null =>
+  session.host === undefined ? hostOf(machineId) : session.host;
 
 /**
  * Starts a login, hands its ID to bakers and waits until the VPN sync has
@@ -174,21 +210,25 @@ async function askToJoin(
 }
 
 /**
- * The tailnet name of a VPN join (`bb-…`, tagged {@link TAG}, running), or
- * undefined. Short limit: it runs inside the 5 s start-hook deadline.
+ * The tailnet name of a VPN join (`bb-…`, tagged {@link TAG}, running), null when
+ * this machine is in none, undefined when the client gave no usable answer.
+ * Short limit: it runs inside the 5 s start-hook deadline.
  */
 export async function joinedHost(
   uuid?: string | null,
-): Promise<string | undefined> {
+): Promise<string | null | undefined> {
   const status = json(await tailscale(['status', '--json'], 1500));
+  const state = String(status?.BackendState);
+  if (['Stopped', 'NeedsLogin', 'NeedsMachineAuth'].includes(state))
+    return null;
+  if (state !== 'Running') return undefined;
   const self = (status?.Self ?? {}) as { HostName?: unknown; Tags?: unknown };
-  return status?.BackendState === 'Running' &&
-    typeof self.HostName === 'string' &&
+  return typeof self.HostName === 'string' &&
     /^bb-[a-z0-9-]+$/.test(self.HostName) &&
     tagged(self.Tags) &&
     !ofOtherMachine(self.Tags, uuid)
     ? self.HostName
-    : undefined;
+    : null;
 }
 
 const tagged = (tags: unknown): tags is unknown[] =>
@@ -221,12 +261,17 @@ async function vpnState(
       reason:
         "its owner did not opt in; tick Private network in the machine's Settings in bakers.build",
     };
-  const host = `bb-${ctx.machineId.toLowerCase()}`;
+  const host = hostIn(session, ctx.machineId);
   const darwin = process.platform === 'darwin';
   const missing = (what: string, fix: string): VpnState => ({
     kind: 'missing',
     text: `vpn: ${what} — ${fix}; ${RERUN}`,
   });
+  if (host === null)
+    return missing(
+      'machine_id gives this machine no valid host name',
+      'use at most 59 letters, digits and inner hyphens',
+    );
   if (process.platform !== 'linux' && !darwin)
     return missing(
       `Tailscale SSH does not run on ${process.platform}`,
@@ -292,7 +337,6 @@ async function vpnState(
     login,
     host,
     uuid,
-    sshUser,
     ...(secret ? { secret } : {}),
   };
 }

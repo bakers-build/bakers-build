@@ -197,7 +197,7 @@ describe('bakers conductor start --foreground shutdown', () => {
     expect(preview).toEqual({ zone: 'preview.test', conductor: 'mid-fg' });
   });
 
-  it('a runner_started listener publishes the address with a heartbeat', async () => {
+  it('a runner_started listener publishes address and network state with a heartbeat', async () => {
     const remote = new ShutdownRemote();
     const config = {
       ...makeConfig(),
@@ -205,6 +205,7 @@ describe('bakers conductor start --foreground shutdown', () => {
         {
           runner_started: async (ctx: RunnerContext) => {
             ctx.publishConnectionUrl?.('ssh://bakers@bb-box-1');
+            ctx.publishVpnJoined?.(true);
             return undefined;
           },
         },
@@ -214,7 +215,10 @@ describe('bakers conductor start --foreground shutdown', () => {
     await runForeground(remote, { config });
 
     expect(remote.registrations[0]).not.toHaveProperty('connection_url');
-    expect(remote.heartbeats[0]?.connection_url).toBe('ssh://bakers@bb-box-1');
+    expect(remote.heartbeats[0]).toMatchObject({
+      connection_url: 'ssh://bakers@bb-box-1',
+      vpn_joined: true,
+    });
   });
 
   it('a failing runner_started listener is logged and the runner still serves', async () => {
