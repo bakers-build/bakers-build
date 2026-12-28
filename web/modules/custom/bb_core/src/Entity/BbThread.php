@@ -75,6 +75,14 @@ final class BbThread extends BbContentEntityBase implements RunSubjectInterface,
       ->setLabel(new TranslatableMarkup('State'))
       ->setRequired(TRUE)
       ->setSetting('workflow', 'bb_thread');
+    // No label constraints: only ThreadLifecycle writes them, for the owner and
+    // from the project's workspace.
+    $fields['labels'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Labels'))
+      ->setSetting('target_type', 'bb_term')
+      ->setSetting('handler', 'bb_label_in_entity_workspace')
+      ->setSetting('handler_settings', ['target_bundles' => ['label' => 'label']])
+      ->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED);
     return $fields;
   }
 
@@ -84,9 +92,22 @@ final class BbThread extends BbContentEntityBase implements RunSubjectInterface,
   public function preSave(EntityStorageInterface $storage): void {
     parent::preSave($storage);
     // Nothing can run a thread without its runner.
-    if ($this->getConductor() === NULL) {
+    if ($this->getConductor() === NULL || $this->lostLabelWhileWaiting()) {
       $this->set('state', 'ended');
     }
+  }
+
+  /**
+   * Whether a label was deleted before the runner could read it.
+   *
+   * It may have chosen the agent or the runtime, so the thread must not run
+   * without it.
+   */
+  private function lostLabelWhileWaiting(): bool {
+    $original = $this->getOriginal();
+    return $original instanceof self
+      && $original->getThreadState() === 'waiting'
+      && $this->get('labels')->count() < $original->get('labels')->count();
   }
 
   /**

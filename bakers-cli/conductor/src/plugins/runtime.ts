@@ -59,7 +59,7 @@ export interface BbRuntime {
   wrap(
     launch: RuntimeLaunch,
   ): Promise<{ command: string; env: Record<string, string> }>;
-  /** Remove what `wrap` left for this run; called after each `cleanupRun`. */
+  /** Remove what `wrap` left for this run; called after each `cleanupRun`. Throws when something may still run. */
   cleanup(run: RuntimeRun): Promise<void>;
   /**
    * Hosts this runtime refused for the run since its launch, those matching

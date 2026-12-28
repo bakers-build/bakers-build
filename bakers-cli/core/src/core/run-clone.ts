@@ -56,6 +56,8 @@ export interface RunCloneOptions {
   gitDir?: string;
   env?: Env;
   branch: string;
+  /** Start from this commit of `parent` instead of its `branch`, which then exists in the clone only; never shared. */
+  commit?: string;
   /** Carried as `origin/<target>`; nothing is merged. */
   target?: string;
   /** Borrow the parent's objects through alternates instead of copying them. */
@@ -364,7 +366,7 @@ function restoreChanges({ dir, paths }: SetAside, workspace: string) {
  * worktree's uncommitted work.
  */
 export function createRunClone(options: RunCloneOptions): RunClone {
-  const { workspace, branch, target, shared = false } = options;
+  const { workspace, branch, commit, target, shared = false } = options;
   const gitDir = options.gitDir ?? runCloneGitDir(workspace, options.env);
   const parentGitDir = git(
     ['rev-parse', '--path-format=absolute', '--git-common-dir'],
@@ -374,7 +376,9 @@ export function createRunClone(options: RunCloneOptions): RunClone {
     git(['--git-dir', parentGitDir, ...args]);
   git(['check-ref-format', `refs/heads/${branch}`]);
   const tip = () =>
-    parent('rev-parse', '--verify', `refs/heads/${branch}^{commit}`);
+    commit === undefined
+      ? parent('rev-parse', '--verify', `refs/heads/${branch}^{commit}`)
+      : git(['rev-parse', '--verify', `${commit}^{commit}`], options.parent);
   // Git runs a submodule's own config; the host never checks one out for a run.
   // Refused before anything moves, so the work tree stays as it was; a
   // transferred commit cannot add one (its gitlinks are refused).
@@ -442,21 +446,49 @@ export function createRunClone(options: RunCloneOptions): RunClone {
   const fresh = stagingOf(gitDir);
   rmSync(fresh, { recursive: true, force: true });
   mkdirSync(gitDir, { recursive: true });
-  git([
-    '-c',
-    'init.defaultRefFormat=files',
-    'clone',
-    '--quiet',
-    '--bare',
-    '--template=',
-    '--no-tags',
-    '--single-branch',
-    '--branch',
-    branch,
-    ...(shared ? ['--shared'] : ['--no-local', '--no-hardlinks']),
-    parentGitDir,
-    fresh,
-  ]);
+  const files = ['-c', 'init.defaultRefFormat=files'];
+  if (commit === undefined)
+    git([
+      ...files,
+      'clone',
+      '--quiet',
+      '--bare',
+      '--template=',
+      '--no-tags',
+      '--single-branch',
+      '--branch',
+      branch,
+      ...(shared ? ['--shared'] : ['--no-local', '--no-hardlinks']),
+      parentGitDir,
+      fresh,
+    ]);
+  else {
+    // A clone starts from a ref, and the parent gets none for this.
+    git([
+      ...files,
+      'init',
+      '--quiet',
+      '--bare',
+      '--template=',
+      `--initial-branch=${branch}`,
+      `--object-format=${parent('rev-parse', '--show-object-format')}`,
+      fresh,
+    ]);
+    git([
+      '--git-dir',
+      fresh,
+      // The older protocol serves only what a ref points to.
+      '-c',
+      'protocol.version=2',
+      'fetch',
+      '--quiet',
+      '--no-tags',
+      '--no-write-fetch-head',
+      '--update-shallow',
+      parentGitDir,
+      `${expected}:refs/heads/${branch}`,
+    ]);
+  }
   const run = (...args: string[]) => git(['--git-dir', fresh, ...args]);
   run('config', 'core.bare', 'false');
   const cloned = run('rev-parse', `refs/heads/${branch}`);

@@ -215,6 +215,7 @@ export {
 } from './core/proc.js';
 export { protectedProjectPaths } from './core/protected-project-paths.js';
 export { normalizeRepoUrl } from './core/repo-url.js';
+export { restoreWritable } from './core/restore-writable.js';
 export {
   createRunClone,
   loadRunClone,

@@ -14,6 +14,7 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 
 /**
@@ -44,6 +45,17 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('Ticket identifier (e.g. BAKERS-15) or UUID in the runner’s project, when the thread is about one.'),
       required: FALSE,
     ),
+    'labels' => new ListInputDefinition(
+      label: new TranslatableMarkup('Labels'),
+      description: new TranslatableMarkup('Label names. agent:<alias> chooses the agent and runtime:<alias> the environment, both by the runner’s aliases; without them the thread runs the default agent on the host. An unknown alias ends the thread. Fixed once it starts.'),
+      required: FALSE,
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: new TranslatableMarkup('Label'),
+        description: new TranslatableMarkup('One label name.'),
+        constraints: ['NotBlank' => []],
+      ),
+    ),
   ],
   output_definitions: [
     'uuid' => new OutputDefinition(
@@ -71,7 +83,7 @@ final class ThreadCreate extends ToolBase {
     $conductor = $this->entities()->getStorage('bb_conductor')->load($this->readableId('bb_conductor', $values['conductor'], 'Runner'));
     assert($conductor instanceof BbConductorInterface);
     $ticket = (string) ($values['ticket'] ?? '');
-    $thread = $this->lifecycle()->create($this->currentUser, $conductor, $values['title'], $ticket === '' ? NULL : $this->readableTicket($ticket));
+    $thread = $this->lifecycle()->create($this->currentUser, $conductor, $values['title'], $ticket === '' ? NULL : $this->readableTicket($ticket), $values['labels'] ?? []);
     return ExecutableResult::success(new TranslatableMarkup('Thread created.'), [
       'uuid' => $thread->uuid(),
       'state' => $thread->getThreadState(),
