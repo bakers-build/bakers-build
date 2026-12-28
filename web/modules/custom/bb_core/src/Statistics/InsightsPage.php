@@ -256,6 +256,7 @@ final class InsightsPage {
               'active_count' => count($chosen),
               // The period control keeps its natural width on desktop.
               'pinned_width' => 'auto',
+              'controls_align' => 'end',
               // A tick refreshes the "Filters · N" opener out of band.
               'opener_id' => 'insights-filters-opener',
             ],

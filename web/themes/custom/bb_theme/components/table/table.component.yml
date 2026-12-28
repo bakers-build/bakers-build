@@ -135,6 +135,12 @@ props:
               Where the header link points — the query the view re-sorts with. A
               Drupal view supplies it; in the designbook it is a rendered,
               reachable, inert href like every other action here.
+          id:
+            type: string
+            title: Sort link id
+            description: >-
+              A stable `id` for the sort link, so the keyboard focus returns to it
+              after the page is swapped for the re-sorted one. Unique in the page.
           num:
             type: boolean
             title: Numeric

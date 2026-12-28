@@ -90,6 +90,17 @@ final class FigureTableTest extends UnitTestCase {
   }
 
   /**
+   * A sort link keeps its id when re-sorted, so the focus returns to it.
+   */
+  public function testSortLinksKeepTheirIdWhenSorted(): void {
+    $figure = $this->figure(['alpha' => 1, 'zulu' => 9]);
+    $sorted = $this->build($figure, ['sort' => ['workspace_projects' => 'closed']]);
+    self::assertSame('workspace_projects-sort-closed', $this->column($this->build($figure, []), 'closed')['id'] ?? NULL);
+    self::assertSame('workspace_projects-sort-closed', $this->column($sorted, 'closed')['id'] ?? NULL);
+    self::assertSame('workspace_projects-sort-label', $this->column($sorted, 'label')['id'] ?? NULL);
+  }
+
+  /**
    * An unknown sort column falls back to the table's own default order.
    */
   public function testUnknownSortColumnFallsBackToTheDefault(): void {

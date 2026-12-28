@@ -590,6 +590,30 @@ final class FigureRendererTest extends KernelTestBase {
   }
 
   /**
+   * The chart ends at the running section; the totals still cover the period.
+   */
+  public function testFlowChartEndsAtTheRunningSection(): void {
+    $figure = $this->flowFigure(
+      [
+        ['key' => '2026-09-19', 'label' => 'Sat 19'],
+        ['key' => '2026-09-20', 'label' => 'Sun 20', 'partial' => TRUE],
+        ['key' => '2026-09-21', 'label' => 'Mon 21'],
+        ['key' => '2026-09-22', 'label' => 'Tue 22'],
+      ],
+      [2, 1, 0, 0],
+      [1, 3, 0, 0],
+      [5, 3, 3, 3],
+      0.5,
+    );
+
+    $chart = $this->renderWidgets($figure)['chart']['#props']['chart'];
+    self::assertSame(['19', '20'], array_column($chart['sections'], 'label'));
+    self::assertSame([FALSE, TRUE], array_column($chart['sections'], 'running'));
+    self::assertSame(['new' => '3', 'done' => '4'], $chart['totals']);
+    self::assertSame('0.5', $chart['ratio']);
+  }
+
+  /**
    * Weekly sections of a longer period are captioned per week, in UTC.
    */
   public function testWeeklyFlowChartCaptionsPerWeek(): void {

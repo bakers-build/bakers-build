@@ -343,6 +343,7 @@ final class FigureTable {
       $header[] = ['key' => $key, 'label' => $column['label']]
         + (($column['sortable'] ?? TRUE) ? [
           'sort' => $current ? $order : 'none',
+          'id' => $id . '-sort-' . $key,
           'url' => self::url($query, ['sort' => [$id => $key], 'order' => [$id => $next], 'page' => [$id => 0]]),
         ] : [])
         + ($column['format'] === 'name' ? ['row_header' => TRUE] : []) + (in_array($column['format'], ['name', 'extra'], TRUE) ? [] : ['num' => TRUE]);

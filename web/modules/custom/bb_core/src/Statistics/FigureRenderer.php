@@ -421,8 +421,12 @@ final class FigureRenderer {
         'running' => !empty($category['partial']),
         'cut' => !empty($category['cut']),
       ];
+      // Sections after the running one have not happened yet.
+      if (!empty($category['partial'])) {
+        break;
+      }
     }
-    // Buckets are keyed `Y-m` (month), `o-WW` (week), `Y-m-d` (day) or
+    // Buckets are keyed `Y-m` (month), `o-\WW` (week), `Y-m-d` (day) or
     // `Y-m-dTH` (hour).
     $first = (string) ($figure['categories'][0]['key'] ?? '');
     $caption = match (TRUE) {
