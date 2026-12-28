@@ -123,6 +123,18 @@ final class MachineListToolTest extends BakersToolTestBase {
   }
 
   /**
+   * The private network's address follows the SSH user at once.
+   */
+  public function testComputesThePrivateAddress(): void {
+    $machine = $this->machine($this->actor, 'Box-A');
+    $machine->set('vpn_joined', TRUE)->save();
+    $urls = fn (): array => array_column($this->outputs($this->runTool('bakers_machine_list', []))['machines'], 'connection_url');
+    self::assertSame(['ssh://bakers@bb-box-a'], $urls());
+    $machine->set('ssh_user', 'coder')->save();
+    self::assertSame(['ssh://coder@bb-box-a'], $urls());
+  }
+
+  /**
    * The daemon state is listed, none by default.
    */
   public function testReturnsDaemon(): void {
@@ -189,7 +201,7 @@ final class MachineListToolTest extends BakersToolTestBase {
       'name' => $host_key,
       'host_key' => $host_key,
       'owner_user_id' => $owner->id(),
-      'connection_url' => $url,
+      'direct_url' => $url,
       'max_parallel' => $max_parallel,
     ], static fn ($value) => $value !== NULL));
   }

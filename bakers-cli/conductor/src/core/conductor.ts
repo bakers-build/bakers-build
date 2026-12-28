@@ -358,6 +358,8 @@ export class Conductor {
   private uuid: string | null = null;
   /** An address published after registration, until a heartbeat carried it. */
   private pendingConnectionUrl: string | undefined;
+  /** The published private network state, until a heartbeat carried it. */
+  private pendingVpnJoined: boolean | undefined;
   /** While the server refuses claims (426): the current backoff, else 0. */
   private claimBackoffMs = 0;
   /** No claim before this epoch ms while refused. */
@@ -763,7 +765,12 @@ export class Conductor {
     this.pendingConnectionUrl = url;
   }
 
-  /** The tick's heartbeat, with a published address until the server took or refused it. */
+  /** `RunnerContext.publishVpnJoined`: `connection_url: null` hides every address. */
+  publishVpnJoined(joined: boolean): void {
+    this.pendingVpnJoined = joined && this.config.connection_url !== null;
+  }
+
+  /** The tick's heartbeat, with what was published until the server took it, or refused the address. */
   private async heartbeat(count: number): Promise<void> {
     const send = (extra: Partial<ConductorRegistration> = {}) =>
       this.remote.heartbeat(
@@ -772,23 +779,27 @@ export class Conductor {
         this.config.lease_seconds,
       );
     const url = this.pendingConnectionUrl;
-    if (url === undefined) {
-      await send();
-      return;
-    }
+    const joined = this.pendingVpnJoined;
+    const vpn = joined === undefined ? {} : { vpn_joined: joined };
     try {
-      await send({ connection_url: url });
+      await send(url === undefined ? vpn : { connection_url: url, ...vpn });
     } catch (err) {
-      if (!(err instanceof HttpError) || err.status !== 422) throw err;
+      if (
+        url === undefined ||
+        !(err instanceof HttpError) ||
+        err.status !== 422
+      )
+        throw err;
       this.logger.warn(
         { conductorId: this.id },
         'the server refused the connection URL; heartbeat repeated without it',
       );
-      await send();
+      await send(vpn);
     }
     // Unless a newer one was published meanwhile.
     if (this.pendingConnectionUrl === url)
       this.pendingConnectionUrl = undefined;
+    if (this.pendingVpnJoined === joined) this.pendingVpnJoined = undefined;
   }
 
   async start() {

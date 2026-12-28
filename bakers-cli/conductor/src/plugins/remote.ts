@@ -23,6 +23,8 @@ export interface ConductorRegistration {
   /** The local user this process runs as; a newly created bb_machine starts with it. */
   ssh_user?: string;
   connection_url?: string | null;
+  /** Whether this machine is in the private network; absent leaves the stored state. */
+  vpn_joined?: boolean;
   project: string;
   /** Empty = serve all claimable states in the project (BB-207). */
   states: string[];

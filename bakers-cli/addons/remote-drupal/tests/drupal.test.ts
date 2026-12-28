@@ -1121,6 +1121,23 @@ describe('DrupalBbRemote', () => {
 
   it.each([
     undefined,
+    false,
+    true,
+  ])('transports vpn_joined %s only when reported', async (vpn_joined) => {
+    const post = vi.fn(async () => ({ data: { id: 'uuid' } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    await remote.heartbeat({ ...takeoverReg, vpn_joined }, 0, 60);
+    const body = post.mock.calls[0]?.[1] as {
+      data: { attributes: Record<string, unknown> };
+    };
+    expect(Object.hasOwn(body.data.attributes, 'vpn_joined')).toBe(
+      vpn_joined !== undefined,
+    );
+    expect(body.data.attributes.vpn_joined).toBe(vpn_joined);
+  });
+
+  it.each([
+    undefined,
     'coder',
   ])('transports ssh_user %s only when known', async (ssh_user) => {
     const post = vi.fn(async () => ({ data: { id: 'uuid' } }));
@@ -2316,6 +2333,21 @@ describe('preview session and host (zero-config previews)', () => {
   ])('vpnSession returns the SSH user %s as %j', async (ssh_user, expected) => {
     const post = vi.fn(async () => ({
       data: { attributes: { login_server: null, ssh_user } },
+    }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    expect(await remote.vpnSession('runner-1')).toEqual({
+      login_server: null,
+      ...expected,
+    });
+  });
+
+  it.each([
+    ['bb-box-1', { host: 'bb-box-1' }],
+    [null, { host: null }],
+    [undefined, {}],
+  ])('vpnSession returns the host %s as %j', async (host, expected) => {
+    const post = vi.fn(async () => ({
+      data: { attributes: { login_server: null, host } },
     }));
     const remote = new DrupalBbRemote(fakeClient({ post }));
     expect(await remote.vpnSession('runner-1')).toEqual({

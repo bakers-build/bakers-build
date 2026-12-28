@@ -116,6 +116,8 @@ export interface VpnSession {
   may_join?: boolean;
   /** The local user SSH signs in as on this machine; an older server sends none, which means `bakers`. */
   ssh_user?: string;
+  /** This machine's host name in the private network; null: its `machine_id` gives no valid one; an older server sends none. */
+  host?: string | null;
 }
 
 /** The runner's VPN calls on its bakers server, as this conductor. */
@@ -143,6 +145,12 @@ export interface RunnerContext {
    * wins. Absent in `runner check`.
    */
   publishConnectionUrl?(url: string): void;
+  /**
+   * Sends whether this machine is in the private network with the next
+   * heartbeat, also beside a configured `connection_url`; `null` there always
+   * sends false. Absent in `runner check`.
+   */
+  publishVpnJoined?(joined: boolean): void;
   logger: Pick<ConductorLogger, 'info' | 'warn' | 'error'>;
 }
 
