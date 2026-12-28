@@ -140,6 +140,8 @@ export interface ThreadRemote
     kept?: KeptWorktree,
   ): Promise<void>;
   get(threadUuid: string): Promise<Thread>;
+  /** The thread's branch alone, also when its ticket cannot be read. */
+  branchOf(threadUuid: string): Promise<string | undefined>;
   /** This conductor's thread runs that are not closed; none on a server without threads. */
   openRuns(conductorId: string): Promise<OpenThreadRun[]>;
   /** Records where the thread's worktree stays on this machine, and why. */

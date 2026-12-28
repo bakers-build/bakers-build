@@ -737,6 +737,34 @@ describe('the worktree of an ended thread', () => {
       /told not to check/,
     ],
     [
+      'has changes that a paused rebase set aside',
+      (r: ReturnType<typeof repository>) => {
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+        writeFileSync(join(r.worktree, 'main.txt'), 'changed');
+        r.git(
+          ...['-C', r.worktree, '-c', 'sequence.editor=sed -i s/^pick/edit/'],
+          ...['rebase', '-q', '-i', '--autostash', 'HEAD~1'],
+        );
+        expect(r.git('-C', r.worktree, 'status', '--porcelain')).toBe('');
+      },
+      /rebase or merge/,
+    ],
+    [
+      'has changes that an unfinished merge set aside',
+      (r: ReturnType<typeof repository>) => {
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+        writeFileSync(join(r.worktree, 'main.txt'), 'changed');
+        r.git(
+          ...['-C', r.worktree, 'merge', '-q', '--autostash', '--no-commit'],
+          ...['-s', 'ours', 'origin/feat/one'],
+        );
+        expect(r.git('-C', r.worktree, 'status', '--porcelain')).toBe('');
+      },
+      /rebase or merge/,
+    ],
+    [
       'cannot ask the remote',
       (r: ReturnType<typeof repository>) =>
         r.git('remote', 'set-url', 'origin', join(root, 'nowhere')),
@@ -761,6 +789,29 @@ describe('the worktree of an ended thread', () => {
     });
     expect(existsSync(s.repo.worktree)).toBe(true);
     expect(s.repo.git('branch', '--list', BRANCH)).not.toBe('');
+  });
+
+  it('stays, with its new path, when someone moved it', async () => {
+    const s = worktreeThread();
+    await s.run();
+    const moved = join(root, 'moved');
+    s.repo.git('worktree', 'move', s.repo.worktree, moved);
+    expect(await s.end()).toMatchObject({
+      closed: true,
+      worktreePath: moved,
+      worktreeKept: expect.stringMatching(/moved/),
+    });
+    expect(existsSync(moved)).toBe(true);
+    expect(s.repo.git('branch', '--list', BRANCH)).not.toBe('');
+  });
+
+  it('is removed although the ticket of its thread is no longer readable', async () => {
+    const s = worktreeThread();
+    await s.run();
+    s.remote.threads.get = () =>
+      Promise.reject(new Error('the ticket of the thread is not readable'));
+    expect(await s.end()).toMatchObject({ closed: true });
+    gone(s);
   });
 
   it('stays when Git keeps no history that would show a commit made on no branch', async () => {

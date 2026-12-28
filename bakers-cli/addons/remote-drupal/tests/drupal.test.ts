@@ -2508,6 +2508,21 @@ describe('DrupalBbRemote threads', () => {
     await expect(read(ref)).rejects.toThrow(/ticket of the thread/);
   });
 
+  it("reads a thread's branch without what the thread refers to", async () => {
+    const branchOf = (branch_name: unknown) => {
+      const get = vi.fn(async () => ({
+        data: {
+          id: 'thr-9',
+          attributes: { branch_name },
+          relationships: { ticket_id: { data: { type: 't', id: 'tick' } } },
+        },
+      }));
+      return new DrupalBbRemote(fakeClient({ get })).threads.branchOf('thr-9');
+    };
+    expect(await branchOf('thread/0123456789ab')).toBe('thread/0123456789ab');
+    expect(await branchOf(null)).toBeUndefined();
+  });
+
   it('writes a thread run to the thread resource', async () => {
     const api = fakeClient();
     const { threads } = new DrupalBbRemote(api);

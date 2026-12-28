@@ -1129,7 +1129,7 @@ export class Conductor {
       if (!closed) return;
       // Before the run closes: a ticket on this branch may start right after.
       if (worktreePath !== this.checkoutRoot) {
-        const { branchName } = await threads.get(threadUuid);
+        const branchName = await threads.branchOf(threadUuid);
         const kept =
           branchName &&
           (await this.serialGit(() =>
@@ -1815,11 +1815,12 @@ export class Conductor {
       t.branchName.startsWith(THREAD_BRANCH_PREFIX);
     if (!threads || !tickets.some(onThread)) return tickets;
     try {
-      const open = await Promise.all(
-        (await threads.openRuns(this.id)).map((r) => threads.get(r.threadUuid)),
+      const branches = await Promise.all(
+        (await threads.openRuns(this.id)).map((r) =>
+          threads.branchOf(r.threadUuid),
+        ),
       );
-      const branches = new Set(open.map((t) => t.branchName));
-      return tickets.filter((t) => !branches.has(t.branchName));
+      return tickets.filter((t) => !branches.includes(t.branchName));
     } catch (err) {
       this.logger.warn(
         { err: String(err) },

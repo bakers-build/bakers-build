@@ -423,6 +423,7 @@ export class FakeBbRemote implements BbRemote {
       if (!thread) throw new Error(`fake remote: no thread ${uuid}`);
       return thread;
     },
+    branchOf: async (uuid) => this.threadSeeds.get(uuid)?.branchName,
     openRuns: async () => this.threadRuns.filter((r) => !r.closed),
     markRunning: async (uuid) => {
       const run = this.threadRun(uuid);

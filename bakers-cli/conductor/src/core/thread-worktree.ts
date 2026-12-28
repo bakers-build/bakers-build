@@ -92,8 +92,8 @@ export async function createThreadWorktree(
 
 /**
  * Removes a thread's worktree and branch when nothing in them could be lost:
- * no uncommitted or untracked file, no repository inside it, and every commit
- * that was made in it is on the remote now.
+ * no uncommitted or untracked file, no unfinished rebase or merge, no repository
+ * inside it, and every commit that was made in it is on the remote now.
  * Returns where and why they stay otherwise, also when that could not be checked.
  */
 export async function removeThreadWorktree(
@@ -104,7 +104,19 @@ export async function removeThreadWorktree(
   let path = recorded;
   const keep = (reason: string) => ({ ...(path ? { path } : {}), reason });
   try {
-    path ||= await worktreeOf(checkoutRoot, branch);
+    if (!path || !existsSync(path)) {
+      const found = await worktreeOf(checkoutRoot, branch);
+      if (
+        path &&
+        found &&
+        existsSync(found) &&
+        realpathSync(found) !== realpathSync(checkoutRoot)
+      ) {
+        path = found;
+        return keep('It was moved, so it is left to whoever moved it.');
+      }
+      path ||= found;
+    }
     const tip = await commitOf(checkoutRoot, `refs/heads/${branch}`);
     const tips = tip ? [tip] : [];
     if (path && existsSync(path)) {
@@ -196,10 +208,15 @@ async function hiddenWork(path: string): Promise<string | undefined> {
     link: line.startsWith('160000', 2),
     path: join(path, line.slice(line.indexOf('\t') + 1)),
   }));
+  const inGitDir = async (name: string) =>
+    existsSync(resolve(path, await git(path, 'rev-parse', '--git-path', name)));
+  // With `--autostash` only these name the changes that Git set aside.
+  for (const name of ['rebase-merge', 'rebase-apply', 'MERGE_AUTOSTASH'])
+    if (await inGitDir(name))
+      return 'It has an unfinished rebase or merge, which may have set changes aside.';
   // A submodule's repository is deleted with the worktree, also one that is no longer checked out.
-  const modules = await git(path, 'rev-parse', '--git-path', 'modules');
   if (
-    existsSync(resolve(path, modules)) ||
+    (await inGitDir('modules')) ||
     files.some((file) => file.link && existsSync(join(file.path, '.git')))
   )
     return 'It has a submodule or another repository of its own in it, whose commits are not checked.';

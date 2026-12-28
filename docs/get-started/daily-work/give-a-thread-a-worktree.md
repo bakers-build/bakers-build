@@ -23,6 +23,6 @@
 ## What happens to the worktree
 
 - **Removed,** with its local branch, when no file is uncommitted or untracked and every commit made there is on the remote. Files that Git ignores do not count.
-- **Kept** otherwise, or when the runner cannot check. An amended commit whose first version was never pushed keeps it too, and so does an initialized submodule. `bakers_thread_read` shows the branch, the path and the reason. A later ticket on the branch works there and keeps its files.
+- **Kept** otherwise, or when the runner cannot check. An amended commit whose first version was never pushed keeps it too, and so does an initialized submodule, an unfinished rebase or merge, or a worktree that someone moved. `bakers_thread_read` shows the branch, the path and the reason. A later ticket on the branch works there and keeps its files.
 
 If the worktree cannot be created, or the runner is too old, the thread ends with the reason. It never runs in your checkout instead.

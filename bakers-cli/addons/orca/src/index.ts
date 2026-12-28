@@ -88,7 +88,7 @@ const ticketTerminals: TerminalNames = {
     titleMatchesRun(title, runId),
 };
 
-/** A thread's terminal is one of the main checkout, whose branch may change meanwhile. */
+/** A thread's terminal is one of the main checkout or of its own worktree, whose branch may change meanwhile. */
 export const threadTerminals: TerminalNames = {
   title: ({ thread }: SpawnThreadInput) => threadName(thread),
   key: ({ thread }: SpawnThreadInput) => thread.uuid,

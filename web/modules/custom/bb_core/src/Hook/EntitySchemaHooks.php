@@ -530,7 +530,7 @@ final class EntitySchemaHooks {
         ->setClass(AttentionItemList::class);
       $fields['stall_reason'] = BaseFieldDefinition::create('string')
         ->setLabel(new TranslatableMarkup('Stall reason'))
-        ->setDescription(new TranslatableMarkup('Why this ticket is standing still: frozen, blocked, no runner, runner no access, or failing.'))
+        ->setDescription(new TranslatableMarkup('Why this ticket is standing still: frozen, blocked, thread still open, no runner, runner no access, or failing.'))
         ->setComputed(TRUE)
         ->setClass(StallReasonItemList::class)
         ->setDisplayConfigurable('view', TRUE);

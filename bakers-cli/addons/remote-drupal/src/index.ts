@@ -267,6 +267,15 @@ export class DrupalBbRemote implements BbRemote {
           : {}),
       };
     },
+    branchOf: async (uuid) => {
+      const doc = (await this.api.get(
+        `bb_thread/bb_thread/${uuid}`,
+      )) as JsonApiTicketDoc;
+      const branchName = doc.data?.attributes?.branch_name;
+      return typeof branchName === 'string' && branchName
+        ? branchName
+        : undefined;
+    },
     openRuns: async (id) => {
       try {
         const rows = await this.api
