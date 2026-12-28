@@ -3,10 +3,15 @@ import type { RouteMetadata } from '../../../Routing/route.js';
 import type { FullScreenChrome } from '../../../Screen/full-screen.js';
 import { ListScreen } from '../../../Screen/list-screen.js';
 import type { ScreenContext } from '../../../Screen/screen.js';
-import type { Page } from '../../collection.js';
+import type { ListTable, Page } from '../../collection.js';
 import { OwnerIdentity } from '../../conductor/Data/own-rows.js';
 import { resolveWhoCandidate } from '../../user/Data/users.js';
-import { listThreads, THREAD_TABLE, type ThreadRow } from '../Data/threads.js';
+import {
+  listThreads,
+  THREAD_TABLE,
+  type ThreadRow,
+  type ThreadTicket,
+} from '../Data/threads.js';
 import { readCurrentRunners } from './current-runner.js';
 
 /** What the create form hands back once the thread exists. */
@@ -15,6 +20,46 @@ export interface ThreadCreatedResult {
   readonly id: string;
   /** Why the created thread was not started. */
   readonly startError?: string;
+}
+
+/** The threads of a project, or of one ticket in it. */
+export interface ThreadScope {
+  readonly project: NonNullable<ScreenContext['project']>;
+  readonly ticket?: ThreadTicket;
+}
+
+/** One page of a scope's threads, and whether this checkout may get a new one. */
+export async function readThreads(
+  context: ScreenContext,
+  identity: OwnerIdentity,
+  { project, ticket }: ThreadScope,
+  page: number,
+  limit?: number,
+): Promise<{ threads: Page<ThreadRow>; creatable: boolean }> {
+  const [threads, runners] = await Promise.all([
+    listThreads(context.services, project.id, page, ticket, limit),
+    // The form says what is wrong with the runner; the list stays readable.
+    readCurrentRunners({ ...context, project }, identity).catch(
+      () => undefined,
+    ),
+  ]);
+  return { threads, creatable: !runners?.foreign };
+}
+
+/** Opens the thread the create form handed back; false for any other result. */
+export function openCreatedThread(
+  result: unknown,
+  context: ScreenContext,
+  params: ScreenContext['params'],
+): boolean {
+  const created = result as ThreadCreatedResult | undefined;
+  if (created?.type !== 'thread-created') return false;
+  context.navigate?.(
+    'thread.detail',
+    { ...params, threadId: created.id },
+    created.startError ? { startError: created.startError } : undefined,
+  );
+  return true;
 }
 
 /** The project's threads; a row only opens its thread, `n` creates one. */
@@ -26,12 +71,28 @@ export class ThreadsScreen extends ListScreen<ThreadRow> {
     tab: { id: 'threads', label: 'Threads', scope: 'project', weight: 45 },
   } satisfies RouteMetadata;
   readonly id = ThreadsScreen.route.id;
-  readonly frameId = 'threads';
-  protected readonly table = THREAD_TABLE;
+  readonly frameId: string = 'threads';
+  protected readonly table: ListTable<ThreadRow> = THREAD_TABLE;
   private readonly identity = new OwnerIdentity(resolveWhoCandidate);
-  private foreignRunner = false;
+  private runnerAllows = true;
 
   protected tableContext(): void {}
+
+  /** Whose threads these are. */
+  protected async scope(context: ScreenContext): Promise<ThreadScope> {
+    if (!context.project) throw new Error('Threads requires project context');
+    return { project: context.project };
+  }
+
+  /** The route parameters a thread opens with. */
+  protected threadParams(context: ScreenContext): ScreenContext['params'] {
+    return context.params;
+  }
+
+  /** The route parameters the create form opens with. */
+  protected createParams(context: ScreenContext): ScreenContext['params'] {
+    return context.params;
+  }
 
   /** A thread moves on without this screen, so coming back reads it again. */
   override enter(context: ScreenContext): void {
@@ -44,13 +105,13 @@ export class ThreadsScreen extends ListScreen<ThreadRow> {
     context: ScreenContext,
     page: number,
   ): Promise<Page<ThreadRow>> {
-    if (!context.project) throw new Error('Threads requires project context');
-    const [threads, runners] = await Promise.all([
-      listThreads(context.services, context.project.id, page),
-      // The form says what is wrong with the runner; the list stays readable.
-      readCurrentRunners(context, this.identity).catch(() => undefined),
-    ]);
-    this.foreignRunner = runners?.foreign ?? false;
+    const { threads, creatable } = await readThreads(
+      context,
+      this.identity,
+      await this.scope(context),
+      page,
+    );
+    this.runnerAllows = creatable;
     return threads;
   }
 
@@ -79,7 +140,7 @@ export class ThreadsScreen extends ListScreen<ThreadRow> {
   }
 
   private get creatable(): boolean {
-    return this.readyValue !== undefined && !this.foreignRunner;
+    return this.readyValue !== undefined && this.runnerAllows;
   }
 
   protected actions() {
@@ -94,14 +155,17 @@ export class ThreadsScreen extends ListScreen<ThreadRow> {
   activate(index: number, context: ScreenContext): boolean {
     const row = this.rows[index];
     if (!row || !context.navigate) return false;
-    context.navigate('thread.detail', { ...context.params, threadId: row.id });
+    context.navigate('thread.detail', {
+      ...this.threadParams(context),
+      threadId: row.id,
+    });
     return true;
   }
 
   override handleInput(input: string, context: ScreenContext): boolean {
     if (super.handleInput(input, context)) return true;
     if (input === 'n' && this.creatable) {
-      context.navigate?.('thread.create', context.params);
+      context.navigate?.('thread.create', this.createParams(context));
       return true;
     }
     if (this.handlePagingInput(input, context)) return true;
@@ -110,21 +174,15 @@ export class ThreadsScreen extends ListScreen<ThreadRow> {
   }
 
   receiveResult(result: unknown, context: ScreenContext): void {
-    const created = result as ThreadCreatedResult | undefined;
-    if (created?.type !== 'thread-created') return;
     // The new thread is the first row of the first page.
-    this.resetList();
-    context.navigate?.(
-      'thread.detail',
-      { ...context.params, threadId: created.id },
-      created.startError ? { startError: created.startError } : undefined,
-    );
+    if (openCreatedThread(result, context, this.threadParams(context)))
+      this.resetList();
   }
 
   override reset(): void {
     this.resetList();
     this.identity.reset();
-    this.foreignRunner = false;
+    this.runnerAllows = true;
     super.reset();
   }
 }

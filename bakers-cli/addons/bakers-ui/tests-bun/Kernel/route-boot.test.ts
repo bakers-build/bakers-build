@@ -1880,11 +1880,11 @@ const COL_TOP_PROJECTS = 18;
 const COL_ROOT_MY_WORK = 6;
 const COL_ROOT_CONDUCTORS = 30;
 // The ticket bar's own columns: `[Overview]` at 2..11, the join at 12..13,
-// ` Testing ` at 14..22, the join at 23..24, ` Runs ` at 25..30 — Planning and
-// History went into the Overview page.
+// ` Testing ` at 14..22, the join at 23..24, ` Runs ` at 25..30, the join at
+// 31..32, ` Threads ` at 33..41 — Planning and History went into the Overview page.
 const COL_DETAIL_OVERVIEW = 6;
 const COL_DETAIL_RUNS = 27;
-/** The ticket bar ends with ` Runs ` at column 30, so this is its last one. */
+/** The last column of ` Runs `. */
 const COL_DETAIL_RUNS_LAST = 30;
 /**
  * Past the last label on EITHER bar — the bar's own empty space. The root bar
@@ -2453,18 +2453,16 @@ describe('a truncated tab bar publishes no span the user cannot see (AC-11)', ()
   //
   // AC-11's invariant is unchanged and holds for the same structural reason it
   // holds for the other two levels: a column that is not rendered is not part of
-  // any node, so it cannot be hit. The ticket bar is 30 columns since Planning
-  // and History joined the Overview page, so no supported width cuts it: what
-  // is left to pin is that the columns past it stay inert.
+  // any node, so it cannot be hit.
   it('the ticket bar: at the width floor the columns past it are inert', async () => {
-    // Width 35: column 36 is off screen, column 33 is past ` Runs `.
+    // Width 35 cuts ` Threads ` (33..41): 36 is in its cut part, 44 past the bar.
     const tui = await bootTty(
       { screen: 'ticket', ticketId: TICKET, view: 'full' },
       {},
       35,
     );
     await click(tui, TICKET_BAR_ROW, 36);
-    await click(tui, TICKET_BAR_ROW, COL_DETAIL_RUNS_LAST + 3);
+    await click(tui, TICKET_BAR_ROW, 44);
     expect(frameOf(tui)).toContain('[Overview]');
 
     await quit(tui);

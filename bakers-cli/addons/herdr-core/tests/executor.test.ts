@@ -418,6 +418,22 @@ describe('HerdrCoreExecutor for threads', () => {
     ).rejects.toThrow();
   });
 
+  it.each([
+    ['no list', 'none'],
+    ['a terminal without state', [{ address: 't4' }]],
+  ])('does not take %s for a closed terminal, unlike a ticket run', async (_name, terminals) => {
+    const { hc } = fakeHc({ terminals });
+    await expect(
+      new HerdrCoreExecutor({}, hc, undefined, threadTerminals).cleanupRun(
+        THREAD,
+        7,
+      ),
+    ).rejects.toThrow('unreadable');
+    await expect(
+      new HerdrCoreExecutor({}, hc).cleanupRun('feat/x', 7),
+    ).resolves.toBeUndefined();
+  });
+
   it('is what the addon hands out for threads', async () => {
     const executor = await herdrCoreExecutor().createThreadExecutor?.(
       {} as never,

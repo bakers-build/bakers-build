@@ -121,7 +121,7 @@ interface SessionNames {
   /** The end of the label only this run's session has; `key` is what `cleanupRun` gets. */
   suffix(key: string, runId: number): string;
   /** A failed cleanup is thrown: nothing but another call would end the agent. */
-  retried?: true;
+  throwOnFailure?: true;
 }
 
 const ticketSessions: SessionNames = {
@@ -133,12 +133,16 @@ const ticketSessions: SessionNames = {
 export const threadSessions: SessionNames = {
   label: ({ thread }: SpawnThreadInput) => threadName(thread),
   suffix: (thread) => ` · ${threadToken(thread)}`,
-  retried: true,
+  throwOnFailure: true,
 };
 
 /** `rex ls --json` prints `{sessions: [{session_id, label}]}`. */
-function parseSessions(output: string): { id: string; label: string }[] {
+function parseSessions(
+  output: string,
+  strict = false,
+): { id: string; label: string }[] {
   const list = (JSON.parse(output) as { sessions?: unknown } | null)?.sessions;
+  if (strict) requireRows(list, 'session_id', 'label');
   if (!Array.isArray(list)) return [];
   return list.flatMap((s) => {
     const r = s as { session_id?: unknown; label?: unknown } | null;
@@ -211,15 +215,16 @@ export class RexExecutor implements BbExecutor {
   /**
    * Kill the sessions of ONE run, found by its label suffix;
    * a sibling run's session is left alone. Best-effort: a failure is logged,
-   * and thrown only for {@link SessionNames.retried}; a missing match is warned
+   * and thrown only for {@link SessionNames.throwOnFailure}; a missing match is warned
    * about, since it may leave an agent running.
    */
   async cleanupRun(key: string, runId: number): Promise<void> {
     try {
       const suffix = this.names.suffix(key, runId);
-      const sessions = parseSessions(await this.rex(['ls', '--json'])).filter(
-        (s) => s.label.endsWith(suffix),
-      );
+      const sessions = parseSessions(
+        await this.rex(['ls', '--json']),
+        this.names.throwOnFailure,
+      ).filter((s) => s.label.endsWith(suffix));
       if (sessions.length === 0) {
         this.logger.warn(
           { branch: key, runId },
@@ -229,7 +234,7 @@ export class RexExecutor implements BbExecutor {
       }
       for (const s of sessions) await this.kill(s.id);
     } catch (err) {
-      if (this.names.retried) throw err;
+      if (this.names.throwOnFailure) throw err;
       this.logger.warn(
         { branch: key, runId, err: String(err) },
         'Rex cleanup failed (best-effort)',

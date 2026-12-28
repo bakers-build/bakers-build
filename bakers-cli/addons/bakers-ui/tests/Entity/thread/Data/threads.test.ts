@@ -23,6 +23,7 @@ const thread = {
   id: 't1',
   title: 'Why is the build slow?',
   state: 'running',
+  ticket: '',
   runnerId: 'c1',
   runner: 'cw-framework',
   owner: 'cw',
@@ -59,6 +60,43 @@ describe('the threads of a project', () => {
       limit: 20,
       offset: 40,
     });
+  });
+
+  it('are only those of a ticket when one is given', async () => {
+    const { callTool, services } = site({
+      bakers_thread_list: {
+        threads: [{ ...served, ticket: 'BB-1' }],
+        next_offset: null,
+      },
+    });
+    const ticket = { id: 'k1', identifier: 'BB-1' };
+    expect(
+      (await listThreads(services, 'p1', 0, ticket, 3)).rows,
+    ).toMatchObject([{ id: 't1', ticket: 'BB-1' }]);
+    expect(callTool).toHaveBeenCalledWith('bakers_thread_list', {
+      project: 'p1',
+      ticket: 'k1',
+      limit: 3,
+      offset: 0,
+    });
+  });
+
+  it.each([
+    'BB-2',
+    null,
+  ])('are refused when the site did not narrow them to the ticket (%s)', async (ticket) => {
+    const { services } = site({
+      bakers_thread_list: {
+        threads: [
+          { ...served, ticket: 'BB-1' },
+          { ...served, ticket },
+        ],
+        next_offset: null,
+      },
+    });
+    await expect(
+      listThreads(services, 'p1', 0, { id: 'k1', identifier: 'BB-1' }),
+    ).rejects.toThrow(/too old/);
   });
 
   it('end with the page that names no next one', async () => {
@@ -117,6 +155,19 @@ describe('one thread', () => {
       ['bakers_thread_create', { conductor: 'c1', title: 'Why?' }],
       ['bakers_thread_start', { thread: 't1' }],
     ]);
+  });
+
+  it('is created about a ticket', async () => {
+    const { callTool, services } = site({
+      bakers_thread_create: { uuid: 't1', state: 'new' },
+      bakers_thread_start: { uuid: 't1', state: 'waiting' },
+    });
+    await createThread(services, 'c1', 'Why?', 'k1');
+    expect(callTool).toHaveBeenCalledWith('bakers_thread_create', {
+      conductor: 'c1',
+      title: 'Why?',
+      ticket: 'k1',
+    });
   });
 
   it('survives a refused start, with the reason', async () => {

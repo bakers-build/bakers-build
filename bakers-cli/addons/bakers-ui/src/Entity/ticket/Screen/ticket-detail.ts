@@ -33,6 +33,8 @@ const INCLUDES = [
   'reviewers',
   'pending_reviews',
   'documents',
+  // The name a runner's config knows the project by, for a new thread.
+  'project_id',
 ];
 
 /** Public Overview route: the ticket page, placed as the web places it. */
