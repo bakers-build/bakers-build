@@ -57,6 +57,21 @@ final class ThreadCreateToolTest extends ThreadToolTestBase {
   }
 
   /**
+   * A label that now has another name is refused, not quietly replaced.
+   */
+  #[TestWith(['agent:sonnet', 'agent:opus', 'agent:sonnet'])]
+  #[TestWith(['agent:gpt-5.1', 'agent:gpt-5.1', 'agent:gpt-5-1'])]
+  public function testLabelOfAnotherNameIsRefused(string $created, string $name, string $asked): void {
+    $this->term('label', $created)->set('name', $name)->save();
+    $this->assertFailure($this->runTool('bakers_thread_create', [
+      'conductor' => $this->runner->uuid(),
+      'title' => 'Ask',
+      'labels' => [$asked],
+    ]), sprintf('The label %s is named %s here.', $asked, $name));
+    self::assertSame([], $this->container->get('entity_type.manager')->getStorage('bb_thread')->loadMultiple());
+  }
+
+  /**
    * Neither a lead nor an administrator opens an agent on someone's runner.
    */
   #[TestWith([FALSE])]

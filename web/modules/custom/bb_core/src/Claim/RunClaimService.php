@@ -85,6 +85,9 @@ final class RunClaimService {
    *   The conductor requesting the claim.
    * @param int|null $lease_seconds
    *   Requested lease duration in seconds; clamped to MAX_LEASE_SECONDS.
+   * @param bool $follows_thread_labels
+   *   Whether the conductor's client follows the labels of a thread; one that
+   *   does not gets no thread that has some.
    *
    * @return \Drupal\bb_core\Entity\BbRunInterface
    *   The newly created and saved run entity.
@@ -92,8 +95,10 @@ final class RunClaimService {
    * @throws \Drupal\bb_core\Claim\ClaimConflictException
    *   Thrown when the subject cannot be claimed (concurrent claim, eligibility
    *   check failure, or a state change detected during the transaction).
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  public function claim(RunSubjectInterface $subject, BbConductorInterface $conductor, ?int $lease_seconds = NULL): BbRunInterface {
+  public function claim(RunSubjectInterface $subject, BbConductorInterface $conductor, ?int $lease_seconds = NULL, bool $follows_thread_labels = TRUE): BbRunInterface {
     $lease_seconds = max(1, min($lease_seconds ?? self::DEFAULT_LEASE_SECONDS, self::MAX_LEASE_SECONDS));
     $rules = $this->rulesFor($subject);
     $lock_name = $rules->lockName($subject);
@@ -111,7 +116,7 @@ final class RunClaimService {
 
       $start_state = $fresh->getRunStartState();
       ConductorActiveGuard::assertActive($conductor);
-      $rules->assertEligible($fresh, $conductor);
+      $rules->assertEligible($fresh, $conductor, $follows_thread_labels);
       $this->retireSupersededRuns($fresh);
       $extra_lock = $rules->acquireExtraLock($fresh, $conductor);
 
@@ -201,11 +206,16 @@ final class RunClaimService {
    *   by itself; they are not claimed.
    * @param list<string>|null $subject_types
    *   The entity types of the subjects to offer; NULL for every kind.
+   * @param bool $follows_thread_labels
+   *   Whether the conductor's client follows the labels of a thread; one that
+   *   does not gets no thread that has some.
    *
    * @return \Drupal\bb_core\Claim\ClaimNextResult
    *   A run, an observed capacity refusal, or an empty result.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  public function claimNextResult(BbConductorInterface $conductor, ?int $lease_seconds = NULL, array $exclude = [], ?array $subject_types = NULL): ClaimNextResult {
+  public function claimNextResult(BbConductorInterface $conductor, ?int $lease_seconds = NULL, array $exclude = [], ?array $subject_types = NULL, bool $follows_thread_labels = TRUE): ClaimNextResult {
     if (!(bool) $conductor->get('active')->value) {
       return new ClaimNextResult();
     }
@@ -229,7 +239,7 @@ final class RunClaimService {
       }
       foreach ($rules->candidates($conductor, (int) $project_id, $exclude) as $candidate) {
         try {
-          return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds));
+          return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds, $follows_thread_labels));
         }
         catch (MachineCapacityException $e) {
           // Keep trying: another candidate may already hold a place or need

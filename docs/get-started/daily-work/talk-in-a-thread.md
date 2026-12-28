@@ -43,7 +43,7 @@ runtime: {
 },
 ```
 
-Labels are fixed once the thread starts. An unknown alias [ends it](/configuration/slot-catalogs#which-entry-runs-a-thread). If a labelled thread stays *waiting*, update the runner.
+Labels are fixed once the thread starts. An unknown alias [ends it](/configuration/slot-catalogs#which-entry-runs-a-thread), and so does renaming or deleting one of its labels before the agent opens. If a labelled thread stays *waiting*, update the runner.
 
 With a runtime that isolates, the agent works in a copy of the current commit, without your uncommitted files. **Everything changed there is lost when the thread ends** ([what the sandbox holds](/configuration/slot-catalogs#a-thread-s-sandbox)).
 

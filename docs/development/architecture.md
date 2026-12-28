@@ -38,7 +38,7 @@ A thread is an agent conversation in a project, optionally about one of its tick
 
 - **Moves.** A thread is `new`, `waiting`, `running` or `ended`. `ThreadLifecycle` creates, starts and ends threads, and only for the runner's owner while they have access to the project; leads and administrators are refused too. `ended` is final. The entity API refuses every write.
 - **Claims.** A waiting thread goes only to its own runner, before any ticket, and takes no place in `max_parallel`. A runner gets threads only when its claim request says `accepts_threads`, and threads with labels only when it also says `accepts_thread_labels`.
-- **Labels.** The owner sets them at create or start. The runner follows `agent:` and `runtime:`; one it cannot follow fails the run, which ends the thread. A waiting thread that loses a label, because its term is deleted, ends too.
+- **Labels.** The owner sets them at create or start. The runner follows `agent:` and `runtime:`; one it cannot follow fails the run, which ends the thread. A label that now has another name is refused. When a label of a started thread is renamed or deleted before its run is `running`, the thread ends too.
 - **Runs.** A run that ends also ends its thread, and ending a thread cancels its open run. Only the runner's owner changes a thread's run, and it cannot move to another thread or runner. Thread runs stay out of run lists, ticket health, Insights and billing.
 - **Deletes.** Deleting the runner or its owner's account ends the thread, which stays listed. Deleting the project deletes its threads; deleting the ticket only detaches them.
 

@@ -6,6 +6,8 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\bb_core\Claim\ClaimConflictException;
+use Drupal\bb_core\Claim\RunClaimService;
+use Drupal\bb_core\Claim\ThreadClaimRules;
 use Drupal\bb_core\Entity\BbTerm;
 use Drupal\bb_core\Entity\BbThread;
 use Drupal\bb_core\Entity\BbVocabulary;
@@ -15,6 +17,7 @@ use Drupal\bb_core\Resource\ClaimNextResource;
 use Drupal\bb_core\RunLog\RunLogPolicy;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -79,9 +82,7 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
    * A client that would ignore labels gets only threads without them.
    */
   public function testEndpointKeepsLabelledThreadsFromOldClients(): void {
-    BbVocabulary::create(['id' => 'label', 'label' => 'label'])->save();
-    $label = BbTerm::create(['vid' => 'label', 'name' => 'agent:sonnet']);
-    $label->save();
+    $label = $this->label('agent:sonnet');
     $labelled = $this->waitingThread();
     $labelled->set('labels', [$label->id()])->save();
     $plain = $this->waitingThread();
@@ -93,6 +94,61 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
     }
     $this->claimResource()->process($this->claimRequest(['accepts_threads' => TRUE, 'accepts_thread_labels' => TRUE]));
     self::assertSame(['running', 'running'], $states());
+  }
+
+  /**
+   * Also a thread that starts while the old client's claim is under way.
+   */
+  public function testThreadStartedDuringClaimIsKeptFromOldClient(): void {
+    $labelled = $this->threads()->create($this->runnerOwner(), $this->conductor, 'Ask');
+    $labelled->set('labels', [$this->label('agent:sonnet')->id()])->save();
+    $start = fn () => $this->threads()->start($labelled, $this->runnerOwner());
+    $get = $this->container->get(...);
+    // The claim asks for its rules after the endpoint has read the request.
+    $rules = new class($start, $get('bb_core.thread_claim_rules')) implements \IteratorAggregate {
+
+      public function __construct(private ?\Closure $start, private readonly ThreadClaimRules $rules) {}
+
+      /**
+       * {@inheritdoc}
+       */
+      public function getIterator(): \Iterator {
+        [$start, $this->start] = [$this->start, NULL];
+        $start?->__invoke();
+        yield $this->rules;
+      }
+
+    };
+    $this->claimService = new RunClaimService($get('entity_type.manager'), $get('datetime.time'), $get('lock'), $get('database'), $get('bb_core.conductor_owner_access'), $get('bb_core.active_runs'), $rules);
+
+    $response = $this->claimResource()->process($this->claimRequest(['accepts_threads' => TRUE]));
+
+    self::assertSame([204, 'waiting'], [$response->getStatusCode(), $this->threadState($labelled)]);
+  }
+
+  /**
+   * Until its run starts, the runner may still read the labels.
+   */
+  #[TestWith(['rename'])]
+  #[TestWith(['delete'])]
+  public function testChangedLabelEndsClaimedThread(string $change): void {
+    $label = $this->label('agent:sonnet');
+    $runs = [];
+    foreach (['claimed', 'running'] as $state) {
+      $thread = $this->waitingThread();
+      $thread->set('labels', [$label->id()])->save();
+      $runs[$state] = $this->claimThread($thread);
+    }
+    $runs['running']->setRunState('running')->save();
+
+    $change === 'delete' ? $label->delete() : $label->set('name', 'agent:opus')->save();
+
+    $states = array_map(function (ThreadRun $run): array {
+      $thread = $run->getSubject();
+      self::assertInstanceOf(BbThread::class, $thread);
+      return [$this->threadState($thread), $this->runState($run)];
+    }, $runs);
+    self::assertSame(['claimed' => ['ended', 'cancelled'], 'running' => ['running', 'running']], $states);
   }
 
   /**
@@ -185,6 +241,16 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
     self::assertTrue($this->reloadRun($ticket_run)->hasLog('log'), 'This workspace stores ticket transcripts.');
     self::assertFalse($this->reloadRun($thread_run)->hasLog('log'));
     self::assertSame('it broke', $this->reloadRun($thread_run)->readErrorLog());
+  }
+
+  /**
+   * A saved label.
+   */
+  private function label(string $name): BbTerm {
+    BbVocabulary::create(['id' => 'label', 'label' => 'label'])->save();
+    $label = BbTerm::create(['vid' => 'label', 'name' => $name]);
+    $label->save();
+    return $label;
   }
 
   /**

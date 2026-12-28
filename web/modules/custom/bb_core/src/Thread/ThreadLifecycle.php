@@ -140,7 +140,12 @@ final class ThreadLifecycle {
     $workspace = $project instanceof BbProjectInterface ? $project->getGroup()?->getWorkspace() : NULL;
     $ids = array_column($thread->get('labels')->getValue(), 'target_id');
     foreach ($names as $name) {
-      $ids[] = $this->ticketWriter->term($workspace, 'label', $name, $account)->id();
+      $label = $this->ticketWriter->term($workspace, 'label', $name, $account);
+      // A ticket follows a renamed label; here it would choose another agent.
+      if ($label->label() !== $name) {
+        throw new \InvalidArgumentException(sprintf('The label %s is named %s here.', $name, $label->label()));
+      }
+      $ids[] = $label->id();
     }
     $thread->set('labels', array_values(array_unique($ids)));
   }

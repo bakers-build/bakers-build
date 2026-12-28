@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
+use Drupal\bb_core\Entity\BbThread;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -64,6 +65,27 @@ final class ThreadMoveToolsTest extends ThreadToolTestBase {
       $out = $this->outputs($this->runTool('bakers_thread_read', ['thread' => $threads[$before]->uuid()]));
       self::assertSame([$after, []], [$out['state'], $out['labels']], $before);
     }
+  }
+
+  /**
+   * A waiting thread whose label is renamed ends, instead of following it.
+   */
+  public function testRenamedLabelEndsWaitingThread(): void {
+    $label = $this->term('label', 'runtime:box');
+    $threads = [];
+    foreach (['new', 'waiting', 'running'] as $state) {
+      $threads[$state] = $this->thread($state, $state);
+      $threads[$state]->set('labels', [$label->id()])->save();
+    }
+    $unlabelled = $this->thread('Plain', 'waiting');
+    $state = fn (BbThread $thread): string => $this->outputs($this->runTool('bakers_thread_read', ['thread' => $thread->uuid()]))['state'];
+
+    $label->set('description', 'A sandbox')->save();
+    self::assertSame('waiting', $state($threads['waiting']), 'Only a new name counts.');
+
+    $label->set('name', 'idea')->save();
+    self::assertSame(['new' => 'new', 'waiting' => 'ended', 'running' => 'running'], array_map($state, $threads));
+    self::assertSame('waiting', $state($unlabelled));
   }
 
   /**
