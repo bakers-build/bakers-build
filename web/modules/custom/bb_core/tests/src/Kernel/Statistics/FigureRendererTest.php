@@ -590,6 +590,26 @@ final class FigureRendererTest extends KernelTestBase {
   }
 
   /**
+   * Weekly sections of a longer period are captioned per week, in UTC.
+   */
+  public function testWeeklyFlowChartCaptionsPerWeek(): void {
+    $figure = $this->flowFigure(
+      [
+        ['key' => '2026-W52', 'label' => 'W52'],
+        ['key' => '2026-W53', 'label' => 'W53', 'partial' => TRUE],
+      ],
+      [1, 0],
+      [0, 1],
+      [3, 2],
+      NULL,
+    );
+
+    $chart = $this->renderWidgets($figure)['chart']['#props']['chart'];
+    self::assertSame('Per week, UTC', $chart['caption']);
+    self::assertSame(['W52', 'W53'], array_column($chart['sections'], 'label'));
+  }
+
+  /**
    * Hourly sections of a day are captioned per hour, in UTC.
    */
   public function testDayFlowChartCaptionsPerHour(): void {
@@ -608,6 +628,34 @@ final class FigureRendererTest extends KernelTestBase {
     self::assertSame('Per hour, UTC', $chart['caption']);
     self::assertSame(['00:00', '01:00'], array_column($chart['sections'], 'label'));
     self::assertSame([], array_column($chart['sections'], 'title'));
+  }
+
+  /**
+   * The pager's buttons are outlined, also the one without a target.
+   */
+  public function testPagerButtonsAreOutlined(): void {
+    $categories = [];
+    $values = [];
+    foreach (range(1, 21) as $number) {
+      $categories[] = ['key' => "p$number", 'label' => "Project $number"];
+      $values["p$number"] = $number;
+    }
+    $figure = $this->lineFigure($categories, [
+      [
+        'id' => 'closed_tickets',
+        'label' => 'Closed',
+        'value_type' => 'integer',
+        'unit' => 'tickets',
+        'values' => $values,
+      ],
+    ]);
+    $figure['id'] = 'workspace_projects';
+    $figure['widget'] = 'table';
+
+    [$previous, $next] = $this->renderWidgets($figure)['pager']['#slots']['content'][1]['#slots']['content'];
+    self::assertTrue($previous['#props']['disabled']);
+    self::assertArrayHasKey('href', $next['#props']);
+    self::assertSame(['neutral', 'neutral'], [$previous['#variant'] ?? NULL, $next['#variant'] ?? NULL]);
   }
 
   /**

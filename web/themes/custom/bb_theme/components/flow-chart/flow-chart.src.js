@@ -111,11 +111,18 @@ function scales(host, model, colours) {
       offset: model.sections.length === 1,
       grid: { display: false },
       border: { display: false },
+      // Skipping keeps major ticks, so the running section never loses its name.
+      afterBuildTicks(scale) {
+        scale.ticks.forEach((tick, index) => {
+          tick.major = Boolean(model.sections[index].running);
+        });
+      },
       ticks: {
         color: colours.text,
         font,
         maxRotation: 0,
         autoSkip: true,
+        major: { enabled: true },
         // The running section's label gets a second line.
         callback(value, index) {
           const section = model.sections[index];

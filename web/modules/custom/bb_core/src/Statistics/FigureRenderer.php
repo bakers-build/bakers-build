@@ -73,8 +73,7 @@ final class FigureRenderer {
       $figures = [];
       foreach ($group['figures'] as $figure) {
         $controls += $this->filters($figure);
-        $subtitle = $options['subtitles'][$figure['id']] ?? NULL;
-        $figures[$figure['id']] = $this->figure($figure, $contexts, $insights ? 'insights' : '', $subtitle);
+        $figures[$figure['id']] = $this->figure($figure, $contexts, $insights ? 'insights' : '', $options['subtitles'][$figure['id']] ?? NULL);
       }
       $figures = $this->pairBars($group['figures'], $figures);
       $content[$group['id']] = [
@@ -423,10 +422,12 @@ final class FigureRenderer {
         'cut' => !empty($category['cut']),
       ];
     }
-    // Buckets are keyed `Y-m` (month), `Y-m-d` (day) or `Y-m-dTH` (hour).
+    // Buckets are keyed `Y-m` (month), `o-WW` (week), `Y-m-d` (day) or
+    // `Y-m-dTH` (hour).
     $first = (string) ($figure['categories'][0]['key'] ?? '');
     $caption = match (TRUE) {
       preg_match('/^\d{4}-\d{2}$/', $first) === 1 => (string) $this->t('Per month, UTC'),
+      preg_match('/^\d{4}-W\d{2}$/', $first) === 1 => (string) $this->t('Per week, UTC'),
       preg_match('/T\d{2}$/', $first) === 1 => (string) $this->t('Per hour, UTC'),
       default => (string) $this->t('Per day, UTC'),
     };
@@ -677,6 +678,7 @@ final class FigureRenderer {
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:button',
+      '#variant' => 'neutral',
       '#props' => $url === NULL ? ['label' => $label, 'disabled' => TRUE] : ['label' => $label, 'href' => $url],
     ];
   }
