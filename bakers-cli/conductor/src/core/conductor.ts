@@ -48,6 +48,7 @@ import type {
   ConductorRegistration,
   FinalizableRun,
   FrozenTicket,
+  KeptWorktree,
   LeftoverTicket,
   OpenThreadRun,
   RunMetrics,
@@ -84,6 +85,7 @@ import { readDaemonState } from '../process/daemon-state.js';
 import type { ConductorFileConfig } from '../types.js';
 import { ActionQueue } from './action-queue.js';
 import { attemptFamily } from './attempt.js';
+import { THREAD_BRANCH_PREFIX } from './base-branch.js';
 import { HoldNotices } from './hold-notice.js';
 import { type HookRunner, shellHookRunner } from './hook-runner.js';
 import { memoryWarning } from './host-memory.js';
@@ -94,6 +96,10 @@ import type { RunSubject } from './run-subject.js';
 import { runStartHooks } from './start-hooks.js';
 import { removeThreadCopy, threadCopy } from './thread-copy.js';
 import { ThreadSubject } from './thread-subject.js';
+import {
+  removeThreadWorktree,
+  type ThreadWorktreeHost,
+} from './thread-worktree.js';
 import {
   bootstrapStateFileOf,
   recordAfterCreateOutcome,
@@ -1160,7 +1166,7 @@ export class Conductor {
    */
   private async finalizeThread(
     threads: ThreadRemote,
-    { runUuid, runId, threadUuid, state }: OpenThreadRun,
+    { runUuid, runId, threadUuid, state, worktreePath }: OpenThreadRun,
     reason?: string,
   ): Promise<void> {
     // Known without this process having started it: no other runtime has to be asked.
@@ -1181,20 +1187,46 @@ export class Conductor {
       if (closed || !reason) this.revokeRunTools(runUuid);
       // No worktree reap follows for a thread: only its open run brings the next try.
       if (!closed) return;
+      // Before anything of the thread is read: an unreadable one must not keep its copy.
       await this.removeCopy({ runUuid, runId, threadUuid });
+      let kept: KeptWorktree | undefined;
+      // Before the run closes: a ticket on this branch may start right after.
+      if (worktreePath !== this.checkoutRoot && worktreePath !== path) {
+        const branchName = await threads.branchOf(threadUuid);
+        if (branchName)
+          kept = await this.serialGit(() =>
+            removeThreadWorktree(
+              this.threadWorktrees(),
+              branchName,
+              worktreePath,
+            ),
+          );
+        if (worktreePath) {
+          this.config.runtime_isolation?.delete(worktreePath);
+          this.config.runtime_env_command?.delete(worktreePath);
+        }
+      }
       // Read again: its owner may have ended it meanwhile, which is no failure.
       const stillRuns =
         reason !== undefined &&
         (await threads.openRuns(this.id)).some(
           (r) => r.runUuid === runUuid && r.state === 'running',
         );
-      if (stillRuns) await threads.markFailed(runUuid, reason);
-      else await threads.closeRun(runUuid);
+      if (stillRuns) await threads.markFailed(runUuid, reason, kept);
+      else {
+        if (kept) await threads.keepWorktree(runUuid, kept);
+        await threads.closeRun(runUuid);
+      }
       this.terminalMissing.delete(runUuid);
       this.runRuntimes.delete(runUuid);
       this.signalUi();
       this.logger.info(
-        { run: runUuid, thread: threadUuid, state, ...(reason ? { reason } : {}) },
+        {
+          run: runUuid,
+          thread: threadUuid,
+          state,
+          ...(reason ? { reason } : {}),
+        },
         'thread ended',
       );
     } catch (err) {
@@ -1847,7 +1879,9 @@ export class Conductor {
   }
 
   private async enqueueReap(): Promise<void> {
-    const tickets = await this.remote.fetchUncleanedTickets(this.id);
+    const tickets = await this.withoutOpenThreads(
+      await this.remote.fetchUncleanedTickets(this.id),
+    );
     // Off the list: cleaned or reopened. A later close starts over.
     for (const uuid of this.teardowns.keys())
       if (!tickets.some((t) => t.ticketUuid === uuid))
@@ -1886,6 +1920,30 @@ export class Conductor {
           }
         },
       });
+    }
+  }
+
+  /** Leaves out tickets whose branch, and so whose worktree, an open thread still uses. */
+  private async withoutOpenThreads(
+    tickets: UncleanTicket[],
+  ): Promise<UncleanTicket[]> {
+    const { threads } = this.remote;
+    const onThread = (t: UncleanTicket) =>
+      t.branchName.startsWith(THREAD_BRANCH_PREFIX);
+    if (!threads || !tickets.some(onThread)) return tickets;
+    try {
+      const branches = await Promise.all(
+        (await threads.openRuns(this.id)).map((r) =>
+          threads.branchOf(r.threadUuid),
+        ),
+      );
+      return tickets.filter((t) => !branches.includes(t.branchName));
+    } catch (err) {
+      this.logger.warn(
+        { err: String(err) },
+        'open threads unknown: tickets on a thread branch are not cleaned up yet',
+      );
+      return tickets.filter((t) => !onThread(t));
     }
   }
 
@@ -2132,6 +2190,11 @@ export class Conductor {
   }
 
   private async removeWorktree(t: UncleanTicket, s: Teardown): Promise<void> {
+    // It never ran, so what is on this branch is the work the thread left behind.
+    if (t.branchName.startsWith(THREAD_BRANCH_PREFIX) && !t.runUuid) {
+      s.done.add('workspace');
+      return;
+    }
     // workspace.remove reports what the teardown DID (BB-293):
     // `removed` = the worktree is gone because this host removed it;
     // `already_absent` = there was nothing to tear down; `unverified` =
@@ -2463,11 +2526,20 @@ export class Conductor {
       executor: this.threadExecutor,
       agents: this.agents,
       runtimes: this.runtimes,
-      checkoutRoot: this.checkoutRoot,
+      ...this.threadWorktrees(),
+      serialGit: (fn) => this.serialGit(fn),
       projectEnv: (project, runUuid) =>
         this.projectEnv(project, runUuid, this.runTraits(runUuid)),
       removeCopy: (claimed) => this.removeCopyOfFailed(claimed),
     });
+  }
+
+  private threadWorktrees(): ThreadWorktreeHost {
+    const { checkoutRoot, workspace, logger } = this;
+    const transcriptDirs = this.agents.flatMap(
+      ({ agent }) => agent.transcriptDir ?? [],
+    );
+    return { checkoutRoot, workspace, transcriptDirs, logger };
   }
 
   /** What a {@link TicketSubject} uses of this conductor. */
@@ -2639,7 +2711,13 @@ export class Conductor {
     const env = await subject.env(chosen.agent);
     const ws = await subject.ensureWorkspace(this.runtimePlugin(run.runUuid));
     at.worktree = ws.path;
-    await subject.runs.saveWorktree?.(run.runUuid, ws.path);
+    try {
+      await subject.runs.saveWorktree?.(run.runUuid, ws.path);
+    } catch (err) {
+      // A retried run finds its worktree again; nothing else comes back for this one.
+      if (!subject.retried) await this.unwindDispatch(subject, ws, env, false);
+      throw err;
+    }
     // The record is the host's alone.
     if (ws.clone) saveRunClone({ ...ws.clone, runtime: runtime.alias });
     if (ws.clone?.stash || ws.clone?.setAside)
@@ -2831,6 +2909,7 @@ export class Conductor {
       plugins.args,
       isolates,
       subject.asksApprovals,
+      subject.readOnly,
     );
     // Read after launchCommand: a warning may depend on what this launch got.
     const warnings = chosen.agent.launchWarnings;

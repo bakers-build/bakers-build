@@ -137,6 +137,22 @@ export function validateAgentArgs(
   return copy;
 }
 
+/**
+ * Refuses a read-only launch whose configured `args` name one of `flags`,
+ * which could give the agent write access again.
+ */
+export function assertReadOnlyArgs(
+  args: readonly string[],
+  flags: readonly string[],
+): void {
+  for (const arg of args)
+    for (const flag of flags)
+      if (isReservedToken(arg, flag))
+        throw new Error(
+          `a read-only run cannot start with the configured option ${flag}`,
+        );
+}
+
 export function validateOptionalString(
   value: unknown,
   field: string,

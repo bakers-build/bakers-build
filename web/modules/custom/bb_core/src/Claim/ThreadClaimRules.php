@@ -87,7 +87,8 @@ final class ThreadClaimRules implements RunClaimRulesInterface {
     if ($subject->getThreadState() !== 'waiting') {
       throw new ClaimConflictException('claim_conflict: thread does not wait for its runner.');
     }
-    if (!$follows_thread_labels && !$subject->get('labels')->isEmpty()) {
+    // One with its own worktree is ended by the endpoint, with the reason.
+    if (!$follows_thread_labels && $subject->getBranchName() === NULL && !$subject->get('labels')->isEmpty()) {
       throw new ClaimConflictException('claim_conflict: the runner would ignore the labels of the thread.');
     }
     $this->projectGuard->assertOwnerAccess($subject, $conductor);

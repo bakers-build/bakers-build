@@ -181,7 +181,7 @@ services:
     alias: bb_core.ticket_interventions
   bb_core.ticket_stall_reason:
     class: Drupal\bb_core\Claim\TicketStallReason
-    arguments: ['@bb_core.ticket_run_deriver', '@bb_core.failed_run_circuit_breaker', '@bb_core.conductor_owner_access']
+    arguments: ['@bb_core.ticket_run_deriver', '@bb_core.failed_run_circuit_breaker', '@bb_core.conductor_owner_access', '@bb_core.thread_branch_hold']
   Drupal\bb_core\Claim\TicketStallReason:
     alias: bb_core.ticket_stall_reason
   # The one claim for every kind of run subject; a kind adds tagged rules.
@@ -199,7 +199,7 @@ services:
     alias: bb_core.run_claim
   bb_core.ticket_claim_rules:
     class: Drupal\bb_core\Claim\TicketClaimRules
-    arguments: ['@entity_type.manager', '@lock', '@database', '@bb_core.failed_run_circuit_breaker', '@event_dispatcher', '@bb_core.claim_project_guard']
+    arguments: ['@entity_type.manager', '@lock', '@database', '@bb_core.failed_run_circuit_breaker', '@event_dispatcher', '@bb_core.claim_project_guard', '@bb_core.thread_branch_hold']
     tags:
       - { name: bb_core.run_claim_rules }
   bb_core.thread_claim_rules:
@@ -208,6 +208,9 @@ services:
     tags:
       # Before tickets: someone waits for the answer.
       - { name: bb_core.run_claim_rules, priority: 10 }
+  bb_core.thread_branch_hold:
+    class: Drupal\bb_core\Claim\ThreadBranchHold
+    arguments: ['@entity_type.manager']
   bb_core.thread_lifecycle:
     class: Drupal\bb_core\Thread\ThreadLifecycle
     arguments: ['@entity_type.manager', '@lock', '@bb_core.conductor_owner_access', '@bb_core.ticket_writer']

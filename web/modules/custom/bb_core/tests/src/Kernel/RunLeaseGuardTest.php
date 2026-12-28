@@ -244,7 +244,7 @@ final class RunLeaseGuardTest extends KernelTestBase {
 
     $editable = [
       'state', 'claim_expires_at', 'started_at', 'heartbeat',
-      'worktree_path', 'agent', 'log', 'log_upload_omitted',
+      'worktree_path', 'worktree_kept', 'agent', 'log', 'log_upload_omitted',
       'closed', 'closed_date',
     ];
     foreach ($editable as $field) {

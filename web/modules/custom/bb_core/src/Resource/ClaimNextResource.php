@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Conductor\ConductorRegistrar;
+use Drupal\bb_core\Entity\BbThread;
 use Drupal\jsonapi\JsonApiResource\JsonApiDocumentTopLevel;
 use Drupal\jsonapi\JsonApiResource\LinkCollection;
 use Drupal\jsonapi\JsonApiResource\NullIncludedData;
@@ -68,7 +69,10 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    * the queue is empty. A client that does not send accepts_threads: true
    * cannot open a thread, so it gets tickets only. One that does not send
    * accepts_thread_labels: true would ignore a thread's labels, so it gets
-   * threads without labels only.
+   * threads without labels only. One that does not send
+   * accepts_thread_worktrees: true would open a thread with its own worktree in
+   * the project checkout, so that thread ends instead, also when it has labels
+   * the client would ignore.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request carrying conductor attributes.
@@ -104,7 +108,29 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
     if ($result->run === NULL) {
       return new ResourceResponse(NULL, 204);
     }
+    $subject = $result->run->getSubject();
+    if ($subject instanceof BbThread && $subject->getBranchName() !== NULL && !$this->opensWorktreeThread($subject, $attributes)) {
+      // Closed too: the runner never learns of this run.
+      $result->run->setErrorLog('Error: Update the runner: it is too old to give a thread its own worktree.')
+        ->setRunState('failed')
+        ->markClosed($request->server->getInt('REQUEST_TIME'))
+        ->save();
+      return new ResourceResponse(NULL, 204);
+    }
     return $this->createJsonapiResponse($this->createIndividualDataFromEntity($result->run), $request, 201);
+  }
+
+  /**
+   * Whether the client gives this thread its worktree and follows its labels.
+   *
+   * @param \Drupal\bb_core\Entity\BbThread $thread
+   *   A thread with its own worktree.
+   * @param array<string, mixed> $attributes
+   *   The request attributes.
+   */
+  private function opensWorktreeThread(BbThread $thread, array $attributes): bool {
+    return ($attributes['accepts_thread_worktrees'] ?? FALSE) === TRUE
+      && ($thread->get('labels')->isEmpty() || ($attributes['accepts_thread_labels'] ?? FALSE) === TRUE);
   }
 
   /**

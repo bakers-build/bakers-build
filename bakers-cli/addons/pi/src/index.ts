@@ -1,12 +1,15 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   type AgentFootprint,
   type AgentPlugin,
   type AgentRunContext,
   type AgentRunIdentity,
+  assertReadOnlyArgs,
   type BbAgent,
+  CONDUCTOR_TOOLS_SERVER,
   type KnownOptionSpec,
   type RunEnvPolicy,
   resolveAgentCliOptions,
@@ -80,6 +83,17 @@ const PI_RESERVED = [
   '-a',
   '--no-approve',
   '-na',
+] as const;
+
+/** All a read-only run gets; an allowlist also leaves out tools of extensions and other MCP servers. */
+const READ_ONLY_TOOLS = `read,grep,find,ls,mcp__${CONDUCTOR_TOOLS_SERVER}__*`;
+const READ_ONLY_REFUSED = [
+  '--tools',
+  '-t',
+  '--exclude-tools',
+  '-xt',
+  '--no-tools',
+  '-nt',
 ] as const;
 
 const PI_KNOWN: readonly KnownOptionSpec[] = [
@@ -190,6 +204,8 @@ export const piInstallCommand =
 export class PiAgent implements BbAgent {
   readonly id = 'pi';
   readonly holdsConversation = true;
+  readonly launchesReadOnly = true;
+  readonly transcriptDir = PI_SESSION_DIR;
   readonly installCommand = piInstallCommand;
   readonly herdrAgent = 'pi';
   readonly secretEnv = PI_SECRET_ENV;
@@ -227,7 +243,17 @@ export class PiAgent implements BbAgent {
     return preparePiRun(context, join(this.home, '.pi', 'agent'));
   }
 
-  launchCommand(prompt: string, run?: AgentRunIdentity): string {
+  launchCommand(
+    prompt: string,
+    run?: AgentRunIdentity,
+    _workspacePath?: string,
+    _tools?: { url: string },
+    _env?: Readonly<Record<string, string>>,
+    _args?: readonly string[],
+    _isolatedGit?: boolean,
+    _askApprovals?: boolean,
+    readOnly = false,
+  ): string {
     if (prompt === '') {
       return ['pi', ...this.extensionFlags()].join(' ');
     }
@@ -254,6 +280,19 @@ export class PiAgent implements BbAgent {
       parts.push('--approve');
     }
     parts.push(...this.extensionFlags());
+    if (readOnly) {
+      assertReadOnlyArgs(this.args, READ_ONLY_REFUSED);
+      const extension = new URL(
+        import.meta.url.endsWith('.ts')
+          ? './conductor-tools.ts'
+          : './conductor-tools.js',
+        import.meta.url,
+      );
+      if (this.extensions && !this.extensions.includes('builtin:mcp'))
+        parts.push('-e', 'builtin:mcp');
+      parts.push('-e', shellQuote(fileURLToPath(extension)));
+      parts.push('--tools', shellQuote(READ_ONLY_TOOLS));
+    }
     parts.push(...this.args.map(shellQuote));
     return parts.join(' ');
   }

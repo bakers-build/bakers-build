@@ -38,6 +38,11 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
     return false;
   }
 
+  /** Whether the agent must start without write access. */
+  get readOnly(): boolean {
+    return false;
+  }
+
   get state(): string {
     return this.run.stateAtStart;
   }

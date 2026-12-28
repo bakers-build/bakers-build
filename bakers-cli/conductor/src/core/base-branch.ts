@@ -24,6 +24,41 @@ async function onOrigin(
   }
 }
 
+/** What the server starts the branch of every thread worktree with. */
+export const THREAD_BRANCH_PREFIX = 'thread/';
+
+/**
+ * A ticket created from a thread goes on with the thread's commits. They may
+ * exist on origin only, and a branch started from the base would drop them.
+ */
+export async function pickUpThreadBranch(
+  root: string,
+  branch: string,
+): Promise<void> {
+  if (!branch.startsWith(THREAD_BRANCH_PREFIX)) return;
+  const git = (...args: string[]) => exec('git', ['-C', root, ...args]);
+  const local = await git(
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    `refs/heads/${branch}`,
+  ).catch(() => undefined);
+  if (local) return;
+  const found = await onOrigin(root, branch);
+  if (found === undefined)
+    throw new Error(
+      `could not ask origin for the thread's branch '${branch}'; the run stops`,
+    );
+  if (!found) return;
+  await git(
+    'fetch',
+    '--quiet',
+    'origin',
+    `+refs/heads/${branch}:refs/remotes/origin/${branch}`,
+  );
+  await git('branch', '--no-track', branch, `refs/remotes/origin/${branch}`);
+}
+
 /**
  * Makes sure the ticket's base branch exists on the checkout root's `origin`
  * before its workspace is built. A missing base that is the parent ticket's

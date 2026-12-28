@@ -26,6 +26,8 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
     'started_at',
     'heartbeat',
     'worktree_path',
+    // Why a thread's worktree stays on disk.
+    'worktree_kept',
     // Chosen agent id, persisted by the conductor at dispatch.
     'agent',
     // `log` and `error_log` are the raw payload fields the conductor PATCHes;

@@ -47,7 +47,7 @@ Navigation has six tab scopes. Tabbed screens show the bar for their current sco
 | Machine | **Overview** · **Runners** |
 | Runner | **Overview** · **Held work** · **Assigned** · **Log** |
 
-**A list only opens.** `Enter` (or a click) opens the row's own detail; no key acts on a row. The ticket **Addons** tab is the exception.
+**A list only opens.** `Enter` (or a click) opens the row's own detail; no key acts on a row. Exception: the ticket **Addons** tab. [Threads](/addons/bakers-ui/usage#threads): `n` creates, `x` ends.
 
 Run detail has no bar; `Esc` returns to the preceding screen. An addon places a tab with `weight` or `before`/`after` anchors: see [Adding a screen as a tab](/addons/bakers-ui/tabs) and [Addons](/addons/configure-addons).
 
@@ -80,10 +80,6 @@ Rendered: headings, `**strong**`, `*em*`, `~~struck~~` (dim), code, lists, quote
 The ticket's **Runs** tab lists its runs as selectable rows, newest started first. `Enter` (or a click) opens the **run detail**: the ticket's address and its pull requests, one `* <URL>` terminal hyperlink each (a pipe prints them), state, timing, footprint (tokens, tool calls, agent turns), worktree and the full, scrollable **Log** and **Error log**.
 
 The project and member **Runs** tabs list runs, newest first, 20 per page; `Enter` opens the run detail. A `running` or `claimed` run with a heartbeat older than 600 seconds, or a lapsed claim lease, shows as `stale`. Lists state `N of M ticket(s)`: rows on screen of all rows matching the filters, `M` from the server's `meta.count`, or `?` when it reports none.
-
-### Threads
-
-The project's **Threads** tab lists its threads. `n` creates one on this checkout's runner; `x` on a thread's detail ends it. See [Threads](/addons/bakers-ui/usage#threads).
 
 ### Editing a ticket
 

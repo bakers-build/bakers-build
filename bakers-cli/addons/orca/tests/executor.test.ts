@@ -1,11 +1,24 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type {
   SpawnRunInput,
   SpawnThreadInput,
 } from '@bakers-build/conductor/contract';
-import type { ConductorLogger } from '@bakers-build/core';
-import { describe, expect, it } from 'vitest';
+import {
+  type ConductorLogger,
+  type RunClone,
+  runCloneGitDir,
+  saveRunClone,
+} from '@bakers-build/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import orcaExecutor, { OrcaExecutor, threadTerminals } from '../src/index.js';
 import { fakeOrca } from './fakes.js';
 
@@ -398,13 +411,38 @@ describe('OrcaExecutor for threads', () => {
     ]);
   });
 
+  let cache: string | undefined;
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    if (cache) rmSync(cache, { recursive: true, force: true });
+  });
+
+  it('opens it in the own worktree of the thread, never in the checkout', async () => {
+    const worktree = '/repo/.bakers-worktrees/thread/1a2b3c4d0000';
+    const create = terminalCreate('started');
+    const { orca, calls } = fakeOrca({ 'terminal create': create.handler });
+    await threads(orca).startRun({ ...threadInput, workspacePath: worktree });
+    expect(
+      calls.find((c) => c[0] === 'terminal' && c[1] === 'create')?.slice(2, 4),
+    ).toEqual(['--worktree', `path:${worktree}`]);
+  });
+
   it("opens it in the main checkout also when the thread works in a copy, which is no worktree of Orca's", async () => {
     const create = terminalCreate('started');
     const { orca, calls } = fakeOrca({ 'terminal create': create.handler });
-    await threads(orca).startRun({
-      ...threadInput,
-      workspacePath: '/cache/threads/thread-1a2b3c4d',
-    });
+    cache = mkdtempSync(join(tmpdir(), 'orca-copy-'));
+    vi.stubEnv('XDG_CACHE_HOME', cache);
+    const workspace = '/cache/threads/thread-1a2b3c4d';
+    // The runner records a copy before it starts the agent.
+    const gitDir = runCloneGitDir(workspace);
+    mkdirSync(dirname(gitDir), { recursive: true });
+    saveRunClone({
+      workspace,
+      gitDir,
+      parentGitDir: '/repo/.git',
+      branch: 'thread-1a2b3c4d',
+    } as RunClone);
+    await threads(orca).startRun({ ...threadInput, workspacePath: workspace });
     expect(calls.flat().filter((arg) => arg.startsWith('path:'))).toEqual(
       expect.arrayContaining(['path:/repo']),
     );

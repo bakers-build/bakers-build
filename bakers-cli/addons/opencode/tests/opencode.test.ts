@@ -370,6 +370,53 @@ describe('herdr agent name', () => {
   });
 });
 
+describe('OpencodeAgent launched read-only', () => {
+  const readOnly = async (options: object = {}) => {
+    const { OpencodeAgent } = await loadOpencodeModule();
+    return new OpencodeAgent({ permissions: 'yolo', ...options }).launchCommand(
+      'x',
+      undefined,
+      '/repo',
+      { url: 'http://127.0.0.1:4100' },
+      undefined,
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+  };
+
+  it('starts an agent of its own that may only read and use the bakers.build tools', async () => {
+    const command = await readOnly();
+    expect(command).not.toContain('--auto');
+    expect(command).toContain('--agent bakers-read-only');
+    const [, json] = /^OPENCODE_CONFIG_CONTENT='([^']+)' opencode /.exec(
+      command,
+    ) as RegExpExecArray;
+    const config = JSON.parse(json as string);
+    const { permission } = config.agent['bakers-read-only'];
+    // Everything unnamed is denied, also tools a later version adds.
+    expect(Object.entries(permission)[0]).toEqual(['*', 'deny']);
+    expect(permission).toMatchObject({ read: 'allow', 'bakers_*': 'allow' });
+    for (const tool of ['bash', 'edit', 'write', 'task'])
+      expect(permission).not.toHaveProperty(tool);
+    expect(config.agent).toMatchObject({
+      build: { disable: true },
+      plan: { disable: true },
+    });
+    expect(config.mcp.bakers).toMatchObject({
+      url: 'http://127.0.0.1:4100',
+      headers: { Authorization: 'Bearer {env:BAKERS_CONDUCTOR_TOKEN}' },
+    });
+  });
+
+  it('refuses a configured agent', async () => {
+    await expect(readOnly({ args: ['--agent', 'build'] })).rejects.toThrow(
+      /read-only.*--agent/,
+    );
+  });
+});
+
 describe('OpencodeAgent in a thread', () => {
   const launch = async (askApprovals?: boolean) => {
     const { OpencodeAgent } = await import('../src/index.js');

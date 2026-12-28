@@ -50,7 +50,40 @@ final class ThreadReadToolTest extends ThreadToolTestBase {
       'owner' => 'actor',
       'labels' => ['agent:sonnet'],
       'reason' => NULL,
+      'branch' => NULL,
+      'worktree' => NULL,
+      'worktree_reason' => NULL,
     ], $out);
+  }
+
+  /**
+   * A worktree the runner kept is shown with its path and the reason.
+   */
+  public function testMemberReadsWhereKeptWorktreeIs(): void {
+    $thread = $this->thread('Build', 'running');
+    $thread->set('branch_name', 'thread/0123456789ab')->save();
+    $run = ThreadRun::create([
+      'type' => 'thread',
+      'thread_id' => $thread->id(),
+      'conductor_id' => $this->runner->id(),
+      'state' => 'running',
+      'worktree_path' => '/work/thread',
+    ]);
+    $run->save();
+    $this->actAs('colleague', TRUE);
+    $read = fn (): array => array_intersect_key(
+      $this->outputs($this->runTool('bakers_thread_read', ['thread' => $thread->uuid()])),
+      ['branch' => 1, 'worktree' => 1, 'worktree_reason' => 1],
+    );
+    self::assertSame(['branch' => 'thread/0123456789ab', 'worktree' => NULL, 'worktree_reason' => NULL], $read());
+
+    $run->set('worktree_kept', 'It has uncommitted files.')->save();
+
+    self::assertSame([
+      'branch' => 'thread/0123456789ab',
+      'worktree' => '/work/thread',
+      'worktree_reason' => 'It has uncommitted files.',
+    ], $read());
   }
 
   /**

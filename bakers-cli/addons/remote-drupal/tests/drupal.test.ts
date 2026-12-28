@@ -2452,7 +2452,9 @@ describe('DrupalBbRemote threads', () => {
     });
     // A server that knows no thread labels refuses to include them.
     expect(get.mock.calls).toEqual([
-      ['bb_thread/bb_thread/thr-9?include=project_id.group_id.workspace_id'],
+      [
+        'bb_thread/bb_thread/thr-9?include=project_id.group_id.workspace_id,ticket_id',
+      ],
     ]);
   });
 
@@ -2511,15 +2513,91 @@ describe('DrupalBbRemote threads', () => {
     ).rejects.toThrow('a label of the thread is not readable');
   });
 
+  it('reads what the worktree of a thread starts from', async () => {
+    const read = (
+      ticket: unknown,
+      included: unknown[] = [],
+      repository: unknown = { default_branch: 'next' },
+    ) =>
+      new DrupalBbRemote(
+        fakeClient({
+          get: vi.fn(async () => ({
+            data: {
+              id: 'thr-9',
+              attributes: { title: 'Try', branch_name: 'thread/0123456789ab' },
+              relationships: {
+                project_id: { data: { type: 'p', id: 'proj' } },
+                ticket_id: { data: ticket },
+              },
+            },
+            included: [
+              { type: 'p', id: 'proj', attributes: { repository } },
+              ...included,
+            ],
+          })),
+        }),
+      ).threads.get('thr-9');
+    const ref = { type: 't', id: 'tick' };
+    expect(await read(null)).toEqual({
+      uuid: 'thr-9',
+      title: 'Try',
+      labels: [],
+      state: '',
+      projectId: 'proj',
+      branchName: 'thread/0123456789ab',
+      defaultBranch: 'next',
+    });
+    expect(await read(null, [], null)).toMatchObject({ defaultBranch: 'main' });
+    expect(
+      await read(ref, [
+        {
+          ...ref,
+          attributes: {
+            identifier: 'SHOP-1',
+            branch_name: 'feat/one',
+            base_branch: 'next',
+          },
+        },
+      ]),
+    ).toMatchObject({
+      ticket: {
+        identifier: 'SHOP-1',
+        branchName: 'feat/one',
+        baseBranch: 'next',
+      },
+    });
+    // Starting from the default branch instead would hide the ticket's work.
+    await expect(read(ref)).rejects.toThrow(/ticket of the thread/);
+  });
+
+  it("reads a thread's branch without what the thread refers to", async () => {
+    const branchOf = (branch_name: unknown) => {
+      const get = vi.fn(async () => ({
+        data: {
+          id: 'thr-9',
+          attributes: { branch_name },
+          relationships: { ticket_id: { data: { type: 't', id: 'tick' } } },
+        },
+      }));
+      return new DrupalBbRemote(fakeClient({ get })).threads.branchOf('thr-9');
+    };
+    expect(await branchOf('thread/0123456789ab')).toBe('thread/0123456789ab');
+    expect(await branchOf(null)).toBeUndefined();
+  });
+
   it('writes a thread run to the thread resource', async () => {
     const api = fakeClient();
     const { threads } = new DrupalBbRemote(api);
     await threads.markRunning('r', { agent: 'claude', startedAt: 5 });
     await threads.markFailed('r', 'no terminal');
     await threads.closeRun('r');
+    await threads.saveWorktree('r', '/wt/thread');
+    const kept = { path: '/wt/thread', reason: 'It has uncommitted files.' };
+    await threads.keepWorktree('r', kept);
+    await threads.markFailed('r', 'no pane', kept);
     const calls = vi.mocked(api.update).mock.calls;
     expect(calls.map(([type, id]) => [type, id])).toEqual(
-      Array(3).fill(['bb_run/thread', 'r']),
+      Array(6).fill(['bb_run/thread', 'r']),
     );
     const attrs = calls.map(([, , body]) => body.attributes);
     expect(attrs[0]).toMatchObject({
@@ -2532,7 +2610,22 @@ describe('DrupalBbRemote threads', () => {
       error_log: 'no terminal',
       closed: true,
     });
+    expect(attrs[1]).not.toHaveProperty('worktree_kept');
     expect(attrs[2]).toEqual({ closed: true, closed_date: expect.any(Number) });
+    const recorded = {
+      worktree_path: '/wt/thread',
+      worktree_kept: 'It has uncommitted files.',
+    };
+    expect(attrs.slice(3, 5)).toEqual([
+      { worktree_path: '/wt/thread' },
+      recorded,
+    ]);
+    // In the one write that closes the run, so neither can be lost.
+    expect(attrs[5]).toMatchObject({
+      ...recorded,
+      state: 'failed',
+      closed: true,
+    });
   });
 
   it('lists the thread runs that are not closed', async () => {
@@ -2540,14 +2633,24 @@ describe('DrupalBbRemote threads', () => {
       list: [
         fakeResource(
           'run-1',
-          { drupal_internal__id: 4, state: 'cancelled' },
+          {
+            drupal_internal__id: 4,
+            state: 'cancelled',
+            worktree_path: '/wt/thread',
+          },
           { thread_id: 'thr-1' },
         ),
       ],
     });
     const api = fakeClient({ collection: vi.fn(() => col) });
     expect(await new DrupalBbRemote(api).threads.openRuns('c1')).toEqual([
-      { runUuid: 'run-1', runId: 4, threadUuid: 'thr-1', state: 'cancelled' },
+      {
+        runUuid: 'run-1',
+        runId: 4,
+        threadUuid: 'thr-1',
+        state: 'cancelled',
+        worktreePath: '/wt/thread',
+      },
     ]);
     expect(api.collection).toHaveBeenCalledWith('bb_run/thread');
     expect(col.where).toHaveBeenCalledWith('closed', '=', '0');
