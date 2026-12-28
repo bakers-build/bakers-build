@@ -221,6 +221,11 @@ export interface BbAgent extends AgentRuntimeInfo {
   readonly id: string;
   /** herdr agent manifest name; an isolated run's launcher carries it so herdr and hc identify the pane. */
   readonly herdrAgent?: string;
+  /**
+   * True when a launch with a prompt stays open for a person to answer. A
+   * thread needs that; without it a thread ends with that reason.
+   */
+  readonly holdsConversation?: boolean;
   /** Prepare configuration in a private run home without runtime-specific flags. */
   prepareRun?(
     context: AgentRunContext,
@@ -288,6 +293,8 @@ export interface BbAgent extends AgentRuntimeInfo {
     args?: readonly string[],
     /** The workspace is a run clone: grant `<workspace>/.git`, ask Git nothing. */
     isolatedGit?: boolean,
+    /** Bypass no approval, whatever the configured mode (see {@link approvalMode}). */
+    askApprovals?: boolean,
   ): string;
   /**
    * Locate and read this agent's run transcript for a run that executed in

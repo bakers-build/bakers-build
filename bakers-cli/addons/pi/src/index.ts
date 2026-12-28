@@ -189,6 +189,7 @@ export const piInstallCommand =
 
 export class PiAgent implements BbAgent {
   readonly id = 'pi';
+  readonly holdsConversation = true;
   readonly installCommand = piInstallCommand;
   readonly herdrAgent = 'pi';
   readonly secretEnv = PI_SECRET_ENV;

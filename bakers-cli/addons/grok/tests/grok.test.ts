@@ -774,3 +774,31 @@ describe('herdr agent name', () => {
     expect(agent.herdrAgent).toBe('grok');
   });
 });
+
+describe('GrokAgent in a thread', () => {
+  const bypass = 'bypassPermissions';
+  const launch = (askApprovals?: boolean) =>
+    new GrokAgent({ permissions: 'yolo' }).launchCommand(
+      'x',
+      undefined,
+      '/repo',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      askApprovals,
+    );
+
+  it('can hold a conversation', () => {
+    expect(new GrokAgent().holdsConversation).toBe(true);
+  });
+
+  it('asks for approvals although it is set to yolo', () => {
+    expect(launch(true)).not.toContain(bypass);
+  });
+
+  it('keeps its bypass where nothing asks for approvals', () => {
+    expect(launch(false)).toContain(bypass);
+    expect(launch()).toContain(bypass);
+  });
+});

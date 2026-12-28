@@ -7,6 +7,7 @@ import {
   type AgentPlugin,
   type AgentRunContext,
   type AgentRunIdentity,
+  approvalMode,
   type BbAgent,
   type KnownOptionSpec,
   type ResolvedSecurity,
@@ -194,6 +195,7 @@ export const grokInstallCommand = [
 
 export class GrokAgent implements BbAgent {
   readonly id = 'grok';
+  readonly holdsConversation = true;
   readonly installCommand = grokInstallCommand;
   readonly herdrAgent = 'grok';
   readonly secretEnv = GROK_SECRET_ENV;
@@ -266,6 +268,9 @@ export class GrokAgent implements BbAgent {
     _workspacePath?: string,
     _tools?: { url: string },
     env: Readonly<Record<string, string>> = {},
+    _args?: readonly string[],
+    _isolatedGit?: boolean,
+    askApprovals = false,
   ): string {
     const parts = ['grok'];
     if (prompt !== '') {
@@ -275,7 +280,7 @@ export class GrokAgent implements BbAgent {
       // dispatched into instead of holding a session there.
       parts.push(shellQuote(prompt));
     }
-    parts.push(...this.securityFlags());
+    parts.push(...this.securityFlags(askApprovals));
     if (this.model !== undefined && !this.overrides.model) {
       parts.push('-m', shellQuote(this.model));
     }
@@ -314,9 +319,10 @@ export class GrokAgent implements BbAgent {
   }
 
   /** The launch flags a security mode owns (`docs/addons/grok.md`). */
-  private securityFlags(): string[] {
-    if (this.security.mode === 'system') return [];
-    if (this.security.mode === 'yolo') {
+  private securityFlags(askApprovals: boolean): string[] {
+    const mode = approvalMode(this.security.mode, askApprovals);
+    if (mode === 'system') return [];
+    if (mode === 'yolo') {
       return ['--permission-mode', 'bypassPermissions'];
     }
     return [

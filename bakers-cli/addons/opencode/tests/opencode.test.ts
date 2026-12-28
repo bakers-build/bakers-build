@@ -369,3 +369,33 @@ describe('herdr agent name', () => {
     expect(agent.herdrAgent).toBe('opencode');
   });
 });
+
+describe('OpencodeAgent in a thread', () => {
+  const launch = async (askApprovals?: boolean) => {
+    const { OpencodeAgent } = await import('../src/index.js');
+    return new OpencodeAgent({ permissions: 'yolo' }).launchCommand(
+      'x',
+      undefined,
+      '/repo',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      askApprovals,
+    );
+  };
+
+  it('can hold a conversation', async () => {
+    const { OpencodeAgent } = await import('../src/index.js');
+    expect(new OpencodeAgent().holdsConversation).toBe(true);
+  });
+
+  it('asks for approvals although it is set to yolo', async () => {
+    expect(await launch(true)).not.toContain('--auto');
+  });
+
+  it('keeps its bypass where nothing asks for approvals', async () => {
+    expect(await launch(false)).toContain('--auto');
+    expect(await launch()).toContain('--auto');
+  });
+});

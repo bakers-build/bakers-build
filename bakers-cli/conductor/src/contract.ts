@@ -38,6 +38,7 @@ export {
   type RunEnvPolicy,
 } from './plugins/agent.js';
 export {
+  approvalMode,
   detectKnownOverrides,
   type KnownOptionSpec,
   type KnownOverrides,

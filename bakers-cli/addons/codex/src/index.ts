@@ -10,6 +10,7 @@ import {
   type AgentPlugin,
   type AgentRunContext,
   type AgentRunIdentity,
+  approvalMode,
   type BbAgent,
   CONDUCTOR_TOKEN_ENV,
   CONDUCTOR_TOOL_TIMEOUT_MS,
@@ -195,6 +196,7 @@ export const codexInstallCommand = 'npm install -g @openai/codex@latest';
 
 export class CodexAgent implements BbAgent {
   readonly id = 'codex';
+  readonly holdsConversation = true;
   readonly installCommand = codexInstallCommand;
   readonly herdrAgent = 'codex';
   readonly secretEnv = CODEX_SECRET_ENV;
@@ -323,8 +325,10 @@ export class CodexAgent implements BbAgent {
     workspacePath: string,
     withTools: boolean,
     isolatedGit: boolean,
+    askApprovals: boolean,
   ): string[] {
-    const { mode, sandbox, config } = this.security;
+    const { sandbox, config } = this.security;
+    const mode = approvalMode(this.security.mode, askApprovals);
     if (mode === 'system') return [];
     if (mode === 'yolo') {
       return [
@@ -397,6 +401,7 @@ export class CodexAgent implements BbAgent {
     env: Readonly<Record<string, string>> = {},
     pluginArgs: readonly string[] = [],
     isolatedGit = false,
+    askApprovals = false,
   ): string {
     // Quote at assembly; a plain word has nothing for the shell to expand.
     const word = (t: string) => (/^[\w./=-]+$/.test(t) ? t : shellQuote(t));
@@ -408,6 +413,7 @@ export class CodexAgent implements BbAgent {
         workspacePath,
         tools !== undefined,
         isolatedGit,
+        askApprovals,
       ).map(word),
     ];
     for (const arg of pluginArgs)

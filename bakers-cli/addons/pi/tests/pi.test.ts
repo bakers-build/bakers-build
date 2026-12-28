@@ -385,3 +385,10 @@ describe('herdr agent name', () => {
     expect(agent.herdrAgent).toBe('pi');
   });
 });
+
+describe('PiAgent in a thread', () => {
+  it('can hold a conversation', async () => {
+    const { PiAgent } = await import('../src/index.js');
+    expect(new PiAgent().holdsConversation).toBe(true);
+  });
+});
