@@ -46,6 +46,7 @@ function threadRows(thread: ShownThread, startError: string): string[] {
   return [
     `Title: ${title}`,
     `State: ${state}${note}`,
+    ...(thread.ticket ? [`Ticket: ${thread.ticket}`] : []),
     `Runner: ${thread.runner}`,
     `Owner: ${thread.owner}`,
     `Created: ${thread.created}`,

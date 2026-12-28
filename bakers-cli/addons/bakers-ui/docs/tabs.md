@@ -90,8 +90,8 @@ browser-style back-history entries.
 | `after` | Place after this tab id in the same scope. |
 | `scopes` | Additional scopes sharing the same route and tab. |
 
-Built-in tab weights use steps of ten: ticket Overview `10`, Comments `20`,
-Related `30`, Runs `40` and Artifacts `50`. An addon with `weight: 25` appears
+Built-in tab weights leave gaps: ticket Overview `10`, Comments `20`,
+Related `30`, Runs `40`, Threads `45` and Artifacts `50`. An addon with `weight: 25` appears
 between Comments and Related.
 
 There is no built-in **Addons** tab (contract 1 is retired). Instead, Overview
@@ -150,7 +150,7 @@ API; each retains its own keys and refresh lifecycle.
 A route can declare `pipe: 'scope'` to print every registered screen in its active
 scope, in the same resolved order as the terminal tab bar. Ticket Overview uses
 this declaration: `bakers ui <ticket> | cat` prints one ticket title followed by
-Overview, Comments, Related, Runs and enabled addon reports. Relative anchors,
+Overview, Comments, Related, Runs, Threads and enabled addon reports. Relative anchors,
 when supplied, affect both terminal and pipe ordering consistently.
 
 Each screen supplies only its own report via `renderNonInteractive()`. The kernel

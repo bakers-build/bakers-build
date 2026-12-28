@@ -853,7 +853,13 @@ describe('built-in tabs, contributed tab, reload and exit', () => {
     register('test/extra', (api) => api.add(ExtraTabScreen));
     const tui = await boot(140, 24);
     try {
-      const tabs = ['[Overview]', '[Testing]', '[Runs]', '[Extra]'];
+      const tabs = [
+        '[Overview]',
+        '[Testing]',
+        '[Runs]',
+        '[Threads]',
+        '[Extra]',
+      ];
       for (const label of tabs) {
         expect(tui.frame()).toContain(label.replace('[', '').replace(']', ''));
       }
@@ -862,6 +868,8 @@ describe('built-in tabs, contributed tab, reload and exit', () => {
       expect(tui.frame()).toContain('[Testing]');
       await tui.press('\t');
       expect(tui.frame()).toContain('[Runs]');
+      await tui.press('\t');
+      expect(tui.frame()).toContain('[Threads]');
       await tui.press('\t');
       expect(tui.frame()).toContain('[Extra]');
       expect(tui.frame()).toContain('Contributed extra tab body');

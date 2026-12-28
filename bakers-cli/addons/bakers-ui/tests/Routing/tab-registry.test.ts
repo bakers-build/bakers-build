@@ -192,5 +192,6 @@ it('inserts weight 25 between Testing 20 and Runs 40', () => {
     ['testing', 20],
     ['extra', 25],
     ['runs', 40],
+    ['threads', 45],
   ]);
 });

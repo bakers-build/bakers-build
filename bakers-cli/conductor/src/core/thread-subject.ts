@@ -219,6 +219,35 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     return { ticket: { uuid: this.key, identifier, worktreePath } };
   }
 
+  /** What the agent must know of the thread's ticket; nothing without one. */
+  private ticketNote(): string[] {
+    const { ticket } = this.t;
+    if (!ticket) return [];
+    const { identifier, title, type, state, children } = ticket;
+    const about = `This thread is about the ticket ${identifier} ${JSON.stringify(title)} (${type ? `type ${type}, ` : ''}state ${state}). Read it with \`bakers_ticket_read\` before you answer: its description and comments are not repeated here.`;
+    return [
+      children.length
+        ? [
+            `${about} Its children are:`,
+            ...children.map(
+              (c) =>
+                `- ${c.identifier} ${JSON.stringify(c.title)} (${c.state})`,
+            ),
+          ].join('\n')
+        : about,
+      ...(this.atEpic
+        ? [
+            `A ticket you create becomes a child of ${identifier} unless you name another \`parent\`. Pass \`parent: ''\` for a ticket without one, and also whenever you pass \`base_branch\`, which the server refuses beside a parent.`,
+          ]
+        : []),
+      `The runner refuses to change the state of ${identifier} from this thread: leave that to the person.`,
+    ];
+  }
+
+  private get atEpic(): boolean {
+    return this.t.ticket?.type === 'epic';
+  }
+
   prompt(): string {
     const { title, projectName, branchName, ticket } = this.t;
     const intro = `This is a thread, a conversation with the person at this terminal. Its title is ${JSON.stringify(title)}, its project is ${JSON.stringify(projectName ?? this.host.config.project)}.`;
@@ -227,6 +256,7 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     if (branchName)
       return [
         intro,
+        ...this.ticketNote(),
         `You are in your own worktree on the new branch ${branchName}, which starts from ${threadBase(this.t)}. No workflow applies here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.`,
         `Change and commit only in this worktree. Push only this branch, with \`git push origin ${branchName}\`. Never merge: the code reaches the project only through a ticket's pull request.`,
         `When the work should go on, propose a ticket for it. Once the person agrees, push the branch and create the ticket with branch_name ${branchName}${ticket ? ` and parent ${ticket.identifier}` : ''}. Its run continues on your commits and opens the pull request, after this thread has ended.`,
@@ -235,7 +265,8 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       ].join('\n\n');
     return [
       intro,
-      `${this.copied ? "You are in a throwaway copy of the current commit of the project's checkout, without uncommitted or ignored files." : "You are in the project's own checkout, which that person uses too."} No ticket and no workflow applies here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.`,
+      ...this.ticketNote(),
+      `${this.copied ? "You are in a throwaway copy of the current commit of the project's checkout, without uncommitted or ignored files." : "You are in the project's own checkout, which that person uses too."} ${ticket ? 'No workflow applies' : 'No ticket and no workflow applies'} here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.`,
       `${this.copied ? 'Read, explain and try things out, but everything you change here is lost when the thread ends, commits too: tell the person so before you change something.' : 'You were started without write access: read and explain, but change no code, branch or worktree.'} When something should change, propose a ticket for it and create it once the person agrees.`,
       start,
     ].join('\n\n');
@@ -249,11 +280,12 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   }
 
   override toolBinding(): Omit<ToolBinding, 'worktreePath'> {
-    const { projectId, workspaceId } = this.t;
+    const { projectId, workspaceId, ticket } = this.t;
     return {
       project: {
         id: projectId as string,
         ...(workspaceId ? { workspaceId } : {}),
+        ...(ticket ? { ticket: { uuid: ticket.uuid, epic: this.atEpic } } : {}),
       },
     };
   }

@@ -41,6 +41,7 @@ export const SIDEBAR = {
       ["Accept results", "/skills-and-workflows/accept-results"],
       ["Freeze a ticket", "/get-started/daily-work/freeze-a-ticket"],
       ["Talk in a thread", "/get-started/daily-work/talk-in-a-thread"],
+      ["Talk about a ticket", "/get-started/daily-work/talk-about-a-ticket"],
       ["Give a thread a worktree", "/get-started/daily-work/give-a-thread-a-worktree"],
       ["Record time", "/get-started/daily-work/record-time"],
       ["See what the team works on", "/get-started/daily-work/see-what-the-team-works-on"],

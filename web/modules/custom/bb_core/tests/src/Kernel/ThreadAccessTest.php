@@ -180,6 +180,23 @@ final class ThreadAccessTest extends KernelTestBase {
   }
 
   /**
+   * A deleted ticket leaves its thread, which JSON:API reports without one.
+   */
+  public function testDeletedTicketLeavesItsThread(): void {
+    $ticket = $this->fixture('a', 'bb_ticket');
+    $this->threads['a']->set('ticket_id', $ticket->id())->save();
+    $url = '/jsonapi/bb_thread/bb_thread/' . $this->threads['a']->uuid() . '?include=ticket_id';
+    $member = $this->seated('member', 'guest', ['access content']);
+    [, $document] = $this->jsonApi($member, 'GET', $url);
+    self::assertSame($ticket->uuid(), $document['data']['relationships']['ticket_id']['data']['id']);
+
+    $ticket->delete();
+    [$status, $document] = $this->jsonApi($member, 'GET', $url);
+    self::assertSame(200, $status);
+    self::assertNull($document['data']['relationships']['ticket_id']['data']);
+  }
+
+  /**
    * An owner who left the project finds its thread runs no more.
    */
   public function testOwnerWithoutProjectFindsNoThreadRuns(): void {

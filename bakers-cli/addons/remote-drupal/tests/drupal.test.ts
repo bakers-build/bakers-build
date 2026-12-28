@@ -2453,7 +2453,7 @@ describe('DrupalBbRemote threads', () => {
     // A server that knows no thread labels refuses to include them.
     expect(get.mock.calls).toEqual([
       [
-        'bb_thread/bb_thread/thr-9?include=project_id.group_id.workspace_id,ticket_id',
+        'bb_thread/bb_thread/thr-9?include=project_id.group_id.workspace_id,ticket_id.ticket_type,ticket_id.sub_tickets',
       ],
     ]);
   });
@@ -2568,6 +2568,62 @@ describe('DrupalBbRemote threads', () => {
     });
     // Starting from the default branch instead would hide the ticket's work.
     await expect(read(ref)).rejects.toThrow(/ticket of the thread/);
+  });
+
+  it('reads the ticket of a thread and its readable children without a branch', async () => {
+    const read = (ticket: unknown, included: unknown[] = []) =>
+      new DrupalBbRemote(
+        fakeClient({
+          get: vi.fn(async () => ({
+            data: {
+              id: 'thr-9',
+              attributes: { title: 'Ask' },
+              relationships: { ticket_id: { data: ticket } },
+            },
+            included,
+          })),
+        }),
+      ).threads.get('thr-9');
+    const ref = { type: 't', id: 'tick' };
+    const thread = await read(ref, [
+      {
+        ...ref,
+        attributes: {
+          identifier: 'SHOP-1',
+          title: 'Checkout',
+          state: 'plan',
+          branch_name: 'feat/one',
+        },
+        relationships: {
+          ticket_type: { data: { type: 'term', id: 'type' } },
+          sub_tickets: {
+            data: [
+              { type: 't', id: 'child' },
+              { type: 't', id: 'hidden' },
+            ],
+          },
+        },
+      },
+      { type: 'term', id: 'type', attributes: { name: 'epic' } },
+      {
+        type: 't',
+        id: 'child',
+        attributes: { identifier: 'SHOP-2', title: 'Pay', state: 'done' },
+      },
+    ]);
+    expect(thread.ticket).toEqual({
+      uuid: 'tick',
+      identifier: 'SHOP-1',
+      title: 'Checkout',
+      type: 'epic',
+      state: 'plan',
+      branchName: 'feat/one',
+      children: [{ identifier: 'SHOP-2', title: 'Pay', state: 'done' }],
+    });
+    expect(thread).not.toHaveProperty('defaultBranch');
+    await expect(read(ref)).rejects.toThrow(/ticket of the thread/);
+    // The server takes a deleted ticket off its threads.
+    expect(await read(null)).not.toHaveProperty('ticket');
   });
 
   it("reads a thread's branch without what the thread refers to", async () => {
