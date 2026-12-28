@@ -31,6 +31,20 @@ final class ThreadCreateToolTest extends ThreadToolTestBase {
   }
 
   /**
+   * A worktree is asked for at creation and shows as the thread's branch.
+   */
+  public function testWorktreeIsAskedForAtCreation(): void {
+    $branches = [];
+    foreach ([[], ['worktree' => FALSE], ['worktree' => TRUE], ['worktree' => TRUE]] as $input) {
+      $out = $this->outputs($this->runTool('bakers_thread_create', $input + ['conductor' => $this->runner->uuid(), 'title' => 'Ask']));
+      $branches[] = $this->outputs($this->runTool('bakers_thread_read', ['thread' => $out['uuid']]))['branch'];
+    }
+    self::assertSame([NULL, NULL], [$branches[0], $branches[1]]);
+    self::assertMatchesRegularExpression('#^thread/[0-9a-f]{12}$#', $branches[2]);
+    self::assertNotSame($branches[2], $branches[3]);
+  }
+
+  /**
    * Neither a lead nor an administrator opens an agent on someone's runner.
    */
   #[TestWith([FALSE])]

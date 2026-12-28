@@ -40,6 +40,14 @@ trait ThreadTestTrait {
   }
 
   /**
+   * A started thread with its own worktree that waits for its runner.
+   */
+  protected function waitingWorktreeThread(): BbThread {
+    $thread = $this->threads()->create($this->runnerOwner(), $this->conductor, 'Try it out', NULL, TRUE);
+    return $this->threads()->start($thread, $this->runnerOwner());
+  }
+
+  /**
    * Claims the thread and returns its run.
    */
   protected function claimThread(BbThread $thread): ThreadRun {
@@ -60,9 +68,16 @@ trait ThreadTestTrait {
    * The stored state of the thread.
    */
   protected function threadState(BbThread $thread): string {
+    return $this->reloadThread($thread)->getThreadState();
+  }
+
+  /**
+   * The stored thread.
+   */
+  protected function reloadThread(BbThread $thread): BbThread {
     $stored = $this->container->get('entity_type.manager')->getStorage('bb_thread')->loadUnchanged($thread->id());
     self::assertInstanceOf(BbThread::class, $stored);
-    return $stored->getThreadState();
+    return $stored;
   }
 
   /**

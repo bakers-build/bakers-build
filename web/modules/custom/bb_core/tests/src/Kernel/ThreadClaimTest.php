@@ -74,6 +74,68 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
   }
 
   /**
+   * A runner that is too old to make worktrees never opens such a thread.
+   */
+  public function testTooOldRunnerEndsAWorktreeThreadWithTheReason(): void {
+    $thread = $this->waitingWorktreeThread();
+
+    self::assertSame(204, $this->claimResource()->process($this->claimRequest(['accepts_threads' => TRUE]))->getStatusCode());
+
+    self::assertSame('ended', $this->threadState($thread));
+    $run = $this->newestRun($thread);
+    self::assertSame(['failed', TRUE], [$run->getRunState(), $run->isClosed()]);
+    self::assertStringContainsString('Update the runner', (string) $run->failureReason());
+  }
+
+  /**
+   * A current runner gets the worktree thread, an old one still any other.
+   */
+  public function testWorktreeThreadGoesToARunnerThatMakesWorktrees(): void {
+    $accepts = ['accepts_threads' => TRUE];
+    $this->waitingThread();
+    self::assertSame(201, $this->claimResource()->process($this->claimRequest($accepts))->getStatusCode());
+    $thread = $this->waitingWorktreeThread();
+    self::assertSame(201, $this->claimResource()->process($this->claimRequest($accepts + ['accepts_thread_worktrees' => TRUE]))->getStatusCode());
+    self::assertSame('running', $this->threadState($thread));
+  }
+
+  /**
+   * A ticket on a thread's branch waits until its runner let go of it.
+   */
+  public function testTicketWaitsForTheThreadOnItsBranch(): void {
+    $thread = $this->waitingWorktreeThread();
+    $ticket = $this->seedAssignedTicket();
+    $ticket->set('branch_name', $thread->get('branch_name')->value)->save();
+    $run = $this->claimThread($thread);
+    self::assertNull($this->claimService->claimNext($this->conductor), 'The thread runs.');
+
+    $this->threads()->end($this->reloadThread($thread), $this->runnerOwner());
+    self::assertNull($this->claimService->claimNext($this->conductor), 'Its runner did not close the run yet.');
+
+    $this->reloadRun($run)->markClosed(1)->save();
+    self::assertSame($ticket->id(), $this->claimService->claimNext($this->conductor)?->getSubject()?->id());
+  }
+
+  /**
+   * A thread on another branch, or one whose runner is gone, holds nothing.
+   */
+  public function testOnlyTheThreadOfTheSameBranchHoldsATicket(): void {
+    $thread = $this->waitingWorktreeThread();
+    $free = $this->seedAssignedTicket();
+    $this->claimService->claim($free, $this->conductor);
+    self::assertSame('waiting', $this->threadState($thread));
+
+    $other = $this->createConductor($this->runnerOwner(), 'node-gone');
+    $thread = $this->threads()->create($this->runnerOwner(), $other, 'Gone', NULL, TRUE);
+    $this->threads()->start($thread, $this->runnerOwner());
+    $this->claimService->claim($thread, $other);
+    $ticket = $this->seedAssignedTicket();
+    $ticket->set('branch_name', $thread->get('branch_name')->value)->save();
+    $other->delete();
+    self::assertInstanceOf(TicketRun::class, $this->claimService->claim($this->reloadTicket($ticket), $this->conductor));
+  }
+
+  /**
    * A thread held by the client is left out.
    */
   public function testExcludedThreadIsNotClaimed(): void {
@@ -163,6 +225,16 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
     self::assertTrue($this->reloadRun($ticket_run)->hasLog('log'), 'This workspace stores ticket transcripts.');
     self::assertFalse($this->reloadRun($thread_run)->hasLog('log'));
     self::assertSame('it broke', $this->reloadRun($thread_run)->readErrorLog());
+  }
+
+  /**
+   * The newest run of the thread.
+   */
+  private function newestRun(BbThread $thread): ThreadRun {
+    $runs = $this->container->get('entity_type.manager')->getStorage('bb_run')->loadByProperties(['thread_id' => $thread->id()]);
+    $run = end($runs);
+    self::assertInstanceOf(ThreadRun::class, $run);
+    return $run;
   }
 
   /**

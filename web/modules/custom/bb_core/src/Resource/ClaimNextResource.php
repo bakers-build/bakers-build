@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Conductor\ConductorRegistrar;
+use Drupal\bb_core\Entity\BbThread;
 use Drupal\jsonapi\JsonApiResource\JsonApiDocumentTopLevel;
 use Drupal\jsonapi\JsonApiResource\LinkCollection;
 use Drupal\jsonapi\JsonApiResource\NullIncludedData;
@@ -66,7 +67,9 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    * Selects the runner's next waiting thread, else the highest-priority
    * dispatchable ticket, and creates a run entity. Returns 204 No Content when
    * the queue is empty. A client that does not send accepts_threads: true
-   * cannot open a thread, so it gets tickets only.
+   * cannot open a thread, so it gets tickets only. One that does not send
+   * accepts_thread_worktrees: true would open a thread with its own worktree in
+   * the project checkout, so that thread ends instead.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request carrying conductor attributes.
@@ -75,11 +78,12 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    *   A 201 run, 200 with refusal metadata, or 204 without a candidate.
    */
   public function process(Request $request): ResourceResponse {
+    $attributes = $this->requestAttributes($request);
     $result = $this->runClaim->claimNextResult(
       $this->registrar->callerConductor($this->registrationId($request), $this->currentUser, FALSE),
       $this->leaseSeconds($request),
       $this->excludeTickets($request),
-      ($this->requestAttributes($request)['accepts_threads'] ?? FALSE) === TRUE ? NULL : ['bb_ticket'],
+      ($attributes['accepts_threads'] ?? FALSE) === TRUE ? NULL : ['bb_ticket'],
     );
     if ($result->capacity !== NULL) {
       return new ResourceResponse(new JsonApiDocumentTopLevel(
@@ -98,6 +102,15 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
       ), 200);
     }
     if ($result->run === NULL) {
+      return new ResourceResponse(NULL, 204);
+    }
+    $subject = $result->run->getSubject();
+    if ($subject instanceof BbThread && $subject->getBranchName() !== NULL && ($attributes['accepts_thread_worktrees'] ?? FALSE) !== TRUE) {
+      // Closed too: the runner never learns of this run.
+      $result->run->setErrorLog('Error: Update the runner: it is too old to give a thread its own worktree.')
+        ->setRunState('failed')
+        ->markClosed($request->server->getInt('REQUEST_TIME'))
+        ->save();
       return new ResourceResponse(NULL, 204);
     }
     return $this->createJsonapiResponse($this->createIndividualDataFromEntity($result->run), $request, 201);

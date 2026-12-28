@@ -16,13 +16,15 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Covers the stall-reason resolver (BB-302, AC-8).
  *
- * Four operator-facing labels plus the fixed priority between them: frozen >
- * blocked > no conductor > failing, with a live run short-circuiting to no
+ * The operator-facing labels plus the fixed priority between them: frozen >
+ * blocked > thread open > no conductor > failing, with a live run short-circuiting to no
  * reason at all. `running` is live regardless of lease; `claimed` only with a
  * live lease.
  */
 #[Group('bb_core')]
 final class TicketStallReasonTest extends ClaimKernelTestBase {
+
+  use ThreadTestTrait;
 
   /**
    * {@inheritdoc}
@@ -78,6 +80,22 @@ final class TicketStallReasonTest extends ClaimKernelTestBase {
   public function testBlockedTicket(): void {
     $ticket = $this->seedBlockedTicket($this->seedAssignedTicket('working', 'GL-STALL-BLOCKER'));
     self::assertSame('blocked', $this->reasons->reasonFor($ticket));
+  }
+
+  /**
+   * An open thread on the ticket's branch is named.
+   */
+  public function testTicketBehindAnOpenThread(): void {
+    $thread = $this->waitingWorktreeThread();
+    $ticket = $this->seedAssignedTicket('working');
+    self::assertSame('', $this->reasons->reasonFor($ticket));
+    $ticket->set('branch_name', $thread->get('branch_name')->value)->save();
+    self::assertSame('thread open', $this->reasons->reasonFor($ticket));
+    self::assertSame('thread still open', TicketStallReason::label('thread open'));
+    self::assertContains('bb_thread_list', TicketStallReason::cacheability($ticket)->getCacheTags());
+
+    $this->threads()->end($thread, $this->runnerOwner());
+    self::assertSame('', $this->reasons->reasonFor($ticket));
   }
 
   /**
