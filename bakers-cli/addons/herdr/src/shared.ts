@@ -9,6 +9,7 @@ export {
   watchLaunch,
   writeLaunchScript,
 } from './launch-script.js';
+export { requireRows } from './list-rows.js';
 export { truncateOpenTabTitle } from './open-layout.js';
 export { isThreadName, threadName, threadToken } from './thread-name.js';
 

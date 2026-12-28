@@ -370,6 +370,30 @@ describe('RexExecutor for threads', () => {
     ).rejects.toThrow('boom');
   });
 
+  it.each([
+    ['its session', 'Thread: Same · 1a2b3c4d', true],
+    ["another thread's session", 'Thread: Same · 9f9f9f9f', false],
+  ])('looks for its terminal beside %s', async (_name, label, found) => {
+    const { rex } = fakeRex({ sessions: [{ session_id: 's-1', label }] });
+    await expect(
+      new RexExecutor({}, rex, undefined, threadSessions).hasTerminal(THREAD),
+    ).resolves.toBe(found);
+  });
+
+  it.each([
+    ['a failed ls', () => Promise.reject(new RexServerUnreachable())],
+    ['no JSON', async () => 'oops'],
+    ['no list', async () => '{}'],
+    [
+      'a session without label',
+      async () => '{"sessions":[{"session_id":"s-1"}]}',
+    ],
+  ])('does not take %s for a missing terminal', async (_name, rex) => {
+    await expect(
+      new RexExecutor({}, rex, undefined, threadSessions).hasTerminal(THREAD),
+    ).rejects.toThrow();
+  });
+
   it('is what the addon hands out for threads', async () => {
     const executor = await rexExecutor().createThreadExecutor?.({} as never, {
       logger: spyLogger().logger,

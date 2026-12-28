@@ -86,6 +86,8 @@ export const WORKSPACE_READ_SCOPE_PATHS: Readonly<
     'workspace_id.id',
   ],
   bb_run: 'ticket_id.project_id.group_id.workspace_id.id',
+  // The one bundle with a path of its own: its runs have no ticket.
+  'bb_run--thread': 'thread_id.project_id.group_id.workspace_id.id',
   bb_comment: 'ticket_id.project_id.group_id.workspace_id.id',
   // One profile per account and workspace.
   bb_profile: 'workspace_id.id',
@@ -189,7 +191,8 @@ export function workspacePlugin(opts: WorkspaceOptions = {}): DropSHPlugin {
       // lies about what it does. Isolation on that path stays the server's.
       if (ctx.operation === 'search') {
         const path = ctx.entityType
-          ? WORKSPACE_READ_SCOPE_PATHS[ctx.entityType]
+          ? (WORKSPACE_READ_SCOPE_PATHS[`${ctx.entityType}--${ctx.bundle}`] ??
+            WORKSPACE_READ_SCOPE_PATHS[ctx.entityType])
           : undefined;
         if (workspaceId === '' || path === undefined) return req;
         const url = new URL(req.url);

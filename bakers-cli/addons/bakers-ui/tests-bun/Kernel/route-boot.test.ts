@@ -1868,9 +1868,9 @@ const TICKET_SHAPE = chromeShape(2, true);
 const TICKET_BAR_ROW = chromeRowOf(TICKET_SHAPE, TAB_BAR_ID);
 /** First body row (1-based) — framed top under the bar (SEPARATOR_ROWS = 0). */
 const TICKET_BODY_ROW = chromeRowCount(TICKET_SHAPE) + 1;
-// The project bar: Overview(1) Tickets(20) Runs(40) Conductors(50).
+// The project bar: Overview, Tickets, Runs, Threads, Conductors.
 // Overview: cols 2–11 · Tickets: cols 14–22 · Runs: cols 25–30 ·
-// Conductors: cols 33–44.
+// Threads: cols 33–41 · Conductors (` Runners `): cols 44–52.
 const COL_TOP_OVERVIEW = 6; // Overview column (first tab)
 const COL_TOP_TICKETS = 18; // Tickets column
 const COL_TOP_RUNS = 27; // Runs column
@@ -1894,7 +1894,7 @@ const COL_DETAIL_RUNS_LAST = 30;
 const COL_BAR_EMPTY = 60;
 /**
  * Past the last label on the PROJECT bar specifically, kept well clear of
- * `[Conductors]` (columns 33..44) should the bar grow again; the ticket-level
+ * `[Runners]` (columns 44..52) should the bar grow again; the ticket-level
  * bar keeps using {@link COL_BAR_EMPTY}.
  */
 const COL_PROJECT_BAR_EMPTY = 90;
@@ -2086,8 +2086,8 @@ describe('a tab click cannot strand the TUI in search mode (AC-11)', () => {
     // typing), so the click invented it.
     //
     // BB-239 re-authors the RECOVERY PROBE only. AC-7 removed the letter
-    // shortcuts, so the probe is `Tab`, which wraps `runs → conductors →
-    // overview → tickets`. Same question — does the keyboard still work after
+    // shortcuts, so the probe is `Tab`, which wraps `runs → threads →
+    // conductors → overview → tickets`. Same question — does the keyboard still work after
     // the click — asked with a key that exists.
     //
     // BB-256: on the project's TICKET LIST, which is where `/` is bound — a
@@ -2107,10 +2107,10 @@ describe('a tab click cannot strand the TUI in search mode (AC-11)', () => {
     await click(tui, TOP_TAB_ROW, COL_TOP_RUNS);
     expect(frameOf(tui), 'the run table renders').toContain('#901');
 
-    // Three `Tab`s wrap Runs → Conductors → Overview → Tickets. If search mode
-    // survived the click they are typed into the filter instead and nothing
+    // Four `Tab`s wrap Runs → Threads → Conductors → Overview → Tickets. If
+    // search mode survived the click they are typed into the filter instead and nothing
     // moves.
-    await tabTo(tui, 3);
+    await tabTo(tui, 4);
     expect(frameOf(tui), 'the keyboard still works after the click').toContain(
       '[Tickets]',
     );

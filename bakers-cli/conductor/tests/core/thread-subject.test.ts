@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -966,6 +967,37 @@ describe('the worktree of an ended thread', () => {
     gone(s);
   });
 
+  it('stays with path and reason when the terminal is gone and work is unsaved', async () => {
+    const s = worktreeThread();
+    await s.run();
+    writeFileSync(join(s.repo.worktree, 'new.txt'), 'new');
+    s.threads.executor.hasTerminal = async () => false;
+    await s.conductor.tick();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: 'its terminal is gone',
+        worktreePath: s.repo.worktree,
+        worktreeKept: expect.stringMatching(/uncommitted or untracked/),
+      },
+    ]);
+    expect(existsSync(join(s.repo.worktree, 'new.txt'))).toBe(true);
+  });
+
+  it('is removed when the terminal is gone and nothing was changed', async () => {
+    const s = worktreeThread();
+    await s.run();
+    s.threads.executor.hasTerminal = async () => false;
+    await s.conductor.tick();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', closed: true },
+    ]);
+    gone(s);
+  });
+
   it('stays until its terminal is closed', async () => {
     const s = worktreeThread();
     await s.run();
@@ -1372,6 +1404,117 @@ describe('a runner restart', () => {
   });
 });
 
+describe('a running thread whose terminal is gone', () => {
+  /** A running thread, whose executor answers each check with the next of `answers`. */
+  async function withAnswers(...answers: (boolean | Error)[]) {
+    const s = setup();
+    s.remote.threadRuns.push({
+      runUuid: 'run-1',
+      runId: 7,
+      threadUuid: THREAD,
+      state: 'running',
+      closed: false,
+    });
+    const hasTerminal = vi.fn(async (_key: string) => {
+      const answer = answers.shift() ?? true;
+      if (answer instanceof Error) throw answer;
+      return answer;
+    });
+    s.threads.executor.hasTerminal = hasTerminal;
+    await s.conductor.start();
+    return { ...s, hasTerminal };
+  }
+  const untouched = [{ state: 'running', closed: false }];
+
+  it('ends with that reason after two misses, its terminal cleaned up first', async () => {
+    const s = await withAnswers(false, false);
+    const { markFailed } = s.remote.threads;
+    s.remote.threads.markFailed = async (...args) => {
+      expect(s.threads.ended).toEqual([[THREAD, 7]]);
+      await markFailed(...args);
+    };
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject(untouched);
+    await s.conductor.tick();
+    expect(s.hasTerminal).toHaveBeenCalledWith(THREAD);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', closed: true, errorLog: 'its terminal is gone' },
+    ]);
+    await s.conductor.tick();
+    expect(s.threads.ended).toHaveLength(1);
+  });
+
+  it('counts from the start again once the terminal is found', async () => {
+    const s = await withAnswers(false, true, false, true);
+    for (let i = 0; i < 4; i++) await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject(untouched);
+    expect(s.threads.ended).toEqual([]);
+  });
+
+  it('counts from the start again after a check that failed', async () => {
+    const s = await withAnswers(false, new Error('no server'), false);
+    for (let i = 0; i < 3; i++) await s.conductor.tick();
+    expect(s.hasTerminal).toHaveBeenCalledTimes(3);
+    expect(s.remote.threadRuns).toMatchObject(untouched);
+    expect(s.threads.ended).toEqual([]);
+  });
+
+  it('stays running while the client cannot be asked', async () => {
+    const down = new Error('no server');
+    const s = await withAnswers(down, down, down);
+    for (let i = 0; i < 3; i++) await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject(untouched);
+    expect(s.threads.ended).toEqual([]);
+  });
+
+  it('is not looked for while its terminal may still be opening', async () => {
+    const s = await withAnswers(false, false);
+    const [run] = s.remote.threadRuns;
+    if (run) run.state = 'claimed';
+    await s.conductor.tick();
+    await s.conductor.tick();
+    expect(s.hasTerminal).not.toHaveBeenCalled();
+    expect(s.remote.threadRuns).toMatchObject([{ closed: false }]);
+  });
+
+  it('is not marked failed when its owner ends it meanwhile', async () => {
+    const s = await withAnswers(false, false);
+    const { cleanupRun } = s.threads.executor;
+    s.threads.executor.cleanupRun = async (key, runId) => {
+      await cleanupRun(key, runId);
+      const [run] = s.remote.threadRuns;
+      if (run) run.state = 'cancelled';
+    };
+    await s.conductor.tick();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'cancelled', closed: true },
+    ]);
+  });
+
+  it('stays running with its agent when its client fails before the end', async () => {
+    const s = await withAnswers(false, false, true);
+    const [run] = s.remote.threadRuns;
+    const runUuid = randomUUID();
+    if (run) run.runUuid = runUuid;
+    s.threads.executor.cleanupRun = async () => {
+      throw new Error('no server');
+    };
+    const agent = spawn('sleep', ['60'], {
+      env: { ...process.env, BAKERS_RUN_UUID: runUuid },
+      stdio: 'ignore',
+    });
+    try {
+      await s.conductor.tick();
+      await s.conductor.tick();
+      expect(s.remote.threadRuns).toMatchObject(untouched);
+      expect(agent.signalCode).toBeNull();
+    } finally {
+      agent.kill('SIGKILL');
+    }
+  });
+});
+
 /** A runtime that isolates and only records what it is asked. */
 function recordingRuntime(id: string) {
   const launches: RuntimeLaunch[] = [];
@@ -1624,6 +1767,21 @@ describe('a thread in an isolating runtime', () => {
       { uuid: THREAD, identifier: COPY, worktreePath: copy() },
     ]);
     expect(s.remote.threadRuns).toMatchObject([{ closed: true }]);
+    nothingLeft();
+  });
+
+  it('is removed with its sandbox when its terminal is gone', async () => {
+    const box = recordingRuntime('box');
+    const s = boxed(box);
+    await dispatch(s);
+    s.threads.executor.hasTerminal = async () => false;
+    await s.conductor.tick();
+    expect(existsSync(copy())).toBe(true);
+    await s.conductor.tick();
+    expect(box.removed).toHaveLength(1);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', closed: true, errorLog: 'its terminal is gone' },
+    ]);
     nothingLeft();
   });
 

@@ -4,19 +4,19 @@
 
 **You need:** a running runner of your own with [herdr](/addons/herdr#threads), [herdr-core](/addons/herdr-core#threads), [Orca](/addons/orca#threads) or [Rex](/addons/rex#threads), and a default agent that can [hold a conversation](/addons/agents#good-to-know).
 
-1. **Start it.** Ask your connected agent:
+1. **Start it.** Press `n` on the project's [**Threads** tab](/addons/bakers-ui/usage#threads) in `bakers ui`, or ask your agent:
 
    ```text
    Create a thread "Why is the build slow?" on my runner and start it.
    ```
 
-   It calls `bakers_thread_create` and `bakers_thread_start` ([tools](/cli/tools)).
+   The agent calls `bakers_thread_create` and `bakers_thread_start` ([tools](/cli/tools)).
 
 2. **Open its terminal.** The name starts with `Thread` and carries the title. The executor pages above say how to open it, also over SSH.
 
-3. **End it.** Ask your agent to end the thread. The runner closes the terminal shortly after. Closing the terminal yourself does not end the thread.
+3. **End it.** Press `x` on it in `bakers ui`, ask your agent, or close its terminal.
 
-**Done when:** the thread is *ended*. An ended thread cannot start again. `bakers_thread_read` returns the `reason` if the runner ended it.
+**Done when:** the thread is *ended*. An ended thread cannot start again. If the runner ended it, its detail and `bakers_thread_read` show the reason.
 
 ## Choose the agent and the runtime
 
@@ -26,7 +26,7 @@ Name them as labels when you create or start the thread:
 Start a thread "Try the new parser" on my runner with the labels agent:opus-high and runtime:box.
 ```
 
-- `agent:<alias>`: an agent of your machine with the model, effort and permissions of its entry. Add an entry for each combination you use.
+- `agent:<alias>`: an agent of your machine with the model, effort and permissions of its entry.
 - `runtime:<alias>`: a runtime of your machine; without it, the host.
 
 ```js
@@ -53,4 +53,5 @@ With a runtime that isolates, the agent works in a copy of the current commit, w
 - A thread needs no free place and runs on the host unless a label says otherwise, also where tickets run isolated. There a `yolo` agent runs in `system` mode: your own harness settings decide what it asks. [`runtime.allow_unsandboxed`](/configuration/machine) keeps `yolo`; so does a runtime that isolates.
 - It has the bakers.build tools and writes only in the thread's project. Addon tools such as `ddev` need a ticket.
 - No hook or workflow step runs, and no transcript is stored.
-- After a restart of the runner the agent keeps running. After a restart of the machine it is gone, and the thread stays *running* until you end it.
+- End your threads before changing the runner's executor or herdr session, which ends them.
+- The agent survives a restart of the runner, not of the machine; the thread [may stay *running*](/addons/bakers-ui/usage#threads).

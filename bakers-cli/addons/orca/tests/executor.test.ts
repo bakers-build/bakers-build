@@ -489,6 +489,89 @@ describe('OrcaExecutor for threads', () => {
     await expect(threads(orca).cleanupRun(THREAD, 7)).rejects.toThrow('boom');
   });
 
+  it.each([
+    [
+      'by its own title',
+      { terminals: [{ handle: 'a', title: 'Thread: Same · 1a2b3c4d' }] },
+      true,
+    ],
+    [
+      "by its tab's title",
+      {
+        terminals: [{ handle: 'a', tabId: 'tab-1', title: 'claude' }],
+        visualLayouts: [
+          {
+            root: {
+              tabs: [{ tabId: 'tab-1', title: 'Thread: Same · 1a2b3c4d' }],
+            },
+          },
+        ],
+      },
+      true,
+    ],
+    [
+      "not by another thread's",
+      { terminals: [{ handle: 'b', title: 'Thread: Same · 9f9f9f9f' }] },
+      false,
+    ],
+    ['not in an empty list', { terminals: [] }, false],
+    [
+      'not in a terminal no tab shows, which carries its own name',
+      { terminals: [{ handle: 'a', tabId: 'pty:1', title: 'zsh' }] },
+      false,
+    ],
+    [
+      'not in a tab without a name',
+      {
+        terminals: [{ handle: 'a', tabId: 'tab-1', title: 'zsh' }],
+        visualLayouts: [{ root: { tabs: [{ tabId: 'tab-1', title: null }] } }],
+      },
+      false,
+    ],
+  ])('finds its terminal %s', async (_name, listed, found) => {
+    const { orca } = fakeOrca({ 'terminal list': () => listed });
+    await expect(threads(orca).hasTerminal(THREAD)).resolves.toBe(found);
+  });
+
+  it.each([
+    ['no list', { 'terminal list': () => ({}) }],
+    ['an unreadable row', { 'terminal list': () => ({ terminals: [7] }) }],
+    [
+      'an Orca that is not running',
+      {
+        status: () => ({ runtime: { reachable: false } }),
+        'terminal list': () => ({ terminals: [] }),
+      },
+    ],
+    [
+      'a failed list',
+      {
+        'terminal list': () => {
+          throw new Error('boom');
+        },
+      },
+    ],
+  ])('does not take %s for a missing terminal', async (_name, handlers) => {
+    const { orca } = fakeOrca(handlers);
+    await expect(threads(orca).hasTerminal(THREAD)).rejects.toThrow();
+  });
+
+  it.each([
+    ['no tab layouts', undefined],
+    ['malformed tab layouts', 'x'],
+    ['empty tab layouts', []],
+    ['a tab layout without a root', [{}]],
+    ['a tab without a title', [{ root: { tabs: [{ tabId: 'tab-1' }] } }]],
+  ])('does not take %s for a missing terminal', async (_name, visualLayouts) => {
+    const { orca } = fakeOrca({
+      'terminal list': () => ({
+        terminals: [{ handle: 'a', tabId: 'tab-1', title: 'claude' }],
+        visualLayouts,
+      }),
+    });
+    await expect(threads(orca).hasTerminal(THREAD)).rejects.toThrow();
+  });
+
   it('is what the addon hands out for threads', async () => {
     const executor = await orcaExecutor({
       root: '/repo',

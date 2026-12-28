@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import {
   type LaunchScript,
   type LaunchWatchOptions,
+  requireRows,
   threadToken,
   watchLaunch,
   writeLaunchScript,
@@ -252,6 +253,22 @@ export class HerdrCoreExecutor implements BbExecutor {
         'herdr-core cleanup failed (best-effort)',
       );
     }
+  }
+
+  /** A finished terminal stays listed, but its agent is gone. */
+  async hasTerminal(thread: string): Promise<boolean> {
+    const listed = JSON.parse(
+      await this.hc([
+        'ls',
+        '--all',
+        '--label',
+        `bakers.thread=${thread}`,
+        '--json',
+      ]),
+    ) as { terminals?: unknown } | null;
+    return requireRows(listed?.terminals, 'address', 'state').some(
+      (t) => t.state !== 'finished',
+    );
   }
 
   /**

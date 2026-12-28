@@ -295,6 +295,13 @@ export interface BbExecutor {
    */
   cleanupRun(key: string, runId: number): Promise<void>;
   /**
+   * Whether the thread `key` (its UUID) still has its terminal. Optional; asked
+   * only of an executor of `createThreadExecutor`, on every tick. Two misses in a
+   * row end the thread for good, so throw when the client cannot be asked or its
+   * answer cannot be read. Without it a thread runs until its owner ends it.
+   */
+  hasTerminal?(key: string): Promise<boolean>;
+  /**
    * Close the branch's hosted workspace once the reaper has torn its worktree
    * down (`removed` or `already_absent`), whichever workspace addon did it.
    * Optional; called only for a persistent executor. `false` = not safe yet

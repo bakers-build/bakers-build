@@ -3,6 +3,7 @@ import {
   isThreadName,
   type LaunchScript,
   renderTemplate,
+  requireRows,
   threadName,
   truncateOpenTabTitle,
   watchLaunch,
@@ -136,6 +137,23 @@ function visualTabTitles(layouts: unknown): Map<string, unknown> {
 }
 
 /**
+ * Whether a listed terminal carries the title. Desktop Orca keeps the rename on
+ * the tab while the terminal reports the agent's own title; headless Orca keeps
+ * it on the terminal.
+ */
+function hasTitle(
+  terminal: Record<string, unknown>,
+  tabTitles: Map<string, unknown>,
+  matches: (title: unknown) => boolean,
+): boolean {
+  return (
+    matches(terminal.title) ||
+    (typeof terminal.tabId === 'string' &&
+      matches(tabTitles.get(terminal.tabId)))
+  );
+}
+
+/**
  * Executor hosting each run's agent in an Orca terminal of the run's
  * directory. Terminal handles do not survive an Orca restart, so none is kept
  * beyond the call that obtained it: a run's terminal is found again by its
@@ -247,18 +265,48 @@ export class OrcaExecutor implements BbExecutor {
    */
   async stopRun(_key: string): Promise<void> {}
 
+  /** Orca returns 200 rows unless told otherwise; a cut-off run terminal would leak. */
+  private listTerminals(): Promise<unknown> {
+    return this.execOrca([
+      'terminal',
+      'list',
+      '--include-visual-layouts',
+      '--limit',
+      '10000',
+    ]);
+  }
+
+  async hasTerminal(thread: string): Promise<boolean> {
+    await assertOrcaReachable(this.execOrca);
+    const listed = await this.listTerminals();
+    const { terminals, visualLayouts } = isRecord(listed) ? listed : {};
+    const tabTitles = visualTabTitles(visualLayouts);
+    const rows = requireRows(terminals, 'handle');
+    if (
+      rows.some((t) =>
+        hasTitle(t, tabTitles, (title) => isThreadName(title, thread)),
+      )
+    )
+      return true;
+    // A terminal no tab shows has the id `pty:…` and carries its own name. Any
+    // other keeps the name on its tab: without that one it may be the thread's.
+    if (
+      rows.some(
+        ({ tabId }) =>
+          typeof tabId === 'string' &&
+          !tabId.startsWith('pty:') &&
+          tabTitles.get(tabId) === undefined,
+      )
+    )
+      throw new Error('orca listed a terminal without the title of its tab');
+    return false;
+  }
+
   /** Close every terminal of this run; best-effort unless the names say {@link TerminalNames.retried}. */
   async cleanupRun(key: string, runId: number): Promise<void> {
     let listed: unknown;
     try {
-      // Orca returns 200 rows unless told otherwise; a cut-off run terminal would leak.
-      listed = await this.execOrca([
-        'terminal',
-        'list',
-        '--include-visual-layouts',
-        '--limit',
-        '10000',
-      ]);
+      listed = await this.listTerminals();
     } catch (err) {
       if (this.names.retried) throw err;
       this.logger.warn(
@@ -271,8 +319,6 @@ export class OrcaExecutor implements BbExecutor {
       isRecord(listed) && Array.isArray(listed.terminals)
         ? listed.terminals
         : [];
-    // Desktop Orca keeps the rename on the tab while the terminal reports the
-    // agent's own title; headless Orca keeps it on the terminal.
     const tabTitles = visualTabTitles(
       isRecord(listed) ? listed.visualLayouts : undefined,
     );
@@ -281,9 +327,9 @@ export class OrcaExecutor implements BbExecutor {
       if (
         isRecord(t) &&
         typeof t.handle === 'string' &&
-        (this.names.matches(t.title, t, key, runId) ||
-          (typeof t.tabId === 'string' &&
-            this.names.matches(tabTitles.get(t.tabId), t, key, runId)))
+        hasTitle(t, tabTitles, (title) =>
+          this.names.matches(title, t, key, runId),
+        )
       ) {
         matched = true;
         await this.closeTerminal(t.handle, this.names.retried);

@@ -28,7 +28,7 @@ import { AGENT_SHELL_ENV } from './panes.js';
 import { deriveHerdrRoot } from './root-anchor.js';
 import type { RunTerminals } from './run-terminals.js';
 import { herdrServerPreflight } from './server-preflight.js';
-import { ThreadWorkspaces } from './thread-workspaces.js';
+import { hasThreadWorkspace, ThreadWorkspaces } from './thread-workspaces.js';
 import { TicketTabs } from './ticket-tabs.js';
 import {
   closeBranchWorkspace,
@@ -210,6 +210,10 @@ export class HerdrExecutor implements BbExecutor {
   /** End ONE run's terminal; a sibling run's is left alone. See {@link RunTerminals}. */
   cleanupRun(key: string, runId: number): Promise<void> {
     return this.terminals.cleanup(key, runId);
+  }
+
+  hasTerminal(thread: string): Promise<boolean> {
+    return hasThreadWorkspace(this.execHerdr, thread);
   }
 
   /**
