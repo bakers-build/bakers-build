@@ -34,6 +34,13 @@ props:
         drawn, and the label says the overrun.
       minimum: 0
       maximum: 100
+    bare:
+      type: boolean
+      title: Bar alone
+      description: >-
+        Draws the bar without its words, in the design's dark colour, for a
+        budget whose figures stand beside it. The label is then the bar's
+        accessible name.
   required:
     - label
 thirdPartySettings:

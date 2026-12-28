@@ -74,6 +74,23 @@ final class AccountFiguresTest extends WorkTimeTestBase {
   }
 
   /**
+   * This month's time stands beside the total, for every account type.
+   */
+  public function testMonthSecondsHoldThisMonthOnly(): void {
+    $this->worklog('2026-08-31', ['seconds' => 7200]);
+    $this->worklog('2026-09-01', ['seconds' => 3600]);
+    foreach ([
+      [],
+      ['billing_type' => 'non_billable'],
+      ['billing_type' => 'fixed_fee', 'fixed_fee' => '1000'],
+    ] as $terms) {
+      $this->terms($terms);
+      $read = $this->read();
+      self::assertSame([3600, 10800], [$read['month_seconds'] ?? NULL, $read['total']['recorded_seconds']]);
+    }
+  }
+
+  /**
    * Non-billable time uses the hours budget, but is worth and bills nothing.
    */
   public function testNonBillableTimeIsNeverReady(): void {

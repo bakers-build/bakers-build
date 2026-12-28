@@ -43,9 +43,7 @@ Under Account → **Schedule** you enter your usual hours per weekday; `0:00` me
 
 Project editors see an account's budget, fees and each person's total on its [page](/cli/billing-sheet-tools#account-page); **Release** makes a fee ready to bill.
 
-Workspace leads group its time into sheets, billed in Insights or the project.
-
-Billed entries stay locked until voided.
+Leads group its time into a sheet under Insights → **Budgets** → **Create sheet**. Billing it locks its entries until voided.
 
 [Fixed fees](/cli/billing-sheet-tools#fees) go on sheets too. Time counts for its ticket's **Milestone**.
 

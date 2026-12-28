@@ -32,16 +32,19 @@ final class AccountFigures {
    *
    * Callers check access: every value but the hours is a price.
    *
-   * @return array{unit: ?string, rate: ?int, total: array<string, ?int>, parts: list<array<string, mixed>>}
+   * @return array{unit: ?string, rate: ?int, month_seconds: int, total: array<string, ?int>, parts: list<array<string, mixed>>}
    *   unit says what budget and remaining count: hours (seconds), amount
-   *   (cents) or NULL without a budget. total and each part hold budget,
-   *   recorded_seconds, recorded_amount, remaining, ready_seconds and
+   *   (cents) or NULL without a budget. month_seconds is the time of the
+   *   current month, whatever the budget counts. total and each part hold
+   *   budget, recorded_seconds, recorded_amount, remaining, ready_seconds and
    *   ready_amount; a part also what AccountFees::fees() says and its key.
    */
   public function read(Account $account): array {
     $type = (string) $account->get('billing_type')->value;
     $rate = $type === 'non_billable' ? NULL : self::cents($account->get('hourly_rate')->value);
-    return $type === 'fixed_fee' ? $this->fixedFee($account, $rate) : $this->hourly($account, $type, $rate);
+    $rows = $this->time($account);
+    $figures = $type === 'fixed_fee' ? $this->fixedFee($account, $rate, $rows) : $this->hourly($account, $type, $rate, $rows);
+    return $figures + ['month_seconds' => self::seconds($rows, 'month', $this->fees->currentMonth())];
   }
 
   /**
@@ -199,14 +202,22 @@ final class AccountFigures {
   /**
    * Time & Materials and Non-Billable: an optional budget, no parts.
    *
+   * @param \Drupal\bb_track\Entity\Account $account
+   *   The account.
+   * @param string $type
+   *   Its billing type.
+   * @param int|null $rate
+   *   Its rate in cents.
+   * @param list<array{ticket: int, month: string, ready: bool, billable: bool, seconds: int}> $rows
+   *   Rows of time().
+   *
    * @return array{unit: ?string, rate: ?int, total: array<string, ?int>, parts: list<array<string, mixed>>}
    *   The figures.
    */
-  private function hourly(Account $account, string $type, ?int $rate): array {
+  private function hourly(Account $account, string $type, ?int $rate, array $rows): array {
     $kind = $account->get('budget_kind')->value;
     $unit = in_array($kind, ['hours', 'amount'], TRUE) ? $kind : NULL;
     $budget = self::budget($unit, $account->get('budget_value')->value);
-    $rows = $this->time($account);
     $ready = $type === 'non_billable' ? 0 : self::seconds($rows, 'ready', TRUE);
     // A budget of the month is compared with that month's time only.
     $month = $this->fees->currentMonth();
@@ -260,12 +271,18 @@ final class AccountFigures {
   /**
    * Fixed fee: the fees are the budget, the rate only measures their use.
    *
+   * @param \Drupal\bb_track\Entity\Account $account
+   *   The account.
+   * @param int|null $rate
+   *   Its rate in cents.
+   * @param list<array{ticket: int, month: string, ready: bool, billable: bool, seconds: int}> $rows
+   *   Rows of time().
+   *
    * @return array{unit: ?string, rate: ?int, total: array<string, ?int>, parts: list<array<string, mixed>>}
    *   The figures.
    */
-  private function fixedFee(Account $account, ?int $rate): array {
+  private function fixedFee(Account $account, ?int $rate, array $rows): array {
     $kind = AccountValidation::feeKind($account);
-    $rows = $this->time($account);
     $milestones = $kind === 'milestones' ? $this->milestones(array_column($rows, 'ticket')) : [];
     $recorded = [];
     foreach ($rows as $row) {

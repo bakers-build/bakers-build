@@ -1,0 +1,6 @@
+component: bb_theme:meter
+name: Bar alone, above the limit
+props:
+  label: 24% over the budget
+  limit_share: 81
+  bare: true
