@@ -168,8 +168,9 @@ bb_track.ticket_account:
       bb_ticket:
         type: 'entity:bb_ticket'
 
-# Insights › Billing report: the same lead-only check as Insights › Overview,
-# so a lead elsewhere meets the workspace boundary (404) and a member a 403.
+# Insights › Budgets and Billing report: the same lead-only check as
+# Insights › Overview, so a lead elsewhere meets the workspace boundary (404)
+# and a member a 403.
 bb_track.workspace.insights_budgets:
   path: '/_workspace/{bb_workspace}/insights/budgets'
   defaults:

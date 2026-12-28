@@ -114,8 +114,14 @@ final class BudgetsTable {
     $hours = $row['figures']['unit'] === 'hours';
     $format = $hours ? self::hours(...) : self::money(...);
     $month = $row['month'] === NULL ? NULL : self::line(self::monthName($row['month'], $current));
+    $parts = $row['figures']['parts'];
+    $span = match (TRUE) {
+      $month !== NULL => self::line('per month'),
+      str_starts_with($parts[0]['key'] ?? '', 'milestone:') => self::milestones(count($parts)),
+      default => self::line('total'),
+    };
     return [
-      'budget' => self::stack(self::strong($format($shown['budget'])), self::line($month === NULL ? 'total' : 'per month')),
+      'budget' => self::stack(self::strong($format($shown['budget'])), $span),
       'recorded' => self::recorded($shown['recorded_seconds'], $shown['recorded_amount'], $hours, $month),
     ] + self::remaining($shown['budget'], $shown['remaining'], $format);
   }
@@ -244,13 +250,12 @@ final class BudgetsTable {
   private static function account(Account $account, array $figures): array {
     $type = (string) $account->get('billing_type')->value;
     $kind = AccountValidation::feeKind($account);
-    $count = count($figures['parts']);
     $fee = self::money((int) AccountFigures::cents($account->get('fixed_fee')->value));
     $terms = match (TRUE) {
       $type === 'non_billable' => self::line('hours only'),
       $kind === 'single' => $fee,
       $kind === 'monthly' => self::suffixed($fee, '/month'),
-      $kind === 'milestones' => self::line($count === 1 ? '1 milestone' : $count . ' milestones'),
+      $kind === 'milestones' => self::milestones(count($figures['parts'])),
       $figures['rate'] === NULL => self::line('No rate'),
       default => self::suffixed(self::money($figures['rate']), '/h'),
     };
@@ -268,6 +273,16 @@ final class BudgetsTable {
         ],
       ],
     ];
+  }
+
+  /**
+   * The number of milestones.
+   *
+   * @return array<string, string>
+   *   The cell.
+   */
+  private static function milestones(int $count): array {
+    return self::line($count === 1 ? '1 milestone' : $count . ' milestones');
   }
 
   /**

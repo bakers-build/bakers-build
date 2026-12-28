@@ -82,6 +82,16 @@ final class BudgetsTableTest extends UnitTestCase {
         ['share' => 0],
         FALSE,
       ],
+      'milestones are counted' => [
+        [
+          'figures' => ['parts' => [['key' => 'milestone:a'], ['key' => 'milestone:b']]],
+          'shown' => self::figures(440000, 89640, 273500, 166500),
+          'status' => 'within',
+        ],
+        ['budget' => '€4,400 / 2 milestones', 'recorded' => '€2,735 / 24.9 h', 'remaining' => '€1,665 / 38% left'],
+        ['share' => 62],
+        FALSE,
+      ],
       'hours of a month' => [
         [
           'figures' => ['unit' => 'hours'],

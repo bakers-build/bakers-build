@@ -196,8 +196,9 @@ final class Budgets {
   private function budget(Account $account): array {
     $figures = $this->figures->read($account);
     $shown = $figures['total'];
-    $month = $account->get('budget_resets_monthly')->value ? $this->fees->currentMonth() : NULL;
     $kind = AccountValidation::feeKind($account);
+    // Fees replace the hourly budget, so its monthly reset does not count.
+    $month = $kind === NULL && $account->get('budget_resets_monthly')->value ? $this->fees->currentMonth() : NULL;
     if ($kind === 'monthly' && $figures['parts'] !== []) {
       // Months run up to now or to the last one, so the last one counts.
       $shown = $figures['parts'][array_key_last($figures['parts'])];
@@ -231,10 +232,15 @@ final class Budgets {
     $proposal = $this->sheets->proposal($account);
     $note = NULL;
     if ($proposal === NULL && $account->get('active')->value) {
+      $kind = AccountValidation::feeKind($account);
       $waiting = array_filter($figures['parts'], static fn (array $fee): bool => !$fee['due'] && $fee['sheet'] === NULL);
+      // A draft can hold a fixed fee's time without any of its fees.
+      $drafted = $kind === NULL
+        ? $this->hasDraft($account)
+        : in_array('draft', array_column(array_column($figures['parts'], 'sheet'), 'state'), TRUE);
       $note = match (TRUE) {
-        $this->hasDraft($account) => 'draft',
-        $waiting !== [] && AccountValidation::feeKind($account) !== 'monthly' => 'unreleased',
+        $drafted => 'draft',
+        $waiting !== [] && $kind !== 'monthly' => 'unreleased',
         default => NULL,
       };
     }

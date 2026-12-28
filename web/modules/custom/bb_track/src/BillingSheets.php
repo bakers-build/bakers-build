@@ -7,7 +7,6 @@ namespace Drupal\bb_track;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbGroupScopedAccount;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;

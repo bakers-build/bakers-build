@@ -164,6 +164,35 @@ final class BudgetsTest extends WorkTimeTestBase {
   }
 
   /**
+   * A monthly reset belongs to hourly budgets; a fixed fee ignores it.
+   */
+  public function testMonthlyResetOnlyCountsForHourlyBudgets(): void {
+    $reset = [
+      'hourly_rate' => '50',
+      'budget_kind' => 'hours',
+      'budget_value' => '5',
+      'budget_resets_monthly' => TRUE,
+    ];
+    $this->worklog('2020-01-15');
+    $this->worklog($this->day());
+    $this->terms(['billing_type' => 'time_material'] + $reset);
+    $row = $this->read()['rows'][0];
+    self::assertSame([$this->month(), 18000, 3600], [
+      $row['month'],
+      $row['shown']['budget'],
+      $row['shown']['recorded_seconds'],
+    ]);
+
+    $this->terms(['billing_type' => 'fixed_fee', 'fee_kind' => 'single', 'fixed_fee' => '900'] + $reset);
+    $row = $this->read()['rows'][0];
+    self::assertSame([NULL, 90000, 7200], [
+      $row['month'],
+      $row['shown']['budget'],
+      $row['shown']['recorded_seconds'],
+    ]);
+  }
+
+  /**
    * Why a row has no new sheet: all on a draft, or no fee released.
    */
   public function testNoteSaysWhyNothingIsFree(): void {
@@ -196,9 +225,16 @@ final class BudgetsTest extends WorkTimeTestBase {
     $this->terms(['billing_type' => 'fixed_fee', 'fee_kind' => 'single', 'fixed_fee' => '900']);
     $row = $this->read()['rows'][0];
     self::assertSame([NULL, 'unreleased'], [$row['proposal'], $row['note']]);
+    // A draft that holds only time does not hold the fee.
+    $this->worklog($this->day());
+    $this->sheets()->create($this->account(), $this->day(), $this->day(), NULL, NULL);
+    self::assertSame('unreleased', $this->read()['rows'][0]['note']);
     $this->container->get('bb_track.account_fees')->release($this->account(), 'single');
     $row = $this->read()['rows'][0];
     self::assertSame([['single'], NULL], [array_keys($row['proposal']['fees']), $row['note']]);
+    $this->sheets()->create($this->account(), $this->day(), $this->day(), NULL, NULL, ['single']);
+    $row = $this->read()['rows'][0];
+    self::assertSame([NULL, 'draft'], [$row['proposal'], $row['note']]);
   }
 
   /**
