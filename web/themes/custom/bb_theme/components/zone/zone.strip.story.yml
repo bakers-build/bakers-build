@@ -1,0 +1,75 @@
+component: bb_theme:zone
+name: Strip
+props:
+  inset: none
+  direction: band
+  columns: 4
+slots:
+  content:
+    - type: component
+      component: bb_theme:stat-tile
+      props:
+        value: '214'
+        unit: closed
+        label: Throughput
+        size: kpi
+        grouped: true
+        source: bb_measurement
+        info: What the figure counts.
+        detail: 236 created · backlog +22
+        comparison:
+          value: '198'
+          label: vs
+          delta: +8 %
+          direction: up
+          tone: good
+    - type: component
+      component: bb_theme:stat-tile
+      props:
+        value: '4.9'
+        unit: closed tickets
+        label: Runs per ticket
+        size: kpi
+        grouped: true
+        source: bb_measurement
+        info: What the figure counts.
+        detail: 41 % needed > 3 runs
+        comparison:
+          value: '5.6'
+          label: vs
+          delta: '-0.7'
+          direction: down
+          tone: good
+    - type: component
+      component: bb_theme:stat-tile
+      props:
+        value: '4.1'
+        unit: of 5, job rating
+        label: Rating
+        size: kpi
+        grouped: true
+        source: bb_measurement
+        info: What the figure counts.
+        detail: 87 of 214 rated
+        comparison:
+          value: '3.9'
+          label: vs
+          delta: '+0.2'
+          direction: up
+          tone: good
+    - type: component
+      component: bb_theme:stat-tile
+      props:
+        value: 28.4 B
+        unit: tokens
+        label: AI usage
+        size: kpi
+        grouped: true
+        source: bb_measurement
+        info: What the figure counts.
+        detail: ≈ 133 M per closed ticket
+        comparison:
+          value: 31.2 B
+          label: vs
+          delta: '-9 %'
+          direction: down

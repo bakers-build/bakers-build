@@ -62,10 +62,11 @@ Feature: Workspace leads read the Insights of their workspace
   Scenario: Sorting the projects table by a column
     Given I am logged in as the account "north-lead"
     When I open the Insights of workspace "bakers"
-    And I sort the table "Projects" by "Closed"
     Then the column "Closed" of the table "Projects" is sorted "descending"
-    When I sort the table "Projects" by "Closed"
-    Then the column "Closed" of the table "Projects" is sorted "ascending"
+    When I sort the table "Projects" by "Created"
+    Then the column "Created" of the table "Projects" is sorted "descending"
+    When I sort the table "Projects" by "Created"
+    Then the column "Created" of the table "Projects" is sorted "ascending"
 
   Scenario: Every tick filters at once and the popover stays open
     Given I am logged in as the account "north-lead"

@@ -81,6 +81,21 @@ props:
               The unabbreviated value and its calculation in the bars display.
               Shown when the value is hovered or focused, dismissed with Escape;
               the value becomes focusable when set.
+          style:
+            type: string
+            enum:
+              - a
+              - b
+              - c
+              - d
+              - e
+              - f
+              - neutral
+            title: Bar style
+            description: >-
+              The series colour of the bar in the bars display, defaulting to
+              `a`. `neutral` is for an entry that names no series, such as
+              Unattributed.
         required:
           - label
           - counts

@@ -65,6 +65,34 @@ final class InsightTilesTest extends UnitTestCase {
   }
 
   /**
+   * An improvement is marked good; any other change and AI usage stay neutral.
+   */
+  public function testOnlyImprovementsCarryTheGoodTone(): void {
+    $tones = function (array $values): array {
+      $tiles = InsightTiles::build([
+        'measurements' => array_map(fn(string $id): array => $this->measurement($id, ...$values[$id]), array_keys($values)),
+      ]);
+      return array_map(static fn(array $tile): ?string => $tile['#props']['comparison']['tone'] ?? NULL, $tiles);
+    };
+    $better = [
+      'closed_tickets' => [20, 10],
+      'runs' => [40, 40],
+      'rated_tickets' => [6, 5],
+      'job_rating' => [4.2, 3.0],
+      'run_tokens' => [100, 50],
+    ];
+    $good = ['closed_tickets' => 'good', 'runs_per_ticket' => 'good', 'job_rating' => 'good', 'run_tokens' => NULL];
+    self::assertSame($good, $tones($better));
+
+    $neutral = ['closed_tickets' => NULL, 'runs_per_ticket' => NULL, 'job_rating' => NULL, 'run_tokens' => NULL];
+    $worse = ['closed_tickets' => [10, 20], 'job_rating' => [3.0, 4.2], 'run_tokens' => [50, 100]] + $better;
+    self::assertSame($neutral, $tones($worse), 'A worse value is not coloured.');
+    $equal = ['closed_tickets' => [10, 10], 'job_rating' => [4.2, 4.2]] + $better;
+    self::assertSame($neutral, $tones($equal), 'No change is no improvement.');
+    self::assertNull($tones(['closed_tickets' => [10, 0]] + $better)['closed_tickets'], 'A change shown as — is no improvement.');
+  }
+
+  /**
    * On My work the Closed tile counts the tickets assigned in the period.
    */
   public function testPersonalClosedDetailNamesAssigned(): void {
