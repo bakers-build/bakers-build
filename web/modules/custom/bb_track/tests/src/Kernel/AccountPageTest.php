@@ -7,12 +7,11 @@ namespace Drupal\Tests\bb_track\Kernel;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Access\AccessResultReasonInterface;
-use Drupal\Core\Form\FormState;
+use Drupal\Core\Form\EnforcedResponseException;
 use Drupal\Core\Routing\RouteMatch;
 use Drupal\bb_core\Access\BbWorkspaceAccessCheck;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_track\Controller\AccountPageController;
-use Drupal\bb_track\Form\AccountReleaseForm;
 use Drupal\bb_track\Plugin\UiPatterns\Source\AccountHeaderSource;
 use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
@@ -258,7 +257,7 @@ final class AccountPageTest extends WorkTimeTestBase {
       'hourly_rate' => '100',
     ], [['milestone' => $first, 'fee' => '900'], ['milestone' => $second, 'fee' => '100.50']]);
     $page = $this->page();
-    self::assertSame(['Ready to bill', '€0', 'No milestone released', NULL], $this->tiles($page)[3]);
+    self::assertSame(['Ready to bill', '€0', 'No milestone ready to bill', NULL], $this->tiles($page)[3]);
     self::assertSame([
       ['Backend', '30 Oct 2026', '€900', '—', '€900', 'Release'],
       ['Go-live', '—', '€100.50', '—', '€100.50', 'Release'],
@@ -282,6 +281,55 @@ final class AccountPageTest extends WorkTimeTestBase {
     $this->release('milestone:gone');
     self::assertSame(['This billing account changed elsewhere. Reload the page and try again.'], $this->messages('error'));
     self::assertNull($this->container->get('bb_track.account_fees')->fees($this->account())['milestone:' . $second->uuid()]['released']);
+
+    // On a draft it stays ready to bill; billed, neither fee is.
+    $this->worklog('2026-08-03');
+    $sheet = $this->sheetWithFees('draft', $key);
+    $number = $sheet->get('number')->value;
+    $page = $this->page();
+    self::assertSame(['Ready to bill', '€900', '1 milestone, draft · ' . $number, NULL], $this->tiles($page)[3]);
+    self::assertSame('Draft · ' . $number, $this->rows($page, 0)[0][5]);
+    $sheet->set('state', 'billed')->save();
+    $page = $this->page();
+    self::assertSame(['Ready to bill', '€0', 'No milestone ready to bill', NULL], $this->tiles($page)[3]);
+    $rows = $this->rows($page, 0);
+    self::assertSame('Billed · ' . $number, $rows[0][5]);
+    self::assertSame(['No milestone', '€100 / 1.0 h'], $rows[2]);
+    self::assertSame('€100.50 · Go-live', $this->panel($page)['Next to release']);
+  }
+
+  /**
+   * Time recorded before the first fee exceeds no budget: there is none yet.
+   */
+  public function testNoFeeYetIsNoBudget(): void {
+    $this->worklog('2026-08-03', ['seconds' => 6 * 3600]);
+    $this->terms(['billing_type' => 'fixed_fee', 'fee_kind' => 'milestones', 'hourly_rate' => '100']);
+    $page = $this->page();
+    self::assertSame([
+      ['Budget', '—', 'No milestones yet', NULL],
+      ['Recorded', '€600', '6 h at €100', NULL],
+      ['Remaining', '—', 'No budget', NULL],
+      ['Ready to bill', '€0', 'No milestone ready to bill', NULL],
+    ], $this->tiles($page));
+    self::assertArrayNotHasKey('limit', $this->components($page, 'bb_theme:threshold-chart')[0]['#props']);
+    self::assertSame([
+      ['No milestone', '€600 / 6.0 h'],
+      ['Total', '—', '€600 / 6.0 h', '—'],
+    ], $this->rows($page, 0));
+    self::assertCount(1, $this->components($this->header('subline'), 'bb_theme:badge'));
+    // A page loaded while a milestone was still listed.
+    $this->release('milestone:gone');
+    self::assertSame(['This billing account changed elsewhere. Reload the page and try again.'], $this->messages('error'));
+
+    $this->terms(['fee_kind' => 'monthly', 'fixed_fee' => '150', 'month_first' => '2026-10']);
+    $page = $this->page();
+    self::assertSame([
+      ['Outside the fee months', '€600 / 6.0 h'],
+      ['Total', '—', '€600 / 6.0 h', '—'],
+    ], $this->rows($page, 0));
+    $total = $this->components($page, 'bb_theme:table')[0]['#props']['rows']['total'];
+    self::assertSame('strong', $total['cells']['remaining']['emphasis']);
+    self::assertCount(1, $this->components($this->header('subline'), 'bb_theme:badge'));
   }
 
   /**
@@ -334,6 +382,10 @@ final class AccountPageTest extends WorkTimeTestBase {
     $this->account()->set('is_default', FALSE)->set('active', FALSE)->save();
     self::assertSame('Not released', $this->rows($this->page(), 0)[0][5]);
     self::assertSame([], $this->header('actions'));
+    // A page loaded before the account was archived.
+    $this->release('single');
+    self::assertSame(['Archived billing accounts cannot be edited.'], $this->messages('error'));
+    self::assertTrue($this->account()->get('fee_released')->isEmpty());
   }
 
   /**
@@ -412,22 +464,22 @@ final class AccountPageTest extends WorkTimeTestBase {
   }
 
   /**
-   * Presses the Release button of a fee.
+   * Posts the Release button of a fee to the page.
    */
   private function release(string $key): void {
-    $request = Request::create('/');
-    $request->setSession(new Session(new MockArraySessionStorage()));
-    $this->container->get('request_stack')->push($request);
-    $input = [
+    $request = Request::create('/', 'POST', [
       'form_id' => 'bb_track_account_release',
       'form_token' => $this->container->get('csrf_token')->get('form_token_placeholder_' . Crypt::hashBase64('bb_track_account_release')),
       'release:' . $key => 'Release',
-    ];
-    $state = (new FormState())->setUserInput($input)->setMethod('POST')->disableRedirect();
-    $state->setProgrammed(FALSE)->addBuildInfo('args', [$this->account(), []]);
-    $request->setMethod('POST');
-    $request->request->replace($input);
-    $this->container->get('form_builder')->buildForm(AccountReleaseForm::class, $state);
+    ]);
+    $request->setSession(new Session(new MockArraySessionStorage()));
+    $this->container->get('request_stack')->push($request);
+    try {
+      $this->page();
+    }
+    // The redirect back to the page after a submit.
+    catch (EnforcedResponseException) {
+    }
     $this->container->get('request_stack')->pop();
   }
 

@@ -53,7 +53,8 @@ final class AccountFigures {
    * Callers check access: it names people and prices.
    *
    * @return array<string, mixed>
-   *   read(), its total and parts with remaining_percent, used_percent,
+   *   read(), without a budget while a fixed fee has no fee yet, its total and
+   *   parts with remaining_percent, used_percent,
    *   budget_seconds and budget_amount, and:
    *   - today: the current day in the site time zone.
    *   - current: the figures of the current month for a monthly fee, NULL when
@@ -71,7 +72,7 @@ final class AccountFigures {
    *   - last_sheet: number and period of the newest sheet, or NULL.
    */
   public function detail(Account $account): array {
-    $read = $this->read($account);
+    $read = $this->budgeted($account);
     $rate = $read['rate'];
     $fixed = $account->get('billing_type')->value === 'fixed_fee';
     // As in read(): a fee measures all its time, a rate only billable time.
@@ -105,6 +106,20 @@ final class AccountFigures {
       'billed' => AccountHistory::billed($sheets),
       'last_sheet' => AccountHistory::lastSheet($sheets),
     ] + $read;
+  }
+
+  /**
+   * The figures of read(), where no fee yet is no budget and not one of 0.
+   *
+   * @return array<string, mixed>
+   *   The figures.
+   */
+  private function budgeted(Account $account): array {
+    $read = $this->read($account);
+    if ($account->get('billing_type')->value === 'fixed_fee' && $read['parts'] === []) {
+      $read['total']['budget'] = $read['total']['remaining'] = NULL;
+    }
+    return $read;
   }
 
   /**

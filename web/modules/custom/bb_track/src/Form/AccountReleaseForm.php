@@ -76,6 +76,13 @@ final class AccountReleaseForm extends FormBase implements TrustedCallbackInterf
         '#theme_wrappers' => ['input__submit__bb_button'],
       ];
     }
+    // Form API ignores a press while the form has no button at all.
+    $form['controls']['none'] = [
+      '#type' => 'submit',
+      '#name' => 'none',
+      '#value' => $this->t('Release'),
+      '#bb_fee' => 'none',
+    ];
     $form['table'] = $table;
     $form['#pre_render'][] = [self::class, 'placeControls'];
     return $form;

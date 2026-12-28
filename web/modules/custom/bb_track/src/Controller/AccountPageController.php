@@ -198,10 +198,16 @@ final class AccountPageController implements ContainerInjectionInterface {
         : (string) $this->formatPlural($detail['term']['months'], '1 month · @total', '@count months · @total', [
           '@total' => AccountFormat::money($detail['term']['amount']),
         ])),
-      'milestones' => self::tile($this->t('Budget'), $budget, (string) $this->formatPlural(count($detail['parts']), 'Sum of 1 milestone', 'Sum of @count milestones')),
+      'milestones' => self::tile($this->t('Budget'), $budget, (string) ($detail['parts'] === []
+        ? $this->t('No milestones yet')
+        : $this->formatPlural(count($detail['parts']), 'Sum of 1 milestone', 'Sum of @count milestones'))),
       default => self::tile($this->t('Fee'), $budget, (string) $this->t('Single fee')),
     };
-    $missing = $detail['current'] === NULL ? $this->t('No fee this month') : $this->t('No rate');
+    $missing = match (TRUE) {
+      $detail['current'] === NULL => $this->t('No fee this month'),
+      $detail['current']['budget'] === NULL => $this->t('No budget'),
+      default => $this->t('No rate'),
+    };
     return [
       $fee,
       $this->recordedTile($detail, $monthly),
@@ -281,7 +287,7 @@ final class AccountPageController implements ContainerInjectionInterface {
       return $this->tables->feeStatus($detail['parts'][0], $kind) ?? (string) $this->t('Release once accepted');
     }
     return match (count($ready)) {
-      0 => (string) $this->t('No milestone released'),
+      0 => (string) $this->t('No milestone ready to bill'),
       1 => (string) $this->t('1 milestone, @status', [
         '@status' => lcfirst((string) $this->tables->feeStatus($ready[0], $kind)),
       ]),
@@ -310,7 +316,10 @@ final class AccountPageController implements ContainerInjectionInterface {
   }
 
   /**
-   * The fees with what they mean, releasable except for months.
+   * The fees with what they mean.
+   *
+   * Always in the form, also when no fee can be released: a page loaded before
+   * that changed then gets the reason.
    *
    * @param \Drupal\bb_track\Entity\Account $account
    *   The account.
@@ -323,8 +332,7 @@ final class AccountPageController implements ContainerInjectionInterface {
    *   The zone.
    */
   private function fees(Account $account, array $detail, string $kind): array {
-    $active = (bool) $account->get('active')->value;
-    $table = $this->tables->fees($detail, $kind, $active);
+    $table = $this->tables->fees($detail, $kind, (bool) $account->get('active')->value);
     [$heading, $note] = match ($kind) {
       'monthly' => [
         $this->t('Months'),
@@ -339,11 +347,8 @@ final class AccountPageController implements ContainerInjectionInterface {
         $this->t('The fee is ready to bill as one amount once you release it, after the customer has accepted the project. Recorded time measures use against the fee; it is not billed.'),
       ],
     };
-    $releasable = $kind !== 'monthly' && $active;
-    // Keyed by fee for the form; the component takes a list.
-    $table['#props']['rows'] = $releasable ? $table['#props']['rows'] : array_values($table['#props']['rows']);
     return self::zone((string) $heading, [
-      'table' => $releasable ? $this->forms->getForm(AccountReleaseForm::class, $account, $table) : $table,
+      'table' => $this->forms->getForm(AccountReleaseForm::class, $account, $table),
       'note' => $this->sentence((string) $note),
     ]);
   }

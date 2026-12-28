@@ -4822,7 +4822,7 @@ scenes:
                                           emphasis: faint
                                         value:
                                           kind: text
-                                          value: 3 · Integration · €5,280
+                                          value: €5,280 · 3 · Integration
   - name: billing-account-fixed-monthly
     group: Screens
     section: projects
