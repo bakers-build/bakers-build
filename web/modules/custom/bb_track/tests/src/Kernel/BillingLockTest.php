@@ -13,6 +13,7 @@ use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\Form\WorklogDeleteForm;
 use Drupal\bb_track\Form\WorklogForm;
+use Drupal\bb_track\Proposals;
 use Drupal\bb_track\WeekSheetCell;
 use Drupal\tool\FormattedToolResultInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -115,18 +116,16 @@ final class BillingLockTest extends TimeToolTestBase {
     $this->billedSheet();
     $before = $this->stored($booked);
 
-    $changes = $versions = [];
-    foreach ($rows as $row) {
-      $row = $this->load($row);
-      $changes[(int) $row->id()] = [
-        'duration_seconds' => 4500,
-        'description' => 'Reviewed',
-        'project_id' => (int) $this->project->id(),
-        'ticket_id' => NULL,
-      ];
-      $versions[(int) $row->id()] = $row->version();
+    $sheet = $this->container->get('bb_track.week_sheet');
+    $fresh = $this->load($booked);
+    $cell = new WeekSheetCell('2026-08-03', (int) $this->project->id(), NULL, '1:15', (int) $fresh->id(), $fresh->version());
+    $result = NULL;
+    try {
+      $result = $sheet->save([$cell], [$cell->key()], NULL, Proposals::digest([$fresh]));
     }
-    $this->assertBilledRefusal(fn() => $this->container->get('bb_track.proposals')->save($proposal, $changes, $versions));
+    catch (\Exception) {
+    }
+    self::assertNotSame([], $result['errors'] ?? NULL);
     self::assertSame($before, $this->stored($booked));
   }
 

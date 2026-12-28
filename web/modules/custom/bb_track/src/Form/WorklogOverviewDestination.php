@@ -34,14 +34,13 @@ final class WorklogOverviewDestination {
   }
 
   /**
-   * Time calendars and the complete submission review.
+   * The time calendars.
    */
   private const CALENDAR_ROUTES = [
     'view.worklog.page',
     'view.worklog.personal',
     'view.worklog.team',
     'view.worklog.project',
-    'entity.bb_track_submission.canonical',
   ];
 
   /**

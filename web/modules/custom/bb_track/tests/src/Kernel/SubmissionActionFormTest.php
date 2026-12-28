@@ -15,59 +15,28 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Discard and Submit act only on the employee's own submissions.
+ * Discard proposal and Submit week act only on the employee's own submissions.
  */
 #[Group('bb_track')]
 #[RunTestsInSeparateProcesses]
 final class SubmissionActionFormTest extends WorkTimeTestBase {
 
   /**
-   * A proposal offers Discard, a draft offers Submit, and both act.
+   * A draft offers Submit; a proposal and a foreign draft offer nothing.
    */
-  public function testSubmitOnlyForDraftAndDiscardOnlyForProposal(): void {
+  public function testSubmitOnlyForOwnDrafts(): void {
     $proposal = Submission::create(['state' => 'proposed']);
     $proposal->save();
     $draft = Submission::create();
     $draft->save();
     $form = $this->container->get('form_builder')->getForm(SubmissionActionForm::class, [$proposal, $draft]);
-    self::assertArrayHasKey('discard_' . $proposal->id(), $form['actions']);
-    self::assertArrayNotHasKey('submit_' . $proposal->id(), $form['actions']);
-    self::assertArrayHasKey('submit_' . $draft->id(), $form['actions']);
-    self::assertArrayNotHasKey('discard_' . $draft->id(), $form['actions']);
+    self::assertSame(['submit_' . $draft->id()], Element::children($form['actions']));
     self::assertSame('Submit week', (string) $form['actions']['submit_' . $draft->id()]['#value']);
-    $this->press([$proposal, $draft], 'discard_' . $proposal->id());
-    self::assertSame('discarded', Submission::load($proposal->id())->get('state')->value);
     $this->press([$draft], 'submit_' . $draft->id());
     self::assertSame('submitted', Submission::load($draft->id())->get('state')->value);
-  }
-
-  /**
-   * A peer handed someone else's proposal gets no action and changes nothing.
-   */
-  public function testPeerCannotDiscardForeignProposal(): void {
-    $proposal = Submission::create(['state' => 'proposed']);
-    $proposal->save();
     $this->container->get('current_user')->setAccount($this->peer);
-    $form = $this->container->get('form_builder')->getForm(SubmissionActionForm::class, [$proposal]);
-    self::assertArrayNotHasKey('discard_' . $proposal->id(), $form['actions'] ?? []);
-    $this->press([$proposal], 'discard_' . $proposal->id());
-    self::assertSame('proposed', Submission::load($proposal->id())->get('state')->value);
-  }
-
-  /**
-   * A proposal saved in the meantime is not reported as discarded.
-   */
-  public function testStaleDiscardIsNotReportedAsSuccess(): void {
-    $proposal = Submission::create(['state' => 'proposed']);
-    $proposal->save();
-    $stored = Submission::load($proposal->id());
-    $stored->serviceTransition = TRUE;
-    $stored->set('state', 'draft')->save();
-    $this->press([$proposal], 'discard_' . $proposal->id());
-    $messages = $this->container->get('messenger')->all();
-    self::assertArrayNotHasKey('status', $messages);
-    self::assertNotEmpty($messages['error'] ?? []);
-    self::assertSame('draft', Submission::load($proposal->id())->get('state')->value);
+    $form = $this->container->get('form_builder')->getForm(SubmissionActionForm::class, [$draft]);
+    self::assertSame([], Element::children($form['actions']));
   }
 
   /**
@@ -76,15 +45,11 @@ final class SubmissionActionFormTest extends WorkTimeTestBase {
   public function testClickOnAnOutdatedCardChangesNothing(): void {
     $draft = Submission::create();
     $draft->save();
-    $proposal = Submission::create(['state' => 'proposed']);
-    $proposal->save();
-    // The page offered "Submit week"; the week holds a new proposal by now.
-    $this->click([$proposal], 'submit_' . $draft->id());
-    self::assertSame('proposed', Submission::load($proposal->id())->get('state')->value);
-    self::assertSame('draft', Submission::load($draft->id())->get('state')->value);
-    self::assertCount(1, $this->container->get('messenger')->deleteAll()['error'] ?? []);
-    // The page offered "Discard proposal"; the week was saved by now.
-    $this->click([$draft], 'discard_' . $draft->id());
+    $other = Submission::create();
+    $other->save();
+    // The page offered to submit one draft; the week holds another by now.
+    $this->click([$other], 'submit_' . $draft->id());
+    self::assertSame('draft', Submission::load($other->id())->get('state')->value);
     self::assertSame('draft', Submission::load($draft->id())->get('state')->value);
     self::assertSame(['error'], array_keys($this->container->get('messenger')->deleteAll()));
     // The same request with the offered button does act.
@@ -115,9 +80,9 @@ final class SubmissionActionFormTest extends WorkTimeTestBase {
    * The action form turns browser autocomplete off.
    */
   public function testActionFormTurnsAutocompleteOff(): void {
-    $proposal = Submission::create(['state' => 'proposed']);
-    $proposal->save();
-    $form = $this->container->get('form_builder')->getForm(SubmissionActionForm::class, [$proposal]);
+    $draft = Submission::create();
+    $draft->save();
+    $form = $this->container->get('form_builder')->getForm(SubmissionActionForm::class, [$draft]);
     self::assertSame('off', $form['#attributes']['autocomplete'] ?? NULL);
   }
 

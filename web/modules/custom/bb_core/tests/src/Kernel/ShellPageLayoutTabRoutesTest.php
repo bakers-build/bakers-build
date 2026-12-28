@@ -129,11 +129,11 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
   /**
    * Account-area routes get the account shell; other `/user/*` pages a shell.
    *
-   * Both profiles cover the submission path. The account shell's
-   * `bb_user_area_route` condition and its lower weight make it win there,
-   * while `bb_shell` still covers `/user/*` pages outside the account area.
+   * The account shell's `bb_user_area_route` condition and its lower weight
+   * make it win on account routes, while `bb_shell` still covers `/user/*`
+   * pages outside the account area and the refusal of a submission address.
    */
-  public function testSubmissionCanonicalUsesTheShell(): void {
+  public function testAccountAreaAndSubmissionAddressUseShell(): void {
     $file = dirname(__DIR__, 7) . '/config/sync/island.profile.bb_shell_account.yml';
     self::assertFileExists($file, 'The account-area shell profile must be emitted alongside bb_shell.');
     $account_emitted = Yaml::parseFile($file);

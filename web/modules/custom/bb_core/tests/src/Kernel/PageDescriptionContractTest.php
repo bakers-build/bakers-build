@@ -131,7 +131,6 @@ final class PageDescriptionContractTest extends KernelTestBase {
     $path = $route->getPath();
     $inShell = str_starts_with($path, '/_workspace/{bb_workspace}')
       || str_starts_with($path, '/user/{user}')
-      || str_starts_with($path, '/time/submission/')
       || in_array($name, BbUserAreaRoute::ROUTES, TRUE)
       || $route->getOption('_bb_user_area');
     if (!$inShell || isset(self::NOT_PAGES[$name])) {
@@ -184,7 +183,6 @@ final class PageDescriptionContractTest extends KernelTestBase {
       'bb_core.user.profile',
       'bb_track.schedule',
       'entity.bb_machine.canonical',
-      'entity.bb_track_submission.canonical',
       'entity.user.canonical',
       'entity.user.edit_form',
       'view.activities.machine_page',

@@ -241,7 +241,7 @@ Then(
 Then(
   'the time form shows duration {string} and description {string}',
   async ({ page }, duration: string, description: string) => {
-    await expect(timeScope(page).getByLabel('Duration (hours:minutes)', { exact: true })).toHaveValue(duration);
+    await expect(timeScope(page).getByRole('textbox', { name: /^Duration/ })).toHaveValue(duration);
     await expect(timeScope(page).getByLabel('Description', { exact: true })).toHaveValue(description);
   },
 );

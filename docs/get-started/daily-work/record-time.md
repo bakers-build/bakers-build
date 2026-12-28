@@ -12,11 +12,11 @@
 
    Mention holidays and illness. Only you see the **proposal**; it books nothing.
 
-2. **Review it.** The link opens the whole proposal, **My time** its week. Dashed cells are proposed, days off shaded. Adjust durations (`1:30` is ninety minutes). **Discard proposal** removes all of it, other weeks included.
+2. **Review it.** The link opens its week in **My time** and names any others. Dashed cells are proposed. Adjust durations (`1:30` is ninety minutes).
 
-3. **Save.** **Save time** records the whole proposal, **Save week** the week shown. A wrong cell stops the save and states why.
+3. **Save or discard.** **Save** above a day records it, **Save week** the week shown. A wrong cell stops the save. **Discard** drops a day's proposed entries, **Undo** restores them. **Discard proposal** removes everything proposed, for good.
 
-   A numbered cell holds several entries. Save typed hours, then open it: **Apply** stores all changes together; proposed entries stay proposed until **Save week**. **Details** of a proposed entry show its source; **Remove entry** drops it for good.
+   A numbered cell holds several entries. Save typed hours, then open it: **Apply** stores all changes; proposed entries stay proposed. **Details** show a proposed entry's source; **Remove entry** drops it for good.
 
 4. **Submit week** closes the saved week.
 

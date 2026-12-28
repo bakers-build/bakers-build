@@ -1,0 +1,31 @@
+{
+ "source": {
+  "kind": "storybook",
+  "identity": "http://localhost:6106/iframe.html?id=designbook-sections-my-work-scenes--my-time-week-discard-dialog&viewMode=story",
+  "revision": "e97b288c"
+ },
+ "role": "actual",
+ "elements": [
+  {
+   "id": "my-time-week-discard-dialog-dialog",
+   "locator": {
+    "kind": "css",
+    "value": "body > div:nth-of-type(5) > div > div:nth-of-type(3) > dialog"
+   },
+   "states": [
+    {
+     "name": "discard-proposal-dialog",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1600
+    }
+   ]
+  }
+ ],
+ "assets_dir": "assets"
+}

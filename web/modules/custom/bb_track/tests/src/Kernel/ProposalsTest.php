@@ -6,6 +6,8 @@ namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
+use Drupal\bb_track\Proposals;
+use Drupal\bb_track\WeekSheet;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -24,9 +26,8 @@ final class ProposalsTest extends WorkTimeTestBase {
     $proposal->save();
     $input = $this->activity('d1') + ['submission_id' => (int) $proposal->id()];
     $this->container->get('bb_track.activity_input')->input($input);
-    $proposals = $this->container->get('bb_track.proposals');
-    self::assertSame(1, $proposals->discard(Submission::load($proposal->id())));
-    self::assertSame(0, $proposals->discard(Submission::load($proposal->id())));
+    self::assertSame(1, $this->discardAll($proposal));
+    self::assertSame(0, $this->discardAll($proposal));
     self::assertSame('discarded', Submission::load($proposal->id())->get('state')->value);
     self::assertSame([], $this->visibleWorklogIds());
     $this->expectException(\DomainException::class);
@@ -41,7 +42,7 @@ final class ProposalsTest extends WorkTimeTestBase {
     $proposal->save();
     $this->container->get('current_user')->setAccount($this->peer);
     try {
-      $this->container->get('bb_track.proposals')->discard($proposal);
+      $this->proposals()->discard([(int) $proposal->id()], Proposals::digest([]));
       self::fail('A peer must not discard a foreign proposal.');
     }
     catch (\DomainException) {
@@ -88,122 +89,294 @@ final class ProposalsTest extends WorkTimeTestBase {
   }
 
   /**
-   * Saves every date and each same-day row, with duplicate-safe replay.
+   * A discarded day can come back: the same entries, still proposed.
    */
-  public function testSaveWholeProposalAndReplay(): void {
-    [$proposal, $changes, $versions] = $this->reviewProposal();
-    $service = $this->container->get('bb_track.proposals');
-    self::assertCount(3, $service->rows($proposal));
-    self::assertSame(3, $service->save($proposal, $changes, $versions));
-    self::assertSame('draft', Submission::load($proposal->id())->get('state')->value);
-    foreach ($service->rows($proposal) as $row) {
-      self::assertSame('recorded', $row->get('state')->value);
-      self::assertEquals(4500, $row->get('duration_seconds')->value);
-      self::assertSame('Reviewed activity', $row->get('description')->value);
-    }
-    self::assertSame(0, $service->save($proposal, $changes, $versions));
+  public function testDiscardedDayComesBackUnchanged(): void {
+    [$proposal, $monday, $tuesday] = $this->twoDays();
+    $manual = $this->manualRow(['submission_id' => $proposal->id(), 'state' => 'proposed']);
+    $manual->save();
+    $before = [$monday->version(), $this->fresh($manual)?->version()];
+    $undo = $this->discardDay('2026-08-03');
+    self::assertEqualsCanonicalizing([(int) $monday->id(), (int) $manual->id()], $undo['ids']);
+    self::assertSame(9000, $undo['seconds']);
+    self::assertSame([(int) $tuesday->id()], $this->liveIds());
+    self::assertSame('proposed', $this->state($proposal));
+    // The agent's retry neither revives nor repeats a discarded entry.
+    $this->container->get('bb_track.activity_input')->input($this->activity('monday') + ['submission_id' => (int) $proposal->id()]);
+    self::assertSame([(int) $tuesday->id()], $this->liveIds());
+
+    $this->proposals()->restore($undo);
+    self::assertCount(3, $this->liveIds());
+    self::assertSame($before, [$this->fresh($monday)?->version(), $this->fresh($manual)?->version()]);
   }
 
   /**
-   * One invalid row leaves every date and the submission unbooked.
+   * Discarding the last day closes the proposal; undo opens it again.
    */
-  public function testInvalidSaveIsAtomic(): void {
-    [$proposal, $changes, $versions] = $this->reviewProposal();
-    $changes[array_key_last($changes)]['description'] = '';
-    try {
-      $this->container->get('bb_track.proposals')->save($proposal, $changes, $versions);
-      self::fail('Blank description must reject the complete submission.');
-    }
-    catch (\DomainException) {
-    }
-    foreach ($this->container->get('bb_track.proposals')->rows($proposal) as $row) {
-      self::assertSame('proposed', $row->get('state')->value);
-      self::assertNotSame('Reviewed activity', $row->get('description')->value);
-    }
-    self::assertSame('proposed', Submission::load($proposal->id())->get('state')->value);
+  public function testUndoAfterTheLastDayReopensTheProposal(): void {
+    [$proposal] = $this->twoDays();
+    $this->discardDay('2026-08-03');
+    $undo = $this->discardDay('2026-08-04');
+    self::assertSame('discarded', $this->state($proposal));
+    $this->proposals()->restore($undo);
+    self::assertSame('proposed', $this->state($proposal));
   }
 
   /**
-   * Concurrent additions are never silently included in an unseen save.
+   * With recorded time the proposal becomes a draft; undo reopens it.
    */
-  public function testAddedRowRequiresReload(): void {
-    [$proposal, $changes, $versions] = $this->reviewProposal();
-    $this->container->get('bb_track.activity_input')->input($this->activity('late') + ['submission_id' => (int) $proposal->id()]);
-    $this->expectException(\DomainException::class);
-    $this->container->get('bb_track.proposals')->save($proposal, $changes, $versions);
+  public function testProposalWithRecordedTimeEndsAsDraft(): void {
+    [$proposal] = $this->twoDays();
+    $this->saveDay('2026-08-03');
+    $undo = $this->discardDay('2026-08-04');
+    self::assertSame('draft', $this->state($proposal));
+    $this->proposals()->restore($undo);
+    self::assertSame('proposed', $this->state($proposal));
   }
 
   /**
-   * Concurrent edits cannot be overwritten by the review form.
+   * Whole discard keeps recorded time, which stays submittable.
    */
-  public function testChangedRowRequiresReload(): void {
-    [$proposal, $changes, $versions] = $this->reviewProposal();
-    Worklog::load(array_key_first($changes))->set('description', 'Changed elsewhere')->save();
-    $this->expectException(\DomainException::class);
-    $this->container->get('bb_track.proposals')->save($proposal, $changes, $versions);
+  public function testWholeDiscardKeepsRecordedTime(): void {
+    [$proposal, $monday, $tuesday] = $this->twoDays();
+    $this->saveDay('2026-08-03');
+    self::assertSame(1, $this->discardAll($proposal));
+    self::assertSame('recorded', $this->fresh($monday)?->get('state')->value);
+    self::assertSame([(int) $monday->id()], $this->liveIds());
+    self::assertNotNull($this->fresh($tuesday), 'The source stays known.');
+    self::assertSame('draft', $this->state($proposal));
   }
 
   /**
-   * A removed activity cannot be resurrected by an old review form.
+   * Deleting the last proposed entry closes the proposal as well.
    */
-  public function testDeletedRowRequiresReload(): void {
-    [$proposal, $changes, $versions] = $this->reviewProposal();
-    Worklog::load(array_key_first($changes))->delete();
-    $this->expectException(\DomainException::class);
-    $this->container->get('bb_track.proposals')->save($proposal, $changes, $versions);
+  public function testDeletingTheLastEntryClosesTheProposal(): void {
+    [$proposal, $monday, $tuesday] = $this->twoDays();
+    $this->fresh($monday)?->delete();
+    self::assertSame('proposed', $this->state($proposal));
+    $this->fresh($tuesday)?->delete();
+    self::assertSame('discarded', $this->state($proposal));
   }
 
   /**
-   * An unavailable target rejects the entire proposal before any writes.
+   * Undo is refused as a whole when a cell of the day holds time again.
    */
-  public function testInvalidTargetIsAtomic(): void {
-    [$proposal, $changes, $versions] = $this->reviewProposal();
-    $changes[array_key_last($changes)]['ticket_id'] = 999999;
-    try {
-      $this->container->get('bb_track.proposals')->save($proposal, $changes, $versions);
-      self::fail('An invalid target must reject all dates.');
+  public function testUndoRefusedWhenTheCellHoldsTimeAgain(): void {
+    $this->twoDays();
+    $undo = $this->discardDay('2026-08-03');
+    $this->manualRow([])->save();
+    $live = $this->liveIds();
+    $this->assertRefused(fn () => $this->proposals()->restore($undo));
+    self::assertSame($live, $this->liveIds());
+  }
+
+  /**
+   * Time that shared the cell from the start does not block Undo.
+   */
+  public function testUndoBesideTimeThatWasThereBefore(): void {
+    $this->twoDays();
+    $this->manualRow([])->save();
+    $undo = $this->discardDay('2026-08-03');
+    $this->proposals()->restore($undo);
+    self::assertCount(3, $this->liveIds());
+  }
+
+  /**
+   * Undo is refused once the week is submitted.
+   */
+  public function testUndoRefusedAfterSubmit(): void {
+    [$proposal] = $this->twoDays();
+    $this->saveDay('2026-08-03');
+    $undo = $this->discardDay('2026-08-04');
+    Submission::load($proposal->id())->set('state', 'submitted')->save();
+    $this->assertRefused(fn () => $this->proposals()->restore($undo));
+    self::assertSame('submitted', $this->state($proposal));
+  }
+
+  /**
+   * An old Undo cannot bring back a proposal that was discarded since.
+   */
+  public function testUndoRefusedAfterTheWholeProposalWasDiscarded(): void {
+    [$proposal] = $this->twoDays();
+    $undo = $this->discardDay('2026-08-03');
+    $this->discardAll($proposal);
+    $this->assertRefused(fn () => $this->proposals()->restore($undo));
+    self::assertSame([], $this->liveIds());
+  }
+
+  /**
+   * The same holds when recorded time left the discarded proposal a draft.
+   */
+  public function testUndoRefusedAfterTheRemainingDaysWereDiscarded(): void {
+    [$proposal, $monday] = $this->twoDays();
+    $this->manualRow(['submission_id' => $proposal->id(), 'state' => 'proposed', 'work_date' => '2026-08-05'])->save();
+    $this->saveDay('2026-08-03');
+    $undo = $this->discardDay('2026-08-04');
+    $this->discardAll($proposal);
+    $this->assertRefused(fn () => $this->proposals()->restore($undo));
+    self::assertSame([(int) $monday->id()], $this->liveIds());
+    self::assertSame('draft', $this->state($proposal));
+  }
+
+  /**
+   * Saving or clearing the other days is no discard: Undo still works.
+   */
+  public function testUndoAfterTheOtherDaysWereSettled(): void {
+    foreach (['save', 'clear'] as $how) {
+      [$proposal, , $tuesday] = $this->twoDays($how);
+      $undo = $this->discardDay('2026-08-03');
+      $how === 'save' ? $this->saveDay('2026-08-04') : $this->fresh($tuesday)?->delete();
+      self::assertSame($how === 'save' ? 'draft' : 'discarded', $this->state($proposal));
+      $this->proposals()->restore($undo);
+      self::assertSame('proposed', $this->state($proposal));
+      array_map(fn (int $id) => Worklog::load($id)?->delete(), $this->liveIds());
     }
-    catch (\DomainException) {
-    }
-    foreach ($this->container->get('bb_track.proposals')->rows($proposal) as $row) {
-      self::assertSame('proposed', $row->get('state')->value);
-      self::assertNotSame('Reviewed activity', $row->get('description')->value);
-    }
   }
 
   /**
-   * Neither read nor save may use another employee's proposal.
+   * Another employee can neither discard nor restore a day.
    */
-  public function testForeignSaveRejected(): void {
-    [$proposal, $changes, $versions] = $this->reviewProposal();
+  public function testForeignUndoIsRefused(): void {
+    $this->twoDays();
+    $undo = $this->discardDay('2026-08-03');
     $this->container->get('current_user')->setAccount($this->peer);
-    $this->expectException(\DomainException::class);
-    $this->container->get('bb_track.proposals')->save($proposal, $changes, $versions);
+    $this->assertRefused(fn () => $this->proposals()->restore($undo));
+    $this->container->get('current_user')->setAccount($this->employee);
+    self::assertCount(1, $this->liveIds());
   }
 
   /**
-   * Several rows, including two on one date and a later week.
-   *
-   * @return array
-   *   Proposal, desired changes and original versions.
+   * A discard of entries other than the ones seen changes nothing.
    */
-  private function reviewProposal(): array {
+  public function testOutdatedDiscardChangesNothing(): void {
+    [$proposal, $monday] = $this->twoDays();
+    $seen = Proposals::digest($this->proposals()->proposed([(int) $proposal->id()]));
+    $this->fresh($monday)?->set('duration_seconds', 60)->save();
+    $this->assertRefused(fn () => $this->proposals()->discard([(int) $proposal->id()], $seen));
+    $this->assertRefused(fn () => $this->sheet()->discardDay($this->cellKeys('2026-08-03'), 'outdated'));
+    self::assertCount(2, $this->liveIds());
+  }
+
+  /**
+   * A proposal with one entry on Monday and one on Tuesday.
+   *
+   * @param string $prefix
+   *   Sets the source keys apart from those of an earlier proposal.
+   *
+   * @return array{0: \Drupal\bb_track\Entity\Submission, 1: \Drupal\bb_track\Entity\Worklog, 2: \Drupal\bb_track\Entity\Worklog}
+   *   The proposal and its entries.
+   */
+  private function twoDays(string $prefix = ''): array {
     $proposal = Submission::create(['state' => 'proposed']);
     $proposal->save();
-    $changes = $versions = [];
-    foreach (['2026-08-03', '2026-08-03', '2026-08-17'] as $index => $date) {
-      $input = $this->activity('review-' . $index);
-      $input['work_date'] = $date;
-      $row = $this->container->get('bb_track.activity_input')->input($input + ['submission_id' => (int) $proposal->id()]);
-      $changes[(int) $row->id()] = [
-        'duration_seconds' => 4500,
-        'description' => 'Reviewed activity',
-        'project_id' => (int) $this->project->id(),
-        'ticket_id' => NULL,
-      ];
-      $versions[(int) $row->id()] = $row->version();
+    $rows = [];
+    foreach (['monday' => '2026-08-03', 'tuesday' => '2026-08-04'] as $key => $date) {
+      $rows[] = $this->container->get('bb_track.activity_input')
+        ->input(['work_date' => $date, 'submission_id' => (int) $proposal->id()] + $this->activity($prefix . $key));
     }
-    return [$proposal, $changes, $versions];
+    return [$proposal, ...$rows];
+  }
+
+  /**
+   * The keys of the day's cells.
+   *
+   * @return list<string>
+   *   Cell keys.
+   */
+  private function cellKeys(string $date): array {
+    return array_values(array_filter(
+      array_keys($this->sheet()->cells((int) $this->employee->id(), '2026-08-03', NULL)),
+      static fn (string $key): bool => str_starts_with($key, $date),
+    ));
+  }
+
+  /**
+   * Digest of the day's entries as the page showed them.
+   */
+  private function seen(string $date): string {
+    $cells = array_intersect_key($this->sheet()->cells((int) $this->employee->id(), '2026-08-03', NULL), array_flip($this->cellKeys($date)));
+    return Proposals::digest(array_merge(...array_values($cells)));
+  }
+
+  /**
+   * Discards a day as the week view does.
+   *
+   * @return array{ids: list<int>, kept: list<int>, seconds: int}
+   *   What Undo needs.
+   */
+  private function discardDay(string $date): array {
+    return $this->sheet()->discardDay($this->cellKeys($date), $this->seen($date));
+  }
+
+  /**
+   * Saves a day with its values unchanged.
+   */
+  private function saveDay(string $date): void {
+    self::assertSame([], $this->sheet()->save([], $this->cellKeys($date), NULL, $this->seen($date))['errors']);
+  }
+
+  /**
+   * Discards the whole proposal as it is stored.
+   */
+  private function discardAll(Submission $proposal): int {
+    $ids = [(int) $proposal->id()];
+    return $this->proposals()->discard($ids, Proposals::digest($this->proposals()->proposed($ids)));
+  }
+
+  /**
+   * Asserts that the operation refuses with a reason.
+   */
+  private function assertRefused(callable $operation): void {
+    try {
+      $operation();
+    }
+    catch (\DomainException $error) {
+      self::assertNotSame('', $error->getMessage());
+      return;
+    }
+    self::fail('The operation must be refused.');
+  }
+
+  /**
+   * The proposal service.
+   */
+  private function proposals(): Proposals {
+    return $this->container->get('bb_track.proposals');
+  }
+
+  /**
+   * The week sheet service.
+   */
+  private function sheet(): WeekSheet {
+    return $this->container->get('bb_track.week_sheet');
+  }
+
+  /**
+   * The stored state of a submission.
+   */
+  private function state(Submission $submission): string {
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_track_submission')->loadUnchanged($submission->id());
+    self::assertInstanceOf(Submission::class, $stored);
+    return $stored->get('state')->value;
+  }
+
+  /**
+   * The stored entry.
+   */
+  private function fresh(Worklog $row): ?Worklog {
+    $fresh = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($row->id());
+    return $fresh instanceof Worklog ? $fresh : NULL;
+  }
+
+  /**
+   * Ids of the employee's live entries.
+   *
+   * @return list<int>
+   *   Ids.
+   */
+  private function liveIds(): array {
+    return array_map('intval', array_values($this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->getQuery()
+      ->accessCheck(FALSE)->condition('owner_user_id', $this->employee->id())->condition('voided', 0)->sort('id')->execute()));
   }
 
   /**

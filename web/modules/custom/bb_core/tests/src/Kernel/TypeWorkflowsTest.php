@@ -135,7 +135,7 @@ final class TypeWorkflowsTest extends KernelTestBase {
     $definitions = $manager->getDefinitions();
 
     // The four workflows this tree defines (the ticket workflow bb_work,
-    // bb_run, bb_thread and the review comment's bb_review).
+    // bb_run, the conversation's bb_thread and the review comment's bb_review).
     // Asserted so that a fifth cannot arrive unnoticed: the phase table
     // below would then be incomplete and this count is what says so first.
     $this->assertSame([

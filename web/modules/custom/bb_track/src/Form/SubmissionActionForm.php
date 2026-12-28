@@ -7,19 +7,13 @@ namespace Drupal\bb_track\Form;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\bb_track\Entity\Submission;
-use Drupal\bb_track\Proposals;
 use Drupal\bb_track\WorkTimeMutation;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Discard for the week's AI proposal, Submit for its drafts; own ones only.
+ * Submit week for the viewer's own drafts.
  */
 final class SubmissionActionForm extends FormBase {
-
-  /**
-   * Discards proposals.
-   */
-  protected Proposals $proposals;
 
   /**
    * Runs an action on all its submissions or on none.
@@ -31,7 +25,6 @@ final class SubmissionActionForm extends FormBase {
    */
   public static function create(ContainerInterface $container): static {
     $form = new static();
-    $form->proposals = $container->get('bb_track.proposals');
     $form->mutation = $container->get('bb_track.mutation');
     return $form;
   }
@@ -60,16 +53,26 @@ final class SubmissionActionForm extends FormBase {
     $form['actions'] = ['#type' => 'actions', '#theme_wrappers' => []];
     $own = [];
     foreach ($submissions as $submission) {
-      if ($submission instanceof Submission && (int) $submission->getOwnerId() === (int) $this->currentUser()->id()) {
-        $own[$submission->get('state')->value][] = (int) $submission->id();
+      if ($submission instanceof Submission && $submission->get('state')->value === 'draft'
+        && (int) $submission->getOwnerId() === (int) $this->currentUser()->id()) {
+        $own[] = (int) $submission->id();
       }
     }
-    $labels = ['proposed' => $this->t('Discard proposal'), 'draft' => $this->t('Submit week')];
-    foreach (array_intersect_key($labels, $own) as $state => $label) {
-      sort($own[$state]);
+    if ($own !== []) {
+      sort($own);
       // The name holds what the reader saw, so an outdated click matches none.
-      $name = ($state === 'proposed' ? 'discard_' : 'submit_') . implode('_', $own[$state]);
-      $form['actions'][$name] = $this->button($name, (string) $label);
+      $name = 'submit_' . implode('_', $own);
+      $form['actions'][$name] = [
+        '#type' => 'submit',
+        '#name' => $name,
+        '#value' => $this->t('Submit week'),
+        '#bb_variant' => 'neutral',
+        '#theme_wrappers' => ['input__submit__bb_button'],
+      ];
+    }
+    elseif (($form_state->getUserInput()['form_id'] ?? NULL) === $this->getFormId()) {
+      // Drupal never submits a form without buttons: answer the click here.
+      $this->refuseOutdated();
     }
     $form['#cache']['max-age'] = 0;
     return $form;
@@ -83,18 +86,17 @@ final class SubmissionActionForm extends FormBase {
     $input = $form_state->getUserInput();
     // Drupal takes the first button for a posted one that is gone by now.
     if ($name === '' || (!isset($input[$name]) && ($input['_triggering_element_name'] ?? NULL) !== $name)) {
-      $this->messenger()->addError($this->t('This week has changed since you opened it. Nothing was submitted or discarded; check the week and try again.'));
+      $this->refuseOutdated();
       return;
     }
-    $ids = explode('_', $name);
-    $action = array_shift($ids);
+    $ids = array_slice(explode('_', $name), 1);
     try {
-      $this->mutation->run('owner:' . $this->currentUser()->id(), function () use ($action, $ids): void {
+      $this->mutation->run('owner:' . $this->currentUser()->id(), function () use ($ids): void {
         foreach (Submission::loadMultiple($ids) as $submission) {
-          $action === 'discard' ? $this->discard($submission) : $submission->set('state', 'submitted')->save();
+          $submission->set('state', 'submitted')->save();
         }
       });
-      $this->messenger()->addStatus($action === 'discard' ? $this->t('Proposal discarded. No time was recorded.') : $this->t('Week submitted.'));
+      $this->messenger()->addStatus($this->t('Week submitted.'));
     }
     catch (\RuntimeException | \DomainException $error) {
       $this->messenger()->addError($error->getMessage());
@@ -102,29 +104,10 @@ final class SubmissionActionForm extends FormBase {
   }
 
   /**
-   * Discards a proposal, or fails when it was saved in the meantime.
+   * Says that the week no longer offers what was clicked.
    */
-  private function discard(Submission $submission): void {
-    $this->proposals->discard($submission);
-    if (Submission::load($submission->id())?->get('state')->value !== 'discarded') {
-      throw new \DomainException('This proposal was already saved. Nothing was discarded.');
-    }
-  }
-
-  /**
-   * A submit button with its own name.
-   *
-   * @return array<string, mixed>
-   *   The button.
-   */
-  private function button(string $name, string $label): array {
-    return [
-      '#type' => 'submit',
-      '#name' => $name,
-      '#value' => $label,
-      '#bb_variant' => 'neutral',
-      '#theme_wrappers' => ['input__submit__bb_button'],
-    ];
+  private function refuseOutdated(): void {
+    $this->messenger()->addError($this->t('This week has changed since you opened it. Nothing was submitted; check the week and try again.'));
   }
 
 }
