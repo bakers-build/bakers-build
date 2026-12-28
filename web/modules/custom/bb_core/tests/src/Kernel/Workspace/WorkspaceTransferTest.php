@@ -156,6 +156,13 @@ final class WorkspaceTransferTest extends KernelTestBase {
       'ticket_type' => $feature->id(),
       'labels' => [$urgent->id(), $targetUrgent->id()],
     ]);
+    $conductor = $this->make('bb_conductor', ['label' => 'C', 'project_id' => $shop->id()]);
+    $thread = $this->make('bb_thread', [
+      'title' => 'Ask',
+      'project_id' => $shop->id(),
+      'conductor_id' => $conductor->id(),
+      'labels' => [$urgent->id(), $backend->id()],
+    ]);
     $invite = $this->make('bb_invite', ['email' => 'new@example.com', 'workspace_id' => $source->id()]);
 
     $preview = $this->transfer()->preview($source, $target, $this->owner);
@@ -172,6 +179,7 @@ final class WorkspaceTransferTest extends KernelTestBase {
     $this->assertSame([(int) $matt->id()], $this->termIds($ticket, 'recipe'));
     $this->assertSame([(int) $targetUrgent->id(), (int) $backend->id()], $this->termIds($ticket, 'labels'));
     $this->assertSame([(int) $targetUrgent->id()], $this->termIds($other, 'labels'));
+    $this->assertSame([(int) $targetUrgent->id(), (int) $backend->id()], $this->termIds($thread, 'labels'));
     $this->assertSame([(int) $targetFeature->id()], $this->termIds($template, 'ticket_type'));
     $this->assertSame([(int) $targetUrgent->id()], $this->termIds($template, 'labels'), 'Label rows are not duplicated.');
     // Matched source terms stay behind, unused.

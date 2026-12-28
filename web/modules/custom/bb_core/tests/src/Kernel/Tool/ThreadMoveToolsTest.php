@@ -28,6 +28,45 @@ final class ThreadMoveToolsTest extends ThreadToolTestBase {
   }
 
   /**
+   * Labels given at the start are added; after it they are fixed.
+   */
+  public function testLabelsAreFixedOnceStarted(): void {
+    foreach (['agent:sonnet', 'agent:opus', 'runtime:docker'] as $name) {
+      $this->term('label', $name);
+    }
+    $created = $this->outputs($this->runTool('bakers_thread_create', [
+      'conductor' => $this->runner->uuid(),
+      'title' => 'Ask',
+      'labels' => ['agent:sonnet'],
+    ]));
+    $input = ['thread' => $created['uuid']];
+    $labels = fn (): array => $this->outputs($this->runTool('bakers_thread_read', $input))['labels'];
+
+    $this->outputs($this->runTool('bakers_thread_start', $input + ['labels' => ['runtime:docker', 'agent:sonnet']]));
+    self::assertSame(['agent:sonnet', 'runtime:docker'], $labels());
+
+    $this->assertFailure($this->runTool('bakers_thread_start', $input + ['labels' => ['agent:opus']]), 'The thread is waiting and cannot take the move');
+    self::assertSame(['agent:sonnet', 'runtime:docker'], $labels());
+  }
+
+  /**
+   * A waiting thread whose label is deleted ends, instead of running without.
+   */
+  public function testDeletedLabelEndsWaitingThread(): void {
+    $label = $this->term('label', 'agent:sonnet');
+    $threads = [];
+    foreach (['new', 'waiting', 'running'] as $state) {
+      $threads[$state] = $this->thread($state, $state);
+      $threads[$state]->set('labels', [$label->id()])->save();
+    }
+    $label->delete();
+    foreach (['new' => 'new', 'waiting' => 'ended', 'running' => 'running'] as $before => $after) {
+      $out = $this->outputs($this->runTool('bakers_thread_read', ['thread' => $threads[$before]->uuid()]));
+      self::assertSame([$after, []], [$out['state'], $out['labels']], $before);
+    }
+  }
+
+  /**
    * A lead reads the thread but moves it nowhere, also as an administrator.
    */
   #[TestWith([FALSE])]

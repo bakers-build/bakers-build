@@ -16,9 +16,9 @@ use Drupal\bb_core\Workspace\Transfer\WorkspaceTransferStepInterface;
  * Reuses the target's terms where they match, and moves the rest.
  *
  * A source term matches a target term of the same vocabulary by key, else by
- * name, case-insensitively. Tickets and templates are repointed to the match
- * with direct writes, so no label reaction, activity or notification fires;
- * the source term stays behind unused. A term without a match moves.
+ * name, case-insensitively. Tickets, templates and threads are repointed to
+ * the match with direct writes, so no label reaction, activity or notification
+ * fires; the source term stays behind unused. A term without a match moves.
  */
 final class TermStep implements WorkspaceTransferStepInterface {
 
@@ -30,6 +30,7 @@ final class TermStep implements WorkspaceTransferStepInterface {
   private const array COLUMNS = [
     'bb_ticket' => ['ticket_type', 'recipe'],
     'bb_ticket_template' => ['ticket_type', 'recipe'],
+    'bb_thread' => [],
   ];
 
   public function __construct(

@@ -46,7 +46,7 @@ final class ThreadEnd extends ThreadMoveBase {
   /**
    * {@inheritdoc}
    */
-  protected function move(BbThread $thread): BbThread {
+  protected function move(BbThread $thread, array $values): BbThread {
     return $this->lifecycle()->end($thread, $this->currentUser);
   }
 

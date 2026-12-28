@@ -6,10 +6,12 @@ namespace Drupal\bb_core\Resource;
 
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Conductor\ConductorRegistrar;
+use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\jsonapi\JsonApiResource\JsonApiDocumentTopLevel;
 use Drupal\jsonapi\JsonApiResource\LinkCollection;
 use Drupal\jsonapi\JsonApiResource\NullIncludedData;
@@ -66,7 +68,9 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    * Selects the runner's next waiting thread, else the highest-priority
    * dispatchable ticket, and creates a run entity. Returns 204 No Content when
    * the queue is empty. A client that does not send accepts_threads: true
-   * cannot open a thread, so it gets tickets only.
+   * cannot open a thread, so it gets tickets only. One that does not send
+   * accepts_thread_labels: true would ignore a thread's labels, so it gets
+   * threads without labels only.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request carrying conductor attributes.
@@ -75,11 +79,17 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    *   A 201 run, 200 with refusal metadata, or 204 without a candidate.
    */
   public function process(Request $request): ResourceResponse {
+    $conductor = $this->registrar->callerConductor($this->registrationId($request), $this->currentUser, FALSE);
+    $attributes = $this->requestAttributes($request);
+    $exclude = $this->excludeTickets($request);
+    if (($attributes['accepts_thread_labels'] ?? FALSE) !== TRUE) {
+      $exclude = [...$exclude, ...$this->labelledThreads($conductor)];
+    }
     $result = $this->runClaim->claimNextResult(
-      $this->registrar->callerConductor($this->registrationId($request), $this->currentUser, FALSE),
+      $conductor,
       $this->leaseSeconds($request),
-      $this->excludeTickets($request),
-      ($this->requestAttributes($request)['accepts_threads'] ?? FALSE) === TRUE ? NULL : ['bb_ticket'],
+      $exclude,
+      ($attributes['accepts_threads'] ?? FALSE) === TRUE ? NULL : ['bb_ticket'],
     );
     if ($result->capacity !== NULL) {
       return new ResourceResponse(new JsonApiDocumentTopLevel(
@@ -101,6 +111,23 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
       return new ResourceResponse(NULL, 204);
     }
     return $this->createJsonapiResponse($this->createIndividualDataFromEntity($result->run), $request, 201);
+  }
+
+  /**
+   * The runner's waiting threads that have labels.
+   *
+   * @return list<string>
+   *   Their UUIDs.
+   */
+  private function labelledThreads(BbConductorInterface $conductor): array {
+    $storage = $this->entityTypeManager->getStorage('bb_thread');
+    $ids = $storage->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('conductor_id', $conductor->id())
+      ->condition('state', 'waiting')
+      ->exists('labels')
+      ->execute();
+    return array_values(array_map(static fn (EntityInterface $thread): string => (string) $thread->uuid(), $storage->loadMultiple($ids)));
   }
 
   /**

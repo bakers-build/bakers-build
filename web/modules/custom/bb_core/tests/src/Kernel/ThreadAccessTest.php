@@ -133,7 +133,17 @@ final class ThreadAccessTest extends KernelTestBase {
         self::assertFalse($this->threads['a']->access($operation, $account), "$name $operation");
       }
       self::assertFalse($handler->createAccess(NULL, $account), "$name create");
-      self::assertFalse($this->threads['a']->get('state')->access('edit', $account), "$name state");
+      foreach (['state', 'labels'] as $field) {
+        self::assertFalse($this->threads['a']->get($field)->access('edit', $account), "$name $field");
+      }
+      [$status] = $this->jsonApi($account, 'PATCH', '/jsonapi/bb_thread/bb_thread/' . $this->threads['a']->uuid(), [
+        'data' => [
+          'type' => 'bb_thread--bb_thread',
+          'id' => $this->threads['a']->uuid(),
+          'relationships' => ['labels' => ['data' => []]],
+        ],
+      ]);
+      self::assertSame(403, $status, "$name labels by JSON:API");
     }
   }
 

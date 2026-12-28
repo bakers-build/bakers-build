@@ -6,7 +6,9 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\bb_core\Claim\ClaimConflictException;
+use Drupal\bb_core\Entity\BbTerm;
 use Drupal\bb_core\Entity\BbThread;
+use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\bb_core\Entity\ThreadRun;
 use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Resource\ClaimNextResource;
@@ -71,6 +73,26 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
     }
     self::assertSame([204, 204, 204, 201], $types);
     self::assertSame('running', $this->threadState($thread));
+  }
+
+  /**
+   * A client that would ignore labels gets only threads without them.
+   */
+  public function testEndpointKeepsLabelledThreadsFromOldClients(): void {
+    BbVocabulary::create(['id' => 'label', 'label' => 'label'])->save();
+    $label = BbTerm::create(['vid' => 'label', 'name' => 'agent:sonnet']);
+    $label->save();
+    $labelled = $this->waitingThread();
+    $labelled->set('labels', [$label->id()])->save();
+    $plain = $this->waitingThread();
+    $states = fn (): array => [$this->threadState($labelled), $this->threadState($plain)];
+
+    foreach ([[], ['accepts_thread_labels' => 'yes']] as $attributes) {
+      $this->claimResource()->process($this->claimRequest(['accepts_threads' => TRUE] + $attributes));
+      self::assertSame(['waiting', 'running'], $states());
+    }
+    $this->claimResource()->process($this->claimRequest(['accepts_threads' => TRUE, 'accepts_thread_labels' => TRUE]));
+    self::assertSame(['running', 'running'], $states());
   }
 
   /**
