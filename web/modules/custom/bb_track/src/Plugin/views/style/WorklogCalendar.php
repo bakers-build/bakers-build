@@ -10,13 +10,14 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\bb_core\Time\BbDate;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\Form\SubmissionActionForm;
 use Drupal\bb_track\Form\WorklogFormLayout;
 use Drupal\bb_track\Form\WorklogWeekForm;
 use Drupal\bb_track\Plugin\views\filter\WorklogPeriod;
+use Drupal\bb_track\ProposalFacts;
+use Drupal\bb_track\Proposals;
 use Drupal\bb_track\WeekSheet;
 use Drupal\bb_track\WorklogAggregates;
 use Drupal\bb_track\WorklogCalendar as Calendar;
@@ -92,9 +93,14 @@ final class WorklogCalendar extends StylePluginBase {
   protected WeekSheet $sheet;
 
   /**
-   * Formats when a proposal was prepared.
+   * The viewer's proposals.
    */
-  protected BbDate $bbDate;
+  protected Proposals $proposals;
+
+  /**
+   * Words what a proposal holds.
+   */
+  protected ProposalFacts $facts;
 
   /**
    * {@inheritdoc}
@@ -105,7 +111,8 @@ final class WorklogCalendar extends StylePluginBase {
     $instance->calendar = $container->get('bb_track.worklog_calendar');
     $instance->formBuilder = $container->get('form_builder');
     $instance->sheet = $container->get('bb_track.week_sheet');
-    $instance->bbDate = $container->get('bb_core.date');
+    $instance->proposals = $container->get('bb_track.proposals');
+    $instance->facts = $container->get('bb_track.proposal_facts');
     return $instance;
   }
 
@@ -125,6 +132,8 @@ final class WorklogCalendar extends StylePluginBase {
       return [];
     }
     $selection = $filter->selection();
+    // First: a posted day action changes what everything below reads.
+    $week_form = $this->weekForm($selection);
     $days = $this->aggregates->secondsByDay($selection);
     $is_day = $selection->mode === 'day';
     // Week mode carries the day totals in the table head and states the week
@@ -151,7 +160,7 @@ final class WorklogCalendar extends StylePluginBase {
         '@total' => WorklogFormLayout::formatDuration($proposed),
       ]);
     }
-    $calendar = $this->attachOwnWeekExtras($calendar, $selection);
+    $calendar = $this->attachOwnWeek($calendar, $filter, $week_form);
     $nothing = $this->isNothing($calendar, $days, $proposed);
     $calendar['empty'] = $nothing ? (string) $this->t('No time entries for this period.') : NULL;
     // Views auto-registers style themes with view/options/rows/title only, so
@@ -185,23 +194,43 @@ final class WorklogCalendar extends StylePluginBase {
   }
 
   /**
+   * The editable form of one's own week, NULL for any other calendar.
+   *
+   * @return array<string, mixed>|null
+   *   The built form.
+   */
+  private function weekForm(WorklogSelection $selection): ?array {
+    return $this->sheet->isEditable($selection) ? $this->formBuilder->getForm(WorklogWeekForm::class, $selection) : NULL;
+  }
+
+  /**
    * Adds the form and the state card to one's own week.
+   *
+   * The result of a day action stands in the card; without one it is a message.
    *
    * @param array<string, mixed> $calendar
    *   Calendar data so far.
-   * @param \Drupal\bb_track\WorklogSelection $selection
-   *   The selection.
+   * @param \Drupal\bb_track\Plugin\views\filter\WorklogPeriod $filter
+   *   The period filter.
+   * @param array<string, mixed>|null $form
+   *   The built week form, NULL for a read-only week or day.
    *
    * @return array<string, mixed>
    *   Calendar data with the week form and card added.
    */
-  private function attachOwnWeekExtras(array $calendar, WorklogSelection $selection): array {
-    if (!$this->sheet->isEditable($selection)) {
+  private function attachOwnWeek(array $calendar, WorklogPeriod $filter, ?array $form): array {
+    if ($form === NULL) {
       return $calendar;
     }
-    [$calendar['card'], $hint] = $this->stateCard($selection);
-    $calendar['week_form'] = $this->formBuilder->getForm(WorklogWeekForm::class, $selection, $hint);
-    return $calendar;
+    [$card, $form['actions']['#bb_hint']] = $this->stateCard($filter, $filter->selection(), $form['#day_submissions'] ?? []);
+    $result = $form['#day_result'] ?? NULL;
+    if ($result !== NULL && $card === NULL) {
+      $this->messenger()->addStatus($result);
+    }
+    elseif ($result !== NULL) {
+      $card['result'] = $result;
+    }
+    return ['card' => $card, 'week_form' => $form] + $calendar;
   }
 
   /**
@@ -228,28 +257,38 @@ final class WorklogCalendar extends StylePluginBase {
    * Only one card shows: two action forms would share one form ID, and a post
    * to one could trigger the other's button.
    *
+   * @param \Drupal\bb_track\Plugin\views\filter\WorklogPeriod $filter
+   *   The period filter.
+   * @param \Drupal\bb_track\WorklogSelection $selection
+   *   The selection.
+   * @param list<int> $touched
+   *   Submissions a day action just changed: their card stays for other weeks.
+   *
    * @return array{0: array<string, mixed>|null, 1: string}
    *   Props and actions of bb_theme:notice-card or NULL, and the hint.
    */
-  private function stateCard(WorklogSelection $selection): array {
+  private function stateCard(WorklogPeriod $filter, WorklogSelection $selection, array $touched): array {
     $rows = $this->sheet->rows($selection, (string) $this->view->getRequest()->query->get('rows', ''));
     $shown = array_merge(...array_map(static fn (array $days): array => array_merge(...array_values($days)), array_values($rows)));
     $proposed = array_values(array_filter($shown, static fn (Worklog $entry): bool => $entry->get('state')->value === 'proposed'));
-    $drafts = array_values(array_filter($shown, self::isDraft(...)));
-    $entries = $proposed ?: $drafts;
-    if ($entries === []) {
-      return [NULL, ''];
-    }
+    $reviewed = $selection->submission['id'] ?? NULL;
+    $ids = array_unique(array_filter([...Proposals::submissionIds($proposed), ...$touched, $reviewed]));
+    $entries = $this->proposals->proposed(array_values($ids));
+    $drafts = $entries === [] ? array_values(array_filter($shown, self::isDraft(...))) : [];
     $submissions = [];
-    foreach ($entries as $entry) {
+    foreach ($drafts as $entry) {
       $submissions[(int) $entry->get('submission_id')->target_id] = $entry->get('submission_id')->entity;
     }
-    $actions = ['actions' => $this->formBuilder->getForm(SubmissionActionForm::class, array_values($submissions))];
-    if ($proposed !== []) {
+    // Built without drafts too: it answers a "Submit week" of an older page.
+    $actions = $this->formBuilder->getForm(SubmissionActionForm::class, array_values($submissions));
+    if ($entries !== []) {
       return [
-        $this->proposalFacts($proposed) + $actions,
-        (string) $this->t('Save week records every change of this week, proposed entries included. Nothing is submitted yet.'),
+        $this->facts->card($entries, array_map(static fn (Worklog $entry): int => (int) $entry->id(), $proposed), $selection, $this->view->getRequest(), $filter->calendarUrl(...)),
+        $this->facts->saveHint($entries, count($proposed), $selection->weekStart),
       ];
+    }
+    if ($drafts === []) {
+      return [NULL, ''];
     }
     $total = array_sum(array_map(array_sum(...), $this->sheet->totals($selection->weekStart, $rows)));
     return [
@@ -259,7 +298,8 @@ final class WorklogCalendar extends StylePluginBase {
         'text' => (string) $this->formatPlural(count($drafts), '1 entry recorded · @total h this week · submit when the week is complete', '@count entries recorded · @total h this week · submit when the week is complete', [
           '@total' => WorklogFormLayout::formatDuration($total),
         ]),
-      ] + $actions,
+        'actions' => $actions,
+      ],
       (string) $this->t('Corrections stay possible until the week is submitted.'),
     ];
   }
@@ -271,42 +311,6 @@ final class WorklogCalendar extends StylePluginBase {
     $submission = $entry->get('submission_id')->entity;
     return $entry->get('state')->value === 'recorded'
       && $submission instanceof Submission && $submission->get('state')->value === 'draft';
-  }
-
-  /**
-   * What the open proposal holds, as the week shows it.
-   *
-   * @param non-empty-list<\Drupal\bb_track\Entity\Worklog> $entries
-   *   The shown proposed entries.
-   *
-   * @return array<string, mixed>
-   *   Props of bb_theme:notice-card.
-   */
-  private function proposalFacts(array $entries): array {
-    $dates = array_map(static fn (Worklog $entry): string => $entry->get('work_date')->value, $entries);
-    $first = new \DateTimeImmutable(min($dates));
-    $last = new \DateTimeImmutable(max($dates));
-    $days = $last->format('D j M');
-    if ($first < $last) {
-      $days = $first->format($first->format('n') === $last->format('n') ? 'D j' : 'D j M') . ' – ' . $days;
-    }
-    // A cell typed later joins the proposal, so its first entry dates it.
-    $created = min(array_map(static fn (Worklog $entry): int => (int) $entry->get('created')->value, $entries));
-    return [
-      'title' => (string) $this->t('Time proposal for review'),
-      'badge' => (string) $this->t('Not booked'),
-      'badge_appearance' => 'dashed',
-      'text' => (string) $this->formatPlural(count($entries), '1 entry · @days · @total h · prepared @day at @time from your runs and activities', '@count entries · @days · @total h · prepared @day at @time from your runs and activities', [
-        '@days' => $days,
-        '@total' => WorklogFormLayout::formatDuration(array_sum(array_map(static fn (Worklog $entry): int => (int) $entry->get('duration_seconds')->value, $entries))),
-        '@day' => lcfirst($this->bbDate->day($created)),
-        '@time' => $this->bbDate->clock($created)['#props']['label'],
-      ]),
-      'legend' => [
-        ['look' => 'proposed', 'label' => (string) $this->t('Proposed — recorded when you save the week')],
-        ['look' => 'recorded', 'label' => (string) $this->t('Recorded')],
-      ],
-    ];
   }
 
   /**

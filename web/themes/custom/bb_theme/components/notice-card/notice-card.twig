@@ -10,6 +10,15 @@
       {% if badge %}{{ include('bb_theme:badge', { label: badge, appearance: badge_appearance|default('outline') }, with_context = false) }}{% endif %}
     </div>
     {% if text %}<p class="m-0 text-meta text-text-light">{{ text }}</p>{% endif %}
+    {% if result %}<p class="m-0 text-meta text-state-running-ink" role="status">{{ result }}</p>{% endif %}
+    {% if note or links %}
+    <div class="flex flex-wrap items-center gap-x-stack gap-y-inline-xs">
+      {% if note %}<p class="m-0 text-meta text-text">{{ note }}</p>{% endif %}
+      {% for link in links %}
+      <a href="{{ link.url }}" class="inline-flex items-center max-md:min-h-touch text-meta font-medium text-text no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">{{ link.label }}<span class="ml-1" aria-hidden="true">→</span></a>
+      {% endfor %}
+    </div>
+    {% endif %}
     {% if legend %}
     <ul class="flex flex-wrap items-center gap-x-group gap-y-inline-xs m-0 p-0 list-none">
       {% for entry in legend %}

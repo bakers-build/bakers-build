@@ -1,0 +1,256 @@
+{
+ "issues": [
+  {
+   "id": "DV-3",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-saved",
+   "checkKey": "my-time-week-day-saved-card",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.0264 is over the threshold 0.02; the tool rates it major. The actual is one region, the reference the whole screen.",
+   "details": "FRAMING: the number does not measure the region. Content and structure were compared by eye against the reference screenshot."
+  },
+  {
+   "id": "DV-1",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-saved",
+   "checkKey": "my-time-week-day-saved-card",
+   "severity": "minor",
+   "check": "color",
+   "file_hint": "components/notice-card",
+   "description": "The result line uses the dark success ink instead of the lighter green.",
+   "details": "The lighter green misses the text contrast. OPEN: waits for the confirming person."
+  },
+  {
+   "id": "DV-2",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-saved",
+   "checkKey": "my-time-week-day-saved-card",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/notice-card",
+   "description": "Card padding, badge and button follow the house tokens (button 30 px instead of 40 px high).",
+   "details": "ACCEPTED for the same table and card in the previous week view verification."
+  },
+  {
+   "id": "DV-6",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-saved",
+   "checkKey": "my-time-week-day-saved-day-header",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.0253 is over the threshold 0.02; the tool rates it major. The actual is one region, the reference the whole screen.",
+   "details": "FRAMING: the number does not measure the region. Content and structure were compared by eye against the reference screenshot."
+  },
+  {
+   "id": "DV-4",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-saved",
+   "checkKey": "my-time-week-day-saved-day-header",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/table",
+   "description": "Save and Discard are as wide as their text and right-aligned; the reference fills the column (72 px).",
+   "details": "House button in the table action column. OPEN: waits for the confirming person."
+  },
+  {
+   "id": "DV-5",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-saved",
+   "checkKey": "my-time-week-day-saved-day-header",
+   "severity": "minor",
+   "check": "color",
+   "file_hint": "components/table",
+   "description": "The header row has the table's own background, the reference has none.",
+   "details": "ACCEPTED for the same table and card in the previous week view verification."
+  },
+  {
+   "id": "DV-8",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-discarded",
+   "checkKey": "my-time-week-day-discarded-toast",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.0362 is over the threshold 0.02; the tool rates it major. The actual is one region, the reference the whole screen.",
+   "details": "FRAMING: the number does not measure the region. Content and structure were compared by eye against the reference screenshot."
+  },
+  {
+   "id": "DV-7",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-discarded",
+   "checkKey": "my-time-week-day-discarded-toast",
+   "severity": "minor",
+   "check": "position",
+   "file_hint": "components/toast",
+   "description": "The message sits at the bottom right, the reference centres it.",
+   "details": "House position of every toast. OPEN: waits for the confirming person."
+  },
+  {
+   "id": "DV-10",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-discarded",
+   "checkKey": "my-time-week-day-discarded-day-header",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.033 is over the threshold 0.02; the tool rates it major. The actual is one region, the reference the whole screen.",
+   "details": "FRAMING: the number does not measure the region. Content and structure were compared by eye against the reference screenshot."
+  },
+  {
+   "id": "DV-9",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-discarded",
+   "checkKey": "my-time-week-day-discarded-day-header",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/table",
+   "description": "Save and Discard are as wide as their text and right-aligned; the reference fills the column (72 px).",
+   "details": "Same finding as the saved day. OPEN: waits for the confirming person."
+  },
+  {
+   "id": "DV-12",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-two-weeks",
+   "checkKey": "my-time-week-two-weeks-card",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.027999999999999997 is over the threshold 0.02; the tool rates it major. The actual is one region, the reference the whole screen.",
+   "details": "FRAMING: the number does not measure the region. Content and structure were compared by eye against the reference screenshot."
+  },
+  {
+   "id": "DV-11",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-two-weeks",
+   "checkKey": "my-time-week-two-weeks-card",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/notice-card",
+   "description": "Card padding, badge and button follow the house tokens.",
+   "details": "ACCEPTED for the same table and card in the previous week view verification."
+  },
+  {
+   "id": "DV-16",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-discard-dialog",
+   "checkKey": "my-time-week-discard-dialog-dialog",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.7925 is over the threshold 0.02; the tool rates it critical. The actual is one region, the reference the whole screen.",
+   "details": "FRAMING: the number does not measure the region. Content and structure were compared by eye against the reference screenshot."
+  },
+  {
+   "id": "DV-13",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-discard-dialog",
+   "checkKey": "my-time-week-discard-dialog-dialog",
+   "severity": "minor",
+   "check": "structure",
+   "file_hint": "components/dialog",
+   "description": "The dialog is the house dialog: 720 px wide with a title row and a close button; the reference is 520 px without them.",
+   "details": "OPEN: waits for the confirming person."
+  },
+  {
+   "id": "DV-14",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-discard-dialog",
+   "checkKey": "my-time-week-discard-dialog-dialog",
+   "severity": "minor",
+   "check": "color",
+   "file_hint": "components/button",
+   "description": "The danger button has a red outline instead of a red fill.",
+   "details": "House danger button. OPEN: waits for the confirming person."
+  },
+  {
+   "id": "DV-15",
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-discard-dialog",
+   "checkKey": "my-time-week-discard-dialog-dialog",
+   "severity": "minor",
+   "check": "content",
+   "file_hint": "designbook/sections",
+   "description": "The second sentence reads \"The same activities are not proposed again.\" instead of \"To get a new proposal, run prepare-time again.\"",
+   "details": "A discarded proposal is refused when sent again, so the reference sentence would be wrong. OPEN: waits for the confirming person."
+  }
+ ],
+ "compare_artifacts": [
+  {
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-saved",
+   "reference_subject": "time-week-day-saved",
+   "reference_view": "desktop",
+   "reference_state": "day-saved",
+   "actual_subject": "my-time-week-day-saved-card",
+   "actual_view": "desktop",
+   "actual_state": "day-saved",
+   "passed": false,
+   "diff_percent": 0.0264,
+   "severity": "major",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/d19925e3ffc6add1/128a8c68652f4a6a/desktop--time-week-day-saved--day-saved.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/733e3b8bbc7a420d/d869e3987bda7855/desktop--my-time-week-day-saved-card--day-saved.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/plans/2026-12-27-bakers-686-design-verify/diff-my-time-week-day-saved-card.png"
+  },
+  {
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-saved",
+   "reference_subject": "time-week-day-saved",
+   "reference_view": "desktop",
+   "reference_state": "day-saved",
+   "actual_subject": "my-time-week-day-saved-day-header",
+   "actual_view": "desktop",
+   "actual_state": "day-saved",
+   "passed": false,
+   "diff_percent": 0.0253,
+   "severity": "major",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/d19925e3ffc6add1/128a8c68652f4a6a/desktop--time-week-day-saved--day-saved.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/733e3b8bbc7a420d/d869e3987bda7855/desktop--my-time-week-day-saved-day-header--day-saved.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/plans/2026-12-27-bakers-686-design-verify/diff-my-time-week-day-saved-day-header.png"
+  },
+  {
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-discarded",
+   "reference_subject": "time-week-day-discarded",
+   "reference_view": "desktop",
+   "reference_state": "day-discarded-undo",
+   "actual_subject": "my-time-week-day-discarded-toast",
+   "actual_view": "desktop",
+   "actual_state": "day-discarded-undo",
+   "passed": false,
+   "diff_percent": 0.0362,
+   "severity": "major",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/d19925e3ffc6add1/128a8c68652f4a6a/desktop--time-week-day-discarded--day-discarded-undo.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/77f6a59f620e9dab/6289c0405835b556/desktop--my-time-week-day-discarded-toast--day-discarded-undo.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/plans/2026-12-27-bakers-686-design-verify/diff-my-time-week-day-discarded-toast.png"
+  },
+  {
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-day-discarded",
+   "reference_subject": "time-week-day-discarded",
+   "reference_view": "desktop",
+   "reference_state": "day-discarded-undo",
+   "actual_subject": "my-time-week-day-discarded-day-header",
+   "actual_view": "desktop",
+   "actual_state": "day-discarded-undo",
+   "passed": false,
+   "diff_percent": 0.033,
+   "severity": "major",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/d19925e3ffc6add1/128a8c68652f4a6a/desktop--time-week-day-discarded--day-discarded-undo.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/77f6a59f620e9dab/6289c0405835b556/desktop--my-time-week-day-discarded-day-header--day-discarded-undo.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/plans/2026-12-27-bakers-686-design-verify/diff-my-time-week-day-discarded-day-header.png"
+  },
+  {
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-two-weeks",
+   "reference_subject": "time-week-two-weeks",
+   "reference_view": "desktop",
+   "reference_state": "proposal-two-weeks",
+   "actual_subject": "my-time-week-two-weeks-card",
+   "actual_view": "desktop",
+   "actual_state": "proposal-two-weeks",
+   "passed": false,
+   "diff_percent": 0.027999999999999997,
+   "severity": "major",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/d19925e3ffc6add1/128a8c68652f4a6a/desktop--time-week-two-weeks--proposal-two-weeks.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/ad49d32685a12c98/66579bb06ceb1f78/desktop--my-time-week-two-weeks-card--proposal-two-weeks.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/plans/2026-12-27-bakers-686-design-verify/diff-my-time-week-two-weeks-card.png"
+  },
+  {
+   "story_id": "designbook-sections-my-work-scenes--my-time-week-discard-dialog",
+   "reference_subject": "time-discard-dialog",
+   "reference_view": "desktop",
+   "reference_state": "discard-proposal-dialog",
+   "actual_subject": "my-time-week-discard-dialog-dialog",
+   "actual_view": "desktop",
+   "actual_state": "discard-proposal-dialog",
+   "passed": false,
+   "diff_percent": 0.7925,
+   "severity": "critical",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/d19925e3ffc6add1/128a8c68652f4a6a/desktop--time-discard-dialog--discard-proposal-dialog.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/references/f940f66bc52b29a6/c076714cfae35d92/desktop--my-time-week-discard-dialog-dialog--discard-proposal-dialog.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-686-my-time-save-o/web/themes/custom/bb_theme/designbook/plans/2026-12-27-bakers-686-design-verify/diff-my-time-week-discard-dialog-dialog.png"
+  }
+ ]
+}

@@ -1,12 +1,13 @@
 ---
 name: bb-prepare-time
-description: Use when preparing employee time proposals from supplied activities or authorized work history for unbooked Submission review.
+description: Use when preparing employee time proposals from supplied activities or authorized work history for unbooked review in My time.
 ---
 
 # Prepare time
 
-Deliver an unbooked proposal and its canonical Submission UI link. The employee
-refines entries and chooses Save there; this skill stops before booking/submitting.
+Deliver an unbooked proposal and its review link, which opens the proposal's week in My time.
+The employee refines entries and saves or discards them there, by day or by week; this skill
+stops before booking/submitting.
 
 ## Resolve sources
 
@@ -54,8 +55,8 @@ returned `submission` match the entry count and totals, each in state `proposed`
 nothing; follow `next_offset` to the end.
 
 Review URL: `/time/submission/{uuid}` on the selected public origin, with the returned
-`submission`; verify employee access. Local URLs follow [preview links](../bb-workflow/references/preview-links.md).
+`submission`; it redirects the employee to the week of the first entry. Verify employee access. Local URLs follow [preview links](../bb-workflow/references/preview-links.md).
 
 Return the link, entry count, totals, per-week capacity/remaining/excess and
 unresolved assignments:
-**Proposal prepared, not booked. Refine entries and choose Save time in the UI.**
+**Proposal prepared, not booked. Refine entries in My time, then Save each day or Save week.**

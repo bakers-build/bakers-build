@@ -90,14 +90,15 @@ final class WeekCellEditor {
       if ($plan['errors'] !== []) {
         return $plan['errors'];
       }
-      $this->entities->getStorage('bb_track_worklog')->delete($plan['delete']);
       foreach ($plan['save'] as $row) {
         if ($row->isNew() && $row->get('submission_id')->target_id) {
-          $this->sheet->join([[$row, (int) $row->get('duration_seconds')->value]]);
+          $this->sheet->join([[$row, (int) $row->get('duration_seconds')->value]], TRUE);
           continue;
         }
         $row->save();
       }
+      // Last: without its last proposed entry the proposal would close first.
+      $this->entities->getStorage('bb_track_worklog')->delete($plan['delete']);
       return [];
     });
   }

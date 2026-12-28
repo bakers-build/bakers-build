@@ -33,13 +33,19 @@ services:
     arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records']
   bb_track.proposals:
     class: Drupal\bb_track\Proposals
-    arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records', '@bb_track.assignments']
+    arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records']
+  bb_track.proposal_facts:
+    class: Drupal\bb_track\ProposalFacts
+    arguments: ['@bb_core.date']
   bb_track.target_options:
     class: Drupal\bb_track\WorkTargetOptions
     arguments: ['@plugin.manager.entity_reference_selection', '@entity_type.manager']
   bb_track.week_sheet:
     class: Drupal\bb_track\WeekSheet
-    arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records', '@bb_track.assignments', '@bb_track.target_options']
+    arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records', '@bb_track.assignments', '@bb_track.target_options', '@bb_track.proposals']
+  bb_track.week_day_actions:
+    class: Drupal\bb_track\Form\WeekDayActions
+    arguments: ['@bb_track.week_sheet', '@bb_track.proposals', '@messenger', '@logger.factory']
   bb_track.week_cell_editor:
     class: Drupal\bb_track\WeekCellEditor
     arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records', '@bb_track.week_sheet']

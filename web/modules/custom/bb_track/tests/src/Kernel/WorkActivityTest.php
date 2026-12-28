@@ -7,6 +7,7 @@ namespace Drupal\Tests\bb_track\Kernel;
 use Drupal\bb_track\Entity\Account;
 use Drupal\bb_track\Entity\Submission;
 use Drupal\bb_track\Entity\Worklog;
+use Drupal\bb_track\Proposals;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -173,7 +174,9 @@ final class WorkActivityTest extends WorkTimeTestBase {
   public function testActivityIntoDiscardedProposalIsRejected(): void {
     $proposal = Submission::create(['state' => 'proposed']);
     $proposal->save();
-    $this->container->get('bb_track.proposals')->discard($proposal);
+    $ids = [(int) $proposal->id()];
+    $proposals = $this->container->get('bb_track.proposals');
+    $proposals->discard($ids, Proposals::digest($proposals->proposed($ids)));
     $this->expectException(\DomainException::class);
     $this->container->get('bb_track.activity_input')
       ->input($this->activity('late') + ['submission_id' => (int) $proposal->id()]);
