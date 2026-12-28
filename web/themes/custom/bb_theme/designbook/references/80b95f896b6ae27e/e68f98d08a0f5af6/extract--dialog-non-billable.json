@@ -1,0 +1,205 @@
+{
+  "format": "designbook-observations",
+  "capture": {
+    "role": "reference",
+    "source": {
+      "kind": "figma",
+      "identity": "https://www.figma.com/design/sr31HfHNWbCeNsxvXbt4wv?node-id=1309-6304",
+      "revision": "1ff36a8812d5bbb56e322d92da53f3ae06288c236f8b0cb3a2577ae414522f3c"
+    },
+    "scope": [
+      {
+        "subject": "billing-account-time-and-materials",
+        "view": "desktop",
+        "state": "time-and-materials",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:6305"
+        }
+      },
+      {
+        "subject": "billing-account-fixed-single",
+        "view": "desktop",
+        "state": "fixed-single",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:6834"
+        }
+      },
+      {
+        "subject": "billing-account-fixed-milestones",
+        "view": "desktop",
+        "state": "fixed-milestones",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:7305"
+        }
+      },
+      {
+        "subject": "billing-account-fixed-monthly",
+        "view": "desktop",
+        "state": "fixed-monthly",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:7917"
+        }
+      },
+      {
+        "subject": "billing-account-non-billable",
+        "view": "desktop",
+        "state": "non-billable",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:8442"
+        }
+      },
+      {
+        "subject": "billing-account-dialog-time-and-materials",
+        "view": "desktop",
+        "state": "dialog-time-and-materials",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:6792"
+        }
+      },
+      {
+        "subject": "billing-account-dialog-fixed-single",
+        "view": "desktop",
+        "state": "dialog-fixed-single",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:7262"
+        }
+      },
+      {
+        "subject": "billing-account-dialog-fixed-milestones",
+        "view": "desktop",
+        "state": "dialog-fixed-milestones",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:7803"
+        }
+      },
+      {
+        "subject": "billing-account-dialog-fixed-monthly",
+        "view": "desktop",
+        "state": "dialog-fixed-monthly",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:8394"
+        }
+      },
+      {
+        "subject": "billing-account-dialog-non-billable",
+        "view": "desktop",
+        "state": "dialog-non-billable",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:8866"
+        }
+      },
+      {
+        "subject": "billing-account-list",
+        "view": "desktop",
+        "state": "several-accounts",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:8902"
+        }
+      }
+    ]
+  },
+  "state": "dialog-non-billable",
+  "captured_at": "2026-12-27T14:00:38.979794+00:00",
+  "extract": {
+    "subjects": [
+      {
+        "id": "billing-account-dialog-non-billable",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:8866"
+        },
+        "samples": [
+          {
+            "view": "desktop",
+            "state": "dialog-non-billable",
+            "structure": {
+              "roots": [
+                "1309:8866"
+              ],
+              "nodes": [
+                {
+                  "id": "1309:8866",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:8866"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            "observations": {
+              "layout": {
+                "box_format": "[x, y, width, height] in px, relative to the parent node",
+                "boxes": {
+                  "1309:8866": [
+                    0,
+                    0,
+                    800,
+                    518
+                  ]
+                }
+              },
+              "typography": [],
+              "content": [
+                {
+                  "node": "1309:8866",
+                  "text": "Edit dialog, non-billable"
+                }
+              ],
+              "interactions": [],
+              "properties": {}
+            },
+            "dependencies": {
+              "parent_ids": [],
+              "asset_ids": [],
+              "font_families": []
+            },
+            "unavailable": [
+              {
+                "property": "structure below the screen frame",
+                "reason": "Captured as an image only; layout, text and colours are visible in the screenshot",
+                "required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "parents": [],
+    "images": [],
+    "fonts": [],
+    "captures": [
+      {
+        "subject": "billing-account-dialog-non-billable",
+        "view": "desktop",
+        "state": "dialog-non-billable",
+        "path": "desktop--billing-account-dialog-non-billable--dialog-non-billable.png",
+        "width": 800,
+        "height": 518
+      }
+    ]
+  }
+}

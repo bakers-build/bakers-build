@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Routing\RouteMatch;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbThread;
 use Drupal\bb_core\Entity\ThreadRun;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
 use Drupal\views\Views;
@@ -249,6 +251,22 @@ final class ThreadAccessTest extends KernelTestBase {
     ]);
     self::assertSame(200, $status);
     self::assertSame('/tmp/t', $document['data']['attributes']['worktree_path']);
+  }
+
+  /**
+   * The add page makes ticket runs, for an administrator only.
+   */
+  public function testRunAddPageMakesTicketRunsOnly(): void {
+    $access = $this->container->get('access_manager');
+    $this->fixture('a', 'bb_workspace')->set('slug', 'north')->save();
+    foreach ($this->everyone() as $name => $account) {
+      self::assertSame($name === 'admin', $access->checkNamedRoute('entity.bb_run.add_form', ['bb_workspace' => 'north'], $account), $name);
+    }
+
+    $route = $this->container->get('router.route_provider')->getRouteByName('entity.bb_run.add_form');
+    $run = $this->container->get('entity_type.manager')->getFormObject('bb_run', 'add')
+      ->getEntityFromRouteMatch(new RouteMatch('entity.bb_run.add_form', $route), 'bb_run');
+    self::assertInstanceOf(TicketRun::class, $run);
   }
 
   /**

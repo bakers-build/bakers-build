@@ -64,6 +64,14 @@ final class BbRunRouteProvider extends AdminHtmlRouteProvider {
   /**
    * {@inheritdoc}
    */
+  protected function getAddFormRoute(EntityTypeInterface $entity_type): ?Route {
+    // The path carries no bundle, and only a claim creates a thread's run.
+    return parent::getAddFormRoute($entity_type)?->setRequirement('_entity_create_access', 'bb_run:ticket');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   protected function getEditFormRoute(EntityTypeInterface $entity_type): ?Route {
     return parent::getEditFormRoute($entity_type)?->setRequirement('_custom_access', self::class . '::editAccess');
   }
