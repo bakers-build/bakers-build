@@ -22,6 +22,7 @@ import type {
   FinalizableRun,
   FrozenTicket,
   InboxSnapshot,
+  KeptWorktree,
   LeftoverTicket,
   PreviewSession,
   RemotePlugin,
@@ -244,6 +245,11 @@ function projectOf(
   };
 }
 
+const keptFields = ({ path, reason }: KeptWorktree) => ({
+  ...(path ? { worktree_path: path } : {}),
+  worktree_kept: reason,
+});
+
 export class DrupalBbRemote implements BbRemote {
   siteTools?: SiteToolClient;
   readonly threads: ThreadRemote = {
@@ -291,16 +297,16 @@ export class DrupalBbRemote implements BbRemote {
       }
     },
     markRunning: (uuid, attrs) => this.writeRunning(THREAD_RUN, uuid, attrs),
-    markFailed: (uuid, errorLog) =>
-      this.writeFailed(THREAD_RUN, uuid, errorLog),
+    markFailed: (uuid, errorLog, kept) =>
+      this.writeFailed(THREAD_RUN, uuid, errorLog, kept && keptFields(kept)),
     saveWorktree: async (uuid, worktreePath) => {
       await this.api.update(THREAD_RUN, uuid, {
         attributes: { worktree_path: worktreePath },
       });
     },
-    keepWorktree: async (uuid, reason) => {
+    keepWorktree: async (uuid, kept) => {
       await this.api.update(THREAD_RUN, uuid, {
-        attributes: { worktree_kept: reason },
+        attributes: keptFields(kept),
       });
     },
     closeRun: async (uuid) => {
@@ -957,10 +963,12 @@ export class DrupalBbRemote implements BbRemote {
     type: string,
     uuid: string,
     errorLog: string,
+    extra: Record<string, string> = {},
   ): Promise<void> {
     const t = Math.floor(Date.now() / 1000);
     await this.api.update(type, uuid, {
       attributes: {
+        ...extra,
         state: 'failed',
         error_log: errorLog,
         closed: true,

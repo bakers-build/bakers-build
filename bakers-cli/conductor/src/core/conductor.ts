@@ -2592,7 +2592,13 @@ export class Conductor {
     const env = await subject.env(chosen.agent);
     const ws = await subject.ensureWorkspace(this.runtimePlugin(run.runUuid));
     at.worktree = ws.path;
-    await subject.runs.saveWorktree?.(run.runUuid, ws.path);
+    try {
+      await subject.runs.saveWorktree?.(run.runUuid, ws.path);
+    } catch (err) {
+      // A retried run finds its worktree again; nothing else comes back for this one.
+      if (!subject.retried) await this.unwindDispatch(subject, ws, env, false);
+      throw err;
+    }
     // The record is the host's alone.
     if (ws.clone) saveRunClone({ ...ws.clone, runtime: runtime.alias });
     if (ws.clone?.stash || ws.clone?.setAside)

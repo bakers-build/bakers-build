@@ -2,6 +2,7 @@ import type { BbExecutor, SpawnThreadInput } from '../plugins/executor.js';
 import type { ResolvedAgent } from '../plugins/plugins.js';
 import type {
   ClaimedThreadRun,
+  KeptWorktree,
   Thread,
   ThreadRemote,
 } from '../plugins/remote.js';
@@ -10,7 +11,7 @@ import type { SlotCatalog, SlotChoice } from '../plugins/slot-catalog.js';
 import type { ToolBinding } from '../plugins/tools.js';
 import type { EnsuredWorkspace } from '../plugins/workspace.js';
 import type { ConductorFileConfig } from '../types.js';
-import { RunSubject } from './run-subject.js';
+import { RunSubject, type RunWrites } from './run-subject.js';
 import {
   createThreadWorktree,
   removeThreadWorktree,
@@ -43,6 +44,8 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   // A failed run ends its thread, so there is nothing to hold for a retry.
   override readonly retried = false;
   private thread: Thread | undefined;
+  /** What a failed start leaves of the worktree. */
+  private kept: KeptWorktree | undefined;
 
   constructor(
     run: ClaimedThreadRun,
@@ -72,8 +75,14 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     return executor;
   }
 
-  get runs(): ThreadRemote {
-    return this.host.threads;
+  get runs(): RunWrites {
+    const { threads } = this.host;
+    return {
+      markRunning: (...args) => threads.markRunning(...args),
+      markFailed: (uuid, errorLog) =>
+        threads.markFailed(uuid, errorLog, this.kept),
+      saveWorktree: (...args) => threads.saveWorktree(...args),
+    };
   }
 
   async load(): Promise<void> {
@@ -128,10 +137,16 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   async ensureWorkspace(): Promise<EnsuredWorkspace> {
     const { t, host } = this;
     const { branchName } = t;
-    if (branchName)
-      return host.serialGit(() =>
-        createThreadWorktree(host, { ...t, branchName }),
+    if (branchName) {
+      const ws = await host.serialGit(() =>
+        createThreadWorktree(host, { ...t, branchName }, (kept) => {
+          this.kept = kept;
+        }),
       );
+      // Stands until `afterFailure` knows better, should it not get that far.
+      this.kept = { path: ws.path, reason: 'Its start was not cleaned up.' };
+      return ws;
+    }
     return {
       path: host.checkoutRoot,
       instructions: null,
@@ -143,16 +158,17 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   override async afterFailure(ws: EnsuredWorkspace): Promise<void> {
     const { branchName } = this.t;
     if (!branchName) return;
-    let kept: string | undefined;
     try {
       await this.executor.cleanupRun(this.sessionKey, this.run.runId);
-      kept = await this.host.serialGit(() =>
+      this.kept = await this.host.serialGit(() =>
         removeThreadWorktree(this.host, branchName, ws.path),
       );
     } catch {
-      kept = 'Its terminal could not be closed.';
+      this.kept = {
+        path: ws.path,
+        reason: 'Its terminal could not be closed.',
+      };
     }
-    if (kept) await this.runs.keepWorktree(this.run.runUuid, kept);
   }
 
   prompt(): string {

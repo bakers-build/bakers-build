@@ -3916,7 +3916,7 @@
     {
       "name": "tool_api__bakers_thread_create",
       "title": "Create a thread",
-      "description": "Creates a thread (agent conversation) on one of your own runners, in that runner’s project. Its agent only reads the project files, unless you ask for a worktree. It stays new until bakers_thread_start. Only the runner’s owner may do this.",
+      "description": "Creates a thread (agent conversation) on one of your own runners, in that runner’s project. Its agent only reads the project files, also when it is set to yolo, unless you ask for a worktree. It can still create tickets. It stays new until bakers_thread_start. Only the runner’s owner may do this.",
       "inputSchema": {
         "type": "object",
         "properties": {

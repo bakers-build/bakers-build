@@ -152,6 +152,7 @@ export type {
   FrozenTicket,
   InboxMessage,
   InboxSnapshot,
+  KeptWorktree,
   LeftoverTicket,
   OpenThreadRun,
   RunMetrics,

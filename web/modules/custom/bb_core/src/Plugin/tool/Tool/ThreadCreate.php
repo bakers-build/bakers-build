@@ -22,7 +22,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_thread_create',
   label: new TranslatableMarkup('Create a thread'),
-  description: new TranslatableMarkup('Creates a thread (agent conversation) on one of your own runners, in that runner’s project. Its agent only reads the project files, unless you ask for a worktree. It stays new until bakers_thread_start. Only the runner’s owner may do this.'),
+  description: new TranslatableMarkup('Creates a thread (agent conversation) on one of your own runners, in that runner’s project. Its agent only reads the project files, also when it is set to yolo, unless you ask for a worktree. It can still create tickets. It stays new until bakers_thread_start. Only the runner’s owner may do this.'),
   operation: ToolOperation::Write,
   permission: 'view bb_project',
   input_definitions: [

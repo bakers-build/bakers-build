@@ -123,14 +123,27 @@ export interface OpenThreadRun {
   worktreePath?: string;
 }
 
+/** A thread's worktree that stays on this machine. */
+export interface KeptWorktree {
+  /** Absent when it is not known where, or whether, it exists. */
+  path?: string;
+  reason: string;
+}
+
 /** What a runner reads and writes for threads. */
 export interface ThreadRemote
-  extends Pick<BbRemote, 'markRunning' | 'markFailed' | 'saveWorktree'> {
+  extends Pick<BbRemote, 'markRunning' | 'saveWorktree'> {
+  /** Ends and closes the run, so what stays of its worktree is written with it. */
+  markFailed(
+    runUuid: string,
+    errorLog: string,
+    kept?: KeptWorktree,
+  ): Promise<void>;
   get(threadUuid: string): Promise<Thread>;
   /** This conductor's thread runs that are not closed; none on a server without threads. */
   openRuns(conductorId: string): Promise<OpenThreadRun[]>;
-  /** Records why the thread's worktree stays on this machine. */
-  keepWorktree(runUuid: string, reason: string): Promise<void>;
+  /** Records where the thread's worktree stays on this machine, and why. */
+  keepWorktree(runUuid: string, kept: KeptWorktree): Promise<void>;
   /** Closes an ended run; its state stays, and nothing of the conversation is sent. */
   closeRun(runUuid: string): Promise<void>;
 }

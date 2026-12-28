@@ -554,6 +554,13 @@ describe('a thread with its own worktree', () => {
       /base branch 'gone' does not exist/,
     ],
     [
+      'the remote cannot be asked for the current base',
+      {},
+      (repo: ReturnType<typeof repository>) =>
+        repo.git('remote', 'set-url', 'origin', join(root, 'nowhere')),
+      /could not be fetched from origin/,
+    ],
+    [
       'its branch exists already',
       {},
       (repo: ReturnType<typeof repository>) => repo.git('branch', BRANCH),
@@ -680,6 +687,56 @@ describe('the worktree of an ended thread', () => {
       /not on the remote/,
     ],
     [
+      'has a pushed commit that names an unpushed one of a submodule',
+      (r: ReturnType<typeof repository>) => {
+        const sub = join(r.worktree, 'sub');
+        r.git(
+          ...['-C', r.worktree, '-c', 'protocol.file.allow=always'],
+          ...['submodule', '--quiet', 'add', r.origin, 'sub'],
+        );
+        r.git('-C', sub, 'config', 'user.email', 't@example.com');
+        r.git('-C', sub, 'config', 'user.name', 't');
+        r.commit(sub, 'inner.txt');
+        r.git('-C', r.worktree, 'add', '.');
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+      },
+      /repository of its own/,
+    ],
+    [
+      'has a repository in it that was committed as a link',
+      (r: ReturnType<typeof repository>) => {
+        const sub = join(r.worktree, 'sub');
+        r.git('clone', '-q', r.origin, sub);
+        r.git('-C', sub, 'config', 'user.email', 't@example.com');
+        r.git('-C', sub, 'config', 'user.name', 't');
+        r.commit(sub, 'inner.txt');
+        r.git('-C', r.worktree, 'add', '.');
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+      },
+      /repository of its own/,
+    ],
+    [
+      'made a commit on no branch and went back to its branch',
+      (r: ReturnType<typeof repository>) => {
+        r.git('-C', r.worktree, 'switch', '-q', '--detach');
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'switch', '-q', BRANCH);
+      },
+      /not on the remote/,
+    ],
+    [
+      'has a changed file that Git was told not to look at',
+      (r: ReturnType<typeof repository>) => {
+        r.git(
+          ...['-C', r.worktree, 'update-index', '--skip-worktree', 'main.txt'],
+        );
+        writeFileSync(join(r.worktree, 'main.txt'), 'changed');
+      },
+      /told not to check/,
+    ],
+    [
       'cannot ask the remote',
       (r: ReturnType<typeof repository>) =>
         r.git('remote', 'set-url', 'origin', join(root, 'nowhere')),
@@ -704,6 +761,17 @@ describe('the worktree of an ended thread', () => {
     });
     expect(existsSync(s.repo.worktree)).toBe(true);
     expect(s.repo.git('branch', '--list', BRANCH)).not.toBe('');
+  });
+
+  it('stays when Git keeps no history that would show a commit made on no branch', async () => {
+    const repo = repository();
+    repo.git('config', 'core.logAllRefUpdates', 'false');
+    const s = worktreeThread({}, repo);
+    await s.run();
+    expect(await s.end()).toMatchObject({
+      worktreeKept: expect.stringMatching(/could not be checked/),
+    });
+    expect(existsSync(repo.worktree)).toBe(true);
   });
 
   it('is removed by a runner that was restarted before it recorded the path', async () => {
@@ -748,6 +816,65 @@ describe('the worktree of an ended thread', () => {
       { state: 'failed', worktreeKept: expect.stringMatching(/terminal/) },
     ]);
     expect(existsSync(s.repo.worktree)).toBe(true);
+  });
+
+  it.each([
+    ['is removed when nothing is in it', () => {}, undefined],
+    [
+      'stays, with path and reason, when it holds work',
+      (r: ReturnType<typeof repository>) =>
+        writeFileSync(join(r.worktree, 'new.txt'), 'new'),
+      /uncommitted or untracked/,
+    ],
+  ])('%s after a start whose path could not be recorded', async (_name, change, reason) => {
+    const s = worktreeThread();
+    s.remote.threads.saveWorktree = async () => {
+      change(s.repo);
+      throw new Error('502 from the server');
+    };
+    await s.run();
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({
+      state: 'failed',
+      closed: true,
+      errorLog: expect.stringContaining('502'),
+    });
+    if (reason)
+      expect(run).toMatchObject({
+        worktreePath: s.repo.worktree,
+        worktreeKept: expect.stringMatching(reason),
+      });
+    else gone(s);
+  });
+
+  it('stays, with path and reason, when its creation failed halfway and the remote is gone', async () => {
+    const repo = repository();
+    const { workspace } = repo;
+    const s = worktreeThread(
+      {},
+      {
+        ...repo,
+        workspace: {
+          ensure: async (...args: Parameters<GitWorkspace['ensure']>) => {
+            await workspace.ensure(...args);
+            repo.git('remote', 'set-url', 'origin', join(root, 'nowhere'));
+            throw new Error('no space for the pane');
+          },
+          remove: workspace.remove.bind(workspace),
+        } as unknown as GitWorkspace,
+      },
+    );
+    await s.run();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('no space for the pane'),
+        worktreePath: repo.worktree,
+        worktreeKept: expect.stringMatching(/could not be checked/),
+      },
+    ]);
+    expect(existsSync(repo.worktree)).toBe(true);
   });
 });
 
