@@ -48,8 +48,9 @@ The runner is the claim-and-dispatch loop that `bakers runner start` runs, in `@
 1. Send a heartbeat, which refreshes the registration and recomputes the machine's load.
 2. Read the machine's shared capacity.
 3. Finalise runs the server has closed (`done`) or cancelled: stop the agent, store the transcript, compute the effort metrics, close the hosted session. The run keeps its state, and the `run finalised` log names it.
-4. Reap the worktrees of finished tickets.
-5. Claim one ticket at a time while the machine has capacity, and dispatch each claim: resolve the agent, ensure the workspace, start the session and mark the run `running`. A failed dispatch marks the run `failed` with the error.
+4. Close the terminal and the tool access of threads that ended, then close their runs.
+5. Reap the worktrees of finished tickets.
+6. Claim one ticket or thread at a time while the machine has capacity, and dispatch each claim: resolve the agent, ensure the workspace, start the session and mark the run `running`. A failed dispatch marks the run `failed` with the error. A thread needs no capacity; it runs in the project checkout on the host, without hooks and worktree.
 
 The runner does not decide implementation, does not write a ticket's state and does not create tickets. The agent does those through the API.
 

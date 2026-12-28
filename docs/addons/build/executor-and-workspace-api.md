@@ -46,6 +46,15 @@ The rules each method must keep:
 
 Label each terminal with the branch and run id when you start it, so `cleanupRun` can find it again without any state of its own; the runner may have restarted in between. [herdr-core](/addons/herdr-core) does this with `hc` labels.
 
+### Threads
+
+A [thread](/runner/node#threads) runs in the project checkout and has no ticket. To host threads, add `createThreadExecutor(config, deps)` to the plugin. It returns a second `BbExecutor`, whose `startRun` gets `SpawnThreadInput`: `thread.uuid` and `thread.title` in place of `ticket`. The runner calls `cleanupRun(thread.uuid, runId)` to end it.
+
+- Start the terminal's name with `Thread` and add the title. Two threads may share a title, so find a terminal by the UUID too.
+- Close only this thread's terminal; the checkout is the user's own.
+
+Without the method tickets run as before, and a thread ends with the reason that the executor cannot host it.
+
 ## Write a workspace
 
 Import `BbWorkspace`, `EnsuredWorkspace` and `WorkspacePlugin` from `@bakers-build/conductor/contract`. A workspace plugin has `kind: 'worktree'`, an `id`, `requiredModules` and an async `createWorkspace(config, deps?)` factory.

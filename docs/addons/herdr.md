@@ -80,6 +80,10 @@ The agent command is executed by non-interactive `/bin/sh`, so the harness binar
 
 Restart the runner after changing options, then dispatch a disposable ticket and confirm its tab, panes and worktree.
 
+## Threads
+
+A [thread](/runner/node#threads) has its own entry in herdr's workspace list, named `Thread: <title> · <id>`, in the project checkout. Select it to talk to the agent. From another computer, run `herdr --remote <ssh-host>`, or `ssh <host>` and then `herdr`. Ending the thread closes the workspace, with every tab you opened in it.
+
 ## Verify
 
 Run `bakers runner check`, then [a first ticket](/get-started/run-the-first-ticket). Its agent must open in a herdr tab named after its identifier, within the ticket worktree. A frozen ticket shows a `bb_frozen` sidebar token; resuming clears it.

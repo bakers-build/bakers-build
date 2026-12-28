@@ -61,6 +61,17 @@ The machine's executor wins for every project on that machine; the project keeps
 
 herdr-core has no workspace of its own and opens no layout. Remote machines (`hc run --on`) are not used.
 
+## Threads
+
+A [thread](/runner/node#threads) is a terminal in the project checkout with the label `bakers.thread` and a name that starts with `thread-`. Open it in herdr-app, or in any terminal, also after `ssh <host>`:
+
+```sh
+hc ls
+hc attach <name>
+```
+
+`Ctrl+\` detaches and leaves the agent running.
+
 ## Verify
 
 Run `bakers runner check`, then [a first ticket](/get-started/run-the-first-ticket). The run appears in `hc ls`, named `<identifier>-<run id>` in lowercase, in the ticket worktree, with the labels `bakers.ticket`, `bakers.branch` and `bakers.run`. Quit herdr-app: the run keeps working, and `hc ls` still shows it. When the run is finalised, its terminal ends and disappears.

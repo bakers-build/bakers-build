@@ -214,6 +214,18 @@ bakers-conductor --config ./conductor.config.js start --once
 `--once` registers configured runners and runs two ticks per runner. It
 is intended for integration and local smoke tests.
 
+## Threads
+
+A thread is a conversation with an agent, without a ticket. The runner's owner creates and starts it with `bakers_thread_create` and `bakers_thread_start` ([tools](/cli/tools)). The runner claims it on its next tick, also when the machine has no free place, and opens the machine's default agent in the project checkout.
+
+- **Talk to it** in its terminal, whose name starts with `Thread` and carries the title. How to open it, also over SSH: [herdr](/addons/herdr#threads), [herdr-core](/addons/herdr-core#threads), [Orca](/addons/orca#threads), [Rex](/addons/rex#threads).
+- **It runs on the host**, also where tickets run isolated. An agent with `yolo` permissions then asks for approval again, unless the machine sets [`runtime.allow_unsandboxed`](/configuration/machine).
+- **Its tools** are the bakers.build site tools, and they write only in the thread's project. Tools of addons, such as `ddev`, need a ticket and are missing.
+- **It is no ticket run**: no lifecycle hook, worktree, branch or workflow step, and no transcript is sent.
+- **End it** with `bakers_thread_end`. The runner closes its terminal on the next tick. Closing the terminal yourself does not end the thread. An ended thread cannot start again.
+- **After a restart** of the runner the agent keeps running with its tools. After a restart of the machine the agent is gone, but the thread stays `running` until you end it.
+- **When it cannot start**, it ends, and `bakers_thread_read` returns the `reason`: for example an executor that has no place for threads, or a default agent that cannot hold a conversation.
+
 ## Reconciliation And Retry
 
 Each tick heartbeats the runner, reconciles tracked local runs, then claims
