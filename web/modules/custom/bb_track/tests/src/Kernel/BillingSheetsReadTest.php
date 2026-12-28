@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_track\Entity\Account;
+use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Entity\Worklog;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -240,6 +242,117 @@ final class BillingSheetsReadTest extends WorkTimeTestBase {
     self::assertSame([], $this->sheets()->list(['workspace' => $workspace + 100], 50, 0)['rows']);
     $this->expectException(\InvalidArgumentException::class);
     $this->sheets()->list([], 50, 0);
+  }
+
+  /**
+   * The year is the one in the number, whatever the period says.
+   */
+  public function testListYearIsTheYearOfTheNumber(): void {
+    $workspace = (int) $this->fixtureWorkspace()->id();
+    $current = (int) date('Y');
+    self::assertSame([$current], $this->sheets()->years($workspace, NULL), 'The current year is offered without a sheet.');
+    $this->numbered('BS-2024-0001', 'draft');
+    $this->numbered('BS-2023-0009', 'voided');
+    self::assertSame([$current, 2024, 2023], $this->sheets()->years($workspace, NULL));
+    self::assertSame([$current, 2024, 2023], $this->sheets()->years($workspace, (int) $this->project->id()));
+    self::assertSame([$current], $this->sheets()->years($workspace, (int) $this->project->id() + 100));
+    $numbers = fn(array $filters): array => array_column($this->sheets()->list($filters + ['workspace' => $workspace], 50, 0)['rows'], 'number');
+    self::assertSame(['BS-2024-0001'], $numbers(['year' => 2024]));
+    self::assertSame([], $numbers(['year' => 2024, 'state' => 'billed']));
+    self::assertSame([], $numbers(['year' => 2026 + 100]));
+  }
+
+  /**
+   * Drafts of any year, billed by billing day in site time, voided never.
+   */
+  public function testFiguresCountDraftsAndTheYearsBilledSheets(): void {
+    $this->config('system.date')->set('timezone.default', 'Pacific/Auckland')->save();
+    $this->worklog('2025-12-01');
+    $draft = $this->sheets()->create($this->account(), '2025-12-01', '2025-12-31', NULL, NULL);
+    $draft->set('number', 'BS-2020-0001')->save();
+    // New Year in Auckland is 11:00 UTC on December 31.
+    $this->billedAt('2025-12-31 10:59:59 UTC', '2025-11-01', 7200);
+    $this->billedAt('2025-12-31 11:00:00 UTC', '2025-11-02', 10800);
+    $this->billedAt('2026-12-31 10:59:59 UTC', '2025-11-03', 3600);
+    $this->sheets()->void($this->billedAt('2026-06-01 00:00:00 UTC', '2025-11-04', 36000));
+    $workspace = (int) $this->fixtureWorkspace()->id();
+
+    $figures = $this->sheets()->figures($workspace, 2026, NULL, NULL);
+    self::assertSame(['amount' => 8000, 'count' => 1, 'accounts' => ['Project work'], 'unknown' => []], $figures['draft']);
+    self::assertSame(['amount' => 32000, 'count' => 2, 'accounts' => ['Project work'], 'unknown' => []], $figures['billed']);
+    // The draft's hour and the ten the voided sheet freed.
+    self::assertSame(['amount' => 88000, 'unknown' => []], $figures['ready']);
+    self::assertSame(16000, $this->sheets()->figures($workspace, 2025, NULL, NULL)['billed']['amount']);
+  }
+
+  /**
+   * An amount without a rate is named beside the sum of the known ones.
+   */
+  public function testFiguresNameAccountsWithoutARate(): void {
+    $other = Account::create(['name' => 'No rate yet', 'project_id' => $this->project->id(), 'billing_type' => 'time_material']);
+    $other->save();
+    $this->worklog('2026-08-04');
+    $this->worklog('2026-08-04', ['account_id' => $other->id()]);
+    $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $this->sheets()->create($other, '2026-08-01', '2026-08-31', NULL, NULL);
+    $workspace = (int) $this->fixtureWorkspace()->id();
+    $project = (int) $this->project->id();
+
+    $figures = $this->sheets()->figures($workspace, 2026, $project, NULL);
+    self::assertSame([8000, 2, ['No rate yet']], [
+      $figures['draft']['amount'],
+      $figures['draft']['count'],
+      $figures['draft']['unknown'],
+    ]);
+    self::assertSame(['amount' => 8000, 'unknown' => ['No rate yet']], $figures['ready']);
+
+    $figures = $this->sheets()->figures($workspace, 2026, NULL, (int) $other->id());
+    self::assertSame([NULL, 1, ['No rate yet']], [
+      $figures['draft']['amount'],
+      $figures['draft']['count'],
+      $figures['draft']['unknown'],
+    ], 'Nothing known is no 0.');
+    self::assertSame(['amount' => NULL, 'unknown' => ['No rate yet']], $figures['ready']);
+
+    $figures = $this->sheets()->figures($workspace, 2026, $project + 100, NULL);
+    self::assertSame([0, 0, 0], [
+      $figures['draft']['count'],
+      $figures['draft']['amount'],
+      $figures['ready']['amount'],
+    ]);
+  }
+
+  /**
+   * The accounts on offer lie in the workspace and in no private project.
+   */
+  public function testAccountsStayInTheWorkspaceAndOutOfPrivateProjects(): void {
+    $workspace = (int) $this->fixtureWorkspace()->id();
+    $names = fn(int $workspace, ?int $project): array => array_map(static fn(Account $account): string => (string) $account->label(), array_values($this->sheets()->accounts($workspace, $project)));
+    self::assertContains('Project work', $names($workspace, NULL));
+    self::assertContains('Project work', $names($workspace, (int) $this->project->id()));
+    self::assertSame([], $names($workspace, (int) $this->project->id() + 100));
+    self::assertSame([], $names($workspace + 100, NULL));
+
+    // No team and another owner: somebody else's private project.
+    $this->project->set('teams', [])->set('owner_user_id', $this->peer->id())->save();
+    self::assertNotContains('Project work', $names($workspace, NULL));
+  }
+
+  /**
+   * A stored sheet with this number and state.
+   */
+  private function numbered(string $number, string $state): void {
+    $this->sheetWithFees($state)->set('number', $number)->save();
+  }
+
+  /**
+   * A sheet of this many seconds, billed at this time.
+   */
+  private function billedAt(string $time, string $date, int $seconds): BillingSheet {
+    $this->worklog($date, ['seconds' => $seconds]);
+    $sheet = $this->sheets()->bill($this->sheets()->create($this->account(), $date, $date, NULL, NULL), 'INV');
+    $sheet->set('billed', strtotime($time))->save();
+    return $sheet;
   }
 
   /**
