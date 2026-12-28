@@ -284,6 +284,21 @@ final class RunLeaseGuardTest extends KernelTestBase {
   }
 
   /**
+   * Verifies that a cancelled run cannot be reported as failed afterwards.
+   *
+   * A thread's owner may end it while its agent starts; a start that then fails
+   * must not give the ended run another end.
+   */
+  public function testCancelledRunCannotFail(): void {
+    $user = $this->createConductorUser('lease-cancelled');
+    $this->container->get('current_user')->setAccount($user);
+    $run = $this->createRun('cancelled', 600);
+
+    $run->setRunState('failed');
+    $this->assertGreaterThan(0, count($run->validate()->getByField('state')));
+  }
+
+  /**
    * Verifies that transitioning a claimed run with an expired lease is allowed.
    *
    * Lease expiry is no longer a validation gate; run existence blocks

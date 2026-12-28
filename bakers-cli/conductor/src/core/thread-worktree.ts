@@ -39,12 +39,10 @@ export function threadBase(thread: Thread): string {
 /**
  * A new worktree on the thread's new branch. Unlike a ticket's, it is never
  * reused and never falls back to another base: whatever is in the way ends the thread.
- * `onKept` learns what a creation that failed halfway leaves behind.
  */
 export async function createThreadWorktree(
   host: ThreadWorktreeHost,
   thread: Thread & { branchName: string },
-  onKept: (kept: KeptWorktree | undefined) => void,
 ): Promise<EnsuredWorkspace> {
   const { checkoutRoot, workspace, logger } = host;
   const { branchName: branch, ticket } = thread;
@@ -80,7 +78,6 @@ export async function createThreadWorktree(
       clone: false,
     });
   } catch (err) {
-    onKept(await removeThreadWorktree(host, branch));
     throw new Error(
       `the worktree could not be created: ${(err as Error).message}`,
     );
@@ -104,10 +101,17 @@ export async function removeThreadWorktree(
 ): Promise<KeptWorktree | undefined> {
   let path = recorded;
   const keep = (reason: string) => ({ ...(path ? { path } : {}), reason });
-  // First, because it takes long: what is saved meanwhile has to be seen below.
-  const remote = remoteHeads(checkoutRoot);
-  await remote.catch(() => undefined);
   try {
+    // Nothing is left to lose, so the remote need not answer.
+    if (
+      !(path && existsSync(path)) &&
+      !(await worktreeOf(checkoutRoot, branch)) &&
+      !(await commitOf(checkoutRoot, `refs/heads/${branch}`))
+    )
+      return undefined;
+    // Before the checks, because it takes long: what is saved meanwhile has to be seen below.
+    const remote = remoteHeads(checkoutRoot);
+    await remote.catch(() => undefined);
     if (!path || !existsSync(path)) {
       const found = await worktreeOf(checkoutRoot, branch);
       if (

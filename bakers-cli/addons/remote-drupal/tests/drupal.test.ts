@@ -2593,11 +2593,10 @@ describe('DrupalBbRemote threads', () => {
     await threads.closeRun('r');
     await threads.saveWorktree('r', '/wt/thread');
     const kept = { path: '/wt/thread', reason: 'It has uncommitted files.' };
-    await threads.keepWorktree('r', kept);
-    await threads.markFailed('r', 'no pane', kept);
+    await threads.closeRun('r', kept);
     const calls = vi.mocked(api.update).mock.calls;
     expect(calls.map(([type, id]) => [type, id])).toEqual(
-      Array(6).fill(['bb_run/thread', 'r']),
+      Array(5).fill(['bb_run/thread', 'r']),
     );
     const attrs = calls.map(([, , body]) => body.attributes);
     expect(attrs[0]).toMatchObject({
@@ -2605,26 +2604,16 @@ describe('DrupalBbRemote threads', () => {
       agent: 'claude',
       started_at: 5,
     });
-    expect(attrs[1]).toMatchObject({
-      state: 'failed',
-      error_log: 'no terminal',
-      closed: true,
-    });
-    expect(attrs[1]).not.toHaveProperty('worktree_kept');
+    // Open until its terminal is closed.
+    expect(attrs[1]).toEqual({ state: 'failed', error_log: 'no terminal' });
     expect(attrs[2]).toEqual({ closed: true, closed_date: expect.any(Number) });
-    const recorded = {
+    expect(attrs[3]).toEqual({ worktree_path: '/wt/thread' });
+    // In the one write that closes the run, so neither can be lost.
+    expect(attrs[4]).toEqual({
       worktree_path: '/wt/thread',
       worktree_kept: 'It has uncommitted files.',
-    };
-    expect(attrs.slice(3, 5)).toEqual([
-      { worktree_path: '/wt/thread' },
-      recorded,
-    ]);
-    // In the one write that closes the run, so neither can be lost.
-    expect(attrs[5]).toMatchObject({
-      ...recorded,
-      state: 'failed',
       closed: true,
+      closed_date: expect.any(Number),
     });
   });
 

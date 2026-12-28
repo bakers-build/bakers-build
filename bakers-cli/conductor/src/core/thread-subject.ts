@@ -2,7 +2,6 @@ import type { BbExecutor, SpawnThreadInput } from '../plugins/executor.js';
 import type { ResolvedAgent } from '../plugins/plugins.js';
 import type {
   ClaimedThreadRun,
-  KeptWorktree,
   Thread,
   ThreadRemote,
 } from '../plugins/remote.js';
@@ -19,11 +18,10 @@ import {
 import type { ToolBinding } from '../plugins/tools.js';
 import type { EnsuredWorkspace } from '../plugins/workspace.js';
 import type { ConductorFileConfig } from '../types.js';
-import { RunSubject, type RunWrites } from './run-subject.js';
+import { RunSubject } from './run-subject.js';
 import { createThreadCopy, threadCopy } from './thread-copy.js';
 import {
   createThreadWorktree,
-  removeThreadWorktree,
   type ThreadWorktreeHost,
   threadBase,
 } from './thread-worktree.js';
@@ -40,8 +38,6 @@ export interface ThreadHost extends ThreadWorktreeHost {
   serialGit<T>(fn: () => Promise<T>): Promise<T>;
   /** The core run env of a project, without anything of a ticket. */
   projectEnv(project: Thread, runUuid: string): Promise<Record<string, string>>;
-  /** Removes the thread's copy and sandbox, now or on a later tick; never throws. */
-  removeCopy(run: ClaimedThreadRun): Promise<void>;
 }
 
 /**
@@ -53,11 +49,7 @@ export interface ThreadHost extends ThreadWorktreeHost {
 export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   readonly kind = 'thread';
   readonly key: string;
-  // A failed run ends its thread, so there is nothing to hold for a retry.
-  override readonly retried = false;
   private thread: Thread | undefined;
-  /** What a failed start leaves of the worktree. */
-  private kept: KeptWorktree | undefined;
   private copied = false;
 
   constructor(
@@ -88,14 +80,8 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     return executor;
   }
 
-  get runs(): RunWrites {
-    const { threads } = this.host;
-    return {
-      markRunning: (...args) => threads.markRunning(...args),
-      markFailed: (uuid, errorLog) =>
-        threads.markFailed(uuid, errorLog, this.kept),
-      saveWorktree: (...args) => threads.saveWorktree(...args),
-    };
+  get runs(): ThreadRemote {
+    return this.host.threads;
   }
 
   async load(): Promise<void> {
@@ -209,16 +195,10 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   async ensureWorkspace(runtime: RuntimePlugin): Promise<EnsuredWorkspace> {
     const { t, host } = this;
     const { branchName } = t;
-    if (branchName) {
-      const ws = await host.serialGit(() =>
-        createThreadWorktree(host, { ...t, branchName }, (kept) => {
-          this.kept = kept;
-        }),
+    if (branchName)
+      return host.serialGit(() =>
+        createThreadWorktree(host, { ...t, branchName }),
       );
-      // Stands until `afterFailure` knows better, should it not get that far.
-      this.kept = { path: ws.path, reason: 'Its start was not cleaned up.' };
-      return ws;
-    }
     const { checkoutRoot } = host;
     if (!runtime.isolates)
       return { path: checkoutRoot, instructions: null, created: false };
@@ -233,24 +213,6 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     if (!this.copied) return {};
     const { id: identifier } = threadCopy(this.key);
     return { ticket: { uuid: this.key, identifier, worktreePath } };
-  }
-
-  /** A copy goes, and so does a worktree that holds nothing; the reason of one that stays is recorded. */
-  override async afterFailure(ws: EnsuredWorkspace): Promise<void> {
-    if (this.copied) return this.host.removeCopy(this.run);
-    const { branchName } = this.t;
-    if (!branchName) return;
-    try {
-      await this.executor.cleanupRun(this.sessionKey, this.run.runId);
-      this.kept = await this.host.serialGit(() =>
-        removeThreadWorktree(this.host, branchName, ws.path),
-      );
-    } catch {
-      this.kept = {
-        path: ws.path,
-        reason: 'Its terminal could not be closed.',
-      };
-    }
   }
 
   prompt(): string {

@@ -30,8 +30,6 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
   /** Hosts this run's terminal. */
   abstract get executor(): BbExecutor;
   abstract get runs(): RunWrites;
-  /** Whether it can be claimed again after a failed run, so a blocked dispatch holds it. */
-  readonly retried: boolean = true;
 
   /** Whether an agent set to bypass approvals follows its harness's own settings instead. */
   get asksApprovals(): boolean {

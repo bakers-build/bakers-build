@@ -394,6 +394,19 @@ describe('RexExecutor for threads', () => {
     ).rejects.toThrow();
   });
 
+  it.each([
+    ['no list', '{}'],
+    ['a session without label', '{"sessions":[{"session_id":"s-1"}]}'],
+  ])('does not take %s for a closed terminal, unlike a ticket run', async (_name, answer) => {
+    const rex = async () => answer;
+    await expect(
+      new RexExecutor({}, rex, undefined, threadSessions).cleanupRun(THREAD, 7),
+    ).rejects.toThrow('unreadable');
+    await expect(
+      new RexExecutor({}, rex).cleanupRun('feat/x', 7),
+    ).resolves.toBeUndefined();
+  });
+
   it('is what the addon hands out for threads', async () => {
     const executor = await rexExecutor().createThreadExecutor?.({} as never, {
       logger: spyLogger().logger,
