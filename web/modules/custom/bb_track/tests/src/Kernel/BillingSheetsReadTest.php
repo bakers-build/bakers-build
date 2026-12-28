@@ -350,6 +350,19 @@ final class BillingSheetsReadTest extends WorkTimeTestBase {
   }
 
   /**
+   * The figures leave out what the account filter does not offer.
+   */
+  public function testFiguresLeaveOutPrivateProjects(): void {
+    $this->worklog('2026-08-04');
+    $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $this->billedAt('2026-08-10 12:00:00', '2026-08-05', 3600);
+    $figures = fn(): array => array_column($this->sheets()->figures((int) $this->fixtureWorkspace()->id(), 2026, NULL, NULL), 'amount');
+    self::assertSame([8000, 8000, 8000], $figures());
+    $this->project->set('teams', [])->set('owner_user_id', $this->peer->id())->save();
+    self::assertSame([0, 0, 0], $figures());
+  }
+
+  /**
    * A stored sheet with this number and state.
    */
   private function numbered(string $number, string $state): void {

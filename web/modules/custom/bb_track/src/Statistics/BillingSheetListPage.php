@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_track\Statistics;
 
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Form\FormBuilderInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Url;
@@ -62,7 +63,8 @@ final class BillingSheetListPage {
       'state' => $state,
       'year' => $year,
     ], static fn(mixed $value): bool => $value !== NULL);
-    $page = max(0, (int) filter_var($request->query->all()['page'] ?? 0, FILTER_VALIDATE_INT));
+    $page = (int) filter_var($request->query->all()['page'] ?? 0, FILTER_VALIDATE_INT);
+    $page = min(max(0, $page), intdiv(PHP_INT_MAX, self::PAGE_SIZE));
     $result = $this->sheets->page($filters, self::PAGE_SIZE, $page * self::PAGE_SIZE);
     $last = max(0, intdiv($result['total'] - 1, self::PAGE_SIZE));
     if ($page > $last) {
@@ -193,7 +195,8 @@ final class BillingSheetListPage {
         $detail[] = (string) $this->formatPlural($figure['count'], '1 sheet', '@count sheets');
       }
       if ($figure['unknown'] !== []) {
-        $detail[] = (string) $this->formatPlural(count($figure['unknown']), 'without @names, which has no rate', 'without @names, which have no rate', ['@names' => implode(', ', $figure['unknown'])]);
+        // Plain text: the component escapes it.
+        $detail[] = PlainTextOutput::renderFromHtml($this->formatPlural(count($figure['unknown']), 'without @names, which has no rate', 'without @names, which have no rate', ['@names' => implode(', ', $figure['unknown'])]));
       }
       elseif (($figure['count'] ?? 0) > 0 && count($figure['accounts']) === 1) {
         $detail[] = $figure['accounts'][0];
@@ -287,7 +290,8 @@ final class BillingSheetListPage {
       '#component' => 'bb_theme:empty-state',
       '#props' => [
         'title' => (string) $this->t('No billing sheets'),
-        'message' => $what . ' ' . $this->t('The year is the one in the sheet number.'),
+        // Plain text: the component escapes it.
+        'message' => PlainTextOutput::renderFromHtml($what . ' ' . $this->t('The year is the one in the sheet number.')),
       ],
     ], []);
   }

@@ -379,11 +379,16 @@ final class BillingSheets {
     $timezone = $this->siteTimezone();
     $start = (new \DateTimeImmutable($year . '-01-01', $timezone))->getTimestamp();
     $end = (new \DateTimeImmutable(($year + 1) . '-01-01', $timezone))->getTimestamp();
-    $drafts = $this->scoped($workspace, $project, $account)->condition('state', 'draft');
+    $accounts = $this->accounts($workspace, $project);
+    // Not the sheets of other people's private projects.
+    $offered = array_keys($accounts) ?: [0];
+    $drafts = $this->scoped($workspace, $project, $account)->condition('state', 'draft')
+      ->condition('account_id', $offered, 'IN');
     $billed = $this->scoped($workspace, $project, $account)->condition('state', 'billed')
+      ->condition('account_id', $offered, 'IN')
       ->condition('billed', $start, '>=')->condition('billed', $end, '<');
     $ready = [];
-    foreach ($this->accounts($workspace, $project) as $id => $entity) {
+    foreach ($accounts as $id => $entity) {
       if ($account === NULL || $account === $id) {
         $total = $this->figures->read($entity)['total'];
         $ready[] = [
@@ -477,7 +482,7 @@ final class BillingSheets {
   }
 
   /**
-   * The read() of each of these sheets.
+   * The read() of each of these sheets, a draft's without its budget.
    *
    * @param array<int|string> $ids
    *   Sheet ids.
@@ -489,7 +494,8 @@ final class BillingSheets {
     $sheets = $this->entityTypeManager->getStorage('bb_track_billing_sheet')->loadMultiple($ids);
     return array_values(array_map(function ($sheet): array {
       assert($sheet instanceof BillingSheet);
-      return $this->read($sheet);
+      // A draft's budget reads the account's other sheets; no list shows it.
+      return $sheet->get('snapshot')->value ? $this->read($sheet) : $this->live($sheet, FALSE);
     }, $sheets));
   }
 
@@ -525,8 +531,10 @@ final class BillingSheets {
    *
    * @return array<string, mixed>
    *   The payload.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function live(BillingSheet $sheet): array {
+  private function live(BillingSheet $sheet, bool $with_budget = TRUE): array {
     // Through storage: a reference item keeps the account it loaded first.
     $account = $this->entityTypeManager->getStorage('bb_track_account')->load($sheet->get('account_id')->target_id);
     assert($account instanceof Account);
@@ -615,7 +623,7 @@ final class BillingSheets {
         'amount' => $amount,
         'billing_type' => $type,
       ],
-      'budget' => $this->budget($account, $sheet, $seconds, $amount),
+      'budget' => $with_budget ? $this->budget($account, $sheet, $seconds, $amount) : NULL,
       'fees' => $fees,
       'persons' => $persons,
       'tickets' => $tickets,

@@ -174,6 +174,7 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
       ['page' => 'x'],
       ['page' => '99'],
       ['page' => '-1'],
+      ['page' => (string) PHP_INT_MAX],
     ] as $query) {
       self::assertSame([$second, $first], $numbers($query), (string) json_encode($query));
     }
@@ -248,6 +249,18 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     foreach (['voided', 'Project work', date('Y')] as $part) {
       self::assertStringContainsString($part, $message);
     }
+  }
+
+  /**
+   * An account's name reaches the page as written, not escaped twice.
+   */
+  public function testListWritesAccountNamesAsTheyAre(): void {
+    $name = "Bread & 'Butter' <Co>";
+    $this->account()->set('name', $name)->set('hourly_rate', NULL)->save();
+    $this->draft();
+    $page = $this->listPage(['state' => 'voided', 'filter' => ['account' => [$this->account()->uuid()]]]);
+    self::assertStringContainsString("without $name, which", $this->figures($page)[0][2]);
+    self::assertStringContainsString("for $name in", $this->components($page, 'bb_theme:empty-state')[0]['#props']['message']);
   }
 
   /**
