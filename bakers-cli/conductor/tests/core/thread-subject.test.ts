@@ -31,6 +31,7 @@ import type {
   RuntimeRun,
   SpawnRunInputBase,
   SpawnThreadInput,
+  Thread,
 } from '@bakers-build/conductor/contract';
 import {
   type ConductorLogger,
@@ -460,8 +461,77 @@ function worktreeThread(
   return { ...s, repo, run, end, prompt };
 }
 
+/** The ticket a thread is about. */
+const ticketOf = (
+  ticket: Partial<NonNullable<Thread['ticket']>> = {},
+): NonNullable<Thread['ticket']> => ({
+  uuid: 'ticket-uuid',
+  identifier: 'SHOP-1',
+  title: 'New checkout',
+  type: 'feature',
+  state: 'plan',
+  branchName: 'feat/one',
+  baseBranch: 'main',
+  children: [],
+  ...ticket,
+});
+
 const readOnlyOf = (s: ReturnType<typeof setup>) =>
   s.claude.launchCommand.mock.calls[0]?.at(8);
+
+describe('a thread about a ticket', () => {
+  const children = [
+    { identifier: 'SHOP-2', title: 'Pay by card', state: 'done' },
+    { identifier: 'SHOP-3', title: 'Pay later', state: 'working' },
+  ];
+  const places = {
+    checkout: { branchName: undefined },
+    worktree: {},
+    copy: { branchName: undefined, labels: ['runtime:box'] },
+  };
+  const promptIn = async (
+    place: keyof typeof places,
+    ticket: Thread['ticket'],
+  ) => {
+    const repo = repository();
+    // A copy mounts it.
+    mkdirSync(join(repo.checkout, '.bakers'));
+    repo.commit(repo.checkout, '.bakers/config');
+    const s = worktreeThread(
+      { ...places[place], ticket },
+      repo,
+      place === 'copy'
+        ? catalogOf({ box: recordingRuntime('box').plugin })
+        : {},
+    );
+    await s.run();
+    return s.prompt();
+  };
+
+  it.each([
+    'checkout',
+    'worktree',
+    'copy',
+  ] as const)('names the ticket, its children and its rules in the %s', async (place) => {
+    const prompt = await promptIn(place, ticketOf({ type: 'epic', children }));
+    expect(prompt).toContain('SHOP-1 "New checkout" (type epic, state plan)');
+    expect(prompt).toContain('- SHOP-2 "Pay by card" (done)');
+    expect(prompt).toContain('- SHOP-3 "Pay later" (working)');
+    expect(prompt).toMatch(/bakers_ticket_read.* before you answer/);
+    expect(prompt).toMatch(/becomes a child of SHOP-1/);
+    expect(prompt).toContain("parent: ''");
+    expect(prompt).toMatch(/runner refuses .*state of SHOP-1/);
+    expect(prompt).not.toMatch(/no ticket/i);
+  });
+
+  it('speaks of no children and no default parent where there are none', async () => {
+    const prompt = await promptIn('checkout', ticketOf());
+    expect(prompt).toContain(
+      'SHOP-1 "New checkout" (type feature, state plan)',
+    );
+    expect(prompt).not.toMatch(/child/i);
+  });
+});
 
 describe('a thread without its own worktree', () => {
   it('starts its agent read-only', async () => {
@@ -532,11 +602,7 @@ describe('a thread with its own worktree', () => {
     repo.git('worktree', 'add', '-q', ticketTree, 'feat/one');
     const s = worktreeThread(
       {
-        ticket: {
-          identifier: 'SHOP-1',
-          branchName: 'feat/one',
-          baseBranch: 'main',
-        },
+        ticket: ticketOf({ branchName: 'feat/one' }),
       },
       repo,
     );
@@ -551,11 +617,7 @@ describe('a thread with its own worktree', () => {
 
   it("starts a ticket's branch that is not on the remote yet at the ticket's base", async () => {
     const s = worktreeThread({
-      ticket: {
-        identifier: 'SHOP-2',
-        branchName: 'feat/two',
-        baseBranch: 'main',
-      },
+      ticket: ticketOf({ identifier: 'SHOP-2', branchName: 'feat/two' }),
     });
     await s.run();
     expect(s.repo.onOrigin('feat/two')).toBe(s.repo.main);

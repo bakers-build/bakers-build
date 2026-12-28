@@ -31,6 +31,19 @@ final class ThreadCreateToolTest extends ThreadToolTestBase {
   }
 
   /**
+   * A closed ticket can be talked about too.
+   */
+  public function testClosedTicketTakesThread(): void {
+    $ticket = $this->ticket('TH-1', ['state' => 'done']);
+    $out = $this->outputs($this->runTool('bakers_thread_create', [
+      'conductor' => $this->runner->uuid(),
+      'title' => 'Ask',
+      'ticket' => $ticket->getIdentifier(),
+    ]));
+    self::assertSame($ticket->getIdentifier(), $this->outputs($this->runTool('bakers_thread_read', ['thread' => $out['uuid']]))['ticket']);
+  }
+
+  /**
    * A worktree is asked for at creation and shows as the thread's branch.
    */
   public function testWorktreeIsAskedForAtCreation(): void {
