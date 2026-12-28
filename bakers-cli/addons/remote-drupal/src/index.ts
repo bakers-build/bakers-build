@@ -199,27 +199,46 @@ function relatedOf(
     : undefined;
 }
 
-/** What the worktree of a thread starts from: its ticket, and the project's default branch. */
-function threadStartOf(
-  doc: JsonApiTicketDoc,
-): Pick<Thread, 'defaultBranch' | 'ticket'> {
-  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+/** The project's default branch, with the fallback a ticket's base branch has on the server. */
+function defaultBranchOf(doc: JsonApiTicketDoc): string {
   const repository = relatedOf(doc, doc.data, 'project_id')?.resource
     ?.attributes?.repository as { default_branch?: unknown } | null | undefined;
-  // The fallback a ticket's base branch has on the server.
-  const defaultBranch = text(repository?.default_branch) || 'main';
+  return text(repository?.default_branch) || 'main';
+}
+
+/** The ticket a thread is about; none also when it was deleted, which takes it off the thread. */
+function threadTicketOf(doc: JsonApiTicketDoc): Pick<Thread, 'ticket'> {
   const ref = relatedOf(doc, doc.data, 'ticket_id');
-  if (!ref) return { defaultBranch };
-  if (!ref.resource)
-    throw new Error('the ticket of the thread is not readable');
-  const { identifier, branch_name, base_branch } =
-    ref.resource.attributes ?? {};
+  if (!ref) return {};
+  const { resource } = ref;
+  if (!resource) throw new Error('the ticket of the thread is not readable');
+  const summary = ({ attributes }: JsonApiResource) => ({
+    identifier: text(attributes?.identifier),
+    title: text(attributes?.title),
+    state: text(attributes?.state),
+  });
+  const type = text(
+    relatedOf(doc, resource, 'ticket_type')?.resource?.attributes?.name,
+  );
+  const baseBranch = text(resource.attributes?.base_branch);
   return {
-    defaultBranch,
     ticket: {
-      identifier: text(identifier),
-      branchName: text(branch_name),
-      ...(text(base_branch) ? { baseBranch: text(base_branch) } : {}),
+      uuid: ref.id,
+      ...summary(resource),
+      branchName: text(resource.attributes?.branch_name),
+      ...(type ? { type } : {}),
+      ...(baseBranch ? { baseBranch } : {}),
+      // The server includes only the children the runner may read.
+      children: [resource.relationships?.sub_tickets?.data ?? []]
+        .flat()
+        .flatMap(({ type, id }) => {
+          const child = doc.included?.find(
+            (r) => r.type === type && r.id === id,
+          );
+          return child ? [summary(child)] : [];
+        }),
     },
   };
 }
@@ -255,7 +274,7 @@ export class DrupalBbRemote implements BbRemote {
   readonly threads: ThreadRemote = {
     get: async (uuid) => {
       const doc = (await this.api.get(
-        `bb_thread/bb_thread/${uuid}?include=project_id.group_id.workspace_id,ticket_id`,
+        `bb_thread/bb_thread/${uuid}?include=project_id.group_id.workspace_id,ticket_id.ticket_type,ticket_id.sub_tickets`,
       )) as JsonApiTicketDoc;
       const { title, branch_name: branchName } = doc.data?.attributes ?? {};
       const labels = await this.threadLabels(uuid, doc);
@@ -271,8 +290,9 @@ export class DrupalBbRemote implements BbRemote {
         labels,
         state: String(latest.data?.attributes?.state ?? ''),
         ...projectOf(doc),
+        ...threadTicketOf(doc),
         ...(typeof branchName === 'string' && branchName
-          ? { branchName, ...threadStartOf(doc) }
+          ? { branchName, defaultBranch: defaultBranchOf(doc) }
           : {}),
       };
     },

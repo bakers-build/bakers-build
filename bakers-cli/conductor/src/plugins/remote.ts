@@ -113,8 +113,17 @@ export interface Thread
   branchName?: string;
   /** The project's default branch. */
   defaultBranch?: string;
-  /** The ticket it is about. */
-  ticket?: Pick<Ticket, 'identifier' | 'branchName' | 'baseBranch'>;
+  /** The ticket it is about, with the direct children its runner can read. */
+  ticket?: Pick<
+    Ticket,
+    | 'uuid'
+    | 'identifier'
+    | 'title'
+    | 'type'
+    | 'state'
+    | 'branchName'
+    | 'baseBranch'
+  > & { children: Pick<Ticket, 'identifier' | 'title' | 'state'>[] };
 }
 
 /** A thread's run the runner still has to look after. */
