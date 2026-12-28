@@ -108,6 +108,30 @@ describe('Codex sandbox.trusted_commands', () => {
     ]);
   });
 
+  it('starts a read-only launch without any rule, since an allowed command leaves the sandbox', async () => {
+    const f = await fixture();
+    const command = new CodexAgent(
+      { permissions: 'sandbox', sandbox: { trusted_commands: ['ddev'] } },
+      join(f.root, 'operator'),
+    ).launchCommand(
+      'work',
+      undefined,
+      f.options.cwd,
+      undefined,
+      {},
+      [],
+      false,
+      false,
+      true,
+    );
+    const seen = JSON.parse((await execute(command, f.options)).stdout);
+    expect(seen.rules).toEqual({});
+    expect(seen.args[0]).toBe('--no-daemon');
+    expect(await readdir(join(f.codexHome, 'rules'))).toEqual([
+      'default.rules',
+    ]);
+  });
+
   it('gives overlapping launches their own lists and no stale grant', async () => {
     const f = await fixture();
     const [ddev, git] = await Promise.all(

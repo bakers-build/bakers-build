@@ -184,6 +184,9 @@ class BbRun extends BbContentEntityBase implements BbRunInterface, EntityOwnerIn
       ->setSetting('max_length', 2048)
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 8]);
+    $fields['worktree_kept'] = BaseFieldDefinition::create('string_long')
+      ->setLabel(new TranslatableMarkup('Worktree kept'))
+      ->setDescription(new TranslatableMarkup("Why the runner kept a thread's worktree after its run. Empty: it was removed."));
     $fields['agent'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('Agent'))
       ->setDescription(new TranslatableMarkup('Id of the agent the runner chose for this run, for footprint routing. Records which agent ran; not selection state.'))

@@ -46,8 +46,13 @@ final class ThreadLifecycle {
    *   The ticket it is about, one of the same project.
    * @param list<string> $labels
    *   Label names; a missing one is created when the account may.
+   * @param bool $worktree
+   *   Whether its agent works in its own worktree and branch; else it only
+   *   reads, or works in a copy where a label chooses an isolating runtime.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  public function create(AccountInterface $account, BbConductorInterface $conductor, string $title, ?BbTicketInterface $ticket = NULL, array $labels = []): BbThread {
+  public function create(AccountInterface $account, BbConductorInterface $conductor, string $title, ?BbTicketInterface $ticket = NULL, array $labels = [], bool $worktree = FALSE): BbThread {
     $project_id = $conductor->get('project_id')->target_id;
     $this->assertMayRun($account, $conductor, (int) $project_id);
     $title = trim($title);
@@ -64,6 +69,9 @@ final class ThreadLifecycle {
       'conductor_id' => $conductor->id(),
       'owner_user_id' => $account->id(),
     ]);
+    if ($worktree) {
+      $thread->set('branch_name', BbThread::BRANCH_PREFIX . substr(str_replace('-', '', (string) $thread->uuid()), 0, 12));
+    }
     $this->addLabels($thread, $labels, $account);
     $thread->save();
     return $thread;

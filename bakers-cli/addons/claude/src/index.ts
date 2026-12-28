@@ -11,6 +11,7 @@ import {
   type AgentRunContext,
   type AgentRunIdentity,
   approvalMode,
+  assertReadOnlyArgs,
   type BbAgent,
   CONDUCTOR_TOKEN_ENV,
   CONDUCTOR_TOOL_TIMEOUT_MS,
@@ -248,6 +249,21 @@ const CLAUDE_RESERVED = [
   '--mcp-config',
 ] as const;
 
+/** All a read-only run gets: none of these writes a file or runs a command. */
+const READ_ONLY_TOOLS =
+  'Read,Glob,Grep,WebFetch,WebSearch,AskUserQuestion,Skill,TodoWrite,ToolSearch';
+/** Denied too: a deny holds in subagents, and against settings that allow the tool. */
+const WRITING_TOOLS = 'Bash,PowerShell,Edit,Write,NotebookEdit,Monitor';
+const READ_ONLY_REFUSED = [
+  '--tools',
+  '--allowedTools',
+  '--allowed-tools',
+  '--disallowedTools',
+  '--disallowed-tools',
+  '--worktree',
+  '-w',
+] as const;
+
 const CLAUDE_KNOWN: readonly KnownOptionSpec[] = [
   { kind: 'model', flags: ['--model'] },
   { kind: 'effort', flags: ['--effort'] },
@@ -256,6 +272,7 @@ const CLAUDE_KNOWN: readonly KnownOptionSpec[] = [
 export class ClaudeAgent implements BbAgent {
   readonly id = 'claude';
   readonly holdsConversation = true;
+  readonly launchesReadOnly = true;
   readonly herdrAgent = 'claude';
   readonly secretEnv = CLAUDE_SECRET_ENV;
   readonly installCommand = claudeInstallCommand;
@@ -512,10 +529,12 @@ export class ClaudeAgent implements BbAgent {
     pluginArgs: readonly string[] = [],
     isolatedGit = false,
     askApprovals = false,
+    readOnly = false,
   ): string {
     if (prompt === '') {
       return 'claude';
     }
+    if (readOnly) assertReadOnlyArgs(this.args, READ_ONLY_REFUSED);
     // Wait for project-declared plugins (extraKnownMarketplaces) to install
     // before the first turn; a fresh worktree otherwise starts without them.
     // A new worktree path would stop the run at Claude Code's trust dialog.
@@ -547,14 +566,24 @@ export class ClaudeAgent implements BbAgent {
         ...securityFlags(
           {
             ...this.security,
-            mode: approvalMode(this.security.mode, askApprovals),
+            mode: approvalMode(this.security.mode, askApprovals || readOnly),
           },
           workspacePath,
           this.pluginsOn,
           isolatedGit,
           this.configDir,
         ),
-        ...this.mcpFlags(tools),
+        ...this.mcpFlags(tools, readOnly),
+        ...(readOnly
+          ? [
+              '--tools',
+              READ_ONLY_TOOLS,
+              '--disallowedTools',
+              WRITING_TOOLS,
+              '--allowedTools',
+              `mcp__${CONDUCTOR_TOOLS_SERVER}`,
+            ]
+          : []),
       ].map((t) => (t.startsWith('--') ? t : shellQuote(t))),
     );
     // Pin the transcript's own session id to the run's UUID (BB-473), so
@@ -580,8 +609,12 @@ export class ClaudeAgent implements BbAgent {
    * The sandbox's strict MCP config, plus the conductor's tool server when
    * the run has one. A measured run stays without MCP servers. The token is
    * referenced from the run env, which Claude expands, so it is never in argv.
+   * A read-only run gets no other server, since its tools could write.
    */
-  private mcpFlags(tools: { url: string } | undefined): string[] {
+  private mcpFlags(
+    tools: { url: string } | undefined,
+    readOnly: boolean,
+  ): string[] {
     const conductor =
       tools && !this.measure
         ? {
@@ -598,6 +631,8 @@ export class ClaudeAgent implements BbAgent {
       Object.hasOwn(this.sandboxMcpServers ?? {}, CONDUCTOR_TOOLS_SERVER);
     const config = (servers: Record<string, unknown>) =>
       JSON.stringify({ mcpServers: servers });
+    if (readOnly)
+      return ['--strict-mcp-config', '--mcp-config', config(conductor)];
     if (this.sandboxMcpServers !== undefined)
       return [
         '--strict-mcp-config',

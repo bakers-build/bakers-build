@@ -39,6 +39,7 @@ export {
 } from './plugins/agent.js';
 export {
   approvalMode,
+  assertReadOnlyArgs,
   detectKnownOverrides,
   type KnownOptionSpec,
   type KnownOverrides,
@@ -151,6 +152,7 @@ export type {
   FrozenTicket,
   InboxMessage,
   InboxSnapshot,
+  KeptWorktree,
   LeftoverTicket,
   OpenThreadRun,
   RunMetrics,

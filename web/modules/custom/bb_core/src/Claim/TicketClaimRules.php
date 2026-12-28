@@ -54,6 +54,8 @@ final class TicketClaimRules implements RunClaimRulesInterface {
    *   Announces a successful claim inside this transaction.
    * @param \Drupal\bb_core\Claim\ClaimProjectGuard $projectGuard
    *   Checks the project and the conductor owner's access to it.
+   * @param \Drupal\bb_core\Claim\ThreadBranchHold $threadBranch
+   *   Whether an open thread works on the ticket's branch.
    */
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -62,6 +64,7 @@ final class TicketClaimRules implements RunClaimRulesInterface {
     private readonly FailedRunCircuitBreaker $circuitBreaker,
     private readonly EventDispatcherInterface $dispatcher,
     private readonly ClaimProjectGuard $projectGuard,
+    private readonly ThreadBranchHold $threadBranch,
   ) {
   }
 
@@ -182,7 +185,8 @@ final class TicketClaimRules implements RunClaimRulesInterface {
    * {@inheritdoc}
    *
    * Check order: frozen, claimable state (+ optional per-conductor state list),
-   * project match, conductor assignment, owner access, open blockers, breaker.
+   * project match, conductor assignment, owner access, open blockers, an open
+   * thread on its branch, breaker.
    */
   public function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor, bool $follows_thread_labels): void {
     $this->assertNotFrozen($subject);
@@ -192,6 +196,9 @@ final class TicketClaimRules implements RunClaimRulesInterface {
     $this->projectGuard->assertOwnerAccess($subject, $conductor);
     if ($subject->hasOpenBlockers()) {
       throw new ClaimConflictException('claim_conflict: ticket has open blockers.');
+    }
+    if ($this->threadBranch->holds($subject)) {
+      throw new ClaimConflictException('claim_conflict: a thread is still open on the ticket\'s branch.');
     }
     $this->circuitBreaker->assertClaimable($subject);
   }

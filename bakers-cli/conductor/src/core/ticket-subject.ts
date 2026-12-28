@@ -24,9 +24,14 @@ import {
 } from '../plugins/slot-catalog.js';
 import type { BbWorkspace, EnsuredWorkspace } from '../plugins/workspace.js';
 import type { ConductorFileConfig } from '../types.js';
-import { ensureBaseBranch } from './base-branch.js';
+import {
+  ensureBaseBranch,
+  pickUpThreadBranch,
+  THREAD_BRANCH_PREFIX,
+} from './base-branch.js';
 import type { HoldNotices } from './hold-notice.js';
 import { RunSubject } from './run-subject.js';
+import { assertClonable } from './thread-worktree.js';
 
 /**
  * Where a conductor keeps its own record of which worktrees have a
@@ -241,6 +246,9 @@ export class TicketSubject extends RunSubject<ClaimedRun> {
     return this.host.serialGit(async () => {
       // A missing base is created (the parent's branch) or stops the run here, never a silent fallback.
       await ensureBaseBranch(checkoutRoot, t, logger);
+      await pickUpThreadBranch(checkoutRoot, t.branchName);
+      if (runtime.isolates && t.branchName.startsWith(THREAD_BRANCH_PREFIX))
+        await assertClonable(checkoutRoot, t.branchName);
       return workspace.ensure(
         t.identifier,
         t.branchName,

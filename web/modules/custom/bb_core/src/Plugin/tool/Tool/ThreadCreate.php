@@ -23,7 +23,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_thread_create',
   label: new TranslatableMarkup('Create a thread'),
-  description: new TranslatableMarkup('Creates a thread (agent conversation) on one of your own runners, in that runner’s project. It stays new until bakers_thread_start. Only the runner’s owner may do this.'),
+  description: new TranslatableMarkup('Creates a thread (agent conversation) on one of your own runners, in that runner’s project. Its agent only reads the project files, also when it is set to yolo, unless you ask for a worktree or a label chooses a runtime that isolates. It can still create tickets. It stays new until bakers_thread_start. Only the runner’s owner may do this.'),
   operation: ToolOperation::Write,
   permission: 'view bb_project',
   input_definitions: [
@@ -56,6 +56,13 @@ use Drupal\tool\TypedData\OutputDefinition;
         constraints: ['NotBlank' => []],
       ),
     ),
+    'worktree' => new InputDefinition(
+      data_type: 'boolean',
+      label: new TranslatableMarkup('Worktree'),
+      description: new TranslatableMarkup('TRUE: the agent works in its own new worktree and branch, starting from the ticket’s branch or else the project’s default branch. FALSE (default): on the host it only reads. It cannot be changed later, and a runtime:<alias> label that isolates ends such a thread.'),
+      required: FALSE,
+      default_value: FALSE,
+    ),
   ],
   output_definitions: [
     'uuid' => new OutputDefinition(
@@ -83,7 +90,7 @@ final class ThreadCreate extends ToolBase {
     $conductor = $this->entities()->getStorage('bb_conductor')->load($this->readableId('bb_conductor', $values['conductor'], 'Runner'));
     assert($conductor instanceof BbConductorInterface);
     $ticket = (string) ($values['ticket'] ?? '');
-    $thread = $this->lifecycle()->create($this->currentUser, $conductor, $values['title'], $ticket === '' ? NULL : $this->readableTicket($ticket), $values['labels'] ?? []);
+    $thread = $this->lifecycle()->create($this->currentUser, $conductor, $values['title'], $ticket === '' ? NULL : $this->readableTicket($ticket), $values['labels'] ?? [], (bool) ($values['worktree'] ?? FALSE));
     return ExecutableResult::success(new TranslatableMarkup('Thread created.'), [
       'uuid' => $thread->uuid(),
       'state' => $thread->getThreadState(),

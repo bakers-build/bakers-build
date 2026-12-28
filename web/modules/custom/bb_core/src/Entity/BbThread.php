@@ -47,6 +47,11 @@ final class BbThread extends BbContentEntityBase implements RunSubjectInterface,
 
   public const int TITLE_MAX_LENGTH = 255;
 
+  /**
+   * What the branch of every thread worktree starts with.
+   */
+  public const string BRANCH_PREFIX = 'thread/';
+
   use EntityOwnerTrait;
   use BbBaseFieldsTrait;
 
@@ -70,6 +75,11 @@ final class BbThread extends BbContentEntityBase implements RunSubjectInterface,
     $fields['conductor_id'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Runner'))
       ->setSetting('target_type', 'bb_conductor');
+    // Empty: no worktree of its own, so on the host the agent may only read.
+    $fields['branch_name'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Branch'))
+      ->setDescription(new TranslatableMarkup("The branch of the thread's own worktree, set at creation."))
+      ->setSetting('max_length', 255);
     $fields['owner_user_id'] = static::anonymousOwnerBaseFieldDefinition(0);
     $fields['state'] = BaseFieldDefinition::create('state')
       ->setLabel(new TranslatableMarkup('State'))
@@ -115,6 +125,14 @@ final class BbThread extends BbContentEntityBase implements RunSubjectInterface,
    */
   public function getThreadState(): string {
     return (string) $this->get('state')->value;
+  }
+
+  /**
+   * The branch of the thread's own worktree, or NULL when it has none.
+   */
+  public function getBranchName(): ?string {
+    $branch = (string) $this->get('branch_name')->value;
+    return $branch === '' ? NULL : $branch;
   }
 
   /**

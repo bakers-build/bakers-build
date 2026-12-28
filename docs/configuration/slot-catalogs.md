@@ -39,7 +39,7 @@ runtime: {
 
 ## Which entry runs a thread
 
-A [thread](/get-started/daily-work/talk-in-a-thread) follows only its own labels: `agent:<alias>` and `runtime:<alias>`, or a named route with an entry for `*`. Without them it takes the default agent, and the host whatever the default runtime is. The project's `runtime.default`, routes for a state and `select` do not apply. An alias or route that does not exist, `@<state>` or a second label of the same slot ends the thread with a `reason`; nothing is replaced.
+A [thread](/get-started/daily-work/talk-in-a-thread) follows only its own labels: `agent:<alias>` and `runtime:<alias>`, or a named route with an entry for `*`. Without them it takes the default agent, and the host whatever the default runtime is. The project's `runtime.default`, routes for a state and `select` do not apply. An alias or route that does not exist, `@<state>` or a second label of the same slot ends the thread with a `reason`; nothing is replaced. So does a runtime that isolates when the thread has its [own worktree](/get-started/daily-work/give-a-thread-a-worktree), because the sandbox is deleted at the end.
 
 ### A thread's sandbox
 
