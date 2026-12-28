@@ -43,7 +43,7 @@ addons: [
 
 The executor calls `hc` from the runner, outside any agent sandbox. A sandboxed agent that calls `hc` from its own shell needs it among the trusted commands, for example `trusted_commands: ['$inherit', 'hc']` in a [shared `permissions` block](/provision/security/shared-settings). A trusted `hc run` starts any program outside the sandbox, so grant it only on a machine where that is acceptable.
 
-To use it on your machine only, while the project keeps its own executor, set it in `~/.bakers/machine.config.js`:
+To use it on your machine only, set it in `~/.bakers/machine.config.js`:
 
 ```js
 executor: { use: '@bakers-build/addon-herdr-core' },
@@ -74,6 +74,6 @@ hc attach <name>
 
 ## Verify
 
-Run `bakers runner check`, then [a first ticket](/get-started/run-the-first-ticket). The run appears in `hc ls`, named `<identifier>-<run id>` in lowercase, in the ticket worktree, with the labels `bakers.ticket`, `bakers.branch` and `bakers.run`.
+Run `bakers runner check`, then [a first ticket](/get-started/run-the-first-ticket). The run appears in `hc ls`, named `<identifier>-<run id>` in lowercase, in the ticket worktree, with the labels `bakers.ticket`, `bakers.branch` and `bakers.run`. Quit herdr-app: the run keeps working.
 
 Package source in a checkout: `bakers-cli/addons/herdr-core`.
