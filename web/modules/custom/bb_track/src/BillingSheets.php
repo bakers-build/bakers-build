@@ -7,6 +7,7 @@ namespace Drupal\bb_track;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbGroupScopedAccount;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
@@ -166,14 +167,66 @@ final class BillingSheets {
    */
   public function openWorklogIds(int $account, string $from, string $to): array {
     self::checkPeriod($from, $to);
-    $ids = $this->entityTypeManager->getStorage('bb_track_worklog')->getQuery()->accessCheck(FALSE)
+    $ids = $this->openWorklogs($account)->condition('work_date', [$from, $to], 'BETWEEN')->sort('id')->execute();
+    return array_map('intval', array_values($ids));
+  }
+
+  /**
+   * What can go on a new sheet of the account, NULL when nothing can.
+   *
+   * Less than what is ready to bill: that also counts drafts and approved
+   * time. A fixed fee needs a free fee, since a sheet without one is never
+   * billed.
+   *
+   * @return array{from: string, to: string, fees: array<string, array<string, mixed>>}|null
+   *   The period, and the free due fees as AccountFees::fees() returns them:
+   *   the due months of a monthly fee, else the first to the last open day,
+   *   else the current month.
+   */
+  public function proposal(Account $account): ?array {
+    if (!$account->get('active')->value || $account->get('billing_type')->value === 'non_billable') {
+      return NULL;
+    }
+    $fees = array_filter($this->fees->fees($account), static fn (array $fee): bool => $fee['due'] && $fee['sheet'] === NULL);
+    $kind = AccountValidation::feeKind($account);
+    if ($kind !== NULL && $fees === []) {
+      return NULL;
+    }
+    if ($kind !== 'monthly') {
+      $days = array_map(fn (string $order): ?string => $this->openDay($account, $order), ['ASC', 'DESC']);
+      if (isset($days[0], $days[1])) {
+        return ['from' => $days[0], 'to' => $days[1], 'fees' => $fees];
+      }
+      if ($kind === NULL) {
+        return NULL;
+      }
+    }
+    $months = $kind === 'monthly' ? array_column($fees, 'label') : [$this->fees->currentMonth()];
+    return [
+      'from' => reset($months) . '-01',
+      'to' => (new \DateTimeImmutable(end($months) . '-01'))->format('Y-m-t'),
+      'fees' => $fees,
+    ];
+  }
+
+  /**
+   * The first or last day with open time of the account.
+   */
+  private function openDay(Account $account, string $order): ?string {
+    $ids = $this->openWorklogs((int) $account->id())->sort('work_date', $order)->range(0, 1)->execute();
+    $entry = $ids === [] ? NULL : $this->entityTypeManager->getStorage('bb_track_worklog')->load(reset($ids));
+    return $entry instanceof Worklog ? $entry->get('work_date')->value : NULL;
+  }
+
+  /**
+   * The query for the account's worklogs a new sheet can take.
+   */
+  private function openWorklogs(int $account): QueryInterface {
+    return $this->entityTypeManager->getStorage('bb_track_worklog')->getQuery()->accessCheck(FALSE)
       ->condition('account_id', $account)
       ->condition('state', 'recorded')
       ->condition('voided', 0)
-      ->condition('billing_status', 'open')
-      ->condition('work_date', [$from, $to], 'BETWEEN')
-      ->sort('id')->execute();
-    return array_map('intval', array_values($ids));
+      ->condition('billing_status', 'open');
   }
 
   /**
