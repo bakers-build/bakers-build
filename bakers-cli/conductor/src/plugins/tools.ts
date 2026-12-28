@@ -82,6 +82,8 @@ export interface ToolBinding {
   worktreePath: string;
   /** The run's ticket. */
   ticket?: RunTicket;
+  /** The project of a run without a ticket, which gets the bakers site tools only. */
+  project?: { id: string; workspaceId?: string };
   /** Reads the run's ticket from the server at call time; never persisted. */
   currentTicket?: () => Promise<RunTicket>;
   /** Adds links to the run's own ticket with the conductor's credentials; per call, never persisted. */

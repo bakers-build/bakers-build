@@ -1164,3 +1164,64 @@ describe('entry links on the bakers server', () => {
     await client.close();
   });
 });
+
+describe('a thread on the bakers server', () => {
+  const binding = {
+    worktreePath: '/checkout',
+    project: { id: PROJECT_A, workspaceId: WORKSPACE_A },
+  };
+  const open = async (site = fakeSite()) => {
+    server = await startToolServer({
+      registry: await registry(),
+      siteTools: {
+        ...site,
+        list: async () => [
+          ...(await site.list()),
+          { name: 'tool_api__bakers_conductor_update', inputSchema: {} },
+        ],
+      },
+    });
+    return {
+      site,
+      client: await connect(server.url, server.issueRunToken('run-1', binding)),
+    };
+  };
+
+  it('gets the site tools and no addon tool', async () => {
+    const { client } = await open();
+    const { tools } = await client.listTools();
+    const names = tools.map((t) => t.name);
+    expect(names).toContain('bakers_ticket_create');
+    expect(names.filter((n) => !n.startsWith('bakers_'))).toEqual([]);
+    expect(names).not.toContain('bakers_conductor_update');
+    const refused = await client.callTool({ name: 'where', arguments: {} });
+    expect(refused).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringMatching(/where needs a ticket/) }],
+    });
+    await client.close();
+  });
+
+  it('writes in its own project only, also when it creates a ticket', async () => {
+    const { client, site } = await open();
+    const call = (name: string, args: Record<string, unknown>) =>
+      client.callTool({ name, arguments: args });
+    expect(
+      (await call('bakers_ticket_create', { title: 'New' })).isError,
+    ).toBeFalsy();
+    expect(site.calls).toEqual([
+      {
+        name: 'tool_api__bakers_ticket_create',
+        args: { title: 'New', project: PROJECT_A },
+      },
+    ]);
+    for (const [name, args] of [
+      ['bakers_ticket_create', { title: 'New', project: 'XX' }],
+      ['bakers_ticket_update', { ticket: 'XX-9', title: 'x' }],
+      ['bakers_conductor_update', { conductor: 'c', autostart: true }],
+    ] as const)
+      expect((await call(name, args)).isError, name).toBe(true);
+    expect(site.calls.filter((c) => !c.name.endsWith('_read'))).toHaveLength(1);
+    await client.close();
+  });
+});

@@ -157,6 +157,14 @@ export class TicketSubject extends RunSubject<ClaimedRun> {
     return this.t.branchName;
   }
 
+  get executor(): BbExecutor {
+    return this.host.executor;
+  }
+
+  get runs(): BbRemote {
+    return this.host.remote;
+  }
+
   override get state(): string {
     return this.t.state;
   }

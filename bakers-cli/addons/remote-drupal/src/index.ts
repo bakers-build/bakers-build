@@ -13,6 +13,7 @@ import type {
   AddonRegistration,
   BbRemote,
   ClaimedRun,
+  ClaimedThreadRun,
   ClaimOptions,
   ClaimWithheld,
   ConductorFileConfig,
@@ -27,6 +28,8 @@ import type {
   RunMetrics,
   RunWriteAttributes,
   SiteToolClient,
+  Thread,
+  ThreadRemote,
   Ticket,
   TicketMetric,
   UncleanTicket,
@@ -108,6 +111,8 @@ export function createRunLogFetcher(
 }
 
 const ACTIVE = ['claimed', 'running'];
+const TICKET_RUN = 'bb_run/ticket';
+const THREAD_RUN = 'bb_run/thread';
 
 /** A JSON:API relationship reference (one member of a to-many `data`). */
 interface JsonApiRef {
@@ -171,8 +176,88 @@ async function throwingRunLogFetcher(): Promise<string> {
   );
 }
 
+/** The project a ticket or thread belongs to and that project's workspace. */
+function projectOf(
+  doc: JsonApiTicketDoc,
+): Pick<Thread, 'projectId' | 'projectName' | 'workspaceId' | 'workspaceName'> {
+  const related = (
+    source:
+      | { relationships?: Record<string, { data?: unknown } | undefined> }
+      | undefined,
+    name: string,
+  ) => {
+    const ref = source?.relationships?.[name]?.data as JsonApiRef | undefined;
+    return (
+      ref && {
+        id: ref.id,
+        resource: doc.included?.find(
+          (r) => r.type === ref.type && r.id === ref.id,
+        ),
+      }
+    );
+  };
+  const project = related(doc.data, 'project_id');
+  const group = related(project?.resource, 'group_id');
+  const workspace = related(group?.resource, 'workspace_id');
+  const projectName = project?.resource?.attributes?.name;
+  const workspaceName = workspace?.resource?.attributes?.name;
+  return {
+    ...(project ? { projectId: project.id } : {}),
+    ...(typeof projectName === 'string' && projectName ? { projectName } : {}),
+    ...(workspace ? { workspaceId: workspace.id } : {}),
+    ...(typeof workspaceName === 'string' && workspaceName
+      ? { workspaceName }
+      : {}),
+  };
+}
+
 export class DrupalBbRemote implements BbRemote {
   siteTools?: SiteToolClient;
+  readonly threads: ThreadRemote = {
+    get: async (uuid) => {
+      const doc = (await this.api.get(
+        `bb_thread/bb_thread/${uuid}?include=project_id.group_id.workspace_id`,
+      )) as JsonApiTicketDoc;
+      const title = doc.data?.attributes?.title;
+      return {
+        uuid,
+        title: typeof title === 'string' ? title : '',
+        ...projectOf(doc),
+      };
+    },
+    openRuns: async (id) => {
+      try {
+        const rows = await this.api
+          .collection(THREAD_RUN)
+          .where('conductor_id.conductor_id', '=', id)
+          .where('closed', '=', '0')
+          .fields(['drupal_internal__id', 'state', 'thread_id'])
+          .page(100)
+          .list();
+        return rows.map((r) => ({
+          runUuid: r.id,
+          runId: Number(r.attr<number>('drupal_internal__id')),
+          threadUuid: r.rel('thread_id') ?? '',
+          state: r.attr<string>('state') ?? '',
+        }));
+      } catch (err) {
+        // An older server has no such resource, so no threads either.
+        if (err instanceof HttpError && err.status === 404) return [];
+        throw err;
+      }
+    },
+    markRunning: (uuid, attrs) => this.writeRunning(THREAD_RUN, uuid, attrs),
+    markFailed: (uuid, errorLog) =>
+      this.writeFailed(THREAD_RUN, uuid, errorLog),
+    closeRun: async (uuid) => {
+      await this.api.update(THREAD_RUN, uuid, {
+        attributes: {
+          closed: true,
+          closed_date: Math.floor(Date.now() / 1000),
+        },
+      });
+    },
+  };
   constructor(
     private readonly api: JsonApiClient,
     private readonly selection?: BbProjectSelection,
@@ -236,7 +321,9 @@ export class DrupalBbRemote implements BbRemote {
     };
   }
 
-  async claimNext(c: ClaimOptions): Promise<ClaimedRun | ClaimWithheld | null> {
+  async claimNext(
+    c: ClaimOptions,
+  ): Promise<ClaimedRun | ClaimedThreadRun | ClaimWithheld | null> {
     const res = (await this.api.post('bakers/claim-next', {
       data: {
         attributes: {
@@ -247,6 +334,7 @@ export class DrupalBbRemote implements BbRemote {
           ...(c.excludeTickets?.length
             ? { exclude_tickets: c.excludeTickets }
             : {}),
+          ...(c.acceptsThreads ? { accepts_threads: true } : {}),
           machine_id: c.conductorId,
         },
       },
@@ -262,7 +350,10 @@ export class DrupalBbRemote implements BbRemote {
       data?: {
         id: string;
         attributes?: Record<string, unknown> & { drupal_internal__id?: number };
-        relationships?: { ticket_id?: { data?: { id?: string } } };
+        relationships?: Record<
+          'ticket_id' | 'thread_id',
+          { data?: { id?: string } } | undefined
+        >;
       };
     };
     if (!res?.data) {
@@ -293,10 +384,13 @@ export class DrupalBbRemote implements BbRemote {
     if (rawId === undefined || rawId === null) {
       throw new Error(`claimNext: missing drupal_internal__id on run ${d.id}`);
     }
+    const threadUuid = d.relationships?.thread_id?.data?.id;
     return {
       runUuid: d.id,
       runId: Number(rawId),
-      ticketUuid: d.relationships?.ticket_id?.data?.id ?? '',
+      ...(threadUuid
+        ? { threadUuid }
+        : { ticketUuid: d.relationships?.ticket_id?.data?.id ?? '' }),
       stateAtStart: String(d.attributes?.state_at_start ?? ''),
       // handler_id was dropped; the handler is the work the run does, i.e. the
       // ticket state the run started in.
@@ -364,26 +458,6 @@ export class DrupalBbRemote implements BbRemote {
     });
     const type = termName('ticket_type');
     const recipe = termName('recipe');
-    const projectRef = ref(doc.data, 'project_id');
-    const project = projectRef
-      ? byId.get(`${projectRef.type}:${projectRef.id}`)
-      : undefined;
-    const projectName =
-      typeof project?.attributes?.name === 'string'
-        ? project.attributes.name
-        : undefined;
-    const groupRef = ref(project, 'group_id');
-    const group = groupRef
-      ? byId.get(`${groupRef.type}:${groupRef.id}`)
-      : undefined;
-    const workspaceRef = ref(group, 'workspace_id');
-    const workspace = workspaceRef
-      ? byId.get(`${workspaceRef.type}:${workspaceRef.id}`)
-      : undefined;
-    const workspaceName =
-      typeof workspace?.attributes?.name === 'string'
-        ? workspace.attributes.name
-        : undefined;
     const owner = ref(
       (() => {
         const c = ref(doc.data, 'conductor_id');
@@ -437,10 +511,7 @@ export class DrupalBbRemote implements BbRemote {
       ...(typeof attrs.url === 'string' && attrs.url !== ''
         ? { url: attrs.url }
         : {}),
-      ...(projectRef ? { projectId: projectRef.id } : {}),
-      ...(projectName ? { projectName } : {}),
-      ...(workspaceRef ? { workspaceId: workspaceRef.id } : {}),
-      ...(workspaceName ? { workspaceName } : {}),
+      ...projectOf(doc),
       ...(type ? { type } : {}),
       ...(recipe ? { recipe } : {}),
       labels,
@@ -782,7 +853,15 @@ export class DrupalBbRemote implements BbRemote {
     });
   }
 
-  async markRunning(uuid: string, attrs?: RunWriteAttributes): Promise<void> {
+  markRunning(uuid: string, attrs?: RunWriteAttributes): Promise<void> {
+    return this.writeRunning(TICKET_RUN, uuid, attrs);
+  }
+
+  private async writeRunning(
+    type: string,
+    uuid: string,
+    attrs?: RunWriteAttributes,
+  ): Promise<void> {
     const t = Math.floor(Date.now() / 1000);
     // `bb_run.started_at` is a Drupal `timestamp` field: its normalizer
     // accepts epoch seconds, ISO 8601 or RFC 3339, never a fractional-second
@@ -795,7 +874,7 @@ export class DrupalBbRemote implements BbRemote {
         : typeof attrs.startedAt === 'number'
           ? Math.floor(attrs.startedAt)
           : Math.floor(new Date(attrs.startedAt).getTime() / 1000);
-    await this.api.update('bb_run/ticket', uuid, {
+    await this.api.update(type, uuid, {
       attributes: {
         state: 'running',
         heartbeat: t,
@@ -814,9 +893,17 @@ export class DrupalBbRemote implements BbRemote {
     });
   }
 
-  async markFailed(uuid: string, errorLog: string): Promise<void> {
+  markFailed(uuid: string, errorLog: string): Promise<void> {
+    return this.writeFailed(TICKET_RUN, uuid, errorLog);
+  }
+
+  private async writeFailed(
+    type: string,
+    uuid: string,
+    errorLog: string,
+  ): Promise<void> {
     const t = Math.floor(Date.now() / 1000);
-    await this.api.update('bb_run/ticket', uuid, {
+    await this.api.update(type, uuid, {
       attributes: {
         state: 'failed',
         error_log: errorLog,

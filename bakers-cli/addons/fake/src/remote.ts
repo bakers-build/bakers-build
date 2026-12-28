@@ -9,6 +9,7 @@ import type {
   AddonRegistration,
   BbRemote,
   ClaimedRun,
+  ClaimedThreadRun,
   ClaimOptions,
   ClaimWithheld,
   ConductorFileConfig,
@@ -19,10 +20,13 @@ import type {
   InboxMessage,
   InboxSnapshot,
   LeftoverTicket,
+  OpenThreadRun,
   RemotePlugin,
   RunMetrics,
   RunWriteAttributes,
   SiteToolClient,
+  Thread,
+  ThreadRemote,
   Ticket,
   TicketMetric,
   UncleanTicket,
@@ -357,8 +361,20 @@ export class FakeBbRemote implements BbRemote {
   /** Mirrors the server: a ticket with a place gets its run, any other needs a free place. */
   async claimNext(
     claim: ClaimOptions,
-  ): Promise<ClaimedRun | ClaimWithheld | null> {
+  ): Promise<ClaimedRun | ClaimedThreadRun | ClaimWithheld | null> {
     this.claims.push(claim);
+    const thread = claim.acceptsThreads ? this.threadQueue.shift() : undefined;
+    if (thread) {
+      const { runUuid, runId, threadUuid } = thread;
+      this.threadRuns.push({
+        runUuid,
+        runId,
+        threadUuid,
+        state: 'claimed',
+        closed: false,
+      });
+      return thread;
+    }
     const m = [...this.machines.values()].find((candidate) =>
       candidate.conductors.has(claim.conductorId),
     );
@@ -383,6 +399,47 @@ export class FakeBbRemote implements BbRemote {
         }
       : null;
   }
+
+  /** The threads by uuid. */
+  readonly threadSeeds = new Map<string, Thread>();
+  /** Thread runs waiting to be claimed; they need no free place. */
+  readonly threadQueue: ClaimedThreadRun[] = [];
+  /** Every claimed thread run as the server keeps it. */
+  readonly threadRuns: (OpenThreadRun & {
+    closed: boolean;
+    errorLog?: string;
+  })[] = [];
+
+  private threadRun(runUuid: string) {
+    const run = this.threadRuns.find((r) => r.runUuid === runUuid);
+    if (!run) throw new Error(`fake remote: no thread run ${runUuid}`);
+    return run;
+  }
+
+  readonly threads: ThreadRemote = {
+    get: async (uuid) => {
+      const thread = this.threadSeeds.get(uuid);
+      if (!thread) throw new Error(`fake remote: no thread ${uuid}`);
+      return thread;
+    },
+    openRuns: async () => this.threadRuns.filter((r) => !r.closed),
+    markRunning: async (uuid) => {
+      const run = this.threadRun(uuid);
+      // The server never revives an ended run.
+      if (run.state !== 'claimed') throw new Error('the run has ended');
+      run.state = 'running';
+    },
+    markFailed: async (uuid, errorLog) => {
+      Object.assign(this.threadRun(uuid), {
+        state: 'failed',
+        closed: true,
+        errorLog,
+      });
+    },
+    closeRun: async (uuid) => {
+      this.threadRun(uuid).closed = true;
+    },
+  };
 
   async getTicket(ticketUuid: string): Promise<Ticket> {
     const t = this.tickets[ticketUuid];
