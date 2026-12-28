@@ -1043,6 +1043,31 @@ describe('the worktree of an ended thread', () => {
     expect(existsSync(s.repo.worktree)).toBe(true);
   });
 
+  it.each([
+    ['its terminal closes', false],
+    ['its terminal does not close at first', true],
+  ])("is someone else's when the branch was there before, and stays when %s", async (_name, stuck) => {
+    const repo = repository();
+    const other = join(root, 'other');
+    repo.git('worktree', 'add', '-q', '-b', BRANCH, other, 'origin/main');
+    const s = worktreeThread({}, repo);
+    const { cleanupRun } = s.threads.executor;
+    if (stuck)
+      s.threads.executor.cleanupRun = () => Promise.reject(new Error('busy'));
+    await s.run();
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({ state: 'failed', closed: !stuck });
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    expect(run).toMatchObject({
+      closed: true,
+      errorLog: expect.stringContaining('exists already'),
+    });
+    expect(run).not.toHaveProperty('worktreeKept');
+    expect(existsSync(other)).toBe(true);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
   it('is not reported as kept when only closing the run failed, also without the remote', async () => {
     const s = worktreeThread();
     s.threads.executor.startRun = () => Promise.reject(new Error('no pane'));
@@ -1477,6 +1502,31 @@ describe('a thread whose start failed', () => {
     await s.conductor.tick();
     expect(run).toMatchObject({ state: 'cancelled', closed: true });
     expect(run).not.toHaveProperty('errorLog');
+  });
+
+  it('shows its reason also when its run cannot be read right after the failure', async () => {
+    const s = failing(({ remote }) => {
+      vi.spyOn(remote.threads, 'openRuns').mockRejectedValueOnce(
+        new Error('502'),
+      );
+    });
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([{ ...failed, closed: true }]);
+  });
+
+  it('is closed although it became unreadable before anything was started', async () => {
+    const s = setup();
+    const unreadable = () => Promise.reject(new Error('not readable'));
+    s.remote.threads.get = unreadable;
+    s.remote.threads.branchOf = unreadable;
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('not readable'),
+      },
+    ]);
   });
 
   it('has its terminal closed but its run left open when the failure cannot be written', async () => {

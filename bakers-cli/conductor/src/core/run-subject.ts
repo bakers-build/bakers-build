@@ -111,7 +111,7 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
   /** The agent runs; never throws. */
   async afterStart(_runtime: SlotChoice, _isolates: boolean): Promise<void> {}
 
-  /** The dispatch failed once a workspace existed; its session is stopped. */
+  /** The dispatch failed once a workspace existed; its session is stopped. Not called for a thread. */
   async afterFailure(
     _ws: EnsuredWorkspace,
     _env: Record<string, string>,

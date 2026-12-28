@@ -430,6 +430,11 @@ export class Conductor {
   private readonly threadExecutor: BbExecutor | undefined;
   /** Thread runs whose terminal was missing at the last check. */
   private readonly terminalMissing = new Set<string>();
+  /**
+   * Thread runs that failed before a worktree could exist, so one on their branch is someone else's.
+   * shortcut: lost on a restart, record it on the server if a branch clash ever happens in practice.
+   */
+  private readonly threadsWithoutWorktree = new Set<string>();
   private readonly workspace: BbWorkspace;
   private readonly agents: ResolvedAgent[];
   private readonly logger: ConductorLogger;
@@ -1157,18 +1162,20 @@ export class Conductor {
   }
 
   /**
-   * Ends a thread whose start failed. It shows its reason at once; the ticks
-   * after this one go on until its run is closed.
+   * Ends a thread whose start failed. It shows its reason at once, unless that
+   * cannot be written; the ticks after this one go on until its run is closed.
    */
   private async failThread(
     threads: ThreadRemote,
-    { runUuid, runId, threadUuid }: ClaimedThreadRun,
+    { run: { runUuid, runId, threadUuid }, mayHaveWorktree }: ThreadSubject,
     reason: string,
   ): Promise<void> {
+    if (!mayHaveWorktree) this.threadsWithoutWorktree.add(runUuid);
     let run: OpenThreadRun = { runUuid, runId, threadUuid, state: 'claimed' };
     try {
       // Read again: its owner may have ended it meanwhile, which is no failure.
-      const open = await threads.openRuns(this.id);
+      // Unread, the reason is still written: the server refuses it for an ended run.
+      const open = await threads.openRuns(this.id).catch(() => []);
       run = open.find((r) => r.runUuid === runUuid) ?? run;
       if (isActive(run)) {
         await threads.markFailed(runUuid, reason);
@@ -1216,7 +1223,11 @@ export class Conductor {
       await this.removeCopy({ runUuid, runId, threadUuid });
       let kept: KeptWorktree | undefined;
       // Before the run closes: a ticket on this branch may start right after.
-      if (worktreePath !== this.checkoutRoot && worktreePath !== path) {
+      if (
+        !this.threadsWithoutWorktree.has(runUuid) &&
+        worktreePath !== this.checkoutRoot &&
+        worktreePath !== path
+      ) {
         const branchName = await threads.branchOf(threadUuid);
         if (branchName)
           kept = await this.serialGit(() =>
@@ -1240,6 +1251,7 @@ export class Conductor {
       } else if (isActive({ state })) return;
       await threads.closeRun(runUuid, kept);
       this.terminalMissing.delete(runUuid);
+      this.threadsWithoutWorktree.delete(runUuid);
       this.runRuntimes.delete(runUuid);
       this.signalUi();
       this.logger.info(
@@ -2577,6 +2589,7 @@ export class Conductor {
       await this.dispatch(subject, at);
       subject.onDispatched();
     } catch (err) {
+      // A thread goes to `failThread`; the rest is about tickets.
       // BB-149: terminalise the run to `failed` with the error captured,
       // instead of leaving it `claimed` to expire after the ~300s lease (the
       // old silent stall). `failed` is a terminal sibling of `expired`
@@ -2594,7 +2607,7 @@ export class Conductor {
       );
       const { threads } = this.remote;
       if (subject instanceof ThreadSubject && threads)
-        return this.failThread(threads, subject.run, String(err));
+        return this.failThread(threads, subject, String(err));
       // A failed dispatch keeps no per-run runtime state behind.
       this.runRuntimes.delete(run.runUuid);
       if (at.worktree) {

@@ -51,6 +51,8 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   readonly key: string;
   private thread: Thread | undefined;
   private copied = false;
+  /** Whether a worktree and branch of its own may exist, also when their creation failed. */
+  mayHaveWorktree = false;
 
   constructor(
     run: ClaimedThreadRun,
@@ -197,7 +199,9 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     const { branchName } = t;
     if (branchName)
       return host.serialGit(() =>
-        createThreadWorktree(host, { ...t, branchName }),
+        createThreadWorktree(host, { ...t, branchName }, () => {
+          this.mayHaveWorktree = true;
+        }),
       );
     const { checkoutRoot } = host;
     if (!runtime.isolates)
