@@ -94,7 +94,7 @@ final class EntityDetailCardFormTest extends KernelTestBase {
    */
   public function testMachineConnectionLink(): void {
     foreach (['ssh://user@[::1]:2222', 'https://host/path?q=value', NULL] as $url) {
-      $this->machine->set('connection_url', $url)->save();
+      $this->machine->set('direct_url', $url)->save();
       [$form] = $this->open('identity');
       self::assertArrayNotHasKey('connection_url', $form);
       $rows = $form['readonly']['#props']['items'];
@@ -108,25 +108,38 @@ final class EntityDetailCardFormTest extends KernelTestBase {
   }
 
   /**
-   * The card offers the SSH command of the address as stored now.
+   * The card offers a command for each way in, the direct one first.
    */
   public function testMachineSshCommand(): void {
-    $commands = [
-      'ssh://old@100.64.0.10:22' => 'ssh old@100.64.0.10',
-      'ssh://new@100.64.0.10:22' => 'ssh new@100.64.0.10',
-      'https://host/path' => NULL,
-      'ssh://$(id)@host' => NULL,
-      '' => NULL,
+    $private = ['Copy the private network SSH command' => 'ssh bakers@bb-host-alpha'];
+    $cases = [
+      ['ssh://old@100.64.0.10:22', FALSE, ['Copy the SSH command' => 'ssh old@100.64.0.10']],
+      ['ssh://new@100.64.0.10:22', TRUE, ['Copy the SSH command' => 'ssh new@100.64.0.10'] + $private],
+      ['https://host/path', FALSE, []],
+      ['https://host/path', TRUE, $private],
+      ['ssh://$(id)@host', FALSE, []],
+      [NULL, TRUE, $private],
+      [NULL, FALSE, []],
     ];
-    foreach ($commands as $url => $command) {
-      $this->machine->set('connection_url', $url === '' ? NULL : $url)->save();
+    foreach ($cases as [$url, $joined, $expected]) {
+      $this->machine->set('direct_url', $url)->set('vpn_joined', $joined)->save();
       [$form] = $this->open('identity');
-      if ($command === NULL) {
-        self::assertArrayNotHasKey('ssh_command', $form, $url);
+      if ($expected === []) {
+        self::assertArrayNotHasKey('ssh_command', $form, (string) $url);
         continue;
       }
-      self::assertSame('bb_theme:setup_command', $form['ssh_command']['#component']);
-      self::assertSame($command, $form['ssh_command']['#props']['command']);
+      $commands = [];
+      $notes = [];
+      foreach ($form['ssh_command'][0]['#slots']['content'] as $element) {
+        if ($element['#component'] === 'bb_theme:note') {
+          $notes[] = (string) $element['#slots']['body']['#plain_text'];
+          continue;
+        }
+        self::assertSame('bb_theme:setup_command', $element['#component']);
+        $commands[$element['#props']['label']] = $element['#props']['command'];
+      }
+      self::assertSame($expected, $commands);
+      self::assertSame($joined ? ['Only in the private network. Run bakers tailscale up once on your computer.'] : [], $notes);
     }
   }
 
@@ -134,7 +147,7 @@ final class EntityDetailCardFormTest extends KernelTestBase {
    * Who may not see the machine gets no card, so no command either.
    */
   public function testStrangerGetsNoSshCommand(): void {
-    $this->machine->set('connection_url', 'ssh://user@host')->save();
+    $this->machine->set('direct_url', 'ssh://user@host')->set('vpn_joined', TRUE)->save();
     $this->setCurrentUser($this->account('card-stranger', ['view own bb_machine']));
     $this->expectException(AccessDeniedHttpException::class);
     $this->open('identity');

@@ -556,6 +556,73 @@ describe('Conductor', () => {
     });
   });
 
+  describe('the private network state published by an addon', () => {
+    const address = 'ssh://bakers@bb-box-1';
+    async function serving(config = {}) {
+      const remote = new FakeBbRemote();
+      const heartbeat = vi.spyOn(remote, 'heartbeat');
+      const conductor = await testConductor({
+        config: makeConfig(config),
+        remote,
+        ...recorded(new RecordingExecutor(), new FakeWorkspace()),
+      });
+      conductor.claimServeProcess();
+      await conductor.start();
+      const sent = () =>
+        heartbeat.mock.calls.map(([{ connection_url, vpn_joined }]) => [
+          connection_url,
+          vpn_joined,
+        ]);
+      return { conductor, heartbeat, sent };
+    }
+
+    it('goes out with the next heartbeat only, also beside a manual address', async () => {
+      const { conductor, sent } = await serving({
+        connection_url: 'https://manual.example',
+      });
+      conductor.publishVpnJoined(true);
+      conductor.publishConnectionUrl(address);
+      await conductor.tick();
+      await conductor.tick();
+      expect(sent()).toEqual([
+        [undefined, true],
+        [undefined, undefined],
+      ]);
+    });
+
+    it('is never joined with connection_url: null, which hides every address', async () => {
+      const { conductor, sent } = await serving({ connection_url: null });
+      conductor.publishVpnJoined(true);
+      await conductor.tick();
+      expect(sent()).toEqual([[undefined, false]]);
+    });
+
+    it('is kept until a heartbeat succeeds, the newest state winning', async () => {
+      const { conductor, heartbeat, sent } = await serving();
+      heartbeat.mockRejectedValueOnce(new HttpError(503, 'HTTP 503', {}));
+      conductor.publishVpnJoined(true);
+      await expect(conductor.tick()).rejects.toThrow('HTTP 503');
+      conductor.publishVpnJoined(false);
+      await conductor.tick();
+      expect(sent()).toEqual([
+        [undefined, true],
+        [undefined, false],
+      ]);
+    });
+
+    it('survives a refused address', async () => {
+      const { conductor, heartbeat, sent } = await serving();
+      heartbeat.mockRejectedValueOnce(new HttpError(422, '422', {}));
+      conductor.publishVpnJoined(true);
+      conductor.publishConnectionUrl(address);
+      await conductor.tick();
+      expect(sent()).toEqual([
+        [address, true],
+        [undefined, true],
+      ]);
+    });
+  });
+
   it('starts without the connection address when the server refuses it', async () => {
     const remote = new FakeBbRemote();
     const register = vi
