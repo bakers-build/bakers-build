@@ -145,6 +145,17 @@ Feature: AI proposals are reviewed before anything is booked
     Then the page shows "the discarded entries were not restored. Nothing was changed."
     And "north-lead" of "Time capture" on "2027-04-05" totals 1200 seconds
 
+  Scenario: An outdated Submit week says that the week has changed
+    Given the AI proposes "1:00" on "2027-05-03" and "0:30" on "2027-05-04" for project "Time capture"
+    When I open the week of "2027-05-03"
+    And I press "Save Mon 03"
+    And I press "Save Tue 04"
+    Then the week shows the card "This week is not submitted" marked "Draft"
+    When the AI proposes "1:00" on "2027-05-05" and "0:30" on "2027-05-06" for project "Time capture"
+    And I submit the week
+    Then the page shows "This week has changed since you opened it."
+    And the week shows the card "Time proposal for review" marked "Not booked"
+
   Scenario: Enter in a cell saves the week, not the first day
     Given the AI proposes "1:00" on "2027-04-12" and "0:30" on "2027-04-13" for project "Time capture"
     When I open the week of "2027-04-12"
