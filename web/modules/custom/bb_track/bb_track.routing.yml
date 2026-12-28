@@ -132,6 +132,7 @@ entity.bb_track_submission.canonical:
   path: '/time/submission/{bb_track_submission}'
   defaults:
     _controller: '\Drupal\bb_track\Controller\SubmissionController::week'
+  methods: [GET]
   requirements:
     _entity_access: 'bb_track_submission.view'
     _user_is_logged_in: 'TRUE'
