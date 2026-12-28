@@ -574,6 +574,8 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
       '#component' => 'bb_theme:zone',
       '#props' => $props + ['inset' => 'none', 'gap' => 'md'],
       '#slots' => ['content' => $content],
+      // Form API numbered the controls: a zone takes the place of its first.
+      '#weight' => $content[0]['#weight'] ?? 0,
     ];
     if ($element['#plain_page']) {
       self::leaveRequiredToServer($element['terms']);
