@@ -64,6 +64,15 @@ trait BillingSheetFixtureTrait {
   }
 
   /**
+   * Marks the stored worklog non-billable.
+   */
+  private function makeNonBillable(Worklog $entry): void {
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($entry->id());
+    assert($stored instanceof Worklog);
+    $stored->setNonBillable(TRUE)->save();
+  }
+
+  /**
    * Marks the worklog voided in storage, as a replacing edit does.
    */
   private function voidWorklog(Worklog $entry): void {

@@ -134,6 +134,11 @@ foreach (["open", "draft", "billed"] as $kind) {
     $entry->get("billing_status")->value === $kind ?: throw new \RuntimeException("billing status lost: $kind");
   }
 }
+// An entry the release stored as open can become non-billable.
+$open = $types->getStorage("bb_track_worklog")->loadByProperties(["description" => "Update open"]);
+$open = reset($open);
+$open->setNonBillable(TRUE)->save();
+$types->getStorage("bb_track_worklog")->loadUnchanged($open->id())->isNonBillable() ?: throw new \RuntimeException("open worklog did not become non-billable");
 // A fixed fee becomes one single fee, not released; only the billed sheet holds it.
 foreach (["billed" => ["single"], "draft" => []] as $kind => $fees) {
   foreach ($types->getStorage("bb_track_account")->loadByProperties(["name" => "Update fee $kind"]) as $fixed) {

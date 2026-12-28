@@ -381,6 +381,7 @@ final class WorklogFormTest extends KernelTestBase {
    * A proposed entry's context carries the Proposed badge.
    */
   public function testProposedEntryShowsProposedBadge(): void {
+    $this->useTheme();
     $this->actAs($this->employee);
     $proposal = Submission::create(['state' => 'proposed']);
     $proposal->save();
@@ -397,6 +398,161 @@ final class WorklogFormTest extends KernelTestBase {
     $entry->save();
     $form = $this->container->get('form_builder')->getForm(WorklogForm::class, $entry);
     self::assertSame('Proposed', (string) $form['context']['state']['#props']['label']);
+  }
+
+  /**
+   * The dialog of a proposed entry: facts, source and Remove entry.
+   */
+  public function testProposedEntryDialogShowsSourceAndRemove(): void {
+    $this->actAs($this->employee);
+    $entry = $this->proposedEntry();
+    $this->pushFormRequest('/time/' . $entry->uuid() . '/edit', [
+      '_wrapper_format' => 'island_dialog',
+      'destination' => '/workspace-a/time?mode=week&date=2026-10-06',
+    ]);
+    $form = $this->container->get('form_builder')->getForm(WorklogForm::class, $entry);
+    self::assertSame('Proposed entry', (string) $form['#title']);
+    $hull = $form[WrappedRouteRenderer::HULL_PROPERTY];
+    self::assertSame(['badge' => 'Not booked', 'meta' => 'Tue 06 Oct 2026'], $hull['props']);
+    $remove = $hull['slots']['actions_start']['#props'];
+    self::assertSame('Remove entry', $remove['label']);
+    self::assertStringContainsString('/time/' . $entry->uuid() . '/delete', (string) $remove['attributes']->toArray()['data-hx-get']);
+    self::assertArrayNotHasKey('delete', $form);
+    self::assertArrayNotHasKey('context', $form);
+    self::assertArrayNotHasKey('change', $form);
+    $source = json_encode($form['source']['block'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+    self::assertStringContainsString('prepare-time', $source);
+    self::assertStringContainsString('2026-10-06/T-1', $source);
+    self::assertSame('Apply', (string) $form[WrappedRouteRenderer::ACTIONS_SLOT_PROPERTY]['submit']['#value']);
+    self::assertSame('facet', $form['project']['#picker_appearance']);
+    self::assertSame('facet', $form['account_wrapper']['account']['#picker_appearance']);
+  }
+
+  /**
+   * A proposed entry without a stored source shows no source block.
+   */
+  public function testProposedEntryWithoutSourceShowsNoSourceBlock(): void {
+    $this->actAs($this->employee);
+    $form = $this->container->get('form_builder')->getForm(WorklogForm::class, $this->proposedEntry(FALSE));
+    self::assertArrayNotHasKey('source', $form);
+  }
+
+  /**
+   * Apply changes a proposed entry and leaves it proposed.
+   */
+  public function testApplyKeepsTheEntryProposed(): void {
+    $this->actAs($this->employee);
+    $entry = $this->proposedEntry();
+    $state = new FormState();
+    $state->addBuildInfo('args', [$entry]);
+    $state->setValues([
+      'expected_version' => $entry->version(),
+      'duration' => '0:45',
+      'description' => 'Shorter',
+      'project' => [(string) $this->projectP->id()],
+      'non_billable' => 1,
+      'op' => 'Apply',
+    ]);
+    $this->container->get('form_builder')->submitForm(WorklogForm::class, $state);
+    self::assertSame([], $state->getErrors());
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($entry->id());
+    self::assertInstanceOf(Worklog::class, $stored);
+    self::assertSame(['proposed', 2700, 'Shorter', '2026-10-06', TRUE], [
+      $stored->get('state')->value,
+      (int) $stored->get('duration_seconds')->value,
+      $stored->get('description')->value,
+      $stored->get('work_date')->value,
+      $stored->isNonBillable(),
+    ]);
+  }
+
+  /**
+   * Record time stores Non-billable; without it time stays billable.
+   */
+  public function testRecordTimeStoresNonBillable(): void {
+    $this->actAs($this->employee);
+    foreach ([1, 0] as $non_billable) {
+      $state = $this->submitAdd([
+        'work_date' => '2026-10-06',
+        'duration' => '1:00',
+        'project' => $this->autocomplete($this->projectP),
+        'description' => 'Choice ' . $non_billable,
+      ] + ($non_billable ? ['non_billable' => 1] : []));
+      self::assertSame([], $state->getErrors());
+      $found = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadByProperties(['description' => 'Choice ' . $non_billable]);
+      $entry = reset($found);
+      self::assertInstanceOf(Worklog::class, $entry);
+      self::assertSame((bool) $non_billable, $entry->isNonBillable());
+    }
+  }
+
+  /**
+   * Non-billable is refused aloud when a draft sheet took the entry meanwhile.
+   */
+  public function testNonBillableIsRefusedOnceOnDraftSheet(): void {
+    $this->installEntitySchema('bb_track_billing_sheet');
+    $this->actAs($this->employee);
+    $entry = $this->createRecorded($this->employee);
+    $this->container->get('database')->update('bb_track_worklog')
+      ->fields(['billing_status' => 'draft', 'billing_sheet_id' => 1])->condition('id', $entry->id())->execute();
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog');
+    $drafted = $storage->loadUnchanged($entry->id());
+    self::assertInstanceOf(Worklog::class, $drafted);
+    $form_state = $this->submitEdit($drafted, [
+      'work_date' => $drafted->get('work_date')->value,
+      'duration' => '1:00',
+      'project' => $this->autocomplete($this->projectP),
+      'description' => 'Changed',
+      'non_billable' => 1,
+    ]);
+    self::assertSame(['This entry is on a billing sheet and stays billable.'], array_values(array_map('strval', $form_state->getErrors())));
+    $stored = $storage->loadUnchanged($entry->id());
+    self::assertInstanceOf(Worklog::class, $stored);
+    self::assertNotSame('Changed', $stored->get('description')->value);
+  }
+
+  /**
+   * Makes bb_theme, whose components label the fields, the site's theme.
+   */
+  private function useTheme(): void {
+    $this->container->get('theme_installer')->install(['bb_theme']);
+    $this->config('system.theme')->set('default', 'bb_theme')->save();
+    $this->container->get('theme.manager')->resetActiveTheme();
+  }
+
+  /**
+   * An entry the employee's proposal suggests, with a source by default.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
+   */
+  private function proposedEntry(bool $sourced = TRUE): Worklog {
+    $this->useTheme();
+    $proposal = Submission::create(['state' => 'proposed']);
+    $proposal->save();
+    if ($sourced) {
+      return $this->container->get('bb_track.activity_input')->input([
+        'source_system' => 'prepare-time',
+        'source_key' => '2026-10-06/T-1',
+        'source_version' => '1',
+        'work_date' => '2026-10-06',
+        'description' => 'Proposed work',
+        'project_id' => (int) $this->projectP->id(),
+        'duration_seconds' => 3600,
+        'submission_id' => (int) $proposal->id(),
+      ]);
+    }
+    $entry = Worklog::create([
+      'owner_user_id' => $this->employee->id(),
+      'work_date' => '2026-10-06',
+      'timezone' => 'UTC',
+      'duration_seconds' => 3600,
+      'description' => 'Proposed work',
+      'project_id' => $this->projectP->id(),
+      'state' => 'proposed',
+      'submission_id' => $proposal->id(),
+    ]);
+    $entry->save();
+    return $entry;
   }
 
   /**

@@ -135,6 +135,59 @@ final class BillingStatusTest extends WorkTimeTestBase {
   }
 
   /**
+   * An open entry switches to non-billable and back; the version follows.
+   */
+  public function testOpenEntrySwitchesToNonBillableAndBack(): void {
+    $entry = $this->worklog('2026-08-04');
+    $version = $this->load($entry)->version();
+    $changed = $this->load($entry);
+    self::assertFalse($changed->isNonBillable());
+    $changed->setNonBillable(TRUE)->save();
+    self::assertSame('non_billable', $this->billingStatus($entry));
+    self::assertTrue($this->load($entry)->isNonBillable());
+    self::assertNotSame($version, $this->load($entry)->version());
+    $this->load($entry)->setNonBillable(FALSE)->save();
+    self::assertSame('open', $this->billingStatus($entry));
+    self::assertSame($version, $this->load($entry)->version());
+  }
+
+  /**
+   * An entry on a billing sheet is refused, on the entity and in storage.
+   */
+  public function testSheetEntryCannotBecomeNonBillable(): void {
+    $entry = $this->worklog('2026-08-04');
+    $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $version = $this->load($entry)->version();
+    foreach (['draft', 'billed'] as $status) {
+      if ($status === 'billed') {
+        $this->sheets()->bill($sheet, 'INV-1');
+      }
+      try {
+        $this->load($entry)->setNonBillable(TRUE);
+        self::fail('Not refused.');
+      }
+      catch (\DomainException $error) {
+        self::assertSame('This entry is on a billing sheet and stays billable.', $error->getMessage());
+      }
+      // Unchecked stays a no-op.
+      $this->load($entry)->setNonBillable(FALSE);
+      self::assertSame($status, $this->billingStatus($entry));
+      // A sheet change alone is no concurrent edit.
+      self::assertSame($version, $this->load($entry)->version());
+    }
+  }
+
+  /**
+   * The storage refuses the switch on a sheet member, whoever sets the field.
+   */
+  public function testStorageRefusesNonBillableDraftMember(): void {
+    $entry = $this->worklog('2026-08-04');
+    $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $this->assertGuarded(fn() => $this->load($entry)->set('billing_status', 'non_billable')->save());
+    self::assertSame('draft', $this->billingStatus($entry));
+  }
+
+  /**
    * An owner's ordinary edit of a draft member keeps it draft.
    */
   public function testOwnerEditOfDraftMemberKeepsDraft(): void {

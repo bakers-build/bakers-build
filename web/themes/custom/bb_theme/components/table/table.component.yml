@@ -399,6 +399,7 @@ props:
                     - stack
                     - run_sign
                     - state_chip
+                    - entries
                   title: Cell kind
                 value:
                   type: string
@@ -411,7 +412,8 @@ props:
                     A `text` cell whose value is abbreviated: the unabbreviated
                     value and its calculation. Shown when the value is hovered
                     or focused, dismissed with Escape; the value becomes
-                    focusable when set.
+                    focusable when set. On an `entries` cell: the tooltip line,
+                    e.g. "2 entries · 0:45 + 0:15 · click to edit".
                 working:
                   type: boolean
                   title: Working
@@ -501,6 +503,8 @@ props:
                     icon-only `action` it is the accessible name and is expected
                     to be a SENTENCE naming the effect, because `button` moves
                     it into `aria-label`.
+                    On an `entries` cell: the accessible name with day, row,
+                    sum, count and "edit".
                 tone:
                   type: string
                   enum:
@@ -812,7 +816,8 @@ props:
                     dialog URL, `target` the overlay (`#bakers-overlay`),
                     `select` `dialog`, `swap` `innerHTML`. Normally paired with
                     `href`. An `input` cell uses the same set on its corner
-                    entry link, paired with `url`.
+                    entry link, paired with `url`. An `entries` cell uses it on
+                    the whole cell, paired with `url`.
                   additionalProperties: false
                   properties:
                     get:
@@ -857,7 +862,9 @@ props:
                     and filled, error red and marked invalid. Proposed and day
                     off are also said in the accessible name. Absent, the input
                     is drawn as before. On a cell of another kind only error
-                    applies: it draws the red border around the cell.
+                    applies: it draws the red border around the cell. An
+                    `entries` cell draws recorded, proposed and error the same
+                    way.
                 described_by:
                   type: string
                   title: Input described by
@@ -1025,6 +1032,12 @@ props:
                   description: >-
                     A `person` cell: the dashed empty avatar of an unassigned
                     ticket.
+                count:
+                  type: integer
+                  title: Entry count
+                  description: >-
+                    An `entries` cell: how many entries `value` sums up, drawn
+                    as the bubble at the corner.
   additionalProperties: false
 variants:
   ticket_list:

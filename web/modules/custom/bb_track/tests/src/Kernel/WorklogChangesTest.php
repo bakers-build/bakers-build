@@ -9,6 +9,7 @@ use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\bb_core\Kernel\OgScopeFixtureTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\bb_track\Entity\Account;
 use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\Entity\WorklogChange;
 use Drupal\bb_track\WorklogChanges;
@@ -170,6 +171,30 @@ final class WorklogChangesTest extends KernelTestBase {
     $this->actAs($this->world['L']);
     $this->load($entry)->save();
     self::assertSame([], $this->rows($entry));
+  }
+
+  /**
+   * A lead's switch to non-billable is audited; a sheet change is not.
+   */
+  public function testOnlyTheNonBillableSwitchIsAudited(): void {
+    $entry = $this->teamEntry('M', 'P1');
+    $this->actAs($this->world['L']);
+    $this->load($entry)->setNonBillable(TRUE)->save();
+    $rows = $this->rows($entry);
+    self::assertCount(1, $rows);
+    self::assertSame(['billing_status', 'No', 'Yes'], [
+      $rows[0]->get('field')->value,
+      $rows[0]->get('old_value')->value,
+      $rows[0]->get('new_value')->value,
+    ]);
+    $this->load($entry)->setNonBillable(FALSE)->save();
+    self::assertCount(2, $this->rows($entry));
+    $account = $entry->get('account_id')->entity;
+    assert($account instanceof Account);
+    $date = (string) $entry->get('work_date')->value;
+    $this->container->get('bb_track.billing_sheets')->create($account, $date, $date, [$entry->uuid()], NULL);
+    self::assertSame('draft', $this->load($entry)->get('billing_status')->value);
+    self::assertCount(2, $this->rows($entry));
   }
 
   /**

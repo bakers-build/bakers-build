@@ -133,10 +133,15 @@ Then(
   async ({ page }, row: string, value: string, column: string) => {
     const cell = await gridCell(page, row, column);
     // The employee's own week is editable: its cells are inputs, and a day
-    // with several entries is a locked link that names the count.
+    // with several entries is a link that names sum and count.
     const input = cell.locator('input[type="text"]');
     if (await input.count()) {
       await expect(input).toHaveValue(value);
+      return;
+    }
+    const entries = cell.getByRole('link', { name: /, \d+ entries, edit/ });
+    if (await entries.count()) {
+      await expect(entries).toHaveText(value);
       return;
     }
     await expect(cell).toHaveText(new RegExp(`^\\s*${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( · \\d+ entries)?\\s*$`));
