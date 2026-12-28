@@ -79,13 +79,16 @@ final class ThreadClaimRules implements RunClaimRulesInterface {
   /**
    * {@inheritdoc}
    */
-  public function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor): void {
+  public function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor, bool $follows_thread_labels): void {
     $this->projectGuard->assertProjectMatch($subject, $conductor, $this->noun());
     if ($subject->getConductor()?->id() !== $conductor->id()) {
       throw new ClaimConflictException('claim_conflict: thread belongs to another runner.');
     }
     if ($subject->getThreadState() !== 'waiting') {
       throw new ClaimConflictException('claim_conflict: thread does not wait for its runner.');
+    }
+    if (!$follows_thread_labels && !$subject->get('labels')->isEmpty()) {
+      throw new ClaimConflictException('claim_conflict: the runner would ignore the labels of the thread.');
     }
     $this->projectGuard->assertOwnerAccess($subject, $conductor);
   }

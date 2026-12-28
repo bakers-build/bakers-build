@@ -61,3 +61,8 @@ The *current runner* is your own runner of the checkout you opened `bakers ui` i
 - **Running** shows the name to look for in your terminal client. `bakers ui` opens no terminal itself. While the runner is offline, the state is marked *not checked*.
 - **New** means created but not started. The refusal is shown once, right after creating; end the thread and create another.
 - Threads on any other runner are listed without actions, your own ones included.
+
+A running thread whose terminal is gone, closed by you or by a restart of the machine, ends by itself with the reason *its terminal is gone*.
+
+- The runner finds the terminal by its name. Do not rename it: the thread would end, and lose a sandbox copy, while its agent goes on.
+- If the terminal client cannot be asked, the thread stays *running*. So does one whose agent quit in a terminal that is still open.

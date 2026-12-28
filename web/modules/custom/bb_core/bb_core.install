@@ -229,3 +229,14 @@ function bb_core_update_11015(): void {
   // Only as the bundle key does its column become required.
   $manager->updateFieldStorageDefinition($manager->getFieldStorageDefinition('type', 'bb_run'));
 }
+
+/**
+ * Installs the labels of a thread, none for existing threads.
+ */
+function bb_core_update_11016(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getFieldStorageDefinition('labels', 'bb_thread') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_thread')['labels'];
+    $manager->installFieldStorageDefinition('labels', 'bb_thread', 'bb_core', $definition);
+  }
+}

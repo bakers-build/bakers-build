@@ -63,7 +63,7 @@ final class TestSubjectClaimRules implements RunClaimRulesInterface {
   /**
    * {@inheritdoc}
    */
-  public function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor): void {
+  public function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor, bool $follows_thread_labels): void {
     $this->projectGuard->assertProjectMatch($subject, $conductor, $this->noun());
     $this->projectGuard->assertOwnerAccess($subject, $conductor);
   }

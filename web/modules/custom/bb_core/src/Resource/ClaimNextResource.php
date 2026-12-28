@@ -66,7 +66,9 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    * Selects the runner's next waiting thread, else the highest-priority
    * dispatchable ticket, and creates a run entity. Returns 204 No Content when
    * the queue is empty. A client that does not send accepts_threads: true
-   * cannot open a thread, so it gets tickets only.
+   * cannot open a thread, so it gets tickets only. One that does not send
+   * accepts_thread_labels: true would ignore a thread's labels, so it gets
+   * threads without labels only.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request carrying conductor attributes.
@@ -75,11 +77,13 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    *   A 201 run, 200 with refusal metadata, or 204 without a candidate.
    */
   public function process(Request $request): ResourceResponse {
+    $attributes = $this->requestAttributes($request);
     $result = $this->runClaim->claimNextResult(
       $this->registrar->callerConductor($this->registrationId($request), $this->currentUser, FALSE),
       $this->leaseSeconds($request),
       $this->excludeTickets($request),
-      ($this->requestAttributes($request)['accepts_threads'] ?? FALSE) === TRUE ? NULL : ['bb_ticket'],
+      ($attributes['accepts_threads'] ?? FALSE) === TRUE ? NULL : ['bb_ticket'],
+      ($attributes['accepts_thread_labels'] ?? FALSE) === TRUE,
     );
     if ($result->capacity !== NULL) {
       return new ResourceResponse(new JsonApiDocumentTopLevel(

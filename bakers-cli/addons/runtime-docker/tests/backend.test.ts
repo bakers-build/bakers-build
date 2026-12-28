@@ -297,6 +297,54 @@ describe('runtime-docker wrap', () => {
   });
 });
 
+describe('runtime-docker for a thread', () => {
+  it('runs in its copy with a Git directory of its own and removes only its container', async () => {
+    const copy = join(root, 'threads/thread-1a2b3c4d');
+    const { gitDir } = createRunClone({
+      parent: join(root, 'main'),
+      workspace: copy,
+      gitDir: join(root, 'storage/thread.git'),
+      branch: 'thread-1a2b3c4d',
+      commit: 'HEAD',
+    });
+    const containers = new Map([
+      ['r-uuid', 'ticket'],
+      ['r-2', 'thread'],
+    ]);
+    const d = deps();
+    const { exec } = d;
+    d.exec = async (file, args) => {
+      if (args[0] === 'ps') {
+        const uuid = args.at(-1)?.split('=').at(-1) ?? '';
+        return { stdout: containers.get(uuid) ?? '' };
+      }
+      if (args[0] === 'rm')
+        for (const [uuid, id] of containers)
+          if (args.includes(id)) containers.delete(uuid);
+      return exec(file, args);
+    };
+    const runtime = dockerRuntime({}, d);
+    await runtime.wrap(launch());
+    const run = {
+      uuid: 'r-2',
+      id: 8,
+      ticket: { uuid: 't', identifier: 'thread-1a2b3c4d', worktreePath: copy },
+    };
+    const out = await runtime.wrap(
+      launch({ run, workspacePath: copy, gitDir }),
+    );
+    expect(out.command).toContain(`'${copy}:${copy}'`);
+    expect(out.command).toContain(`'${gitDir}:${join(copy, '.git')}'`);
+    expect(out.command).not.toContain(common);
+    expect(out.command).not.toContain(ws);
+
+    await runtime.cleanup({ uuid: 'r-2', id: 8 });
+    expect([...containers.values()]).toEqual(['ticket']);
+    expect(existsSync(join(cache, 'bakers/runtime/r-2'))).toBe(false);
+    expect(existsSync(join(cache, 'bakers/runtime/r-uuid'))).toBe(true);
+  });
+});
+
 describe('runtime-docker cleanup', () => {
   it('removes only this run container and its home', async () => {
     const home = join(cache, 'bakers/runtime/r-uuid');
@@ -330,7 +378,7 @@ describe('runtime-docker cleanup', () => {
     expect(calls.map(([, a]) => a[0])).toEqual(['ps']);
   });
 
-  it('tolerates a missing docker', async () => {
+  it('reports a missing docker, which may still run the container', async () => {
     const d = deps({
       exec: async () => {
         throw new Error('spawn docker ENOENT');
@@ -338,8 +386,7 @@ describe('runtime-docker cleanup', () => {
     });
     await expect(
       dockerRuntime({}, d).cleanup({ uuid: 'r-uuid', id: 7 }),
-    ).resolves.toBeUndefined();
-    expect(warnings).toContain('runtime container cleanup failed');
+    ).rejects.toThrow('spawn docker ENOENT');
   });
 
   it('keeps the home when container removal fails', async () => {
@@ -352,7 +399,9 @@ describe('runtime-docker cleanup', () => {
     };
     const runtime = dockerRuntime({}, d);
     await runtime.wrap(launch());
-    await runtime.cleanup({ uuid: 'r-uuid', id: 7 });
+    await expect(runtime.cleanup({ uuid: 'r-uuid', id: 7 })).rejects.toThrow(
+      'busy',
+    );
     expect(existsSync(join(cache, 'bakers/runtime/r-uuid'))).toBe(true);
   });
 

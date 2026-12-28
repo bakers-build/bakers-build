@@ -63,11 +63,13 @@ interface RunClaimRulesInterface {
    *   The freshly reloaded subject.
    * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
    *   The conductor requesting the claim.
+   * @param bool $follows_thread_labels
+   *   Whether the conductor's client follows the labels of a thread.
    *
    * @throws \Drupal\bb_core\Claim\ClaimConflictException
    *   Thrown when any eligibility dimension is not satisfied.
    */
-  public function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor): void;
+  public function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor, bool $follows_thread_labels): void;
 
   /**
    * Takes a further lock that is held until the claim has ended.

@@ -8,6 +8,7 @@ use Drupal\Core\Database\Connection;
 use Drupal\Core\Database\Statement\FetchAs;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Hook\ThreadHooks;
 use Drupal\bb_core\Workspace\Transfer\TransferContext;
 use Drupal\bb_core\Workspace\Transfer\TransferInventory;
 use Drupal\bb_core\Workspace\Transfer\WorkspaceTransferStepInterface;
@@ -16,9 +17,11 @@ use Drupal\bb_core\Workspace\Transfer\WorkspaceTransferStepInterface;
  * Reuses the target's terms where they match, and moves the rest.
  *
  * A source term matches a target term of the same vocabulary by key, else by
- * name, case-insensitively. Tickets and templates are repointed to the match
- * with direct writes, so no label reaction, activity or notification fires;
- * the source term stays behind unused. A term without a match moves.
+ * name, case-insensitively. Tickets, templates and threads are repointed to
+ * the match with direct writes, so no label reaction, activity or notification
+ * fires; the source term stays behind unused. A term without a match moves.
+ * A started thread ends first when its label would get another name: the label
+ * may choose its agent or runtime.
  */
 final class TermStep implements WorkspaceTransferStepInterface {
 
@@ -30,10 +33,12 @@ final class TermStep implements WorkspaceTransferStepInterface {
   private const array COLUMNS = [
     'bb_ticket' => ['ticket_type', 'recipe'],
     'bb_ticket_template' => ['ticket_type', 'recipe'],
+    'bb_thread' => [],
   ];
 
   public function __construct(
     private readonly Connection $database,
+    private readonly ThreadHooks $threadHooks,
   ) {}
 
   /**
@@ -54,7 +59,10 @@ final class TermStep implements WorkspaceTransferStepInterface {
    * {@inheritdoc}
    */
   public function apply(TransferContext $context): void {
-    [$matches, $moves] = $this->plan((int) $context->source->id(), (int) $context->target->id());
+    [$matches, $moves, , $renamed] = $this->plan((int) $context->source->id(), (int) $context->target->id());
+    foreach ($renamed as $old) {
+      $this->threadHooks->endThreadsWithLabel($old);
+    }
     foreach ($matches as $old => $new) {
       foreach (self::COLUMNS as $table => $columns) {
         foreach ($columns as $column) {
@@ -99,19 +107,21 @@ final class TermStep implements WorkspaceTransferStepInterface {
   /**
    * Which source terms match a target term, which move, which are ambiguous.
    *
-   * @return array{0: array<int, int>, 1: list<int>, 2: list<string>}
-   *   Matches (source id => target id), ids to move, ambiguous names.
+   * @return array{0: array<int, int>, 1: list<int>, 2: list<string>, 3: list<int>}
+   *   Matches (source id => target id), ids to move, ambiguous names, ids of
+   *   matched terms with another name in the target.
    */
   private function plan(int $sourceId, int $targetId): array {
     $byKey = [];
     $byName = [];
-    foreach ($this->terms($targetId) as $id => [$vid, $name, $key]) {
+    $targetTerms = $this->terms($targetId);
+    foreach ($targetTerms as $id => [$vid, $name, $key]) {
       if ($key !== '') {
         $byKey[$vid . ':' . $key] = $id;
       }
       $byName[$vid . ':' . $name] = $id;
     }
-    $matches = $moves = $ambiguous = [];
+    $matches = $moves = $ambiguous = $renamed = [];
     foreach ($this->terms($sourceId) as $id => [$vid, $name, $key, $label]) {
       $byItsKey = $key === '' ? NULL : ($byKey[$vid . ':' . $key] ?? NULL);
       $byItsName = $byName[$vid . ':' . $name] ?? NULL;
@@ -125,8 +135,11 @@ final class TermStep implements WorkspaceTransferStepInterface {
         continue;
       }
       $matches[$id] = $match;
+      if ($targetTerms[$match][3] !== $label) {
+        $renamed[] = $id;
+      }
     }
-    return [$matches, $moves, $ambiguous];
+    return [$matches, $moves, $ambiguous, $renamed];
   }
 
   /**

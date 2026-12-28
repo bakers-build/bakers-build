@@ -398,6 +398,19 @@ describe('OrcaExecutor for threads', () => {
     ]);
   });
 
+  it("opens it in the main checkout also when the thread works in a copy, which is no worktree of Orca's", async () => {
+    const create = terminalCreate('started');
+    const { orca, calls } = fakeOrca({ 'terminal create': create.handler });
+    await threads(orca).startRun({
+      ...threadInput,
+      workspacePath: '/cache/threads/thread-1a2b3c4d',
+    });
+    expect(calls.flat().filter((arg) => arg.startsWith('path:'))).toEqual(
+      expect.arrayContaining(['path:/repo']),
+    );
+    expect(calls.flat().join(' ')).not.toContain('/cache/threads');
+  });
+
   it('closes only its own terminal, whatever branch the checkout is on', async () => {
     const { orca, calls } = fakeOrca({
       'terminal list': () => ({

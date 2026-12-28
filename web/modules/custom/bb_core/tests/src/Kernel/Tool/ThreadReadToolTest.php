@@ -33,7 +33,7 @@ final class ThreadReadToolTest extends ThreadToolTestBase {
   public function testMemberReadsThread(): void {
     $ticket = $this->ticket('TH-1');
     $thread = $this->thread('Ask');
-    $thread->set('ticket_id', $ticket->id())->save();
+    $thread->set('ticket_id', $ticket->id())->set('labels', [$this->term('label', 'agent:sonnet')->id()])->save();
     $this->actAs('colleague', TRUE);
 
     $out = $this->outputs($this->runTool('bakers_thread_read', ['thread' => $thread->uuid()]));
@@ -48,6 +48,7 @@ final class ThreadReadToolTest extends ThreadToolTestBase {
       'conductor' => $this->runner->uuid(),
       'conductor_label' => 'My runner',
       'owner' => 'actor',
+      'labels' => ['agent:sonnet'],
       'reason' => NULL,
     ], $out);
   }
@@ -88,6 +89,7 @@ more"] as $log) {
     $this->runner->delete();
     $out = $this->outputs($this->runTool('bakers_thread_read', ['thread' => $thread->uuid()]));
     self::assertSame(['ended', NULL, NULL], [$out['state'], $out['conductor'], $out['conductor_label']]);
+    self::assertSame([], $out['labels']);
   }
 
   /**

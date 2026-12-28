@@ -3943,6 +3943,20 @@
             ],
             "description": "Ticket identifier (e.g. BAKERS-15) or UUID in the runner’s project, when the thread is about one.",
             "title": "Ticket"
+          },
+          "labels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Label names. agent:<alias> chooses the agent and runtime:<alias> the environment, both by the runner’s aliases; without them the thread runs the default agent on the host. An unknown alias ends the thread. Fixed once it starts.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "One label name.",
+              "title": "Label"
+            },
+            "title": "Labels"
           }
         },
         "additionalProperties": false,
@@ -4162,7 +4176,7 @@
     {
       "name": "tool_api__bakers_thread_read",
       "title": "Read a thread",
-      "description": "Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket and why it failed. bakers.build stores no messages.",
+      "description": "Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket, labels and why it failed. bakers.build stores no messages.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4254,6 +4268,16 @@
             "description": "ISO 8601 time.",
             "title": "Created"
           },
+          "labels": {
+            "type": "array",
+            "description": "The label names.",
+            "items": {
+              "type": "string",
+              "description": "A label name.",
+              "title": "Label"
+            },
+            "title": "Labels"
+          },
           "reason": {
             "oneOf": [
               {
@@ -4281,6 +4305,20 @@
             "minLength": 1,
             "description": "Thread UUID, e.g. from bakers_thread_list.",
             "title": "Thread"
+          },
+          "labels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Label names to add before it starts, as in bakers_thread_create. They are fixed from then on; to drop one, create a new thread.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "One label name.",
+              "title": "Label"
+            },
+            "title": "Labels"
           }
         },
         "additionalProperties": false,

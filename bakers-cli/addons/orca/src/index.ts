@@ -68,6 +68,8 @@ interface TerminalNames {
     key: string,
     runId: number,
   ): boolean;
+  /** The worktree whose terminal it is; default the run's workspace. */
+  worktree?(options: OrcaExecutorOptions): string | undefined;
   /** A failed cleanup is thrown: nothing but another call would end the agent. */
   retried?: true;
 }
@@ -89,11 +91,15 @@ const ticketTerminals: TerminalNames = {
     titleMatchesRun(title, runId),
 };
 
-/** A thread's terminal is one of the main checkout, whose branch may change meanwhile. */
+/**
+ * A thread's terminal is one of the main checkout, whose branch may change
+ * meanwhile. Orca knows no copy a thread may work in; the launch goes there itself.
+ */
 export const threadTerminals: TerminalNames = {
   title: ({ thread }: SpawnThreadInput) => threadName(thread),
   key: ({ thread }: SpawnThreadInput) => thread.uuid,
   matches: (title, _terminal, thread) => isThreadName(title, thread),
+  worktree: ({ root }) => root,
   retried: true,
 };
 
@@ -160,7 +166,8 @@ export class OrcaExecutor implements BbExecutor {
 
   async startRun(input: SpawnRunInputBase): Promise<SpawnedSession> {
     const title = this.names.title(input, this.options);
-    await this.adopt(input.workspacePath);
+    const worktree = this.names.worktree?.(this.options) ?? input.workspacePath;
+    await this.adopt(worktree);
 
     let launch: LaunchScript | undefined;
     let handle: string | undefined;
@@ -172,7 +179,7 @@ export class OrcaExecutor implements BbExecutor {
         'terminal',
         'create',
         '--worktree',
-        `path:${input.workspacePath}`,
+        `path:${worktree}`,
         '--title',
         title,
         '--command',
