@@ -146,7 +146,7 @@ When('I edit the billing account {string} to external ID {string}', async ({ pag
   await openInDialog(page, accountRow(page, name).getByRole('link', { name: 'Edit', exact: true }));
   const dialog = page.locator('dialog[open]');
   await dialog.getByRole('textbox', { name: 'External ID', exact: true }).fill(externalId);
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByText('Billing account saved.')).toBeVisible();
   await markDocument(page);
 });
@@ -181,18 +181,127 @@ When('I open the edit dialog of the billing account {string}', async ({ page }, 
 Then(
   'the billing account dialog offers the types {string} with {string} chosen',
   async ({ page }, types: string, chosen: string) => {
-    const select = page.locator(DIALOG).getByRole('combobox', { name: 'Type', exact: true });
-    await expect(select.locator('option')).toHaveText(labels(types));
-    await expect(select.locator('option:checked')).toHaveText(chosen);
+    const group = page.locator(DIALOG).getByRole('group', { name: 'Type', exact: true });
+    await expect(group.getByRole('radio')).toHaveCount(labels(types).length);
+    for (const type of labels(types)) {
+      await expect(group.getByRole('radio', { name: type, exact: true })).toBeChecked({ checked: type === chosen });
+    }
   },
 );
 
 // Type and budget refresh the dialog's term fields; wait until htmx settled.
 When('I pick {string} as {string} in the billing account dialog', async ({ page }, option: string, field: string) => {
   const refreshed = page.waitForResponse((response) => response.request().method() === 'POST');
-  await page.locator(DIALOG).getByRole('combobox', { name: field, exact: true }).selectOption({ label: option });
+  await page.locator(DIALOG).getByRole('group', { name: field, exact: true }).getByText(option, { exact: true }).click();
   await refreshed;
+  await settled(page);
+});
+
+async function settled(page: Page): Promise<void> {
   await expect(page.locator(`${DIALOG} .htmx-request, ${DIALOG} .htmx-settling`)).toHaveCount(0);
+}
+
+/** The form: the dialog, or the page without JavaScript. */
+function accountForm(page: Page): Locator {
+  return page.locator('form').filter({ has: page.getByRole('group', { name: 'Type', exact: true }) });
+}
+
+/** One milestone row, counted from 1 as its label does. */
+function milestoneRow(page: Page, number: number): Locator {
+  return accountForm(page).getByRole('group', { name: `Milestone ${number}`, exact: true });
+}
+
+Then('the billing account dialog explains {string}', async ({ page }, sentence: string) => {
+  await expect(accountForm(page)).toContainText(sentence);
+});
+
+Then('{string} is chosen as {string} in the billing account dialog', async ({ page }, option: string, field: string) => {
+  await expect(accountForm(page).getByRole('group', { name: field, exact: true }).getByRole('radio', { name: option, exact: true })).toBeChecked();
+});
+
+Then('the billing account field {string} has the value {string}', async ({ page }, field: string, value: string) => {
+  await expect(accountForm(page).getByLabel(field, { exact: true })).toHaveValue(value);
+});
+
+When(
+  'I add the milestone {string} with the fee {string} and the date {string}',
+  async ({ page }, name: string, fee: string, date: string) => {
+    const rows = accountForm(page).getByRole('group', { name: /^Milestone \d+$/ });
+    const number = (await rows.count()) + 1;
+    await accountForm(page).getByRole('button', { name: 'Add milestone', exact: true }).click();
+    const row = milestoneRow(page, number);
+    // The new row takes the focus.
+    await expect(row.getByLabel('Milestone', { exact: true })).toBeFocused();
+    await row.getByLabel('Milestone', { exact: true }).fill(name);
+    await row.getByLabel('Planned', { exact: true }).fill(date);
+    await row.getByLabel('Fee in €', { exact: true }).fill(fee);
+    await row.getByLabel('Fee in €', { exact: true }).blur();
+  },
+);
+
+When('I set the fee of milestone {int} to {string}', async ({ page }, number: number, fee: string) => {
+  const field = milestoneRow(page, number).getByLabel('Fee in €', { exact: true });
+  await field.fill(fee);
+  await field.blur();
+});
+
+When('I remove the milestone {string}', async ({ page }, name: string) => {
+  await accountForm(page).getByRole('button', { name: `Remove milestone ${name}`, exact: true }).click();
+});
+
+Then('the milestones add up to {string}', async ({ page }, summary: string) => {
+  await expect(accountForm(page).locator('[data-form-rows-summary]')).toHaveText(summary);
+});
+
+Then('milestone {int} is {string} with the fee {string}', async ({ page }, number: number, name: string, fee: string) => {
+  const row = milestoneRow(page, number);
+  await expect(row.getByLabel('Milestone', { exact: true })).toHaveValue(name);
+  await expect(row.getByLabel('Fee in €', { exact: true })).toHaveValue(fee);
+});
+
+Then('milestone {int} says {string}', async ({ page }, number: number, message: string) => {
+  await expect(milestoneRow(page, number)).toContainText(message);
+});
+
+Then('the focus is on the name of milestone {int}', async ({ page }, number: number) => {
+  await expect(milestoneRow(page, number).getByLabel('Milestone', { exact: true })).toBeFocused();
+});
+
+// Releasing has its own scenarios; here it is the state the dialog opens in.
+Given('the single fee of the billing account {string} is released', async ({}, name: string) => {
+  const released = await phpUnderLock(
+    [
+      `$found = \\Drupal::entityTypeManager()->getStorage("bb_track_account")->loadByProperties(["name" => "${safe(name)}", "active" => 1]);`,
+      '$a = end($found);',
+      '\\Drupal::service("account_switcher")->switchTo(\\Drupal\\user\\Entity\\User::load(1));',
+      '\\Drupal::service("bb_track.account_fees")->release($a, "single"); print "released";',
+    ].join(' '),
+  );
+  expect(released).toBe('released');
+});
+
+Then('the billing account field {string} is locked because the fee is released', async ({ page }, field: string) => {
+  const control = accountForm(page).getByLabel(field, { exact: true });
+  await expect(control).toBeDisabled();
+  await expect(control).toHaveAccessibleDescription(/released/);
+});
+
+When('I choose {string} as {string} on the billing account page', async ({ page }, option: string, field: string) => {
+  await accountForm(page).getByRole('group', { name: field, exact: true }).getByText(option, { exact: true }).click();
+});
+
+When('I press {string} on the billing account page', async ({ page }, button: string) => {
+  await accountForm(page).getByRole('button', { name: button, exact: true }).click();
+});
+
+When('I open the edit page of the billing account {string}', async ({ page }, name: string) => {
+  await accountRow(page, name).getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(accountForm(page)).toBeVisible();
+});
+
+Then('the billing account page says {string}', async ({ page }, message: string) => {
+  await expect(page.getByText(message)).toBeVisible();
+  await markDocument(page);
 });
 
 Then('the billing account dialog shows the fields {string}', async ({ page }, fields: string) => {
@@ -208,11 +317,11 @@ Then('the billing account dialog does not show the fields {string}', async ({ pa
 });
 
 When('I fill the billing account field {string} with {string}', async ({ page }, field: string, value: string) => {
-  await page.locator(DIALOG).getByLabel(field, { exact: true }).fill(value);
+  await accountForm(page).getByLabel(field, { exact: true }).fill(value);
 });
 
 When('I submit the billing account dialog', async ({ page }) => {
-  await page.locator(DIALOG).getByRole('button', { name: /^(Create billing account|Save)$/ }).click();
+  await page.locator(DIALOG).getByRole('button', { name: /^(Create billing account|Save changes)$/ }).click();
 });
 
 // A required field the browser refuses to submit, or a server error on it.
