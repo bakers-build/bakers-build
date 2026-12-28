@@ -102,6 +102,7 @@ function setup(
     projectName: 'Shop',
     workspaceId: 'workspace-1',
     labels: opts.labels ?? [],
+    state: 'running',
   });
   const claude = agentOf('claude', true);
   const tickets = recordingExecutor();
@@ -573,6 +574,18 @@ describe('the labels of a thread', () => {
     ]);
     expect(s.threads.started).toEqual([]);
   });
+});
+
+it('a thread that ended after its claim starts nothing', async () => {
+  // Its deleted `runtime:` label is gone, so it would open on the host.
+  const s = setup();
+  const thread = s.remote.threadSeeds.get(THREAD);
+  if (thread) thread.state = 'ended';
+  await dispatch(s);
+  expect(s.threads.started).toEqual([]);
+  expect(s.remote.threadRuns).toMatchObject([
+    { errorLog: expect.stringContaining('the thread is ended') },
+  ]);
 });
 
 describe('a thread in an isolating runtime', () => {

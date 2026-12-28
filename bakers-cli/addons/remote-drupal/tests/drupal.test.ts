@@ -2421,7 +2421,7 @@ describe('DrupalBbRemote threads', () => {
     const get = vi.fn(async () => ({
       data: {
         id: 'thr-9',
-        attributes: { title: 'Why?' },
+        attributes: { title: 'Why?', state: 'running' },
         relationships: { project_id: { data: { type: 'p', id: 'proj' } } },
       },
       included: [
@@ -2448,6 +2448,7 @@ describe('DrupalBbRemote threads', () => {
       workspaceId: 'ws',
       workspaceName: 'Acme',
       labels: [],
+      state: 'running',
     });
     // A server that knows no thread labels refuses to include them.
     expect(get.mock.calls).toEqual([
@@ -2481,6 +2482,25 @@ describe('DrupalBbRemote threads', () => {
       { type: 'l', id: 'l1', attributes: { name: 'agent:sonnet' } },
     ]).threads.get('thr-9');
     expect(thread.labels).toEqual(['agent:sonnet', 'runtime:docker']);
+  });
+
+  it('reads its state after the names of its labels', async () => {
+    let state = 'running';
+    const get = vi.fn(async (path: string) => {
+      const doc = {
+        data: {
+          id: 'thr-9',
+          attributes: { state },
+          relationships: { labels: { data: [{ type: 'l', id: 'l1' }] } },
+        },
+        included: [{ type: 'l', id: 'l1', attributes: { name: 'agent:opus' } }],
+      };
+      // The rename to agent:opus ended the thread, seen only by a later read.
+      if (path.endsWith('?include=labels')) state = 'ended';
+      return doc;
+    });
+    const remote = new DrupalBbRemote(fakeClient({ get }));
+    expect((await remote.threads.get('thr-9')).state).toBe('ended');
   });
 
   it('refuses a thread with a label it cannot read, instead of dropping it', async () => {

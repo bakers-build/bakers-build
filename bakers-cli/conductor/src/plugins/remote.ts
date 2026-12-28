@@ -107,6 +107,8 @@ export interface Thread
   uuid: string;
   title: string;
   labels: string[];
+  /** Read after the label names: `running` means none changed since the claim. */
+  state: string;
 }
 
 /** A thread's run the runner still has to look after. */

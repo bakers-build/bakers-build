@@ -72,6 +72,8 @@ final class ThreadLifecycle {
   /**
    * Lets the runner claim a new thread; its labels are fixed from then on.
    *
+   * It comes back ended when a label was renamed or deleted meanwhile.
+   *
    * @param \Drupal\bb_core\Entity\BbThread $thread
    *   The thread.
    * @param \Drupal\Core\Session\AccountInterface $account
@@ -117,12 +119,32 @@ final class ThreadLifecycle {
       $this->assertMayRun($account, $conductor, (int) $stored->getProjectId());
       $stored->applyMove($transition);
       $this->addLabels($stored, $labels, $account);
+      $names = [];
+      foreach ($stored->get('labels')->referencedEntities() as $label) {
+        $names[$label->id()] = $label->label();
+      }
       $stored->save();
+      // ThreadHooks finds only started threads, so it missed an earlier rename.
+      if ($transition === 'start' && !$this->areNamed($names)) {
+        $stored->applyMove('end');
+        $stored->save();
+      }
       return $stored;
     }
     finally {
       $this->lock->release($lock_name);
     }
+  }
+
+  /**
+   * Whether the stored labels still have these names.
+   *
+   * @param array<int|string, string|\Stringable|null> $names
+   *   The names by label id.
+   */
+  private function areNamed(array $names): bool {
+    $storage = $this->entityTypeManager->getStorage('bb_term');
+    return array_all($names, static fn (string|\Stringable|null $name, int|string $id): bool => $storage->loadUnchanged($id)?->label() === $name);
   }
 
   /**

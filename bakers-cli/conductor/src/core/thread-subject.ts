@@ -85,6 +85,9 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     // Throws before anything is started.
     void this.executor;
     this.thread = await this.host.threads.get(this.key);
+    // The server ends a claimed thread whose label is renamed or deleted.
+    if (this.thread.state !== 'running')
+      throw new Error(`the thread is ${this.thread.state}`);
     if (!this.thread.projectId)
       throw new Error('the project of the thread is not readable');
   }

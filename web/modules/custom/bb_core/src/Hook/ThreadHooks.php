@@ -87,10 +87,17 @@ final class ThreadHooks {
     if ($label->bundle() !== 'label' || ($original instanceof BbTerm && $original->label() === $label->label())) {
       return;
     }
+    $this->endThreadsWithLabel((int) $label->id());
+  }
+
+  /**
+   * Ends the started threads whose runner may still have to read this label.
+   */
+  public function endThreadsWithLabel(int $label_id): void {
     $storage = $this->entityTypeManager->getStorage('bb_thread');
     $ids = $storage->getQuery()
       ->accessCheck(FALSE)
-      ->condition('labels', $label->id())
+      ->condition('labels', $label_id)
       ->condition('state', ['waiting', 'running'], 'IN')
       ->execute();
     foreach ($storage->loadMultiple($ids) as $thread) {

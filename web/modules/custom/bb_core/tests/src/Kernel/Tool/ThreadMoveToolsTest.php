@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\bb_core\Entity\BbThread;
+use Drupal\state_machine\Event\WorkflowTransitionEvent;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -86,6 +87,25 @@ final class ThreadMoveToolsTest extends ThreadToolTestBase {
     $label->set('name', 'idea')->save();
     self::assertSame(['new' => 'new', 'waiting' => 'ended', 'running' => 'running'], array_map($state, $threads));
     self::assertSame('waiting', $state($unlabelled));
+  }
+
+  /**
+   * A label renamed while the thread starts ends it too.
+   */
+  public function testLabelRenamedDuringStartEndsThread(): void {
+    $label = $this->term('label', 'agent:sonnet');
+    $thread = $this->thread('Ask');
+    $thread->set('labels', [$label->id()])->save();
+    // Dispatched when the labels are checked and the thread is not saved yet.
+    $this->container->get('event_dispatcher')->addListener('state_machine.pre_transition', static function (WorkflowTransitionEvent $event) use ($label): void {
+      if ($event->getTransition()->getId() === 'start') {
+        $label->set('name', 'agent:opus')->save();
+      }
+    });
+
+    $input = ['thread' => $thread->uuid()];
+    $this->outputs($this->runTool('bakers_thread_start', $input));
+    self::assertSame('ended', $this->outputs($this->runTool('bakers_thread_read', $input))['state']);
   }
 
   /**

@@ -709,7 +709,7 @@ services:
       - { name: bb_core.workspace_transfer_step, priority: 80 }
   bb_core.workspace_transfer.term:
     class: Drupal\bb_core\Workspace\Transfer\Step\TermStep
-    arguments: ['@database']
+    arguments: ['@database', '@Drupal\bb_core\Hook\ThreadHooks']
     tags:
       - { name: bb_core.workspace_transfer_step, priority: 70 }
   bb_core.workspace_transfer.invite:
