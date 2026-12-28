@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -401,6 +402,15 @@ function repository() {
   };
 }
 
+/** Runs `command` each time origin is asked, before it answers. */
+function whileAsked(r: ReturnType<typeof repository>, command: string) {
+  const script = join(root, 'upload-pack.sh');
+  writeFileSync(script, `#!/bin/sh\n${command}\nexec git-upload-pack "$@"\n`, {
+    mode: 0o755,
+  });
+  r.git('config', 'remote.origin.uploadpack', script);
+}
+
 /** A claimed thread with its own worktree. */
 function worktreeThread(
   thread: Record<string, unknown> = {},
@@ -765,6 +775,55 @@ describe('the worktree of an ended thread', () => {
       /rebase or merge/,
     ],
     [
+      'has a repository that was started in a folder of tracked files',
+      (r: ReturnType<typeof repository>) => {
+        const lib = join(r.worktree, 'lib', 'deep');
+        mkdirSync(lib, { recursive: true });
+        r.commit(r.worktree, 'lib/deep/a.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+        const inner = join(r.worktree, 'lib');
+        r.git('init', '-q', inner);
+        r.git('-C', inner, 'config', 'user.email', 't@example.com');
+        r.git('-C', inner, 'config', 'user.name', 't');
+        r.git('-C', inner, 'add', '.');
+        r.git('-C', inner, 'commit', '-qm', 'inner');
+        expect(r.git('-C', r.worktree, 'status', '--porcelain')).toBe('');
+      },
+      /repository of its own/,
+    ],
+    [
+      'is locked',
+      (r: ReturnType<typeof repository>) =>
+        r.git('worktree', 'lock', r.worktree),
+      /locked/,
+    ],
+    [
+      'has an unfinished merge that set nothing aside',
+      (r: ReturnType<typeof repository>) => {
+        r.git(
+          ...['-C', r.worktree, 'merge', '-q', '--no-commit'],
+          ...['-s', 'ours', 'origin/feat/one'],
+        );
+        expect(r.git('-C', r.worktree, 'status', '--porcelain')).toBe('');
+      },
+      /rebase or merge/,
+    ],
+    [
+      'gets a file while the remote is asked',
+      (r: ReturnType<typeof repository>) =>
+        whileAsked(r, `echo new > '${join(r.worktree, 'new.txt')}'`),
+      /uncommitted or untracked/,
+    ],
+    [
+      'gets a commit while the remote is asked',
+      (r: ReturnType<typeof repository>) =>
+        whileAsked(
+          r,
+          `git -C '${r.worktree}' commit -q --allow-empty -m late >&2`,
+        ),
+      /not on the remote/,
+    ],
+    [
       'cannot ask the remote',
       (r: ReturnType<typeof repository>) =>
         r.git('remote', 'set-url', 'origin', join(root, 'nowhere')),
@@ -803,6 +862,52 @@ describe('the worktree of an ended thread', () => {
     });
     expect(existsSync(moved)).toBe(true);
     expect(s.repo.git('branch', '--list', BRANCH)).not.toBe('');
+  });
+
+  it.each([
+    [
+      'was moved while it stood on no branch',
+      (r: ReturnType<typeof repository>, to: string) => {
+        r.git('-C', r.worktree, 'switch', '-q', '--detach');
+        r.git('worktree', 'move', r.worktree, to);
+      },
+    ],
+    [
+      'was moved without Git, with a commit on no branch',
+      (r: ReturnType<typeof repository>, to: string) => {
+        r.git('-C', r.worktree, 'switch', '-q', '--detach');
+        r.commit(r.worktree, 'work.txt');
+        renameSync(r.worktree, to);
+      },
+    ],
+    [
+      'was moved during a rebase',
+      (r: ReturnType<typeof repository>, to: string) => {
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+        r.git(
+          ...['-C', r.worktree, '-c', 'sequence.editor=sed -i s/^pick/edit/'],
+          ...['rebase', '-q', '-i', 'HEAD~1'],
+        );
+        r.git('worktree', 'move', r.worktree, to);
+      },
+    ],
+  ])('leaves its branch, with the reason, when it %s', async (_name, move) => {
+    const s = worktreeThread();
+    await s.run();
+    const moved = join(root, 'moved');
+    move(s.repo, moved);
+    expect(await s.end()).toMatchObject({
+      closed: true,
+      worktreePath: s.repo.worktree,
+      worktreeKept: expect.stringMatching(/no longer there/),
+    });
+    expect(existsSync(join(moved, 'main.txt'))).toBe(true);
+    expect(s.repo.git('branch', '--list', BRANCH)).not.toBe('');
+    // Git would forget the moved worktree, and with it a commit on no branch.
+    expect(
+      s.repo.git('worktree', 'list', '--porcelain').split('\n\n').length,
+    ).toBeGreaterThan(1);
   });
 
   it('is removed although the ticket of its thread is no longer readable', async () => {

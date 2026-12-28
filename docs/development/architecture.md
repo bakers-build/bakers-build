@@ -61,7 +61,7 @@ Four typed slots connect the loop to the outside world. The loop depends on the 
 |---|---|---|---|
 | server | `BbRemote` | Register, heartbeat, claim, read tickets, update runs, finalise | `addon-remote-drupal` |
 | executor | `BbExecutor` | Start, stop and clean up a run's terminal; show a fresh worktree | `addon-herdr`, `addon-herdr-core`, `addon-orca` |
-| worktree | `BbWorkspace` | Ensure and remove the ticket's git worktree | `addon-herdr`, `addon-orca` or `addon-workspace-git` |
+| worktree | `BbWorkspace` | Ensure and remove the git worktree of a ticket or a thread | `addon-herdr`, `addon-orca` or `addon-workspace-git` |
 | agent | `BbAgent` | Launch command, read the transcript, parse the footprint | `addon-claude`, `addon-codex`, `addon-grok`, `addon-kimi`, `addon-opencode`, `addon-pi` |
 
 The agent for a ticket comes from its `agent:` labels first, then the machine's `default` route, else its first enabled agent. The runner composes three inputs: the machine file, which owns identity, capacity and the agent catalog; the project's `.bakers/project.config.js`, which owns the wiring; and a connection, which is loaded separately and names the server and the sign-in. [Which file owns what](../configuration/index.md) and [project configuration](../configuration/project.md) describe each.

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { exec } from '@bakers-build/core';
 import type { KeptWorktree, Thread } from '../plugins/remote.js';
@@ -93,7 +93,7 @@ export async function createThreadWorktree(
 /**
  * Removes a thread's worktree and branch when nothing in them could be lost:
  * no uncommitted or untracked file, no unfinished rebase or merge, no repository
- * inside it, and every commit that was made in it is on the remote now.
+ * inside it, no lock, and every commit that was made in it is on the remote now.
  * Returns where and why they stay otherwise, also when that could not be checked.
  */
 export async function removeThreadWorktree(
@@ -103,6 +103,9 @@ export async function removeThreadWorktree(
 ): Promise<KeptWorktree | undefined> {
   let path = recorded;
   const keep = (reason: string) => ({ ...(path ? { path } : {}), reason });
+  // First, because it takes long: what is saved meanwhile has to be seen below.
+  const remote = remoteHeads(checkoutRoot);
+  await remote.catch(() => undefined);
   try {
     if (!path || !existsSync(path)) {
       const found = await worktreeOf(checkoutRoot, branch);
@@ -116,9 +119,14 @@ export async function removeThreadWorktree(
         return keep('It was moved, so it is left to whoever moved it.');
       }
       path ||= found;
+      if (
+        path &&
+        !existsSync(path) &&
+        (await commitOf(checkoutRoot, `refs/heads/${branch}`))
+      )
+        return keep('It is no longer there, so its branch was left alone.');
     }
-    const tip = await commitOf(checkoutRoot, `refs/heads/${branch}`);
-    const tips = tip ? [tip] : [];
+    const tips: string[] = [];
     if (path && existsSync(path)) {
       // Without its own `.git`, Git would answer for the checkout around it.
       const top = await git(path, 'rev-parse', '--show-toplevel');
@@ -127,6 +135,8 @@ export async function removeThreadWorktree(
         realpathSync(path) === realpathSync(checkoutRoot)
       )
         return keep(`${path} is not a worktree of its own.`);
+      const hidden = await hiddenWork(path);
+      if (hidden) return keep(hidden);
       const changes = await git(
         path,
         'status',
@@ -138,14 +148,14 @@ export async function removeThreadWorktree(
         ...transcriptDirs.map((dir) => `:(exclude)${dir}`),
       );
       if (changes) return keep('It has uncommitted or untracked files.');
-      const hidden = await hiddenWork(path);
-      if (hidden) return keep(hidden);
       // Every commit it stood on: one made on no branch is in no other place.
       const stoodOn = await git(path, 'reflog', 'show', '--format=%H', 'HEAD');
       if (!stoodOn) throw new Error('Git keeps no history of its commits');
       tips.push(await git(path, 'rev-parse', 'HEAD'), ...stoodOn.split('\n'));
     }
-    if (!(await onRemote(checkoutRoot, tips)))
+    const tip = await commitOf(checkoutRoot, `refs/heads/${branch}`);
+    if (tip) tips.push(tip);
+    if (!(await onRemote(checkoutRoot, tips, await remote)))
       return keep(
         'It has commits that are not on the remote. An amended or dropped commit counts too.',
       );
@@ -177,25 +187,33 @@ async function worktreeOf(
     ?.match(/^worktree (.+)$/m)?.[1];
 }
 
-/** Whether a branch the remote has right now contains each commit. */
-async function onRemote(root: string, tips: string[]): Promise<boolean> {
+/** The commit of each branch the remote has right now, fetched as well. */
+async function remoteHeads(root: string): Promise<string[]> {
   await git(root, 'fetch', '--quiet', 'origin');
   // A tracking ref outlives its deleted branch, so only what the remote lists counts.
-  const heads = new Set(
-    (await git(root, 'ls-remote', '--heads', 'origin'))
-      .split('\n')
-      .map((line) => line.split('\t')[0]),
-  );
+  const heads = await git(root, 'ls-remote', '--heads', 'origin');
+  return heads
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.replace(/\t.*/, ''));
+}
+
+/** Whether one of the remote's `heads` contains each commit. */
+async function onRemote(
+  root: string,
+  tips: string[],
+  heads: string[],
+): Promise<boolean> {
   // Without `--ignore-missing` a head that was not fetched would be an error.
   const missing = await exec(
     'git',
     ['-C', root, 'rev-list', '--ignore-missing', '--max-count=1', '--stdin'],
-    { input: [...tips, ...[...heads].map((sha) => `^${sha}`)].join('\n') },
+    { input: [...tips, ...heads.map((sha) => `^${sha}`)].join('\n') },
   );
   return !missing.trim();
 }
 
-/** What `git status` does not show and a removal would delete. */
+/** What `git status` does not show and speaks against a removal. */
 async function hiddenWork(path: string): Promise<string | undefined> {
   const { stdout } = await promisify(execFile)(
     'git',
@@ -203,25 +221,47 @@ async function hiddenWork(path: string): Promise<string | undefined> {
     // One line per file of the project.
     { maxBuffer: Number.POSITIVE_INFINITY },
   );
-  const files = stdout.split('\0').map((line) => ({
-    tag: line.charAt(0),
-    link: line.startsWith('160000', 2),
-    path: join(path, line.slice(line.indexOf('\t') + 1)),
-  }));
+  const files = stdout
+    .split('\0')
+    .filter(Boolean)
+    .map((line) => ({
+      tag: line.charAt(0),
+      link: line.startsWith('160000', 2),
+      name: line.slice(line.indexOf('\t') + 1),
+    }));
   const inGitDir = async (name: string) =>
     existsSync(resolve(path, await git(path, 'rev-parse', '--git-path', name)));
+  if (await inGitDir('locked')) return 'It is locked with `git worktree lock`.';
   // With `--autostash` only these name the changes that Git set aside.
-  for (const name of ['rebase-merge', 'rebase-apply', 'MERGE_AUTOSTASH'])
+  // `MERGE_AUTOSTASH` is a ref, so not always a file; a squash merge has no `MERGE_HEAD`.
+  for (const name of [
+    'rebase-merge',
+    'rebase-apply',
+    'MERGE_AUTOSTASH',
+    'MERGE_HEAD',
+  ])
     if (await inGitDir(name))
       return 'It has an unfinished rebase or merge, which may have set changes aside.';
+  const folders = new Set<string>();
+  for (const { link, name } of files)
+    for (
+      let dir = link ? name : dirname(name);
+      dir !== '.' && !folders.has(dir);
+      dir = dirname(dir)
+    )
+      folders.add(dir);
   // A submodule's repository is deleted with the worktree, also one that is no longer checked out.
   if (
     (await inGitDir('modules')) ||
-    files.some((file) => file.link && existsSync(join(file.path, '.git')))
+    [...folders].some((dir) => existsSync(join(path, dir, '.git')))
   )
     return 'It has a submodule or another repository of its own in it, whose commits are not checked.';
   // `skip-worktree` is S, `assume-unchanged` is lower case.
-  if (files.some(({ tag, path }) => /[Sa-z]/.test(tag) && existsSync(path)))
+  if (
+    files.some(
+      ({ tag, name }) => /[Sa-z]/.test(tag) && existsSync(join(path, name)),
+    )
+  )
     return 'It has files that Git was told not to check for changes.';
   return undefined;
 }
