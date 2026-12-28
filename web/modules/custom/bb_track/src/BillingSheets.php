@@ -166,13 +166,72 @@ final class BillingSheets {
    */
   public function openWorklogIds(int $account, string $from, string $to): array {
     self::checkPeriod($from, $to);
+    return $this->openIds($account, 'id', $from, $to);
+  }
+
+  /**
+   * What can go on a new sheet of the account, NULL when nothing can.
+   *
+   * Less than what is ready to bill: that also counts drafts and approved
+   * time. A fixed fee needs a free fee, since a sheet without one is never
+   * billed.
+   *
+   * @return array{from: string, to: string, fees: array<string, array<string, mixed>>}|null
+   *   The period, and the free due fees as AccountFees::fees() returns them:
+   *   the due months of a monthly fee, else the first to the last open day,
+   *   else the current month.
+   */
+  public function proposal(Account $account): ?array {
+    $type = $account->get('billing_type')->value;
+    if (!$account->get('active')->value || $type === 'non_billable') {
+      return NULL;
+    }
+    $fees = array_filter($this->fees->fees($account), static fn (array $fee): bool => $fee['due'] && $fee['sheet'] === NULL);
+    if ($type === 'fixed_fee' && $fees === []) {
+      return NULL;
+    }
+    $monthly = str_starts_with((string) array_key_first($fees), 'month:');
+    if (!$monthly) {
+      $ids = $this->openIds((int) $account->id(), 'work_date');
+      if ($ids !== []) {
+        return ['from' => $this->day($ids[0]), 'to' => $this->day($ids[count($ids) - 1]), 'fees' => $fees];
+      }
+      if ($fees === []) {
+        return NULL;
+      }
+    }
+    $months = $monthly ? array_column($fees, 'label') : [$this->fees->currentMonth()];
+    return [
+      'from' => reset($months) . '-01',
+      'to' => (new \DateTimeImmutable(end($months) . '-01'))->format('Y-m-t'),
+      'fees' => $fees,
+    ];
+  }
+
+  /**
+   * The work date of a worklog.
+   */
+  private function day(int $id): string {
+    $entry = $this->entityTypeManager->getStorage('bb_track_worklog')->load($id);
+    assert($entry instanceof Worklog);
+    return (string) $entry->get('work_date')->value;
+  }
+
+  /**
+   * The account's worklogs a new sheet can take, of any day by default.
+   *
+   * @return list<int>
+   *   The worklog ids.
+   */
+  private function openIds(int $account, string $sort, string $from = '0001-01-01', string $to = '9999-12-31'): array {
     $ids = $this->entityTypeManager->getStorage('bb_track_worklog')->getQuery()->accessCheck(FALSE)
       ->condition('account_id', $account)
       ->condition('state', 'recorded')
       ->condition('voided', 0)
       ->condition('billing_status', 'open')
       ->condition('work_date', [$from, $to], 'BETWEEN')
-      ->sort('id')->execute();
+      ->sort($sort)
+      ->execute();
     return array_map('intval', array_values($ids));
   }
 
