@@ -7,6 +7,7 @@ namespace Drupal\bb_track;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_track\Entity\Account;
+use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Statistics\BillingReport;
 
 /**
@@ -41,6 +42,144 @@ final class AccountFigures {
     $type = (string) $account->get('billing_type')->value;
     $rate = $type === 'non_billable' ? NULL : self::cents($account->get('hourly_rate')->value);
     return $type === 'fixed_fee' ? $this->fixedFee($account, $rate) : $this->hourly($account, $type, $rate);
+  }
+
+  /**
+   * What the account's own page shows on top of read().
+   *
+   * Callers check access: it names people and prices.
+   *
+   * @return array<string, mixed>
+   *   read(), its total and parts with remaining_percent, used_percent,
+   *   budget_seconds and budget_amount, and:
+   *   - today: the current day in the site time zone.
+   *   - current: the figures of the current month for a monthly fee, NULL when
+   *     that month has no fee; else total.
+   *   - recorded: seconds and amount of all time, also under a monthly reset.
+   *   - other: seconds and amount of time that belongs to no listed fee.
+   *   - started: the first recorded day, or NULL.
+   *   - months: newest first, for accounts without a fee.
+   *   - people: seconds, amount and percent of the time, largest first.
+   *   - course: unit, limit and points from 0 to today; NULL for a monthly fee
+   *     and non-billable time.
+   *   - fee: cents of the single fee or the fee per month, or NULL.
+   *   - term: number and amount of a monthly fee's months, or NULL.
+   *   - billed: cents on billed sheets, NULL when one has no amount.
+   *   - last_sheet: number and period of the newest sheet, or NULL.
+   */
+  public function detail(Account $account): array {
+    $read = $this->read($account);
+    $rate = $read['rate'];
+    $fixed = $account->get('billing_type')->value === 'fixed_fee';
+    // As in read(): a fee measures all its time, a rate only billable time.
+    $rows = array_map(
+      static fn (array $row): array => ['priced' => $fixed || $row['billable'] ? $row['seconds'] : 0] + $row,
+      $this->time($account),
+    );
+    usort($rows, static fn (array $a, array $b): int => $a['date'] <=> $b['date']);
+    $sheets = $this->sheets($account);
+    $total = self::compared($read['total'], $read['unit'], $rate);
+    $parts = array_map(static fn (array $part): array => self::compared($part, 'amount', $rate), $read['parts']);
+    $monthly = AccountValidation::feeKind($account) === 'monthly';
+    $recorded = AccountHistory::sums($rows, $rate);
+    $other = $fixed ? $recorded['seconds'] - array_sum(array_column($parts, 'recorded_seconds')) : 0;
+    $users = $this->entities->getStorage('user')->loadMultiple(array_unique(array_column($rows, 'uid')));
+    return [
+      'today' => $this->fees->today(),
+      'total' => $total,
+      'parts' => $parts,
+      'current' => $monthly
+        ? array_column($parts, NULL, 'key')['month:' . $this->fees->currentMonth()] ?? NULL
+        : $total,
+      'recorded' => $recorded,
+      'other' => ['seconds' => $other, 'amount' => self::cost($other, $rate)],
+      'started' => $rows[0]['date'] ?? NULL,
+      'months' => $fixed ? [] : AccountHistory::months($rows, $sheets, $rate, $read['unit'] === 'hours' ? $read['total']['budget'] : NULL),
+      'people' => AccountHistory::people($rows, $users, $rate),
+      'course' => $monthly || $account->get('billing_type')->value === 'non_billable' ? NULL : $this->course($account, $rows, $read),
+      'fee' => self::cents($account->get('fixed_fee')->value),
+      'term' => $monthly ? self::term($account) : NULL,
+      'billed' => AccountHistory::billed($sheets),
+      'last_sheet' => AccountHistory::lastSheet($sheets),
+    ] + $read;
+  }
+
+  /**
+   * Figures with the budget in both units and the remaining share.
+   *
+   * @param array<string, mixed> $figures
+   *   A total or part of read().
+   * @param string|null $unit
+   *   What its budget counts.
+   * @param int|null $rate
+   *   Cents per hour.
+   *
+   * @return array<string, mixed>
+   *   The figures.
+   */
+  private static function compared(array $figures, ?string $unit, ?int $rate): array {
+    $budget = $figures['budget'];
+    $remaining = $figures['remaining'];
+    return $figures + [
+      'budget_seconds' => $unit === 'hours' ? $budget : ($budget && $rate ? (int) round($budget * 3600 / $rate) : NULL),
+      'budget_amount' => $unit === 'hours' ? self::cost((int) $budget, $rate) : $budget,
+      'remaining_percent' => $budget && $remaining !== NULL ? (float) ($remaining * 100 / $budget) : NULL,
+      'used_percent' => $budget && $remaining !== NULL ? (float) (($budget - $remaining) * 100 / $budget) : NULL,
+    ];
+  }
+
+  /**
+   * The course, of the current month alone under a monthly reset.
+   *
+   * @param \Drupal\bb_track\Entity\Account $account
+   *   The account.
+   * @param list<array<string, mixed>> $rows
+   *   The rows by date.
+   * @param array<string, mixed> $read
+   *   The figures of read().
+   *
+   * @return array{unit: string, limit: ?int, points: list<array{date: string, value: int}>}
+   *   The course.
+   */
+  private function course(Account $account, array $rows, array $read): array {
+    $start = NULL;
+    if ($account->get('billing_type')->value !== 'fixed_fee' && $account->get('budget_resets_monthly')->value) {
+      $month = $this->fees->currentMonth();
+      $rows = array_values(array_filter($rows, static fn (array $row): bool => $row['month'] === $month));
+      $start = $month . '-01';
+    }
+    return AccountHistory::course($rows, $read, $this->fees->today(), $start);
+  }
+
+  /**
+   * A monthly fee's agreed months, NULL while it is open-ended.
+   *
+   * @return array{months: int, amount: int}|null
+   *   Their number and the fees together.
+   */
+  private static function term(Account $account): ?array {
+    if ($account->get('month_last')->isEmpty()) {
+      return NULL;
+    }
+    [$first, $last] = array_map(static function (string $field) use ($account): int {
+      [$year, $month] = explode('-', (string) $account->get($field)->value);
+      return (int) $year * 12 + (int) $month;
+    }, ['month_first', 'month_last']);
+    $months = $last - $first + 1;
+    return ['months' => $months, 'amount' => $months * (int) self::cents($account->get('fixed_fee')->value)];
+  }
+
+  /**
+   * The account's draft and billed sheets by id, oldest first.
+   *
+   * @return array<int, \Drupal\bb_track\Entity\BillingSheet>
+   *   The sheets.
+   */
+  private function sheets(Account $account): array {
+    $storage = $this->entities->getStorage('bb_track_billing_sheet');
+    $ids = $storage->getQuery()->accessCheck(FALSE)->condition('account_id', $account->id())
+      ->condition('state', ['draft', 'billed'], 'IN')->sort('id')->execute();
+    return array_filter($storage->loadMultiple($ids), static fn ($sheet): bool => $sheet instanceof BillingSheet);
   }
 
   /**
@@ -174,8 +313,8 @@ final class AccountFigures {
   /**
    * The account's recorded and approved, not voided time.
    *
-   * @return list<array{ticket: int, month: string, ready: bool, billable: bool, seconds: int}>
-   *   Sums per ticket, day and billing status.
+   * @return list<array{ticket: int, uid: int, sheet: int, date: string, month: string, status: string, ready: bool, billable: bool, seconds: int}>
+   *   Sums per ticket, person, sheet, day and billing status.
    */
   private function time(Account $account): array {
     /** @var list<array<string, string|null>> $result */
@@ -184,13 +323,19 @@ final class AccountFigures {
       ->condition('state', BillingReport::STATES, 'IN')
       ->condition('voided', 1, '<>')
       ->groupBy('ticket_id')
+      ->groupBy('owner_user_id')
+      ->groupBy('billing_sheet_id')
       ->groupBy('work_date')
       ->groupBy('billing_status')
       ->aggregate('duration_seconds', 'SUM')
       ->execute();
     return array_map(static fn (array $row): array => [
       'ticket' => (int) $row['ticket_id'],
+      'uid' => (int) $row['owner_user_id'],
+      'sheet' => (int) $row['billing_sheet_id'],
+      'date' => (string) $row['work_date'],
       'month' => substr((string) $row['work_date'], 0, 7),
+      'status' => (string) $row['billing_status'],
       'ready' => !in_array($row['billing_status'], ['billed', 'non_billable'], TRUE),
       'billable' => $row['billing_status'] !== 'non_billable',
       'seconds' => (int) $row['duration_seconds_sum'],
