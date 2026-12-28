@@ -31,9 +31,14 @@ export type SlotChoice = {
 };
 
 /** Order, first hit wins: label (alias or named route), machine route for the state, default route (`*`), project, preset, fallback. */
-export function selectSlot<P>(
-  c: SlotCatalog<P>,
-  t: Ticket,
+export function selectSlot<
+  P,
+  T extends Pick<Ticket, 'identifier' | 'labels' | 'state'>,
+>(
+  c: Omit<SlotCatalog<P>, 'select'> & {
+    select?: (candidates: string[], ticket: T) => string;
+  },
+  t: T,
   o: {
     labelAllowed?: (alias: string) => boolean;
     /** Why a refused label's entry is refused, ending the warning after "which". */

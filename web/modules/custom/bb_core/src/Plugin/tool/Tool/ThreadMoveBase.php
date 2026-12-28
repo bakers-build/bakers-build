@@ -22,14 +22,19 @@ abstract class ThreadMoveBase extends ToolBase {
 
   /**
    * Makes the move and returns the stored thread.
+   *
+   * @param \Drupal\bb_core\Entity\BbThread $thread
+   *   The thread.
+   * @param array<string, mixed> $values
+   *   The tool's input values.
    */
-  abstract protected function move(BbThread $thread): BbThread;
+  abstract protected function move(BbThread $thread, array $values): BbThread;
 
   /**
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
-    $thread = $this->move($this->readableThread($values['thread']));
+    $thread = $this->move($this->readableThread($values['thread']), $values);
     return ExecutableResult::success(new TranslatableMarkup('The thread is @state.', ['@state' => $thread->getThreadState()]), [
       'uuid' => $thread->uuid(),
       'state' => $thread->getThreadState(),

@@ -10,8 +10,10 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Claim\ThreadClaimRules;
 use Drupal\bb_core\Conductor\ConductorOwnerAccess;
 use Drupal\bb_core\Entity\BbConductorInterface;
+use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbThread;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Ticket\TicketWriter;
 
 /**
  * Creates, starts and ends threads for the account that asks.
@@ -27,6 +29,7 @@ final class ThreadLifecycle {
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly LockBackendInterface $lock,
     private readonly ConductorOwnerAccess $ownerAccess,
+    private readonly TicketWriter $ticketWriter,
   ) {
   }
 
@@ -41,13 +44,15 @@ final class ThreadLifecycle {
    *   The title.
    * @param \Drupal\bb_core\Entity\BbTicketInterface|null $ticket
    *   The ticket it is about, one of the same project.
+   * @param list<string> $labels
+   *   Label names; a missing one is created when the account may.
    * @param bool $worktree
    *   Whether its agent works in its own worktree and branch; else it only
-   *   reads.
+   *   reads, or works in a copy where a label chooses an isolating runtime.
    *
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  public function create(AccountInterface $account, BbConductorInterface $conductor, string $title, ?BbTicketInterface $ticket = NULL, bool $worktree = FALSE): BbThread {
+  public function create(AccountInterface $account, BbConductorInterface $conductor, string $title, ?BbTicketInterface $ticket = NULL, array $labels = [], bool $worktree = FALSE): BbThread {
     $project_id = $conductor->get('project_id')->target_id;
     $this->assertMayRun($account, $conductor, (int) $project_id);
     $title = trim($title);
@@ -67,15 +72,25 @@ final class ThreadLifecycle {
     if ($worktree) {
       $thread->set('branch_name', BbThread::BRANCH_PREFIX . substr(str_replace('-', '', (string) $thread->uuid()), 0, 12));
     }
+    $this->addLabels($thread, $labels, $account);
     $thread->save();
     return $thread;
   }
 
   /**
-   * Lets the runner claim a new thread.
+   * Lets the runner claim a new thread; its labels are fixed from then on.
+   *
+   * It comes back ended when a label was renamed or deleted meanwhile.
+   *
+   * @param \Drupal\bb_core\Entity\BbThread $thread
+   *   The thread.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The acting account.
+   * @param list<string> $labels
+   *   Label names to add; a missing one is created when the account may.
    */
-  public function start(BbThread $thread, AccountInterface $account): BbThread {
-    return $this->move($thread, $account, 'start');
+  public function start(BbThread $thread, AccountInterface $account, array $labels = []): BbThread {
+    return $this->move($thread, $account, 'start', $labels);
   }
 
   /**
@@ -87,8 +102,17 @@ final class ThreadLifecycle {
 
   /**
    * Applies one transition to the stored thread, alone.
+   *
+   * @param \Drupal\bb_core\Entity\BbThread $thread
+   *   The thread.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The acting account.
+   * @param string $transition
+   *   The transition.
+   * @param list<string> $labels
+   *   Label names to add with it.
    */
-  private function move(BbThread $thread, AccountInterface $account, string $transition): BbThread {
+  private function move(BbThread $thread, AccountInterface $account, string $transition, array $labels = []): BbThread {
     // The lock of the claim, so no runner takes the thread meanwhile.
     $lock_name = ThreadClaimRules::lock($thread);
     if (!$this->lock->acquire($lock_name, 10.0)) {
@@ -102,12 +126,58 @@ final class ThreadLifecycle {
       }
       $this->assertMayRun($account, $conductor, (int) $stored->getProjectId());
       $stored->applyMove($transition);
+      $this->addLabels($stored, $labels, $account);
+      $names = [];
+      foreach ($stored->get('labels')->referencedEntities() as $label) {
+        $names[$label->id()] = $label->label();
+      }
       $stored->save();
+      // ThreadHooks finds only started threads, so it missed an earlier rename.
+      if ($transition === 'start' && !$this->areNamed($names)) {
+        $stored->applyMove('end');
+        $stored->save();
+      }
       return $stored;
     }
     finally {
       $this->lock->release($lock_name);
     }
+  }
+
+  /**
+   * Whether the stored labels still have these names.
+   *
+   * @param array<int|string, string|\Stringable|null> $names
+   *   The names by label id.
+   */
+  private function areNamed(array $names): bool {
+    $storage = $this->entityTypeManager->getStorage('bb_term');
+    return array_all($names, static fn (string|\Stringable|null $name, int|string $id): bool => $storage->loadUnchanged($id)?->label() === $name);
+  }
+
+  /**
+   * Adds labels of the project's workspace to the unsaved thread.
+   *
+   * @param \Drupal\bb_core\Entity\BbThread $thread
+   *   The thread.
+   * @param list<string> $names
+   *   The label names.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The acting account.
+   */
+  private function addLabels(BbThread $thread, array $names, AccountInterface $account): void {
+    $project = $thread->get('project_id')->entity;
+    $workspace = $project instanceof BbProjectInterface ? $project->getGroup()?->getWorkspace() : NULL;
+    $ids = array_column($thread->get('labels')->getValue(), 'target_id');
+    foreach ($names as $name) {
+      $label = $this->ticketWriter->term($workspace, 'label', $name, $account);
+      // A ticket follows a renamed label; here it would choose another agent.
+      if ($label->label() !== $name) {
+        throw new \InvalidArgumentException(sprintf('The label %s is named %s here.', $name, $label->label()));
+      }
+      $ids[] = $label->id();
+    }
+    $thread->set('labels', array_values(array_unique($ids)));
   }
 
   /**

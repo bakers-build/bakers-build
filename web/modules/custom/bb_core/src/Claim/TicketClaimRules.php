@@ -188,7 +188,7 @@ final class TicketClaimRules implements RunClaimRulesInterface {
    * project match, conductor assignment, owner access, open blockers, an open
    * thread on its branch, breaker.
    */
-  public function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor): void {
+  public function assertEligible(RunSubjectInterface $subject, BbConductorInterface $conductor, bool $follows_thread_labels): void {
     $this->assertNotFrozen($subject);
     $this->assertClaimableState($subject, $conductor);
     $this->projectGuard->assertProjectMatch($subject, $conductor, $this->noun());

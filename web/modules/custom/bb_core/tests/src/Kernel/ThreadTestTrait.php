@@ -43,7 +43,7 @@ trait ThreadTestTrait {
    * A started thread with its own worktree that waits for its runner.
    */
   protected function waitingWorktreeThread(): BbThread {
-    $thread = $this->threads()->create($this->runnerOwner(), $this->conductor, 'Try it out', NULL, TRUE);
+    $thread = $this->threads()->create($this->runnerOwner(), $this->conductor, 'Try it out', NULL, [], TRUE);
     return $this->threads()->start($thread, $this->runnerOwner());
   }
 

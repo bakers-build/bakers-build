@@ -2,7 +2,7 @@
 
 **How each harness is kept from writing in a [thread](/get-started/daily-work/talk-in-a-thread) without its own worktree.**
 
-Such a thread starts read-only in every `permissions` mode, also `yolo`. The harness enforces this, not bakers.build and not, except for Codex, the operating system. The agent keeps the bakers.build tools, so it can still propose and create a ticket. A harness without a read-only mode ends the thread with that reason.
+On the host such a thread starts read-only in every `permissions` mode, also `yolo`. The harness enforces this, not bakers.build and not, except for Codex, the operating system. The agent keeps the bakers.build tools, so it can still propose and create a ticket. A harness without a read-only mode ends the thread with that reason. In a [runtime that isolates](/configuration/slot-catalogs#a-thread-s-sandbox) it may write, because it works in a throwaway copy.
 
 | Harness | How it starts | What still applies |
 |---|---|---|

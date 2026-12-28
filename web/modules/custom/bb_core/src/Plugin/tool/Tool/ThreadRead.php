@@ -8,6 +8,7 @@ use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbThread;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -15,6 +16,7 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 
 /**
@@ -23,7 +25,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_thread_read',
   label: new TranslatableMarkup('Read a thread'),
-  description: new TranslatableMarkup('Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket, why it failed, its branch and a worktree that was kept. bakers.build stores no messages.'),
+  description: new TranslatableMarkup('Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket, labels, why it failed, its branch and a worktree that was kept. bakers.build stores no messages.'),
   operation: ToolOperation::Read,
   permission: 'view bb_project',
   input_definitions: [
@@ -84,6 +86,15 @@ use Drupal\tool\TypedData\OutputDefinition;
       label: new TranslatableMarkup('Created'),
       description: new TranslatableMarkup('ISO 8601 time.'),
     ),
+    'labels' => new ListOutputDefinition(
+      label: new TranslatableMarkup('Labels'),
+      description: new TranslatableMarkup('The label names.'),
+      item_definition: new OutputDefinition(
+        data_type: 'string',
+        label: new TranslatableMarkup('Label'),
+        description: new TranslatableMarkup('A label name.'),
+      ),
+    ),
     'reason' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Reason'),
@@ -93,13 +104,13 @@ use Drupal\tool\TypedData\OutputDefinition;
     'branch' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Branch'),
-      description: new TranslatableMarkup('The branch of its own worktree, or null when it has none and only reads.'),
+      description: new TranslatableMarkup('The branch of its own worktree, or null when it has none.'),
       nullable: TRUE,
     ),
     'worktree' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Worktree'),
-      description: new TranslatableMarkup('The path of its worktree on the runner’s machine when the runner kept it after the thread, or null.'),
+      description: new TranslatableMarkup('The last known path of its worktree on the runner’s machine when the runner kept it after the thread, or null.'),
       nullable: TRUE,
     ),
     'worktree_reason' => new OutputDefinition(
@@ -123,6 +134,7 @@ final class ThreadRead extends ToolBase {
     $run = $this->newestRun($thread);
     $kept = (string) $run?->get('worktree_kept')->value;
     return ExecutableResult::success(new TranslatableMarkup('Thread read.'), $this->threadOutput($thread) + [
+      'labels' => array_map(static fn (EntityInterface $label): string => (string) $label->label(), $thread->get('labels')->referencedEntities()),
       'reason' => $run?->failureReason(),
       'branch' => $thread->getBranchName(),
       'worktree' => $kept === '' ? NULL : $run?->get('worktree_path')->value,

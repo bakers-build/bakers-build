@@ -48,7 +48,7 @@ Label each terminal with the branch and run id when you start it, so `cleanupRun
 
 ### Threads
 
-A [thread](/get-started/daily-work/talk-in-a-thread) runs in the project checkout, or in its own worktree at `workspacePath`, and has no ticket. To host threads, add `createThreadExecutor(config, deps)` to the plugin. It returns a second `BbExecutor`, whose `startRun` gets `SpawnThreadInput`: `thread.uuid` and `thread.title` in place of `ticket`. The runner calls `cleanupRun(thread.uuid, runId)` to end it.
+A [thread](/get-started/daily-work/talk-in-a-thread) runs in the project checkout, or at `workspacePath` in its own worktree or, when its label names a runtime that isolates, in a copy, and has no ticket. To host threads, add `createThreadExecutor(config, deps)` to the plugin. It returns a second `BbExecutor`, whose `startRun` gets `SpawnThreadInput`: `thread.uuid` and `thread.title` in place of `ticket`. The runner calls `cleanupRun(thread.uuid, runId)` to end it.
 
 - Start the terminal's name with `Thread` and add the title. Two threads may share a title, so find a terminal by the UUID too.
 - Close only this thread's terminal; the checkout is the user's own, and the runner removes the thread's worktree itself, through the workspace addon's `remove`.

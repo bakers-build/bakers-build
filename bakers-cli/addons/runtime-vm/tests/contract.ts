@@ -45,6 +45,8 @@ export interface VmHost {
 const VALUE = 'contract-secret-value';
 const OAUTH = 'contract-oauth-value';
 const TOKEN = 'contract-run-token';
+/** What a thread's copy is called in place of a ticket; its branch exists in the copy only. */
+const THREAD = 'thread-1a2b3c4d';
 
 /** What holds for every backend of the base addon; each one runs it in its own tests. */
 export function vmContract(id: string, makeHost: () => VmHost) {
@@ -134,7 +136,7 @@ export function vmContract(id: string, makeHost: () => VmHost) {
         parent,
         workspace: worktree(key),
         branch: key,
-        shared: false,
+        ...(key === THREAD ? { commit: 'HEAD' } : { shared: false }),
       });
       const run = { uuid, id: 1, ticket: ticket(key) };
       const prepared = await rt.prepareRun?.(run, agent);
@@ -258,6 +260,23 @@ export function vmContract(id: string, makeHost: () => VmHost) {
       await expect(rt.envCommand?.(worktree('bb-7'), 'up', [])).rejects.toThrow(
         'no sandbox for',
       );
+    });
+
+    it('starts a thread in a sandbox of its own and ends it without touching a ticket', async () => {
+      const rt = runtime();
+      await start(rt, 'run-1');
+      const { run, homePath } = await start(rt, 'run-2', THREAD);
+      expect([...host.vms]).toEqual([
+        [nameOf('bb-7'), true],
+        [nameOf(THREAD), true],
+      ]);
+      // Another process: the runner may have restarted meanwhile.
+      const later = runtime();
+      await later.cleanup({ uuid: run.uuid, id: run.id });
+      await later.removeTicket?.(ticket(THREAD));
+      expect([...host.vms]).toEqual([[nameOf('bb-7'), true]]);
+      expect(existsSync(homePath)).toBe(false);
+      expect(files(cache()).filter((f) => f.includes(THREAD))).toEqual([]);
     });
 
     it('leaves no file of a closed ticket whose sandbox was removed by hand', async () => {

@@ -231,6 +231,17 @@ function bb_core_update_11015(): void {
 }
 
 /**
+ * Installs the labels of a thread, none for existing threads.
+ */
+function bb_core_update_11016(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getFieldStorageDefinition('labels', 'bb_thread') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_thread')['labels'];
+    $manager->installFieldStorageDefinition('labels', 'bb_thread', 'bb_core', $definition);
+  }
+}
+
+/**
  * Installs a thread's own branch and why its worktree was kept.
  */
 function bb_core_update_11017(): void {

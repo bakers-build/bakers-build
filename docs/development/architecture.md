@@ -34,11 +34,12 @@ Cancelled runs never count toward the failed-run circuit breaker.
 
 ### Threads
 
-A thread is an agent conversation in a project, optionally about one of its tickets, on one person's runner. bakers.build stores its title, runner and state, but no messages and no transcript. Everyone who can read the project can read its threads and their runs.
+A thread is an agent conversation in a project, optionally about one of its tickets, on one person's runner. bakers.build stores its title, labels, runner and state, but no messages and no transcript. Everyone who can read the project can read its threads and their runs.
 
 - **Moves.** A thread is `new`, `waiting`, `running` or `ended`. `ThreadLifecycle` creates, starts and ends threads, and only for the runner's owner while they have access to the project; leads and administrators are refused too. `ended` is final. The entity API refuses every write.
-- **Worktree.** Asked for at creation and fixed then: the thread gets a `branch_name`, `thread/` and twelve digits of its UUID. Without a branch its agent is started read-only.
-- **Claims.** A waiting thread goes only to its own runner, before any ticket, and takes no place in `max_parallel`. A runner gets threads only when its claim request says `accepts_threads`, and one with a worktree ends with a reason unless the request also says `accepts_thread_worktrees`. A ticket on a thread's branch is not claimed until the thread has ended and its runner has closed the run; `ThreadBranchHold` answers that for the claim and for the stall reason *thread still open*.
+- **Worktree.** Asked for at creation and fixed then: the thread gets a `branch_name`, `thread/` and twelve digits of its UUID. Without a branch its agent is started read-only, except in a runtime that isolates.
+- **Claims.** A waiting thread goes only to its own runner, before any ticket, and takes no place in `max_parallel`. A runner gets threads only when its claim request says `accepts_threads`, and threads with labels only when it also says `accepts_thread_labels`. One with a worktree ends with a reason unless the request also says `accepts_thread_worktrees`. A ticket on a thread's branch is not claimed until the thread has ended and its runner has closed the run; `ThreadBranchHold` answers that for the claim and for the stall reason *thread still open*.
+- **Labels.** The owner sets them at create or start. The runner follows `agent:` and `runtime:`; one it cannot follow fails the run, which ends the thread, and so does an isolating runtime for a thread with a worktree. A label that now has another name is refused. When a label of a started thread is renamed or deleted before its run is `running`, the thread ends too.
 - **Runs.** A run that ends also ends its thread, and ending a thread cancels its open run. Only the runner's owner changes a thread's run, and it cannot move to another thread or runner. Thread runs stay out of run lists, ticket health, Insights and billing.
 - **Deletes.** Deleting the runner or its owner's account ends the thread, which stays listed. Deleting the project deletes its threads; deleting the ticket only detaches them.
 
@@ -49,9 +50,9 @@ The runner is the claim-and-dispatch loop that `bakers runner start` runs, in `@
 1. Send a heartbeat, which refreshes the registration and recomputes the machine's load.
 2. Read the machine's shared capacity.
 3. Finalise runs the server has closed (`done`) or cancelled: stop the agent, store the transcript, compute the effort metrics, close the hosted session. The run keeps its state, and the `run finalised` log names it.
-4. Close the terminal and the tool access of threads that ended, remove their worktrees or record why one stays, then close their runs.
+4. Close the terminal and the tool access of threads that ended, remove their sandbox and copy, remove their worktrees or record why one stays, then close their runs. What fails is tried again on the next tick.
 5. Reap the worktrees of finished tickets, except one whose branch an open thread works on.
-6. Claim one ticket or thread at a time while the machine has capacity, and dispatch each claim: resolve the agent, ensure the workspace, start the session and mark the run `running`. A failed dispatch marks the run `failed` with the error. A thread needs no capacity; it runs on the host without hooks, read-only in the project checkout or in its own new worktree, never in the checkout when that worktree cannot be created.
+6. Claim one ticket or thread at a time while the machine has capacity, and dispatch each claim: resolve the agent, ensure the workspace, start the session and mark the run `running`. A failed dispatch marks the run `failed` with the error. A thread needs no capacity and has no hooks. On the host it runs read-only in the project checkout or in its own new worktree, never in the checkout when that worktree cannot be created. When its label names a runtime that isolates, it runs in a throwaway clone of the checkout's current commit.
 
 The runner does not decide implementation, does not write a ticket's state and does not create tickets. The agent does those through the API.
 

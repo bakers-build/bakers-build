@@ -847,3 +847,62 @@ it('neither stashes nor sets aside the stale host files of a run whose workspace
   expect(existsSync(`${gitDir}.set-aside`)).toBe(false);
   expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('base');
 });
+
+it('copies a commit without a branch: only its history, no uncommitted or ignored file, and nothing written to the parent', () => {
+  const { parent, workspace, gitDir, run } = fixture();
+  git(parent, 'checkout', '-q', '--detach', 'ticket');
+  writeFileSync(join(parent, 'file'), 'uncommitted');
+  writeFileSync(join(parent, 'untracked'), 'mine');
+  mkdirSync(join(parent, 'node_modules'));
+  writeFileSync(join(parent, 'node_modules/secret'), 'ignored');
+  const files = () =>
+    Object.fromEntries(
+      readdirSync(parent, { recursive: true, encoding: 'utf8' })
+        .map((path) => join(parent, path))
+        .filter((path) => statSync(path).isFile())
+        .map((path) => [path, readFileSync(path, 'hex')]),
+    );
+  const before = files();
+  const record = createRunClone({
+    parent,
+    workspace,
+    gitDir,
+    branch: 'thread-1a2b3c4d',
+    commit: 'HEAD',
+  });
+
+  const head = git(parent, 'rev-parse', 'ticket');
+  expect(record).toMatchObject({ expected: head, shared: false });
+  expect(run('rev-parse', 'HEAD')).toBe(head);
+  expect(run('for-each-ref', '--format=%(refname)')).toBe(
+    'refs/heads/thread-1a2b3c4d',
+  );
+  expect(readdirSync(workspace).sort()).toEqual([
+    '.git',
+    '.gitignore',
+    'dir',
+    'file',
+  ]);
+  expect(readFileSync(join(workspace, 'file'), 'utf8')).toBe('base');
+  expect(run('status', '--porcelain')).toBe('');
+  // The commit of another branch is not in the copy, and no object is borrowed.
+  expect(() =>
+    run('cat-file', '-e', git(parent, 'rev-parse', 'target-work')),
+  ).toThrow();
+  expect(existsSync(join(gitDir, 'objects/info/alternates'))).toBe(false);
+  expect(files()).toEqual(before);
+});
+
+it('takes the commit of the linked worktree it is asked for', () => {
+  const { root, parent, workspace, gitDir, run } = fixture();
+  const linked = join(root, 'linked');
+  git(parent, 'worktree', 'add', '-q', linked, 'ticket');
+  createRunClone({
+    parent: linked,
+    workspace,
+    gitDir,
+    branch: 'thread-1',
+    commit: 'HEAD',
+  });
+  expect(run('rev-parse', 'HEAD')).toBe(git(parent, 'rev-parse', 'ticket'));
+});

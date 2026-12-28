@@ -3916,7 +3916,7 @@
     {
       "name": "tool_api__bakers_thread_create",
       "title": "Create a thread",
-      "description": "Creates a thread (agent conversation) on one of your own runners, in that runner’s project. Its agent only reads the project files, also when it is set to yolo, unless you ask for a worktree. It can still create tickets. It stays new until bakers_thread_start. Only the runner’s owner may do this.",
+      "description": "Creates a thread (agent conversation) on one of your own runners, in that runner’s project. Its agent only reads the project files, also when it is set to yolo, unless you ask for a worktree or a label chooses a runtime that isolates. It can still create tickets. It stays new until bakers_thread_start. Only the runner’s owner may do this.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3944,9 +3944,23 @@
             "description": "Ticket identifier (e.g. BAKERS-15) or UUID in the runner’s project, when the thread is about one.",
             "title": "Ticket"
           },
+          "labels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Label names. agent:<alias> chooses the agent and runtime:<alias> the environment, both by the runner’s aliases; without them the thread runs the default agent on the host. An unknown alias ends the thread. Fixed once it starts.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "One label name.",
+              "title": "Label"
+            },
+            "title": "Labels"
+          },
           "worktree": {
             "type": "boolean",
-            "description": "TRUE: the agent works in its own new worktree and branch, starting from the ticket’s branch or else the project’s default branch. FALSE (default): it only reads. It cannot be changed later.",
+            "description": "TRUE: the agent works in its own new worktree and branch, starting from the ticket’s branch or else the project’s default branch. FALSE (default): on the host it only reads. It cannot be changed later, and a runtime:<alias> label that isolates ends such a thread.",
             "default": false,
             "title": "Worktree"
           }
@@ -4168,7 +4182,7 @@
     {
       "name": "tool_api__bakers_thread_read",
       "title": "Read a thread",
-      "description": "Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket, why it failed, its branch and a worktree that was kept. bakers.build stores no messages.",
+      "description": "Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket, labels, why it failed, its branch and a worktree that was kept. bakers.build stores no messages.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4260,6 +4274,16 @@
             "description": "ISO 8601 time.",
             "title": "Created"
           },
+          "labels": {
+            "type": "array",
+            "description": "The label names.",
+            "items": {
+              "type": "string",
+              "description": "A label name.",
+              "title": "Label"
+            },
+            "title": "Labels"
+          },
           "reason": {
             "oneOf": [
               {
@@ -4281,7 +4305,7 @@
                 "type": "null"
               }
             ],
-            "description": "The branch of its own worktree, or null when it has none and only reads.",
+            "description": "The branch of its own worktree, or null when it has none.",
             "title": "Branch"
           },
           "worktree": {
@@ -4293,7 +4317,7 @@
                 "type": "null"
               }
             ],
-            "description": "The path of its worktree on the runner’s machine when the runner kept it after the thread, or null.",
+            "description": "The last known path of its worktree on the runner’s machine when the runner kept it after the thread, or null.",
             "title": "Worktree"
           },
           "worktree_reason": {
@@ -4323,6 +4347,20 @@
             "minLength": 1,
             "description": "Thread UUID, e.g. from bakers_thread_list.",
             "title": "Thread"
+          },
+          "labels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Label names to add before it starts, as in bakers_thread_create. They are fixed from then on; to drop one, create a new thread.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "One label name.",
+              "title": "Label"
+            },
+            "title": "Labels"
           }
         },
         "additionalProperties": false,

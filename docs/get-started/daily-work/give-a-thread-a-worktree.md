@@ -24,7 +24,7 @@
 
 ## What happens to the worktree
 
-- **Removed,** with its local branch, when no file is uncommitted or untracked and every commit made there is on the remote. Files that Git ignores do not count.
-- **Kept** otherwise, or when the runner cannot check. An amended commit whose first version was never pushed keeps it too, and so does an initialized submodule, another repository inside it, an unfinished rebase or merge, a lock (`git worktree lock`), or a worktree that someone moved. `bakers_thread_read` shows the branch, the path and the reason. A later ticket on the branch works there and keeps its files.
+- **Removed,** with its local branch, when no file is uncommitted or untracked and every commit made there is on the remote. Files that Git ignores do not count, and neither does a separate repository in an ignored folder: **it is deleted with the worktree.**
+- **Kept** otherwise, or when the runner cannot check. An amended commit whose first version was never pushed keeps it too, and so does an initialized submodule, another repository among its tracked or untracked files, another worktree of the project inside it, an unfinished rebase or merge, a lock (`git worktree lock`), or a worktree that someone moved. `bakers_thread_read` shows the branch, the reason and the last known path. A later ticket on the branch works in that worktree and keeps its files, unless it is no longer where the runner made it.
 
-If the worktree cannot be created, or the runner is too old, the thread ends with the reason. It never runs in your checkout instead.
+If the worktree cannot be created, the runner is too old or a `runtime:` label names a [runtime that isolates](/configuration/slot-catalogs#a-thread-s-sandbox), the thread ends with the reason. It never runs in your checkout instead.

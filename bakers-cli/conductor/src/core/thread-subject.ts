@@ -6,12 +6,21 @@ import type {
   Thread,
   ThreadRemote,
 } from '../plugins/remote.js';
-import { hostRuntime, type RuntimePlugin } from '../plugins/runtime.js';
-import type { SlotCatalog, SlotChoice } from '../plugins/slot-catalog.js';
+import {
+  hostRuntime,
+  type RuntimePlugin,
+  type RuntimeRun,
+} from '../plugins/runtime.js';
+import {
+  type SlotCatalog,
+  type SlotChoice,
+  selectSlot,
+} from '../plugins/slot-catalog.js';
 import type { ToolBinding } from '../plugins/tools.js';
 import type { EnsuredWorkspace } from '../plugins/workspace.js';
 import type { ConductorFileConfig } from '../types.js';
 import { RunSubject, type RunWrites } from './run-subject.js';
+import { createThreadCopy, threadCopy } from './thread-copy.js';
 import {
   createThreadWorktree,
   removeThreadWorktree,
@@ -31,12 +40,15 @@ export interface ThreadHost extends ThreadWorktreeHost {
   serialGit<T>(fn: () => Promise<T>): Promise<T>;
   /** The core run env of a project, without anything of a ticket. */
   projectEnv(project: Thread, runUuid: string): Promise<Record<string, string>>;
+  /** Removes the thread's copy and sandbox, now or on a later tick; never throws. */
+  removeCopy(run: ClaimedThreadRun): Promise<void>;
 }
 
 /**
- * A run that holds a conversation: the default agent on the host, reading in
- * the project checkout or working in a worktree of its own. It has no
- * lifecycle hook and no transcript.
+ * A run that holds a conversation: reading in the project checkout or working in
+ * a worktree of its own on the host, or in a throwaway copy of the checkout where
+ * a `runtime:` label chooses a runtime that isolates. It has no lifecycle hook
+ * and no transcript.
  */
 export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   readonly kind = 'thread';
@@ -46,6 +58,7 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   private thread: Thread | undefined;
   /** What a failed start leaves of the worktree. */
   private kept: KeptWorktree | undefined;
+  private copied = false;
 
   constructor(
     run: ClaimedThreadRun,
@@ -89,17 +102,60 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     // Throws before anything is started.
     void this.executor;
     this.thread = await this.host.threads.get(this.key);
+    // The server ends a claimed thread whose label is renamed or deleted.
+    if (this.thread.state !== 'running')
+      throw new Error(`the thread is ${this.thread.state}`);
     if (!this.thread.projectId)
       throw new Error('the project of the thread is not readable');
   }
 
-  /** The machine's default agent: labels, states and `priority` need a ticket. */
+  /**
+   * What the thread's label of this slot names; `undefined` without one. A label
+   * that cannot be followed throws, where a ticket warns and falls back: the
+   * person at the terminal asked for this one and would not see a warning.
+   */
+  private labelled<P>(
+    slot: 'agent' | 'runtime',
+    entries: Record<string, P>,
+    routes: SlotCatalog<P>['routes'],
+  ): SlotChoice | undefined {
+    const prefix = `${slot}:`;
+    const labels = this.t.labels.filter((label) =>
+      label.toLowerCase().startsWith(prefix),
+    );
+    const [label] = labels;
+    if (label === undefined) return undefined;
+    if (labels.length > 1)
+      throw new Error(
+        `a thread takes one ${slot} label, not '${labels.join("', '")}'`,
+      );
+    // `@<state>` is for tickets: a thread has no such state.
+    if (!label.startsWith(prefix) || label.includes('@'))
+      throw new Error(`malformed ${slot} label '${label}'`);
+    return selectSlot(
+      { slot, entries, default: '', routes },
+      { identifier: 'thread', labels, state: '' },
+      {
+        warn: () => {
+          throw new Error(
+            `${slot} label '${label}' names a route without an entry for '*'`,
+          );
+        },
+      },
+    );
+  }
+
+  /** The labelled agent, else the machine's default: states and `priority` need a ticket. */
   chooseAgent(): { agent: ResolvedAgent; reason: SlotChoice['reason'] } {
     const { config, agents } = this.host;
+    const entries = Object.fromEntries(agents.map((a) => [a.alias ?? a.id, a]));
+    const chosen = this.labelled('agent', entries, config.routes ?? {});
     const byAlias = (alias: string | undefined) =>
       alias === undefined ? undefined : agents.find((a) => a.alias === alias);
     const routed = byAlias(config.routes?.default?.['*']);
-    const agent = routed ?? byAlias(config.default_agent) ?? agents[0];
+    const agent = chosen
+      ? entries[chosen.alias]
+      : (routed ?? byAlias(config.default_agent) ?? agents[0]);
     if (!agent) throw new Error('no agent configured');
     if (!agent.agent.holdsConversation)
       throw new Error(
@@ -109,32 +165,48 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       throw new Error(
         `agent ${agent.alias ?? agent.id} has no read-only mode, so it cannot run a thread without its own worktree`,
       );
-    return { agent, reason: routed ? 'default-route' : 'fallback' };
+    return {
+      agent,
+      reason: chosen?.reason ?? (routed ? 'default-route' : 'fallback'),
+    };
   }
 
+  /** The labelled runtime, else the host, whatever the machine's default for tickets is. */
   chooseRuntime(): SlotChoice {
-    return { alias: 'system', reason: 'fallback' };
+    const { entries, routes } = this.host.runtimes;
+    const chosen = this.labelled('runtime', entries, routes) ?? {
+      alias: 'system',
+      reason: 'fallback',
+    };
+    // Its copy is deleted at the end, and a worktree keeps what is not pushed.
+    if (this.t.branchName && entries[chosen.alias]?.isolates)
+      throw new Error(
+        `runtime '${chosen.alias}' isolates, so it cannot run a thread with its own worktree`,
+      );
+    return chosen;
   }
 
   /** Where runs are isolated, `yolo` was chosen for the sandbox and not for this host. */
   override get asksApprovals(): boolean {
     const { config, runtimes } = this.host;
     return (
+      !this.copied &&
       config.allow_unsandboxed !== true &&
       Object.values(runtimes.entries).some((r) => r.isolates)
     );
   }
 
-  /** Without its own worktree the agent stands in the checkout that a person uses too. */
+  /** On the host and without its own worktree the agent stands in the checkout that a person uses too. */
   override get readOnly(): boolean {
-    return !this.t.branchName;
+    const { entries } = this.host.runtimes;
+    return !this.t.branchName && !entries[this.chooseRuntime().alias]?.isolates;
   }
 
   env(): Promise<Record<string, string>> {
     return this.host.projectEnv(this.t, this.run.runUuid);
   }
 
-  async ensureWorkspace(): Promise<EnsuredWorkspace> {
+  async ensureWorkspace(runtime: RuntimePlugin): Promise<EnsuredWorkspace> {
     const { t, host } = this;
     const { branchName } = t;
     if (branchName) {
@@ -147,15 +219,25 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       this.kept = { path: ws.path, reason: 'Its start was not cleaned up.' };
       return ws;
     }
-    return {
-      path: host.checkoutRoot,
-      instructions: null,
-      created: false,
-    };
+    const { checkoutRoot } = host;
+    if (!runtime.isolates)
+      return { path: checkoutRoot, instructions: null, created: false };
+    const clone = createThreadCopy(checkoutRoot, this.key);
+    this.copied = true;
+    return { path: clone.workspace, instructions: null, created: true, clone };
   }
 
-  /** A worktree that holds nothing goes again; the reason of one that stays is recorded. */
+  override runtimeFields(
+    worktreePath: string,
+  ): Omit<RuntimeRun, 'uuid' | 'id'> {
+    if (!this.copied) return {};
+    const { id: identifier } = threadCopy(this.key);
+    return { ticket: { uuid: this.key, identifier, worktreePath } };
+  }
+
+  /** A copy goes, and so does a worktree that holds nothing; the reason of one that stays is recorded. */
   override async afterFailure(ws: EnsuredWorkspace): Promise<void> {
+    if (this.copied) return this.host.removeCopy(this.run);
     const { branchName } = this.t;
     if (!branchName) return;
     try {
@@ -187,15 +269,17 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       ].join('\n\n');
     return [
       intro,
-      "You are in the project's own checkout, which that person uses too. No ticket and no workflow applies here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.",
-      'You were started without write access: read and explain, but change no code, branch or worktree. When something should change, propose a ticket for it and create it once the person agrees.',
+      `${this.copied ? "You are in a throwaway copy of the current commit of the project's checkout, without uncommitted or ignored files." : "You are in the project's own checkout, which that person uses too."} No ticket and no workflow applies here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.`,
+      `${this.copied ? 'Read, explain and try things out, but everything you change here is lost when the thread ends, commits too: tell the person so before you change something.' : 'You were started without write access: read and explain, but change no code, branch or worktree.'} When something should change, propose a ticket for it and create it once the person agrees.`,
       start,
     ].join('\n\n');
   }
 
   /** The host's own text is about a worktree, so it needs one; a text the machine configured stays. */
   override runtimeNote({ prompt }: RuntimePlugin): string | undefined {
-    return prompt === hostRuntime.prompt && this.readOnly ? undefined : prompt;
+    return prompt === hostRuntime.prompt && !this.t.branchName
+      ? undefined
+      : prompt;
   }
 
   override toolBinding(): Omit<ToolBinding, 'worktreePath'> {

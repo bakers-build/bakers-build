@@ -93,6 +93,7 @@ import { InboxRuntime, runInbox } from './inbox-runtime.js';
 import { measureMrChanges, mrChangesRows } from './mr-changes.js';
 import type { RunSubject } from './run-subject.js';
 import { runStartHooks } from './start-hooks.js';
+import { removeThreadCopy, threadCopy } from './thread-copy.js';
 import { ThreadSubject } from './thread-subject.js';
 import {
   removeThreadWorktree,
@@ -401,6 +402,8 @@ export class Conductor {
 
   /** The runtime alias of each run this process dispatched. */
   private readonly runRuntimes = new Map<string, string>();
+  /** Failed thread runs whose copy or sandbox could not be removed yet, by run uuid. */
+  private readonly leftCopies = new Map<string, ClaimedThreadRun>();
   /** Started runs whose runtime reports blocked hosts, by run uuid. */
   private readonly blockWatch = new Map<string, BlockWatch>();
   /**
@@ -1007,7 +1010,9 @@ export class Conductor {
           ...(this.heldTickets.size
             ? { excludeTickets: [...this.heldTickets.keys()] }
             : {}),
-          ...(this.remote.threads ? { acceptsThreads: true } : {}),
+          ...(this.remote.threads
+            ? { acceptsThreads: true, acceptsThreadLabels: true }
+            : {}),
         });
       } catch (err) {
         if (!(err instanceof HttpError) || err.status !== 426) throw err;
@@ -1100,6 +1105,12 @@ export class Conductor {
   private async enqueueEndedThreads(): Promise<void> {
     const { threads } = this.remote;
     if (!threads) return;
+    for (const r of this.leftCopies.values())
+      this.queue.enqueue({
+        key: `finalize:${r.runUuid}`,
+        lane: r.threadUuid,
+        run: () => this.removeCopyOfFailed(r),
+      });
     for (const r of await threads.openRuns(this.id)) {
       if (['claimed', 'running'].includes(r.state)) continue;
       this.queue.enqueue({
@@ -1116,7 +1127,11 @@ export class Conductor {
     { runUuid, runId, threadUuid, state, worktreePath }: OpenThreadRun,
   ): Promise<void> {
     // Known without this process having started it: no other runtime has to be asked.
-    this.runRuntimes.set(runUuid, 'system');
+    const { path } = threadCopy(threadUuid);
+    this.runRuntimes.set(
+      runUuid,
+      loadRunClone(path)?.runtime ?? this.runRuntimes.get(runUuid) ?? 'system',
+    );
     try {
       const closed = await this.closeRunTab(
         this.threadExecutor,
@@ -1127,8 +1142,10 @@ export class Conductor {
       this.revokeRunTools(runUuid);
       // No worktree reap follows for a thread: only its open run brings the next try.
       if (!closed) return;
+      // Before anything of the thread is read: an unreadable one must not keep its copy.
+      await this.removeCopy({ runUuid, runId, threadUuid });
       // Before the run closes: a ticket on this branch may start right after.
-      if (worktreePath !== this.checkoutRoot) {
+      if (worktreePath !== this.checkoutRoot && worktreePath !== path) {
         const branchName = await threads.branchOf(threadUuid);
         const kept =
           branchName &&
@@ -1156,6 +1173,44 @@ export class Conductor {
       this.logger.warn(
         { run: runUuid, thread: threadUuid, err: String(err) },
         'thread end failed',
+      );
+    }
+  }
+
+  /** Removes the sandbox and the copy of a thread that has them; throws while either is still there. */
+  private async removeCopy(
+    r: Pick<OpenThreadRun, 'runUuid' | 'runId' | 'threadUuid'>,
+  ): Promise<void> {
+    const { id, path } = threadCopy(r.threadUuid);
+    const alias = loadRunClone(path)?.runtime;
+    if (alias) {
+      const runtime = await this.runtimeFor(alias);
+      // Again, because closing the terminal only logs a failure of it.
+      await runtime.cleanup({ uuid: r.runUuid, id: r.runId });
+      await runtime.removeTicket?.({
+        uuid: r.threadUuid,
+        identifier: id,
+        worktreePath: path,
+      });
+    }
+    this.config.runtime_isolation?.delete(path);
+    this.config.runtime_env_command?.delete(path);
+    removeThreadCopy(r.threadUuid);
+  }
+
+  /**
+   * A failed start closes its run at once, so nothing on the server brings the next try.
+   * shortcut: a runner restart forgets a removal that failed; record it on disk if that ever leaves copies behind.
+   */
+  private async removeCopyOfFailed(r: ClaimedThreadRun): Promise<void> {
+    try {
+      await this.removeCopy(r);
+      this.leftCopies.delete(r.runUuid);
+    } catch (err) {
+      this.leftCopies.set(r.runUuid, r);
+      this.logger.warn(
+        { run: r.runUuid, thread: r.threadUuid, err: String(err) },
+        'copy of a failed thread not removed; the next tick tries again',
       );
     }
   }
@@ -2412,7 +2467,8 @@ export class Conductor {
       ...this.threadWorktrees(),
       serialGit: (fn) => this.serialGit(fn),
       projectEnv: (project, runUuid) =>
-        this.projectEnv(project, runUuid, runtimeTraits(hostRuntime)),
+        this.projectEnv(project, runUuid, this.runTraits(runUuid)),
+      removeCopy: (claimed) => this.removeCopyOfFailed(claimed),
     });
   }
 

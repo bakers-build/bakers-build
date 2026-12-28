@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { exec } from '@bakers-build/core';
 import type { KeptWorktree, Thread } from '../plugins/remote.js';
@@ -92,8 +92,9 @@ export async function createThreadWorktree(
 
 /**
  * Removes a thread's worktree and branch when nothing in them could be lost:
- * no uncommitted or untracked file, no unfinished rebase or merge, no repository
- * inside it, no lock, and every commit that was made in it is on the remote now.
+ * no uncommitted or untracked file, no unfinished rebase or merge, no other
+ * worktree inside it and no repository outside its ignored folders, no lock, and
+ * every commit that was made in it is on the remote now.
  * Returns where and why they stay otherwise, also when that could not be checked.
  */
 export async function removeThreadWorktree(
@@ -180,11 +181,16 @@ async function worktreeOf(
   root: string,
   branch: string,
 ): Promise<string | undefined> {
+  return (await worktrees(root)).find((w) => w.branch === branch)?.path;
+}
+
+/** The checkout and every worktree of its repository. */
+async function worktrees(root: string) {
   const list = await git(root, 'worktree', 'list', '--porcelain');
-  return list
-    .split('\n\n')
-    .find((entry) => entry.split('\n').includes(`branch refs/heads/${branch}`))
-    ?.match(/^worktree (.+)$/m)?.[1];
+  return list.split('\n\n').map((entry) => ({
+    path: entry.match(/^worktree (.+)$/m)?.[1] ?? '',
+    branch: entry.match(/^branch refs\/heads\/(.+)$/m)?.[1],
+  }));
 }
 
 /** The commit of each branch the remote has right now, fetched as well. */
@@ -242,6 +248,14 @@ async function hiddenWork(path: string): Promise<string | undefined> {
   ])
     if (await inGitDir(name))
       return 'It has an unfinished rebase or merge, which may have set changes aside.';
+  // Also in an ignored folder, where agents put worktrees of their own.
+  const below = realpathSync(path) + sep;
+  if (
+    (await worktrees(path)).some(
+      (w) => existsSync(w.path) && realpathSync(w.path).startsWith(below),
+    )
+  )
+    return 'It has another worktree in it, whose files and commits are not checked.';
   const folders = new Set<string>();
   for (const { link, name } of files)
     for (

@@ -28,7 +28,7 @@ import {
   targetOf,
 } from './run-clone.js';
 
-export { restoreWritable } from './fs.js';
+export { restoreWritable } from '@bakers-build/core';
 export {
   pushCurrentEnv,
   runBranchGit,

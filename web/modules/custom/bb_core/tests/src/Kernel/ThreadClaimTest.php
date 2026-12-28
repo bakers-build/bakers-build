@@ -6,13 +6,18 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\bb_core\Claim\ClaimConflictException;
+use Drupal\bb_core\Claim\RunClaimService;
+use Drupal\bb_core\Claim\ThreadClaimRules;
+use Drupal\bb_core\Entity\BbTerm;
 use Drupal\bb_core\Entity\BbThread;
+use Drupal\bb_core\Entity\BbVocabulary;
 use Drupal\bb_core\Entity\ThreadRun;
 use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Resource\ClaimNextResource;
 use Drupal\bb_core\RunLog\RunLogPolicy;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -88,6 +93,26 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
   }
 
   /**
+   * Labels do not leave such a thread waiting without a reason.
+   *
+   * @param array<string, bool> $accepts
+   *   What the runner sends beside accepts_threads.
+   */
+  #[TestWith([[]])]
+  #[TestWith([['accepts_thread_labels' => TRUE]])]
+  #[TestWith([['accepts_thread_worktrees' => TRUE]])]
+  public function testTooOldRunnerEndsLabelledWorktreeThread(array $accepts): void {
+    $thread = $this->threads()->create($this->runnerOwner(), $this->conductor, 'Try it out', NULL, [], TRUE);
+    $thread->set('labels', [$this->label('agent:sonnet')->id()])->save();
+    $this->threads()->start($thread, $this->runnerOwner());
+
+    self::assertSame(204, $this->claimResource()->process($this->claimRequest(['accepts_threads' => TRUE] + $accepts))->getStatusCode());
+
+    self::assertSame('ended', $this->threadState($thread));
+    self::assertStringContainsString('Update the runner', (string) $this->newestRun($thread)->failureReason());
+  }
+
+  /**
    * A current runner gets the worktree thread, an old one still any other.
    */
   public function testWorktreeThreadGoesToRunnerThatMakesWorktrees(): void {
@@ -127,13 +152,86 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
     self::assertSame('waiting', $this->threadState($thread));
 
     $other = $this->createConductor($this->runnerOwner(), 'node-gone');
-    $thread = $this->threads()->create($this->runnerOwner(), $other, 'Gone', NULL, TRUE);
+    $thread = $this->threads()->create($this->runnerOwner(), $other, 'Gone', NULL, [], TRUE);
     $this->threads()->start($thread, $this->runnerOwner());
     $this->claimService->claim($thread, $other);
     $ticket = $this->seedAssignedTicket();
     $ticket->set('branch_name', $thread->get('branch_name')->value)->save();
     $other->delete();
     self::assertInstanceOf(TicketRun::class, $this->claimService->claim($this->reloadTicket($ticket), $this->conductor));
+  }
+
+  /**
+   * A client that would ignore labels gets only threads without them.
+   */
+  public function testEndpointKeepsLabelledThreadsFromOldClients(): void {
+    $label = $this->label('agent:sonnet');
+    $labelled = $this->waitingThread();
+    $labelled->set('labels', [$label->id()])->save();
+    $plain = $this->waitingThread();
+    $states = fn (): array => [$this->threadState($labelled), $this->threadState($plain)];
+
+    foreach ([[], ['accepts_thread_labels' => 'yes']] as $attributes) {
+      $this->claimResource()->process($this->claimRequest(['accepts_threads' => TRUE] + $attributes));
+      self::assertSame(['waiting', 'running'], $states());
+    }
+    $this->claimResource()->process($this->claimRequest(['accepts_threads' => TRUE, 'accepts_thread_labels' => TRUE]));
+    self::assertSame(['running', 'running'], $states());
+  }
+
+  /**
+   * Also a thread that starts while the old client's claim is under way.
+   */
+  public function testThreadStartedDuringClaimIsKeptFromOldClient(): void {
+    $labelled = $this->threads()->create($this->runnerOwner(), $this->conductor, 'Ask');
+    $labelled->set('labels', [$this->label('agent:sonnet')->id()])->save();
+    $start = fn () => $this->threads()->start($labelled, $this->runnerOwner());
+    $get = $this->container->get(...);
+    // The claim asks for its rules after the endpoint has read the request.
+    $rules = new class($start, $get('bb_core.thread_claim_rules')) implements \IteratorAggregate {
+
+      public function __construct(private ?\Closure $start, private readonly ThreadClaimRules $rules) {}
+
+      /**
+       * {@inheritdoc}
+       */
+      public function getIterator(): \Iterator {
+        [$start, $this->start] = [$this->start, NULL];
+        $start?->__invoke();
+        yield $this->rules;
+      }
+
+    };
+    $this->claimService = new RunClaimService($get('entity_type.manager'), $get('datetime.time'), $get('lock'), $get('database'), $get('bb_core.conductor_owner_access'), $get('bb_core.active_runs'), $rules);
+
+    $response = $this->claimResource()->process($this->claimRequest(['accepts_threads' => TRUE]));
+
+    self::assertSame([204, 'waiting'], [$response->getStatusCode(), $this->threadState($labelled)]);
+  }
+
+  /**
+   * Until its run starts, the runner may still read the labels.
+   */
+  #[TestWith(['rename'])]
+  #[TestWith(['delete'])]
+  public function testChangedLabelEndsClaimedThread(string $change): void {
+    $label = $this->label('agent:sonnet');
+    $runs = [];
+    foreach (['claimed', 'running'] as $state) {
+      $thread = $this->waitingThread();
+      $thread->set('labels', [$label->id()])->save();
+      $runs[$state] = $this->claimThread($thread);
+    }
+    $runs['running']->setRunState('running')->save();
+
+    $change === 'delete' ? $label->delete() : $label->set('name', 'agent:opus')->save();
+
+    $states = array_map(function (ThreadRun $run): array {
+      $thread = $run->getSubject();
+      self::assertInstanceOf(BbThread::class, $thread);
+      return [$this->threadState($thread), $this->runState($run)];
+    }, $runs);
+    self::assertSame(['claimed' => ['ended', 'cancelled'], 'running' => ['running', 'running']], $states);
   }
 
   /**
@@ -236,6 +334,16 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
     $run = end($runs);
     self::assertInstanceOf(ThreadRun::class, $run);
     return $run;
+  }
+
+  /**
+   * A saved label.
+   */
+  private function label(string $name): BbTerm {
+    BbVocabulary::create(['id' => 'label', 'label' => 'label'])->save();
+    $label = BbTerm::create(['vid' => 'label', 'name' => $name]);
+    $label->save();
+    return $label;
   }
 
   /**

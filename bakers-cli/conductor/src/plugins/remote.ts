@@ -76,6 +76,8 @@ export interface ClaimOptions {
   excludeTickets?: string[];
   /** This runner can host threads; without it the server hands out tickets only. */
   acceptsThreads?: boolean;
+  /** This runner follows a thread's labels; without it the server keeps threads that have some. */
+  acceptsThreadLabels?: boolean;
 }
 
 /** A claimed run, whatever it works on. */
@@ -104,7 +106,10 @@ export interface Thread
   > {
   uuid: string;
   title: string;
-  /** The branch of its own worktree; absent: it has none and only reads. */
+  labels: string[];
+  /** Read after the label names: `running` means none changed since the claim. */
+  state: string;
+  /** The branch of its own worktree; absent: it has none, so on the host it only reads. */
   branchName?: string;
   /** The project's default branch. */
   defaultBranch?: string;
@@ -125,7 +130,7 @@ export interface OpenThreadRun {
 
 /** A thread's worktree that stays on this machine. */
 export interface KeptWorktree {
-  /** Absent when it is not known where, or whether, it exists. */
+  /** Where it was last known to be, so it may be gone; absent when that was never known. */
   path?: string;
   reason: string;
 }

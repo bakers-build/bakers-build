@@ -258,9 +258,18 @@ export class DrupalBbRemote implements BbRemote {
         `bb_thread/bb_thread/${uuid}?include=project_id.group_id.workspace_id,ticket_id`,
       )) as JsonApiTicketDoc;
       const { title, branch_name: branchName } = doc.data?.attributes ?? {};
+      const labels = await this.threadLabels(uuid, doc);
+      // Read again after the names: a rename ends the thread, and an older state would hide it.
+      const latest = labels.length
+        ? ((await this.api.get(
+            `bb_thread/bb_thread/${uuid}`,
+          )) as JsonApiTicketDoc)
+        : doc;
       return {
         uuid,
         title: typeof title === 'string' ? title : '',
+        labels,
+        state: String(latest.data?.attributes?.state ?? ''),
         ...projectOf(doc),
         ...(typeof branchName === 'string' && branchName
           ? { branchName, ...threadStartOf(doc) }
@@ -334,6 +343,25 @@ export class DrupalBbRemote implements BbRemote {
     private readonly fetchRunLog: RunLogFetcher = throwingRunLogFetcher,
   ) {}
 
+  /** Asked for only when there are some: an older server refuses to include a field it does not have. */
+  private async threadLabels(
+    uuid: string,
+    thread: JsonApiTicketDoc,
+  ): Promise<string[]> {
+    const refs = thread.data?.relationships?.labels?.data;
+    if (!Array.isArray(refs) || refs.length === 0) return [];
+    const { included } = (await this.api.get(
+      `bb_thread/bb_thread/${uuid}?include=labels`,
+    )) as JsonApiTicketDoc;
+    return refs.map(({ type, id }) => {
+      const name = included?.find((r) => r.type === type && r.id === id)
+        ?.attributes?.name;
+      if (typeof name !== 'string')
+        throw new Error('a label of the thread is not readable');
+      return name;
+    });
+  }
+
   async fetchActiveRuns(id: string): Promise<ActiveRun[]> {
     // The conductor identity `id` is the registration key (conductor_id).
     // bb_run links to its owning conductor via the `conductor_id` entity-ref;
@@ -406,6 +434,7 @@ export class DrupalBbRemote implements BbRemote {
           ...(c.acceptsThreads
             ? { accepts_threads: true, accepts_thread_worktrees: true }
             : {}),
+          ...(c.acceptsThreadLabels ? { accepts_thread_labels: true } : {}),
           machine_id: c.conductorId,
         },
       },

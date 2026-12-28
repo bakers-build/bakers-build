@@ -114,6 +114,8 @@ final class EntityDeleteRules {
       [self::BLOCK, 'bb_ticket_template', 'recipe'],
       [self::DETACH, 'bb_ticket', 'labels'],
       [self::DETACH, 'bb_ticket_template', 'labels'],
+      // Ends a thread that still waits for its runner.
+      [self::DETACH, 'bb_thread', 'labels'],
     ],
     'bb_conductor' => [
       [self::DETACH, 'bb_ticket', 'conductor_id'],

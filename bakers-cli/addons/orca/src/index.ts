@@ -21,7 +21,12 @@ import type {
   SpawnThreadInput,
 } from '@bakers-build/conductor/contract';
 import type { ConductorLogger } from '@bakers-build/core';
-import { deriveCheckoutRoot, shellQuote, slugify } from '@bakers-build/core';
+import {
+  deriveCheckoutRoot,
+  loadRunClone,
+  shellQuote,
+  slugify,
+} from '@bakers-build/core';
 import { type OrcaExecutorOptions, resolveTabLabel } from './config.js';
 import {
   assertOrcaReachable,
@@ -67,6 +72,11 @@ interface TerminalNames {
     key: string,
     runId: number,
   ): boolean;
+  /** The worktree whose terminal it is; default the run's workspace. */
+  worktree?(
+    options: OrcaExecutorOptions,
+    input: SpawnRunInputBase,
+  ): string | undefined;
   /** A failed cleanup is thrown: nothing but another call would end the agent. */
   retried?: true;
 }
@@ -88,11 +98,17 @@ const ticketTerminals: TerminalNames = {
     titleMatchesRun(title, runId),
 };
 
-/** A thread's terminal is one of the main checkout or of its own worktree, whose branch may change meanwhile. */
+/**
+ * A thread's terminal is one of the main checkout or of its own worktree, whose
+ * branch may change meanwhile. Orca knows no copy a thread may work in: that
+ * terminal is one of the main checkout, and the launch goes to the copy itself.
+ */
 export const threadTerminals: TerminalNames = {
   title: ({ thread }: SpawnThreadInput) => threadName(thread),
   key: ({ thread }: SpawnThreadInput) => thread.uuid,
   matches: (title, _terminal, thread) => isThreadName(title, thread),
+  worktree: ({ root }, { workspacePath }) =>
+    loadRunClone(workspacePath) ? root : workspacePath,
   retried: true,
 };
 
@@ -142,7 +158,9 @@ export class OrcaExecutor implements BbExecutor {
 
   async startRun(input: SpawnRunInputBase): Promise<SpawnedSession> {
     const title = this.names.title(input, this.options);
-    await this.adopt(input.workspacePath);
+    const worktree =
+      this.names.worktree?.(this.options, input) ?? input.workspacePath;
+    await this.adopt(worktree);
 
     let launch: LaunchScript | undefined;
     let handle: string | undefined;
@@ -154,7 +172,7 @@ export class OrcaExecutor implements BbExecutor {
         'terminal',
         'create',
         '--worktree',
-        `path:${input.workspacePath}`,
+        `path:${worktree}`,
         '--title',
         title,
         '--command',
