@@ -25,9 +25,9 @@ scenes:
 
 
       Generic by construction. The component knows label and items — nothing
-      about tickets, runs, runners or the word "closed" — so this scene's
-      sample labels (Open / Closed / All) are one caller's choice of words, not
-      a fact the component encodes.
+      about tickets, runs, runners or the word "closed" — so this scene's sample
+      labels (Open / Closed / All) are one caller's choice of words, not a fact
+      the component encodes.
 
 
       Not a reuse of tabs. tabs is bound to page_header's tabs slot and switches
@@ -2122,3 +2122,175 @@ scenes:
               label: Nov
             - at: '2026-12-21'
               label: Today
+  - name: billing sheets
+    group: Data Display
+    docs: >-
+      The building blocks of Insights › Billing sheets and of a single sheet, as
+      a demonstration: plain figures above a table, a voided sheet as a muted
+      row with a struck state, and the tickets of one sheet closed by a total
+      row. Not a screen: the pages are rendered by bb_track's
+      BillingSheetListPage and BillingSheetDetailPage from these components.
+      Reference: Figma 1309:9240 (designbook reference
+      17fc1ad75323cda3/f3964d96d0b7f505).
+    items:
+      - component: bb_theme:zone
+        props:
+          inset: lg
+        slots:
+          heading: Billing sheets
+          content:
+            - component: bb_theme:zone
+              props:
+                inset: none
+                direction: row
+                gap: section
+              slots:
+                content:
+                  - component: bb_theme:stat-tile
+                    props:
+                      value: €1,595
+                      label: Draft
+                      size: plain
+                      source: bb_track_billing_sheet.amount
+                      detail: 1 sheet · D11 Updates
+                  - component: bb_theme:stat-tile
+                    props:
+                      value: €62,780
+                      label: Billed in 2026
+                      size: plain
+                      source: bb_track_billing_sheet.amount
+                      detail: 5 sheets
+                  - component: bb_theme:stat-tile
+                    props:
+                      value: €123,047
+                      label: Ready to bill
+                      size: plain
+                      source: AccountFigures
+            - component: bb_theme:table
+              props:
+                variant: run_detail
+                columns:
+                  - key: number
+                    label: Number
+                  - key: state
+                    label: State
+                  - key: account
+                    label: Account
+                  - key: period
+                    label: Period
+                  - key: hours
+                    label: Hours
+                    num: true
+                  - key: amount
+                    label: Amount
+                    num: true
+                  - key: reference
+                    label: Reference
+                rows:
+                  - cells:
+                      number:
+                        kind: link
+                        value: BS-2026-0014
+                        mono: true
+                        url: '#'
+                      state:
+                        kind: badge
+                        label: Draft
+                      account:
+                        kind: stack
+                        lines:
+                          - - kind: text
+                              value: D11 Updates
+                            - kind: badge
+                              label: Time & materials
+                              outlined: true
+                      period:
+                        value: 1 – 15 Dec 2026
+                      hours:
+                        value: "14.5\_h"
+                      amount:
+                        value: €1,595
+                      reference:
+                        value: —
+                  - emphasis: muted
+                    cells:
+                      number:
+                        kind: link
+                        value: BS-2026-0010
+                        mono: true
+                        url: '#'
+                      state:
+                        kind: badge
+                        label: Voided
+                        struck: true
+                      account:
+                        kind: stack
+                        lines:
+                          - - kind: text
+                              value: Media Library – Maintenance
+                            - kind: badge
+                              label: Fixed fee · Monthly
+                              outlined: true
+                      period:
+                        value: September 2026
+                      hours:
+                        value: "42.0\_h"
+                      amount:
+                        value: €4,500
+                      reference:
+                        value: —
+      - component: bb_theme:zone
+        props:
+          inset: lg
+        slots:
+          heading: Tickets
+          content:
+            - component: bb_theme:table
+              props:
+                variant: run_detail
+                columns:
+                  - key: ticket
+                    label: Ticket
+                  - key: people
+                    label: People
+                  - key: hours
+                    label: Hours
+                    num: true
+                  - key: amount
+                    label: Amount
+                    num: true
+                rows:
+                  - cells:
+                      ticket:
+                        kind: stack
+                        lines:
+                          - - kind: mono
+                              value: MIL-41
+                            - kind: text
+                              value: Update to Drupal 11.3
+                      people:
+                        value: TM
+                      hours:
+                        value: "13.5\_h"
+                      amount:
+                        value: €1,485
+                  - emphasis: muted
+                    cells:
+                      ticket:
+                        value: No ticket
+                      people:
+                        value: TM
+                      hours:
+                        value: "1.0\_h"
+                      amount:
+                        value: €110
+                  - emphasis: total
+                    cells:
+                      ticket:
+                        value: Total
+                      people:
+                        value: 2 people
+                      hours:
+                        value: "14.5\_h"
+                      amount:
+                        value: €1,595

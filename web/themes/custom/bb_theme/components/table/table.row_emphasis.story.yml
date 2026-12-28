@@ -1,0 +1,53 @@
+component: bb_theme:table
+name: Row emphasis
+variant: run_detail
+props:
+  columns:
+    - key: ticket
+      label: Ticket
+    - key: state
+      label: State
+    - key: hours
+      label: Hours
+      num: true
+    - key: amount
+      label: Amount
+      num: true
+  rows:
+    - cells:
+        ticket:
+          kind: stack
+          lines:
+            - - kind: mono
+                value: MIL-41
+              - kind: text
+                value: >-
+                  Update to Drupal 11.3 with every contributed module, a title
+                  long enough to wrap onto a second line
+        state:
+          kind: badge
+          label: Billed
+        hours:
+          value: "4.5\_h"
+        amount:
+          value: €495
+    - emphasis: muted
+      cells:
+        ticket:
+          value: No ticket
+        state:
+          kind: badge
+          label: Voided
+          struck: true
+        hours:
+          value: "1.0\_h"
+        amount:
+          value: €110
+    - emphasis: total
+      cells:
+        ticket:
+          value: Total
+        hours:
+          value: "5.5\_h"
+        amount:
+          value: €605
