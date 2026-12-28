@@ -6,6 +6,7 @@ dependencies:
     - system.menu.bakers-rail
   module:
     - bb_core
+    - bb_track
     - island_ui_patterns
     - system
     - ui_patterns
@@ -175,6 +176,9 @@ placements:
             sources:
               - source_id: bb_page_header_description
                 source: {  }
+              - source_id: bb_track_billing_sheet_header
+                source:
+                  part: subline
           leading:
             sources:
               - source_id: bb_entity_page_header_mark
@@ -187,6 +191,9 @@ placements:
                 source: {  }
               - source_id: bb_ticket_breadcrumb
                 source: {  }
+              - source_id: bb_track_billing_sheet_header
+                source:
+                  part: breadcrumb
           links:
             sources:
               - source_id: bb_ticket_link_strip

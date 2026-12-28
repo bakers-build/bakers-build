@@ -27,11 +27,16 @@ use Drupal\bb_track\Entity\Worklog;
  * One class by design: all billing sheet locks and rules in one place.
  *
  * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
+ * @SuppressWarnings("PHPMD.TooManyMethods")
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
 final class BillingSheets {
 
   /**
    * Constructs the billing sheet service.
+   *
+   * @SuppressWarnings("PHPMD.ExcessiveParameterList")
    */
   public function __construct(
     private readonly BbRankCapabilityInterface $capability,
@@ -353,7 +358,7 @@ final class BillingSheets {
     }
     $total = (int) (clone $query)->count()->execute();
     $ids = $query->sort('created', 'DESC')->sort('id', 'DESC')->range($offset, $limit)->execute();
-    return ['total' => $total, 'sheets' => $this->readAll($ids)];
+    return ['total' => $total, 'sheets' => $this->readAll((array) $ids)];
   }
 
   /**
@@ -380,9 +385,11 @@ final class BillingSheets {
     $ready = [];
     foreach ($this->accounts($workspace, $project) as $id => $entity) {
       if ($account === NULL || $account === $id) {
+        $total = $this->figures->read($entity)['total'];
         $ready[] = [
           'name' => (string) $entity->label(),
-          'amount' => $this->figures->read($entity)['total']['ready_amount'],
+          // Without a rate only open time is unknown; no open time is 0.
+          'amount' => $total['ready_amount'] ?? ($total['ready_seconds'] === 0 ? 0 : NULL),
           'rated' => FALSE,
         ];
       }
@@ -392,7 +399,7 @@ final class BillingSheets {
       'amount' => $read['totals']['amount'],
       // A fixed fee lacks no rate: without a fee the sheet has no amount yet.
       'rated' => $read['billing_type'] === 'fixed_fee',
-    ], $this->readAll($query->execute()));
+    ], $this->readAll((array) $query->execute()));
     return [
       'draft' => self::summed($sheets($drafts), TRUE),
       'billed' => self::summed($sheets($billed), TRUE),
@@ -453,6 +460,8 @@ final class BillingSheets {
    *
    * @return ($aggregate is true ? \Drupal\Core\Entity\Query\QueryAggregateInterface : \Drupal\Core\Entity\Query\QueryInterface)
    *   The query, without access check.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
   private function scoped(int $workspace, ?int $project, ?int $account, bool $aggregate = FALSE): QueryInterface {
     $storage = $this->entityTypeManager->getStorage('bb_track_billing_sheet');

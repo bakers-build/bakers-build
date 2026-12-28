@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\bb_track\Entity\BillingSheet;
+use Drupal\bb_track\Entity\Worklog;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -117,6 +118,7 @@ final class BillingSheetsBillVoidTest extends WorkTimeTestBase {
     $this->sheets()->void($draft);
     self::assertEquals(['state' => 'voided'] + $before, $this->sheets()->read($this->reload($draft)));
     $open = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($entry->id());
+    assert($open instanceof Worklog);
     self::assertSame('open', $open->get('billing_status')->value);
 
     // Later changes of the rate leave the voided sheet alone.

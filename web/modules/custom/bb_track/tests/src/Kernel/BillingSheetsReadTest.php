@@ -288,9 +288,20 @@ final class BillingSheetsReadTest extends WorkTimeTestBase {
   /**
    * An amount without a rate is named beside the sum of the known ones.
    */
-  public function testFiguresNameAccountsWithoutARate(): void {
-    $other = Account::create(['name' => 'No rate yet', 'project_id' => $this->project->id(), 'billing_type' => 'time_material']);
+  public function testFiguresNameAccountsWithoutRate(): void {
+    $other = Account::create([
+      'name' => 'No rate yet',
+      'project_id' => $this->project->id(),
+      'billing_type' => 'time_material',
+    ]);
+    assert($other instanceof Account);
     $other->save();
+    // Nothing to bill is 0 with or without a rate, so it is not unknown.
+    Account::create([
+      'name' => 'Idle',
+      'project_id' => $this->project->id(),
+      'billing_type' => 'time_material',
+    ])->save();
     $this->worklog('2026-08-04');
     $this->worklog('2026-08-04', ['account_id' => $other->id()]);
     $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
@@ -327,7 +338,7 @@ final class BillingSheetsReadTest extends WorkTimeTestBase {
    */
   public function testAccountsStayInTheWorkspaceAndOutOfPrivateProjects(): void {
     $workspace = (int) $this->fixtureWorkspace()->id();
-    $names = fn(int $workspace, ?int $project): array => array_map(static fn(Account $account): string => (string) $account->label(), array_values($this->sheets()->accounts($workspace, $project)));
+    $names = fn(int $where, ?int $project): array => array_map(static fn(Account $account): string => (string) $account->label(), array_values($this->sheets()->accounts($where, $project)));
     self::assertContains('Project work', $names($workspace, NULL));
     self::assertContains('Project work', $names($workspace, (int) $this->project->id()));
     self::assertSame([], $names($workspace, (int) $this->project->id() + 100));
