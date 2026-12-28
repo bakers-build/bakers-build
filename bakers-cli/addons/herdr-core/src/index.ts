@@ -12,6 +12,7 @@ import type {
   ExecutorPlugin,
   SpawnedSession,
   SpawnRunInput,
+  SpawnRunInputBase,
 } from '@bakers-build/conductor/contract';
 import {
   type ConductorLogger,
@@ -104,6 +105,28 @@ export function terminalName(identifier: string, runId: number): string {
   return `${key.slice(0, Math.max(1, 32 - suffix.length))}${suffix}`;
 }
 
+/** What a run's terminal is called and the labels it is found by. */
+interface TerminalNames {
+  name(input: SpawnRunInputBase): string;
+  labels(input: SpawnRunInputBase): Record<string, string>;
+  /** The labels only this run's terminal has; `key` is what `cleanupRun` gets. */
+  find(key: string, runId: number): Record<string, string>;
+}
+
+const ticketTerminals: TerminalNames = {
+  name: ({ ticket, run }: SpawnRunInput) =>
+    terminalName(ticket.identifier, run.id),
+  labels: ({ ticket, run }: SpawnRunInput) => ({
+    'bakers.branch': ticket.branchName,
+    'bakers.run': String(run.id),
+    'bakers.ticket': ticket.identifier,
+  }),
+  find: (branch, runId) => ({
+    'bakers.branch': branch,
+    'bakers.run': String(runId),
+  }),
+};
+
 /** A terminal of `hc ls --json`. */
 interface HcTerminal {
   id: string;
@@ -129,7 +152,7 @@ function parseTerminals(output: string): HcTerminal[] {
 /**
  * Executor hosting each run's agent in a herdr-core terminal (`hc`). The
  * terminal lives in the herdr-core server, so it survives the Herdr app quitting
- * or crashing. It is found again by its `bakers.branch` and `bakers.run` labels.
+ * or crashing. It is found again by its `bakers.*` labels.
  * herdr-core has no workspace notion: the worktree comes from the workspace
  * slot, and there is no `openWorkspace`.
  */
@@ -140,15 +163,16 @@ export class HerdrCoreExecutor implements BbExecutor {
     private readonly options: HerdrCoreExecutorOptions,
     private readonly hc: HcExec = defaultHc,
     private readonly logger: ConductorLogger = noopLogger,
+    private readonly names: TerminalNames = ticketTerminals,
   ) {}
 
   capabilities(): ExecutorCapabilities {
     return { persistent: true };
   }
 
-  async startRun(input: SpawnRunInput): Promise<SpawnedSession> {
+  async startRun(input: SpawnRunInputBase): Promise<SpawnedSession> {
     await assertHcVersion(this.hc);
-    const name = terminalName(input.ticket.identifier, input.run.id);
+    const name = this.names.name(input);
     let launch: LaunchScript | undefined;
     let started = false;
     try {
@@ -160,11 +184,7 @@ export class HerdrCoreExecutor implements BbExecutor {
         argv: [process.execPath, RESIZE_FORWARDER, ...launch.argv],
         cwd: input.workspacePath,
         name,
-        labels: {
-          'bakers.branch': input.ticket.branchName,
-          'bakers.run': String(input.run.id),
-          'bakers.ticket': input.ticket.identifier,
-        },
+        labels: this.names.labels(input),
         no_parent: true,
         outlive_parent: true,
         size: { cols: 80, rows: 24 },
@@ -183,30 +203,28 @@ export class HerdrCoreExecutor implements BbExecutor {
   }
 
   /** No-op: `cleanupRun` ends the program; the transcript is already on disk. */
-  async stopRun(_branch: string): Promise<void> {}
+  async stopRun(_key: string): Promise<void> {}
 
   /**
-   * End and remove the terminals of ONE run, found by its branch and run
-   * labels; a sibling run's terminal is left alone. Best-effort: a failure is
+   * End and remove the terminals of ONE run, found by its labels; a sibling run's terminal is left alone. Best-effort: a failure is
    * logged, never thrown, and a missing match is warned about, since it may
    * leave an agent running.
    */
-  async cleanupRun(branch: string, runId: number): Promise<void> {
+  async cleanupRun(key: string, runId: number): Promise<void> {
     try {
       const terminals = parseTerminals(
         await this.hc([
           'ls',
           '--all',
-          '--label',
-          `bakers.branch=${branch}`,
-          '--label',
-          `bakers.run=${runId}`,
+          ...Object.entries(this.names.find(key, runId)).flatMap(
+            ([label, value]) => ['--label', `${label}=${value}`],
+          ),
           '--json',
         ]),
       );
       if (terminals.length === 0) {
         this.logger.warn(
-          { branch, runId },
+          { branch: key, runId },
           'no herdr-core terminal found for this run; its agent may still be running',
         );
         return;
@@ -214,7 +232,7 @@ export class HerdrCoreExecutor implements BbExecutor {
       for (const t of terminals) await this.drop(t.id, t.live);
     } catch (err) {
       this.logger.warn(
-        { branch, runId, err: String(err) },
+        { branch: key, runId, err: String(err) },
         'herdr-core cleanup failed (best-effort)',
       );
     }
@@ -247,7 +265,7 @@ export class HerdrCoreExecutor implements BbExecutor {
     await this.hc(['rm', terminal, '--json']).catch(() => {});
   }
 
-  private commandFor(input: SpawnRunInput): string {
+  private commandFor(input: SpawnRunInputBase): string {
     const env = Object.entries(input.env ?? {}).map(([key, value]) => {
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
         throw new Error(
