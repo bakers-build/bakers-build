@@ -3877,6 +3877,7 @@ scenes:
                                     lines:
                                       - - kind: text
                                           value: Project fee
+                                          emphasis: strong
                                       - - kind: text
                                           value: Billed once as a whole
                                           emphasis: faint
@@ -4491,6 +4492,7 @@ scenes:
                                     lines:
                                       - - kind: text
                                           value: €105,930
+                                          emphasis: strong
                                       - - kind: text
                                           value: 963.1 h
                                           emphasis: faint
@@ -4924,6 +4926,7 @@ scenes:
                                     lines:
                                       - - kind: text
                                           value: December 2026
+                                          emphasis: strong
                                       - - kind: text
                                           value: Current month
                                           emphasis: faint
@@ -5093,6 +5096,7 @@ scenes:
                                     lines:
                                       - - kind: text
                                           value: €21,890
+                                          emphasis: strong
                                       - - kind: text
                                           value: 199.0 h
                                           emphasis: faint
@@ -5400,7 +5404,7 @@ scenes:
                     props:
                       inset: none
                       gap: md
-                      columns: 3
+                      columns: 4
                     slots:
                       content:
                         - component: bb_theme:stat-tile
