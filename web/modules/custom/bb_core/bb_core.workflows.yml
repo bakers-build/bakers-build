@@ -82,7 +82,6 @@ bb_thread:
     ended: { label: Ended, phase: done }
   transitions:
     start: { label: Start, from: [new], to: waiting }
-    continue: { label: Continue, from: [ended], to: waiting }
     claim: { label: Claim, from: [waiting], to: running }
     end: { label: End, from: [new, waiting, running], to: ended }
 

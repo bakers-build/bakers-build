@@ -36,7 +36,7 @@ Cancelled runs never count toward the failed-run circuit breaker.
 
 A thread is an agent conversation in a project, optionally about one of its tickets, on one person's runner. bakers.build stores its title, runner and state, but no messages and no transcript. Everyone who can read the project can read its threads and their runs.
 
-- **Moves.** A thread is `new`, `waiting`, `running` or `ended`. `ThreadLifecycle` creates, starts, continues and ends threads, and only for the runner's owner while they have access to the project; leads and administrators are refused too. The entity API refuses every write.
+- **Moves.** A thread is `new`, `waiting`, `running` or `ended`. `ThreadLifecycle` creates, starts and ends threads, and only for the runner's owner while they have access to the project; leads and administrators are refused too. `ended` is final. The entity API refuses every write.
 - **Claims.** A waiting thread goes only to its own runner, before any ticket, and takes no place in `max_parallel`. A runner gets threads only when its claim request says `accepts_threads`.
 - **Runs.** A run that ends also ends its thread, and ending a thread cancels its open run. Only the runner's owner changes a thread's run, and it cannot move to another thread or runner. Thread runs stay out of run lists, ticket health, Insights and billing.
 - **Deletes.** Deleting the runner or its owner's account ends the thread, which stays listed. Deleting the project deletes its threads; deleting the ticket only detaches them.

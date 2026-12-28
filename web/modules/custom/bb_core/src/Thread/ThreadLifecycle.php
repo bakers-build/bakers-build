@@ -14,7 +14,7 @@ use Drupal\bb_core\Entity\BbThread;
 use Drupal\bb_core\Entity\BbTicketInterface;
 
 /**
- * Creates, starts, continues and ends threads for the account that asks.
+ * Creates, starts and ends threads for the account that asks.
  *
  * A thread opens an agent on its runner, a person's own machine. So only the
  * runner's owner may do it, whatever the runner's assignment setting says;
@@ -68,13 +68,6 @@ final class ThreadLifecycle {
    */
   public function start(BbThread $thread, AccountInterface $account): BbThread {
     return $this->move($thread, $account, 'start');
-  }
-
-  /**
-   * Lets the same runner claim an ended thread again.
-   */
-  public function continue(BbThread $thread, AccountInterface $account): BbThread {
-    return $this->move($thread, $account, 'continue');
   }
 
   /**
