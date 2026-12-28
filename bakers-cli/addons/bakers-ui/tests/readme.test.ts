@@ -282,7 +282,10 @@ it.each([
       'Root',
       '**My work** · **Projects** · **Members** (workspace lead only) · **Machines**',
     ],
-    ['Project', '**Overview** · **Tickets** · **Runs** · **Runners**'],
+    [
+      'Project',
+      '**Overview** · **Tickets** · **Runs** · **Threads** · **Runners**',
+    ],
     [
       'Ticket',
       '**Overview** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card',

@@ -15,7 +15,7 @@ tab navigation.
 | Level | Screens | Tabs |
 |-------|---------|------|
 | Root | Personal work, projects, machines, and workspace members for leads | **My work** · **Projects** · **Members** (workspace lead only) · **Machines** |
-| Project | Project-scoped screens | **Overview** · **Tickets** · **Runs** · **Runners** |
+| Project | Project-scoped screens | **Overview** · **Tickets** · **Runs** · **Threads** · **Runners** |
 | Ticket | The ticket page, placed as on the web | **Overview** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
 | Workspace member | A selected workspace member, for workspace leads only | **Overview** · **Tickets** · **Runs** |
 | Machine | A selected machine, reached with Enter from Machines | **Overview** · **Runners** |
@@ -84,7 +84,7 @@ member routes use workspace-wide user lists.
 ticket row its ticket, a run row its run detail, a machine row its machine, a runner row its
 runner. No key acts on a row. List-level controls stay: filters, search, paging, `R` reload and
 `W` workspace. The actions live on the detail screens: `e`, `y`/`Y`, `x`, `r` and `f` on a ticket,
-`x` on a run detail, `r` on a machine's Overview, `e`/`r`/`s`/`x` on a runner's Overview. The ticket
+`x` on a run detail, `x` on a thread, `r` on a machine's Overview, `e`/`r`/`s`/`x` on a runner's Overview. The ticket
 **Addons** tab is the one exception: its rows are the actions.
 
 | Screen | Keys |
@@ -95,6 +95,8 @@ runner. No key acts on a row. List-level controls stay: filters, search, paging,
 | Ticket | `Tab`/`Shift-Tab` switch section · `↑↓`/`jk` move between the section's entries — the page's entries on Overview, one per run on Runs — and fall through to the body scroll at either end · `PgUp`/`PgDn` page the ticket body when no modal is open · `g`/`G` first/last entry · `Enter`/`Space` expand the selected entry · `Enter` on a run row opens its run detail · `e` edit ticket (assignee · runner · estimate/spent · parent · labels) · `y`/`Y` copy the identifier/link · `x` cancel the ticket (Overview) · `r` restart runs of an open, unfrozen ticket · each cancel and restart asks in a confirmation dialog with **Confirm** and **Close** buttons, **OK** and **Cancel** for Restart runs (`←→`/`Tab` button · `Enter` press · `Esc` close, writes nothing) · `Esc` back |
 | Run detail | `↑↓` scroll · `x` cancel a claimed or running run, or the ticket's newest failed run (confirmation dialog) · `Esc` back to the screen it was opened from · `q` quit |
 | Runs | `↑↓` select · `Enter` open the run detail · `Tab`/`Shift-Tab` cycle tabs · `x` closed filter · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |
+| Threads | `↑↓` select · `Enter` open the thread · `n` create a thread on this checkout's runner (title only: `Enter`/`Ctrl+S` create · `Esc` close, writes nothing) · `Tab`/`Shift-Tab` cycle tabs · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |
+| Thread | `x` end a thread of this checkout's own runner (confirmation dialog) · `R` reload · `Esc` back |
 | Machines | `↑↓` select · `Enter` open the machine · `Tab`/`Shift-Tab` cycle tabs · `R` reload |
 | Machine | Overview: `r` restart the runs of a machine you own (confirmation dialog) · Runners: `↑↓` select · `Enter` open the runner · `m` mine · `c` clear · `Tab`/`Shift-Tab` switch tab · `R` reload · `Esc` back |
 | Runners | `↑↓` select · `Enter` open the runner · `m` mine · `c` clear · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |

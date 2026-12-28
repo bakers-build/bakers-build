@@ -110,6 +110,7 @@ describe('relative tab registration', () => {
       'overview',
       'tickets',
       'runs',
+      'threads',
       'conductors',
     ]);
     expect(routes.ids()).toEqual(

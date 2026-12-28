@@ -41,13 +41,13 @@ Navigation has six tab scopes. Tabbed screens show the bar for their current sco
 | Level | Tabs |
 |-------|------|
 | Root | **My work** · **Projects** · **Members** (workspace lead only) · **Machines** |
-| Project | **Overview** · **Tickets** · **Runs** · **Runners** |
+| Project | **Overview** · **Tickets** · **Runs** · **Threads** · **Runners** |
 | Ticket | **Overview** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
 | Workspace member | **Overview** · **Tickets** · **Runs** |
 | Machine | **Overview** · **Runners** |
 | Runner | **Overview** · **Held work** · **Assigned** · **Log** |
 
-**A list only opens.** `Enter` (or a click) opens the row's own detail; no key acts on a row. The ticket **Addons** tab is the exception.
+**A list only opens.** `Enter` (or a click) opens the row's own detail; no key acts on a row. The ticket **Addons** tab is the exception. See also [Threads](/addons/bakers-ui/usage#threads).
 
 Run detail has no bar; `Esc` returns to the preceding screen. An addon places a tab with `weight` or `before`/`after` anchors: see [Adding a screen as a tab](/addons/bakers-ui/tabs) and [Addons](/addons/configure-addons).
 
