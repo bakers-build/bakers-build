@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { formatActionLadder } from '../../../../src/Component/footer-actions/index.js';
+import { createSessionStore } from '../../../../src/Data/session-store.js';
 import { ThreadCreateScreen } from '../../../../src/Entity/thread/Screen/thread-create.js';
 import { ThreadDetailScreen } from '../../../../src/Entity/thread/Screen/thread-detail.js';
 import { ThreadsScreen } from '../../../../src/Entity/thread/Screen/threads.js';
@@ -101,7 +102,8 @@ function open({ runner = {}, noCheckout, tools = {}, ticket }: Site = {}) {
         return { data: record, included };
       if (path.startsWith('bb_conductor'))
         return { data: runner ? [record] : [], included };
-      if (path.startsWith('bb_ticket/')) return ticket;
+      // A copy, as from a site: a shared object would hide a stale one.
+      if (path.startsWith('bb_ticket/')) return structuredClone(ticket);
       return { data: [user] };
     },
     collection: () => {
@@ -376,6 +378,18 @@ describe("a ticket's Threads tab", () => {
     expect(text()).not.toContain('Why is the build slow?');
     expect(keys()).not.toContain('n new thread');
     expect(screen.renderNonInteractive(context).join('\n')).toMatch(message);
+  });
+
+  it('reads the ticket again with its threads on reload', async () => {
+    const ticket = ticketOf();
+    const { context: at, calls } = openTicket({ ticket, tools: listOf([]) });
+    const context = { ...at, store: createSessionStore() };
+    const { screen } = await show(new TicketThreadsScreen(), context);
+    expect(screen.present(context).title).toBe('BB-1 · Checkout');
+    Object.assign(ticket.data?.attributes ?? {}, { title: 'Payment' });
+    await screen.reload(context);
+    expect(screen.present(context).title).toBe('BB-1 · Payment');
+    expect(calls('bakers_thread_list')).toHaveLength(2);
   });
 
   it('prints its rows when piped', async () => {

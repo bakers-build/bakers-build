@@ -14,7 +14,7 @@ import {
   ticketTitleOf,
 } from '../Component/ticket-detail/index.js';
 import { ticketInputContext } from '../Data/input.js';
-import { loadTicketView } from '../Data/store.js';
+import { loadTicketView, refreshTicket } from '../Data/store.js';
 import { ticketThreadParams, ticketThreadScope } from '../Data/threads.js';
 
 /** The ticket's threads, with the rules of the project's Threads tab. */
@@ -62,6 +62,11 @@ export class TicketThreadsScreen extends ThreadsScreen {
       title: `${identifier} · ${title}`,
       header: ticketHeaderTree(this.document, identifier, title, []),
     };
+  }
+
+  override reload(context: ScreenContext): Promise<void> {
+    refreshTicket(context);
+    return super.reload(context);
   }
 
   renderNonInteractive(context: ScreenContext): string[] {
