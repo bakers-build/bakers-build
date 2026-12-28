@@ -206,7 +206,12 @@ final class AccountFees {
       if (!$account->get('active')->value) {
         throw new \DomainException('Archived billing accounts cannot be edited.');
       }
-      $this->entities->getStorage('bb_track_milestone_fee')->resetCache();
+      $storage = $this->entities->getStorage('bb_track_milestone_fee');
+      $fees = $storage->getQuery()->accessCheck(FALSE)->condition('account_id', $id)->execute();
+      // Without ids it clears the entity cache of the whole site.
+      if ($fees !== []) {
+        $storage->resetCache($fees);
+      }
       $account->checkedFees = TRUE;
       return $write($account);
     }));
@@ -349,6 +354,10 @@ final class AccountFees {
       ->condition('state', 'voided', '<>')
       ->exists('fees')
       ->sort('id')->execute();
+    // Without ids it clears the entity cache of the whole site.
+    if ($ids === []) {
+      return [];
+    }
     $storage->resetCache($ids);
     $sheets = [];
     foreach ($storage->loadMultiple($ids) as $sheet) {

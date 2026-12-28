@@ -52,7 +52,7 @@ final class AccountEditor {
     };
     $locks = [];
     foreach ($this->fees->fees($account) as $key => $fee) {
-      $reason = self::lockReason($fee);
+      $reason = self::lockReason($account, $fee);
       if ($reason === NULL) {
         continue;
       }
@@ -81,7 +81,7 @@ final class AccountEditor {
         continue;
       }
       foreach ($this->fees->fees($other) as $key => $fee) {
-        $reason = self::lockReason($fee);
+        $reason = self::lockReason($other, $fee);
         if ($reason !== NULL) {
           $row = self::row(substr($key, 10));
           $locks += array_fill_keys([$row . '][name', $row . '][date'], sprintf('On billing account %s, the %s', $other->label(), $reason));
@@ -94,12 +94,16 @@ final class AccountEditor {
   /**
    * Why a fee is locked, without its article, or NULL.
    *
+   * @param \Drupal\bb_track\Entity\Account $account
+   *   The account of the fee.
    * @param array<string, mixed> $fee
    *   A fee as AccountFees::fees() returns it.
    */
-  private static function lockReason(array $fee): ?string {
+  private static function lockReason(Account $account, array $fee): ?string {
     return match (TRUE) {
       $fee['sheet'] !== NULL => sprintf('fee is on billing sheet %s. Void the sheet to change it.', $fee['sheet']['number']),
+      // An archived account takes no release back, but its sheet can be voided.
+      $fee['released'] !== NULL && !$account->get('active')->value => 'fee is released. The account is archived, so this cannot be changed.',
       $fee['released'] !== NULL => 'fee is released. Take the release back to change it.',
       default => NULL,
     };
@@ -184,8 +188,18 @@ final class AccountEditor {
   private function plan(BbProjectInterface $project, ?int $id, array $values, array $rows): array {
     $plan = ['errors' => [], 'terms' => [], 'milestones' => [], 'fees' => NULL];
     // The form loaded them before the locks were taken.
-    foreach (['bb_track_account', 'bb_track_milestone_fee', 'bb_milestone'] as $type) {
-      $this->entities->getStorage($type)->resetCache();
+    $cached = [
+      'bb_track_account' => 'project_id',
+      'bb_track_milestone_fee' => 'account_id.entity.project_id',
+      'bb_milestone' => 'project_id',
+    ];
+    foreach ($cached as $type => $field) {
+      $storage = $this->entities->getStorage($type);
+      $ids = $storage->getQuery()->accessCheck(FALSE)->condition($field, $project->id())->execute();
+      // Without ids it clears the entity cache of the whole site.
+      if ($ids !== []) {
+        $storage->resetCache($ids);
+      }
     }
     $storage = $this->entities->getStorage('bb_track_account');
     $account = $id === NULL ? $storage->create(['project_id' => $project->id()]) : $storage->loadUnchanged($id);
@@ -332,7 +346,7 @@ final class AccountEditor {
       $milestone = $planned['milestone'];
       $uuid = (string) $milestone->uuid();
       unset($unseen[$uuid]);
-      $name = mb_strtolower($planned['name']);
+      $name = mb_strtolower(trim($planned['name']));
       if ($name !== '' && (isset($names[$name]) || in_array($uuid, $names, TRUE))) {
         $planned['errors']['name'] = sprintf('Milestone %s is listed twice.', $planned['name']);
       }
@@ -385,7 +399,8 @@ final class AccountEditor {
    *   The milestone, its name, whether to save it, and messages by field.
    */
   private function planRow(BbProjectInterface $project, array $row, ?BbMilestone $own, array $stored, array $locks): array {
-    $row['name'] = trim($row['name']);
+    // An unchanged name stays as stored, outer spaces included.
+    $row['name'] = $row['name'] === $own?->getName() ? $row['name'] : trim($row['name']);
     $milestone = clone ($own ?? $this->milestone($project, $row['name']));
     $before = ['name' => (string) $milestone->getName(), 'date' => (string) $milestone->getDate()];
     if ($own === NULL && !$milestone->isNew()) {

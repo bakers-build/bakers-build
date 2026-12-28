@@ -214,6 +214,56 @@ final class AccountEditorTest extends WorkTimeTestBase {
   }
 
   /**
+   * A release on an archived account locks without advice nobody can follow.
+   */
+  public function testArchivedAccountLocksWithoutTakeBackAdvice(): void {
+    $design = $this->milestone('Design');
+    $other = (int) $this->container->get('bb_track.assignments')->saveAccount((int) $this->project->id(), ['name' => 'Other'])->id();
+    $values = ['name' => 'Other'] + self::PLAIN + self::MILESTONES;
+    self::assertSame([], $this->editor()->apply($this->project, $other, $values, [self::FIRST => $this->row('Design', '300')]));
+    $account = $this->container->get('entity_type.manager')->getStorage('bb_track_account')->loadUnchanged($other);
+    assert($account instanceof Account);
+    $this->fees()->release($account, 'milestone:' . $design->uuid());
+    $lock = 'milestones][' . $design->uuid() . '][name';
+    self::assertStringContainsString('Take the release back', $this->editor()->locks($this->account())[$lock]);
+
+    $archived = ['name' => 'Other', 'active' => FALSE];
+    $this->container->get('bb_track.assignments')->saveAccount((int) $this->project->id(), $archived, $other);
+    self::assertSame('On billing account Other, the fee is released. The account is archived, so this cannot be changed.', $this->editor()->locks($this->account())[$lock]);
+  }
+
+  /**
+   * A stored name with outer spaces survives an unchanged save, locked or not.
+   */
+  public function testPaddedNameIsKept(): void {
+    $padded = $this->milestone(' Design ', '2027-01-31');
+    $this->milestoneFee($padded, '500');
+    $rows = [$padded->uuid() => $this->row(' Design ', '500', '2027-01-31')];
+    self::assertSame([], $this->apply(self::MILESTONES, $rows));
+    self::assertSame([[' Design ', 50000, '2027-01-31']], $this->stored());
+
+    // The spaces do not hide a second row of the same name.
+    $twice = $rows + [self::SECOND => $this->row('design', '1')];
+    self::assertSame(['milestones][' . self::SECOND . '][name'], array_keys($this->apply(self::MILESTONES, $twice)));
+
+    $this->fees()->release($this->account(), 'milestone:' . $padded->uuid());
+    self::assertSame([], $this->apply(['hourly_rate' => '95'] + self::MILESTONES, $rows));
+    self::assertSame(95.0, (float) $this->account()->get('hourly_rate')->value);
+    self::assertSame([[' Design ', 50000, '2027-01-31']], $this->stored());
+  }
+
+  /**
+   * Checking and saving leave the cached entities of the rest of the site.
+   */
+  public function testOtherCachedEntitiesStay(): void {
+    $cache = $this->container->get('cache.entity');
+    $cache->set('values:unrelated:1', 'kept');
+    self::assertSame([], $this->apply(self::MILESTONES, [self::FIRST => $this->row('Design', '500')]));
+    self::assertSame([], $this->apply(['billing_type' => 'time_material', 'budget_kind' => 'none']));
+    self::assertNotFalse($cache->get('values:unrelated:1'));
+  }
+
+  /**
    * A dialog opened before a fee was removed does not bring it back.
    */
   public function testRemovedFeeStaysRemoved(): void {

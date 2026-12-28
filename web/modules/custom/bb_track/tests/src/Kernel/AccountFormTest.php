@@ -356,7 +356,7 @@ final class AccountFormTest extends WorkTimeTestBase {
       $account = $this->assignments()->saveAccount($this->projectId(), ['name' => $name] + $terms);
       $this->assertUnchangedSave($account);
     }
-    $this->milestoneFee($this->milestone('Design', '2027-01-31'), '700.50');
+    $this->milestoneFee($this->milestone(' Design ', '2027-01-31'), '700.50');
     $this->assertUnchangedSave($this->account());
   }
 
