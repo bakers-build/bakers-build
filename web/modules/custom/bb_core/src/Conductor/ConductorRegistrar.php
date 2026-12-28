@@ -65,7 +65,8 @@ final class ConductorRegistrar {
    *   Registration attributes: conductor_id, host_key (the machine_id),
    *   machine_label, ssh_user, project, states, label, workspace_root,
    *   current_load, lease_seconds, last_pid, conductor_name, daemon (none,
-   *   installed or running; stored on the machine).
+   *   installed or running; stored on the machine), connection_url and
+   *   vpn_joined (MachineAddressReport).
    *
    * @return \Drupal\bb_core\Entity\BbConductorInterface
    *   The upserted conductor.
@@ -195,9 +196,7 @@ final class ConductorRegistrar {
       $this->refuseRebinding($owner, $existing, $hostKey, $projectId, (string) $attrs['project']);
     }
     $machine = $this->loadOrCreateMachine($owner, $hostKey, $attrs);
-    if (array_key_exists('connection_url', $attrs)) {
-      $machine->set('connection_url', $attrs['connection_url']);
-    }
+    MachineAddressReport::apply($machine, $attrs);
     if (in_array($attrs['daemon'] ?? NULL, ['none', 'installed', 'running'], TRUE)) {
       $machine->set('daemon', $attrs['daemon']);
     }

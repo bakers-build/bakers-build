@@ -692,6 +692,9 @@ export class DrupalBbRemote implements BbRemote {
           ...(reg.connection_url !== undefined
             ? { connection_url: reg.connection_url }
             : {}),
+          ...(reg.vpn_joined !== undefined
+            ? { vpn_joined: reg.vpn_joined }
+            : {}),
           ...(reg.adopt ? { adopt: reg.adopt } : {}),
           ...(reg.daemon ? { daemon: reg.daemon } : {}),
           ...(reg.create_new ? { create_new: true } : {}),
@@ -735,6 +738,7 @@ export class DrupalBbRemote implements BbRemote {
       machine_uuid,
       may_join,
       ssh_user,
+      host,
     } = res.data?.attributes ?? {};
     if (login !== null && typeof login !== 'string')
       throw new Error('bakers/vpn/session answered no login server');
@@ -743,6 +747,7 @@ export class DrupalBbRemote implements BbRemote {
       ...(machine_uuid ? { machine_uuid } : {}),
       ...(typeof may_join === 'boolean' ? { may_join } : {}),
       ...(typeof ssh_user === 'string' ? { ssh_user } : {}),
+      ...(typeof host === 'string' || host === null ? { host } : {}),
     };
   }
 

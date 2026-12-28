@@ -141,6 +141,22 @@ final class VpnSessionTest extends KernelTestBase {
   }
 
   /**
+   * The runner learns its machine's host name; no valid name gives NULL.
+   */
+  public function testHost(): void {
+    $machine = $this->createEntity('bb_machine', [
+      'name' => 'box',
+      'host_key' => 'Box-1',
+      'owner_user_id' => $this->conductorOwner->id(),
+    ]);
+    $this->conductor->set('machine', $machine->id())->save();
+    self::assertSame('bb-box-1', $this->session($this->conductorOwner)->getField('host'));
+
+    $machine->set('host_key', 'my box')->save();
+    self::assertNull($this->session($this->conductorOwner)->getField('host'));
+  }
+
+  /**
    * Another user's conductor is refused.
    */
   public function testOtherUsersConductor403(): void {
