@@ -144,6 +144,36 @@ final class MachineFieldAccessTest extends KernelTestBase {
   }
 
   /**
+   * Nobody writes a machine's address or network state, admins included.
+   */
+  public function testAddressFieldsAreNeverEditable(): void {
+    $owner = $this->createBbUser('address-owner', ['view own bb_machine', 'update own bb_machine']);
+    $admin = $this->createBbUser('address-admin', ['administer bakers']);
+    $stranger = $this->createBbUser('address-stranger', ['view own bb_machine', 'update own bb_machine']);
+    $saved = $this->createMachine($owner);
+    $new = $this->container->get('entity_type.manager')->getStorage('bb_machine')
+      ->create(['name' => 'Gamma', 'owner_user_id' => $owner->id()]);
+    $this->assertInstanceOf(BbMachineInterface::class, $new);
+    $access = $this->container->get('entity_type.manager')->getAccessControlHandler('bb_machine');
+    foreach (['connection_url', 'direct_url', 'vpn_joined'] as $field) {
+      foreach ([$owner, $admin, $stranger] as $account) {
+        foreach ([$saved, $new] as $machine) {
+          $this->assertFalse($machine->get($field)->access('edit', $account), "$field for {$account->getAccountName()}");
+        }
+        $this->assertFalse($access->fieldAccess('edit', $saved->getFieldDefinition($field), $account), "$field without a machine");
+      }
+      foreach ([$owner, $admin] as $account) {
+        $this->assertTrue($saved->get($field)->access('view', $account), "$field stays readable");
+      }
+      $this->assertSame(
+        $saved->get('ssh_user')->access('view', $stranger),
+        $saved->get($field)->access('view', $stranger),
+        "$field is as readable as the machine's other fields",
+      );
+    }
+  }
+
+  /**
    * Host key is writable while the machine is new, frozen once saved.
    */
   public function testHostKeyIsWritableAtCreateOnly(): void {

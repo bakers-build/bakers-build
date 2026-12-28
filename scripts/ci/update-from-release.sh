@@ -72,6 +72,10 @@ $ticket = $types->getStorage("bb_ticket")->create(["identifier" => "UPD-1", "tit
 $ticket->save();
 // A failed run as the release stores it: a run has no kind yet.
 $types->getStorage("bb_run")->create(["ticket_id" => $ticket->id(), "state" => "failed", "tokens" => 4321])->setErrorLog("update error log")->save();
+// Machines as the release stores them: one text for the address, whichever network it is in.
+foreach (["update-own" => "ssh://coder@bb-update-own", "update-direct" => "ssh://user@100.64.0.10:22"] as $host_key => $url) {
+  $types->getStorage("bb_machine")->create(["name" => $host_key, "host_key" => $host_key, "owner_user_id" => $member->id(), "connection_url" => $url])->save();
+}
 // Worklogs open, in a draft and in a billed sheet, where the release has billing sheets.
 $account = $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]);
 $account = reset($account);
@@ -126,6 +130,13 @@ $runs = $types->getStorage("bb_run")->loadByProperties(["ticket_id" => $ticket->
 $run = reset($runs) ?: throw new \RuntimeException("run lost");
 $kept = [$run->bundle(), $run->get("state")->value, (int) $run->get("tokens")->value, $run->getErrorLog()];
 $kept === ["ticket", "failed", 4321, "update error log"] ?: throw new \RuntimeException("run changed: " . json_encode($kept));
+// The private network address became a state, which bakers builds the address from; the direct one stayed.
+foreach (["update-own" => [NULL, TRUE, "ssh://bakers@bb-update-own"], "update-direct" => ["ssh://user@100.64.0.10:22", FALSE, "ssh://user@100.64.0.10:22"]] as $host_key => $expected) {
+  $machines = $types->getStorage("bb_machine")->loadByProperties(["host_key" => $host_key]);
+  $machine = reset($machines) ?: throw new \RuntimeException("machine lost: $host_key");
+  $kept = [$machine->get("direct_url")->value, (bool) $machine->get("vpn_joined")->value, $machine->get("connection_url")->value];
+  $kept === $expected ?: throw new \RuntimeException("machine address changed: " . json_encode($kept));
+}
 // Each seeded worklog carries the billing status of its sheet; the open one always exists.
 foreach (["open", "draft", "billed"] as $kind) {
   $found = $types->getStorage("bb_track_worklog")->loadByProperties(["description" => "Update $kind"]);

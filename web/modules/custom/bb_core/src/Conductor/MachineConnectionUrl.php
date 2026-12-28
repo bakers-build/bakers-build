@@ -33,6 +33,26 @@ final class MachineConnectionUrl {
   }
 
   /**
+   * The machine's host on the private network, NULL without a valid name.
+   *
+   * The VPN sync writes rules for these names only (HOST_LABEL in its policy).
+   */
+  public static function privateHost(string $host_key): ?string {
+    $key = strtolower($host_key);
+    return preg_match('/^[a-z0-9]([a-z0-9-]{0,57}[a-z0-9])?\z/', $key) ? "bb-$key" : NULL;
+  }
+
+  /**
+   * Whether a valid address is the machine's own on the private network.
+   *
+   * Only port 22 is open there, so another port is a deliberate other address.
+   */
+  public static function isPrivateAddress(string $url, string $host_key): bool {
+    $host = self::privateHost($host_key);
+    return $host !== NULL && preg_match('~^ssh://([^@]+@)?' . $host . '(:0*22)?/?\z~i', $url) === 1;
+  }
+
+  /**
    * The terminal command for an SSH address, NULL for any other.
    *
    * People paste it into a shell: a decoded user beyond plain name characters,

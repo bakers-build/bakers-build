@@ -47,7 +47,8 @@
   runner_status: online
   status_label: Online
   status_tone: running
-  ssh_command: ssh -p 2222 coder@bb-north-bot-runner.tail1234.ts.net
+  ssh_command: ssh -p 2222 coder@192.168.1.20
+  private_ssh_command: ssh coder@bb-5f0c1d5e-7a44-4a0e-9a53-1f6f0f3f2b10
   name_formatted: >-
     <a
     href="/?path=/story/designbook-sections-projects-scenes--machine-detail-overview">north-bot-runner</a>

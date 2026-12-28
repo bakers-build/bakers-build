@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use Drupal\bb_core\Account\UnknownUser;
+use Drupal\bb_core\Conductor\MachineConnectionUrl;
 use Drupal\bb_core\Install\CliConsumer;
 use Drupal\bb_core\Install\DefaultWorkspace;
 use Drupal\Core\Field\BaseFieldDefinition;
@@ -252,4 +253,41 @@ function bb_core_update_11017(): void {
       $manager->installFieldStorageDefinition($field, $type, 'bb_core', $definition);
     }
   }
+}
+
+/**
+ * Splits the machine address into a direct URL and the private network state.
+ *
+ * The column is read directly, because connection_url is computed now. It does
+ * not exist yet where bb_core_post_update_machine_connection_url() never ran.
+ */
+function bb_core_update_11018(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_machine');
+  foreach (['direct_url', 'vpn_joined'] as $field) {
+    if ($manager->getFieldStorageDefinition($field, 'bb_machine') === NULL) {
+      $manager->installFieldStorageDefinition($field, 'bb_machine', 'bb_core', $definitions[$field]);
+    }
+  }
+  $old = $manager->getFieldStorageDefinition('connection_url', 'bb_machine');
+  if ($old === NULL) {
+    return;
+  }
+  $database = \Drupal::database();
+  $machines = $database->select('bb_machine', 'm')
+    ->fields('m', ['id', 'host_key', 'connection_url'])
+    ->isNotNull('connection_url')
+    ->execute()
+    ->fetchAll();
+  foreach ($machines as $machine) {
+    $own = MachineConnectionUrl::isPrivateAddress($machine->connection_url, $machine->host_key);
+    $database->update('bb_machine')
+      ->fields($own ? ['vpn_joined' => 1] : ['direct_url' => $machine->connection_url])
+      ->condition('id', $machine->id)
+      ->execute();
+  }
+  // Emptied first, or the field deletion keeps a copy of the values for cron.
+  $database->update('bb_machine')->fields(['connection_url' => NULL])->execute();
+  $manager->uninstallFieldStorageDefinition($old);
+  \Drupal::entityTypeManager()->getStorage('bb_machine')->resetCache();
 }
