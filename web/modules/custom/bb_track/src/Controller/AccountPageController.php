@@ -75,6 +75,7 @@ final class AccountPageController implements ContainerInjectionInterface {
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:canvas',
+      '#props' => ['inspector_width' => 'wide'],
       '#slots' => [
         'main' => $blocks + ['people' => self::zone((string) $this->t('People'), $people)],
         'inspector' => [
@@ -300,8 +301,10 @@ final class AccountPageController implements ContainerInjectionInterface {
    *   The zone.
    */
   private function months(array $detail, bool $billable): array {
+    $table = $detail['months'] === [] ? $this->sentence((string) $this->t('No time recorded yet.')) : $this->tables->months($detail, $billable);
     return self::zone((string) $this->t('Months'), [
-      'table' => $detail['months'] === [] ? $this->sentence((string) $this->t('No time recorded yet.')) : $this->tables->months($detail, $billable),
+      // Two short columns read better in half the width.
+      'table' => $billable ? $table : self::zone(NULL, [$table], ['columns' => 2]),
       'note' => $billable ? [] : $this->sentence((string) $this->t('Time on a non-billable account is never billed and has no rate. The budget is in hours; red marks only an exceeded budget.')),
     ]);
   }
@@ -355,8 +358,8 @@ final class AccountPageController implements ContainerInjectionInterface {
    * @param array<string, mixed> $detail
    *   The figures.
    *
-   * @return list<array{\Stringable, string}>
-   *   The rows.
+   * @return list<array{0: \Stringable, 1: string, 2?: string}>
+   *   The rows, with the emphasis of a quiet value.
    */
   private function properties(BbProjectInterface $project, Account $account, array $detail): array {
     $kind = AccountValidation::feeKind($account);
@@ -385,7 +388,7 @@ final class AccountPageController implements ContainerInjectionInterface {
       $rows[] = [$this->t('Resets'), (string) ($resets ? $this->t('Every month') : $this->t('Never'))];
     }
     $rows[] = [$this->t('Default'), (string) ($account->get('is_default')->value ? $this->t('Yes') : $this->t('No'))];
-    $rows[] = [$this->t('External ID'), (string) $account->get('external_id')->value ?: AccountFormat::UNKNOWN];
+    $rows[] = [$this->t('External ID'), (string) $account->get('external_id')->value ?: AccountFormat::UNKNOWN, 'faint'];
     return $rows;
   }
 
@@ -491,8 +494,8 @@ final class AccountPageController implements ContainerInjectionInterface {
   /**
    * The panel's property rows.
    *
-   * @param list<array{\Stringable, string}> $rows
-   *   Label and value.
+   * @param list<array{0: \Stringable, 1: string, 2?: string}> $rows
+   *   Label, value and its emphasis.
    *
    * @return array<string, mixed>
    *   The component.
@@ -503,10 +506,11 @@ final class AccountPageController implements ContainerInjectionInterface {
       '#component' => 'bb_theme:list',
       '#props' => [
         'layout' => 'plain',
+        'label_width' => 'wide',
         'items' => array_map(static fn (array $row): array => [
           'cells' => [
             'label' => ['kind' => 'text', 'value' => (string) $row[0], 'emphasis' => 'faint'],
-            'value' => ['kind' => 'text', 'value' => $row[1]],
+            'value' => ['kind' => 'text', 'value' => $row[1]] + (isset($row[2]) ? ['emphasis' => $row[2]] : []),
           ],
         ], $rows),
       ],

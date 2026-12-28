@@ -4,7 +4,7 @@
    written down: `header` spans the full width, and below it a row places
    `filters` on the leading edge (192px, `w-48` on Tailwind's 4px-based dynamic
    spacing scale — 48 × 4px), `main` (the flexible remainder) and `inspector`
-   (320px, `w-80`), single column below `lg`.
+   (320px, `w-80`; 344px, `w-86`, with `inspector_width: wide`), single column below `lg`.
 
    EACH ASIDE DROPS OUT OF THE TEMPLATE when its slot is empty, rather than
    rendering an empty 192px or 320px gutter. Its content is CAPTURED first, so
@@ -106,7 +106,7 @@
     {% endif %}
     <div data-canvas-region="main" class="w-full lg:w-auto flex-1 min-w-0 flex flex-col gap-group lg:gap-section">{{ main_content }}</div>
     {% if has_inspector %}
-      <div data-canvas-region="inspector" class="max-lg:has-data-inspector-disclosure:order-first w-full lg:w-80 lg:shrink-0 min-w-0 self-start lg:sticky lg:top-0 flex flex-col gap-group">{{ inspector_content }}</div>
+      <div data-canvas-region="inspector" class="max-lg:has-data-inspector-disclosure:order-first w-full {{ inspector_width|default('default') == 'wide' ? 'lg:w-86' : 'lg:w-80' }} lg:shrink-0 min-w-0 self-start lg:sticky lg:top-0 flex flex-col gap-group">{{ inspector_content }}</div>
     {% endif %}
   </div>
 </div>

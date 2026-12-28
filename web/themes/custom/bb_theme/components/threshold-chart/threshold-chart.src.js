@@ -57,6 +57,7 @@ function palette(host) {
     overText: token('color-state-unassigned-ink'),
     grid: token('color-border'),
     text: token('color-text-light'),
+    surface: token('color-surface'),
     family: style.fontFamily,
     medium: token('font-weight-medium'),
   };
@@ -124,11 +125,19 @@ Drupal.behaviors.bakersThresholdChart = {
           ctx.save();
           ctx.font = `${colours.medium} 12px ${colours.family}`;
           ctx.textBaseline = 'bottom';
+          // On the surface colour, so a grid line stops at the text.
+          const write = (text, left, bottom) => {
+            const ink = ctx.fillStyle;
+            ctx.fillStyle = colours.surface;
+            ctx.fillRect(left - 2, bottom - 14, ctx.measureText(text).width + 4, 14);
+            ctx.fillStyle = ink;
+            ctx.fillText(text, left, bottom);
+          };
           const limitY = scales.y.getPixelForValue(limit);
           const limitLeft = chartArea.left + 4;
           if (model.limit?.label) {
             ctx.fillStyle = colours.line;
-            ctx.fillText(model.limit.label, limitLeft, limitY - 6);
+            write(model.limit.label, limitLeft, limitY - 6);
           }
           if (model.end_label) {
             const width = ctx.measureText(model.end_label).width;
@@ -141,9 +150,9 @@ Drupal.behaviors.bakersThresholdChart = {
             ctx.fillStyle = last.y > limit ? colours.overText : colours.line;
             if (collides) {
               // The limit's label has the place above: go below, right of the line.
-              ctx.fillText(model.end_label, Math.min(lastX + 8, chartArea.right - width), Math.max(lastY, limitY) + 20);
+              write(model.end_label, Math.min(lastX + 8, chartArea.right - width), Math.max(lastY, limitY) + 20);
             } else {
-              ctx.fillText(model.end_label, left, lastY - 6);
+              write(model.end_label, left, lastY - 6);
             }
           }
           ctx.restore();

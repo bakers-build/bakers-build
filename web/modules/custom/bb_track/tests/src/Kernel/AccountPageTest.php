@@ -137,8 +137,9 @@ final class AccountPageTest extends WorkTimeTestBase {
     ], $this->tiles($page));
     $chart = $this->components($page, 'bb_theme:threshold-chart')[0]['#props'];
     self::assertSame(['value' => 1000, 'label' => 'Budget €1,000'], $chart['limit']);
-    self::assertTrue($chart['over']);
-    self::assertSame(['Budget exceeded by €155', 'Recorded €1,155'], [$chart['status'], $chart['end_label']]);
+    self::assertSame('Recorded €1,155', $chart['end_label']);
+    // The header says it once.
+    self::assertArrayNotHasKey('status', $chart);
     self::assertGreaterThanOrEqual(1155, end($chart['ticks'])['value']);
     self::assertSame('Today', end($chart['dates'])['label']);
     self::assertSame([

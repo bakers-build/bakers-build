@@ -40,12 +40,8 @@ final class AccountChart {
       'value_label' => $label($point['value']),
     ], $course['points']);
     $values = array_column($course['points'], 'value');
-    $exceeded = AccountFormat::exceeded($detail);
-    // Without a limit in the drawn unit no part of the line can be critical.
-    $over = $exceeded !== NULL && $course['limit'] !== NULL;
     $props = [
       'label' => (string) new TranslatableMarkup('Budget over time'),
-      'over' => $over,
       'points' => $points,
       'ticks' => array_map(static fn (float $tick): array => [
         'value' => $tick,
@@ -55,9 +51,6 @@ final class AccountChart {
     ];
     if ($points !== []) {
       $props['end_label'] = (string) new TranslatableMarkup('Recorded @amount', ['@amount' => $label(end($values))]);
-    }
-    if ($over) {
-      $props['status'] = $exceeded;
     }
     if ($course['limit'] !== NULL) {
       $props['limit'] = ['value' => $course['limit'] / $scale, 'label' => $limit_label . ' ' . $label($course['limit'])];
