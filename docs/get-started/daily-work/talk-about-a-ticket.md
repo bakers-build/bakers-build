@@ -12,7 +12,7 @@
 
    At an epic or a ticket with children, `n` works on the **Overview** too, which names the newest three threads.
 
-2. **Talk it through** in the thread's terminal. The agent is told the ticket's identifier, title, type and state, and the same of its direct children you may read. It is asked to read the ticket before it answers.
+2. **Talk it through** in the thread's terminal. The agent is told the ticket's identifier, title, type and state, and the identifier, title and state of each direct child you may read. It is asked to read the ticket before it answers.
 
 3. **End the thread** when you are finished.
 

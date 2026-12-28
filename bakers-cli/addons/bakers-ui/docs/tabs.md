@@ -150,7 +150,7 @@ API; each retains its own keys and refresh lifecycle.
 A route can declare `pipe: 'scope'` to print every registered screen in its active
 scope, in the same resolved order as the terminal tab bar. Ticket Overview uses
 this declaration: `bakers ui <ticket> | cat` prints one ticket title followed by
-Overview, Comments, Related, Runs and enabled addon reports. Relative anchors,
+Overview, Comments, Related, Runs, Threads and enabled addon reports. Relative anchors,
 when supplied, affect both terminal and pipe ordering consistently.
 
 Each screen supplies only its own report via `renderNonInteractive()`. The kernel

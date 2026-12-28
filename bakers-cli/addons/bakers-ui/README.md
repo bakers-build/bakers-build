@@ -62,8 +62,8 @@ session-scoped, memory-only store: a tab loads only missing relationships;
 refresh invalidates the active ticket data, and writes update the store.
 
 Piped full-ticket output follows the same weighted tab order: one title, then
-Overview (State, the page's zones in order, then its Details groups), Runs and
-enabled addon reports. Each screen contributes its own block, including fields it
+Overview (State, the page's zones in order, then its Details groups), Runs,
+Threads and enabled addon reports. Each screen contributes its own block, including fields it
 shares with another screen. Compact ticket views continue to print only their own
 fields.
 
@@ -165,9 +165,11 @@ web canvas zones in order:
    ship ticket (its referenced tickets); one selectable row per child the reader may
    view, `<identifier> · <title> · <state> · <assignee>`. `Enter` or a click opens
    it. No children, no zone.
-3. **Runs** — one summary line (`N runs · newest <state> (<phase>), <age>`); expanded,
+3. **Threads** — at an epic or a ticket with children: its newest three threads. If they
+   cannot be read, no zone.
+4. **Runs** — one summary line (`N runs · newest <state> (<phase>), <age>`); expanded,
    the run trail. The **Runs** tab keeps the paged, selectable run table.
-4. **Documents** — one tab per comment the ticket's computed `documents` field
+5. **Documents** — one tab per comment the ticket's computed `documents` field
    names, in its order: **Summary**, **Acceptance**, **Spec**, **Plan**, **Test plan**.
    The server decides which comments are documents (the newest readable one per
    kind, `TicketDocuments`); the web block reads the same field, so a kind the
