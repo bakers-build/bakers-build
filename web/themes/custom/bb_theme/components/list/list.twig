@@ -149,7 +149,7 @@
         {% for key, c in item.cells %}
           {% set trailing = auto_label and cell_count == 3 and loop.last %}
           {% set fits = single and not loop.first and not trailing and c and c.kind|default('text') in ['text', 'mono', 'link', 'picker', 'rendered'] %}
-          {% if c and actions[key] is not defined %}<span class="min-w-0 {{ not plain ? 'md:whitespace-nowrap max-md:wrap-anywhere' : (loop.first ? 'whitespace-nowrap ' ~ (auto_label ? 'min-w-10' : 'w-list-plain-label-width') ~ ' shrink-0 self-start leading-6' : (trailing ? 'ml-auto shrink-0 whitespace-nowrap' : (fits ? 'flex-1 wrap-anywhere' : 'wrap-anywhere'))) ~ (plain and medium and not loop.first and c.kind|default('text') == 'text' and c.emphasis|default('default') != 'faint' ? ' font-medium' : '') }}" data-cell="{{ key }}">
+          {% if c and actions[key] is not defined %}<span class="min-w-0 {{ not plain ? 'md:whitespace-nowrap max-md:wrap-anywhere' : (loop.first ? 'whitespace-nowrap ' ~ (auto_label ? 'min-w-10' : (label_width|default('fixed') == 'wide' ? 'w-27' : 'w-list-plain-label-width')) ~ ' shrink-0 self-start leading-6' : (trailing ? 'ml-auto shrink-0 whitespace-nowrap' : (fits ? 'flex-1 wrap-anywhere' : 'wrap-anywhere'))) ~ (plain and medium and not loop.first and c.kind|default('text') == 'text' and c.emphasis|default('default') != 'faint' ? ' font-medium' : '') }}" data-cell="{{ key }}">
             {%- if fits and c.kind|default('text') != 'picker' -%}
               {#- The inset keeps a link's focus ring inside the clip. The margin takes it back
                   on the left and vertically, inside the row; on the right it would reach past

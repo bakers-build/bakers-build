@@ -23,6 +23,10 @@ The billing tools are called like any other [bakers tool](/cli/tools#tools). `ba
 
 `total` and each fee carry `budget`, `recorded_seconds`, `recorded_amount`, `remaining`, `ready_seconds` and `ready_amount`: money in cents, time in seconds. Without an hourly rate, amounts of time are `null`. Recorded are recorded and approved worklogs that are not voided. For Time & Materials, ready is what no billed sheet holds, drafts included; non-billable time is never ready and has no amount.
 
+### Account page
+
+`/<workspace>/project/<project>/accounts/<id>` shows the same figures to those who may edit the project, with the course over time and each person's total. "—" means no rate or budget is set; red marks an exceeded budget. With a monthly reset or a monthly fee, the key figures cover the current month. A month is as finished as its least finished time: Open, then Draft, then Billed. **Edit** opens the account's dialog, **Release** releases a fee and records you and the time. An archived account offers neither.
+
 ### Fees
 
 A fixed-fee account has one kind of fee, and each fee a key:

@@ -32,6 +32,20 @@ description: >-
   closed sheet dialog (`opener: false`) adds no empty flex item and no gap; from
   `lg` up the region is unchanged.
 provider: bb_theme
+props:
+  type: object
+  properties:
+    inspector_width:
+      type: string
+      enum:
+        - default
+        - wide
+      title: Inspector width
+      description: >-
+        Width of the `inspector` region from `lg` up: `default` is 320px,
+        `wide` is 344px for a panel with long labels, such as a billing
+        account's. Below `lg` the region is full width either way.
+      default: default
 slots:
   header:
     title: Header
@@ -62,7 +76,7 @@ slots:
   inspector:
     title: Inspector
     description: >-
-      Trailing 320px column, sticky and absent when unfilled — normally an
+      Trailing 320px column (344px with `inspector_width: wide`), sticky and absent when unfilled — normally an
       `inspector` of `meta_row` properties. Named for its canonical filler, as
       `header` is for `page_header`. The `sticky` sits on the grid ITEM, as
       `filters`' does, so its containing block is the full-height grid area

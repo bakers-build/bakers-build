@@ -1,0 +1,67 @@
+source:
+  kind: storybook
+  identity: http://localhost:6006/iframe.html?id=designbook-sections-projects-scenes--billing-account-fixed-monthly&viewMode=story
+  revision: 936e1c54+worktree
+role: actual
+elements:
+  - id: account-fixed-monthly-header
+    locator:
+      kind: css
+      value: body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div >
+        div:nth-of-type(1) > header
+    states:
+      - name: fixed-monthly
+        session: anonymous
+    views:
+      - id: desktop
+        width: 1440
+        height: 1600
+  - id: account-fixed-monthly-figures
+    locator:
+      kind: css
+      value: body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div >
+        div:nth-of-type(2) > div:nth-of-type(1) > section:nth-of-type(1)
+    states:
+      - name: fixed-monthly
+        session: anonymous
+    views:
+      - id: desktop
+        width: 1440
+        height: 1600
+  - id: account-fixed-monthly-months
+    locator:
+      kind: css
+      value: body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div >
+        div:nth-of-type(2) > div:nth-of-type(1) > section:nth-of-type(2)
+    states:
+      - name: fixed-monthly
+        session: anonymous
+    views:
+      - id: desktop
+        width: 1440
+        height: 1600
+  - id: account-fixed-monthly-people
+    locator:
+      kind: css
+      value: body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div >
+        div:nth-of-type(2) > div:nth-of-type(1) > section:nth-of-type(3)
+    states:
+      - name: fixed-monthly
+        session: anonymous
+    views:
+      - id: desktop
+        width: 1440
+        height: 1600
+  - id: account-fixed-monthly-panel
+    locator:
+      kind: css
+      value: body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div >
+        div:nth-of-type(2) > div:nth-of-type(2) > aside
+    states:
+      - name: fixed-monthly
+        session: anonymous
+    views:
+      - id: desktop
+        width: 1440
+        height: 1600
+assets_dir: assets
