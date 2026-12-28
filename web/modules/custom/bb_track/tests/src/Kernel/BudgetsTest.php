@@ -38,7 +38,11 @@ final class BudgetsTest extends WorkTimeTestBase {
     $this->worklog($this->day());
     $stranger = $this->createUser([], 'stranger');
     $secret = $this->project('Secret', 'SECRET', 'Hidden customer');
-    $hidden = $this->accountOf($secret, ['name' => 'Secret work', 'billing_type' => 'time_material', 'hourly_rate' => '100']);
+    $hidden = $this->accountOf($secret, [
+      'name' => 'Secret work',
+      'billing_type' => 'time_material',
+      'hourly_rate' => '100',
+    ]);
     $this->worklog($this->day(), ['project_id' => $secret->id(), 'account_id' => $hidden->id()]);
     $secret->set('owner_user_id', $stranger->id())->set('teams', [])->save();
     $workspace = $this->container->get('entity_type.manager')->getStorage('bb_workspace')
@@ -71,10 +75,21 @@ final class BudgetsTest extends WorkTimeTestBase {
    * Filters combine; the count still says how many there are in all.
    */
   public function testFiltersCombine(): void {
-    $this->terms(['billing_type' => 'time_material', 'hourly_rate' => '100', 'budget_kind' => 'amount', 'budget_value' => '50']);
+    $this->terms([
+      'billing_type' => 'time_material',
+      'hourly_rate' => '100',
+      'budget_kind' => 'amount',
+      'budget_value' => '50',
+    ]);
     $this->worklog($this->day());
     $shop = $this->project('Shop', 'SHOP', 'Bakery');
-    $this->accountOf($shop, ['name' => 'Shop fee', 'billing_type' => 'fixed_fee', 'fee_kind' => 'single', 'fixed_fee' => '900', 'hourly_rate' => '90']);
+    $this->accountOf($shop, [
+      'name' => 'Shop fee',
+      'billing_type' => 'fixed_fee',
+      'fee_kind' => 'single',
+      'fixed_fee' => '900',
+      'hourly_rate' => '90',
+    ]);
     $this->accountOf($shop, ['name' => 'Favours', 'billing_type' => 'non_billable'], FALSE);
     $old = $this->accountOf($shop, ['name' => 'Old', 'billing_type' => 'time_material'], FALSE);
     $old->set('active', FALSE)->save();
@@ -88,7 +103,10 @@ final class BudgetsTest extends WorkTimeTestBase {
     self::assertSame(['Favours', 'Shop fee'], $this->names($this->read('active', ['status' => ['none', 'within']])));
     $group = $shop->get('group_id')->entity?->uuid();
     self::assertSame(['Shop fee'], $this->names($this->read('active', ['group' => [$group], 'type' => ['fixed_fee']])));
-    self::assertSame([], $this->names($this->read('active', ['project' => [$this->project->uuid()], 'type' => ['fixed_fee']])));
+    self::assertSame([], $this->names($this->read('active', [
+      'project' => [$this->project->uuid()],
+      'type' => ['fixed_fee'],
+    ])));
     $unknown = $this->read('active', ['type' => ['gift', ['nested']], 'status' => 'over', 'colour' => ['red']]);
     self::assertSame([], $unknown['filters']);
     self::assertCount(3, $unknown['rows']);
@@ -116,7 +134,11 @@ final class BudgetsTest extends WorkTimeTestBase {
     $this->terms($monthly + ['month_first' => $this->month('-2 months')]);
     $this->worklog($this->day());
     $row = $this->read()['rows'][0];
-    self::assertSame([$this->month(), 10000, 1000], [$row['month'], $row['shown']['budget'], $row['shown']['recorded_amount']]);
+    self::assertSame([$this->month(), 10000, 1000], [
+      $row['month'],
+      $row['shown']['budget'],
+      $row['shown']['recorded_amount'],
+    ]);
     // Every ended month is ready, not only the one shown.
     self::assertSame(20000, $this->read()['ready']);
     self::assertSame('within', $row['status']);
@@ -140,9 +162,18 @@ final class BudgetsTest extends WorkTimeTestBase {
 
     $this->sheets()->create($this->account(), $this->day(), $this->day(), NULL, NULL);
     $row = $this->read()['rows'][0];
-    self::assertSame([NULL, 'draft', 10000], [$row['proposal'], $row['note'], $row['figures']['total']['ready_amount']]);
+    self::assertSame([NULL, 'draft', 10000], [
+      $row['proposal'],
+      $row['note'],
+      $row['figures']['total']['ready_amount'],
+    ]);
     // A budget of exactly nothing left is not exceeded.
-    $this->terms(['billing_type' => 'time_material', 'hourly_rate' => '100', 'budget_kind' => 'hours', 'budget_value' => '1']);
+    $this->terms([
+      'billing_type' => 'time_material',
+      'hourly_rate' => '100',
+      'budget_kind' => 'hours',
+      'budget_value' => '1',
+    ]);
     self::assertSame('within', $this->read()['rows'][0]['status']);
   }
 
@@ -185,7 +216,7 @@ final class BudgetsTest extends WorkTimeTestBase {
    *   The names.
    */
   private function names(array $read): array {
-    return array_map(static fn (array $row): string => (string) $row['account']->label(), $read['rows']);
+    return array_values(array_map(static fn (array $row): string => (string) $row['account']->label(), $read['rows']));
   }
 
   /**
@@ -203,12 +234,22 @@ final class BudgetsTest extends WorkTimeTestBase {
    */
   private function project(string $name, string $key, string $customer, ?int $workspace = NULL): BbProjectInterface {
     $types = $this->container->get('entity_type.manager');
-    $owner = $this->fixtureWorkspace()->getOwnerId();
+    $owner = $this->project->get('owner_user_id')->target_id;
     $group = $types->getStorage('bb_group')
-      ->create(['name' => $customer, 'workspace_id' => $workspace ?? $this->fixtureWorkspace()->id(), 'owner_user_id' => $owner]);
+      ->create([
+        'name' => $customer,
+        'workspace_id' => $workspace ?? $this->fixtureWorkspace()->id(),
+        'owner_user_id' => $owner,
+      ]);
     $group->save();
     $project = $types->getStorage('bb_project')
-      ->create(['name' => $name, 'key' => $key, 'group_id' => $group->id(), 'teams' => $this->project->get('teams')->getValue(), 'owner_user_id' => $owner]);
+      ->create([
+        'name' => $name,
+        'key' => $key,
+        'group_id' => $group->id(),
+        'teams' => $this->project->get('teams')->getValue(),
+        'owner_user_id' => $owner,
+      ]);
     assert($project instanceof BbProjectInterface);
     $project->save();
     return $project;

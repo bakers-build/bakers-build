@@ -170,6 +170,16 @@ bb_track.ticket_account:
 
 # Insights › Billing report: the same lead-only check as Insights › Overview,
 # so a lead elsewhere meets the workspace boundary (404) and a member a 403.
+bb_track.workspace.insights_budgets:
+  path: '/_workspace/{bb_workspace}/insights/budgets'
+  defaults:
+    _controller: '\Drupal\bb_track\Controller\BudgetsController::page'
+    _title: 'Insights'
+    _description: 'Budget and open billing of every billing account.'
+  methods: [GET]
+  requirements:
+    _bb_workspace_permission: 'view bakers figure workspace_overview'
+
 bb_track.workspace.insights_billing:
   path: '/_workspace/{bb_workspace}/insights/billing'
   defaults:
@@ -219,6 +229,20 @@ entity.bb_track_billing_sheet.canonical:
     parameters:
       bb_track_billing_sheet:
         type: entity:bb_track_billing_sheet
+        converter: bb_core.paramconverter.entity_uuid
+
+bb_track.billing_sheet.create:
+  path: '/_workspace/{bb_workspace}/billing-accounts/{bb_track_account}/create-sheet'
+  defaults:
+    _form: '\Drupal\bb_track\Form\BillingSheetCreateForm'
+    _title: 'Create billing sheet'
+    _description: 'Create a draft from the open time and due fees of this billing account.'
+  requirements:
+    _bb_workspace_permission: 'view bakers figure workspace_overview'
+  options:
+    parameters:
+      bb_track_account:
+        type: entity:bb_track_account
         converter: bb_core.paramconverter.entity_uuid
 
 bb_track.billing_sheet.bill:

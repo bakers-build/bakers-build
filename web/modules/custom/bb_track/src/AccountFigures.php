@@ -34,8 +34,8 @@ final class AccountFigures {
    * @return array{unit: ?string, rate: ?int, month_seconds: int, total: array<string, ?int>, parts: list<array<string, mixed>>}
    *   unit says what budget and remaining count: hours (seconds), amount
    *   (cents) or NULL without a budget. month_seconds is the time of the
-   *   current month, whatever the budget counts. total and each part hold budget,
-   *   recorded_seconds, recorded_amount, remaining, ready_seconds and
+   *   current month, whatever the budget counts. total and each part hold
+   *   budget, recorded_seconds, recorded_amount, remaining, ready_seconds and
    *   ready_amount; a part also what AccountFees::fees() says and its key.
    */
   public function read(Account $account): array {

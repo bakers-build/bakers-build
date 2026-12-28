@@ -7,7 +7,7 @@ namespace Drupal\bb_track;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Entity\Query\QueryInterface;
+
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbGroupScopedAccount;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
@@ -167,8 +167,7 @@ final class BillingSheets {
    */
   public function openWorklogIds(int $account, string $from, string $to): array {
     self::checkPeriod($from, $to);
-    $ids = $this->openWorklogs($account)->condition('work_date', [$from, $to], 'BETWEEN')->sort('id')->execute();
-    return array_map('intval', array_values($ids));
+    return $this->openIds($account, 'id', $from, $to);
   }
 
   /**
@@ -184,24 +183,25 @@ final class BillingSheets {
    *   else the current month.
    */
   public function proposal(Account $account): ?array {
-    if (!$account->get('active')->value || $account->get('billing_type')->value === 'non_billable') {
+    $type = $account->get('billing_type')->value;
+    if (!$account->get('active')->value || $type === 'non_billable') {
       return NULL;
     }
     $fees = array_filter($this->fees->fees($account), static fn (array $fee): bool => $fee['due'] && $fee['sheet'] === NULL);
-    $kind = AccountValidation::feeKind($account);
-    if ($kind !== NULL && $fees === []) {
+    if ($type === 'fixed_fee' && $fees === []) {
       return NULL;
     }
-    if ($kind !== 'monthly') {
-      $days = array_map(fn (string $order): ?string => $this->openDay($account, $order), ['ASC', 'DESC']);
-      if (isset($days[0], $days[1])) {
-        return ['from' => $days[0], 'to' => $days[1], 'fees' => $fees];
+    $monthly = str_starts_with((string) array_key_first($fees), 'month:');
+    if (!$monthly) {
+      $ids = $this->openIds((int) $account->id(), 'work_date');
+      if ($ids !== []) {
+        return ['from' => $this->day($ids[0]), 'to' => $this->day($ids[count($ids) - 1]), 'fees' => $fees];
       }
-      if ($kind === NULL) {
+      if ($fees === []) {
         return NULL;
       }
     }
-    $months = $kind === 'monthly' ? array_column($fees, 'label') : [$this->fees->currentMonth()];
+    $months = $monthly ? array_column($fees, 'label') : [$this->fees->currentMonth()];
     return [
       'from' => reset($months) . '-01',
       'to' => (new \DateTimeImmutable(end($months) . '-01'))->format('Y-m-t'),
@@ -210,23 +210,30 @@ final class BillingSheets {
   }
 
   /**
-   * The first or last day with open time of the account.
+   * The work date of a worklog.
    */
-  private function openDay(Account $account, string $order): ?string {
-    $ids = $this->openWorklogs((int) $account->id())->sort('work_date', $order)->range(0, 1)->execute();
-    $entry = $ids === [] ? NULL : $this->entityTypeManager->getStorage('bb_track_worklog')->load(reset($ids));
-    return $entry instanceof Worklog ? $entry->get('work_date')->value : NULL;
+  private function day(int $id): string {
+    $entry = $this->entityTypeManager->getStorage('bb_track_worklog')->load($id);
+    assert($entry instanceof Worklog);
+    return (string) $entry->get('work_date')->value;
   }
 
   /**
-   * The query for the account's worklogs a new sheet can take.
+   * The account's worklogs a new sheet can take, of any day by default.
+   *
+   * @return list<int>
+   *   The worklog ids.
    */
-  private function openWorklogs(int $account): QueryInterface {
-    return $this->entityTypeManager->getStorage('bb_track_worklog')->getQuery()->accessCheck(FALSE)
+  private function openIds(int $account, string $sort, string $from = '0001-01-01', string $to = '9999-12-31'): array {
+    $ids = $this->entityTypeManager->getStorage('bb_track_worklog')->getQuery()->accessCheck(FALSE)
       ->condition('account_id', $account)
       ->condition('state', 'recorded')
       ->condition('voided', 0)
-      ->condition('billing_status', 'open');
+      ->condition('billing_status', 'open')
+      ->condition('work_date', [$from, $to], 'BETWEEN')
+      ->sort($sort)
+      ->execute();
+    return array_map('intval', array_values($ids));
   }
 
   /**

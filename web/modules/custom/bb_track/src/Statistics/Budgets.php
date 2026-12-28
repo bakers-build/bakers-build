@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_track\Statistics;
 
-use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_track\AccountFees;
@@ -77,9 +77,26 @@ final class Budgets {
   }
 
   /**
+   * Whether the current user may see this account of the workspace priced.
+   */
+  public function includes(BbWorkspaceInterface $workspace, Account $account): bool {
+    $group = self::parent(self::parent($account, 'project_id'), 'group_id');
+    return $group !== NULL && (int) $group->get('workspace_id')->target_id === (int) $workspace->id()
+      && $account->access('view') && $account->get('hourly_rate')->access('view');
+  }
+
+  /**
+   * The entity this one refers to in a field, if any.
+   */
+  private static function parent(?ContentEntityInterface $entity, string $field): ?ContentEntityInterface {
+    $parent = $entity?->get($field)->entity;
+    return $parent instanceof ContentEntityInterface ? $parent : NULL;
+  }
+
+  /**
    * Every account of the workspace the current user may see with its prices.
    *
-   * @return list<array{account: \Drupal\bb_track\Entity\Account, project: \Drupal\Core\Entity\EntityInterface, group: \Drupal\Core\Entity\EntityInterface}>
+   * @return list<array{account: \Drupal\bb_track\Entity\Account, project: \Drupal\Core\Entity\ContentEntityInterface, group: \Drupal\Core\Entity\ContentEntityInterface}>
    *   Accounts with their project and group, by group and name.
    */
   private function visible(BbWorkspaceInterface $workspace): array {
@@ -89,12 +106,10 @@ final class Budgets {
     $visible = [];
     foreach ($storage->loadMultiple($ids) as $account) {
       // Access is decided here, per account, as everywhere else it is shown.
-      if (!$account instanceof Account || !$account->access('view') || !$account->get('hourly_rate')->access('view')) {
-        continue;
-      }
-      $project = $account->get('project_id')->entity;
-      $group = $project?->get('group_id')->entity;
-      if ($project instanceof EntityInterface && $group instanceof EntityInterface) {
+      if ($account instanceof Account && $this->includes($workspace, $account)) {
+        $project = self::parent($account, 'project_id');
+        $group = self::parent($project, 'group_id');
+        assert($project !== NULL && $group !== NULL);
         $visible[] = ['account' => $account, 'project' => $project, 'group' => $group];
       }
     }
@@ -107,7 +122,7 @@ final class Budgets {
   /**
    * The values each filter offers; budget statuses are always the same.
    *
-   * @param list<array<string, \Drupal\Core\Entity\EntityInterface>> $visible
+   * @param list<array{account: \Drupal\bb_track\Entity\Account, project: \Drupal\Core\Entity\ContentEntityInterface, group: \Drupal\Core\Entity\ContentEntityInterface}> $visible
    *   What visible() returned.
    *
    * @return array<string, list<array{value: string, label: string}>>
@@ -120,7 +135,7 @@ final class Budgets {
         $options[$key][(string) $facts[$key]->uuid()] = (string) $facts[$key]->label();
       }
       $type = self::type($facts['account']);
-      $options['type'][$type] = (string) $facts['account']->getFieldDefinition('billing_type')->getSetting('allowed_values')[$type];
+      $options['type'][$type] = BudgetsTable::TYPES[$type];
     }
     return array_map(static function (array $labels): array {
       natcasesort($labels);
@@ -152,14 +167,17 @@ final class Budgets {
   /**
    * Whether the account is in the selected groups, projects and types.
    *
-   * @param array<string, \Drupal\Core\Entity\EntityInterface> $facts
+   * @param array{account: \Drupal\bb_track\Entity\Account, project: \Drupal\Core\Entity\ContentEntityInterface, group: \Drupal\Core\Entity\ContentEntityInterface} $facts
    *   One entry of visible().
    * @param array<string, list<string>> $filters
    *   The accepted filters.
    */
   private static function matches(array $facts, array $filters): bool {
-    assert($facts['account'] instanceof Account);
-    $own = ['group' => $facts['group']->uuid(), 'project' => $facts['project']->uuid(), 'type' => self::type($facts['account'])];
+    $own = [
+      'group' => $facts['group']->uuid(),
+      'project' => $facts['project']->uuid(),
+      'type' => self::type($facts['account']),
+    ];
     foreach (array_intersect_key($filters, $own) as $key => $values) {
       if (!in_array($own[$key], $values, TRUE)) {
         return FALSE;
