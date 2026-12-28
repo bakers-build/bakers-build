@@ -1,12 +1,29 @@
 import type { SpawnThreadInput } from '@bakers-build/conductor/contract';
+import { requireRows } from './list-rows.js';
 import { parseFirstPane, parseRootPane } from './open-layout.js';
-import type { HerdrExec } from './pane-layout.js';
+import { type HerdrExec, isRecord, parseJson } from './pane-layout.js';
 import { AGENT_SHELL_ENV, envArgs } from './panes.js';
 import type { RunTerminal, RunTerminals } from './run-terminals.js';
 import { isThreadName, threadName } from './thread-name.js';
 import { parseWorkspaceOpen } from './ticket-tabs.js';
 import { parseWorkspaceList } from './workspace-list.js';
 import { ensureFocusSafeToRemove } from './worktrees.js';
+
+/** Whether herdr lists the thread's workspace; throws when it cannot tell. */
+export async function hasThreadWorkspace(
+  execHerdr: HerdrExec,
+  thread: string,
+): Promise<boolean> {
+  const listed = parseJson(
+    await execHerdr(['workspace', 'list']),
+    'workspace list',
+  );
+  const result = isRecord(listed) ? listed.result : undefined;
+  return requireRows(
+    isRecord(result) ? result.workspaces : undefined,
+    'workspace_id',
+  ).some((ws) => isThreadName(ws.label, thread));
+}
 
 /** A thread's terminal: a workspace of its own in the project checkout, so it has an entry in herdr's list. */
 export class ThreadWorkspaces implements RunTerminals {

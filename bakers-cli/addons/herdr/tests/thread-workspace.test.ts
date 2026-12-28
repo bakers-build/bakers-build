@@ -128,6 +128,31 @@ describe('HerdrExecutor for threads', () => {
     );
   });
 
+  it.each([
+    ['its workspace', 'Thread: Same · 1a2b3c4d', true],
+    ["a same-titled thread's workspace", 'Thread: Same · 9f9f9f9f', false],
+    ['the checkout', 'repo', false],
+  ])('looks for its terminal beside %s', async (_name, label, found) => {
+    const { executor } = setup([{ id: 'w1', label }]);
+    await expect(executor.hasTerminal(THREAD)).resolves.toBe(found);
+  });
+
+  it('does not take a herdr that fails for a missing terminal', async () => {
+    const { executor } = setup([], 'workspace list');
+    await expect(executor.hasTerminal(THREAD)).rejects.toThrow(
+      'workspace list failed',
+    );
+  });
+
+  it.each([
+    'no json',
+    '{}',
+    '{"result":{"workspaces":[7]}}',
+  ])('does not take the unreadable answer %s for a missing terminal', async (answer) => {
+    const executor = new HerdrExecutor({}, async () => answer);
+    await expect(executor.hasTerminal(THREAD)).rejects.toThrow();
+  });
+
   it('is what the addon hands out for threads', async () => {
     const executor = await herdrExecutor({
       root: '/repo',

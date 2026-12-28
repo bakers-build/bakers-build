@@ -387,6 +387,37 @@ describe('HerdrCoreExecutor for threads', () => {
     ).rejects.toThrow(`hc ${failOn} failed`);
   });
 
+  it.each([
+    ['a live terminal', [{ address: 't4', state: 'live' }], true],
+    ['only a finished one', [{ address: 't4', state: 'finished' }], false],
+    ['none', [], false],
+  ])('looks for its terminal and finds %s', async (_name, terminals, found) => {
+    const { hc, calls } = fakeHc({ terminals });
+    await expect(
+      new HerdrCoreExecutor({}, hc, undefined, threadTerminals).hasTerminal(
+        THREAD,
+      ),
+    ).resolves.toBe(found);
+    expect(calls).toEqual([
+      ['ls', '--all', '--label', `bakers.thread=${THREAD}`, '--json'],
+    ]);
+  });
+
+  it.each([
+    ['a failed ls', { failOn: 'ls' }],
+    ['no list', { terminals: 'none' }],
+    ['a terminal without state', { terminals: [{ address: 't4' }] }],
+  ])('does not take %s for a missing terminal', async (_name, opts) => {
+    await expect(
+      new HerdrCoreExecutor(
+        {},
+        fakeHc(opts).hc,
+        undefined,
+        threadTerminals,
+      ).hasTerminal(THREAD),
+    ).rejects.toThrow();
+  });
+
   it('is what the addon hands out for threads', async () => {
     const executor = await herdrCoreExecutor().createThreadExecutor?.(
       {} as never,

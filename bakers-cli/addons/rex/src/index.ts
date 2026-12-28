@@ -1,7 +1,9 @@
 import { rmSync } from 'node:fs';
 import {
+  isThreadName,
   type LaunchScript,
   type LaunchWatchOptions,
+  requireRows,
   threadName,
   threadToken,
   watchLaunch,
@@ -233,6 +235,15 @@ export class RexExecutor implements BbExecutor {
         'Rex cleanup failed (best-effort)',
       );
     }
+  }
+
+  async hasTerminal(thread: string): Promise<boolean> {
+    const listed = JSON.parse(await this.rex(['ls', '--json'])) as {
+      sessions?: unknown;
+    } | null;
+    return requireRows(listed?.sessions, 'session_id', 'label').some((s) =>
+      isThreadName(s.label, thread),
+    );
   }
 
   /** `rex session kill`; exit 3 means the session is already gone. */

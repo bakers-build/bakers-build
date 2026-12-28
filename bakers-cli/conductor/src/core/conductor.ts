@@ -417,6 +417,8 @@ export class Conductor {
   private readonly remote: BbRemote;
   private readonly executor: BbExecutor;
   private readonly threadExecutor: BbExecutor | undefined;
+  /** Thread runs whose terminal was missing at the last check. */
+  private readonly terminalMissing = new Set<string>();
   private readonly workspace: BbWorkspace;
   private readonly agents: ResolvedAgent[];
   private readonly logger: ConductorLogger;
@@ -965,7 +967,7 @@ export class Conductor {
     this.queue.warnOverdue(this.config.lease_seconds * 1000);
     this.enqueueBlockedHostChecks();
     await this.step('finalize', () => this.enqueueFinalize());
-    await this.step('threads', () => this.enqueueEndedThreads());
+    await this.step('threads', () => this.enqueueThreads());
     await this.step('reap', () => this.enqueueReap());
     await this.step('freeze', () => this.observeFreezes());
     await runInbox(
@@ -1091,12 +1093,25 @@ export class Conductor {
     }
   }
 
-  /** Threads that ended while their agent may still be open; no state of this process is needed. */
-  private async enqueueEndedThreads(): Promise<void> {
+  /**
+   * Threads that ended while their agent may still be open, which needs no state
+   * of this process, and running ones whose terminal may be gone.
+   */
+  private async enqueueThreads(): Promise<void> {
     const { threads } = this.remote;
     if (!threads) return;
     for (const r of await threads.openRuns(this.id)) {
-      if (['claimed', 'running'].includes(r.state)) continue;
+      // Its terminal may still be opening.
+      if (r.state === 'claimed') continue;
+      if (r.state === 'running') {
+        this.queue.enqueue({
+          key: `terminal:${r.runUuid}`,
+          lane: r.threadUuid,
+          run: () => this.checkTerminal(threads, r),
+        });
+        continue;
+      }
+      this.terminalMissing.delete(r.runUuid);
       this.queue.enqueue({
         key: `finalize:${r.runUuid}`,
         lane: r.threadUuid,
@@ -1105,10 +1120,36 @@ export class Conductor {
     }
   }
 
-  /** Ends what the thread left on this machine, then closes its run; a failure is retried next tick. */
+  /** Ends a running thread whose terminal is missing twice in a row: a client may be restarting. */
+  private async checkTerminal(
+    threads: ThreadRemote,
+    run: OpenThreadRun,
+  ): Promise<void> {
+    const { runUuid, threadUuid } = run;
+    let found: boolean | undefined;
+    try {
+      found = await this.threadExecutor?.hasTerminal?.(threadUuid);
+    } catch (err) {
+      this.logger.warn(
+        { run: runUuid, thread: threadUuid, err: String(err) },
+        'thread terminal check failed; the thread stays running',
+      );
+      return;
+    }
+    if (found !== false) this.terminalMissing.delete(runUuid);
+    else if (!this.terminalMissing.has(runUuid))
+      this.terminalMissing.add(runUuid);
+    else await this.finalizeThread(threads, run, 'its terminal is gone');
+  }
+
+  /**
+   * Ends what the thread left on this machine, then closes its run; a failure is
+   * retried next tick. `gone` is why a thread that still runs has to end.
+   */
   private async finalizeThread(
     threads: ThreadRemote,
     { runUuid, runId, threadUuid, state }: OpenThreadRun,
+    gone?: string,
   ): Promise<void> {
     // Known without this process having started it: no other runtime has to be asked.
     this.runRuntimes.set(runUuid, 'system');
@@ -1119,14 +1160,23 @@ export class Conductor {
         runUuid,
         runId,
       );
-      this.revokeRunTools(runUuid);
+      // A client that fails now may still hold the agent, which then keeps its tools.
+      if (closed || !gone) this.revokeRunTools(runUuid);
       // No worktree reap follows for a thread: only its open run brings the next try.
       if (!closed) return;
-      await threads.closeRun(runUuid);
+      // Read again: its owner may have ended it meanwhile, which is no failure.
+      const stillRuns =
+        gone !== undefined &&
+        (await threads.openRuns(this.id)).some(
+          (r) => r.runUuid === runUuid && r.state === 'running',
+        );
+      if (stillRuns) await threads.markFailed(runUuid, gone);
+      else await threads.closeRun(runUuid);
+      this.terminalMissing.delete(runUuid);
       this.runRuntimes.delete(runUuid);
       this.signalUi();
       this.logger.info(
-        { run: runUuid, thread: threadUuid, state },
+        { run: runUuid, thread: threadUuid, state, ...(gone ? { gone } : {}) },
         'thread ended',
       );
     } catch (err) {
