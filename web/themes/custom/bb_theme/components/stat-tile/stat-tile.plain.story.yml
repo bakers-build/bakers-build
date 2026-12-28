@@ -1,0 +1,9 @@
+component: bb_theme:stat-tile
+name: Plain
+props:
+  value: −€1,018
+  label: Remaining
+  size: plain
+  tone: critical
+  detail: 2% over
+  source: bb_track.account_figures

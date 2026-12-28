@@ -1,0 +1,93 @@
+component: bb_theme:table
+name: Amounts with a second line
+props:
+  stack: true
+  columns:
+    - key: name
+      label: Milestone
+      row_header: true
+    - key: fee
+      label: Fee
+      num: true
+    - key: recorded
+      label: Recorded
+      num: true
+    - key: remaining
+      label: Remaining
+      num: true
+    - key: status
+      label: Status
+      num: true
+  rows:
+    - cells:
+        name:
+          kind: text
+          value: 1 · Backend and authentication
+          emphasis: strong
+        fee:
+          kind: text
+          value: €20,240
+        recorded:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €21,010
+            - - kind: text
+                value: 191.0 h
+                emphasis: faint
+        remaining:
+          kind: stack
+          lines:
+            - - kind: text
+                value: −€770
+                emphasis: critical
+            - - kind: text
+                value: 4% over
+                emphasis: critical
+        status:
+          kind: badge
+          label: Released 14 Dec
+          tone: neutral
+    - cells:
+        name:
+          kind: text
+          value: 2 · Integration in library and portal
+          emphasis: strong
+        fee:
+          kind: text
+          value: €5,280
+        recorded:
+          kind: text
+          value: —
+        remaining:
+          kind: text
+          value: €5,280
+        status:
+          kind: action
+          label: Release
+          aria_label: Release 2 · Integration in library and portal
+          variant: primary
+          type: submit
+          name: release
+          value: 2 · Integration in library and portal
+    - cells:
+        name:
+          kind: text
+          value: Total
+          emphasis: strong
+        fee:
+          kind: text
+          value: €25,520
+          emphasis: strong
+        recorded:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €21,010
+            - - kind: text
+                value: 191.0 h
+                emphasis: faint
+        remaining:
+          kind: text
+          value: €4,510
+          emphasis: strong

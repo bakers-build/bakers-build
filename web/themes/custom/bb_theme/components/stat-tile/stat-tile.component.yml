@@ -59,19 +59,23 @@ props:
         Optional accent on the value. Never the only carrier of meaning: the
         label and the value say the same thing in text, so the tile stays
         readable in greyscale (BB-333 C2). `muted` greys the value for a figure
-        withheld as a small sample (shown as —). `critical` colours the value and
-        the `detail` line of a figure that is past its limit.
+        withheld as a small sample (shown as —). `critical` colours the value
+        and the `detail` line of a figure that is past its limit.
     size:
       type: string
       enum:
         - default
         - kpi
+        - plain
       title: Size
       description: >-
         `default` is the dashboard tile. `kpi` is the Insights answer-strip
         tile: the label with its info trigger on top, the value with its unit,
         the comparison chip with the previous value, and the detail line; the
-        source moves into the info disclosure.
+        source moves into the info disclosure. `plain` is a key figure on a
+        detail page: label, value and detail line in the kpi order, flush with
+        the text around it, without ground, border, padding, info trigger or
+        visible source.
       default: default
     comparison:
       type: object
