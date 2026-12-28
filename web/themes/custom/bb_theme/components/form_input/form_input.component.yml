@@ -67,6 +67,12 @@ props:
       description: >-
         Icon sprite name rendered inside the field at the start (e.g. `search`);
         the input gets left padding for it. Empty: no icon.
+    invalid:
+      type: boolean
+      title: Invalid
+      description: >-
+        Marks the input aria-invalid and draws the red border; Drupal passes the
+        same state as an attribute.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

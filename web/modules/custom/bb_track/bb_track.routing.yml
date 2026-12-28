@@ -16,6 +16,18 @@ bb_track.week.add_row:
     _user_is_logged_in: 'TRUE'
     _custom_access: '\Drupal\bb_track\Access\WorklogFormAccess::add'
 
+bb_track.week.cell:
+  path: '/time/week/cell/{date}/{project}/{ticket}'
+  defaults:
+    _form: '\Drupal\bb_track\Form\WorklogCellForm'
+    _title: 'Time entries'
+  requirements:
+    _user_is_logged_in: 'TRUE'
+    _custom_access: '\Drupal\bb_track\Access\WorklogFormAccess::cell'
+    date: '\d{4}-\d{2}-\d{2}'
+    project: '[1-9]\d*'
+    ticket: '\d+'
+
 bb_track.worklog.ticket_options:
   path: '/time/options/ticket'
   defaults:

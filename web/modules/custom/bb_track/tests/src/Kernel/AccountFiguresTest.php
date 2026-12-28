@@ -74,6 +74,25 @@ final class AccountFiguresTest extends WorkTimeTestBase {
   }
 
   /**
+   * Non-billable time uses the hours budget, but is worth and bills nothing.
+   */
+  public function testNonBillableTimeIsNeverReady(): void {
+    $this->account()->set('hourly_rate', '100.00')->set('budget_kind', 'hours')->set('budget_value', '10.00')->save();
+    $this->worklog('2026-08-03', ['seconds' => 7200]);
+    $this->makeNonBillable($this->worklog('2026-08-04', ['seconds' => 3600]));
+    $total = $this->container->get('bb_track.account_figures')->read($this->account())['total'];
+    self::assertSame([10800, 20000, 25200, 7200, 20000], [
+      $total['recorded_seconds'],
+      $total['recorded_amount'],
+      $total['remaining'],
+      $total['ready_seconds'],
+      $total['ready_amount'],
+    ]);
+    $this->account()->set('budget_kind', 'amount')->set('budget_value', '500.00')->save();
+    self::assertSame(30000, $this->container->get('bb_track.account_figures')->read($this->account())['total']['remaining']);
+  }
+
+  /**
    * Time on a non-billable account is never ready and has no price.
    */
   public function testNonBillable(): void {

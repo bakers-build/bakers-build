@@ -174,6 +174,26 @@ final class WrappedRouteRendererTest extends KernelTestBase {
   }
 
   /**
+   * Declared props and slots reach the hull; its own title and body stay.
+   */
+  public function testDeclaredPropsAndSlotsReachTheHull(): void {
+    $html = $this->renderThroughFormat([
+      '#markup' => '<p class="probe">Body</p>',
+      '#title' => 'Wrapped',
+      WrappedRouteRenderer::HULL_PROPERTY => [
+        'props' => ['meta' => 'Mon 14', 'title' => 'Other'],
+        'slots' => ['actions_start' => ['#markup' => 'Remove'], 'body' => ['#markup' => 'Other body']],
+      ],
+    ]);
+
+    self::assertStringContainsString('<span class="test-hull__meta">Mon 14</span>', $html);
+    self::assertStringContainsString('<div class="test-hull__start">Remove</div>', $html);
+    self::assertStringContainsString('class="test-hull__title">Wrapped<', $html);
+    self::assertStringContainsString('<p class="probe">Body</p>', $html);
+    self::assertStringNotContainsString('Other', $html);
+  }
+
+  /**
    * Declared message attributes land INSIDE the region, never on its wrapper.
    *
    * AND THAT IS AN OUT-OF-BAND FACT RATHER THAN A STYLE CHOICE. The form side

@@ -50,6 +50,23 @@ Feature: AI proposals are reviewed before anything is booked
     Then the day column "Tue 09" header shows "0:15"
     And the overview total is "1:45"
 
+  Scenario: A proposed entry is changed and removed in its dialog
+    Given the AI proposes "1:00" on "2028-04-03" and "0:30" on "2028-04-04" for project "Time capture"
+    When I open the proposal review link
+    And I open the details of the week grid row "Time capture No ticket · Bread" on "Mon 03"
+    Then the time dialog leads with "Proposed entry"
+    And the time dialog marks the entry "Not booked"
+    And the time dialog leads with "Source"
+    When I fill the proposed entry with "1:15" and apply it
+    Then the week grid row "Time capture No ticket · Bread" shows "1:15" on "Mon 03"
+    And the week grid row "Time capture No ticket · Bread" on "Mon 03" is marked Proposed
+    And "north-lead" of "Time capture" on "2028-04-03" totals 0 seconds
+    When I open the details of the week grid row "Time capture No ticket · Bread" on "Mon 03"
+    And I remove the proposed entry in its dialog
+    Then the week grid row "Time capture No ticket · Bread" shows "" on "Mon 03"
+    When the AI sends the proposal again
+    Then the repeated proposal is refused as already recorded
+
   Scenario: Discarding a whole proposal asks first and is final
     Given the AI proposes "1:00" on "2026-09-21" and "0:30" on "2026-10-05" for project "Time capture"
     When I open the week of "2026-09-21"

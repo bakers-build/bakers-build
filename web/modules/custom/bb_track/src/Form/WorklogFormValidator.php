@@ -166,15 +166,9 @@ final class WorklogFormValidator {
   private function validateDescription(FormStateInterface $form_state): void {
     $description = trim((string) $form_state->getValue('description'));
     $form_state->set('trimmed_description', $description);
-    if ($description === '') {
-      $form_state->setErrorByName('description', $this->t('Enter a description of the work.'));
-      return;
-    }
-    if (mb_strlen($description) > 2000) {
-      $form_state->setErrorByName(
-        'description',
-        $this->t('Description cannot exceed 2000 characters.'),
-      );
+    $error = WorkTimeRules::descriptionError($description);
+    if ($error !== NULL) {
+      $form_state->setErrorByName('description', $error);
     }
   }
 

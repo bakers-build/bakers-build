@@ -41,16 +41,22 @@ props:
 slots:
   label:
     title: Label
+    description: Label
   prefix:
     title: Prefix
+    description: Prefix
   children:
     title: Control
+    description: Control
   suffix:
     title: Suffix
+    description: Suffix
   errors:
     title: Errors
+    description: Errors
   description:
     title: Description
+    description: Description
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

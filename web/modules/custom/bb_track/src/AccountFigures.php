@@ -68,12 +68,15 @@ final class AccountFigures {
     $unit = in_array($kind, ['hours', 'amount'], TRUE) ? $kind : NULL;
     $budget = self::budget($unit, $account->get('budget_value')->value);
     $rows = $this->time($account);
-    $ready = $type === 'non_billable' ? 0 : self::seconds($rows, 'billed', FALSE);
+    $ready = $type === 'non_billable' ? 0 : self::seconds($rows, 'ready', TRUE);
     // A budget of the month is compared with that month's time only.
-    $recorded = $account->get('budget_resets_monthly')->value
-      ? self::seconds($rows, 'month', $this->fees->currentMonth())
-      : array_sum(array_column($rows, 'seconds'));
-    $amount = self::cost($recorded, $rate);
+    $month = $this->fees->currentMonth();
+    $counted = $account->get('budget_resets_monthly')->value
+      ? array_values(array_filter($rows, static fn (array $row): bool => $row['month'] === $month))
+      : $rows;
+    $recorded = array_sum(array_column($counted, 'seconds'));
+    // Non-billable time uses hours, but no money.
+    $amount = self::cost(self::seconds($counted, 'billable', TRUE), $rate);
     $used = $unit === 'hours' ? $recorded : $amount;
     return [
       'unit' => $unit,
@@ -171,8 +174,8 @@ final class AccountFigures {
   /**
    * The account's recorded and approved, not voided time.
    *
-   * @return list<array{ticket: int, month: string, billed: bool, seconds: int}>
-   *   Sums per ticket, day and whether a billed sheet holds them.
+   * @return list<array{ticket: int, month: string, ready: bool, billable: bool, seconds: int}>
+   *   Sums per ticket, day and billing status.
    */
   private function time(Account $account): array {
     /** @var list<array<string, string|null>> $result */
@@ -188,7 +191,8 @@ final class AccountFigures {
     return array_map(static fn (array $row): array => [
       'ticket' => (int) $row['ticket_id'],
       'month' => substr((string) $row['work_date'], 0, 7),
-      'billed' => $row['billing_status'] === 'billed',
+      'ready' => !in_array($row['billing_status'], ['billed', 'non_billable'], TRUE),
+      'billable' => $row['billing_status'] !== 'non_billable',
       'seconds' => (int) $row['duration_seconds_sum'],
     ], $result);
   }

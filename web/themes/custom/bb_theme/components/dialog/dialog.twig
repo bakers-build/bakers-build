@@ -69,6 +69,8 @@
 {% set title_id = dialog_id ~ '__title' %}
 {% set context_content %}{% block context %}{% if context %}{{ context }}{% endif %}{% endblock %}{% endset %}
 {% set message_content %}{% block message %}{% if message %}{{ message }}{% endif %}{% endblock %}{% endset %}
+{% set actions_start_content %}{% block actions_start %}{% if actions_start %}{{ actions_start }}{% endif %}{% endblock %}{% endset %}
+{% set has_facts = badge or meta %}
 {% set actions_content %}{% block actions %}{% if actions %}{{ actions }}{% endif %}{% endblock %}{% endset %}
 {# Keep dialog controls above Drupal administration toolbars, including in short viewports. #}
 <dialog{{ (attributes ?: create_attribute()).addClass([
@@ -83,15 +85,29 @@
       They are mutually exclusive on purpose — emitting both would leave
       `aria-label` dead, because `aria-labelledby` wins the name computation. -#}
   {%- if label %} aria-label="{{ label }}"{% else %} aria-labelledby="{{ title_id }}"{% endif %}
+  {%- if meta %} aria-describedby="{{ dialog_id }}__meta"{% endif %}
   {%- if open %} open{% endif %}>
-  <div class="dialog__head flex items-center gap-inline h-[44px] px-group border-b border-border-2">
+  <div class="dialog__head flex items-center gap-inline {{ has_facts ? 'min-h-[44px] py-inline' : 'h-[44px]' }} px-group border-b border-border-2">
     {%- if context_content|trim is not empty %}
       <div class="dialog__context flex items-center gap-inline shrink-0">
         {{ context_content }}
         <span class="dialog__separator text-text-faint" aria-hidden="true">&rsaquo;</span>
       </div>
     {% endif %}
+    {#- With facts, title, badge and facts wrap as one box, so the close button keeps its place. #}
+    {%- if has_facts %}
+    <div class="flex flex-1 min-w-0 flex-wrap items-center gap-inline">
+      <h2 id="{{ title_id }}" class="dialog__title min-w-0 truncate m-0 text-section-title text-title">{{ title }}</h2>
+      {%- if badge %}
+      {{ include('bb_theme:badge', { label: badge, appearance: 'dashed' }, with_context = false) }}
+      {%- endif %}
+      {%- if meta %}
+      <span id="{{ dialog_id }}__meta" class="text-body text-text-light">{{ meta }}</span>
+      {%- endif %}
+    </div>
+    {%- else %}
     <h2 id="{{ title_id }}" class="dialog__title flex-1 min-w-0 truncate m-0 text-section-title text-title">{{ title }}</h2>
+    {%- endif %}
     {%- if dismissible %}
       {{ include('bb_theme:button', {
         label: 'Close dialog',
@@ -106,7 +122,8 @@
     <div class="dialog__message px-group pt-stack [&_.message]:mb-0">{{ message_content }}</div>
   {% endif %}
   <div class="dialog__body flex flex-col gap-group px-group py-stack">{% block body %}{% if body %}{{ body }}{% endif %}{% endblock %}</div>
-  {%- if actions_content|trim is not empty %}
-    <div class="dialog__actions flex items-center justify-end gap-inline px-group py-stack border-t border-border-2">{{ actions_content }}</div>
+  {%- set has_start = actions_start_content|trim is not empty %}
+  {%- if has_start or actions_content|trim is not empty %}
+    <div class="dialog__actions flex {{ has_start ? 'flex-wrap ' }}items-center justify-end gap-inline px-group py-stack border-t border-border-2">{% if has_start %}<div class="mr-auto">{{ actions_start_content }}</div>{% endif %}{{ actions_content }}</div>
   {% endif %}
 </dialog>

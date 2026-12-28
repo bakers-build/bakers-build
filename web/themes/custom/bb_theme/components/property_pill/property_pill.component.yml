@@ -104,6 +104,16 @@ props:
             type: string
           selected:
             type: boolean
+    appearance:
+      type: string
+      enum: [pill, facet]
+      default: pill
+      title: Appearance
+      description: '`facet` renders the same field as a labelled full-width select, for a labelled edit dialog; its values are still submitted with the form.'
+    help:
+      type: string
+      title: Help
+      description: 'With `facet`: one sentence below the field, tied to the trigger with aria-describedby.'
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

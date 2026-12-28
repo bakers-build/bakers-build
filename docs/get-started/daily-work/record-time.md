@@ -10,11 +10,13 @@
    Propose my attributable activities for this week with concrete durations, then give me the review link.
    ```
 
-   Mention holidays, illness and other exceptions. Its **proposal** books nothing: only you see it. Agent run duration is not your working time.
+   Mention holidays and illness. Only you see the **proposal**; it books nothing.
 
 2. **Review it.** The link opens its week in **My time** and names any others. Dashed cells are proposed. Adjust durations (`1:30` is ninety minutes).
 
 3. **Save or discard.** **Save** above a day records it, **Save week** the week shown. A wrong cell stops the save. **Discard** drops a day's proposed entries, **Undo** restores them. **Discard proposal** removes everything proposed, for good.
+
+   A numbered cell holds several entries. Save typed hours, then open it: **Apply** stores all changes; proposed entries stay proposed. **Details** show a proposed entry's source; **Remove entry** drops it for good.
 
 4. **Submit week** closes the saved week.
 
@@ -31,17 +33,21 @@
 
 ## Your schedule
 
-Under Account → **Schedule** you enter your usual hours per weekday; `0:00` means a day off. Your agent plans your time proposals with them (see [time evidence](/addons/track)), and an optional proposal-day cap limits what it proposes per day. Nothing is booked or enforced; only you see the page.
+Under Account → **Schedule** you enter your usual hours per weekday; `0:00` means a day off. Your agent plans proposals with them (see [time evidence](/addons/track)), up to an optional daily cap. Only you see the page.
+
+## Non-billable time
+
+**Non-billable** entries count as your time and against an hours budget, never as Open or on a billing sheet.
 
 ## Billing sheets
 
-Workspace leads group the recorded time of one billing account and period into a billing sheet, which they bill under Insights → **Billing sheets** or Project → Billing → **Billing sheets**.
+Workspace leads group one billing account's recorded time into a billing sheet, billed under Insights → **Billing sheets** or Project → Billing → **Billing sheets**.
 
-Billed entries show a **billed · reference** badge and are locked. Voiding the sheet releases them.
+Billed entries are locked until the sheet is voided.
 
 [Fixed fees](/cli/billing-sheet-tools#fees) go on sheets too. Time counts for its ticket's **Milestone**.
 
-Billing status, Open, Draft or Billed, follows the sheet; all time views filter by it ([details](/cli/billing-sheet-tools#billing-status)). Open hours: recorded or approved, unvoided entries on no sheet.
+All time views filter by [billing status](/cli/billing-sheet-tools#billing-status): Open (on no sheet), Draft or Billed.
 
 ## Who sees what
 
@@ -51,8 +57,8 @@ Billing status, Open, Draft or Billed, follows the sheet; all time views filter 
 | A lead of your team | Recorded entries in that team's workspace | Unbilled recorded entries, not their project; you see changes |
 | Anyone else | No | No |
 
-Historical approved entries are read-only. Managing billing accounts opens nobody else's hours.
+Approved entries are read-only. Managing billing accounts opens nobody else's hours.
 
 **Done when:** your saved entries match your work.
 
-**Next:** return to **My time** to check recorded totals or correct an editable entry.
+**Next:** check totals in **My time**.

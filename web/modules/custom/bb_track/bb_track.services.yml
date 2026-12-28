@@ -46,6 +46,9 @@ services:
   bb_track.week_day_actions:
     class: Drupal\bb_track\Form\WeekDayActions
     arguments: ['@bb_track.week_sheet', '@bb_track.proposals', '@messenger', '@logger.factory']
+  bb_track.week_cell_editor:
+    class: Drupal\bb_track\WeekCellEditor
+    arguments: ['@entity_type.manager', '@bb_track.mutation', '@bb_track.records', '@bb_track.week_sheet']
   bb_track.week_row_labels:
     class: Drupal\bb_track\WeekRowLabels
     arguments: ['@entity_type.manager', '@bb_track.worklog_calendar']

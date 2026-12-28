@@ -305,7 +305,7 @@ final class WeekSheet {
    * @param bool $whole_week
    *   FALSE for a single day, whose new time is always recorded.
    */
-  private function join(array $joins, bool $whole_week): void {
+  public function join(array $joins, bool $whole_week): void {
     foreach ($joins as [$row, $seconds]) {
       $submission = $this->entities->getStorage('bb_track_submission')->loadUnchanged($row->get('submission_id')->target_id);
       $state = $submission instanceof Submission ? $submission->get('state')->value : NULL;
@@ -465,7 +465,7 @@ final class WeekSheet {
    * @return list<\Drupal\bb_track\Entity\Worklog>
    *   Rows.
    */
-  private function stored(WeekSheetCell $cell, int $owner): array {
+  public function stored(WeekSheetCell $cell, int $owner): array {
     $storage = $this->entities->getStorage('bb_track_worklog');
     $query = $storage->getQuery()->accessCheck(FALSE)
       ->condition('owner_user_id', $owner)
@@ -497,7 +497,7 @@ final class WeekSheet {
    *
    * Added while an open submission is reviewed, the row joins it.
    */
-  private function newRow(WeekSheetCell $cell, int $owner, ?int $submission_id): Worklog {
+  public function newRow(WeekSheetCell $cell, int $owner, ?int $submission_id): Worklog {
     $submission = $submission_id === NULL ? NULL : $this->entities->getStorage('bb_track_submission')->load($submission_id);
     $open = $submission instanceof Submission && in_array($submission->get('state')->value, ['draft', 'proposed'], TRUE);
     [$project] = $this->assignments->recordingTarget($cell->projectId, $cell->ticketId);

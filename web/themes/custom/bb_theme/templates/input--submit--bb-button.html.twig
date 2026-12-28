@@ -20,6 +20,8 @@
  * `<input type="submit">` still renders through, is untouched: its rendering
  * is deliberate there.
  *
+ * `#bb_icon` names a leading icon.
+ *
  * Drupal supplies the button's attributes, including its name, value and
  * disabled state. Only the tag and
  * the CLASS LIST change here — to `bb_theme:button`'s own primary-variant
@@ -50,4 +52,6 @@
   'no-underline', 'cursor-pointer', 'disabled:opacity-60',
   'disabled:cursor-not-allowed',
   'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring',
-]|merge(variant_classes[element['#bb_variant']|default('primary')]|default(variant_classes['primary']))) }}>{{ element['#value'] }}</button>{{ children }}
+]|merge(variant_classes[element['#bb_variant']|default('primary')]|default(variant_classes['primary']))) }}>
+  {%- if element['#bb_icon'] %}{{ include('bb_theme:icon', { name: element['#bb_icon'], size: 'sm' }, with_context = false) }}{% endif -%}
+  {{ element['#value'] }}</button>{{ children }}

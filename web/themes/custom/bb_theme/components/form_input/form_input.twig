@@ -18,7 +18,7 @@
     icon ? 'pl-10' : (size == 'xs' ? 'pl-1.5' : 'pl-[11px]'), size == 'xs' ? 'pr-1.5' : (size == 'lg' ? 'pr-3.5' : 'pr-[11px]'),
     'bg-surface', 'border', 'border-control-border',
     size == 'xs' ? 'rounded-xs' : (size == 'lg' ? 'rounded-md' : 'rounded-sm'), 'text-text', size == 'lg' ? 'text-label' : 'text-body', 'focus:border-primary',
-    'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring',
+    'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring', 'aria-invalid:border-state-unassigned',
   ]) }}
   {%- if type %} type="{{ type }}"{% endif %}
   {%- if id %} id="{{ id }}"{% endif %}
@@ -28,7 +28,8 @@
   {%- if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}
   {%- if required %} required{% endif %}
   {%- if disabled %} disabled{% endif %}
-  {%- if readonly %} readonly{% endif %} />
+  {%- if readonly %} readonly{% endif %}
+  {%- if invalid %} aria-invalid="true"{% endif %} />
 {% endset %}
 {% if icon %}
 <span class="relative block w-full">
