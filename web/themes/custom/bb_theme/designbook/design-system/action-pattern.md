@@ -491,10 +491,10 @@ refusal. No form builds a messages place of its own.
   once.
 - **Exceptions.** Gate and onboarding forms keep their errors inside the gate
   card (`Messages::errors()`), since the page's place stands outside it. The
-  worklog forms (`/time/add`, `/time/week/row`, `/time/{worklog}/edit` and
-  `/delete`) keep a full messages place of their own because no island
-  profile, and so no page messages place, covers those paths; only
-  `/time/submission/*` has one.
+  worklog forms (`/time/add`, `/time/week/row`, `/time/week/cell/…`,
+  `/time/{worklog}/edit` and `/delete`) keep a full messages place of their
+  own because no island profile, and so no page messages place, covers those
+  paths; only `/time/submission/*` has one.
 
 ## Which components carry this
 

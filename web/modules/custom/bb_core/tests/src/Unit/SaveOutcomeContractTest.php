@@ -30,6 +30,7 @@ final class SaveOutcomeContractTest extends UnitTestCase {
     'web/modules/custom/bb_track/src/Form/WorklogForm.php',
     'web/modules/custom/bb_track/src/Form/WorklogDeleteForm.php',
     'web/modules/custom/bb_track/src/Form/WorklogWeekRowForm.php',
+    'web/modules/custom/bb_track/src/Form/WorklogCellForm.php',
   ];
 
   /**
