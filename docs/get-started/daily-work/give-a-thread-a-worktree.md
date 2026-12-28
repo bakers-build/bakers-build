@@ -24,7 +24,9 @@
 
 ## What happens to the worktree
 
-- **Removed,** with its local branch, when no file is uncommitted or untracked and every commit made there is on the remote. Files that Git ignores do not count, and neither does a separate repository in an ignored folder: **it is deleted with the worktree.**
-- **Kept** otherwise, or when the runner cannot check. An amended commit whose first version was never pushed keeps it too, and so does an initialized submodule, another repository among its tracked or untracked files, another worktree of the project inside it, an unfinished rebase or merge, a lock (`git worktree lock`), or a worktree that someone moved. `bakers_thread_read` shows the branch, the reason and the last known path. A later ticket on the branch works in that worktree and keeps its files, unless it is no longer where the runner made it.
+- **Removed,** with its local branch, when no file is uncommitted or untracked and every commit made there is on the remote. Files that Git ignores do not count, and neither does a separate repository in an ignored folder: **it is deleted with the worktree.** So is a worktree moved there without `git worktree move`.
+- **Kept** otherwise, or when the runner cannot check. Reasons are also an amended commit whose first version was never pushed, an initialized submodule, another repository among its tracked or untracked files, another worktree of the project inside it, an unfinished rebase or merge, a lock (`git worktree lock`), or a move. `bakers_thread_read` shows the branch, the reason and the last known path. A later ticket on the branch works in that worktree and keeps its files, unless it was moved.
+
+**In a sandbox,** the ticket's run takes uncommitted files along. Where it would lose an unfinished rebase or merge, commits on no branch or other work `git status` does not show, it fails with path and reason. Save that work and remove the worktree, or use the host.
 
 If the worktree cannot be created, the runner is too old or a `runtime:` label names a [runtime that isolates](/configuration/slot-catalogs#a-thread-s-sandbox), the thread ends with the reason. It never runs in your checkout instead.

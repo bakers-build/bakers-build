@@ -31,7 +31,11 @@ import type {
   SpawnRunInputBase,
   SpawnThreadInput,
 } from '@bakers-build/conductor/contract';
-import { type ConductorLogger, DispatchBlocked } from '@bakers-build/core';
+import {
+  type ConductorLogger,
+  DispatchBlocked,
+  loadRunClone,
+} from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Conductor } from '../../src/core/conductor.js';
 import { startToolServer } from '../../src/core/tool-server.js';
@@ -1137,6 +1141,94 @@ describe("a ticket on a thread's branch", () => {
     expect(ws.path).toBe(s.repo.worktree);
     expect(ws.clone?.expected).toBe(tip);
     expect(readFileSync(join(ws.path, 'new.txt'), 'utf8')).toBe('draft');
+  });
+
+  /** A thread that ended with `change` in its worktree, then a run of its ticket in a sandbox. */
+  const isolatedAfter = async (
+    change: (r: ReturnType<typeof repository>) => void,
+  ) => {
+    const s = worktreeThread(
+      {},
+      repository(),
+      catalogOf({ vm: recordingRuntime('vm').plugin }),
+    );
+    await s.run();
+    change(s.repo);
+    // The launch in a sandbox expects it, as every initialized project has it.
+    mkdirSync(join(s.repo.worktree, '.bakers'));
+    expect(await s.end()).toHaveProperty('worktreeKept');
+    ticketOn(s);
+    claimTicket(s);
+    await s.conductor.tick();
+    return s;
+  };
+
+  it('takes an amended commit and uncommitted files into the clone of its isolated run', async () => {
+    const s = await isolatedAfter((r) => {
+      r.commit(r.worktree, 'work.txt');
+      r.git('-C', r.worktree, 'commit', '-q', '--amend', '-m', 'better');
+      writeFileSync(join(r.worktree, 'new.txt'), 'draft');
+    });
+    expect(s.tickets.started).toMatchObject([
+      { workspacePath: s.repo.worktree },
+    ]);
+    expect(loadRunClone(s.repo.worktree)).toBeDefined();
+    expect(readFileSync(join(s.repo.worktree, 'new.txt'), 'utf8')).toBe(
+      'draft',
+    );
+  });
+
+  it.each([
+    [
+      'changes that a paused rebase set aside',
+      (r: ReturnType<typeof repository>) => {
+        r.commit(r.worktree, 'work.txt');
+        writeFileSync(join(r.worktree, 'main.txt'), 'changed');
+        r.git(
+          ...['-C', r.worktree, '-c', 'sequence.editor=sed -i s/^pick/edit/'],
+          ...['rebase', '-q', '-i', '--autostash', 'HEAD~1'],
+        );
+      },
+      /unfinished rebase or merge/,
+      (r: ReturnType<typeof repository>) => {
+        r.git('-C', r.worktree, 'rebase', '--continue');
+        expect(readFileSync(join(r.worktree, 'main.txt'), 'utf8')).toBe(
+          'changed',
+        );
+      },
+    ],
+    [
+      'a commit on no branch',
+      (r: ReturnType<typeof repository>) => {
+        r.git('-C', r.worktree, 'switch', '-q', '--detach');
+        r.commit(r.worktree, 'work.txt');
+      },
+      /commits that are on no branch/,
+      (r: ReturnType<typeof repository>) =>
+        expect(
+          r.git('-C', r.worktree, 'log', '-1', '--format=%s', 'HEAD'),
+        ).toBe('work.txt'),
+    ],
+    [
+      'a commit on no branch that it left again',
+      (r: ReturnType<typeof repository>) => {
+        r.git('-C', r.worktree, 'switch', '-q', '--detach');
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'switch', '-q', BRANCH);
+      },
+      /commits that are on no branch/,
+      (r: ReturnType<typeof repository>) =>
+        expect(
+          r.git('-C', r.worktree, 'log', '-1', '--format=%s', 'HEAD@{1}'),
+        ).toBe('work.txt'),
+    ],
+  ])('fails its isolated run, with path and reason, instead of losing %s', async (_name, change, reason, intact) => {
+    const s = await isolatedAfter(change);
+    expect(s.tickets.started).toEqual([]);
+    const failed = JSON.stringify(s.remote.calls.markFailed);
+    expect(failed).toContain(s.repo.worktree);
+    expect(failed).toMatch(reason);
+    intact(s.repo);
   });
 
   it('is not cleaned up while the thread is open', async () => {

@@ -264,8 +264,8 @@ export interface BbAgent extends AgentRuntimeInfo {
   readonly withoutConductorTools?: boolean;
   /**
    * True when `launchCommand` can start the harness so that no tool of the
-   * agent writes a file or runs an unconfined command. A thread without its own
-   * worktree is refused on any other agent.
+   * agent writes a file or runs an unconfined command. Any other agent is refused
+   * for a thread on the host without its own worktree.
    */
   readonly launchesReadOnly?: boolean;
   /** Where inside its workspace the harness keeps transcripts: no work of the run. */

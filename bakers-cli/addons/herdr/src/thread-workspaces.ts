@@ -8,7 +8,7 @@ import { parseWorkspaceOpen } from './ticket-tabs.js';
 import { parseWorkspaceList } from './workspace-list.js';
 import { ensureFocusSafeToRemove } from './worktrees.js';
 
-/** A thread's terminal: a workspace of its own in the project checkout, so it has an entry in herdr's list. */
+/** A thread's terminal: a workspace of its own in the thread's directory (checkout, worktree or copy), so it has an entry in herdr's list. */
 export class ThreadWorkspaces implements RunTerminals {
   constructor(
     private readonly root: string | undefined,

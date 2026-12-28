@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { exec } from '@bakers-build/core';
@@ -149,14 +149,11 @@ export async function removeThreadWorktree(
         ...transcriptDirs.map((dir) => `:(exclude)${dir}`),
       );
       if (changes) return keep('It has uncommitted or untracked files.');
-      // Every commit it stood on: one made on no branch is in no other place.
-      const stoodOn = await git(path, 'reflog', 'show', '--format=%H', 'HEAD');
-      if (!stoodOn) throw new Error('Git keeps no history of its commits');
-      tips.push(await git(path, 'rev-parse', 'HEAD'), ...stoodOn.split('\n'));
+      tips.push(...(await stoodOn(path)));
     }
     const tip = await commitOf(checkoutRoot, `refs/heads/${branch}`);
     if (tip) tips.push(tip);
-    if (!(await onRemote(checkoutRoot, tips, await remote)))
+    if (!(await reachable(checkoutRoot, tips, await remote)))
       return keep(
         'It has commits that are not on the remote. An amended or dropped commit counts too.',
       );
@@ -174,6 +171,55 @@ export async function removeThreadWorktree(
       `It could not be checked or removed: ${(err as Error).message}`,
     );
   }
+}
+
+/**
+ * Throws when a run clone in place of the thread's kept worktree would lose
+ * work: the clone takes over the files that `git status` shows and the branch,
+ * and deletes the rest of what Git knows about the worktree.
+ */
+export async function assertClonable(
+  root: string,
+  branch: string,
+): Promise<void> {
+  // By path, where the clone is made: during a rebase Git lists no branch.
+  for (const { path } of await worktrees(root)) {
+    if (!path.endsWith(`/${branch}`)) continue;
+    // A clone has a directory there.
+    if (!lstatSync(join(path, '.git'), { throwIfNoEntry: false })?.isFile())
+      continue;
+    const reason =
+      (await hiddenWork(path)) ??
+      ((await reachable(root, await stoodOn(path), await kept(root, branch)))
+        ? undefined
+        : 'It has commits that are on no branch.');
+    if (reason)
+      throw new Error(
+        `the thread's worktree ${path} cannot move into a sandbox without losing work: ${reason} Save that work and remove the worktree, or run the ticket on the host.`,
+      );
+  }
+}
+
+/** The commits that outlive a worktree on `branch`: every branch, and what `branch` once pointed to. */
+async function kept(root: string, branch: string): Promise<string[]> {
+  const lists = await Promise.all([
+    git(
+      root,
+      'for-each-ref',
+      '--format=%(objectname)',
+      'refs/heads',
+      'refs/remotes',
+    ),
+    git(root, 'reflog', 'show', '--format=%H', `refs/heads/${branch}`),
+  ]);
+  return lists.flatMap((list) => list.split('\n')).filter(Boolean);
+}
+
+/** Every commit the worktree stood on: one made on no branch is in no other place. */
+async function stoodOn(path: string): Promise<string[]> {
+  const history = await git(path, 'reflog', 'show', '--format=%H', 'HEAD');
+  if (!history) throw new Error('Git keeps no history of its commits');
+  return [await git(path, 'rev-parse', 'HEAD'), ...history.split('\n')];
 }
 
 /** Where `branch` is checked out, for a start that ended before its path was recorded. */
@@ -204,8 +250,8 @@ async function remoteHeads(root: string): Promise<string[]> {
     .map((line) => line.replace(/\t.*/, ''));
 }
 
-/** Whether one of the remote's `heads` contains each commit. */
-async function onRemote(
+/** Whether one of `heads` contains each commit. */
+async function reachable(
   root: string,
   tips: string[],
   heads: string[],
@@ -219,7 +265,7 @@ async function onRemote(
   return !missing.trim();
 }
 
-/** What `git status` does not show and speaks against a removal. */
+/** What `git status` does not show and speaks against a removal or a run clone. */
 async function hiddenWork(path: string): Promise<string | undefined> {
   const { stdout } = await promisify(execFile)(
     'git',

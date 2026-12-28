@@ -163,7 +163,7 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       );
     if (this.readOnly && !agent.agent.launchesReadOnly)
       throw new Error(
-        `agent ${agent.alias ?? agent.id} has no read-only mode, so it cannot run a thread without its own worktree`,
+        `agent ${agent.alias ?? agent.id} has no read-only mode, so it can run a thread only with its own worktree or in a runtime that isolates`,
       );
     return {
       agent,
