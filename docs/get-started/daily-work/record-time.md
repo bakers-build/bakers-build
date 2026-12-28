@@ -41,7 +41,7 @@ Under Account → **Schedule** you enter your usual hours per weekday; `0:00` me
 
 ## Billing sheets
 
-Leads bill a billing account's time and [fixed fees](/cli/billing-sheet-tools#fees) with a sheet from Insights → **Budgets** → **Create sheet**. Insights and Project → Billing list them under **Billing sheets**, filtered by state, account and year. Figures name accounts without a rate.
+Leads bill time and [fixed fees](/cli/billing-sheet-tools#fees) with a sheet from Insights → **Budgets** → **Create sheet**. Insights and Project → Billing list **Billing sheets** by state, account and year.
 
 **Bill** takes the invoice number and locks entries; **Void** frees them. Time counts for its ticket's **Milestone**.
 

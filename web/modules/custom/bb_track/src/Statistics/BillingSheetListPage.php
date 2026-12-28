@@ -83,12 +83,15 @@ final class BillingSheetListPage {
         // No htmx history snapshot: Back after a pick refetches the page.
         '#attributes' => ['id' => self::REGION_ID, 'data-hx-history' => 'false'],
         'zone' => $this->zone([
-          'figures' => $this->zone($this->figures($figures, $year), ['direction' => 'row', 'gap' => 'section']),
+          'figures' => $this->zone(
+            $this->figures($figures, $year, $workspace),
+            ['direction' => 'row', 'gap' => 'section'],
+          ),
           'sheets' => $result['sheets'] === [] ? $this->empty($chosen) : $this->zone([
             'table' => $this->table($result['sheets'], $workspace),
             'pager' => $this->pager($url, $query + array_filter(['state' => $state]), $page, count($result['sheets']), $result['total']),
             'note' => $this->zone([], [
-              'description' => (string) $this->t('Reference is the invoice number in the billing system. A voided sheet frees its worklogs again.'),
+              'description' => (string) $this->t('A sheet is created from an account in Budgets ("Create sheet"). Reference is the invoice number in the billing system; a voided sheet frees its worklogs again.'),
             ]),
           ], ['gap' => 'sm']),
         ], ['gap' => 'lg']),
@@ -177,11 +180,13 @@ final class BillingSheetListPage {
    *   The figures of BillingSheets::figures().
    * @param int $year
    *   The year of the billed sheets.
+   * @param \Drupal\bb_core\Entity\BbWorkspaceInterface $workspace
+   *   The workspace, whose Budgets tab says what is ready to bill.
    *
    * @return list<array<string, mixed>>
    *   The figures.
    */
-  private function figures(array $figures, int $year): array {
+  private function figures(array $figures, int $year, BbWorkspaceInterface $workspace): array {
     $labels = [
       'draft' => $this->t('Draft'),
       'billed' => $this->t('Billed in @year', ['@year' => $year]),
@@ -201,8 +206,12 @@ final class BillingSheetListPage {
       elseif (($figure['count'] ?? 0) > 0 && count($figure['accounts']) === 1) {
         $detail[] = $figure['accounts'][0];
       }
+      if ($key === 'ready') {
+        $detail[] = (string) $this->t('see Budgets');
+      }
       $tiles[] = BillingSheetFormat::figure((string) $label, BillingSheetFormat::money($figure['amount']), implode(' · ', $detail), $key === 'ready' ? 'bb_track_worklog' : 'bb_track_billing_sheet');
     }
+    $tiles[2]['#props']['url'] = Url::fromRoute('bb_track.workspace.insights_budgets', ['bb_workspace' => $workspace->get('slug')->value])->toString();
     return $tiles;
   }
 

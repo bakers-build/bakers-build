@@ -226,16 +226,19 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     $expected = [
       ['Draft', '€80', '2 sheets · without No rate yet, which has no rate'],
       ['Billed in ' . date('Y'), '€0', '0 sheets'],
-      ['Ready to bill', '€80', 'without No rate yet, which has no rate'],
+      ['Ready to bill', '€80', 'without No rate yet, which has no rate · see Budgets'],
     ];
     self::assertSame($expected, $figures([]));
     self::assertSame($expected, $figures(['state' => 'voided']));
     self::assertSame([
       ['Draft', '€80', '1 sheet · Project work'],
       ['Billed in ' . date('Y'), '€0', '0 sheets'],
-      ['Ready to bill', '€80', ''],
+      ['Ready to bill', '€80', 'see Budgets'],
     ], $figures(['filter' => ['account' => [$this->account()->uuid()]]]));
     self::assertSame('—', $figures(['filter' => ['account' => [$other->uuid()]]])[0][1]);
+    $page = $this->listPage([]);
+    self::assertStringEndsWith('/insights/budgets', $this->components($page, 'bb_theme:stat-tile')[2]['#props']['url']);
+    self::assertStringContainsString('created from an account in Budgets', $this->texts($page));
   }
 
   /**

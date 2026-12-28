@@ -2166,6 +2166,8 @@ scenes:
                       label: Ready to bill
                       size: plain
                       source: AccountFigures
+                      detail: see Budgets
+                      url: '#'
             - component: bb_theme:table
               props:
                 variant: run_detail
