@@ -179,9 +179,10 @@ final class BillingSheets {
   /**
    * The sheet's header, totals, budget, people with rows, and tickets.
    *
-   * A draft reads live from its non-voided worklogs; a billed sheet, voided
-   * or not, reads its snapshot with the live state. Money in cents,
-   * durations in seconds.
+   * A draft reads live from its non-voided worklogs; a billed or voided sheet
+   * reads its snapshot with the live state. A draft voided before voiding
+   * took a snapshot has none and reads 0. Money in cents, durations in
+   * seconds.
    *
    * @return array<string, mixed>
    *   The payload; see the billing sheet task report for its keys.
@@ -246,7 +247,8 @@ final class BillingSheets {
   /**
    * Voids a draft or billed sheet; its worklogs and fees become open again.
    *
-   * The keys stay on the sheet: AccountFees ignores voided sheets.
+   * The keys stay on the sheet: AccountFees ignores voided sheets. A draft
+   * gets its snapshot here, so it keeps the hours and amount it had.
    *
    * Callers check mayManage() first; this method checks no permission.
    *
@@ -260,9 +262,21 @@ final class BillingSheets {
       if ($sheet->get('state')->value === 'voided') {
         throw new \InvalidArgumentException('The billing sheet is already voided.');
       }
-      $this->link($this->memberIds($sheet), NULL, fn(array $ids): bool => !array_diff($ids, $this->memberIds($sheet)));
-      $sheet->set('state', 'voided')->save();
-      return $sheet;
+      $ids = $this->memberIds($sheet);
+      return $this->underOwnerLocks($ids, function () use ($sheet, $ids): BillingSheet {
+        // A worklog edit holds only its owner lock; recheck now that we do.
+        if (array_diff($ids, $this->memberIds($sheet))) {
+          throw new LockContention();
+        }
+        $sheet->set('state', 'voided');
+        // A draft has none yet: keep what it held before its worklogs go.
+        if (!$sheet->get('snapshot')->value) {
+          $sheet->set('snapshot', json_encode($this->live($sheet), JSON_THROW_ON_ERROR));
+        }
+        $this->mark($ids, NULL, 'open');
+        $sheet->save();
+        return $sheet;
+      });
     });
   }
 

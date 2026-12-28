@@ -108,6 +108,35 @@ final class BillingSheetsBillVoidTest extends WorkTimeTestBase {
   }
 
   /**
+   * A voided draft reads the hours, amount and fees it had.
+   */
+  public function testVoidedDraftKeepsItsHoursAmountAndFees(): void {
+    $entry = $this->worklog('2026-08-04', ['seconds' => 5400]);
+    $draft = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $before = $this->sheets()->read($draft);
+    $this->sheets()->void($draft);
+    self::assertEquals(['state' => 'voided'] + $before, $this->sheets()->read($this->reload($draft)));
+    $open = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($entry->id());
+    self::assertSame('open', $open->get('billing_status')->value);
+
+    // Later changes of the rate leave the voided sheet alone.
+    $this->account()->set('hourly_rate', '120.00')->save();
+    self::assertSame(12000, $this->sheets()->read($this->reload($draft))['totals']['amount']);
+
+    $fees = $this->container->get('bb_track.account_fees');
+    $fees->saveFees($this->account(), ['billing_type' => 'fixed_fee', 'fixed_fee' => '900'], NULL);
+    $fees->release($this->account(), 'single');
+    $draft = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL, ['single']);
+    $this->sheets()->void($draft);
+    self::assertNull($fees->fees($this->account())['single']['sheet'], 'The fee is free again.');
+    $fees->takeBack($this->account(), 'single');
+    $fees->saveFees($this->account(), ['fixed_fee' => '1000'], NULL);
+    $read = $this->sheets()->read($this->reload($draft));
+    self::assertSame([5400, 90000], [$read['totals']['seconds'], $read['totals']['amount']]);
+    self::assertSame([['key' => 'single', 'label' => 'Fixed fee', 'amount' => 90000]], $read['fees']);
+  }
+
+  /**
    * A fixed-fee sheet is billed with a fee; voiding it frees that fee.
    */
   public function testFeesAreBilledOnceUntilVoided(): void {
