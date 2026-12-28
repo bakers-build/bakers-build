@@ -1034,7 +1034,18 @@ content:
           title: SSH command
           description: >-
             Design-only. Not a Drupal field: the bb_ssh_command formatter derives
-            it from the connection address; empty without an SSH address.
+            it from the direct address; empty without a direct SSH address.
+          required: false
+          multiple: false
+          computed: true
+          readonly: true
+        private_ssh_command:
+          type: string
+          title: Private network SSH command
+          description: >-
+            Design-only. Not a Drupal field: the bb_ssh_command formatter derives
+            it from the machine's name in the private network; empty while the
+            machine is not in it.
           required: false
           multiple: false
           computed: true

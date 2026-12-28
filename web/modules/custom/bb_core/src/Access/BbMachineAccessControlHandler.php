@@ -154,27 +154,38 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
    * Current load, owner, created and changed stay on the saved-row
    * allowlist: ordinary editors cannot write them, instance admins can.
    * JSON:API PATCH consults field access alone; server-side saves are
-   * unaffected.
+   * unaffected. The address fields are closed to everyone, new rows and
+   * instance admins included.
    *
    * {@inheritdoc}
    */
   protected function checkFieldAccess($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL): AccessResultInterface {
+    if ($operation === 'edit' && in_array($field_definition->getName(), ['connection_url', 'direct_url', 'vpn_joined'], TRUE)) {
+      return AccessResult::forbidden('Only the runner reports the address of its machine.');
+    }
     $machine = $items?->getEntity();
     if ($operation !== 'edit' || !$machine instanceof BbMachineInterface) {
       return parent::checkFieldAccess($operation, $field_definition, $account, $items);
     }
+    return $this->machineFieldAccess($machine, $field_definition, $account, $items);
+  }
+
+  /**
+   * Who edits a field of one machine.
+   */
+  private function machineFieldAccess(BbMachineInterface $machine, FieldDefinitionInterface $field_definition, AccountInterface $account, FieldItemListInterface $items): AccessResultInterface {
     if ($field_definition->getName() === 'ssh_user') {
       return $this->sshUserAccess($machine, $account);
     }
     if ($machine->isNew()) {
-      return parent::checkFieldAccess($operation, $field_definition, $account, $items);
+      return parent::checkFieldAccess('edit', $field_definition, $account, $items);
     }
     if ($field_definition->getName() === 'host_key') {
       return AccessResult::forbidden('The host key is frozen once the machine exists.')
         ->addCacheableDependency($machine);
     }
     if ((int) $machine->get('owner_user_id')->target_id === (int) $account->id() || $this->capability->isInstanceAdmin($account)) {
-      return parent::checkFieldAccess($operation, $field_definition, $account, $items);
+      return parent::checkFieldAccess('edit', $field_definition, $account, $items);
     }
     return AccessResult::forbidden('Only the owner may change this field.')
       ->cachePerUser()

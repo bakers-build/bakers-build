@@ -140,17 +140,19 @@ Check host identity; in a connected checkout, the catalog must list an installed
 
 ## Connection address
 
-Set `connection_url: 'ssh://christian@192.168.1.20:22'` or an absolute HTTPS URL
-in the machine configuration. The machine page shows it: never include
-passwords, tokens or secret query parameters. SSH permits an optional username and
+Set `connection_url: 'ssh://christian@192.168.1.20:22'` or an absolute HTTPS URL. The machine page
+shows it: never include passwords, tokens or secret query parameters. SSH permits an optional username and
 port (1–65535), DNS, IPv4 or bracketed IPv6, and no path except `/`. HTTPS permits
-paths, queries and fragments but no username. The maximum length is 2048 characters.
+paths, queries and fragments but no username. At most 2048 characters.
 
-For SSH, the page's sidebar and the team's tab show every viewer the command, such as
-`ssh -p 2222 christian@192.168.1.20`, with **Copy**; a user name unsafe in a shell gives none.
+The page's sidebar and the team's tab show every viewer:
 
-An actual runner start publishes the address. A manual value takes precedence
-over addon discovery; `null` clears it. Omitting the field preserves the saved address.
-Later only [Tailscale](/addons/tailscale#private-network) changes it, once joined. An invalid manual
-address is omitted with a warning and disables discovery. A refused address
+1. for a direct SSH address, `ssh -p 2222 christian@192.168.1.20`; a shell-unsafe user name gives none;
+2. `ssh <SSH user>@bb-<machine_id>` in the [private network](/addons/tailscale#private-network).
+
+`connection_url` in the API: direct, else private.
+
+A runner start publishes the direct address. A manual value beats addon discovery; `null`
+hides both ways. Omitting the field keeps the saved address until the machine joins that
+network. An invalid manual address is omitted with a warning and disables discovery. A refused address
 leaves the saved one. The address is a snapshot, not proof of reachability.

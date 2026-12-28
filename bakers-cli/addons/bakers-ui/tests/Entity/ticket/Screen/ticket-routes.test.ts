@@ -139,7 +139,7 @@ describe('ticket routes', () => {
   it.each([
     [
       'overview',
-      'labels,ticket_type,recipe,parent_id,blocked_by,conductor_id,assignee_user_id,comments,runs,owner_user_id,sub_tickets,referenced_tickets,reviewers,pending_reviews,documents',
+      'labels,ticket_type,recipe,parent_id,blocked_by,conductor_id,assignee_user_id,comments,runs,owner_user_id,sub_tickets,referenced_tickets,reviewers,pending_reviews,documents,project_id',
     ],
     ['runs', 'runs'],
   ])('%s reads only its own includes', async (tab, includes) => {

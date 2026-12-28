@@ -2,7 +2,6 @@ import type { BbExecutor, SpawnThreadInput } from '../plugins/executor.js';
 import type { ResolvedAgent } from '../plugins/plugins.js';
 import type {
   ClaimedThreadRun,
-  KeptWorktree,
   Thread,
   ThreadRemote,
 } from '../plugins/remote.js';
@@ -19,11 +18,10 @@ import {
 import type { ToolBinding } from '../plugins/tools.js';
 import type { EnsuredWorkspace } from '../plugins/workspace.js';
 import type { ConductorFileConfig } from '../types.js';
-import { RunSubject, type RunWrites } from './run-subject.js';
+import { RunSubject } from './run-subject.js';
 import { createThreadCopy, threadCopy } from './thread-copy.js';
 import {
   createThreadWorktree,
-  removeThreadWorktree,
   type ThreadWorktreeHost,
   threadBase,
 } from './thread-worktree.js';
@@ -40,8 +38,6 @@ export interface ThreadHost extends ThreadWorktreeHost {
   serialGit<T>(fn: () => Promise<T>): Promise<T>;
   /** The core run env of a project, without anything of a ticket. */
   projectEnv(project: Thread, runUuid: string): Promise<Record<string, string>>;
-  /** Removes the thread's copy and sandbox, now or on a later tick; never throws. */
-  removeCopy(run: ClaimedThreadRun): Promise<void>;
 }
 
 /**
@@ -53,12 +49,10 @@ export interface ThreadHost extends ThreadWorktreeHost {
 export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   readonly kind = 'thread';
   readonly key: string;
-  // A failed run ends its thread, so there is nothing to hold for a retry.
-  override readonly retried = false;
   private thread: Thread | undefined;
-  /** What a failed start leaves of the worktree. */
-  private kept: KeptWorktree | undefined;
   private copied = false;
+  /** Whether a worktree and branch of its own may exist, also when their creation failed. */
+  mayHaveWorktree = false;
 
   constructor(
     run: ClaimedThreadRun,
@@ -88,14 +82,8 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     return executor;
   }
 
-  get runs(): RunWrites {
-    const { threads } = this.host;
-    return {
-      markRunning: (...args) => threads.markRunning(...args),
-      markFailed: (uuid, errorLog) =>
-        threads.markFailed(uuid, errorLog, this.kept),
-      saveWorktree: (...args) => threads.saveWorktree(...args),
-    };
+  get runs(): ThreadRemote {
+    return this.host.threads;
   }
 
   async load(): Promise<void> {
@@ -209,16 +197,12 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   async ensureWorkspace(runtime: RuntimePlugin): Promise<EnsuredWorkspace> {
     const { t, host } = this;
     const { branchName } = t;
-    if (branchName) {
-      const ws = await host.serialGit(() =>
-        createThreadWorktree(host, { ...t, branchName }, (kept) => {
-          this.kept = kept;
+    if (branchName)
+      return host.serialGit(() =>
+        createThreadWorktree(host, { ...t, branchName }, () => {
+          this.mayHaveWorktree = true;
         }),
       );
-      // Stands until `afterFailure` knows better, should it not get that far.
-      this.kept = { path: ws.path, reason: 'Its start was not cleaned up.' };
-      return ws;
-    }
     const { checkoutRoot } = host;
     if (!runtime.isolates)
       return { path: checkoutRoot, instructions: null, created: false };
@@ -235,22 +219,33 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     return { ticket: { uuid: this.key, identifier, worktreePath } };
   }
 
-  /** A copy goes, and so does a worktree that holds nothing; the reason of one that stays is recorded. */
-  override async afterFailure(ws: EnsuredWorkspace): Promise<void> {
-    if (this.copied) return this.host.removeCopy(this.run);
-    const { branchName } = this.t;
-    if (!branchName) return;
-    try {
-      await this.executor.cleanupRun(this.sessionKey, this.run.runId);
-      this.kept = await this.host.serialGit(() =>
-        removeThreadWorktree(this.host, branchName, ws.path),
-      );
-    } catch {
-      this.kept = {
-        path: ws.path,
-        reason: 'Its terminal could not be closed.',
-      };
-    }
+  /** What the agent must know of the thread's ticket; nothing without one. */
+  private ticketNote(): string[] {
+    const { ticket } = this.t;
+    if (!ticket) return [];
+    const { identifier, title, type, state, children } = ticket;
+    const about = `This thread is about the ticket ${identifier} ${JSON.stringify(title)} (${type ? `type ${type}, ` : ''}state ${state}). Read it with \`bakers_ticket_read\` before you answer: its description and comments are not repeated here.`;
+    return [
+      children.length
+        ? [
+            `${about} Its children are:`,
+            ...children.map(
+              (c) =>
+                `- ${c.identifier} ${JSON.stringify(c.title)} (${c.state})`,
+            ),
+          ].join('\n')
+        : about,
+      ...(this.atEpic
+        ? [
+            `A ticket you create becomes a child of ${identifier} unless you name another \`parent\`. Pass \`parent: ''\` for a ticket without one, and also whenever you pass \`base_branch\`, which the server refuses beside a parent.`,
+          ]
+        : []),
+      `The runner refuses to change the state of ${identifier} from this thread: leave that to the person.`,
+    ];
+  }
+
+  private get atEpic(): boolean {
+    return this.t.ticket?.type === 'epic';
   }
 
   prompt(): string {
@@ -261,6 +256,7 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     if (branchName)
       return [
         intro,
+        ...this.ticketNote(),
         `You are in your own worktree on the new branch ${branchName}, which starts from ${threadBase(this.t)}. No workflow applies here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.`,
         `Change and commit only in this worktree. Push only this branch, with \`git push origin ${branchName}\`. Never merge: the code reaches the project only through a ticket's pull request.`,
         `When the work should go on, propose a ticket for it. Once the person agrees, push the branch and create the ticket with branch_name ${branchName}${ticket ? ` and parent ${ticket.identifier}` : ''}. Its run continues on your commits and opens the pull request, after this thread has ended.`,
@@ -269,7 +265,8 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       ].join('\n\n');
     return [
       intro,
-      `${this.copied ? "You are in a throwaway copy of the current commit of the project's checkout, without uncommitted or ignored files." : "You are in the project's own checkout, which that person uses too."} No ticket and no workflow applies here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.`,
+      ...this.ticketNote(),
+      `${this.copied ? "You are in a throwaway copy of the current commit of the project's checkout, without uncommitted or ignored files." : "You are in the project's own checkout, which that person uses too."} ${ticket ? 'No workflow applies' : 'No ticket and no workflow applies'} here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.`,
       `${this.copied ? 'Read, explain and try things out, but everything you change here is lost when the thread ends, commits too: tell the person so before you change something.' : 'You were started without write access: read and explain, but change no code, branch or worktree.'} When something should change, propose a ticket for it and create it once the person agrees.`,
       start,
     ].join('\n\n');
@@ -283,11 +280,12 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   }
 
   override toolBinding(): Omit<ToolBinding, 'worktreePath'> {
-    const { projectId, workspaceId } = this.t;
+    const { projectId, workspaceId, ticket } = this.t;
     return {
       project: {
         id: projectId as string,
         ...(workspaceId ? { workspaceId } : {}),
+        ...(ticket ? { ticket: { uuid: ticket.uuid, epic: this.atEpic } } : {}),
       },
     };
   }

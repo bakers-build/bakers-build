@@ -41,7 +41,7 @@ Under Account → **Schedule** you enter your usual hours per weekday; `0:00` me
 
 ## Billing sheets
 
-Workspace leads group one billing account's recorded time into a billing sheet, billed under Insights → **Billing sheets** or Project → Billing → **Billing sheets**.
+Leads group a billing account's time into a billing sheet under Insights → **Budgets** → **Create sheet**, billed under Insights or Project → Billing → **Billing sheets**.
 
 Billed entries are locked until the sheet is voided.
 

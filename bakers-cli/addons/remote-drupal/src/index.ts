@@ -22,7 +22,6 @@ import type {
   FinalizableRun,
   FrozenTicket,
   InboxSnapshot,
-  KeptWorktree,
   LeftoverTicket,
   PreviewSession,
   RemotePlugin,
@@ -199,27 +198,46 @@ function relatedOf(
     : undefined;
 }
 
-/** What the worktree of a thread starts from: its ticket, and the project's default branch. */
-function threadStartOf(
-  doc: JsonApiTicketDoc,
-): Pick<Thread, 'defaultBranch' | 'ticket'> {
-  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+/** The project's default branch, with the fallback a ticket's base branch has on the server. */
+function defaultBranchOf(doc: JsonApiTicketDoc): string {
   const repository = relatedOf(doc, doc.data, 'project_id')?.resource
     ?.attributes?.repository as { default_branch?: unknown } | null | undefined;
-  // The fallback a ticket's base branch has on the server.
-  const defaultBranch = text(repository?.default_branch) || 'main';
+  return text(repository?.default_branch) || 'main';
+}
+
+/** The ticket a thread is about; none also when it was deleted, which takes it off the thread. */
+function threadTicketOf(doc: JsonApiTicketDoc): Pick<Thread, 'ticket'> {
   const ref = relatedOf(doc, doc.data, 'ticket_id');
-  if (!ref) return { defaultBranch };
-  if (!ref.resource)
-    throw new Error('the ticket of the thread is not readable');
-  const { identifier, branch_name, base_branch } =
-    ref.resource.attributes ?? {};
+  if (!ref) return {};
+  const { resource } = ref;
+  if (!resource) throw new Error('the ticket of the thread is not readable');
+  const summary = ({ attributes }: JsonApiResource) => ({
+    identifier: text(attributes?.identifier),
+    title: text(attributes?.title),
+    state: text(attributes?.state),
+  });
+  const type = text(
+    relatedOf(doc, resource, 'ticket_type')?.resource?.attributes?.name,
+  );
+  const baseBranch = text(resource.attributes?.base_branch);
   return {
-    defaultBranch,
     ticket: {
-      identifier: text(identifier),
-      branchName: text(branch_name),
-      ...(text(base_branch) ? { baseBranch: text(base_branch) } : {}),
+      uuid: ref.id,
+      ...summary(resource),
+      branchName: text(resource.attributes?.branch_name),
+      ...(type ? { type } : {}),
+      ...(baseBranch ? { baseBranch } : {}),
+      // The server includes only the children the runner may read.
+      children: [resource.relationships?.sub_tickets?.data ?? []]
+        .flat()
+        .flatMap(({ type, id }) => {
+          const child = doc.included?.find(
+            (r) => r.type === type && r.id === id,
+          );
+          return child ? [summary(child)] : [];
+        }),
     },
   };
 }
@@ -245,17 +263,12 @@ function projectOf(
   };
 }
 
-const keptFields = ({ path, reason }: KeptWorktree) => ({
-  ...(path ? { worktree_path: path } : {}),
-  worktree_kept: reason,
-});
-
 export class DrupalBbRemote implements BbRemote {
   siteTools?: SiteToolClient;
   readonly threads: ThreadRemote = {
     get: async (uuid) => {
       const doc = (await this.api.get(
-        `bb_thread/bb_thread/${uuid}?include=project_id.group_id.workspace_id,ticket_id`,
+        `bb_thread/bb_thread/${uuid}?include=project_id.group_id.workspace_id,ticket_id.ticket_type,ticket_id.sub_tickets`,
       )) as JsonApiTicketDoc;
       const { title, branch_name: branchName } = doc.data?.attributes ?? {};
       const labels = await this.threadLabels(uuid, doc);
@@ -271,8 +284,9 @@ export class DrupalBbRemote implements BbRemote {
         labels,
         state: String(latest.data?.attributes?.state ?? ''),
         ...projectOf(doc),
+        ...threadTicketOf(doc),
         ...(typeof branchName === 'string' && branchName
-          ? { branchName, ...threadStartOf(doc) }
+          ? { branchName, defaultBranch: defaultBranchOf(doc) }
           : {}),
       };
     },
@@ -315,21 +329,21 @@ export class DrupalBbRemote implements BbRemote {
       }
     },
     markRunning: (uuid, attrs) => this.writeRunning(THREAD_RUN, uuid, attrs),
-    markFailed: (uuid, errorLog, kept) =>
-      this.writeFailed(THREAD_RUN, uuid, errorLog, kept && keptFields(kept)),
+    markFailed: async (uuid, errorLog) => {
+      await this.api.update(THREAD_RUN, uuid, {
+        attributes: { state: 'failed', error_log: errorLog },
+      });
+    },
     saveWorktree: async (uuid, worktreePath) => {
       await this.api.update(THREAD_RUN, uuid, {
         attributes: { worktree_path: worktreePath },
       });
     },
-    keepWorktree: async (uuid, kept) => {
-      await this.api.update(THREAD_RUN, uuid, {
-        attributes: keptFields(kept),
-      });
-    },
-    closeRun: async (uuid) => {
+    closeRun: async (uuid, kept) => {
       await this.api.update(THREAD_RUN, uuid, {
         attributes: {
+          ...(kept?.path ? { worktree_path: kept.path } : {}),
+          ...(kept ? { worktree_kept: kept.reason } : {}),
           closed: true,
           closed_date: Math.floor(Date.now() / 1000),
         },
@@ -678,6 +692,9 @@ export class DrupalBbRemote implements BbRemote {
           ...(reg.connection_url !== undefined
             ? { connection_url: reg.connection_url }
             : {}),
+          ...(reg.vpn_joined !== undefined
+            ? { vpn_joined: reg.vpn_joined }
+            : {}),
           ...(reg.adopt ? { adopt: reg.adopt } : {}),
           ...(reg.daemon ? { daemon: reg.daemon } : {}),
           ...(reg.create_new ? { create_new: true } : {}),
@@ -721,6 +738,7 @@ export class DrupalBbRemote implements BbRemote {
       machine_uuid,
       may_join,
       ssh_user,
+      host,
     } = res.data?.attributes ?? {};
     if (login !== null && typeof login !== 'string')
       throw new Error('bakers/vpn/session answered no login server');
@@ -729,6 +747,7 @@ export class DrupalBbRemote implements BbRemote {
       ...(machine_uuid ? { machine_uuid } : {}),
       ...(typeof may_join === 'boolean' ? { may_join } : {}),
       ...(typeof ssh_user === 'string' ? { ssh_user } : {}),
+      ...(typeof host === 'string' || host === null ? { host } : {}),
     };
   }
 
@@ -993,20 +1012,10 @@ export class DrupalBbRemote implements BbRemote {
     });
   }
 
-  markFailed(uuid: string, errorLog: string): Promise<void> {
-    return this.writeFailed(TICKET_RUN, uuid, errorLog);
-  }
-
-  private async writeFailed(
-    type: string,
-    uuid: string,
-    errorLog: string,
-    extra: Record<string, string> = {},
-  ): Promise<void> {
+  async markFailed(uuid: string, errorLog: string): Promise<void> {
     const t = Math.floor(Date.now() / 1000);
-    await this.api.update(type, uuid, {
+    await this.api.update(TICKET_RUN, uuid, {
       attributes: {
-        ...extra,
         state: 'failed',
         error_log: errorLog,
         closed: true,
