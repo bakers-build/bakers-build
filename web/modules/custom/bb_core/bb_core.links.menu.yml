@@ -60,8 +60,8 @@ bb_core.rail.insights:
   weight: 3
   options:
     icon: report
-    # The Billing report tab (bb_track) is a page of Insights too.
-    active_routes: [bb_track.workspace.insights_billing]
+    # The Budgets and Billing report tabs (bb_track) are pages of Insights too.
+    active_routes: [bb_track.workspace.insights_budgets, bb_track.workspace.insights_billing]
 
 # Settings is also current on the Catalog pages and the term forms.
 bb_core.rail.settings:

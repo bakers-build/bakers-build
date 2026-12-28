@@ -260,6 +260,57 @@ final class BillingSheetsCreateTest extends WorkTimeTestBase {
   }
 
   /**
+   * Open time proposes its own first and last day; taken time nothing.
+   */
+  public function testProposalOfOpenTime(): void {
+    self::assertNull($this->sheets()->proposal($this->account()), 'Nothing recorded.');
+    $this->worklog('2026-08-01', ['state' => 'approved']);
+    self::assertNull($this->sheets()->proposal($this->account()), 'A sheet takes no approved time.');
+    $this->worklog('2026-09-10');
+    $this->worklog('2026-08-10');
+    self::assertSame(['from' => '2026-08-10', 'to' => '2026-09-10', 'fees' => []], $this->sheets()->proposal($this->account()));
+
+    $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-09-30', NULL, NULL);
+    self::assertNull($this->sheets()->proposal($this->account()), 'All of it is on a draft.');
+    $this->sheets()->void($sheet);
+    self::assertNotNull($this->sheets()->proposal($this->account()));
+    $this->account()->set('billing_type', 'non_billable')->save();
+    self::assertNull($this->sheets()->proposal($this->account()), 'Non-billable.');
+    $this->account()->set('billing_type', 'time_material')->set('is_default', FALSE)->set('active', FALSE)->save();
+    self::assertNull($this->sheets()->proposal($this->account()), 'Archived.');
+  }
+
+  /**
+   * A fixed-fee account proposes its free due fees, and nothing without one.
+   */
+  public function testProposalOfFees(): void {
+    $fees = $this->container->get('bb_track.account_fees');
+    $proposal = function (): ?array {
+      $read = $this->sheets()->proposal($this->account());
+      return $read === NULL ? NULL : [$read['from'], $read['to'], array_keys($read['fees'])];
+    };
+    $fees->saveFees($this->account(), ['billing_type' => 'fixed_fee', 'fixed_fee' => '100'], NULL);
+    $time = $this->worklog('2026-08-10');
+    self::assertNull($proposal(), 'Time alone bills no fixed fee.');
+    $fees->release($this->account(), 'single');
+    self::assertSame(['2026-08-10', '2026-08-10', ['single']], $proposal());
+    $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL, ['single']);
+    self::assertNull($proposal(), 'The fee is on a draft.');
+    $this->sheets()->void($sheet);
+    $this->voidWorklog($time);
+    self::assertSame(['2027-01-01', '2027-01-31', ['single']], $proposal(), 'Without open time the current month.');
+
+    $fees->takeBack($this->account(), 'single');
+    $fees->saveFees($this->account(), [
+      'fee_kind' => 'monthly',
+      'fixed_fee' => '100',
+      'month_first' => '2026-11',
+    ], NULL);
+    $this->worklog('2026-08-11');
+    self::assertSame(['2026-11-01', '2026-12-31', ['month:2026-11', 'month:2026-12']], $proposal(), 'The due months, not the open time.');
+  }
+
+  /**
    * Two requests bill the same fee: the second waits, then is refused.
    */
   public function testConcurrentCreatesBillOneFeeOnce(): void {
