@@ -43,7 +43,7 @@ The ticket collection and single ticket (`GET /jsonapi/bb_ticket/bb_ticket`, `â€
 
 ## Lease Semantics
 
-Every run belongs to one ticket (`bb_run--ticket`, with `ticket_id`) or one thread (`bb_run--thread`, with `thread_id`). A thread takes no place in the machine's `max_parallel`, and bakers.build stores no log of its runs.
+Every run belongs to one ticket (`bb_run--ticket`, with `ticket_id`) or one thread (`bb_run--thread`, with `thread_id`). A thread takes no place in the machine's `max_parallel`, and bakers.build stores no transcript of its runs, only their error log.
 
 Claim creates a `bb_run` with `state=claimed`, `claim_owner=machine_id`, `claim_expires_at=now+lease_seconds` (default 300 seconds, max 3600), `state_at_start`, `handler_id`, and optional `session_user_id`.
 
