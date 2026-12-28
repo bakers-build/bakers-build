@@ -134,12 +134,12 @@ final class TypeWorkflowsTest extends KernelTestBase {
     $manager = $this->container->get('plugin.manager.workflow');
     $definitions = $manager->getDefinitions();
 
-    // The three workflows this tree defines (the ticket workflow bb_work,
-    // bb_run and the review comment's bb_review).
-    // Asserted so that a fourth cannot arrive unnoticed: the phase table
+    // The four workflows this tree defines (the ticket workflow bb_work,
+    // bb_run, the conversation's bb_thread and the review comment's bb_review).
+    // Asserted so that a fifth cannot arrive unnoticed: the phase table
     // below would then be incomplete and this count is what says so first.
     $this->assertSame([
-      'bb_work', 'bb_run', 'bb_review',
+      'bb_work', 'bb_run', 'bb_thread', 'bb_review',
     ], array_values(array_map('strval', array_keys($definitions))));
 
     $phases = [];
@@ -175,6 +175,12 @@ final class TypeWorkflowsTest extends KernelTestBase {
         'expired' => 'done',
         'failed' => 'done',
         'cancelled' => 'cancelled',
+      ],
+      'bb_thread' => [
+        'new' => 'prepare',
+        'waiting' => 'prepare',
+        'running' => 'running',
+        'ended' => 'done',
       ],
       'bb_review' => [
         'draft' => 'prepare',

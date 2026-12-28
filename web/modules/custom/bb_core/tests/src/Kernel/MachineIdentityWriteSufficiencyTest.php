@@ -396,7 +396,7 @@ final class MachineIdentityWriteSufficiencyTest extends KernelTestBase {
     $constants = [];
     foreach ($sources as $path) {
       $matched = preg_match_all(
-        '/\b(?:const|let|var)\s+([A-Z][A-Z0-9_]*)\s*(?::[^=]+?)?=\s*[\'"](bb_[a-z_]+)(?:--[a-z_]+)?[\'"]/',
+        '/\b(?:const|let|var)\s+([A-Z][A-Z0-9_]*)\s*(?::[^=]+?)?=\s*[\'"](bb_[a-z_]+)(?:(?:--|\/)[a-z_]+)?[\'"]/',
         (string) file_get_contents($path),
         $matches,
         PREG_SET_ORDER,
@@ -431,9 +431,10 @@ final class MachineIdentityWriteSufficiencyTest extends KernelTestBase {
     $matched = preg_match_all(
       // Either form of the first argument: a literal — where
       // `.create('bb_ticket'` and `.update('bb_ticket--bb_ticket'` are
-      // the same write, the JSON:API resource form being normalised away — or
-      // a SHOUTING_CASE constant resolved through the map.
-      '/\.(create|update|upsert|delete)\(\s*(?:[\'"](bb_[a-z_]+)(?:--[a-z_]+)?[\'"]|([A-Z][A-Z0-9_]*))\s*[,)]/',
+      // the same write, the JSON:API resource form being normalised away, as is
+      // the bundle path form of `.update('bb_run/ticket'` — or a SHOUTING_CASE
+      // constant resolved through the map.
+      '/\.(create|update|upsert|delete)\(\s*(?:[\'"](bb_[a-z_]+)(?:(?:--|\/)[a-z_]+)?[\'"]|([A-Z][A-Z0-9_]*))\s*[,)]/',
       $text,
       $matches,
       PREG_SET_ORDER | PREG_OFFSET_CAPTURE,
