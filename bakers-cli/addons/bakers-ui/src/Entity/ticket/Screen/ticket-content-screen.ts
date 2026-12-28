@@ -205,7 +205,11 @@ export abstract class TicketContentScreen extends AsyncScreen<TicketDetailDocume
       if (!ticketLoaded(context, this.includes)) this.retry(context);
     }
     this.releaseStore = watchTicket(context, (document) => {
-      if (this.state === 'ready') this.replaceReady(document);
+      if (this.state === 'ready') {
+        this.replaceReady(document);
+        // A re-read's answer arrives here first, and then `didLoad` does not run.
+        this.loadThreads(document, context);
+      }
       context.requestDraw();
     });
     this.loadAddonsPreview(context);

@@ -287,11 +287,18 @@ const ticketOf = (type = 'feature', children = 0): TicketDetailDocument => {
   };
 };
 
-/** `open()` at the ticket, whose routes carry no project. */
+/** `open()` at the ticket, whose routes carry no project, with the session's store. */
 function openTicket(site: Site) {
   const opened = open({ ticket: ticketOf(), ...site });
   const { project: _project, ...context } = opened.context;
-  return { ...opened, context: { ...context, params: { ticketId: 'k1' } } };
+  return {
+    ...opened,
+    context: {
+      ...context,
+      params: { ticketId: 'k1' },
+      store: createSessionStore(),
+    },
+  };
 }
 const PROJECT = { projectId: 'p1', projectName: 'bakers' };
 const atTicket = (over: Record<string, unknown> = {}) =>
@@ -382,14 +389,52 @@ describe("a ticket's Threads tab", () => {
 
   it('reads the ticket again with its threads on reload', async () => {
     const ticket = ticketOf();
-    const { context: at, calls } = openTicket({ ticket, tools: listOf([]) });
-    const context = { ...at, store: createSessionStore() };
+    const { context, calls } = openTicket({ ticket, tools: listOf([]) });
     const { screen } = await show(new TicketThreadsScreen(), context);
     expect(screen.present(context).title).toBe('BB-1 · Checkout');
     Object.assign(ticket.data?.attributes ?? {}, { title: 'Payment' });
     await screen.reload(context);
     expect(screen.present(context).title).toBe('BB-1 · Payment');
     expect(calls('bakers_thread_list')).toHaveLength(2);
+  });
+
+  it('stays with its ticket when the answer for the one left before arrives', async () => {
+    const { context, navigate } = openTicket({ tools: listOf([]) });
+    const other = ticketOf();
+    Object.assign(other.data ?? {}, {
+      id: 'k2',
+      attributes: { identifier: 'BB-9', title: 'Refund', state: 'plan' },
+    });
+    let visited = 'k1';
+    const visit = (ticketId: string): ScreenContext => ({
+      ...context,
+      params: { ticketId },
+      isActive: () => visited === ticketId,
+    });
+    const { screen } = await show(new TicketThreadsScreen(), visit('k1'));
+    let answer = (_: TicketDetailDocument) => {};
+    const client = context.services?.client as DropshClient;
+    const get = client.get.bind(client);
+    client.get = (async (path: string) => {
+      if (path.endsWith('/k1'))
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      return path.endsWith('/k2') ? structuredClone(other) : get(path);
+    }) as DropshClient['get'];
+    void screen.reload(visit('k1'));
+    screen.leave();
+    visited = 'k2';
+    const second = visit('k2');
+    await show(screen, second);
+    answer(ticketOf());
+    await settle();
+    expect(screen.present(second).title).toBe('BB-9 · Refund');
+    screen.handleInput('n', second);
+    expect(navigate).toHaveBeenLastCalledWith('thread.create', {
+      ...PROJECT,
+      ticketId: 'k2',
+    });
   });
 
   it('prints its rows when piped', async () => {
@@ -453,6 +498,60 @@ describe("the threads on a ticket's Overview", () => {
     });
     const { text } = await show(new TicketDetailScreen(), context);
     expect(text()).toContain('Threads · none yet');
+  });
+
+  it('are read again on reload', async () => {
+    const tools = listOf([]);
+    const { context, calls } = openTicket({ ticket: ticketOf('epic'), tools });
+    const { screen, text } = await show(new TicketDetailScreen(), context);
+    Object.assign(tools, listOf([atTicket()]));
+    screen.reload(context);
+    await settle();
+    expect(calls('bakers_thread_list')).toHaveLength(2);
+    expect(text()).toContain('Why is the build slow?');
+  });
+
+  const parent = ticketOf('feature', 1);
+  it.each<
+    [
+      string,
+      (
+        screen: TicketDetailScreen,
+        at: ScreenContext,
+        ticket: TicketDetailDocument,
+      ) => unknown,
+    ]
+  >([
+    ['on reload', (screen, at) => screen.reload(at)],
+    [
+      'on return from its reloaded Threads tab',
+      async (screen, at, ticket) => {
+        screen.leave();
+        // The tab includes no children, so its answer only refers to them.
+        ticket.included = ticketOf().included;
+        const tab = new TicketThreadsScreen();
+        tab.enter(at);
+        await settle();
+        await tab.reload(at);
+        tab.leave();
+        ticket.included = parent.included;
+        screen.enter(at);
+      },
+    ],
+  ])('appear with the first child %s', async (_name, again) => {
+    const ticket = ticketOf();
+    const { context } = openTicket({ ticket, tools: listOf([]) });
+    const { screen, text, keys } = await show(
+      new TicketDetailScreen(),
+      context,
+    );
+    expect(text()).not.toContain('Threads');
+    Object.assign(ticket, structuredClone(parent));
+    await again(screen, context, ticket);
+    await settle();
+    expect(text()).toContain('Sub-tickets');
+    expect(text()).toContain('Threads · none yet');
+    expect(keys()).toContain('n new thread');
   });
 
   it('are neither read nor offered at another ticket', async () => {
