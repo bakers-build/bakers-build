@@ -41,16 +41,9 @@ Under Account → **Schedule** you enter your usual hours per weekday; `0:00` me
 
 ## Billing sheets
 
-Workspace leads group one billing account's recorded time into a billing sheet, billed under Insights → **Billing sheets** or Project → Billing → **Billing sheets**.
+Workspace leads bill recorded time and [fixed fees](/cli/billing-sheet-tools#fees) under Insights or Project → Billing → **Billing sheets**, filtered by state, account and year. Figures name accounts without a rate.
 
-Filter the list by state, billing account and the year in the sheet number. Above it: **Draft** is the amount of all drafts, **Billed in** the year what you billed in it, **Ready to bill** the time and fees not billed yet, drafts included. They follow the account, not the state, and name accounts without a rate instead of counting them as 0.
-
-Open a sheet to see its hours and amount by ticket, then:
-
-- **Bill** asks for the invoice number as reference and locks the sheet's entries.
-- **Void** frees them for another sheet. The voided sheet keeps its hours and amount and cannot be reopened.
-
-[Fixed fees](/cli/billing-sheet-tools#fees) go on sheets too. Time counts for its ticket's **Milestone**.
+**Bill** takes the invoice number and locks entries; **Void** frees them. Time counts for its ticket's **Milestone**.
 
 All time views filter by [billing status](/cli/billing-sheet-tools#billing-status): Open (on no sheet), Draft or Billed.
 
