@@ -335,7 +335,7 @@ final class AccountEditor {
     }
     $plan['errors'] += $this->removedErrors(array_diff_key($rows, $stored));
     $unseen = array_diff_key($stored, $rows);
-    $names = [];
+    $listed = [];
     $plan['fees'] = [];
     foreach ($rows as $key => $row) {
       if ($row['removed']) {
@@ -346,11 +346,15 @@ final class AccountEditor {
       $milestone = $planned['milestone'];
       $uuid = (string) $milestone->uuid();
       unset($unseen[$uuid]);
-      $name = mb_strtolower(trim($planned['name']));
-      if ($name !== '' && (isset($names[$name]) || in_array($uuid, $names, TRUE))) {
+      $entry = [
+        'name' => mb_strtolower(trim($planned['name'])),
+        'uuid' => $uuid,
+        'kept' => $row['name'] === ($stored[$key]['milestone'] ?? NULL)?->getName(),
+      ];
+      if (self::isListed($entry, $listed)) {
         $planned['errors']['name'] = sprintf('Milestone %s is listed twice.', $planned['name']);
       }
-      $names[$name] = $uuid;
+      $listed[] = $entry;
       foreach ($planned['errors'] as $field => $message) {
         $plan['errors'][self::row($key) . '][' . $field] = $message;
       }
@@ -363,6 +367,25 @@ final class AccountEditor {
       $plan['errors'][''] = 'Another milestone was added to this billing account. Reload the page.';
     }
     return $plan;
+  }
+
+  /**
+   * Whether an earlier row has the same milestone or name.
+   *
+   * Two stored names that stay may differ only by outer spaces.
+   *
+   * @param array{name: string, uuid: string, kept: bool} $entry
+   *   The normalized name, the milestone and whether its stored name stays.
+   * @param list<array{name: string, uuid: string, kept: bool}> $listed
+   *   The earlier rows.
+   */
+  private static function isListed(array $entry, array $listed): bool {
+    foreach ($entry['name'] === '' ? [] : $listed as $other) {
+      if ($other['uuid'] === $entry['uuid'] || ($other['name'] === $entry['name'] && !($other['kept'] && $entry['kept']))) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**

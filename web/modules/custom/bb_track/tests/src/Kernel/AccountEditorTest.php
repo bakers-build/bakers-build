@@ -253,6 +253,28 @@ final class AccountEditorTest extends WorkTimeTestBase {
   }
 
   /**
+   * Stored names that differ only by outer spaces do not block a save.
+   */
+  public function testStoredTwinNamesAreKept(): void {
+    $twin = $this->milestone('Twin');
+    $padded = $this->milestone(' Twin');
+    $this->milestoneFee($twin, '500');
+    $this->milestoneFee($padded, '600');
+    $rows = [
+      $twin->uuid() => $this->row('Twin', '500'),
+      $padded->uuid() => $this->row(' Twin', '600'),
+    ];
+    self::assertSame([], $this->apply(['hourly_rate' => '95'] + self::MILESTONES, $rows));
+    self::assertEqualsCanonicalizing([['Twin', 50000, NULL], [' Twin', 60000, NULL]], $this->stored());
+
+    // A changed or added name still collides, whichever row comes first.
+    $renamed = [$twin->uuid() => $this->row('twin', '500')] + $rows;
+    self::assertSame(['milestones][' . $padded->uuid() . '][name'], array_keys($this->apply(self::MILESTONES, $renamed)));
+    $added = $rows + [self::SECOND => $this->row(' twin ', '1')];
+    self::assertSame(['milestones][' . self::SECOND . '][name'], array_keys($this->apply(self::MILESTONES, $added)));
+  }
+
+  /**
    * Checking and saving leave the cached entities of the rest of the site.
    */
   public function testOtherCachedEntitiesStay(): void {
