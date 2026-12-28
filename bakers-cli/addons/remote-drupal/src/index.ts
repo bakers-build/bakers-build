@@ -22,7 +22,6 @@ import type {
   FinalizableRun,
   FrozenTicket,
   InboxSnapshot,
-  KeptWorktree,
   LeftoverTicket,
   PreviewSession,
   RemotePlugin,
@@ -264,11 +263,6 @@ function projectOf(
   };
 }
 
-const keptFields = ({ path, reason }: KeptWorktree) => ({
-  ...(path ? { worktree_path: path } : {}),
-  worktree_kept: reason,
-});
-
 export class DrupalBbRemote implements BbRemote {
   siteTools?: SiteToolClient;
   readonly threads: ThreadRemote = {
@@ -335,21 +329,21 @@ export class DrupalBbRemote implements BbRemote {
       }
     },
     markRunning: (uuid, attrs) => this.writeRunning(THREAD_RUN, uuid, attrs),
-    markFailed: (uuid, errorLog, kept) =>
-      this.writeFailed(THREAD_RUN, uuid, errorLog, kept && keptFields(kept)),
+    markFailed: async (uuid, errorLog) => {
+      await this.api.update(THREAD_RUN, uuid, {
+        attributes: { state: 'failed', error_log: errorLog },
+      });
+    },
     saveWorktree: async (uuid, worktreePath) => {
       await this.api.update(THREAD_RUN, uuid, {
         attributes: { worktree_path: worktreePath },
       });
     },
-    keepWorktree: async (uuid, kept) => {
-      await this.api.update(THREAD_RUN, uuid, {
-        attributes: keptFields(kept),
-      });
-    },
-    closeRun: async (uuid) => {
+    closeRun: async (uuid, kept) => {
       await this.api.update(THREAD_RUN, uuid, {
         attributes: {
+          ...(kept?.path ? { worktree_path: kept.path } : {}),
+          ...(kept ? { worktree_kept: kept.reason } : {}),
           closed: true,
           closed_date: Math.floor(Date.now() / 1000),
         },
@@ -1018,20 +1012,10 @@ export class DrupalBbRemote implements BbRemote {
     });
   }
 
-  markFailed(uuid: string, errorLog: string): Promise<void> {
-    return this.writeFailed(TICKET_RUN, uuid, errorLog);
-  }
-
-  private async writeFailed(
-    type: string,
-    uuid: string,
-    errorLog: string,
-    extra: Record<string, string> = {},
-  ): Promise<void> {
+  async markFailed(uuid: string, errorLog: string): Promise<void> {
     const t = Math.floor(Date.now() / 1000);
-    await this.api.update(type, uuid, {
+    await this.api.update(TICKET_RUN, uuid, {
       attributes: {
-        ...extra,
         state: 'failed',
         error_log: errorLog,
         closed: true,

@@ -149,21 +149,18 @@ export interface KeptWorktree {
 /** What a runner reads and writes for threads. */
 export interface ThreadRemote
   extends Pick<BbRemote, 'markRunning' | 'saveWorktree'> {
-  /** Ends and closes the run, so what stays of its worktree is written with it. */
-  markFailed(
-    runUuid: string,
-    errorLog: string,
-    kept?: KeptWorktree,
-  ): Promise<void>;
+  /** Ends the run with its reason; it stays open until {@link closeRun}. */
+  markFailed(runUuid: string, errorLog: string): Promise<void>;
   get(threadUuid: string): Promise<Thread>;
   /** The thread's branch alone, also when its ticket cannot be read. */
   branchOf(threadUuid: string): Promise<string | undefined>;
   /** This conductor's thread runs that are not closed; none on a server without threads. */
   openRuns(conductorId: string): Promise<OpenThreadRun[]>;
-  /** Records where the thread's worktree stays on this machine, and why. */
-  keepWorktree(runUuid: string, kept: KeptWorktree): Promise<void>;
-  /** Closes an ended run; its state stays, and nothing of the conversation is sent. */
-  closeRun(runUuid: string): Promise<void>;
+  /**
+   * Closes an ended run; its state stays, and nothing of the conversation is
+   * sent. `kept` is written with it: where its worktree stays, and why.
+   */
+  closeRun(runUuid: string, kept?: KeptWorktree): Promise<void>;
 }
 
 export interface Ticket {
