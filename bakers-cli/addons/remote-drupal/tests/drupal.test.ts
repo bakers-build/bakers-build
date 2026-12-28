@@ -2380,6 +2380,7 @@ describe('DrupalBbRemote threads', () => {
     const remote = new DrupalBbRemote(api);
     await remote.claimNext({ ...claim, acceptsThreads: true });
     await remote.claimNext(claim);
+    await remote.claimNext({ ...claim, acceptsThreadLabels: true });
     const sent = vi
       .mocked(api.post)
       .mock.calls.map(
@@ -2387,7 +2388,9 @@ describe('DrupalBbRemote threads', () => {
           (body as { data: { attributes: object } }).data.attributes,
       );
     expect(sent[0]).toMatchObject({ accepts_threads: true });
+    expect(sent[0]).not.toHaveProperty('accepts_thread_labels');
     expect(sent[1]).not.toHaveProperty('accepts_threads');
+    expect(sent[2]).toMatchObject({ accepts_thread_labels: true });
   });
 
   it('tells a claimed thread run from a ticket run', async () => {
@@ -2444,10 +2447,48 @@ describe('DrupalBbRemote threads', () => {
       projectName: 'Shop',
       workspaceId: 'ws',
       workspaceName: 'Acme',
+      labels: [],
     });
-    expect(get).toHaveBeenCalledWith(
-      'bb_thread/bb_thread/thr-9?include=project_id.group_id.workspace_id',
+    // A server that knows no thread labels refuses to include them.
+    expect(get.mock.calls).toEqual([
+      ['bb_thread/bb_thread/thr-9?include=project_id.group_id.workspace_id'],
+    ]);
+  });
+
+  const labelled = (included: object[]) =>
+    new DrupalBbRemote(
+      fakeClient({
+        get: vi.fn(async (path: string) => ({
+          data: {
+            id: 'thr-9',
+            relationships: {
+              labels: {
+                data: [
+                  { type: 'l', id: 'l1' },
+                  { type: 'l', id: 'l2' },
+                ],
+              },
+            },
+          },
+          ...(path.endsWith('?include=labels') ? { included } : {}),
+        })),
+      }),
     );
+
+  it('reads the names of its labels', async () => {
+    const thread = await labelled([
+      { type: 'l', id: 'l2', attributes: { name: 'runtime:docker' } },
+      { type: 'l', id: 'l1', attributes: { name: 'agent:sonnet' } },
+    ]).threads.get('thr-9');
+    expect(thread.labels).toEqual(['agent:sonnet', 'runtime:docker']);
+  });
+
+  it('refuses a thread with a label it cannot read, instead of dropping it', async () => {
+    await expect(
+      labelled([
+        { type: 'l', id: 'l1', attributes: { name: 'agent:sonnet' } },
+      ]).threads.get('thr-9'),
+    ).rejects.toThrow('a label of the thread is not readable');
   });
 
   it('writes a thread run to the thread resource', async () => {

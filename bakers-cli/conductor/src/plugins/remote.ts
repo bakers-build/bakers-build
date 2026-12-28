@@ -76,6 +76,8 @@ export interface ClaimOptions {
   excludeTickets?: string[];
   /** This runner can host threads; without it the server hands out tickets only. */
   acceptsThreads?: boolean;
+  /** This runner follows a thread's labels; without it the server keeps threads that have some. */
+  acceptsThreadLabels?: boolean;
 }
 
 /** A claimed run, whatever it works on. */
@@ -104,6 +106,7 @@ export interface Thread
   > {
   uuid: string;
   title: string;
+  labels: string[];
 }
 
 /** A thread's run the runner still has to look after. */

@@ -1,4 +1,13 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -12,7 +21,9 @@ import type {
   BbExecutor,
   ConductorFileConfig,
   ResolvedAgent,
+  RuntimeLaunch,
   RuntimePlugin,
+  RuntimeRun,
   SpawnRunInputBase,
   SpawnThreadInput,
 } from '@bakers-build/conductor/contract';
@@ -33,8 +44,10 @@ vi.mock('../../src/core/tool-server.js', async (original) => ({
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'bakers-thread-'));
+  vi.stubEnv('XDG_CACHE_HOME', join(root, 'cache'));
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -49,6 +62,7 @@ function agentOf(alias: string, holdsConversation: boolean) {
       ...(holdsConversation ? { holdsConversation } : {}),
       launchCommand,
       getRunLog,
+      prepareRun: async () => ({ env: {} }),
     } as unknown as BbAgent,
   };
   return { agent, launchCommand, getRunLog };
@@ -74,7 +88,7 @@ function recordingExecutor() {
 
 function setup(
   config: Record<string, unknown> = {},
-  opts: { threads?: boolean; agents?: ResolvedAgent[] } = {},
+  opts: { threads?: boolean; agents?: ResolvedAgent[]; labels?: string[] } = {},
 ) {
   const remote = new FakeBbRemote({
     tickets: {
@@ -87,6 +101,7 @@ function setup(
     projectId: 'project-1',
     projectName: 'Shop',
     workspaceId: 'workspace-1',
+    labels: opts.labels ?? [],
   });
   const claude = agentOf('claude', true);
   const tickets = recordingExecutor();
@@ -124,7 +139,7 @@ function setup(
     workspace: { ensure, remove: async () => 'removed' },
     agents: opts.agents ?? [claude.agent],
     logger,
-    checkoutRoot: root,
+    checkoutRoot: join(root, 'checkout'),
     envRoot: root,
     runHook: async (hook) => {
       hooks.push(hook);
@@ -181,7 +196,7 @@ describe('a claimed thread', () => {
     expect(input).toMatchObject({
       thread: { uuid: THREAD, title: 'Why is the build slow?' },
       run: { uuid: 'run-1', id: 7 },
-      workspacePath: root,
+      workspacePath: join(root, 'checkout'),
       env: {
         BAKERS_RUN_UUID: 'run-1',
         BAKERS_PROJECT_ID: 'project-1',
@@ -440,6 +455,279 @@ describe('a runner restart', () => {
     expect(s.remote.threadRuns).toMatchObject([
       { state: 'running', closed: false },
     ]);
+  });
+});
+
+/** A runtime that isolates and only records what it is asked. */
+function recordingRuntime(id: string) {
+  const launches: RuntimeLaunch[] = [];
+  const removed: object[] = [];
+  const cleaned: RuntimeRun[] = [];
+  const fail: { wrap?: Error; remove?: Error } = {};
+  const plugin: RuntimePlugin = {
+    ...isolating,
+    id,
+    createRuntime: async () => ({
+      id,
+      prepareRun: async () => ({ homePath: join(root, 'home') }),
+      wrap: async (launch) => {
+        launches.push(launch);
+        if (fail.wrap) throw fail.wrap;
+        return { command: `boxed ${launch.command}`, env: launch.env };
+      },
+      cleanup: async (run) => {
+        cleaned.push(run);
+      },
+      removeTicket: async (ticket) => {
+        if (fail.remove) throw fail.remove;
+        // The sandbox goes before the copy it has mounted.
+        expect(existsSync(ticket.worktreePath)).toBe(true);
+        removed.push(ticket);
+      },
+    }),
+  };
+  return { plugin, launches, removed, cleaned, fail };
+}
+
+const catalogOf = (
+  entries: Record<string, RuntimePlugin>,
+  routes: Record<string, Record<string, string>> = {},
+) => ({
+  catalogs: {
+    runtime: {
+      slot: 'runtime',
+      entries,
+      default: Object.keys(entries)[0],
+      routes,
+    },
+  },
+});
+
+const dispatch = async (s: ReturnType<typeof setup>) => {
+  s.claimThread();
+  await s.conductor.start();
+  await s.conductor.tick();
+};
+
+describe('the labels of a thread', () => {
+  it('are asked for by the claim', async () => {
+    const s = setup();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.remote.claims[0]).toMatchObject({ acceptsThreadLabels: true });
+  });
+
+  it.each([
+    ['its alias', 'agent:codex'],
+    ['a named route', 'agent:deep'],
+  ])('choose the agent by %s', async (_name, label) => {
+    const codex = agentOf('codex', true);
+    const claude = agentOf('claude', true);
+    const s = setup(
+      { routes: { default: { '*': 'claude' }, deep: { '*': 'codex' } } },
+      { agents: [claude.agent, codex.agent], labels: ['idea', label] },
+    );
+    await dispatch(s);
+    expect(codex.launchCommand).toHaveBeenCalledOnce();
+    expect(claude.launchCommand).not.toHaveBeenCalled();
+    expect(s.threads.started[0]?.workspacePath).toBe(join(root, 'checkout'));
+  });
+
+  it.each([
+    ['an unknown agent', ['agent:gone'], /agent.*'gone'/],
+    ['an agent label without an alias', ['agent:'], /'agent:'/],
+    [
+      'an agent label for a state',
+      ['agent:claude@plan'],
+      /'agent:claude@plan'/,
+    ],
+    ['an agent label in other letters', ['Agent:claude'], /'Agent:claude'/],
+    ['a route with nothing for a thread', ['agent:plans'], /'agent:plans'/],
+    [
+      'two agents',
+      ['agent:claude', 'agent:codex'],
+      /'agent:claude', 'agent:codex'/,
+    ],
+    ['an unknown runtime', ['runtime:gone'], /runtime.*'gone'/],
+    ['a runtime label without an alias', ['runtime:'], /'runtime:'/],
+    [
+      'two runtimes',
+      ['runtime:vm', 'runtime:box'],
+      /'runtime:vm', 'runtime:box'/,
+    ],
+  ])('end the thread with the reason for %s', async (_name, labels, reason) => {
+    const s = setup(
+      { routes: { default: { '*': 'claude' }, plans: { plan: 'codex' } } },
+      {
+        agents: [agentOf('claude', true).agent, agentOf('codex', true).agent],
+        labels,
+      },
+    );
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringMatching(reason),
+      },
+    ]);
+    expect(s.threads.started).toEqual([]);
+  });
+});
+
+describe('a thread in an isolating runtime', () => {
+  const COPY = 'thread-1a2b3c4d';
+  const checkout = () => join(root, 'checkout');
+  const copy = () => join(root, 'cache/bakers/threads', COPY);
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
+      { cwd: checkout(), encoding: 'utf8', stdio: 'pipe' },
+    ).trim();
+  beforeEach(() => {
+    execFileSync('git', ['init', '-q', '-b', 'main', checkout()]);
+    writeFileSync(join(checkout(), '.gitignore'), '.env\n');
+    writeFileSync(join(checkout(), 'file'), 'committed');
+    mkdirSync(join(checkout(), '.bakers'));
+    writeFileSync(join(checkout(), '.bakers/project.config.js'), '');
+    git('add', '.');
+    git('commit', '-qm', 'base');
+    git('checkout', '-q', '--detach');
+    writeFileSync(join(checkout(), 'file'), 'uncommitted');
+    writeFileSync(join(checkout(), '.env'), 'SECRET=1');
+  });
+  const boxed = (
+    box: ReturnType<typeof recordingRuntime>,
+    label = 'runtime:box',
+  ) =>
+    setup(
+      catalogOf({ vm: isolating, box: box.plugin }, { closed: { '*': 'box' } }),
+      { labels: [label] },
+    );
+
+  it.each([
+    'runtime:box',
+    'runtime:closed',
+  ])('works in a throwaway copy of the current commit with %s', async (label) => {
+    const box = recordingRuntime('box');
+    const s = boxed(box, label);
+    const before = git('for-each-ref');
+    await dispatch(s);
+
+    expect(s.remote.threadRuns).toMatchObject([{ state: 'running' }]);
+    expect(s.threads.started[0]).toMatchObject({
+      workspacePath: copy(),
+      command: expect.stringMatching(/^boxed /),
+      env: { BAKERS_PROJECT_ID: 'project-1' },
+    });
+    expect(box.launches[0]).toMatchObject({
+      workspacePath: copy(),
+      run: {
+        uuid: 'run-1',
+        ticket: { uuid: THREAD, identifier: COPY, worktreePath: copy() },
+      },
+    });
+    expect(box.launches[0]).not.toHaveProperty('sharedObjects');
+    expect(readdirSync(copy()).sort()).toEqual([
+      '.bakers',
+      '.git',
+      '.gitignore',
+      'file',
+    ]);
+    expect(readFileSync(join(copy(), 'file'), 'utf8')).toBe('committed');
+    expect(git('for-each-ref')).toBe(before);
+    expect(existsSync(join(checkout(), '.git/worktrees'))).toBe(false);
+    for (const key of ['BAKERS_ID', 'BAKERS_TICKET_IDENTIFIER', 'BAKERS_STATE'])
+      expect(box.launches[0]?.env).not.toHaveProperty(key);
+    // The sandbox is what `yolo` was chosen for.
+    expect(s.claude.launchCommand.mock.calls[0]?.at(-1)).toBe(false);
+  });
+
+  it('tells the agent that its changes are lost', async () => {
+    const s = boxed(recordingRuntime('box'));
+    await dispatch(s);
+    const prompt = s.claude.launchCommand.mock.calls[0]?.[0] ?? '';
+    expect(prompt).toMatch(/copy/);
+    expect(prompt).toMatch(/lost when the thread ends/);
+    expect(prompt).not.toMatch(/project's own checkout/);
+  });
+
+  const nothingLeft = () => {
+    expect(existsSync(copy())).toBe(false);
+    expect(readdirSync(join(root, 'cache/bakers/run-git'))).toEqual([]);
+    expect(readFileSync(join(checkout(), 'file'), 'utf8')).toBe('uncommitted');
+  };
+
+  it('is removed with its sandbox when it ends, also by a restarted runner', async () => {
+    const box = recordingRuntime('box');
+    const first = boxed(box);
+    await dispatch(first);
+    const s = boxed(box);
+    s.remote.threadRuns.push({
+      ...(first.remote.threadRuns[0] as (typeof s.remote.threadRuns)[0]),
+      state: 'cancelled',
+    });
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(box.removed).toEqual([
+      { uuid: THREAD, identifier: COPY, worktreePath: copy() },
+    ]);
+    expect(s.remote.threadRuns).toMatchObject([{ closed: true }]);
+    nothingLeft();
+  });
+
+  it('keeps its run open until its sandbox could be removed', async () => {
+    const box = recordingRuntime('box');
+    const s = boxed(box);
+    await dispatch(s);
+    const [run] = s.remote.threadRuns;
+    if (run) run.state = 'cancelled';
+    box.fail.remove = new Error('disk busy');
+    await s.conductor.tick();
+    expect(run).toMatchObject({ closed: false });
+    expect(existsSync(copy())).toBe(true);
+    delete box.fail.remove;
+    await s.conductor.tick();
+    expect(run).toMatchObject({ closed: true });
+    nothingLeft();
+  });
+
+  it('leaves no copy and no sandbox after a failed start, trying again when that fails', async () => {
+    const box = recordingRuntime('box');
+    const s = boxed(box);
+    box.fail.wrap = new Error('no image');
+    box.fail.remove = new Error('disk busy');
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', errorLog: expect.stringContaining('no image') },
+    ]);
+    expect(existsSync(copy())).toBe(true);
+    delete box.fail.remove;
+    await s.conductor.tick();
+    expect(box.removed).toHaveLength(1);
+    nothingLeft();
+  });
+
+  it('ends with the reason when the checkout cannot be copied', async () => {
+    git(
+      'update-index',
+      '--add',
+      '--cacheinfo',
+      `160000,${git('rev-parse', 'HEAD')},sub`,
+    );
+    git('commit', '-qm', 'submodule');
+    const box = recordingRuntime('box');
+    const s = boxed(box);
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        errorLog: expect.stringContaining('submodules are not supported'),
+      },
+    ]);
+    expect(box.launches).toEqual([]);
+    expect(existsSync(copy())).toBe(false);
   });
 });
 

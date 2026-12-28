@@ -222,6 +222,7 @@ export class DrupalBbRemote implements BbRemote {
       return {
         uuid,
         title: typeof title === 'string' ? title : '',
+        labels: await this.threadLabels(uuid, doc),
         ...projectOf(doc),
       };
     },
@@ -264,6 +265,25 @@ export class DrupalBbRemote implements BbRemote {
     private readonly resolvedProjectId?: string,
     private readonly fetchRunLog: RunLogFetcher = throwingRunLogFetcher,
   ) {}
+
+  /** Asked for only when there are some: an older server refuses to include a field it does not have. */
+  private async threadLabels(
+    uuid: string,
+    thread: JsonApiTicketDoc,
+  ): Promise<string[]> {
+    const refs = thread.data?.relationships?.labels?.data;
+    if (!Array.isArray(refs) || refs.length === 0) return [];
+    const { included } = (await this.api.get(
+      `bb_thread/bb_thread/${uuid}?include=labels`,
+    )) as JsonApiTicketDoc;
+    return refs.map(({ type, id }) => {
+      const name = included?.find((r) => r.type === type && r.id === id)
+        ?.attributes?.name;
+      if (typeof name !== 'string')
+        throw new Error('a label of the thread is not readable');
+      return name;
+    });
+  }
 
   async fetchActiveRuns(id: string): Promise<ActiveRun[]> {
     // The conductor identity `id` is the registration key (conductor_id).
@@ -335,6 +355,7 @@ export class DrupalBbRemote implements BbRemote {
             ? { exclude_tickets: c.excludeTickets }
             : {}),
           ...(c.acceptsThreads ? { accepts_threads: true } : {}),
+          ...(c.acceptsThreadLabels ? { accepts_thread_labels: true } : {}),
           machine_id: c.conductorId,
         },
       },
