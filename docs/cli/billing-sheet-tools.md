@@ -11,7 +11,7 @@ The billing tools are called like any other [bakers tool](/cli/tools#tools). `ba
 | `bakers_billing_sheet_bill` | `sheet`, `external_reference` | Marks the sheet billed and locks its worklogs |
 | `bakers_billing_sheet_void` | `sheet` | Voids the sheet and releases its worklogs and fees |
 | `bakers_worklog_billing_list` | `account`, `from`, `to` (inclusive); optional `status` (`open`, `draft`, `billed` or `all`; default `open`), `limit`, `offset` | The account's recorded and approved worklogs, each with its `state`, `billing_status` and sheet number |
-| `bakers_billing_hours` | `workspace`, `from`, `to` (inclusive); optional `project` | Hours per billing account and project in seconds: `hours`, `open`, `draft` and `billed`, as the billing report counts them |
+| `bakers_billing_hours` | `workspace`, `from`, `to` (inclusive); optional `project` | Hours per billing account and project in seconds: `hours`, `open`, `draft` and `billed`, as the billing report counts them. `hours` minus the other three is non-billable time |
 
 ## Billing accounts
 
@@ -65,7 +65,9 @@ Its billing sheet sets a worklog's billing status; only `non_billable` is chosen
 | `draft` | On a draft sheet |
 | `billed` | On a billed sheet |
 
-Billing hours are recorded and approved worklogs that are not voided; proposals never count. **Hours** in Insights → **Billing** is Open + Draft + Billed plus non-billable time, which counts in the hours and an hours budget but has no column of its own; `bakers_billing_hours` returns the same figures. The **Billing** filter of every time view and `bakers_worklog_list`'s `billing_status` (your own worklogs) use the same definition.
+Billing hours are recorded and approved worklogs that are not voided; proposals never count. **Hours** in Insights → **Billing report** is Open + Draft + Billed + Non-billable; the table has no column for non-billable time, only the figure above it. Open there means billable and on no sheet: all time on a **Non-billable** account counts as non-billable, whatever its worklogs say. `bakers_billing_hours` returns the same figures.
+
+The **Billing** filter of every time view, `bakers_worklog_billing_list` and `bakers_worklog_list`'s `billing_status` (your own worklogs) read the worklog's own status instead, so they list time on a non-billable account as `open` unless it is marked **Non-billable** itself.
 
 ## Booked time on your projects
 

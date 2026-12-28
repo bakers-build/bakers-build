@@ -51,7 +51,7 @@ final class BillingReportTableTest extends UnitTestCase {
     $nodes = [
       $this->node('a1', 'account', 'Alpha', 1, 0, [
         $this->node('p1-1', 'project', 'Project', 1, 0, [
-          $this->node('t1', 'ticket', 'T-1 · Ticket', 1),
+          $this->node('t1', 'ticket', 'Ticket', 1),
         ]),
       ]),
     ];
@@ -85,20 +85,100 @@ final class BillingReportTableTest extends UnitTestCase {
   }
 
   /**
-   * Hours read with one decimal below 100 h, whole hours from there.
+   * Hours always read with one decimal.
    */
   public function testHoursFormat(): void {
     self::assertSame('14.5 h', BillingReportTable::hours(52200));
     self::assertSame('9.0 h', BillingReportTable::hours(32400));
-    self::assertSame('1,742 h', BillingReportTable::hours(6271200));
-    self::assertSame('—', BillingReportTable::hours(0));
+    self::assertSame('313.4 h', BillingReportTable::hours(1128240));
+    self::assertSame('1,742.0 h', BillingReportTable::hours(6271200));
+    self::assertSame('0.0 h', BillingReportTable::hours(0));
+  }
+
+  /**
+   * An account's badge names its type; a single fee is just a fixed fee.
+   */
+  public function testAccountRowsNameTheirType(): void {
+    $types = [
+      'Time & materials' => ['time_material', NULL],
+      'Fixed fee' => ['fixed_fee', 'single'],
+      'Fixed fee · Milestones' => ['fixed_fee', 'milestones'],
+      'Fixed fee · Monthly' => ['fixed_fee', 'monthly'],
+      'Non-billable' => ['non_billable', NULL],
+    ];
+    foreach ($types as $label => [$type, $kind]) {
+      $node = ['billing_type' => $type, 'fee_kind' => $kind] + $this->node('a1', 'account', 'Alpha', 1);
+      $row = BillingReportTable::build([$node], 'account', [])['table']['rows'][0];
+      self::assertSame([['label' => $label, 'size' => 'lg', 'outlined' => TRUE]], $row['badges']);
+    }
+  }
+
+  /**
+   * A billable account without an external ID says so; no other row does.
+   */
+  public function testMissingExternalIdIsMarked(): void {
+    $cell = function (array $values, string $kind = 'account'): array {
+      $build = BillingReportTable::build([$values + $this->node('k', $kind, 'Row', 1)], 'account', []);
+      return $build['table']['rows'][0]['cells']['external_id'];
+    };
+    self::assertSame(['kind' => 'text', 'value' => 'missing', 'emphasis' => 'critical'], $cell([]));
+    self::assertSame('K-1', $cell(['external_id' => 'K-1'])['value']);
+    self::assertSame('K-2', $cell(['external_id' => 'K-2', 'billing_type' => 'non_billable'])['value']);
+    self::assertSame('—', $cell(['billing_type' => 'non_billable'])['value']);
+    self::assertSame('—', $cell([], 'none')['value']);
+  }
+
+  /**
+   * An open project lists ten tickets, then a link to the others.
+   */
+  public function testLongProjectsListTenTicketsFirst(): void {
+    $labels = function (int $count, array $open): array {
+      $tickets = [$this->node('w1', 'no_ticket', 'Without ticket', 1)];
+      for ($i = 1; $i <= $count; $i++) {
+        $tickets[] = ['identifier' => 'T-' . $i] + $this->node('t' . $i, 'ticket', 'Ticket', $i);
+      }
+      return BillingReportTable::build([$this->node('p1', 'project', 'Project', 1, 0, $tickets)], 'account', [
+        'open' => $open,
+        'sort' => ['billing' => 'hours'],
+        'order' => ['billing' => 'desc'],
+      ])['table']['rows'];
+    };
+    $rows = $labels(12, ['p1']);
+    // Project, ten tickets, the link, time without a ticket, the total.
+    self::assertCount(14, $rows);
+    self::assertSame('T-12', $rows[1]['cells']['label']['identifier']);
+    $more = $rows[11]['cells']['label'];
+    self::assertSame(['link', '2 more tickets'], [$more['kind'], $more['value']]);
+    self::assertStringContainsString('open%5B1%5D=p1.more', $more['url']);
+    self::assertSame('Without ticket', $rows[12]['cells']['label']['value']);
+    self::assertSame('1 more ticket', $labels(11, ['p1'])[11]['cells']['label']['value']);
+
+    $all = $labels(12, ['p1', 'p1.more']);
+    self::assertCount(15, $all);
+    self::assertNotContains('link', array_column(array_column(array_column($all, 'cells'), 'label'), 'kind'));
+    self::assertNotContains('link', array_column(array_column(array_column($labels(10, ['p1']), 'cells'), 'label'), 'kind'));
+  }
+
+  /**
+   * The total counts a ticket and a person of several accounts once.
+   */
+  public function testTotalCountsSharedTicketsAndPeopleOnce(): void {
+    $shared = ['tickets' => [1 => TRUE], 'people' => [7 => 'AB']];
+    $build = BillingReportTable::build([
+      $shared + $this->node('a1', 'account', 'Alpha', 1),
+      $shared + $this->node('a2', 'account', 'Beta', 1),
+    ], 'account', []);
+    $total = $build['table']['rows'][2];
+    self::assertTrue($total['total']);
+    self::assertSame(['1', '1 person'], [$total['cells']['tickets']['value'], $total['cells']['people']['value']]);
+    self::assertSame('faint', $total['cells']['billed']['emphasis']);
   }
 
   /**
    * Each kind of row fills the columns it has a value for.
    */
   public function testCellsPerKind(): void {
-    $ticket = $this->node('t1', 'ticket', 'T-1 · Ticket', 1, 10);
+    $ticket = ['identifier' => 'T-1'] + $this->node('t1', 'ticket', 'Ticket', 1, 10);
     $ticket['tickets'] = [1 => TRUE];
     $ticket['people'] = [7 => 'AB', 8 => 'CD'];
     $project = $this->node('p1-1', 'project', 'Project', 1, 10, [$ticket]);
@@ -106,7 +186,6 @@ final class BillingReportTableTest extends UnitTestCase {
     $project['people'] = [7 => 'AB', 8 => 'CD'];
     $account = [
       'external_id' => 'K-100',
-      'default' => TRUE,
       'tickets' => [1 => TRUE],
       'people' => [7 => 'AB', 8 => 'CD'],
     ]
@@ -117,14 +196,14 @@ final class BillingReportTableTest extends UnitTestCase {
     $rows = array_column(array_map(static fn(array $row): array => ['name' => $row['cells']['label']['value']] + $row, $build['table']['rows']), NULL, 'name');
 
     $external = $rows['Billed']['cells']['external_id'];
-    self::assertSame(['mono', 'K-100'], [$external['kind'], $external['value']]);
-    self::assertSame('—', $rows['Bare']['cells']['external_id']['value']);
+    self::assertSame(['text', 'K-100'], [$external['kind'], $external['value']]);
+    self::assertSame('strong', $rows['Billed']['cells']['label']['emphasis']);
+    self::assertArrayNotHasKey('emphasis', $rows['Project']['cells']['label']);
+    self::assertSame('T-1', $rows['Ticket']['cells']['label']['identifier']);
     self::assertSame('1', $rows['Billed']['cells']['tickets']['value']);
     self::assertSame('2 people', $rows['Billed']['cells']['people']['value']);
-    self::assertSame('—', $rows['T-1 · Ticket']['cells']['tickets']['value']);
-    self::assertSame('AB, CD', $rows['T-1 · Ticket']['cells']['people']['value']);
-    self::assertSame([['label' => 'default account', 'tone' => 'neutral']], $rows['Billed']['badges']);
-    self::assertSame([['label' => 'no external ID', 'tone' => 'attention']], $rows['Bare']['badges']);
+    self::assertSame('—', $rows['Ticket']['cells']['tickets']['value']);
+    self::assertSame('AB, CD', $rows['Ticket']['cells']['people']['value']);
     self::assertSame([['label' => 'tokens only', 'tone' => 'neutral']], $rows['No billing account']['badges']);
     self::assertArrayNotHasKey('badges', $rows['Project']);
     self::assertSame('—', $rows['No billing account']['cells']['hours']['value']);
@@ -185,14 +264,16 @@ final class BillingReportTableTest extends UnitTestCase {
       'label' => $label,
       'entity' => NULL,
       'hours' => $hours * 1000,
-      'approved' => 0,
-      'recorded' => $hours * 1000,
       'open' => $hours * 1000,
       'draft' => 0,
       'billed' => 0,
+      'non_billable' => 0,
       'tokens' => $tokens,
+      'identifier' => NULL,
       'external_id' => NULL,
-      'default' => FALSE,
+      'billing_type' => $kind === 'account' ? 'time_material' : NULL,
+      'fee_kind' => NULL,
+      'sheets' => [],
       'tickets' => [],
       'people' => [],
       'children' => $children,

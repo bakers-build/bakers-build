@@ -1,9 +1,9 @@
 component: bb_theme:stat-tile
 name: Plain
 props:
-  value: −€1,018
-  label: Remaining
   size: plain
-  tone: critical
-  detail: 2% over
-  source: bb_track.account_figures
+  label: Hours
+  value: 313.4 h
+  detail: 6 accounts · Dec 2026
+  source: bb_track_worklog.duration_seconds
+  exact: 313.40 h — Recorded and approved worklogs by work date

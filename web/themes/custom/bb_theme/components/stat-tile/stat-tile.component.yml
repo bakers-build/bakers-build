@@ -16,7 +16,11 @@ description: >-
   branch. The kpi size lays the same figure out as the Insights answer strip
   (Figma 84:226): label and info on top, value and unit, comparison chip and
   previous value, detail line; abbreviated values carry their exact value on
-  hover and focus (Figma 90:1104).
+  hover and focus (Figma 90:1104). BAKERS-697 delta: size `plain` renders label
+  (text-label, text-text-light), value (text-stat-value) and detail (text-meta)
+  one under the other, with no surface, border, radius or padding, and does not
+  print the source; provenance stays reachable through `exact`, which works as
+  in kpi (hover, focus, Escape). default and kpi render unchanged.
 provider: bb_theme
 props:
   type: object
@@ -59,8 +63,8 @@ props:
         Optional accent on the value. Never the only carrier of meaning: the
         label and the value say the same thing in text, so the tile stays
         readable in greyscale (BB-333 C2). `muted` greys the value for a figure
-        withheld as a small sample (shown as —). `critical` colours the value
-        and the `detail` line of a figure that is past its limit.
+        withheld as a small sample (shown as —). `critical` colours the value and
+        the `detail` line of a figure that is past its limit.
     size:
       type: string
       enum:
@@ -72,10 +76,8 @@ props:
         `default` is the dashboard tile. `kpi` is the Insights answer-strip
         tile: the label with its info trigger on top, the value with its unit,
         the comparison chip with the previous value, and the detail line; the
-        source moves into the info disclosure. `plain` is a key figure on a
-        detail page: label, value and detail line in the kpi order, flush with
-        the text around it, without ground, border, padding, info trigger or
-        visible source.
+        source moves into the info disclosure. `plain` is the figure of a report
+        header without a surface: label, value, detail.
       default: default
     comparison:
       type: object
