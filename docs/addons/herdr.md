@@ -82,12 +82,10 @@ Restart the runner after changing options, then dispatch a disposable ticket and
 
 ## Threads
 
-A [thread](/runner/node#threads) has its own entry in herdr's workspace list, named `Thread: <title> · <id>`, in the project checkout. Select it to talk to the agent. From another computer, run `herdr --remote <ssh-host>`, or `ssh <host>` and then `herdr`. Ending the thread closes the workspace, with every tab you opened in it.
+A [thread](/runner/node#threads) is a workspace named `Thread: <title> · <id>`; select it to talk. Over SSH: `herdr --remote <host>`. Ending the thread closes it.
 
 ## Verify
 
 Run `bakers runner check`, then [a first ticket](/get-started/run-the-first-ticket). Its agent must open in a herdr tab named after its identifier, within the ticket worktree. A frozen ticket shows a `bb_frozen` sidebar token; resuming clears it.
-
-Harness commands run through non-interactive `/bin/sh`, so binaries must resolve through `PATH`; shell aliases are not loaded.
 
 Package source in a checkout: `bakers-cli/addons/herdr`.
