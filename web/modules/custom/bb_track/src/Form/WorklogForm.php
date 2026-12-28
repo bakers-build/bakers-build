@@ -25,6 +25,7 @@ use Drupal\bb_track\Entity\Worklog;
 use Drupal\bb_track\WorkTargetOptions;
 use Drupal\bb_track\WorklogChanges;
 use Drupal\island\Form\WrappedDialogFormTrait;
+use Drupal\island\Render\WrappedRouteRenderer;
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -139,12 +140,9 @@ final class WorklogForm extends FormBase {
       $defaults,
       WorklogOverviewDestination::fromRequest($this->getRequest()),
     );
-    // Inside the ticket wrapper, so the same ajax refresh re-resolves it.
-    if (is_array($form_state->get('selected_target'))) {
-      [$project_id, $ticket_id] = $form_state->get('selected_target');
-      $form['ticket_wrapper'] += $this->accountChoice()->element($form_state, $form_state->getUserInput(), 'account_target', $project_id, $ticket_id, $entry, ['account']);
-      $form['ticket_wrapper']['account']['#disabled'] = $read_only;
-    }
+    $proposal = $read_only || !$entry?->isProposed() ? NULL : $entry;
+    $this->arrangeProposal($form, $proposal);
+    $this->addAccount($form, $form_state, $entry, $read_only);
     if (!$entry instanceof Worklog && $form_state->get('default_work_date')) {
       $form['work_date']['#default_value'] = $form_state->get('default_work_date');
     }
@@ -154,8 +152,38 @@ final class WorklogForm extends FormBase {
     }
     $this->attachTicketRefresh($form);
     $this->attachDeleteDialog($form);
+    $this->fillHull($form, $proposal);
     $this->attachDialogHtmx($form);
     return $form;
+  }
+
+  /**
+   * Gives a proposed entry its own arrangement.
+   */
+  private function arrangeProposal(array &$form, ?Worklog $proposal): void {
+    if ($proposal !== NULL) {
+      (new ProposedEntryLayout())->arrange($form, $proposal);
+    }
+  }
+
+  /**
+   * Adds the billing account of the selected project and ticket.
+   *
+   * Beside the ticket, so the same ajax refresh re-resolves it; a proposed
+   * entry has a place of its own for it.
+   */
+  private function addAccount(array &$form, FormStateInterface $form_state, ?Worklog $entry, bool $read_only): void {
+    if (!is_array($form_state->get('selected_target'))) {
+      return;
+    }
+    [$project_id, $ticket_id] = $form_state->get('selected_target');
+    $place = isset($form['account_wrapper']) ? 'account_wrapper' : 'ticket_wrapper';
+    $form[$place] += $this->accountChoice()->element($form_state, $form_state->getUserInput(), 'account_target', $project_id, $ticket_id, $entry, ['account']);
+    $form[$place]['account']['#disabled'] = $read_only;
+    if ($place === 'account_wrapper') {
+      $form[$place]['account']['#picker_appearance'] = 'facet';
+      $form[$place]['account']['#picker_help'] = (string) $this->t('Resolved from the ticket. Change it only for an exception.');
+    }
   }
 
   /**
@@ -170,6 +198,24 @@ final class WorklogForm extends FormBase {
     }
     $form['delete']['#attached']['library'][] = 'core/drupal.htmx';
     $form['delete']['#props']['attributes'] = new Attribute(OverlayTrigger::attributes(Url::fromUserInput($form['delete']['#props']['href'])));
+  }
+
+  /**
+   * Puts a proposed entry's facts and Remove entry into the dialog's frame.
+   */
+  private function fillHull(array &$form, ?Worklog $proposal): void {
+    if ($proposal === NULL || !$this->isDialogRequest()) {
+      return;
+    }
+    $form[WrappedRouteRenderer::HULL_PROPERTY] = [
+      'prepare' => [FieldErrors::class, 'keepAtFields'],
+      'props' => [
+        'badge' => (string) $this->t('Not booked'),
+        'meta' => (new \DateTimeImmutable((string) $proposal->get('work_date')->value))->format('D d M Y'),
+      ],
+      'slots' => array_filter(['actions_start' => $form['delete'] ?? NULL]),
+    ];
+    unset($form['context'], $form['delete']);
   }
 
   /**
@@ -189,12 +235,15 @@ final class WorklogForm extends FormBase {
     $url = $this->isDialogRequest()
       ? $this->dialogPostUrl()
       : Url::fromRoute('<current>', [], ['query' => $this->getRequest()->query->all()]);
-    (new Htmx())
+    $htmx = (new Htmx())
       ->post($url)
       ->target('#bakers-track-ticket')
       ->select('#bakers-track-ticket')
-      ->swap('outerHTML')
-      ->applyTo($form['ticket_wrapper']['fallback']['search_tickets']);
+      ->swap('outerHTML');
+    if (isset($form['account_wrapper'])) {
+      $htmx->selectOob('#bakers-track-account');
+    }
+    $htmx->applyTo($form['ticket_wrapper']['fallback']['search_tickets']);
   }
 
   /**
@@ -254,13 +303,29 @@ final class WorklogForm extends FormBase {
       $form_state->setErrorByName('', $this->t('The time entry could not be saved. Try again.'));
     }
     if ($existing instanceof Worklog) {
-      $fresh = $this->reload($existing);
-      $expected = (string) $form_state->getValue('expected_version');
-      if ($fresh === NULL || $expected === '' || $fresh->version() !== $expected) {
-        $form_state->setErrorByName('', $this->t('This entry changed. Reload it before saving.'));
-      }
+      $this->validateUnchanged($form_state, $existing);
     }
     $this->focusFirstError($form, $form_state);
+  }
+
+  /**
+   * Refuses a post that no longer fits the stored entry.
+   */
+  private function validateUnchanged(FormStateInterface $form_state, Worklog $existing): void {
+    $fresh = $this->reload($existing);
+    $expected = (string) $form_state->getValue('expected_version');
+    if ($fresh === NULL || $expected === '' || $fresh->version() !== $expected) {
+      $form_state->setErrorByName('', $this->t('This entry changed. Reload it before saving.'));
+      return;
+    }
+    try {
+      // The posted value: when a sheet took the entry since opening, the
+      // control is disabled and Form API ignores what was ticked.
+      $fresh->setNonBillable(!empty($form_state->getUserInput()['non_billable']));
+    }
+    catch (\DomainException $error) {
+      $form_state->setErrorByName('', $error->getMessage());
+    }
   }
 
   /**
@@ -278,7 +343,7 @@ final class WorklogForm extends FormBase {
       $form_state->set('account_id', $this->accountChoice()->accountId((int) $form_state->get('project_id'), $ticket, $form_state->getValue('account'), $existing));
     }
     catch (\DomainException $error) {
-      $form_state->setErrorByName(isset($form['ticket_wrapper']['account']['#picker_options']) ? 'account' : 'project', $error->getMessage());
+      $form_state->setErrorByName(isset($form['ticket_wrapper']['account']['#picker_options']) || isset($form['account_wrapper']['account']['#picker_options']) ? 'account' : 'project', $error->getMessage());
     }
   }
 
@@ -298,7 +363,7 @@ final class WorklogForm extends FormBase {
       'duration' => ['duration'],
       'project' => ['project'],
       'ticket' => ['ticket_wrapper', 'ticket'],
-      'account' => ['ticket_wrapper', 'account'],
+      'account' => [isset($form['account_wrapper']) ? 'account_wrapper' : 'ticket_wrapper', 'account'],
       'description' => ['description'],
     ];
     foreach ($parents as $name => $path) {
@@ -320,7 +385,9 @@ final class WorklogForm extends FormBase {
     if (!$saved instanceof Worklog) {
       return;
     }
-    $this->messenger()->addStatus($this->t('Time entry saved.'));
+    $this->messenger()->addStatus($saved->get('state')->value === 'proposed'
+      ? $this->t('Entry changed. It stays proposed until you save the week.')
+      : $this->t('Time entry saved.'));
     if ($this->isDialogRequest()) {
       $this->respondAtReturnUrl($form_state);
       return;
@@ -377,6 +444,7 @@ final class WorklogForm extends FormBase {
     $entry->set('project_id', $project);
     $entry->set('ticket_id', $ticket);
     $entry->set('derivation', 'manual');
+    $entry->setNonBillable((bool) $form_state->getValue('non_billable'));
     $violations = $entry->validate();
     if ($violations instanceof EntityConstraintViolationListInterface) {
       $violations->filterByFields([
@@ -411,7 +479,7 @@ final class WorklogForm extends FormBase {
         'derivation' => 'manual',
         'state' => $submission?->get('state')->value === 'proposed' ? 'proposed' : 'recorded',
         'submission_id' => $submission?->id(),
-        'timezone' => $this->snapshotTimezone($account),
+        'timezone' => $this->timezone($account)->getName(),
       ]);
     }
     $fresh = $this->reload($existing);
@@ -461,13 +529,6 @@ final class WorklogForm extends FormBase {
    */
   private function defaultWorkDate(AccountProxyInterface $account): string {
     return (new \DateTimeImmutable('now', $this->timezone($account)))->format('Y-m-d');
-  }
-
-  /**
-   * Snapshots the actor timezone, then site, then UTC.
-   */
-  private function snapshotTimezone(AccountInterface $account): string {
-    return $this->timezone($account)->getName();
   }
 
   /**

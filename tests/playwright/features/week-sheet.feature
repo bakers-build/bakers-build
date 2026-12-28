@@ -6,7 +6,7 @@ Feature: Employees record their week in an editable grid
 
   Scenario: Hours typed into the week are saved together
     When I visit "/bakers/time?mode=week&date=2026-09-07"
-    Then the week grid row "Time capture No ticket · Bread" on "Mon 07" is locked
+    Then the week grid row "Time capture No ticket · Bread" on "Mon 07" opens its entries in a dialog
     When I type "0:45" into the week grid row "Time capture No ticket · Bread" on "Tue 08"
     And I save the week
     Then the page shows "Week saved: 1 change, 0 proposed entries recorded."
@@ -57,9 +57,56 @@ Feature: Employees record their week in an editable grid
     When I add the week row for project "Time capture" and ticket "Capture demo" in the dialog
     Then the week grid has a row for the ticket "Capture demo"
 
-  Scenario: A day opened from a locked cell can drop its filters
-    When I visit "/bakers/time?mode=week&date=2026-09-07"
-    And I follow the locked cell of the week grid row "Time capture No ticket · Bread" on "Mon 07"
+  Scenario: All entries of one cell are edited together
+    Given "north-lead" has no time on "2028-03-07" for project "Time capture"
+    And "north-lead" recorded "0:45" on "2028-03-07" for project "Time capture" described as "Cell first"
+    And "north-lead" recorded "0:15" on "2028-03-07" for project "Time capture" described as "Cell second"
+    When I visit "/bakers/time?mode=week&date=2028-03-06"
+    Then the week grid row "Time capture No ticket · Bread" shows "1:00" on "Tue 07"
+    When I open the entries of the week grid row "Time capture No ticket · Bread" on "Tue 07"
+    Then the time dialog leads with "Tue 07 Mar 2028 · 2 entries · 1:00 h"
+    When I fill entry 1 of the cell with "3:75" described as "Cell first"
+    And I apply the entries
+    Then entry 1 of the cell has the focus and shows "Enter duration as whole hours or hours:minutes, for example 8, 0:30 or 1:15."
+    And "north-lead" of "Time capture" on "2028-03-07" totals 3600 seconds
+    When I fill entry 1 of the cell with "1:30" described as "Cell first"
+    And I mark entry 1 of the cell as non-billable
+    And I add an entry to the cell
+    And I fill entry 3 of the cell with "0:20" described as "Cell third"
+    And I remove entry 2 of the cell
+    Then "north-lead" of "Time capture" on "2028-03-07" totals 3600 seconds
+    When I apply the entries
+    Then the page shows "Entries saved."
+    And the address still shows the week of "2028-03-06"
+    And the week grid row "Time capture No ticket · Bread" shows "1:50" on "Tue 07"
+    And "north-lead" of "Time capture" on "2028-03-07" totals 6600 seconds
+
+  Scenario: The entries of a cell are edited with the keyboard on a phone
+    Given I use a phone-sized screen
+    And "north-lead" recorded "0:45" on "2028-03-14" for project "Time capture" described as "Phone first"
+    And "north-lead" recorded "0:15" on "2028-03-14" for project "Time capture" described as "Phone second"
+    When I visit "/bakers/time?mode=week&date=2028-03-13"
+    And I open the entries of the week grid row "Time capture No ticket · Bread" on "Tue 14" with the keyboard
+    Then the time dialog fits the screen
+    When I remove entry 2 of the cell with the keyboard
+    And I type "0:50" into entry 1 of the cell and press Enter
+    Then the page shows "Entries saved."
+    And the week grid row "Time capture No ticket · Bread" shows "0:50" on "Tue 14"
+    And "north-lead" of "Time capture" on "2028-03-14" totals 3000 seconds
+    And the page does not scroll sideways
+
+  Scenario: Nobody opens the entries of another person's cell
+    Given "north-lead" recorded "0:45" on "2028-03-21" for project "Time capture" described as "Private first"
+    And "north-lead" recorded "0:15" on "2028-03-21" for project "Time capture" described as "Private second"
+    Given I am logged in as the account "north-member"
+    When I visit the entries of "Time capture" on "2028-03-21"
+    Then the page is not found or forbidden
+    Given I am logged in as the account "south-lead"
+    When I visit the entries of "Time capture" on "2028-03-21"
+    Then the page is not found or forbidden
+
+  Scenario: A day filtered by project can drop its filters
+    When I visit the day "2026-09-07" filtered by project "Time capture"
     Then the address filters by project
     When I clear the filters
     Then the address keeps the day "2026-09-07" without filters

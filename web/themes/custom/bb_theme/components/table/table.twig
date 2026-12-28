@@ -467,6 +467,36 @@
       <span id="{{ input_id }}--error" class="text-meta text-state-attention-ink" role="alert">{{ c.error }}</span>
       {%- endif -%}
     </span>
+  {%- elseif c.kind == 'entries' -%}
+    {#- SEVERAL ENTRIES IN ONE TIMESHEET CELL: their sum, drawn like the `input`
+        beside it but a link that opens the dialog holding them all. The offset
+        box is the stack behind it and the bubble counts it; the link's name
+        says both in words, and `exact` is its tooltip. #}
+    {%- set tip_id = 'table-exact-' ~ random(1000000) -%}
+    {%- set described = [c.exact ? tip_id : '', c.look == 'error' ? c.described_by|default('') : '']|filter(id => id is not empty) -%}
+    {%- set entries_attributes = create_attribute()
+      .addClass(['relative', 'inline-flex', 'items-center', 'justify-end', 'w-20', 'h-control', 'max-md:min-h-touch', 'px-stack', 'bg-surface', 'border', 'rounded-sm', 'text-body', 'text-text', 'tabular-nums', 'no-underline', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'])
+      .addClass(c.look == 'error' ? ['border-state-unassigned'] : (c.look == 'proposed' ? ['border-dashed', 'border-control-border'] : ['border-control-border']))
+      .setAttribute('href', c.url|default('#'))
+      .setAttribute('data-hx-boost', 'false')
+      .setAttribute('aria-label', c.label|default('') ~ (c.look == 'proposed' ? ', proposed' : '')) -%}
+    {%- if described is not empty -%}
+      {%- set entries_attributes = entries_attributes.setAttribute('aria-describedby', described|join(' ')) -%}
+    {%- endif -%}
+    {%- if c.autofocus -%}
+      {%- set entries_attributes = entries_attributes.setAttribute('autofocus', 'autofocus') -%}
+    {%- endif -%}
+    {%- for key in ['get', 'target', 'select', 'swap'] -%}
+      {%- if c.hx[key] is defined and c.hx[key] is not empty -%}
+        {%- set entries_attributes = entries_attributes.setAttribute('data-hx-' ~ key, c.hx[key]) -%}
+      {%- endif -%}
+    {%- endfor -%}
+    <span class="relative inline-flex group/entries" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
+      <span class="absolute inset-0 translate-0.5 rounded-sm border border-control-border bg-surface" aria-hidden="true"></span>
+      <a{{ entries_attributes }}>{{ c.value }}</a>
+      {%- if c.count %}<span class="absolute -top-2 -right-2 grid place-items-center size-4.5 rounded-full bg-text text-surface text-meta leading-none pointer-events-none" aria-hidden="true">{{ c.count }}</span>{% endif -%}
+      {%- if c.exact %}<span id="{{ tip_id }}" role="tooltip" class="absolute right-0 bottom-full z-10 mb-inline-xs w-max max-w-prose whitespace-normal text-left rounded-xs bg-text px-inline py-inline-xs text-meta font-normal text-surface pointer-events-none not-group-hover/entries:not-group-focus-within/entries:hidden" :class="{ '!hidden': dismissed }">{{ c.exact }}</span>{% endif -%}
+    </span>
   {%- elseif c.kind == 'meter' -%}
     {#- A load against a capacity, drawn by `meter`. -#}
     {{ include('bb_theme:meter', { label: c.label }|merge(c.share is defined and c.share is not null ? { share: c.share } : {}), with_context = false) }}
@@ -670,7 +700,7 @@
               stays at the left edge while the table scrolls sideways. #}
           {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
           {#- A refused value that is no input (a link, a badge) is marked on its cell. #}
-          {%- set refused = c and c.look|default('') == 'error' and c.kind != 'input' -%}
+          {%- set refused = c and c.look|default('') == 'error' and c.kind not in ['input', 'entries'] -%}
           <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %}{% if refused %} data-table-refused{% if c.kind != 'link' and c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% endif %} class="{{ refused ? 'outline-1 -outline-offset-1 outline-state-unassigned ' }}{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle {{ loop.index == title_index ? title_cell : 'whitespace-nowrap' ~ (listing ? ' md:[&_[data-table-stack]>span]:flex-nowrap md:[&_span]:whitespace-nowrap' : '') }} {{ column.row_header and c and c.kind == 'stack' and not listing and not stack ? narrow_header }} {{ row.detail or row.errors ? '' : 'border-b border-border-2' }} {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? (listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header) : stack_value }} {{ stack_cell }}">
             {%- if loop.first and not listing %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
             {%- if column.row_header and row.depth is defined -%}

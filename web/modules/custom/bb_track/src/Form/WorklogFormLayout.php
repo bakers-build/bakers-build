@@ -81,6 +81,7 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
       '#picker_icon' => $icon,
       '#picker_options' => array_map(static fn (string $option): array => ['label' => $option], $options),
       '#picker_clear_label' => $clear_label,
+      '#picker_appearance' => 'pill',
       // Like core form elements, a picker can sit in a details group.
       '#process' => [[PickerValue::class, 'processGroup']],
       '#pre_render' => [[PickerValue::class, 'preRenderGroup'], [self::class, 'renderPicker']],
@@ -107,6 +108,7 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
     $props = [
       'name' => $element['#name'],
       'label' => $element['#picker_label'],
+      'appearance' => $element['#picker_appearance'],
       'icon' => $element['#picker_icon'],
       'picker_id' => $element['#id'],
       'multiple' => FALSE,
@@ -121,6 +123,9 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
     ];
     if (isset($options[$value])) {
       $props['value_label'] = $options[$value]['label'];
+    }
+    if (!empty($element['#picker_help'])) {
+      $props['help'] = $element['#picker_help'];
     }
     if (!empty($element['#picker_search_url'])) {
       $props['search_url'] = $element['#picker_search_url'];
@@ -172,13 +177,32 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
     $this->addProject($form, $form_state, $defaults, $read_only || $foreign);
     $this->addTicket($form, $form_state, $defaults, $read_only);
     $this->addDescription($form, $entry, $read_only);
+    $form['non_billable'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Non-billable'),
+      '#description' => $this->t('Counts as your time and against the budget, never on a billing sheet.'),
+      '#default_value' => (bool) $entry?->isNonBillable(),
+      // Time on a billing sheet stays billable.
+      '#disabled' => $read_only || $entry?->get('billing_sheet_id')->isEmpty() === FALSE,
+    ];
     $this->addActions($form, $entry, $account, $read_only, $destination);
     // Record time asks in the reader's order: what for, when, how long, what.
-    foreach (['project' => -30, 'ticket_wrapper' => -29, 'work_date' => -20, 'duration' => -19, 'description' => -10] as $name => $weight) {
+    $weights = [
+      'project' => -30,
+      'ticket_wrapper' => -29,
+      'work_date' => -20,
+      'duration' => -19,
+      'description' => -10,
+      'non_billable' => -9,
+    ];
+    foreach ($weights as $name => $weight) {
       $form[$name]['#weight'] = $weight;
     }
     if ($entry instanceof Worklog) {
       $this->addContext($form, $entry, $defaults, $account);
+      if ($read_only || !$entry->isProposed()) {
+        $this->addChange($form);
+      }
       $form['#cache']['tags'][] = 'bb_track_worklog_change_list';
       $form += $this->changes?->section($entry) ?? [];
     }
@@ -186,7 +210,7 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
   }
 
   /**
-   * Leads an existing row with its fixed context; targets sit behind Change.
+   * Leads an existing row with its fixed context.
    *
    * @param array $form
    *   The form.
@@ -231,6 +255,15 @@ final class WorklogFormLayout implements TrustedCallbackInterface {
         ],
       ],
     ];
+  }
+
+  /**
+   * Puts date, project and ticket of an existing row behind Change.
+   *
+   * @param array $form
+   *   The form.
+   */
+  private function addChange(array &$form): void {
     $form['change'] = [
       '#type' => 'details',
       '#title' => $this->t('Change date, project or ticket'),

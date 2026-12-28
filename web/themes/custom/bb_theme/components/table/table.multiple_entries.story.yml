@@ -1,0 +1,63 @@
+component: bb_theme:table
+name: Multiple entries
+props:
+  columns:
+    - key: label
+      label: Project and ticket
+      row_header: true
+    - key: mon_14
+      label: Mon 14
+      num: true
+    - key: tue_15
+      label: Tue 15
+      num: true
+    - key: wed_16
+      label: Wed 16
+      num: true
+    - key: thu_17
+      label: Thu 17
+      num: true
+  rows:
+    - cells:
+        label:
+          kind: text
+          value: Media Library – Maintenance
+        mon_14:
+          kind: entries
+          value: '1:00'
+          count: 2
+          label: Mon 14 · Media Library – Maintenance, 1:00, 2 entries, edit
+          exact: 2 entries · 0:45 + 0:15 · click to edit
+          url: /time/week/cell/2026-12-14/3/0
+          look: recorded
+          hx:
+            get: /time/week/cell/2026-12-14/3/0?_wrapper_format=island_dialog
+            target: '#bakers-overlay'
+            select: dialog:not(dialog dialog)
+            swap: innerHTML
+        tue_15:
+          kind: entries
+          value: '2:30'
+          count: 3
+          label: Tue 15 · Media Library – Maintenance, 2:30, 3 entries, edit
+          exact: 3 entries · 1:00 + 1:00 + 0:30 · click to edit
+          url: /time/week/cell/2026-12-15/3/0
+          look: proposed
+        wed_16:
+          kind: entries
+          value: '0:45'
+          count: 2
+          label: Wed 16 · Media Library – Maintenance, 0:45, 2 entries, edit
+          exact: 2 entries · 0:30 + 0:15 · click to edit
+          url: /time/week/cell/2026-12-16/3/0
+          look: error
+          described_by: story-entries-error
+        thu_17:
+          kind: input
+          name: cells[thu_17:3:0][duration]
+          value: '0:45'
+          label: Thu 17 · Media Library – Maintenance
+          look: recorded
+      errors:
+        - id: story-entries-error
+          text: Wed 16 was changed in another window. Your value was not saved.

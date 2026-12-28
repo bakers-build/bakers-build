@@ -14,6 +14,9 @@ props:
     dismissible:
       type: boolean
       title: Dismissible
+    meta:
+      type: string
+      title: Meta
   required:
     - title
 slots:
@@ -23,3 +26,5 @@ slots:
     title: Body
   actions:
     title: Actions
+  actions_start:
+    title: Leading action

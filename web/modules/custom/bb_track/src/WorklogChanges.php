@@ -22,7 +22,15 @@ final class WorklogChanges {
   /**
    * Audited fields.
    */
-  public const FIELDS = ['work_date', 'duration_seconds', 'description', 'project_id', 'ticket_id', 'account_id'];
+  public const FIELDS = [
+    'work_date',
+    'duration_seconds',
+    'description',
+    'project_id',
+    'ticket_id',
+    'account_id',
+    'billing_status',
+  ];
 
   /**
    * Constructs the service.
@@ -44,7 +52,11 @@ final class WorklogChanges {
     $storage = $this->entityTypeManager->getStorage('bb_track_worklog_change');
     foreach (self::FIELDS as $field) {
       // Stored values decide; labels such as account names need not be unique.
-      if ($original->get($field)->getString() !== $entry->get($field)->getString()) {
+      $changed = $field === 'billing_status'
+        // Only the non-billable switch; billing sheets log their own changes.
+        ? $original->isNonBillable() !== $entry->isNonBillable()
+        : $original->get($field)->getString() !== $entry->get($field)->getString();
+      if ($changed) {
         $storage->create([
           'worklog_id' => $entry->id(),
           'editor_id' => $editor,
@@ -90,6 +102,7 @@ final class WorklogChanges {
       'project_id' => $this->t('Project'),
       'ticket_id' => $this->t('Ticket'),
       'account_id' => $this->t('Billing account'),
+      'billing_status' => $this->t('Non-billable'),
     ];
     $section = [
       '#type' => 'details',
@@ -154,6 +167,7 @@ final class WorklogChanges {
     $item = $entry->get($field);
     return match ($field) {
       'duration_seconds' => WorklogFormLayout::formatDuration((int) $item->value),
+      'billing_status' => (string) ($entry->isNonBillable() ? $this->t('Yes') : $this->t('No')),
       'work_date', 'description' => (string) $item->value,
       default => (string) ($item->entity?->label() ?? ($item->target_id ?? '')),
     };

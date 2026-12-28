@@ -1,0 +1,19 @@
+component: bb_theme:property_pill
+name: Facet
+props:
+  appearance: facet
+  name: account
+  label: Billing account
+  picker_id: story-property-pill-account
+  aria_label: Change billing account. Currently Harbour Portal (WP 2) · default.
+  value_label: Harbour Portal (WP 2) · default
+  values:
+    - '7'
+  help: Resolved from the ticket. Change it only for an exception.
+  options:
+    - value: '7'
+      label: Harbour Portal (WP 2) · default
+      selected: true
+    - value: '9'
+      label: Harbour Portal · Support
+      selected: false

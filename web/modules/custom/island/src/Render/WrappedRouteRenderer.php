@@ -53,6 +53,16 @@ class WrappedRouteRenderer extends HtmxRenderer {
   public const string ACTIONS_SLOT_PROPERTY = '#island_hull_actions';
 
   /**
+   * The render-array property carrying further `props` and `slots` of the hull.
+   *
+   * For what the hull component declares beyond this renderer's own, e.g. a
+   * badge; the renderer's own title, message, body and actions win. A
+   * `prepare` callable receives and returns the main content before the
+   * message region renders, e.g. to keep field errors out of it.
+   */
+  public const string HULL_PROPERTY = '#island_hull';
+
+  /**
    * The render-array property carrying attributes for the message region.
    *
    * Rendered on an inner element, never on the region itself; see
@@ -163,6 +173,9 @@ HTMX_RESPONSE,
       return $main_content;
     }
 
+    if (isset($main_content[self::HULL_PROPERTY]['prepare'])) {
+      $main_content = $main_content[self::HULL_PROPERTY]['prepare']($main_content);
+    }
     $slots = [
       'message' => $this->messageRegion($main_content[self::MESSAGE_ATTRIBUTES_PROPERTY] ?? []),
       'body' => $main_content,
@@ -177,8 +190,8 @@ HTMX_RESPONSE,
     return [
       '#type' => 'component',
       '#component' => $this->hullComponent,
-      '#props' => $this->hullProps($title),
-      '#slots' => $slots,
+      '#props' => $this->hullProps($title) + ($main_content[self::HULL_PROPERTY]['props'] ?? []),
+      '#slots' => $slots + ($main_content[self::HULL_PROPERTY]['slots'] ?? []),
     ];
   }
 

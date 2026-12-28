@@ -28,6 +28,13 @@ props:
     disabled:
       type: boolean
       title: Disabled
+    type:
+      type: string
+      enum: [checkbox, radio]
+      title: Type
+      description: >-
+        The input type for a caller without Drupal attributes, such as a scene;
+        an attribute `type` wins.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

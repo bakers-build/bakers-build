@@ -5,7 +5,7 @@
    as one line, the hint in its own case. #}
 {% set is_line = layout|default('card') == 'line' %}
 {% set caption = 'md:hidden text-label text-text-light' %}
-{% set field_label = '[&_label]:flex [&_label]:items-baseline [&_label]:gap-inline-xs [&_label>span]:shrink-0 [&_label>span]:whitespace-nowrap [&_label>span+span]:normal-case [&_label>span+span]:tracking-normal' %}
+{% set field_label = '[&_label]:flex [&_label]:items-baseline [&_label]:gap-inline-xs [&_label>span]:shrink-0 [&_label>span]:whitespace-nowrap' %}
 <div{{ (attributes ?: create_attribute()).addClass(is_line
     ? ['relative', 'flex', 'items-center', 'max-md:items-end', 'max-md:flex-wrap', 'gap-inline']
     : ['relative', 'flex', 'flex-col', 'gap-group', 'rounded-sm', 'border', 'border-border', 'bg-surface', 'p-group']
@@ -26,7 +26,7 @@
     <div class="flex w-touch shrink-0 justify-center *:text-stat-value *:font-normal">{{ remove }}</div>
   {% else %}
     <div class="flex max-md:flex-col items-start gap-group">
-      <div class="w-40 max-md:w-full shrink-0 {{ field_label }}">{{ narrow }}</div>
+      <div class="w-44 max-md:w-full shrink-0 {{ field_label }}">{{ narrow }}</div>
       <div class="flex-1 max-md:w-full min-w-0 {{ field_label }}">{{ wide }}</div>
     </div>
     {% if option or remove %}
