@@ -14,7 +14,7 @@ Feature: Workspace leads read the billing report of their workspace
     And I click the tab "Billing report"
     Then the tab "Billing report" is current
     And the page heading is "Insights"
-    And the page header describes the screen as "Hours per billing account, project and ticket. Amounts are on the billing sheets."
+    And the page header describes the screen as "Hours per billing account, project and ticket; amounts are on the billing sheets."
     And the rail marks "Insights" as current
     And the page shows "proposed time is excluded"
 
