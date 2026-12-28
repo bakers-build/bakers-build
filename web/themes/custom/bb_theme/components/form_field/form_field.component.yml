@@ -38,6 +38,13 @@ props:
     disabled:
       type: boolean
       title: Disabled
+    width:
+      type: string
+      title: Width
+      enum: [full, narrow]
+      description: >-
+        `narrow` is the 160 px column of a short value: an amount, a date, a
+        month. Full width below md. Default `full`.
 slots:
   label:
     title: Label

@@ -2986,18 +2986,10 @@ scenes:
                                           kind: badge
                                           label: Archived
                                           tone: offline
-  - name: project-detail-billing (new account)
+  - name: billing-account-dialog-time-and-materials
     group: Actions
     section: projects
-    docs: >-
-      THE CREATE DIALOG OF THE BILLING FACE (BB-666), in the shell's `overlay`
-      over the billing face it was opened from (`action-pattern.md` › *Create
-      and edit surfaces*).
-
-
-      NAME AND BILLING TYPE, NOTHING ELSE: no ticket field — tickets link on the
-      ticket — and no default switch — Make default is a row action. Edit opens
-      the same dialog filled in, titled Edit billing account, submitting Save.
+    docs: 'Edit a time and materials account: budget kind, hourly rate, budget and monthly reset.'
     items:
       - scene: design-system:shell
         with:
@@ -3016,40 +3008,31 @@ scenes:
                           label: Project sections
                           items:
                             - label: Overview
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
                               active: false
                             - label: Board
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-board
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-board
                               active: false
                             - label: Tickets
-                              url: >-
-                                /?path=/story/designbook-sections-tickets-scenes--ticket-list
+                              url: /?path=/story/designbook-sections-tickets-scenes--ticket-list
                               active: false
                             - label: Time
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-time
+                              url: /?path=/story/designbook-sections-projects-scenes--project-time
                               active: false
                             - label: Insights
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-stats
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-stats
                               active: false
                             - label: Runs
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-runs
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-runs
                               active: false
                             - label: Members
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-members
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-members
                               active: false
                             - label: Billing
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
                               active: true
                             - label: Settings
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-settings
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-settings
                               active: false
                       actions:
                         component: bb_theme:button
@@ -3096,9 +3079,7 @@ scenes:
                                     emphasis: faint
                                   tickets:
                                     kind: text
-                                    value: >-
-                                      Booked for every ticket without its own
-                                      account
+                                    value: Booked for every ticket without its own account
                                     emphasis: faint
                                   default:
                                     kind: badge
@@ -3189,45 +3170,215 @@ scenes:
             - component: bb_theme:dialog
               props:
                 open: true
-                title: New billing account
-                label: New billing account
+                title: Edit billing account
+                id: billing-account-dialog
                 dismissible: true
               slots:
                 body:
-                  - component: bb_theme:form
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: md
                     slots:
-                      lines:
-                        - component: bb_theme:form_input
+                      content:
+                        - component: bb_theme:form_field
                           props:
-                            type: text
+                            type: textfield
                             name: name
-                            id: billing-account-name
-                            required: true
-                            placeholder: What is this billing account called
-                            value: ''
-                      pills:
-                        - component: bb_theme:property_pill
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: name
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Name
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: text
+                                  id: name
+                                  name: name
+                                  value: Harbour Portal (WP 5.1)
+                        - component: bb_theme:zone
                           props:
-                            name: billing_type
-                            label: Billing type
-                            icon: project
-                            picker_id: billing-account-type
-                            aria_label: Change billing type. Currently Internal.
-                            value_label: Internal
-                            values:
-                              - internal
-                            open: false
-                            multiple: false
-                            options:
-                              - value: time_material
-                                label: Time & Material
-                                selected: false
-                              - value: fixed_price
-                                label: Fixed Price
-                                selected: false
-                              - value: internal
-                                label: Internal
-                                selected: true
+                            inset: none
+                            gap: lg
+                            direction: row
+                          slots:
+                            content:
+                              - component: bb_theme:segmented_control
+                                props:
+                                  label: Type
+                                  name: billing_type
+                                  items:
+                                    - label: Time & materials
+                                      value: time_material
+                                      active: true
+                                    - label: Fixed fee
+                                      value: fixed_fee
+                                    - label: Non-billable
+                                      value: non_billable
+                              - component: bb_theme:segmented_control
+                                props:
+                                  label: Budget
+                                  name: budget_kind
+                                  items:
+                                    - label: No budget
+                                      value: none
+                                    - label: Hours
+                                      value: hours
+                                    - label: Amount
+                                      value: amount
+                                      active: true
+                        - component: bb_theme:form_field
+                          props:
+                            type: number
+                            name: hourly_rate
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                            width: narrow
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: hourly_rate
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Hourly rate in €
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: number
+                                  id: hourly_rate
+                                  name: hourly_rate
+                                  value: '110'
+                        - component: bb_theme:form_field
+                          props:
+                            type: number
+                            name: budget_value
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                            width: narrow
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: budget_value
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Budget in €
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: number
+                                  id: budget_value
+                                  name: budget_value
+                                  value: '58080'
+                        - component: bb_theme:form_field
+                          props:
+                            type: checkbox
+                            name: budget_resets_monthly
+                            title_display: after
+                            label_display: after
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: budget_resets_monthly
+                                  inline: true
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Budget resets every month
+                                        as: span
+                            children:
+                              - component: bb_theme:form_check
+                                props:
+                                  type: checkbox
+                                  id: budget_resets_monthly
+                                  name: budget_resets_monthly
+                                  value: '1'
+                                  checked: false
+                        - component: bb_theme:text
+                          props:
+                            text: Recorded time is billed at the hourly rate. The budget only warns; red marks an exceeded budget.
+                            size: meta
+                            tone: light
+                        - component: bb_theme:form_field
+                          props:
+                            type: textfield
+                            name: external_id
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: external_id
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: External ID
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: text
+                                  id: external_id
+                                  name: external_id
+                                  value: ''
+                            description:
+                              - component: bb_theme:text
+                                props:
+                                  text: ID in the external billing system, e.g. a Harvest project ID.
+                                  as: span
+                                  size: meta
+                        - component: bb_theme:form_field
+                          props:
+                            type: checkbox
+                            name: active
+                            title_display: after
+                            label_display: after
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: active
+                                  inline: true
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Active
+                                        as: span
+                            children:
+                              - component: bb_theme:form_check
+                                props:
+                                  type: checkbox
+                                  id: active
+                                  name: active
+                                  value: '1'
+                                  checked: true
                 actions:
                   - component: bb_theme:button
                     props:
@@ -3236,5 +3387,2079 @@ scenes:
                   - component: bb_theme:button
                     props:
                       variant: primary
-                      label: Create billing account
+                      label: Save changes
+                      type: submit
+  - name: billing-account-dialog-fixed-single
+    group: Actions
+    section: projects
+    docs: 'Edit a fixed fee billed once: fee, planned billing and the internal hourly rate.'
+    items:
+      - scene: design-system:shell
+        with:
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Billing
+                      description: Who recorded time on this project is billed to
+                    slots:
+                      tabs:
+                        component: bb_theme:tabs
+                        props:
+                          label: Project sections
+                          items:
+                            - label: Overview
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              active: false
+                            - label: Board
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-board
+                              active: false
+                            - label: Tickets
+                              url: /?path=/story/designbook-sections-tickets-scenes--ticket-list
+                              active: false
+                            - label: Time
+                              url: /?path=/story/designbook-sections-projects-scenes--project-time
+                              active: false
+                            - label: Insights
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-stats
+                              active: false
+                            - label: Runs
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-runs
+                              active: false
+                            - label: Members
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-members
+                              active: false
+                            - label: Billing
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                              active: true
+                            - label: Settings
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-settings
+                              active: false
+                      actions:
+                        component: bb_theme:button
+                        props:
+                          variant: primary
+                          label: New billing account
+                          icon_only: true
+                        slots:
+                          icon:
+                            component: bb_theme:icon
+                            props:
+                              name: plus
+                              size: sm
+                main:
+                  - component: bb_theme:zone
+                    props:
+                      gap: lg
+                    slots:
+                      content:
+                        - component: bb_theme:list
+                          props:
+                            layout: cards
+                            spacing: comfortable
+                            pattern:
+                              headline:
+                                - name
+                              meta:
+                                - type
+                                - tickets
+                              right:
+                                - default
+                                - make_default
+                                - edit
+                                - archive
+                            items:
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: bakers.build Platform internal
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Internal
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: Booked for every ticket without its own account
+                                    emphasis: faint
+                                  default:
+                                    kind: badge
+                                    label: Default
+                                    tone: running
+                                    dot: true
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: Kunde X maintenance
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Time & Material
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: Linked to BB-12, BB-40
+                                    emphasis: faint
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: Relaunch fixed price
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Fixed Price
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: No linked tickets
+                                    emphasis: faint
+                                  make_default:
+                                    kind: action
+                                    label: Make default
+                                    variant: ghost
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
+                        - component: bb_theme:collapsible
+                          props:
+                            open: false
+                          slots:
+                            label: Archived accounts (1)
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: cards
+                                  spacing: comfortable
+                                  pattern:
+                                    headline:
+                                      - name
+                                    meta:
+                                      - type
+                                    right:
+                                      - state
+                                  items:
+                                    - cells:
+                                        name:
+                                          kind: text
+                                          value: Pilot phase
+                                        type:
+                                          kind: text
+                                          value: Fixed Price
+                                          emphasis: faint
+                                        state:
+                                          kind: badge
+                                          label: Archived
+                                          tone: offline
+          overlay:
+            - component: bb_theme:dialog
+              props:
+                open: true
+                title: Edit billing account
+                id: billing-account-dialog
+                dismissible: true
+              slots:
+                body:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: md
+                    slots:
+                      content:
+                        - component: bb_theme:form_field
+                          props:
+                            type: textfield
+                            name: name
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: name
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Name
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: text
+                                  id: name
+                                  name: name
+                                  value: Relaunch Website
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: lg
+                            direction: row
+                          slots:
+                            content:
+                              - component: bb_theme:segmented_control
+                                props:
+                                  label: Type
+                                  name: billing_type
+                                  items:
+                                    - label: Time & materials
+                                      value: time_material
+                                    - label: Fixed fee
+                                      value: fixed_fee
+                                      active: true
+                                    - label: Non-billable
+                                      value: non_billable
+                              - component: bb_theme:segmented_control
+                                props:
+                                  label: Fee
+                                  name: fee_kind
+                                  items:
+                                    - label: Single
+                                      value: single
+                                      active: true
+                                    - label: Milestones
+                                      value: milestones
+                                    - label: Monthly
+                                      value: monthly
+                        - component: bb_theme:form_field
+                          props:
+                            type: number
+                            name: fixed_fee
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                            width: narrow
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: fixed_fee
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Fee in €
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: number
+                                  id: fixed_fee
+                                  name: fixed_fee
+                                  value: '24000'
+                        - component: bb_theme:form_field
+                          props:
+                            type: date
+                            name: fee_planned
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                            width: narrow
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: fee_planned
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Planned billing
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: date
+                                  id: fee_planned
+                                  name: fee_planned
+                                  value: '2027-01-15'
+                        - component: bb_theme:form_field
+                          props:
+                            type: number
+                            name: hourly_rate
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                            width: narrow
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: hourly_rate
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Internal hourly rate in €
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: number
+                                  id: hourly_rate
+                                  name: hourly_rate
+                                  value: '110'
+                        - component: bb_theme:text
+                          props:
+                            text: The fee is ready to bill as one amount once you release it on the account page, after the customer has accepted the project. The internal rate only measures use against the fee.
+                            size: meta
+                            tone: light
+                        - component: bb_theme:form_field
+                          props:
+                            type: textfield
+                            name: external_id
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: external_id
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: External ID
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: text
+                                  id: external_id
+                                  name: external_id
+                                  value: ''
+                            description:
+                              - component: bb_theme:text
+                                props:
+                                  text: ID in the external billing system, e.g. a Harvest project ID.
+                                  as: span
+                                  size: meta
+                        - component: bb_theme:form_field
+                          props:
+                            type: checkbox
+                            name: active
+                            title_display: after
+                            label_display: after
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: active
+                                  inline: true
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Active
+                                        as: span
+                            children:
+                              - component: bb_theme:form_check
+                                props:
+                                  type: checkbox
+                                  id: active
+                                  name: active
+                                  value: '1'
+                                  checked: true
+                actions:
+                  - component: bb_theme:button
+                    props:
+                      variant: ghost
+                      label: Cancel
+                  - component: bb_theme:button
+                    props:
+                      variant: primary
+                      label: Save changes
+                      type: submit
+  - name: billing-account-dialog-fixed-milestones
+    group: Actions
+    section: projects
+    docs: 'Edit a fixed fee billed by milestone: one line per milestone, with count and sum.'
+    items:
+      - scene: design-system:shell
+        with:
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Billing
+                      description: Who recorded time on this project is billed to
+                    slots:
+                      tabs:
+                        component: bb_theme:tabs
+                        props:
+                          label: Project sections
+                          items:
+                            - label: Overview
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              active: false
+                            - label: Board
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-board
+                              active: false
+                            - label: Tickets
+                              url: /?path=/story/designbook-sections-tickets-scenes--ticket-list
+                              active: false
+                            - label: Time
+                              url: /?path=/story/designbook-sections-projects-scenes--project-time
+                              active: false
+                            - label: Insights
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-stats
+                              active: false
+                            - label: Runs
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-runs
+                              active: false
+                            - label: Members
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-members
+                              active: false
+                            - label: Billing
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                              active: true
+                            - label: Settings
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-settings
+                              active: false
+                      actions:
+                        component: bb_theme:button
+                        props:
+                          variant: primary
+                          label: New billing account
+                          icon_only: true
+                        slots:
+                          icon:
+                            component: bb_theme:icon
+                            props:
+                              name: plus
+                              size: sm
+                main:
+                  - component: bb_theme:zone
+                    props:
+                      gap: lg
+                    slots:
+                      content:
+                        - component: bb_theme:list
+                          props:
+                            layout: cards
+                            spacing: comfortable
+                            pattern:
+                              headline:
+                                - name
+                              meta:
+                                - type
+                                - tickets
+                              right:
+                                - default
+                                - make_default
+                                - edit
+                                - archive
+                            items:
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: bakers.build Platform internal
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Internal
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: Booked for every ticket without its own account
+                                    emphasis: faint
+                                  default:
+                                    kind: badge
+                                    label: Default
+                                    tone: running
+                                    dot: true
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: Kunde X maintenance
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Time & Material
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: Linked to BB-12, BB-40
+                                    emphasis: faint
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: Relaunch fixed price
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Fixed Price
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: No linked tickets
+                                    emphasis: faint
+                                  make_default:
+                                    kind: action
+                                    label: Make default
+                                    variant: ghost
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
+                        - component: bb_theme:collapsible
+                          props:
+                            open: false
+                          slots:
+                            label: Archived accounts (1)
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: cards
+                                  spacing: comfortable
+                                  pattern:
+                                    headline:
+                                      - name
+                                    meta:
+                                      - type
+                                    right:
+                                      - state
+                                  items:
+                                    - cells:
+                                        name:
+                                          kind: text
+                                          value: Pilot phase
+                                        type:
+                                          kind: text
+                                          value: Fixed Price
+                                          emphasis: faint
+                                        state:
+                                          kind: badge
+                                          label: Archived
+                                          tone: offline
+          overlay:
+            - component: bb_theme:dialog
+              props:
+                open: true
+                title: Edit billing account
+                id: billing-account-dialog
+                dismissible: true
+              slots:
+                body:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: md
+                    slots:
+                      content:
+                        - component: bb_theme:form_field
+                          props:
+                            type: textfield
+                            name: name
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: name
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Name
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: text
+                                  id: name
+                                  name: name
+                                  value: Learning Hub (WP 1–5)
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: lg
+                            direction: row
+                          slots:
+                            content:
+                              - component: bb_theme:segmented_control
+                                props:
+                                  label: Type
+                                  name: billing_type
+                                  items:
+                                    - label: Time & materials
+                                      value: time_material
+                                    - label: Fixed fee
+                                      value: fixed_fee
+                                      active: true
+                                    - label: Non-billable
+                                      value: non_billable
+                              - component: bb_theme:segmented_control
+                                props:
+                                  label: Fee
+                                  name: fee_kind
+                                  items:
+                                    - label: Single
+                                      value: single
+                                    - label: Milestones
+                                      value: milestones
+                                      active: true
+                                    - label: Monthly
+                                      value: monthly
+                        - component: bb_theme:form_rows
+                          props:
+                            label: Milestones
+                            layout: lines
+                            head:
+                              wide: Milestone
+                              narrow: Fee in €
+                              date: Planned
+                            summary: 5 milestones · €133,760
+                          slots:
+                            entries:
+                              - component: bb_theme:form_entry
+                                props:
+                                  label: Backend and authentication
+                                  layout: line
+                                  captions:
+                                    wide: Milestone
+                                    narrow: Fee in €
+                                    date: Planned
+                                slots:
+                                  wide:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: textfield
+                                        name: milestone-0
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: milestone-0
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Milestone
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: text
+                                              id: milestone-0
+                                              name: milestone-0
+                                              value: Backend and authentication
+                                  narrow:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: number
+                                        name: fee-0
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: fee-0
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Fee in €
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: number
+                                              id: fee-0
+                                              name: fee-0
+                                              value: '20240'
+                                  date:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: date
+                                        name: planned-0
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: planned-0
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Planned
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: date
+                                              id: planned-0
+                                              name: planned-0
+                                              value: '2026-10-30'
+                                  remove:
+                                    - component: bb_theme:button
+                                      props:
+                                        variant: ghost
+                                        icon_only: true
+                                        label: Remove milestone Backend and authentication
+                                      slots:
+                                        icon: ×
+                              - component: bb_theme:form_entry
+                                props:
+                                  label: Feature development
+                                  layout: line
+                                  captions:
+                                    wide: Milestone
+                                    narrow: Fee in €
+                                    date: Planned
+                                slots:
+                                  wide:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: textfield
+                                        name: milestone-1
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: milestone-1
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Milestone
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: text
+                                              id: milestone-1
+                                              name: milestone-1
+                                              value: Feature development
+                                  narrow:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: number
+                                        name: fee-1
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: fee-1
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Fee in €
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: number
+                                              id: fee-1
+                                              name: fee-1
+                                              value: '86240'
+                                  date:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: date
+                                        name: planned-1
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: planned-1
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Planned
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: date
+                                              id: planned-1
+                                              name: planned-1
+                                              value: '2026-12-15'
+                                  remove:
+                                    - component: bb_theme:button
+                                      props:
+                                        variant: ghost
+                                        icon_only: true
+                                        label: Remove milestone Feature development
+                                      slots:
+                                        icon: ×
+                              - component: bb_theme:form_entry
+                                props:
+                                  label: Library and portal integration
+                                  layout: line
+                                  captions:
+                                    wide: Milestone
+                                    narrow: Fee in €
+                                    date: Planned
+                                slots:
+                                  wide:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: textfield
+                                        name: milestone-2
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: milestone-2
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Milestone
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: text
+                                              id: milestone-2
+                                              name: milestone-2
+                                              value: Library and portal integration
+                                  narrow:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: number
+                                        name: fee-2
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: fee-2
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Fee in €
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: number
+                                              id: fee-2
+                                              name: fee-2
+                                              value: '5280'
+                                  date:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: date
+                                        name: planned-2
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: planned-2
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Planned
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: date
+                                              id: planned-2
+                                              name: planned-2
+                                              value: '2027-04-15'
+                                  remove:
+                                    - component: bb_theme:button
+                                      props:
+                                        variant: ghost
+                                        icon_only: true
+                                        label: Remove milestone Library and portal integration
+                                      slots:
+                                        icon: ×
+                              - component: bb_theme:form_entry
+                                props:
+                                  label: Testing and go-live
+                                  layout: line
+                                  captions:
+                                    wide: Milestone
+                                    narrow: Fee in €
+                                    date: Planned
+                                slots:
+                                  wide:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: textfield
+                                        name: milestone-3
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: milestone-3
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Milestone
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: text
+                                              id: milestone-3
+                                              name: milestone-3
+                                              value: Testing and go-live
+                                  narrow:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: number
+                                        name: fee-3
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: fee-3
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Fee in €
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: number
+                                              id: fee-3
+                                              name: fee-3
+                                              value: '13200'
+                                  date:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: date
+                                        name: planned-3
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: planned-3
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Planned
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: date
+                                              id: planned-3
+                                              name: planned-3
+                                              value: '2027-04-15'
+                                  remove:
+                                    - component: bb_theme:button
+                                      props:
+                                        variant: ghost
+                                        icon_only: true
+                                        label: Remove milestone Testing and go-live
+                                      slots:
+                                        icon: ×
+                              - component: bb_theme:form_entry
+                                props:
+                                  label: Deregistration, anonymisation, deletion
+                                  layout: line
+                                  captions:
+                                    wide: Milestone
+                                    narrow: Fee in €
+                                    date: Planned
+                                slots:
+                                  wide:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: textfield
+                                        name: milestone-4
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: milestone-4
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Milestone
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: text
+                                              id: milestone-4
+                                              name: milestone-4
+                                              value: Deregistration, anonymisation, deletion
+                                  narrow:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: number
+                                        name: fee-4
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: fee-4
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Fee in €
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: number
+                                              id: fee-4
+                                              name: fee-4
+                                              value: '8800'
+                                  date:
+                                    - component: bb_theme:form_field
+                                      props:
+                                        type: date
+                                        name: planned-4
+                                        title_display: invisible
+                                        label_display: invisible
+                                        description_display: after
+                                      slots:
+                                        label:
+                                          - component: bb_theme:form_label
+                                            props:
+                                              for: planned-4
+                                              title_display: invisible
+                                            slots:
+                                              title:
+                                                - component: bb_theme:text
+                                                  props:
+                                                    text: Planned
+                                                    as: span
+                                        children:
+                                          - component: bb_theme:form_input
+                                            props:
+                                              type: date
+                                              id: planned-4
+                                              name: planned-4
+                                              value: '2027-05-15'
+                                  remove:
+                                    - component: bb_theme:button
+                                      props:
+                                        variant: ghost
+                                        icon_only: true
+                                        label: Remove milestone Deregistration, anonymisation, deletion
+                                      slots:
+                                        icon: ×
+                            add:
+                              - component: bb_theme:button
+                                props:
+                                  variant: ghost
+                                  label: Add milestone
+                                slots:
+                                  icon:
+                                    - component: bb_theme:icon
+                                      props:
+                                        name: plus
+                                        size: sm
+                        - component: bb_theme:text
+                          props:
+                            text: The milestone fees are the budget. A milestone is ready to bill once you release it on the account page, after the customer has accepted it; the planned date does not release it. Recorded time counts towards the milestone of its ticket, at the hourly rate.
+                            size: meta
+                            tone: light
+                        - component: bb_theme:form_field
+                          props:
+                            type: number
+                            name: hourly_rate
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                            width: narrow
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: hourly_rate
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Hourly rate in €
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: number
+                                  id: hourly_rate
+                                  name: hourly_rate
+                                  value: '110'
+                        - component: bb_theme:form_field
+                          props:
+                            type: textfield
+                            name: external_id
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: external_id
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: External ID
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: text
+                                  id: external_id
+                                  name: external_id
+                                  value: ''
+                            description:
+                              - component: bb_theme:text
+                                props:
+                                  text: ID in the external billing system, e.g. a Harvest project ID.
+                                  as: span
+                                  size: meta
+                        - component: bb_theme:form_field
+                          props:
+                            type: checkbox
+                            name: active
+                            title_display: after
+                            label_display: after
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: active
+                                  inline: true
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Active
+                                        as: span
+                            children:
+                              - component: bb_theme:form_check
+                                props:
+                                  type: checkbox
+                                  id: active
+                                  name: active
+                                  value: '1'
+                                  checked: true
+                actions:
+                  - component: bb_theme:button
+                    props:
+                      variant: ghost
+                      label: Cancel
+                  - component: bb_theme:button
+                    props:
+                      variant: primary
+                      label: Save changes
+                      type: submit
+  - name: billing-account-dialog-fixed-monthly
+    group: Actions
+    section: projects
+    docs: 'Edit a fixed fee billed every month: fee per month, first and last month.'
+    items:
+      - scene: design-system:shell
+        with:
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Billing
+                      description: Who recorded time on this project is billed to
+                    slots:
+                      tabs:
+                        component: bb_theme:tabs
+                        props:
+                          label: Project sections
+                          items:
+                            - label: Overview
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              active: false
+                            - label: Board
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-board
+                              active: false
+                            - label: Tickets
+                              url: /?path=/story/designbook-sections-tickets-scenes--ticket-list
+                              active: false
+                            - label: Time
+                              url: /?path=/story/designbook-sections-projects-scenes--project-time
+                              active: false
+                            - label: Insights
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-stats
+                              active: false
+                            - label: Runs
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-runs
+                              active: false
+                            - label: Members
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-members
+                              active: false
+                            - label: Billing
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                              active: true
+                            - label: Settings
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-settings
+                              active: false
+                      actions:
+                        component: bb_theme:button
+                        props:
+                          variant: primary
+                          label: New billing account
+                          icon_only: true
+                        slots:
+                          icon:
+                            component: bb_theme:icon
+                            props:
+                              name: plus
+                              size: sm
+                main:
+                  - component: bb_theme:zone
+                    props:
+                      gap: lg
+                    slots:
+                      content:
+                        - component: bb_theme:list
+                          props:
+                            layout: cards
+                            spacing: comfortable
+                            pattern:
+                              headline:
+                                - name
+                              meta:
+                                - type
+                                - tickets
+                              right:
+                                - default
+                                - make_default
+                                - edit
+                                - archive
+                            items:
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: bakers.build Platform internal
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Internal
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: Booked for every ticket without its own account
+                                    emphasis: faint
+                                  default:
+                                    kind: badge
+                                    label: Default
+                                    tone: running
+                                    dot: true
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: Kunde X maintenance
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Time & Material
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: Linked to BB-12, BB-40
+                                    emphasis: faint
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: Relaunch fixed price
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Fixed Price
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: No linked tickets
+                                    emphasis: faint
+                                  make_default:
+                                    kind: action
+                                    label: Make default
+                                    variant: ghost
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
+                        - component: bb_theme:collapsible
+                          props:
+                            open: false
+                          slots:
+                            label: Archived accounts (1)
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: cards
+                                  spacing: comfortable
+                                  pattern:
+                                    headline:
+                                      - name
+                                    meta:
+                                      - type
+                                    right:
+                                      - state
+                                  items:
+                                    - cells:
+                                        name:
+                                          kind: text
+                                          value: Pilot phase
+                                        type:
+                                          kind: text
+                                          value: Fixed Price
+                                          emphasis: faint
+                                        state:
+                                          kind: badge
+                                          label: Archived
+                                          tone: offline
+          overlay:
+            - component: bb_theme:dialog
+              props:
+                open: true
+                title: Edit billing account
+                id: billing-account-dialog
+                dismissible: true
+              slots:
+                body:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: md
+                    slots:
+                      content:
+                        - component: bb_theme:form_field
+                          props:
+                            type: textfield
+                            name: name
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: name
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Name
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: text
+                                  id: name
+                                  name: name
+                                  value: Media Library – Maintenance
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: lg
+                            direction: row
+                          slots:
+                            content:
+                              - component: bb_theme:segmented_control
+                                props:
+                                  label: Type
+                                  name: billing_type
+                                  items:
+                                    - label: Time & materials
+                                      value: time_material
+                                    - label: Fixed fee
+                                      value: fixed_fee
+                                      active: true
+                                    - label: Non-billable
+                                      value: non_billable
+                              - component: bb_theme:segmented_control
+                                props:
+                                  label: Fee
+                                  name: fee_kind
+                                  items:
+                                    - label: Single
+                                      value: single
+                                    - label: Milestones
+                                      value: milestones
+                                    - label: Monthly
+                                      value: monthly
+                                      active: true
+                        - component: bb_theme:form_field
+                          props:
+                            type: number
+                            name: fixed_fee
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                            width: narrow
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: fixed_fee
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Fee per month in €
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: number
+                                  id: fixed_fee
+                                  name: fixed_fee
+                                  value: '4500'
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: lg
+                            direction: row
+                          slots:
+                            content:
+                              - component: bb_theme:form_field
+                                props:
+                                  type: date
+                                  name: month_first
+                                  title_display: before
+                                  label_display: before
+                                  description_display: after
+                                  width: narrow
+                                slots:
+                                  label:
+                                    - component: bb_theme:form_label
+                                      props:
+                                        for: month_first
+                                      slots:
+                                        title:
+                                          - component: bb_theme:text
+                                            props:
+                                              text: First month
+                                              as: span
+                                  children:
+                                    - component: bb_theme:form_input
+                                      props:
+                                        type: month
+                                        id: month_first
+                                        name: month_first
+                                        value: 2026-08
+                              - component: bb_theme:form_field
+                                props:
+                                  type: date
+                                  name: month_last
+                                  title_display: before
+                                  label_display: before
+                                  description_display: after
+                                  width: narrow
+                                slots:
+                                  label:
+                                    - component: bb_theme:form_label
+                                      props:
+                                        for: month_last
+                                      slots:
+                                        title:
+                                          - component: bb_theme:text
+                                            props:
+                                              text: Last month
+                                              as: span
+                                  children:
+                                    - component: bb_theme:form_input
+                                      props:
+                                        type: month
+                                        id: month_last
+                                        name: month_last
+                                        value: 2027-07
+                        - component: bb_theme:form_field
+                          props:
+                            type: number
+                            name: hourly_rate
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                            width: narrow
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: hourly_rate
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Hourly rate in €
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: number
+                                  id: hourly_rate
+                                  name: hourly_rate
+                                  value: '110'
+                        - component: bb_theme:text
+                          props:
+                            text: Each month is ready to bill once it has ended, without a release. The monthly fee is also the month's budget. Leave the last month empty for an open-ended agreement.
+                            size: meta
+                            tone: light
+                        - component: bb_theme:form_field
+                          props:
+                            type: textfield
+                            name: external_id
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: external_id
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: External ID
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: text
+                                  id: external_id
+                                  name: external_id
+                                  value: ''
+                            description:
+                              - component: bb_theme:text
+                                props:
+                                  text: ID in the external billing system, e.g. a Harvest project ID.
+                                  as: span
+                                  size: meta
+                        - component: bb_theme:form_field
+                          props:
+                            type: checkbox
+                            name: active
+                            title_display: after
+                            label_display: after
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: active
+                                  inline: true
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Active
+                                        as: span
+                            children:
+                              - component: bb_theme:form_check
+                                props:
+                                  type: checkbox
+                                  id: active
+                                  name: active
+                                  value: '1'
+                                  checked: true
+                actions:
+                  - component: bb_theme:button
+                    props:
+                      variant: ghost
+                      label: Cancel
+                  - component: bb_theme:button
+                    props:
+                      variant: primary
+                      label: Save changes
+                      type: submit
+  - name: billing-account-dialog-non-billable
+    group: Actions
+    section: projects
+    docs: 'Edit a non-billable account: a budget in hours and no rate.'
+    items:
+      - scene: design-system:shell
+        with:
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Billing
+                      description: Who recorded time on this project is billed to
+                    slots:
+                      tabs:
+                        component: bb_theme:tabs
+                        props:
+                          label: Project sections
+                          items:
+                            - label: Overview
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              active: false
+                            - label: Board
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-board
+                              active: false
+                            - label: Tickets
+                              url: /?path=/story/designbook-sections-tickets-scenes--ticket-list
+                              active: false
+                            - label: Time
+                              url: /?path=/story/designbook-sections-projects-scenes--project-time
+                              active: false
+                            - label: Insights
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-stats
+                              active: false
+                            - label: Runs
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-runs
+                              active: false
+                            - label: Members
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-members
+                              active: false
+                            - label: Billing
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                              active: true
+                            - label: Settings
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-settings
+                              active: false
+                      actions:
+                        component: bb_theme:button
+                        props:
+                          variant: primary
+                          label: New billing account
+                          icon_only: true
+                        slots:
+                          icon:
+                            component: bb_theme:icon
+                            props:
+                              name: plus
+                              size: sm
+                main:
+                  - component: bb_theme:zone
+                    props:
+                      gap: lg
+                    slots:
+                      content:
+                        - component: bb_theme:list
+                          props:
+                            layout: cards
+                            spacing: comfortable
+                            pattern:
+                              headline:
+                                - name
+                              meta:
+                                - type
+                                - tickets
+                              right:
+                                - default
+                                - make_default
+                                - edit
+                                - archive
+                            items:
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: bakers.build Platform internal
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Internal
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: Booked for every ticket without its own account
+                                    emphasis: faint
+                                  default:
+                                    kind: badge
+                                    label: Default
+                                    tone: running
+                                    dot: true
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: Kunde X maintenance
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Time & Material
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: Linked to BB-12, BB-40
+                                    emphasis: faint
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
+                              - cells:
+                                  name:
+                                    kind: text
+                                    value: Relaunch fixed price
+                                    emphasis: strong
+                                  type:
+                                    kind: text
+                                    value: Fixed Price
+                                    emphasis: faint
+                                  tickets:
+                                    kind: text
+                                    value: No linked tickets
+                                    emphasis: faint
+                                  make_default:
+                                    kind: action
+                                    label: Make default
+                                    variant: ghost
+                                  edit:
+                                    kind: action
+                                    label: Edit
+                                    variant: ghost
+                                  archive:
+                                    kind: action
+                                    label: Archive
+                                    variant: ghost
+                        - component: bb_theme:collapsible
+                          props:
+                            open: false
+                          slots:
+                            label: Archived accounts (1)
+                            content:
+                              - component: bb_theme:list
+                                props:
+                                  layout: cards
+                                  spacing: comfortable
+                                  pattern:
+                                    headline:
+                                      - name
+                                    meta:
+                                      - type
+                                    right:
+                                      - state
+                                  items:
+                                    - cells:
+                                        name:
+                                          kind: text
+                                          value: Pilot phase
+                                        type:
+                                          kind: text
+                                          value: Fixed Price
+                                          emphasis: faint
+                                        state:
+                                          kind: badge
+                                          label: Archived
+                                          tone: offline
+          overlay:
+            - component: bb_theme:dialog
+              props:
+                open: true
+                title: Edit billing account
+                id: billing-account-dialog
+                dismissible: true
+              slots:
+                body:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      gap: md
+                    slots:
+                      content:
+                        - component: bb_theme:form_field
+                          props:
+                            type: textfield
+                            name: name
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: name
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Name
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: text
+                                  id: name
+                                  name: name
+                                  value: Internal training
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            gap: lg
+                            direction: row
+                          slots:
+                            content:
+                              - component: bb_theme:segmented_control
+                                props:
+                                  label: Type
+                                  name: billing_type
+                                  items:
+                                    - label: Time & materials
+                                      value: time_material
+                                    - label: Fixed fee
+                                      value: fixed_fee
+                                    - label: Non-billable
+                                      value: non_billable
+                                      active: true
+                              - component: bb_theme:segmented_control
+                                props:
+                                  label: Budget
+                                  name: budget_kind
+                                  items:
+                                    - label: No budget
+                                      value: none
+                                    - label: Hours
+                                      value: hours
+                                      active: true
+                        - component: bb_theme:form_field
+                          props:
+                            type: number
+                            name: budget_value
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                            width: narrow
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: budget_value
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Budget in hours
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: number
+                                  id: budget_value
+                                  name: budget_value
+                                  value: '120'
+                        - component: bb_theme:form_field
+                          props:
+                            type: checkbox
+                            name: budget_resets_monthly
+                            title_display: after
+                            label_display: after
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: budget_resets_monthly
+                                  inline: true
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Budget resets every month
+                                        as: span
+                            children:
+                              - component: bb_theme:form_check
+                                props:
+                                  type: checkbox
+                                  id: budget_resets_monthly
+                                  name: budget_resets_monthly
+                                  value: '1'
+                                  checked: false
+                        - component: bb_theme:text
+                          props:
+                            text: Time on this account is never billed and has no rate.
+                            size: meta
+                            tone: light
+                        - component: bb_theme:form_field
+                          props:
+                            type: textfield
+                            name: external_id
+                            title_display: before
+                            label_display: before
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: external_id
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: External ID
+                                        as: span
+                            children:
+                              - component: bb_theme:form_input
+                                props:
+                                  type: text
+                                  id: external_id
+                                  name: external_id
+                                  value: ''
+                            description:
+                              - component: bb_theme:text
+                                props:
+                                  text: ID in the external billing system, e.g. a Harvest project ID.
+                                  as: span
+                                  size: meta
+                        - component: bb_theme:form_field
+                          props:
+                            type: checkbox
+                            name: active
+                            title_display: after
+                            label_display: after
+                            description_display: after
+                          slots:
+                            label:
+                              - component: bb_theme:form_label
+                                props:
+                                  for: active
+                                  inline: true
+                                slots:
+                                  title:
+                                    - component: bb_theme:text
+                                      props:
+                                        text: Active
+                                        as: span
+                            children:
+                              - component: bb_theme:form_check
+                                props:
+                                  type: checkbox
+                                  id: active
+                                  name: active
+                                  value: '1'
+                                  checked: true
+                actions:
+                  - component: bb_theme:button
+                    props:
+                      variant: ghost
+                      label: Cancel
+                  - component: bb_theme:button
+                    props:
+                      variant: primary
+                      label: Save changes
                       type: submit
