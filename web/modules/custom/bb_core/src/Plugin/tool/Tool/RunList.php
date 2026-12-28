@@ -6,8 +6,8 @@ namespace Drupal\bb_core\Plugin\tool\Tool;
 
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Run\RunInterventions;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
@@ -271,7 +271,7 @@ final class RunList extends ToolBase {
     [$ids, $next] = $this->page($query, $values);
     $runs = [];
     foreach ($storage->loadMultiple($ids) as $run) {
-      assert($run instanceof BbRunInterface);
+      assert($run instanceof TicketRun);
       if ($run->access('view', $this->currentUser)) {
         $runs[] = $this->row($run);
       }
@@ -289,7 +289,7 @@ final class RunList extends ToolBase {
    * @return array<string, mixed>
    *   The row.
    */
-  private function row(BbRunInterface $run): array {
+  private function row(TicketRun $run): array {
     $started = $run->get('started_at')->value;
     $closed_date = $run->get('closed_date')->value;
     $ticket = $run->getTicket();
@@ -329,7 +329,8 @@ final class RunList extends ToolBase {
     }
     // There is deliberately no owner selector.
     $query = $this->entities()->getStorage('bb_run')->getQuery()->accessCheck(TRUE)
-      ->condition('owner_user_id', $this->currentUser->id());
+      ->condition('owner_user_id', $this->currentUser->id())
+      ->condition('type', 'ticket');
     $query->condition($query->orConditionGroup()
       ->condition('started_at', $to, '<')
       ->condition($query->andConditionGroup()->notExists('started_at')->condition('created', $to, '<')));
@@ -447,7 +448,7 @@ final class RunList extends ToolBase {
   /**
    * The restartable runs of the caller's machine with this machine_id.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The runs keyed by id.
    */
   private function machineRuns(string $host_key): array {
@@ -464,7 +465,7 @@ final class RunList extends ToolBase {
   /**
    * The restartable runs of this conductor, when it is on the caller's machine.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The runs keyed by id.
    */
   private function conductorRuns(string $uuid): array {
@@ -478,7 +479,7 @@ final class RunList extends ToolBase {
   /**
    * The ticket's restart runs, when the caller may restart it.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The runs keyed by id.
    */
   private function restartableTicketRuns(string $input): array {

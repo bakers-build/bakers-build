@@ -22,9 +22,9 @@ third_party_settings:
           context_mapping:
             entity: entity
         node_id: run_overlay
-id: bb_run.bb_run.overlay
+id: bb_run.ticket.overlay
 targetEntityType: bb_run
-bundle: bb_run
+bundle: ticket
 mode: overlay
 content: {  }
 hidden:

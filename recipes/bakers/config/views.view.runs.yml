@@ -450,7 +450,7 @@ display:
         options:
           view_modes:
             'entity:bb_run':
-              bb_run: list_item
+              ticket: list_item
     cache_metadata:
       max-age: -1
       contexts:

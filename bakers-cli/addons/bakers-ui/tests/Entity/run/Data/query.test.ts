@@ -20,7 +20,7 @@ const qs = (
 it('requests only the rendered run fields plus the ticket identifier (AC-2)', () => {
   const s = qs('P1', { closed: false });
   expect(s).toMatch(
-    /fields\[bb_run--bb_run\]=drupal_internal__id,state,state_at_start,agent,started_at,created,heartbeat,claim_expires_at,closed,ticket_id/,
+    /fields\[bb_run--ticket\]=drupal_internal__id,state,state_at_start,agent,started_at,created,heartbeat,claim_expires_at,closed,ticket_id/,
   );
   // The measured headline: the sideloaded tickets carried 191.4 KB of whole
   // ticket resources to render one column of identifiers.

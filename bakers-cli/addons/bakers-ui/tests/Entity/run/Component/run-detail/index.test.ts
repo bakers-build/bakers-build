@@ -25,7 +25,7 @@ const doc: TicketDetailDocument = {
   included: [
     {
       id: RUN_ID,
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: {
         drupal_internal__id: 4599,
         state: 'running',
@@ -152,7 +152,7 @@ it('a captured, zero-byte log is distinct from an uncaptured one', () => {
     included: [
       {
         id: RUN_ID,
-        type: 'bb_run--bb_run',
+        type: 'bb_run--ticket',
         attributes: { drupal_internal__id: 1, state: 'claimed', log_bytes: 0 },
       },
     ],
@@ -174,7 +174,7 @@ it('D6 / R5: an unset log and an unset error log get explicit empty states', () 
     included: [
       {
         id: RUN_ID,
-        type: 'bb_run--bb_run',
+        type: 'bb_run--ticket',
         attributes: { drupal_internal__id: 1, state: 'claimed' },
       },
     ],

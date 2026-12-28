@@ -1,5 +1,5 @@
 /*
- * sync-to generator — core.entity_view_display.bb_run.bb_run.teaser
+ * sync-to generator — core.entity_view_display.bb_run.ticket.teaser
  *
  * ONE RUN AS ONE ROW — the item of the Run history zone in the ticket detail's
  * body. BB-336 made `teaser` the row and `full` the run detail overlay, and
@@ -8,7 +8,7 @@
  *
  * IT NAMES THE SAME COMPONENT AS ITS ENTITY MAPPING, and that is a checked
  * statement rather than a convention: `data-display-components.sh` check B7 reads the addresses out
- * of `entity-mapping/bb_run.bb_run.teaser.jsonata` and out of this whole file
+ * of `entity-mapping/bb_run.ticket.teaser.jsonata` and out of this whole file
  * — comments included, in BOTH address forms — and fails when the two sets
  * differ. The mapping composes the row from exactly one container, so this
  * generator names exactly that one.
@@ -35,7 +35,7 @@
  * `bb_core`'s `BbRunRowSource` (plugin id `bb_run_row`) declares
  * `prop_types: ['unknown']` and a required `entity:bb_run` context, and
  * returns the ONE item this run is — the same shape, cell for cell, that
- * `entity-mapping/bb_run.bb_run.teaser.jsonata` composes, glyph map
+ * `entity-mapping/bb_run.ticket.teaser.jsonata` composes, glyph map
  * included. So the row is DATA built in PHP, exactly as the inspector's rail is
  * (`Drupal\bb_core\Ticket\TicketInspectorRows` states the rule: `items` is a
  * prop, props carry scalar data only, a cell is data). The difference is only
@@ -100,9 +100,9 @@
       ]
     }
   },
-  "id": "bb_run.bb_run.teaser",
+  "id": "bb_run.ticket.teaser",
   "targetEntityType": "bb_run",
-  "bundle": "bb_run",
+  "bundle": "ticket",
   "mode": "teaser",
   "content": {},
   "hidden": {}

@@ -87,7 +87,7 @@ const document: TicketDetailDocument = {
       },
     },
     {
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       id: 'run-1',
       attributes: {
         drupal_internal__id: 501,
@@ -97,7 +97,7 @@ const document: TicketDetailDocument = {
       },
     },
     {
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       id: 'run-2',
       attributes: {
         drupal_internal__id: 502,

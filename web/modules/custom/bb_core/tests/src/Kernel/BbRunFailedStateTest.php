@@ -52,7 +52,7 @@ final class BbRunFailedStateTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     $entity_types = [
-      'user', 'og_membership', 'bb_ticket', 'bb_run', 'file',
+      'user', 'og_membership', 'bb_ticket', 'bb_thread', 'bb_run', 'file',
       'bb_workspace', 'bb_group', 'bb_project',
     ];
     foreach ($entity_types as $type) {

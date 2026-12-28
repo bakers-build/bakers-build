@@ -8,8 +8,8 @@ use Drupal\Core\Entity\EntityForm;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Template\Attribute;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Run\RunInterventions;
 use Drupal\bb_core\Ticket\TicketInterventions;
 use Drupal\island\Form\WrappedDialogFormTrait;
@@ -111,7 +111,7 @@ final class BbTicketActionForm extends EntityForm {
    * @return array{0: \Drupal\Core\StringTranslation\TranslatableMarkup, 1: array<string, mixed>|null}
    *   The question, and the button or NULL.
    */
-  private function confirmation(BbTicketInterface $ticket, ?BbRunInterface $run): array {
+  private function confirmation(BbTicketInterface $ticket, ?TicketRun $run): array {
     if ($this->getRequest()->query->has(InterventionLinks::FREEZE_PARAMETER)) {
       return $this->freezeConfirmation($ticket);
     }
@@ -144,7 +144,7 @@ final class BbTicketActionForm extends EntityForm {
    * @return array{0: \Drupal\Core\StringTranslation\TranslatableMarkup, 1: array<string, mixed>|null}
    *   The question, and the button or NULL.
    */
-  private function runActionConfirmation(BbTicketInterface $ticket, ?BbRunInterface $run): array {
+  private function runActionConfirmation(BbTicketInterface $ticket, ?TicketRun $run): array {
     $kind = $this->getRequest()->query->get(InterventionLinks::RUN_ACTION_PARAMETER);
     if ($run === NULL || !in_array($kind, [RunInterventions::RETRY, RunInterventions::REDISPATCH], TRUE) || !$this->offers($kind, $run, $ticket)) {
       return [$this->t('This action is no longer available. The ticket shows its current state.'), NULL];
@@ -173,7 +173,7 @@ final class BbTicketActionForm extends EntityForm {
    * @return array{0: \Drupal\Core\StringTranslation\TranslatableMarkup, 1: array<string, mixed>}
    *   The question and the button.
    */
-  private function runConfirmation(BbRunInterface $run): array {
+  private function runConfirmation(TicketRun $run): array {
     return [
       $this->t('Run #@run stops. The ticket stays in its current state, and the runner may start another run.', [
         '@run' => $run->id(),
@@ -334,7 +334,7 @@ final class BbTicketActionForm extends EntityForm {
   /**
    * Whether the dialog offers this action on this run of this ticket.
    */
-  private function offers(string $action, BbRunInterface $run, BbTicketInterface $ticket): bool {
+  private function offers(string $action, TicketRun $run, BbTicketInterface $ticket): bool {
     return $run->getTicketId() === (int) $ticket->id() && $this->interventions->allowed($action, $run);
   }
 

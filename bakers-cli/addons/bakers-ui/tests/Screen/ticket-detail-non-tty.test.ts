@@ -82,7 +82,7 @@ const rich: TicketDetailDocument = {
       attributes: { label: 'cw-framework' },
     },
     {
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       id: 'run-1',
       attributes: {
         drupal_internal__id: 4599,
@@ -92,7 +92,7 @@ const rich: TicketDetailDocument = {
       },
     },
     {
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       id: 'run-2',
       attributes: {
         drupal_internal__id: 4600,

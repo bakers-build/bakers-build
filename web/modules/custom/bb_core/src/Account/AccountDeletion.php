@@ -28,7 +28,7 @@ final class AccountDeletion {
   /**
    * Content whose author becomes the unknown user, as the form counts it.
    */
-  private const array AUTHORED = ['bb_ticket', 'bb_comment', 'bb_run', 'bb_track_worklog'];
+  private const array AUTHORED = ['bb_ticket', 'bb_comment', 'bb_run', 'bb_thread', 'bb_track_worklog'];
 
   /**
    * The account's own records, deleted with it: type => account field.
@@ -251,6 +251,7 @@ final class AccountDeletion {
       $ticket->get('reviewers')->filter(static fn ($item): bool => (int) $item->target_id !== $uid);
       $ticket->save();
     }
+    $this->endThreads($uid);
     foreach ($effects['triggers'] as $trigger) {
       $trigger->set('enabled', FALSE)->set('actor_uid', NULL)->save();
     }
@@ -279,6 +280,15 @@ final class AccountDeletion {
     catch (\Throwable $error) {
       $transaction->rollBack();
       throw $error;
+    }
+  }
+
+  /**
+   * Ends the account's threads; nobody else may.
+   */
+  private function endThreads(int $uid): void {
+    foreach ($this->ownedBy('bb_thread', 'owner_user_id', $uid) as $thread) {
+      $thread->set('state', 'ended')->save();
     }
   }
 

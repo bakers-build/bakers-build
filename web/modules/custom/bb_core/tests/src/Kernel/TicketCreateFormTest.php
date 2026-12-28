@@ -76,7 +76,7 @@ final class TicketCreateFormTest extends KernelTestBase {
       // enough — the path simply does not get rewritten — but no table at all
       // is a fatal.
       'user', 'og_membership', 'bb_group', 'bb_project', 'bb_workspace',
-      'bb_conductor', 'bb_ticket', 'bb_run', 'bb_term',
+      'bb_conductor', 'bb_ticket', 'bb_thread', 'bb_run', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
     }

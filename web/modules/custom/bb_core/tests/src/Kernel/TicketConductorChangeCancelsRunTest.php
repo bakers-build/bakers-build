@@ -30,7 +30,7 @@ final class TicketConductorChangeCancelsRunTest extends ClaimKernelTestBase {
     self::assertStringContainsString('runner reassigned', (string) $run->getErrorLog());
     $claimed = $this->claimService->claimNext($other);
     self::assertNotNull($claimed);
-    self::assertSame((int) $ticket->id(), $claimed->getTicketId());
+    self::assertSame((int) $ticket->id(), (int) $claimed->get('ticket_id')->target_id);
   }
 
   /**

@@ -26,7 +26,7 @@ async function runForTicket(
   ticketUuid: string,
 ): Promise<string> {
   const run = await ctx.api
-    .collection('bb_run')
+    .collection('bb_run/ticket')
     .where('ticket_id.id', '=', ticketUuid)
     .whereIn('state', ['claimed', 'running'])
     .page(1)
@@ -68,7 +68,7 @@ describe('bakers.build write-back integration (read path over seeded fixtures)',
     const runUuid = await runForTicket(ctx, ticketUuid);
     expect(runUuid).toBeTruthy();
 
-    const run = await ctx.api.resource('bb_run', runUuid);
+    const run = await ctx.api.resource('bb_run/ticket', runUuid);
     expect(run.rel('ticket_id')).toBe(ticketUuid);
   });
 });

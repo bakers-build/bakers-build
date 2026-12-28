@@ -54,7 +54,7 @@ final class RunSubjectClaimTest extends ClaimKernelTestBase {
     self::assertSame('open', $run->get('state_at_start')->value);
     self::assertInstanceOf(TestSubject::class, $run->getSubject());
     self::assertSame($this->subject->id(), $run->getSubject()->id());
-    self::assertNull($run->getTicket());
+    self::assertTrue($run->get('ticket_id')->isEmpty());
   }
 
   /**

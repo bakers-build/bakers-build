@@ -78,7 +78,7 @@ final class ProjectActivityFeedTest extends KernelTestBase {
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_group',
       'bb_project', 'bb_environment', 'bb_machine', 'bb_conductor', 'bb_ticket',
-      'bb_run', 'bb_comment', 'bb_activity', 'bb_notification_setting', 'file', 'bb_term',
+      'bb_thread', 'bb_run', 'bb_comment', 'bb_activity', 'bb_notification_setting', 'file', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
     }

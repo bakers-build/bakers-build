@@ -46,7 +46,7 @@ export class ConductorRunsScreen extends ListScreen<RunRow, number> {
     });
     return loadPage(
       context.services.client,
-      'bb_run/bb_run',
+      'bb_run/ticket',
       params,
       (data, included) => {
         const ticketsById = new Map(

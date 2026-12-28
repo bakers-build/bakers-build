@@ -48,7 +48,9 @@ final class RunLogPolicyTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    foreach (['bb_workspace', 'bb_group', 'bb_project', 'bb_ticket', 'bb_run', 'file', 'user', 'og_membership'] as $type) {
+    foreach ([
+      'bb_workspace', 'bb_group', 'bb_project', 'bb_ticket', 'bb_thread', 'bb_run', 'file', 'user', 'og_membership',
+    ] as $type) {
       $this->installEntitySchema($type);
     }
     $this->installSchema('file', ['file_usage']);

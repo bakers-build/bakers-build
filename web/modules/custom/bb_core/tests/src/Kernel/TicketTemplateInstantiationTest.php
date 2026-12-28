@@ -59,7 +59,7 @@ final class TicketTemplateInstantiationTest extends KernelTestBase {
     parent::setUp();
     $entity_types = [
       'user', 'og_membership', 'bb_project', 'bb_conductor', 'bb_ticket',
-      'bb_ticket_template', 'bb_run', 'bb_comment', 'bb_term',
+      'bb_ticket_template', 'bb_thread', 'bb_run', 'bb_comment', 'bb_term',
     ];
     foreach ($entity_types as $type) {
       $this->installEntitySchema($type);

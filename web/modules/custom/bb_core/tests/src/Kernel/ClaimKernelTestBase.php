@@ -10,6 +10,7 @@ use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\RunLog\RunLogPolicy;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\KernelTests\KernelTestBase;
@@ -85,7 +86,7 @@ abstract class ClaimKernelTestBase extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team', 'bb_project',
-      'bb_conductor', 'bb_ticket', 'bb_comment', 'bb_run', 'bb_term',
+      'bb_conductor', 'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
       'bb_profile', 'file',
     ] as $type) {
       $this->installEntitySchema($type);
@@ -260,7 +261,7 @@ abstract class ClaimKernelTestBase extends KernelTestBase {
    *   Absolute lease-expiry timestamp; defaults to now + 600 (a live lease).
    *   Pass a past timestamp to seed an expired-lease zombie.
    *
-   * @return \Drupal\bb_core\Entity\BbRunInterface
+   * @return \Drupal\bb_core\Entity\TicketRun
    *   The saved run entity.
    */
   protected function seedRun(
@@ -268,7 +269,7 @@ abstract class ClaimKernelTestBase extends KernelTestBase {
     string $stateAtStart,
     string $state,
     ?int $claimExpiresAt = NULL,
-  ): BbRunInterface {
+  ): TicketRun {
     $now = $this->container->get('datetime.time')->getRequestTime();
     $run = $this->container->get('entity_type.manager')
       ->getStorage('bb_run')
@@ -280,7 +281,7 @@ abstract class ClaimKernelTestBase extends KernelTestBase {
         'state_at_start' => $stateAtStart,
         'started_at' => $now,
       ]);
-    $this->assertInstanceOf(BbRunInterface::class, $run);
+    $this->assertInstanceOf(TicketRun::class, $run);
     $run->save();
     return $run;
   }
@@ -288,17 +289,19 @@ abstract class ClaimKernelTestBase extends KernelTestBase {
   /**
    * Reloads a run entity from the database, bypassing the entity cache.
    *
-   * @param \Drupal\bb_core\Entity\BbRunInterface $run
+   * @param T $run
    *   The run entity to reload.
    *
-   * @return \Drupal\bb_core\Entity\BbRunInterface
+   * @return T
    *   A freshly loaded run entity.
+   *
+   * @template T of \Drupal\bb_core\Entity\BbRunInterface
    */
   protected function reloadRun(BbRunInterface $run): BbRunInterface {
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_run');
     $storage->resetCache([$run->id()]);
     $reloaded = $storage->load($run->id());
-    $this->assertInstanceOf(BbRunInterface::class, $reloaded);
+    $this->assertInstanceOf($run::class, $reloaded);
     return $reloaded;
   }
 

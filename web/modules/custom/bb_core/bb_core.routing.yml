@@ -65,7 +65,7 @@ bb_core.claim_next:
   methods: ['POST']
   defaults:
     _jsonapi_resource: Drupal\bb_core\Resource\ClaimNextResource
-    _jsonapi_resource_types: ['bb_run--bb_run']
+    _jsonapi_resource_types: ['bb_run--ticket', 'bb_run--thread']
   requirements:
     _permission: 'claim bakers tickets'
     _csrf_request_header_token: 'TRUE'
@@ -120,7 +120,7 @@ bb_core.ticket_claim:
   methods: ['POST']
   defaults:
     _jsonapi_resource: Drupal\bb_core\Resource\TicketClaimResource
-    _jsonapi_resource_types: ['bb_run--bb_run']
+    _jsonapi_resource_types: ['bb_run--ticket']
     resource_type: 'bb_ticket--bb_ticket'
   requirements:
     _permission: 'claim bakers tickets'

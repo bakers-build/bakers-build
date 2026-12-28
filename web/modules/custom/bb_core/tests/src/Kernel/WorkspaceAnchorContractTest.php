@@ -19,7 +19,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * - required workspace_id;
  * - required project_id (project → group → workspace);
  * - required group_id on projects (group → workspace);
- * - required ticket_id (ticket → project → …).
+ * - required ticket_id (ticket → project → …);
+ * - on runs, the required subject of each bundle: ticket_id or thread_id.
  *
  * `bb_machine` is account-owned (`owner` token): it has no workspace edge.
  * `bb_term` was the last workspace exception — global master data with
@@ -66,7 +67,9 @@ final class WorkspaceAnchorContractTest extends KernelTestBase {
     'bb_environment' => 'project_id',
     'bb_milestone' => 'project_id',
     'bb_conductor' => 'project_id',
-    'bb_run' => 'ticket_id',
+    'bb_thread' => 'project_id',
+    // Each bundle requires its own subject.
+    'bb_run' => 'bundle',
     'bb_comment' => 'ticket_id',
     // One profile per account and workspace.
     'bb_profile' => 'workspace_id',
@@ -108,6 +111,16 @@ final class WorkspaceAnchorContractTest extends KernelTestBase {
           $entity_type->getConstraints()['Callback']['callback'] ?? NULL,
           "$entity_type_id must enforce exactly one of project_id and workspace_id.",
         );
+        continue;
+      }
+
+      if ($anchor === 'bundle') {
+        foreach (['ticket' => 'ticket_id', 'thread' => 'thread_id'] as $bundle => $subject) {
+          self::assertTrue(
+            $field_manager->getFieldDefinitions($entity_type_id, $bundle)[$subject]->isRequired(),
+            "$entity_type_id.$bundle.$subject must be required for workspace isolation.",
+          );
+        }
         continue;
       }
 

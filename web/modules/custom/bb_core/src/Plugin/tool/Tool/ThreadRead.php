@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\bb_core\Plugin\tool\Tool;
+
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Attribute\Tool;
+use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
+use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
+
+/**
+ * Reads one thread.
+ */
+#[Tool(
+  id: 'bakers_thread_read',
+  label: new TranslatableMarkup('Read a thread'),
+  description: new TranslatableMarkup('Reads one thread (agent conversation) of a project you can read: title, runner, state and ticket. bakers.build stores no messages.'),
+  operation: ToolOperation::Read,
+  permission: 'view bb_project',
+  input_definitions: [
+    'thread' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Thread'),
+      description: new TranslatableMarkup('Thread UUID, e.g. from bakers_thread_list.'),
+      constraints: ['NotBlank' => []],
+    ),
+  ],
+  output_definitions: [
+    'uuid' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('UUID'),
+      description: new TranslatableMarkup('The thread UUID.'),
+    ),
+    'title' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Title'),
+      description: new TranslatableMarkup('The thread title.'),
+    ),
+    'state' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('State'),
+      description: new TranslatableMarkup('new, waiting (for its runner), running or ended.'),
+    ),
+    'project' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Project'),
+      description: new TranslatableMarkup('The project UUID.'),
+    ),
+    'ticket' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Ticket'),
+      description: new TranslatableMarkup('The identifier of the ticket it is about, or null.'),
+      nullable: TRUE,
+    ),
+    'conductor' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Runner'),
+      description: new TranslatableMarkup('The UUID of its runner, or null once that was deleted.'),
+      nullable: TRUE,
+    ),
+    'conductor_label' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Runner label'),
+      description: new TranslatableMarkup('The label of its runner, or null.'),
+      nullable: TRUE,
+    ),
+    'owner' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Owner'),
+      description: new TranslatableMarkup('The display name of its owner, or null.'),
+      nullable: TRUE,
+    ),
+    'created' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Created'),
+      description: new TranslatableMarkup('ISO 8601 time.'),
+    ),
+  ],
+)]
+final class ThreadRead extends ToolBase {
+
+  use TicketInputTrait;
+  use ThreadToolTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function doExecute(array $values): ExecutableResult {
+    return ExecutableResult::success(new TranslatableMarkup('Thread read.'), $this->threadOutput($this->readableThread($values['thread'])));
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
+   */
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
+    // Reading depends on the thread; doExecute() checks it.
+    return $return_as_object ? AccessResult::allowed() : TRUE;
+  }
+
+}

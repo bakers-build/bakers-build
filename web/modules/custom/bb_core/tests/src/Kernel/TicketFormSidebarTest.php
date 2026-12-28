@@ -50,7 +50,7 @@ final class TicketFormSidebarTest extends KernelTestBase {
       'bb_conductor',
       'bb_ticket',
       'bb_comment',
-      'bb_run',
+      'bb_thread', 'bb_run',
       'bb_term',
       // BB-420 Task 34: the default form display renders every
       // display-configurable field with no explicit widget of its own, and

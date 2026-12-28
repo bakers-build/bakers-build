@@ -40,6 +40,7 @@ final class RunListRouteTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('search_api_task');
+    $this->installEntitySchema('bb_thread');
     $this->installEntitySchema('bb_run');
     $this->installEntitySchema('bb_ticket');
     $this->installConfig(['search_api']);

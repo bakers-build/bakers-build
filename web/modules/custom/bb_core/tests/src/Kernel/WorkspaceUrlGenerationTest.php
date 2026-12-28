@@ -47,7 +47,7 @@ final class WorkspaceUrlGenerationTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_environment', 'bb_run',
+      'bb_project', 'bb_ticket', 'bb_environment', 'bb_thread', 'bb_run',
       'bb_comment',
     ] as $type) {
       $this->installEntitySchema($type);

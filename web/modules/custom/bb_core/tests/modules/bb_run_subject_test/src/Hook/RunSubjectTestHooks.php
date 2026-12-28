@@ -16,11 +16,15 @@ use Drupal\bb_run_subject_test\Entity\TestSubjectRun;
 final class RunSubjectTestHooks {
 
   /**
-   * Implements hook_entity_type_alter().
+   * Implements hook_entity_bundle_info().
    */
-  #[Hook('entity_type_alter')]
-  public function entityTypeAlter(array &$entity_types): void {
-    $entity_types['bb_run']->setClass(TestSubjectRun::class);
+  #[Hook('entity_bundle_info')]
+  public function entityBundleInfo(): array {
+    return [
+      'bb_run' => [
+        'test_subject' => ['label' => 'Test subject run', 'class' => TestSubjectRun::class],
+      ],
+    ];
   }
 
   /**

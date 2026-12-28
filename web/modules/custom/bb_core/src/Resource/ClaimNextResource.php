@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
- * Claims the next best matching ticket for the current conductor.
+ * Claims the next best matching thread or ticket for the current conductor.
  */
 final class ClaimNextResource extends EntityResourceBase implements ContainerInjectionInterface {
 
@@ -63,8 +63,10 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
   /**
    * Handles the claim-next POST request.
    *
-   * Selects the highest-priority dispatchable ticket for the resolved conductor
-   * and creates a run entity. Returns 204 No Content when the queue is empty.
+   * Selects the runner's next waiting thread, else the highest-priority
+   * dispatchable ticket, and creates a run entity. Returns 204 No Content when
+   * the queue is empty. A client that does not send accepts_threads: true
+   * cannot open a thread, so it gets tickets only.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request carrying conductor attributes.
@@ -77,6 +79,7 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
       $this->registrar->callerConductor($this->registrationId($request), $this->currentUser, FALSE),
       $this->leaseSeconds($request),
       $this->excludeTickets($request),
+      ($this->requestAttributes($request)['accepts_threads'] ?? FALSE) === TRUE ? NULL : ['bb_ticket'],
     );
     if ($result->capacity !== NULL) {
       return new ResourceResponse(new JsonApiDocumentTopLevel(
@@ -101,13 +104,13 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
   }
 
   /**
-   * Reads the optional exclude_tickets attribute: a list of ticket UUIDs.
+   * Reads the optional exclude_tickets attribute: ticket and thread UUIDs.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request.
    *
    * @return string[]
-   *   The ticket UUIDs not to claim; empty when the attribute is absent.
+   *   The UUIDs not to claim; empty when the attribute is absent.
    *
    * @throws \Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException
    *   When the attribute is not a list of UUIDs.
@@ -115,11 +118,11 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
   private function excludeTickets(Request $request): array {
     $exclude = $this->requestAttributes($request)['exclude_tickets'] ?? [];
     if (!is_array($exclude) || !array_is_list($exclude)) {
-      throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket UUIDs.');
+      throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket and thread UUIDs.');
     }
     foreach ($exclude as $uuid) {
       if (!is_string($uuid) || !Uuid::isValid($uuid)) {
-        throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket UUIDs.');
+        throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket and thread UUIDs.');
       }
     }
     return $exclude;

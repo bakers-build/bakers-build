@@ -8,8 +8,8 @@ use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\bb_core\Entity\BbCommentInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -71,7 +71,7 @@ final class CommentCacheHooks {
    *   The entity being written or deleted.
    */
   private function invalidateTicketTag(EntityInterface $entity): void {
-    if (!$entity instanceof BbCommentInterface && !$entity instanceof BbRunInterface) {
+    if (!$entity instanceof BbCommentInterface && !$entity instanceof TicketRun) {
       return;
     }
     $ticketId = $entity->getTicketId();

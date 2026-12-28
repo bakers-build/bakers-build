@@ -68,7 +68,7 @@ final class ServiceAccountProfileTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_group', 'bb_project',
-      'bb_conductor', 'bb_ticket', 'bb_comment', 'bb_run', 'bb_term', 'consumer', 'oauth2_token',
+      'bb_conductor', 'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term', 'consumer', 'oauth2_token',
     ] as $type) {
       $this->installEntitySchema($type);
     }

@@ -8,8 +8,8 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Run\ActiveRuns;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -170,7 +170,7 @@ final class TicketList extends ToolBase {
       ->execute();
     $runs = [];
     foreach ($storage->loadMultiple($ids) as $run) {
-      assert($run instanceof BbRunInterface);
+      assert($run instanceof TicketRun);
       // The newest wins should a ticket ever hold two.
       $runs[(int) $run->getTicketId()] = ['id' => (string) $run->uuid(), 'state' => $run->getRunState()];
     }

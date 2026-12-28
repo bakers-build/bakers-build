@@ -1,17 +1,17 @@
 /*
- * sync-to generator — core.entity_view_display.bb_run.bb_run.full
+ * sync-to generator — core.entity_view_display.bb_run.ticket.overlay
  *
- * THE RUN CANONICAL PAGE'S BODY, AND ONLY ITS BODY. A view mode emits no
- * layout: the run-canonical scene owns the canvas, the page_header and the
- * inspector. What is left here is the two zones of the left column.
+ * THE OVERLAY BODY of a run, so a failed or expired run can be investigated
+ * without opening a terminal. `teaser` is the row; `full` is the canonical
+ * page body; this is the dialog body.
  *
  * IT NAMES THE SAME COMPONENTS AS THE ENTITY MAPPING, and that is a checked
  * statement rather than a convention: `data-display-components.sh` check B7
- * reads the addresses out of `entity-mapping/bb_run.bb_run.full.jsonata`
+ * reads the addresses out of `entity-mapping/bb_run.ticket.overlay.jsonata`
  * and out of this whole file — comments included, in BOTH address forms —
  * and fails when the two sets differ. The mapping composes the body from
- * exactly `zone` and `empty-state`, so this generator names exactly those
- * two. No fourth address may be written down here, not even in prose.
+ * exactly `list`, `zone` and `log-viewer`, so this generator names exactly
+ * those three. No fourth address may be written down here, not even in prose.
  */
 (
 {
@@ -19,7 +19,7 @@
   "status": true,
   "dependencies": {
     "config": [
-      "core.entity_view_mode.bb_run.full"
+      "core.entity_view_mode.bb_run.overlay"
     ],
     "module": [
       "display_builder",
@@ -34,14 +34,14 @@
           "source_id": "component",
           "source": {
             "component": {
-              "component_id": "bb_theme:empty-state",
+              "component_id": "bb_theme:list",
               "variant_id": null,
               "props": {},
               "slots": {},
               "third_party_settings": ""
             }
           },
-          "node_id": "empty_state_component"
+          "node_id": "list_component"
         },
         {
           "source_id": "component",
@@ -55,14 +55,27 @@
             }
           },
           "node_id": "zone_component"
+        },
+        {
+          "source_id": "component",
+          "source": {
+            "component": {
+              "component_id": "bb_theme:log-viewer",
+              "variant_id": null,
+              "props": {},
+              "slots": {},
+              "third_party_settings": ""
+            }
+          },
+          "node_id": "log_viewer_component"
         }
       ]
     }
   },
-  "id": "bb_run.bb_run.full",
+  "id": "bb_run.ticket.overlay",
   "targetEntityType": "bb_run",
-  "bundle": "bb_run",
-  "mode": "full",
+  "bundle": "ticket",
+  "mode": "overlay",
   "content": {},
   "hidden": {}
 }

@@ -2,6 +2,7 @@
 _meta:
   version: '1.0'
   entity_type: bb_run
+  bundle: ticket
   uuid: 9dd372b9-7dc6-5df0-810e-eed43ec431ed
   depends:
     14cb8733-7f19-55c1-a955-1fe226a5f996: bb_ticket

@@ -149,7 +149,7 @@ describe('DrupalBbRemote', () => {
 
     const active = await remote.fetchActiveRuns('cond-id');
 
-    expect(api.collection).toHaveBeenCalledWith('bb_run');
+    expect(api.collection).toHaveBeenCalledWith('bb_run/ticket');
     expect(col.where).toHaveBeenCalledWith(
       'conductor_id.conductor_id',
       '=',
@@ -1328,7 +1328,7 @@ describe('DrupalBbRemote', () => {
     const remote = new DrupalBbRemote(api);
     await remote.markRunning('run-1');
     const body = update.mock.calls[0]?.[2] as ResourceWriteBody;
-    expect(update.mock.calls[0]?.[0]).toBe('bb_run');
+    expect(update.mock.calls[0]?.[0]).toBe('bb_run/ticket');
     expect(body.attributes).toHaveProperty('state', 'running');
     expect(body.attributes).toHaveProperty('heartbeat');
     expect(body.attributes).not.toHaveProperty('claim_expires_at');
@@ -1395,7 +1395,7 @@ describe('DrupalBbRemote', () => {
     const remote = new DrupalBbRemote(fakeClient({ update }));
     await remote.saveWorktree('run-1', '/wt/bb-1');
     expect(update.mock.calls).toEqual([
-      ['bb_run', 'run-1', { attributes: { worktree_path: '/wt/bb-1' } }],
+      ['bb_run/ticket', 'run-1', { attributes: { worktree_path: '/wt/bb-1' } }],
     ]);
   });
 
@@ -1404,7 +1404,7 @@ describe('DrupalBbRemote', () => {
     const api = fakeClient({ update });
     const remote = new DrupalBbRemote(api);
     await remote.markFailed('run-1', 'startRun boom');
-    expect(update.mock.calls[0]?.[0]).toBe('bb_run');
+    expect(update.mock.calls[0]?.[0]).toBe('bb_run/ticket');
     expect(update.mock.calls[0]?.[1]).toBe('run-1');
     const body = update.mock.calls[0]?.[2] as ResourceWriteBody;
     expect(body.attributes).toHaveProperty('state', 'failed');
@@ -1480,7 +1480,7 @@ describe('DrupalBbRemote', () => {
     const remote = new DrupalBbRemote(fakeClient({ update, resource }));
     await remote.finalizeRun('run-1', 'HUGE TRANSCRIPT', CLOSE_METRICS);
     expect(update).toHaveBeenCalledTimes(2);
-    expect(resource).toHaveBeenCalledWith('bb_run', 'run-1');
+    expect(resource).toHaveBeenCalledWith('bb_run/ticket', 'run-1');
     const fallback = update.mock.calls[1]?.[2] as ResourceWriteBody;
     expect(fallback.attributes).toMatchObject({
       closed: true,
@@ -1843,7 +1843,7 @@ describe('DrupalBbRemote', () => {
 
     expect(fetchRunLog).toHaveBeenCalledWith('run-9');
     const body = update.mock.calls.at(-1)?.[2] as ResourceWriteBody;
-    expect(update.mock.calls.at(-1)?.[0]).toBe('bb_run');
+    expect(update.mock.calls.at(-1)?.[0]).toBe('bb_run/ticket');
     expect(update.mock.calls.at(-1)?.[1]).toBe('run-9');
     expect(body.attributes).toHaveProperty(
       'log',
@@ -1868,7 +1868,7 @@ describe('DrupalBbRemote', () => {
 
     await remote.appendRunNote('run-9', 'worktree already absent at /repo/wt');
 
-    expect(collection).toHaveBeenCalledWith('bb_run');
+    expect(collection).toHaveBeenCalledWith('bb_run/ticket');
     expect(col.where).toHaveBeenCalledWith('id', '=', 'run-9');
     expect(col.fields).toHaveBeenCalledWith(['id', 'run_log_storage_allowed']);
   });

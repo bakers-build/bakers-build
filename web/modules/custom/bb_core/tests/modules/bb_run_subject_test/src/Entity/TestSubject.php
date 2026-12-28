@@ -53,6 +53,13 @@ final class TestSubject extends BbContentEntityBase implements RunSubjectInterfa
   /**
    * {@inheritdoc}
    */
+  public function getRunBundle(): string {
+    return 'test_subject';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getRunStartState(): string {
     return (string) $this->get('phase')->value;
   }

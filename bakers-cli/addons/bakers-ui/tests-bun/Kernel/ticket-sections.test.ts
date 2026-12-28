@@ -56,7 +56,7 @@ const run = (
   phase: string,
 ) => ({
   id,
-  type: 'bb_run--bb_run',
+  type: 'bb_run--ticket',
   attributes: {
     drupal_internal__id: drupalId,
     state,

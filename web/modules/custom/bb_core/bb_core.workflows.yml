@@ -69,6 +69,23 @@ bb_run:
     # and its error log stay; `RunInterventions::parkedRun()` picks it.
     cancel_failed: { label: 'Cancel failed run', from: [failed], to: cancelled }
 
+# An agent conversation in a project. ThreadLifecycle makes every move but
+# `claim`, which the claim makes, and the end that follows its run.
+bb_thread:
+  id: bb_thread
+  group: bb_thread
+  label: 'bakers.build thread'
+  states:
+    new: { label: New, phase: prepare }
+    waiting: { label: Waiting, phase: prepare }
+    running: { label: Running, phase: running }
+    ended: { label: Ended, phase: done }
+  transitions:
+    start: { label: Start, from: [new], to: waiting }
+    continue: { label: Continue, from: [ended], to: waiting }
+    claim: { label: Claim, from: [waiting], to: running }
+    end: { label: End, from: [new, waiting, running], to: ended }
+
 bb_review:
   id: bb_review
   group: bb_comment

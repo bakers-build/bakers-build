@@ -61,7 +61,7 @@ final class RunLogDownloadAuthTest extends KernelTestBase {
     $this->setSetting('file_private_path', $this->siteDirectory . '/private');
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_run', 'file',
+      'bb_project', 'bb_ticket', 'bb_thread', 'bb_run', 'file',
     ] as $type) {
       $this->installEntitySchema($type);
     }
