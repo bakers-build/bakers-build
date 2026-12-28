@@ -39,6 +39,8 @@ final class AccountEditor {
   /**
    * What a released fee or one on a sheet locks, with the reason.
    *
+   * A milestone locked on another account keeps its name and date here.
+   *
    * @return array<string, string>
    *   Reasons keyed like the messages; a locked row by the row.
    */
@@ -50,11 +52,7 @@ final class AccountEditor {
     };
     $locks = [];
     foreach ($this->fees->fees($account) as $key => $fee) {
-      $reason = match (TRUE) {
-        $fee['sheet'] !== NULL => sprintf('fee is on billing sheet %s. Void the sheet to change it.', $fee['sheet']['number']),
-        $fee['released'] !== NULL => 'fee is released. Take the release back to change it.',
-        default => NULL,
-      };
+      $reason = self::lockReason($fee);
       if ($reason === NULL) {
         continue;
       }
@@ -62,7 +60,49 @@ final class AccountEditor {
       $row = str_starts_with($key, 'milestone:') ? [self::row(substr($key, 10))] : $fields;
       $locks += array_fill_keys($row, 'This ' . $reason);
     }
+    return $locks + $this->sharedLocks($account);
+  }
+
+  /**
+   * Name and date of the milestones whose fee is locked on another account.
+   *
+   * @return array<string, string>
+   *   Reasons keyed like the messages.
+   */
+  private function sharedLocks(Account $account): array {
+    $locks = [];
+    $others = $this->entities->getStorage('bb_track_account')->loadByProperties([
+      'project_id' => $account->get('project_id')->target_id,
+      'fee_kind' => 'milestones',
+    ]);
+    foreach ($others as $other) {
+      assert($other instanceof Account);
+      if ($other->id() === $account->id()) {
+        continue;
+      }
+      foreach ($this->fees->fees($other) as $key => $fee) {
+        $reason = self::lockReason($fee);
+        if ($reason !== NULL) {
+          $row = self::row(substr($key, 10));
+          $locks += array_fill_keys([$row . '][name', $row . '][date'], sprintf('On billing account %s, the %s', $other->label(), $reason));
+        }
+      }
+    }
     return $locks;
+  }
+
+  /**
+   * Why a fee is locked, without its article, or NULL.
+   *
+   * @param array<string, mixed> $fee
+   *   A fee as AccountFees::fees() returns it.
+   */
+  private static function lockReason(array $fee): ?string {
+    return match (TRUE) {
+      $fee['sheet'] !== NULL => sprintf('fee is on billing sheet %s. Void the sheet to change it.', $fee['sheet']['number']),
+      $fee['released'] !== NULL => 'fee is released. Take the release back to change it.',
+      default => NULL,
+    };
   }
 
   /**
@@ -100,24 +140,26 @@ final class AccountEditor {
    *   Messages; when non-empty nothing was written.
    */
   public function apply(BbProjectInterface $project, ?int $id, array $values, array $rows): array {
+    $write = function () use ($project, $id, $values, $rows): array {
+      $plan = $this->plan($project, $id, $values, $rows);
+      if ($plan['errors'] !== []) {
+        return $plan['errors'];
+      }
+      $plain = array_intersect_key($values, array_flip(['name', 'external_id']));
+      $account = $this->assignments->saveAccount((int) $project->id(), $plain, $id);
+      foreach ($plan['milestones'] as $milestone) {
+        $milestone->save();
+      }
+      $this->fees->saveFees($account, $plan['terms'], $plan['fees']);
+      // Last: an archived account takes no fees.
+      if (!$values['active']) {
+        $this->assignments->saveAccount((int) $project->id(), $plain + ['active' => FALSE], (int) $account->id());
+      }
+      return [];
+    };
     try {
-      return $this->mutation->run('assignments', function () use ($project, $id, $values, $rows): array {
-        $plan = $this->plan($project, $id, $values, $rows);
-        if ($plan['errors'] !== []) {
-          return $plan['errors'];
-        }
-        $plain = array_intersect_key($values, array_flip(['name', 'external_id']));
-        $account = $this->assignments->saveAccount((int) $project->id(), $plain, $id);
-        foreach ($plan['milestones'] as $milestone) {
-          $milestone->save();
-        }
-        $this->fees->saveFees($account, $plan['terms'], $plan['fees']);
-        // Last: an archived account takes no fees.
-        if (!$values['active']) {
-          $this->assignments->saveAccount((int) $project->id(), $plain + ['active' => FALSE], (int) $account->id());
-        }
-        return [];
-      });
+      // The lock order of AccountFees: a sheet takes only the account's lock.
+      return $this->mutation->run('assignments', fn (): array => $id === NULL ? $write() : $this->mutation->run('account:' . $id, $write));
     }
     catch (\InvalidArgumentException | \DomainException $error) {
       return ['' => $error->getMessage()];
@@ -141,6 +183,10 @@ final class AccountEditor {
    */
   private function plan(BbProjectInterface $project, ?int $id, array $values, array $rows): array {
     $plan = ['errors' => [], 'terms' => [], 'milestones' => [], 'fees' => NULL];
+    // The form loaded them before the locks were taken.
+    foreach (['bb_track_account', 'bb_track_milestone_fee', 'bb_milestone'] as $type) {
+      $this->entities->getStorage($type)->resetCache();
+    }
     $storage = $this->entities->getStorage('bb_track_account');
     $account = $id === NULL ? $storage->create(['project_id' => $project->id()]) : $storage->loadUnchanged($id);
     if (!$account instanceof Account || !$account->get('active')->value) {
@@ -273,6 +319,7 @@ final class AccountEditor {
       assert($milestone instanceof BbMilestone);
       $stored[substr($key, 10)] = ['milestone' => $milestone, 'fee' => (string) $fee->get('fee')->value];
     }
+    $plan['errors'] += $this->removedErrors(array_diff_key($rows, $stored));
     $unseen = array_diff_key($stored, $rows);
     $names = [];
     $plan['fees'] = [];
@@ -305,6 +352,22 @@ final class AccountEditor {
   }
 
   /**
+   * The message for rows whose fee was removed since the dialog opened.
+   *
+   * @param array<string, PostedRow> $rows
+   *   The rows without a stored fee.
+   *
+   * @return array<string, string>
+   *   Messages.
+   */
+  private function removedErrors(array $rows): array {
+    $kept = array_filter($rows, static fn (array $row): bool => !$row['removed']);
+    // An added row has a new UUID, never one of a stored milestone.
+    $known = $kept === [] ? [] : $this->entities->getStorage('bb_milestone')->loadByProperties(['uuid' => array_keys($kept)]);
+    return $known === [] ? [] : ['' => 'A milestone was removed from this billing account. Reload the page.'];
+  }
+
+  /**
    * Checks one row that stays and puts its name and date on the milestone.
    *
    * @param \Drupal\bb_core\Entity\BbProjectInterface $project
@@ -330,14 +393,15 @@ final class AccountEditor {
       $row = ['name' => $before['name'], 'date' => $row['date'] ?: $before['date']] + $row;
     }
     $uuid = (string) $milestone->uuid();
-    $lock = $locks[self::row($uuid)] ?? NULL;
+    $errors = self::lockErrors($locks, self::row($uuid), $row, $before + ['fee' => $stored[$uuid]['fee'] ?? '']);
+    if (!isset($locks[self::row($uuid)])) {
+      $errors += self::rowErrors($milestone->set('name', $row['name'])->set('date', $row['date'] ?: NULL), $row);
+    }
     return [
       'milestone' => $milestone,
       'name' => $row['name'],
       'changed' => $milestone->isNew() || $before !== ['name' => $row['name'], 'date' => $row['date']],
-      'errors' => $lock === NULL
-        ? self::rowErrors($milestone->set('name', $row['name'])->set('date', $row['date'] ?: NULL), $row)
-        : self::lockErrors($lock, $row, $before + ['fee' => $stored[$uuid]['fee']]),
+      'errors' => $errors,
     ];
   }
 
@@ -376,10 +440,12 @@ final class AccountEditor {
   }
 
   /**
-   * The lock's reason at every field that differs from the stored one.
+   * The lock's reason at every locked field that differs from the stored one.
    *
-   * @param string $lock
-   *   The reason.
+   * @param array<string, string> $locks
+   *   The account's locks.
+   * @param string $key
+   *   The message key of the milestone's row.
    * @param PostedRow $row
    *   The row.
    * @param array{name: string, date: string, fee: string} $stored
@@ -388,9 +454,17 @@ final class AccountEditor {
    * @return array<string, string>
    *   Messages by field.
    */
-  private static function lockErrors(string $lock, array $row, array $stored): array {
-    $posted = array_intersect_key($row, $stored);
-    return array_fill_keys(AccountValidation::changed($posted, $stored), $lock);
+  private static function lockErrors(array $locks, string $key, array $row, array $stored): array {
+    $errors = [];
+    foreach (array_intersect_key($row, $stored) as $field => $posted) {
+      // Only the fee compares as a number: a milestone may be named 1.0.
+      $changed = $field === 'fee' ? AccountValidation::changed(['fee' => $posted], $stored) !== [] : $posted !== $stored[$field];
+      $reason = $locks[$key] ?? $locks[$key . '][' . $field] ?? NULL;
+      if ($changed && $reason !== NULL) {
+        $errors[$field] = $reason;
+      }
+    }
+    return $errors;
   }
 
   /**

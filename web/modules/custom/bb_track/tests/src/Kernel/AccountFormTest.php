@@ -445,6 +445,30 @@ final class AccountFormTest extends WorkTimeTestBase {
   }
 
   /**
+   * A milestone locked on another account keeps name and date, not its own fee.
+   */
+  public function testMilestoneLockedOnAnotherAccount(): void {
+    $milestone = $this->milestone('R&D', '2027-01-31');
+    $this->milestoneFee($milestone, '500');
+    $other = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Other']);
+    $fees = $this->container->get('bb_track.account_fees');
+    $terms = ['billing_type' => 'fixed_fee', 'fee_kind' => 'milestones'];
+    $other = $fees->saveFees($other, $terms, [['milestone' => $milestone, 'fee' => '300']]);
+    $row = $this->dialogForm($other, [])['fields']['terms']['milestones'][$milestone->uuid()];
+    self::assertSame('Remove milestone R&D', $row['remove']['#attributes']['aria-label']);
+    self::assertFalse($row['name']['#disabled']);
+
+    $fees->release($this->account(), 'milestone:' . $milestone->uuid());
+    $row = $this->dialogForm($other, [])['fields']['terms']['milestones'][$milestone->uuid()];
+    self::assertTrue($row['name']['#disabled']);
+    self::assertFalse($row['fee']['#disabled']);
+    self::assertTrue($row['date']['#disabled']);
+    self::assertStringContainsString('released', (string) $row['name']['#description']);
+    self::assertArrayHasKey('remove', $row);
+    $this->assertUnchangedSave($other);
+  }
+
+  /**
    * Save after a type change the browser never refreshed for stores nothing.
    */
   public function testSwitchedTypeShowsItsFieldsFirst(): void {
@@ -643,7 +667,7 @@ final class AccountFormTest extends WorkTimeTestBase {
     $before = $read();
     self::assertSame([], $this->post($account, [])->getErrors(), (string) $account->label());
     self::assertSame(['status'], array_keys($this->container->get('messenger')->deleteAll()));
-    self::assertEquals($before, $read(), (string) $account->label());
+    self::assertSame($before, $read(), (string) $account->label());
   }
 
   /**

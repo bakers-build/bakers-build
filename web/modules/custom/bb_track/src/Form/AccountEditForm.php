@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\bb_track\Form;
 
+use Drupal\Component\Render\PlainTextOutput;
+use Drupal\Component\Utility\Html;
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Component\Uuid\UuidInterface;
 use Drupal\Core\Form\FormStateInterface;
@@ -376,7 +378,7 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
       $rows[$key] = ['removed' => ['#type' => 'hidden', '#default_value' => '0']];
       if (empty($posted['removed'])) {
         $row = $stored[$key] ?? ['name' => '', 'fee' => '', 'date' => ''];
-        $rows[$key] += $this->rowElements($form_state, $key, count($cents) + 1, $row, $locks['milestones][' . $key] ?? NULL);
+        $rows[$key] += $this->rowElements($form_state, $key, count($cents) + 1, $row, $locks);
         $amount = $posted['fee'] ?? $row['fee'];
         $cents[] = is_numeric($amount) ? (int) round((float) $amount * 100) : 0;
       }
@@ -411,20 +413,22 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
    *   The row's position.
    * @param array{name: string, fee: string, date: string} $row
    *   The stored values.
-   * @param string|null $lock
-   *   Why the row is locked, or NULL.
+   * @param array<string, string> $locks
+   *   Reasons of locked rows and fields.
    *
    * @return array<string, mixed>
    *   Elements name, fee, date and, unless locked, remove.
    */
-  private function rowElements(FormStateInterface $form_state, string $key, int $number, array $row, ?string $lock): array {
+  private function rowElements(FormStateInterface $form_state, string $key, int $number, array $row, array $locks): array {
+    $lock = $locks["milestones][$key"] ?? NULL;
+    $name_lock = $lock ?? $locks["milestones][$key][name"] ?? NULL;
     $posted = $form_state->getUserInput()['milestones'][$key] ?? [];
     $field = fn (string $name, TranslatableMarkup $title, array $element): array => $element + [
       '#title' => $title,
       '#title_display' => 'invisible',
       '#default_value' => $row[$name],
       '#bb_inline_error' => TRUE,
-      '#disabled' => $lock !== NULL && !isset($posted[$name]),
+      '#disabled' => ($lock ?? $locks["milestones][$key][$name"] ?? NULL) !== NULL && !isset($posted[$name]),
     ];
     $elements = [
       '#label' => (string) $this->t('Milestone @number', ['@number' => $number]),
@@ -435,7 +439,7 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
         '#required_error' => $this->t('Enter a milestone.'),
         '#attributes' => $form_state->get('focus') === $key ? ['autofocus' => 'autofocus'] : [],
         // The reason stands once, under the name.
-      ] + ($lock !== NULL && !isset($posted['name']) ? ['#description' => $lock] : [])),
+      ] + ($name_lock !== NULL && !isset($posted['name']) ? ['#description' => Html::escape($name_lock)] : [])),
       'fee' => $field('fee', $this->t('Fee in €'), [
         '#required' => TRUE,
         '#required_error' => AccountValidation::feeError(NULL),
@@ -457,7 +461,7 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
       '#theme_wrappers' => ['input__submit__bb_button'],
       '#bb_variant' => 'ghost',
       '#attributes' => [
-        'aria-label' => (string) $this->t('Remove milestone @name', ['@name' => $name === '' ? $number : $name]),
+        'aria-label' => PlainTextOutput::renderFromHtml($this->t('Remove milestone @name', ['@name' => $name === '' ? $number : $name])),
         'formnovalidate' => 'formnovalidate',
       ],
     ];

@@ -152,6 +152,80 @@ final class AccountEditorTest extends WorkTimeTestBase {
   }
 
   /**
+   * A release between opening and saving the dialog locks the milestone too.
+   */
+  public function testReleaseAfterLoadIsSeen(): void {
+    $design = $this->milestone('Design', '2027-01-31');
+    $fee = $this->milestoneFee($design, '500');
+    self::assertSame([['Design', 50000, '2027-01-31']], $this->stored());
+    // Another request: this one's entity cache does not hear of it.
+    $this->container->get('database')->update('bb_track_milestone_fee')->fields(['released' => 1])->condition('id', $fee->id())->execute();
+
+    $row = 'milestones][' . $design->uuid();
+    $errors = $this->editor()->apply($this->project, $this->accountId, self::PLAIN + self::MILESTONES, [
+      $design->uuid() => $this->row('Other', '500', '2028-01-01'),
+    ]);
+    self::assertSame([$row . '][name', $row . '][date'], array_keys($errors));
+    self::assertSame([['Design', 50000, '2027-01-31']], $this->stored());
+  }
+
+  /**
+   * A milestone fee on a draft or billed sheet locks its row and names it.
+   */
+  public function testMilestoneOnSheetIsLocked(): void {
+    $design = $this->milestone('Design', '2027-01-31');
+    $this->milestoneFee($design, '500');
+    $row = 'milestones][' . $design->uuid();
+    foreach (['draft', 'billed'] as $state) {
+      $sheet = $this->sheetWithFees($state, 'milestone:' . $design->uuid());
+      self::assertStringContainsString((string) $sheet->get('number')->value, $this->editor()->locks($this->account())[$row]);
+      self::assertSame([$row . '][name', $row . '][fee', $row . '][date'], array_keys($this->apply(self::MILESTONES, [
+        $design->uuid() => $this->row('Other', '1', '2028-01-01'),
+      ])));
+      $sheet->set('state', 'voided')->save();
+    }
+    self::assertSame([], $this->apply(self::MILESTONES, [$design->uuid() => $this->row('Other', '1', '2028-01-01')]));
+  }
+
+  /**
+   * Another account cannot rename or re-date a milestone whose fee is locked.
+   */
+  public function testLockedMilestoneIsLockedForOtherAccounts(): void {
+    $design = $this->milestone('Design', '2027-01-31');
+    $this->milestoneFee($design, '500');
+    $this->fees()->release($this->account(), 'milestone:' . $design->uuid());
+    $other = (int) $this->container->get('bb_track.assignments')->saveAccount((int) $this->project->id(), ['name' => 'Other'])->id();
+    $values = ['name' => 'Other'] + self::PLAIN + self::MILESTONES;
+    $save = fn (array $rows): array => $this->editor()->apply($this->project, $other, $values, $rows);
+
+    $added = $save([self::FIRST => $this->row('Design', '300', '2028-01-01')]);
+    self::assertSame(['milestones][' . self::FIRST . '][date'], array_keys($added));
+    self::assertSame([], $save([self::FIRST => $this->row('Design', '300')]));
+
+    $row = 'milestones][' . $design->uuid();
+    $errors = $save([$design->uuid() => $this->row('Concept', '300', '2028-01-01')]);
+    self::assertSame([$row . '][name', $row . '][date'], array_keys($errors));
+    self::assertStringContainsString('Project work', $errors[$row . '][name']);
+    self::assertSame([['Design', 50000, '2027-01-31']], $this->stored());
+
+    // Its own fee is not locked: it changes and goes.
+    self::assertSame([], $save([$design->uuid() => $this->row('Design', '350', '2027-01-31')]));
+    self::assertSame([], $save([$design->uuid() => ['removed' => TRUE] + $this->row('Design', '350', '2027-01-31')]));
+  }
+
+  /**
+   * A dialog opened before a fee was removed does not bring it back.
+   */
+  public function testRemovedFeeStaysRemoved(): void {
+    $design = $this->milestone('Design');
+    $this->milestoneFee($design, '500');
+    self::assertSame([], $this->apply(self::MILESTONES, [$design->uuid() => ['removed' => TRUE] + $this->row('Design', '500')]));
+    self::assertSame([''], array_keys($this->apply(self::MILESTONES, [$design->uuid() => $this->row('Design', '500')])));
+    self::assertSame([], $this->stored());
+    self::assertSame([], $this->apply(self::MILESTONES, [self::FIRST => $this->row('Design', '500')]));
+  }
+
+  /**
    * A fee added elsewhere is not dropped by a dialog that never showed it.
    */
   public function testUnseenFeeIsKept(): void {
