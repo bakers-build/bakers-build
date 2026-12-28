@@ -52,6 +52,7 @@ A [thread](/get-started/daily-work/talk-in-a-thread) runs in the project checkou
 
 - Start the terminal's name with `Thread` and add the title. Two threads may share a title, so find a terminal by the UUID too.
 - Close only this thread's terminal; the checkout is the user's own.
+- Here `cleanupRun` throws when it could not look for the terminal or close it. The runner keeps the run open and calls again on its next tick. A terminal that is already gone is still a quiet no-op.
 
 Without the method tickets run as before, and a thread ends with the reason that the executor cannot host it.
 

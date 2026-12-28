@@ -289,7 +289,9 @@ export interface BbExecutor {
    * {@link BbWorkspace.remove}). Best-effort: a failing tab-close is
    * swallowed and never aborts finalisation or dispatch. A no-op for
    * non-persistent executors. `key` is the ticket's branch, for a thread's run
-   * the thread's UUID.
+   * the thread's UUID. An executor of `createThreadExecutor` throws when it
+   * could not look for the terminal or close it: no worktree reap follows, so
+   * the conductor keeps the run open and calls again.
    */
   cleanupRun(key: string, runId: number): Promise<void>;
   /**

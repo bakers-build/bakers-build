@@ -1,6 +1,6 @@
 import type { SpawnThreadInput } from '@bakers-build/conductor/contract';
 import { describe, expect, it } from 'vitest';
-import { HerdrExecutor } from '../src/index.js';
+import herdrExecutor, { HerdrExecutor } from '../src/index.js';
 import { ThreadWorkspaces } from '../src/thread-workspaces.js';
 import { INSTANT_WATCH, plantStarted } from './plant-started.js';
 
@@ -72,6 +72,8 @@ describe('HerdrExecutor for threads', () => {
       '--label',
       'Thread: Same · 1a2b3c4d',
       '--no-focus',
+      '--env',
+      'BAKERS_AGENT_SHELL=1',
     ]);
     expect(
       calls.find((c) => c[0] === 'pane' && c[1] === 'run')?.slice(0, 3),
@@ -111,5 +113,28 @@ describe('HerdrExecutor for threads', () => {
     const { calls, executor } = setup([{ id: 'w1', label: 'repo' }]);
     await expect(executor.cleanupRun(THREAD, 7)).resolves.toBeUndefined();
     expect(closes(calls)).toEqual([]);
+  });
+
+  it.each([
+    'workspace list',
+    'workspace close',
+  ])('reports a failed %s, so the runner tries again', async (failOn) => {
+    const { executor } = setup(
+      [{ id: 'w2', label: 'Thread: Same · 1a2b3c4d' }],
+      failOn,
+    );
+    await expect(executor.cleanupRun(THREAD, 7)).rejects.toThrow(
+      `${failOn} failed`,
+    );
+  });
+
+  it('is what the addon hands out for threads', async () => {
+    const executor = await herdrExecutor({
+      root: '/repo',
+    }).createThreadExecutor?.(
+      { config_path: '/repo/.bakers/project.config.js' } as never,
+      { logger: { debug() {}, info() {}, warn() {}, error() {} } },
+    );
+    expect(executor?.id).toBe('herdr');
   });
 });

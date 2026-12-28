@@ -16,7 +16,7 @@ import type {
   SpawnRunInputBase,
   SpawnThreadInput,
 } from '@bakers-build/conductor/contract';
-import type { ConductorLogger } from '@bakers-build/core';
+import { type ConductorLogger, DispatchBlocked } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Conductor } from '../../src/core/conductor.js';
 import { startToolServer } from '../../src/core/tool-server.js';
@@ -212,6 +212,26 @@ describe('a claimed thread', () => {
     expect(prompt).toMatch(/no ticket and no workflow/i);
     expect(prompt).toMatch(/propose a ticket/i);
     expect(prompt).not.toContain('Ticket prompt.');
+    // The host's own text is about a worktree, which a thread does not have.
+    expect(prompt).not.toMatch(/inside the worktree|outside the worktree/);
+  });
+
+  it("keeps the machine's own text for runs on the host", async () => {
+    const system = { ...hostRuntime, prompt: 'Use no sudo.' };
+    const s = setup({
+      catalogs: {
+        runtime: {
+          slot: 'runtime',
+          entries: { system },
+          default: 'system',
+          routes: {},
+        },
+      },
+    });
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.claude.launchCommand.mock.calls[0]?.[0]).toContain('Use no sudo.');
   });
 
   it('runs on the host although tickets run isolated and the machine is full', async () => {
@@ -276,7 +296,28 @@ describe('a claimed thread', () => {
       },
     ]);
     expect(s.threads.started).toEqual([]);
-    // Ended for good: nothing to hold back from the next claim.
+  });
+
+  it('ends for good on a failure that would hold a ticket for a retry', async () => {
+    const s = setup();
+    s.claimThread();
+    s.remote.threads.markRunning = async () => {
+      throw new DispatchBlocked('blocked for now', () => false);
+    };
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('blocked for now'),
+      },
+    ]);
+    // Once before the launch, once for the terminal it had opened.
+    expect(s.threads.ended).toEqual([
+      [THREAD, 7],
+      [THREAD, 7],
+    ]);
     await s.conductor.tick();
     expect(s.remote.claims.at(-1)).not.toHaveProperty('excludeTickets');
   });
@@ -303,7 +344,7 @@ describe('an ended thread', () => {
     expect(s.threads.ended).toHaveLength(1);
   });
 
-  it('is ended by a runner that was restarted meanwhile, also without its agent', async () => {
+  it('is ended by a runner that was restarted meanwhile', async () => {
     const s = setup();
     s.remote.threadRuns.push(
       {
@@ -321,15 +362,35 @@ describe('an ended thread', () => {
         closed: false,
       },
     );
-    s.threads.executor.cleanupRun = async () => {
-      throw new Error('the terminal is gone');
-    };
     await s.conductor.start();
     await s.conductor.tick();
+    expect(s.threads.ended).toEqual([[THREAD, 7]]);
     expect(s.remote.threadRuns).toMatchObject([
       { state: 'cancelled', closed: true },
       { state: 'running', closed: false },
     ]);
+  });
+
+  it('keeps its run open until its terminal could be closed', async () => {
+    const s = setup();
+    s.remote.threadRuns.push({
+      runUuid: 'run-1',
+      runId: 7,
+      threadUuid: THREAD,
+      state: 'cancelled',
+      closed: false,
+    });
+    const { cleanupRun } = s.threads.executor;
+    s.threads.executor.cleanupRun = async () => {
+      throw new Error('the terminal program does not answer');
+    };
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([{ closed: false }]);
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    expect(s.threads.ended).toEqual([[THREAD, 7]]);
+    expect(s.remote.threadRuns).toMatchObject([{ closed: true }]);
   });
 
   it('stays ended when it ends while its agent starts', async () => {

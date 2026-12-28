@@ -24,7 +24,7 @@ bakers agents
 
 ## Good to know
 
-- A [thread](/get-started/daily-work/talk-in-a-thread) needs an agent that can hold a conversation: claude, codex, grok, opencode and pi can, kimi cannot. A thread on a `yolo` agent asks for approval again where the machine isolates ticket runs, unless it sets `runtime.allow_unsandboxed`.
+- A [thread](/get-started/daily-work/talk-in-a-thread) needs an agent that can hold a conversation: claude, codex, grok, opencode and pi can, kimi cannot. Where the machine isolates ticket runs, a `yolo` agent runs a thread in `system` mode: your own settings of the harness decide what it asks. `runtime.allow_unsandboxed` keeps `yolo`.
 - It neither installs a harness nor checks its sign-in.
 
 More: [Choose agents and models](/agents/configure-and-select-agents).

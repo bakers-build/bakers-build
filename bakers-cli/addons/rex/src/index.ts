@@ -118,6 +118,8 @@ interface SessionNames {
   label(input: SpawnRunInputBase): string;
   /** The end of the label only this run's session has; `key` is what `cleanupRun` gets. */
   suffix(key: string, runId: number): string;
+  /** A failed cleanup is thrown: nothing but another call would end the agent. */
+  retried?: true;
 }
 
 const ticketSessions: SessionNames = {
@@ -129,6 +131,7 @@ const ticketSessions: SessionNames = {
 export const threadSessions: SessionNames = {
   label: ({ thread }: SpawnThreadInput) => threadName(thread),
   suffix: (thread) => ` · ${threadToken(thread)}`,
+  retried: true,
 };
 
 /** `rex ls --json` prints `{sessions: [{session_id, label}]}`. */
@@ -206,8 +209,8 @@ export class RexExecutor implements BbExecutor {
   /**
    * Kill the sessions of ONE run, found by its label suffix;
    * a sibling run's session is left alone. Best-effort: a failure is logged,
-   * never thrown, and a missing match is warned about, since it may leave an
-   * agent running.
+   * and thrown only for {@link SessionNames.retried}; a missing match is warned
+   * about, since it may leave an agent running.
    */
   async cleanupRun(key: string, runId: number): Promise<void> {
     try {
@@ -224,6 +227,7 @@ export class RexExecutor implements BbExecutor {
       }
       for (const s of sessions) await this.kill(s.id);
     } catch (err) {
+      if (this.names.retried) throw err;
       this.logger.warn(
         { branch: key, runId, err: String(err) },
         'Rex cleanup failed (best-effort)',

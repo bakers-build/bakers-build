@@ -1113,8 +1113,15 @@ export class Conductor {
     // Known without this process having started it: no other runtime has to be asked.
     this.runRuntimes.set(runUuid, 'system');
     try {
-      await this.closeRunTab(this.threadExecutor, threadUuid, runUuid, runId);
+      const closed = await this.closeRunTab(
+        this.threadExecutor,
+        threadUuid,
+        runUuid,
+        runId,
+      );
       this.revokeRunTools(runUuid);
+      // No worktree reap follows for a thread: only its open run brings the next try.
+      if (!closed) return;
       await threads.closeRun(runUuid);
       this.runRuntimes.delete(runUuid);
       this.signalUi();
@@ -1332,17 +1339,20 @@ export class Conductor {
   /**
    * Close one run's tab. Run-scoped (BB-183): only the `#<runId>` tab, never
    * a sibling run's. Best-effort: a close failure never mislabels the run as
-   * "finalise failed" or replaces a dispatch error.
+   * "finalise failed" or replaces a dispatch error; it is logged and returned
+   * as `false`.
    */
   private async closeRunTab(
     executor: BbExecutor | undefined,
     key: string,
     runUuid: string,
     runId: number,
-  ): Promise<void> {
+  ): Promise<boolean> {
+    let closed = true;
     try {
       await executor?.cleanupRun(key, runId);
     } catch (err) {
+      closed = false;
       this.logger.warn(
         { run: runUuid, err: String(err) },
         'run tab cleanup failed',
@@ -1364,6 +1374,7 @@ export class Conductor {
         'run process cleanup failed',
       );
     }
+    return closed;
   }
 
   /**
@@ -2587,7 +2598,7 @@ export class Conductor {
     await subject.executor.cleanupRun(subject.sessionKey, run.runId);
     await this.cleanupRuntime(run.runUuid, run.runId);
     let prompt = subject.prompt();
-    const runtimeText = this.runtimePlugin(run.runUuid).prompt;
+    const runtimeText = subject.runtimeNote(this.runtimePlugin(run.runUuid));
     if (prompt && runtimeText) prompt += `\n\n${runtimeText}`;
     if (prompt && ws.clone)
       prompt += subject.cloneNote(ws.clone, this.lockedOf(run.runUuid));

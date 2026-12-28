@@ -293,7 +293,7 @@ export interface BbAgent extends AgentRuntimeInfo {
     args?: readonly string[],
     /** The workspace is a run clone: grant `<workspace>/.git`, ask Git nothing. */
     isolatedGit?: boolean,
-    /** Bypass no approval, whatever the configured mode (see {@link approvalMode}). */
+    /** Launch `yolo` as `system`, so the harness's own settings decide; other modes stay (see {@link approvalMode}). */
     askApprovals?: boolean,
   ): string;
   /**

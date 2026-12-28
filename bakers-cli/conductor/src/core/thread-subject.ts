@@ -5,7 +5,7 @@ import type {
   Thread,
   ThreadRemote,
 } from '../plugins/remote.js';
-import type { RuntimePlugin } from '../plugins/runtime.js';
+import { hostRuntime, type RuntimePlugin } from '../plugins/runtime.js';
 import type { SlotCatalog, SlotChoice } from '../plugins/slot-catalog.js';
 import type { ToolBinding } from '../plugins/tools.js';
 import type { EnsuredWorkspace } from '../plugins/workspace.js';
@@ -124,6 +124,11 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       'Read and explain, but change no code, branch or worktree. When something should change, propose a ticket for it and create it once the person agrees.',
       'Start by asking what they want to know, unless the title already asks it.',
     ].join('\n\n');
+  }
+
+  /** The host's own text is about a worktree; one the machine configured stays. */
+  override runtimeNote({ prompt }: RuntimePlugin): string | undefined {
+    return prompt === hostRuntime.prompt ? undefined : prompt;
   }
 
   override toolBinding(): Omit<ToolBinding, 'worktreePath'> {

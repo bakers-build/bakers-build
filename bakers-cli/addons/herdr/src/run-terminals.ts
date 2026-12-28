@@ -16,6 +16,6 @@ export interface RunTerminal {
 /** Where runs of one kind get their terminal and how it is found again. */
 export interface RunTerminals {
   open(input: SpawnRunInputBase): Promise<RunTerminal>;
-  /** End one run's terminal; none left is a quiet no-op. `key` is what `cleanupRun` gets. */
+  /** End one run's terminal; none left is a quiet no-op. Threads: throws when it failed. `key` is what `cleanupRun` gets. */
   cleanup(key: string, runId: number): Promise<void>;
 }

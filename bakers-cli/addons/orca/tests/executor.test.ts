@@ -422,4 +422,29 @@ describe('OrcaExecutor for threads', () => {
     await expect(threads(orca).cleanupRun(THREAD, 7)).resolves.toBeUndefined();
     expect(calls.some((c) => c[1] === 'close')).toBe(false);
   });
+
+  it.each([
+    'terminal list',
+    'terminal close',
+  ])('reports a failed %s, so the runner tries again', async (failOn) => {
+    const { orca } = fakeOrca({
+      'terminal list': () => ({
+        terminals: [{ handle: 'a', title: 'Thread: Same · 1a2b3c4d' }],
+      }),
+      [failOn]: () => {
+        throw new Error('boom');
+      },
+    });
+    await expect(threads(orca).cleanupRun(THREAD, 7)).rejects.toThrow('boom');
+  });
+
+  it('is what the addon hands out for threads', async () => {
+    const executor = await orcaExecutor({
+      root: '/repo',
+    }).createThreadExecutor?.(
+      { config_path: '/repo/.bakers/project.config.js' } as never,
+      { logger: { debug() {}, info() {}, warn() {}, error() {} } },
+    );
+    expect(executor?.id).toBe('orca');
+  });
 });

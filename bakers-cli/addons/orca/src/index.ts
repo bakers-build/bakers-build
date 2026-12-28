@@ -67,6 +67,8 @@ interface TerminalNames {
     key: string,
     runId: number,
   ): boolean;
+  /** A failed cleanup is thrown: nothing but another call would end the agent. */
+  retried?: true;
 }
 
 const ticketTerminals: TerminalNames = {
@@ -91,6 +93,7 @@ export const threadTerminals: TerminalNames = {
   title: ({ thread }: SpawnThreadInput) => threadName(thread),
   key: ({ thread }: SpawnThreadInput) => thread.uuid,
   matches: (title, _terminal, thread) => isThreadName(title, thread),
+  retried: true,
 };
 
 /** Tab id → tab title from `terminal list --include-visual-layouts`. */
@@ -207,11 +210,12 @@ export class OrcaExecutor implements BbExecutor {
     return Array.isArray(tail) ? tail.join('\n') : '';
   }
 
-  /** Best-effort: a live or unverifiable stop must not abort the caller. */
-  private async closeTerminal(handle: string): Promise<void> {
+  /** Best-effort unless `rethrow`: a live or unverifiable stop must not abort the caller. */
+  private async closeTerminal(handle: string, rethrow = false): Promise<void> {
     try {
       await this.execOrca(['terminal', 'close', '--terminal', handle]);
     } catch (err) {
+      if (rethrow) throw err;
       this.logger.warn(
         { terminal: handle, err: String(err) },
         'orca terminal close failed (best-effort, ignored)',
@@ -225,7 +229,7 @@ export class OrcaExecutor implements BbExecutor {
    */
   async stopRun(_key: string): Promise<void> {}
 
-  /** Close every terminal of this run; best-effort throughout. */
+  /** Close every terminal of this run; best-effort unless the names say {@link TerminalNames.retried}. */
   async cleanupRun(key: string, runId: number): Promise<void> {
     let listed: unknown;
     try {
@@ -238,6 +242,7 @@ export class OrcaExecutor implements BbExecutor {
         '10000',
       ]);
     } catch (err) {
+      if (this.names.retried) throw err;
       this.logger.warn(
         { branch: key, runId, err: String(err) },
         'orca terminal list failed (best-effort, ignored)',
@@ -263,7 +268,7 @@ export class OrcaExecutor implements BbExecutor {
             this.names.matches(tabTitles.get(t.tabId), t, key, runId)))
       ) {
         matched = true;
-        await this.closeTerminal(t.handle);
+        await this.closeTerminal(t.handle, this.names.retried);
       }
     }
     // A missed match would otherwise leak a running agent without a trace.

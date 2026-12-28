@@ -20,7 +20,7 @@
 
 ## Good to know
 
-- A thread needs no free place on the machine and runs on the host, also where tickets run isolated. A `yolo` agent then asks for approval again, unless the machine sets [`runtime.allow_unsandboxed`](/configuration/machine).
+- A thread needs no free place on the machine and runs on the host, also where tickets run isolated. There a `yolo` agent runs in `system` mode, so your own settings of the harness decide what it asks. [`runtime.allow_unsandboxed`](/configuration/machine) keeps `yolo`.
 - The agent is told to change no code and to propose a ticket instead.
 - It has the bakers.build tools and writes only in the thread's project. Addon tools such as `ddev` need a ticket.
 - No hook, worktree or workflow step runs, and no transcript is stored.

@@ -33,7 +33,7 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
   /** Whether it can be claimed again after a failed run, so a blocked dispatch holds it. */
   readonly retried: boolean = true;
 
-  /** Whether the agent must ask for approvals although it is set to bypass them. */
+  /** Whether an agent set to bypass approvals follows its harness's own settings instead. */
   get asksApprovals(): boolean {
     return false;
   }
@@ -73,6 +73,11 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
   ): Promise<void> {}
 
   abstract prompt(): string;
+
+  /** What the prompt says about the runtime. */
+  runtimeNote(runtime: RuntimePlugin): string | undefined {
+    return runtime.prompt;
+  }
 
   /** What the prompt says about a workspace that is a run clone. */
   cloneNote(

@@ -357,6 +357,19 @@ describe('RexExecutor for threads', () => {
     expect(calls).toEqual([['ls', '--json']]);
   });
 
+  it.each([
+    'ls',
+    'session kill',
+  ])('reports a failed %s, so the runner tries again', async (failOn) => {
+    const { rex } = fakeRex({
+      sessions: [{ session_id: 's-1', label: 'Thread: Same · 1a2b3c4d' }],
+      fail: { [failOn]: new Error('boom') },
+    });
+    await expect(
+      new RexExecutor({}, rex, undefined, threadSessions).cleanupRun(THREAD, 7),
+    ).rejects.toThrow('boom');
+  });
+
   it('is what the addon hands out for threads', async () => {
     const executor = await rexExecutor().createThreadExecutor?.({} as never, {
       logger: spyLogger().logger,

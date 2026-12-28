@@ -1,6 +1,7 @@
 import type { SpawnThreadInput } from '@bakers-build/conductor/contract';
 import { parseFirstPane, parseRootPane } from './open-layout.js';
 import type { HerdrExec } from './pane-layout.js';
+import { AGENT_SHELL_ENV, envArgs } from './panes.js';
 import type { RunTerminal, RunTerminals } from './run-terminals.js';
 import { isThreadName, threadName } from './thread-name.js';
 import { parseWorkspaceOpen } from './ticket-tabs.js';
@@ -23,6 +24,7 @@ export class ThreadWorkspaces implements RunTerminals {
       '--label',
       threadName(input.thread),
       '--no-focus',
+      ...envArgs(AGENT_SHELL_ENV),
     ]);
     const id = parseWorkspaceOpen(output);
     if (!id)
@@ -33,7 +35,7 @@ export class ThreadWorkspaces implements RunTerminals {
       parseRootPane(output, 'workspace create') ??
       parseFirstPane(await this.execHerdr(['pane', 'list', '--workspace', id]));
     if (!pane) {
-      await this.close(id);
+      await this.close(id).catch(() => {});
       throw new Error(`herdr workspace ${id} has no pane`);
     }
     return {
@@ -41,10 +43,11 @@ export class ThreadWorkspaces implements RunTerminals {
       panes: [],
       vars: {},
       sessionRef: input.thread.uuid,
-      close: () => this.close(id),
+      close: () => this.close(id).catch(() => {}),
     };
   }
 
+  /** Throws when herdr cannot list or close: only then the runner tries again. */
   async cleanup(thread: string): Promise<void> {
     const open = parseWorkspaceList(
       await this.execHerdr(['workspace', 'list']),
@@ -58,6 +61,6 @@ export class ThreadWorkspaces implements RunTerminals {
       { execHerdr: this.execHerdr, ...(this.root ? { root: this.root } : {}) },
       id,
     ).catch(() => false);
-    await this.execHerdr(['workspace', 'close', id]).catch(() => {});
+    await this.execHerdr(['workspace', 'close', id]);
   }
 }

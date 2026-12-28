@@ -371,6 +371,22 @@ describe('HerdrCoreExecutor for threads', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it.each([
+    'ls',
+    'kill',
+  ])('reports a failed %s, so the runner tries again', async (failOn) => {
+    const { hc } = fakeHc({
+      terminals: [{ address: 't4', state: 'live' }],
+      failOn,
+    });
+    await expect(
+      new HerdrCoreExecutor({}, hc, undefined, threadTerminals).cleanupRun(
+        THREAD,
+        7,
+      ),
+    ).rejects.toThrow(`hc ${failOn} failed`);
+  });
+
   it('is what the addon hands out for threads', async () => {
     const executor = await herdrCoreExecutor().createThreadExecutor?.(
       {} as never,

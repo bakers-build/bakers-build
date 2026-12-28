@@ -114,6 +114,8 @@ interface TerminalNames {
   labels(input: SpawnRunInputBase): Record<string, string>;
   /** The labels only this run's terminal has; `key` is what `cleanupRun` gets. */
   find(key: string, runId: number): Record<string, string>;
+  /** A failed cleanup is thrown: nothing but another call would end the agent. */
+  retried?: true;
 }
 
 const ticketTerminals: TerminalNames = {
@@ -135,6 +137,7 @@ export const threadTerminals: TerminalNames = {
     terminalName(`Thread: ${thread.title}`, threadToken(thread.uuid)),
   labels: ({ thread }: SpawnThreadInput) => ({ 'bakers.thread': thread.uuid }),
   find: (thread) => ({ 'bakers.thread': thread }),
+  retried: true,
 };
 
 /** A terminal of `hc ls --json`. */
@@ -216,9 +219,10 @@ export class HerdrCoreExecutor implements BbExecutor {
   async stopRun(_key: string): Promise<void> {}
 
   /**
-   * End and remove the terminals of ONE run, found by its labels; a sibling run's terminal is left alone. Best-effort: a failure is
-   * logged, never thrown, and a missing match is warned about, since it may
-   * leave an agent running.
+   * End and remove the terminals of ONE run, found by its labels; a sibling
+   * run's terminal is left alone. Best-effort: a failure is logged, and thrown
+   * only for {@link TerminalNames.retried}; a missing match is warned about,
+   * since it may leave an agent running.
    */
   async cleanupRun(key: string, runId: number): Promise<void> {
     try {
@@ -239,8 +243,10 @@ export class HerdrCoreExecutor implements BbExecutor {
         );
         return;
       }
-      for (const t of terminals) await this.drop(t.id, t.live);
+      for (const t of terminals)
+        await this.drop(t.id, t.live, this.names.retried);
     } catch (err) {
+      if (this.names.retried) throw err;
       this.logger.warn(
         { branch: key, runId, err: String(err) },
         'herdr-core cleanup failed (best-effort)',
@@ -267,10 +273,16 @@ export class HerdrCoreExecutor implements BbExecutor {
     }
   }
 
-  /** `hc kill` (when live) then `hc rm`; each step best-effort. */
-  private async drop(terminal: string, live: boolean): Promise<void> {
+  /** `hc kill` (when live) then `hc rm`; each step best-effort, a failed kill thrown with `rethrow`. */
+  private async drop(
+    terminal: string,
+    live: boolean,
+    rethrow = false,
+  ): Promise<void> {
     if (live) {
-      await this.hc(['kill', terminal, '--json']).catch(() => {});
+      await this.hc(['kill', terminal, '--json']).catch((err) => {
+        if (rethrow) throw err;
+      });
     }
     await this.hc(['rm', terminal, '--json']).catch(() => {});
   }

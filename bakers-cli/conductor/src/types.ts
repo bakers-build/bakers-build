@@ -157,7 +157,7 @@ export interface ConductorFileConfig extends ConductorSettings {
     executor?: SlotCatalog<ExecutorPlugin>;
     workspace?: SlotCatalog<WorkspacePlugin>;
   };
-  /** Machine `runtime.allow_unsandboxed`: a label may choose a runtime that does not isolate. */
+  /** Machine `runtime.allow_unsandboxed`: a label may choose a runtime that does not isolate, and a thread keeps `yolo`. */
   allow_unsandboxed?: boolean;
   /** The traits of the runtime of the run in a worktree, by worktree path; command tools read them. */
   runtime_isolation?: Map<string, RuntimeTraits>;
