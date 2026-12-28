@@ -63,7 +63,7 @@ final class BudgetsTable {
       $rows[] = [
         'cells' => [
           'account' => self::account($row['account'], $row['figures']),
-          'ready' => self::ready($row['figures']['total']['ready_amount'], $row['note'], $link),
+          'ready' => self::ready($row['ready'], $row['note'], $link),
         ] + self::amounts($row, $current),
       ];
     }

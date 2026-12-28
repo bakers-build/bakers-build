@@ -65,7 +65,7 @@ final class Budgets {
         $rows[] = $row + $this->billing($facts['account'], $row['figures']);
       }
     }
-    $ready = array_map(static fn (array $row): ?int => $row['figures']['total']['ready_amount'], $rows);
+    $ready = array_column($rows, 'ready');
     return [
       'rows' => $rows,
       'all' => count($visible),
@@ -223,8 +223,9 @@ final class Budgets {
    * @param array<string, mixed> $figures
    *   Its figures.
    *
-   * @return array{proposal: ?array<string, mixed>, note: ?string}
-   *   note is `draft`, `unreleased` or NULL.
+   * @return array{ready: ?int, proposal: ?array<string, mixed>, note: ?string}
+   *   ready is the amount ready to bill; without open time it is 0, whatever
+   *   the rate. note is `draft`, `unreleased` or NULL.
    */
   private function billing(Account $account, array $figures): array {
     $proposal = $this->sheets->proposal($account);
@@ -237,7 +238,8 @@ final class Budgets {
         default => NULL,
       };
     }
-    return ['proposal' => $proposal, 'note' => $note];
+    $ready = $figures['total']['ready_amount'] ?? ($figures['total']['ready_seconds'] === 0 ? 0 : NULL);
+    return ['ready' => $ready, 'proposal' => $proposal, 'note' => $note];
   }
 
   /**

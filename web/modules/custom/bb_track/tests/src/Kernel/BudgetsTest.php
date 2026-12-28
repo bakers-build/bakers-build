@@ -127,6 +127,18 @@ final class BudgetsTest extends WorkTimeTestBase {
   }
 
   /**
+   * Without open time nothing is ready, whatever an hour would cost.
+   */
+  public function testNoTimeIsNotUnknown(): void {
+    $this->terms(['billing_type' => 'time_material']);
+    $read = $this->read();
+    self::assertSame([0, 0, 0], [$read['rows'][0]['ready'], $read['ready'], $read['unknown']]);
+    $this->worklog($this->day());
+    $read = $this->read();
+    self::assertSame([NULL, 0, 1], [$read['rows'][0]['ready'], $read['ready'], $read['unknown']]);
+  }
+
+  /**
    * A monthly fee shows this month, later its last one, before that none.
    */
   public function testMonthlyFeeShowsOneMonth(): void {
