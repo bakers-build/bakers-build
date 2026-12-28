@@ -6,14 +6,13 @@ import { AGENT_SHELL_ENV, envArgs } from './panes.js';
 import type { RunTerminal, RunTerminals } from './run-terminals.js';
 import { isThreadName, threadName } from './thread-name.js';
 import { parseWorkspaceOpen } from './ticket-tabs.js';
-import { parseWorkspaceList } from './workspace-list.js';
 import { ensureFocusSafeToRemove } from './worktrees.js';
 
-/** Whether herdr lists the thread's workspace; throws when it cannot tell. */
-export async function hasThreadWorkspace(
+/** The ids of the thread's workspaces; throws when herdr cannot tell. */
+async function threadWorkspaceIds(
   execHerdr: HerdrExec,
   thread: string,
-): Promise<boolean> {
+): Promise<string[]> {
   const listed = parseJson(
     await execHerdr(['workspace', 'list']),
     'workspace list',
@@ -22,7 +21,17 @@ export async function hasThreadWorkspace(
   return requireRows(
     isRecord(result) ? result.workspaces : undefined,
     'workspace_id',
-  ).some((ws) => isThreadName(ws.label, thread));
+  )
+    .filter((ws) => isThreadName(ws.label, thread))
+    .map((ws) => ws.workspace_id as string);
+}
+
+/** Whether herdr lists the thread's workspace; throws when it cannot tell. */
+export async function hasThreadWorkspace(
+  execHerdr: HerdrExec,
+  thread: string,
+): Promise<boolean> {
+  return (await threadWorkspaceIds(execHerdr, thread)).length > 0;
 }
 
 /** A thread's terminal: a workspace of its own in the thread's directory (checkout, worktree or copy), so it has an entry in herdr's list. */
@@ -66,10 +75,8 @@ export class ThreadWorkspaces implements RunTerminals {
 
   /** Throws when herdr cannot list or close: only then the runner tries again. */
   async cleanup(thread: string): Promise<void> {
-    const open = parseWorkspaceList(
-      await this.execHerdr(['workspace', 'list']),
-    ).filter((ws) => isThreadName(ws.label, thread));
-    for (const ws of open) await this.close(ws.workspaceId);
+    for (const id of await threadWorkspaceIds(this.execHerdr, thread))
+      await this.close(id);
   }
 
   /** Moves a watching client to the checkout first; closes either way, since the thread has ended. */

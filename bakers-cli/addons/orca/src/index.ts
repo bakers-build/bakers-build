@@ -79,7 +79,7 @@ interface TerminalNames {
     input: SpawnRunInputBase,
   ): string | undefined;
   /** A failed cleanup is thrown: nothing but another call would end the agent. */
-  retried?: true;
+  throwOnFailure?: true;
 }
 
 const ticketTerminals: TerminalNames = {
@@ -110,7 +110,7 @@ export const threadTerminals: TerminalNames = {
   matches: (title, _terminal, thread) => isThreadName(title, thread),
   worktree: ({ root }, { workspacePath }) =>
     loadRunClone(workspacePath) ? root : workspacePath,
-  retried: true,
+  throwOnFailure: true,
 };
 
 /** Tab id → tab title from `terminal list --include-visual-layouts`. */
@@ -151,6 +151,25 @@ function hasTitle(
     (typeof terminal.tabId === 'string' &&
       matches(tabTitles.get(terminal.tabId)))
   );
+}
+
+/**
+ * A terminal no tab shows has the id `pty:…` and carries its own name. Any
+ * other keeps the name on its tab: without that one it may be the thread's.
+ */
+function assertTabTitles(
+  rows: Record<string, unknown>[],
+  tabTitles: Map<string, unknown>,
+): void {
+  if (
+    rows.some(
+      ({ tabId }) =>
+        typeof tabId === 'string' &&
+        !tabId.startsWith('pty:') &&
+        tabTitles.get(tabId) === undefined,
+    )
+  )
+    throw new Error('orca listed a terminal without the title of its tab');
 }
 
 /**
@@ -288,40 +307,31 @@ export class OrcaExecutor implements BbExecutor {
       )
     )
       return true;
-    // A terminal no tab shows has the id `pty:…` and carries its own name. Any
-    // other keeps the name on its tab: without that one it may be the thread's.
-    if (
-      rows.some(
-        ({ tabId }) =>
-          typeof tabId === 'string' &&
-          !tabId.startsWith('pty:') &&
-          tabTitles.get(tabId) === undefined,
-      )
-    )
-      throw new Error('orca listed a terminal without the title of its tab');
+    assertTabTitles(rows, tabTitles);
     return false;
   }
 
-  /** Close every terminal of this run; best-effort unless the names say {@link TerminalNames.retried}. */
+  /** Close every terminal of this run; best-effort unless the names say {@link TerminalNames.throwOnFailure}. */
   async cleanupRun(key: string, runId: number): Promise<void> {
     let listed: unknown;
     try {
+      // An Orca that is not running lists nothing, which says nothing about the agent.
+      if (this.names.throwOnFailure) await assertOrcaReachable(this.execOrca);
       listed = await this.listTerminals();
     } catch (err) {
-      if (this.names.retried) throw err;
+      if (this.names.throwOnFailure) throw err;
       this.logger.warn(
         { branch: key, runId, err: String(err) },
         'orca terminal list failed (best-effort, ignored)',
       );
       return;
     }
-    const terminals =
-      isRecord(listed) && Array.isArray(listed.terminals)
-        ? listed.terminals
-        : [];
-    const tabTitles = visualTabTitles(
-      isRecord(listed) ? listed.visualLayouts : undefined,
-    );
+    const { terminals: list, visualLayouts } = isRecord(listed) ? listed : {};
+    const tolerated = Array.isArray(list) ? list : [];
+    const terminals = this.names.throwOnFailure
+      ? requireRows(list, 'handle')
+      : tolerated;
+    const tabTitles = visualTabTitles(visualLayouts);
     let matched = false;
     for (const t of terminals) {
       if (
@@ -332,11 +342,12 @@ export class OrcaExecutor implements BbExecutor {
         )
       ) {
         matched = true;
-        await this.closeTerminal(t.handle, this.names.retried);
+        await this.closeTerminal(t.handle, this.names.throwOnFailure);
       }
     }
     // A missed match would otherwise leak a running agent without a trace.
     if (!matched) {
+      if (this.names.throwOnFailure) assertTabTitles(terminals, tabTitles);
       this.logger.warn(
         { branch: key, runId },
         'no orca terminal found for this run; its agent may still be running',

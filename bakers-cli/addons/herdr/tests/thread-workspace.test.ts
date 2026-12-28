@@ -153,6 +153,20 @@ describe('HerdrExecutor for threads', () => {
     await expect(executor.hasTerminal(THREAD)).rejects.toThrow();
   });
 
+  it.each([
+    '{}',
+    '{"result":{"workspaces":[7]}}',
+  ])('does not take the unreadable answer %s for a closed terminal', async (answer) => {
+    const exec = async () => answer;
+    const executor = new HerdrExecutor(
+      {},
+      exec,
+      undefined,
+      new ThreadWorkspaces('/repo', exec),
+    );
+    await expect(executor.cleanupRun(THREAD, 7)).rejects.toThrow('unreadable');
+  });
+
   it('is what the addon hands out for threads', async () => {
     const executor = await herdrExecutor({
       root: '/repo',

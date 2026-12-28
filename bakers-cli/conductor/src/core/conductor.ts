@@ -315,6 +315,10 @@ const newTeardown = (): Teardown => ({
   failed: new Map(),
 });
 
+/** Whether the server has not ended the run yet. */
+const isActive = ({ state }: Pick<OpenThreadRun, 'state'>) =>
+  state === 'claimed' || state === 'running';
+
 const retryLater = (s: Teardown) => {
   s.nextAt =
     Date.now() +
@@ -403,8 +407,6 @@ export class Conductor {
 
   /** The runtime alias of each run this process dispatched. */
   private readonly runRuntimes = new Map<string, string>();
-  /** Failed thread runs whose copy or sandbox could not be removed yet, by run uuid. */
-  private readonly leftCopies = new Map<string, ClaimedThreadRun>();
   /** Started runs whose runtime reports blocked hosts, by run uuid. */
   private readonly blockWatch = new Map<string, BlockWatch>();
   /**
@@ -428,6 +430,11 @@ export class Conductor {
   private readonly threadExecutor: BbExecutor | undefined;
   /** Thread runs whose terminal was missing at the last check. */
   private readonly terminalMissing = new Set<string>();
+  /**
+   * Thread runs that failed before a worktree could exist, so one on their branch is someone else's.
+   * shortcut: lost on a restart, record it on the server if a branch clash ever happens in practice.
+   */
+  private readonly threadsWithoutWorktree = new Set<string>();
   private readonly workspace: BbWorkspace;
   private readonly agents: ResolvedAgent[];
   private readonly logger: ConductorLogger;
@@ -1111,12 +1118,6 @@ export class Conductor {
   private async enqueueThreads(): Promise<void> {
     const { threads } = this.remote;
     if (!threads) return;
-    for (const r of this.leftCopies.values())
-      this.queue.enqueue({
-        key: `finalize:${r.runUuid}`,
-        lane: r.threadUuid,
-        run: () => this.removeCopyOfFailed(r),
-      });
     for (const r of await threads.openRuns(this.id)) {
       // Its terminal may still be opening.
       if (r.state === 'claimed') continue;
@@ -1161,8 +1162,39 @@ export class Conductor {
   }
 
   /**
+   * Ends a thread whose start failed. It shows its reason at once, unless that
+   * cannot be written; the ticks after this one go on until its run is closed.
+   */
+  private async failThread(
+    threads: ThreadRemote,
+    { run: { runUuid, runId, threadUuid }, mayHaveWorktree }: ThreadSubject,
+    reason: string,
+  ): Promise<void> {
+    if (!mayHaveWorktree) this.threadsWithoutWorktree.add(runUuid);
+    let run: OpenThreadRun = { runUuid, runId, threadUuid, state: 'claimed' };
+    try {
+      // Read again: its owner may have ended it meanwhile, which is no failure.
+      // Unread, the reason is still written: the server refuses it for an ended run.
+      const open = await threads.openRuns(this.id).catch(() => []);
+      run = open.find((r) => r.runUuid === runUuid) ?? run;
+      if (isActive(run)) {
+        await threads.markFailed(runUuid, reason);
+        run = { ...run, state: 'failed' };
+        this.signalUi();
+      }
+    } catch (err) {
+      this.logger.warn(
+        { run: runUuid, thread: threadUuid, err: String(err) },
+        'markFailed failed',
+      );
+    }
+    await this.finalizeThread(threads, run);
+  }
+
+  /**
    * Ends what the thread left on this machine, then closes its run; a failure is
-   * retried next tick. `reason` is why a thread that still runs has to end.
+   * retried next tick. `reason` is why a thread that still runs has to end;
+   * without one, a run that has not ended on the server stays open there.
    */
   private async finalizeThread(
     threads: ThreadRemote,
@@ -1191,7 +1223,11 @@ export class Conductor {
       await this.removeCopy({ runUuid, runId, threadUuid });
       let kept: KeptWorktree | undefined;
       // Before the run closes: a ticket on this branch may start right after.
-      if (worktreePath !== this.checkoutRoot && worktreePath !== path) {
+      if (
+        !this.threadsWithoutWorktree.has(runUuid) &&
+        worktreePath !== this.checkoutRoot &&
+        worktreePath !== path
+      ) {
         const branchName = await threads.branchOf(threadUuid);
         if (branchName)
           kept = await this.serialGit(() =>
@@ -1206,18 +1242,16 @@ export class Conductor {
           this.config.runtime_env_command?.delete(worktreePath);
         }
       }
-      // Read again: its owner may have ended it meanwhile, which is no failure.
-      const stillRuns =
-        reason !== undefined &&
-        (await threads.openRuns(this.id)).some(
+      if (reason !== undefined) {
+        // Read again: its owner may have ended it meanwhile, which is no failure.
+        const stillRuns = (await threads.openRuns(this.id)).some(
           (r) => r.runUuid === runUuid && r.state === 'running',
         );
-      if (stillRuns) await threads.markFailed(runUuid, reason, kept);
-      else {
-        if (kept) await threads.keepWorktree(runUuid, kept);
-        await threads.closeRun(runUuid);
-      }
+        if (stillRuns) await threads.markFailed(runUuid, reason);
+      } else if (isActive({ state })) return;
+      await threads.closeRun(runUuid, kept);
       this.terminalMissing.delete(runUuid);
+      this.threadsWithoutWorktree.delete(runUuid);
       this.runRuntimes.delete(runUuid);
       this.signalUi();
       this.logger.info(
@@ -1256,23 +1290,6 @@ export class Conductor {
     this.config.runtime_isolation?.delete(path);
     this.config.runtime_env_command?.delete(path);
     removeThreadCopy(r.threadUuid);
-  }
-
-  /**
-   * A failed start closes its run at once, so nothing on the server brings the next try.
-   * shortcut: a runner restart forgets a removal that failed; record it on disk if that ever leaves copies behind.
-   */
-  private async removeCopyOfFailed(r: ClaimedThreadRun): Promise<void> {
-    try {
-      await this.removeCopy(r);
-      this.leftCopies.delete(r.runUuid);
-    } catch (err) {
-      this.leftCopies.set(r.runUuid, r);
-      this.logger.warn(
-        { run: r.runUuid, thread: r.threadUuid, err: String(err) },
-        'copy of a failed thread not removed; the next tick tries again',
-      );
-    }
   }
 
   /** One blocked-host check per watched run; its own lane, so a running agent never delays it. */
@@ -2530,7 +2547,6 @@ export class Conductor {
       serialGit: (fn) => this.serialGit(fn),
       projectEnv: (project, runUuid) =>
         this.projectEnv(project, runUuid, this.runTraits(runUuid)),
-      removeCopy: (claimed) => this.removeCopyOfFailed(claimed),
     });
   }
 
@@ -2573,6 +2589,7 @@ export class Conductor {
       await this.dispatch(subject, at);
       subject.onDispatched();
     } catch (err) {
+      // A thread goes to `failThread`; the rest is about tickets.
       // BB-149: terminalise the run to `failed` with the error captured,
       // instead of leaving it `claimed` to expire after the ~300s lease (the
       // old silent stall). `failed` is a terminal sibling of `expired`
@@ -2588,13 +2605,16 @@ export class Conductor {
         { run: run.runUuid, err: String(err) },
         'dispatch failed',
       );
+      const { threads } = this.remote;
+      if (subject instanceof ThreadSubject && threads)
+        return this.failThread(threads, subject, String(err));
       // A failed dispatch keeps no per-run runtime state behind.
       this.runRuntimes.delete(run.runUuid);
       if (at.worktree) {
         this.config.runtime_isolation?.delete(at.worktree);
         this.config.runtime_env_command?.delete(at.worktree);
       }
-      if (subject.retried && isDispatchBlocked(err)) {
+      if (isDispatchBlocked(err)) {
         this.heldTickets.set(subject.key, err);
         this.logger.warn(
           { run: run.runUuid, [subject.kind]: subject.key, err: err.message },
@@ -2711,13 +2731,7 @@ export class Conductor {
     const env = await subject.env(chosen.agent);
     const ws = await subject.ensureWorkspace(this.runtimePlugin(run.runUuid));
     at.worktree = ws.path;
-    try {
-      await subject.runs.saveWorktree?.(run.runUuid, ws.path);
-    } catch (err) {
-      // A retried run finds its worktree again; nothing else comes back for this one.
-      if (!subject.retried) await this.unwindDispatch(subject, ws, env, false);
-      throw err;
-    }
+    await subject.runs.saveWorktree?.(run.runUuid, ws.path);
     // The record is the host's alone.
     if (ws.clone) saveRunClone({ ...ws.clone, runtime: runtime.alias });
     if (ws.clone?.stash || ws.clone?.setAside)
@@ -2736,12 +2750,14 @@ export class Conductor {
     }
     subject.checkWorkspace(ws);
     // From here on a sidecar may exist (BB-599), so any failure unwinds
-    // through the subject's `afterFailure` before it propagates.
+    // through the subject's `afterFailure` before it propagates. What a thread
+    // leaves is cleaned up by `failThread`, however far its start got.
     const launch = { started: false };
     try {
       await this.launch(subject, chosen, runtime, agentWhy, ws, env, launch);
     } catch (err) {
-      await this.unwindDispatch(subject, ws, env, launch.started);
+      if (!(subject instanceof ThreadSubject))
+        await this.unwindDispatch(subject, ws, env, launch.started);
       throw err;
     }
   }
