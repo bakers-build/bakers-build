@@ -261,7 +261,7 @@ final class BillingSheetListPage {
       '#type' => 'component',
       '#component' => 'bb_theme:table',
       '#props' => [
-        'variant' => 'run_detail',
+        'variant' => 'report',
         'columns' => [
           ['key' => 'number', 'label' => (string) $this->t('Number')],
           ['key' => 'state', 'label' => (string) $this->t('State')],

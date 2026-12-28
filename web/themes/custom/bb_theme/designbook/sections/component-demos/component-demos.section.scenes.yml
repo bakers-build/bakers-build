@@ -2306,7 +2306,7 @@ scenes:
           content:
             - component: bb_theme:table
               props:
-                variant: run_detail
+                variant: report
                 columns:
                   - key: ticket
                     label: Ticket

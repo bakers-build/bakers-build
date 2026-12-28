@@ -11,6 +11,7 @@ use Drupal\Core\Form\FormState;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Routing\RouteMatch;
+use Drupal\Tests\bb_core\Kernel\RailRequestTrait;
 use Drupal\Tests\bb_core\Kernel\Statistics\InsightsFixtureTrait;
 use Drupal\bb_core\Access\BbWorkspaceAccessCheck;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -19,6 +20,7 @@ use Drupal\bb_track\Controller\BillingSheetController;
 use Drupal\bb_track\Entity\Account;
 use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\bb_track\Form\BillingSheetActionForm;
+use Drupal\ui_patterns\SourcePluginBase;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -37,6 +39,7 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
 
   use InsightsFixtureTrait;
   use BillingSheetFixtureTrait;
+  use RailRequestTrait;
 
   /**
    * {@inheritdoc}
@@ -372,6 +375,17 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
   }
 
   /**
+   * A fixed-fee draft without a fee says that Bill needs one.
+   */
+  public function testDetailOfFixedFeeDraftWithoutFee(): void {
+    $sheet = $this->draft();
+    $this->account()->set('billing_type', 'fixed_fee')->set('hourly_rate', NULL)->set('fixed_fee', '900')->save();
+    $texts = $this->texts($this->detail($sheet));
+    self::assertStringContainsString('This fixed-fee sheet needs a fee before it can be billed. Voiding frees its 1 worklog again.', $texts);
+    self::assertStringNotContainsString('Billing locks', $texts);
+  }
+
+  /**
    * Ticket amounts add up to the sheet's amount to the cent.
    */
   public function testTicketAmountsAddUp(): void {
@@ -432,6 +446,51 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     unset($old['fees']);
     $stored->set('snapshot', json_encode($old))->save();
     self::assertSame([$expected[0], $expected[2]], $this->rows($this->detail($sheet)));
+  }
+
+  /**
+   * The sidebar marks Insights as current on the list and on a sheet.
+   */
+  public function testInsightsIsCurrentInTheSidebar(): void {
+    $sheet = $this->draft();
+    $this->setCurrentUser($this->employee);
+    $routes = [
+      'bb_track.workspace.billing_sheets' => [],
+      'entity.bb_track_billing_sheet.canonical' => ['bb_track_billing_sheet' => $sheet->uuid()],
+    ];
+    $this->enableModules(['ui_patterns']);
+    foreach ($routes as $route => $parameters) {
+      $this->visit($route, ['bb_workspace' => 'week'] + $parameters);
+      $current = array_filter($this->sourceValue('bb_menu', 'links', ['menu' => 'bakers-rail']), static fn(array $item): bool => $item['in_active_trail'] ?? FALSE);
+      self::assertSame(['Insights'], array_values(array_column($current, 'title')), $route);
+    }
+  }
+
+  /**
+   * The shell header is filled on a sheet of its own workspace only.
+   */
+  public function testShellHeaderOnlyOnTheSheetsPage(): void {
+    $sheet = $this->draft();
+    $this->south();
+    $this->enableModules(['ui_patterns']);
+    $this->setCurrentUser($this->employee);
+    $header = fn(string $part): array => $this->sourceValue('bb_track_billing_sheet_header', 'slot', ['part' => $part]);
+
+    $route = 'entity.bb_track_billing_sheet.canonical';
+    $parameters = ['bb_track_billing_sheet' => $sheet->uuid()];
+    $this->visit($route, ['bb_workspace' => 'week'] + $parameters);
+    self::assertSame('Project work · August 2026', $header('subline')['#plain_text']);
+    self::assertSame('bb_theme:breadcrumb', $header('breadcrumb')['#component']);
+
+    foreach ([
+      [$route, ['bb_workspace' => 'south'] + $parameters],
+      ['bb_track.workspace.billing_sheets', ['bb_workspace' => 'week']],
+    ] as [$other, $elsewhere]) {
+      $this->visit($other, $elsewhere);
+      foreach (['subline', 'breadcrumb'] as $part) {
+        self::assertSame(['#cache'], array_keys($header($part)), "$other: $part");
+      }
+    }
   }
 
   /**
@@ -801,6 +860,27 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
   private function match(string $name, array $parameters): RouteMatch {
     $route = $this->container->get('router.route_provider')->getRouteByName($name);
     return new RouteMatch($name, $route, $parameters);
+  }
+
+  /**
+   * What a UI Patterns source gives on the current request.
+   *
+   * @param string $id
+   *   The source.
+   * @param string $prop_type
+   *   The prop type it fills.
+   * @param array<string, string> $settings
+   *   Its settings.
+   *
+   * @return array<mixed>
+   *   The value.
+   */
+  private function sourceValue(string $id, string $prop_type, array $settings): array {
+    $definition = $this->container->get('plugin.manager.ui_patterns_prop_type')->getDefinition($prop_type)['schema'];
+    $source = $this->container->get('plugin.manager.ui_patterns_source')
+      ->createInstance($id, SourcePluginBase::buildConfiguration('value', $definition, ['source' => $settings], []));
+    assert($source instanceof SourcePluginBase);
+    return $source->getPropValue();
   }
 
   /**

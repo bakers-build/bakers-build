@@ -54,7 +54,7 @@ final class BillingSheetDetailPage {
               '#type' => 'component',
               '#component' => 'bb_theme:text',
               '#props' => [
-                'text' => $this->effect($read['state'], $worklogs, $read['fees'] !== []),
+                'text' => $this->effect($read, $worklogs),
                 'size' => 'meta',
                 'tone' => 'faint',
               ],
@@ -137,13 +137,21 @@ final class BillingSheetDetailPage {
 
   /**
    * What billing or voiding does to the sheet's worklogs or fees.
+   *
+   * @param array<string, mixed> $read
+   *   The sheet's read().
+   * @param int $worklogs
+   *   The number of its worklogs.
    */
-  private function effect(string $state, int $worklogs, bool $fees): string {
+  private function effect(array $read, int $worklogs): string {
+    $state = $read['state'];
+    $fees = $read['fees'] !== [];
     return (string) match (TRUE) {
       $state === 'voided' => $this->t('This sheet is voided. What it held can be billed again.'),
       $worklogs === 0 && !$fees => $this->t('This sheet holds no worklogs and no fees, so it cannot be billed.'),
       $worklogs === 0 && $state === 'draft' => $this->t('Billing locks the fees of this sheet. Voiding frees them again.'),
       $worklogs === 0 => $this->t('Voiding frees the fees of this sheet.'),
+      $state === 'draft' && !$fees && $read['billing_type'] === 'fixed_fee' => $this->formatPlural($worklogs, 'This fixed-fee sheet needs a fee before it can be billed. Voiding frees its 1 worklog again.', 'This fixed-fee sheet needs a fee before it can be billed. Voiding frees its @count worklogs again.'),
       $state === 'draft' => $this->formatPlural($worklogs, 'Billing locks the 1 worklog of this sheet. Voiding frees it again.', 'Billing locks the @count worklogs of this sheet. Voiding frees them again.'),
       default => $this->formatPlural($worklogs, 'Voiding frees the 1 worklog of this sheet.', 'Voiding frees the @count worklogs of this sheet.'),
     };
@@ -236,7 +244,7 @@ final class BillingSheetDetailPage {
       '#type' => 'component',
       '#component' => 'bb_theme:table',
       '#props' => [
-        'variant' => 'run_detail',
+        'variant' => 'report',
         'columns' => [
           ['key' => 'ticket', 'label' => (string) $this->t('Ticket')],
           ['key' => 'people', 'label' => (string) $this->t('People')],
