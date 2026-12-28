@@ -24,7 +24,7 @@ import {
 } from '../plugins/slot-catalog.js';
 import type { BbWorkspace, EnsuredWorkspace } from '../plugins/workspace.js';
 import type { ConductorFileConfig } from '../types.js';
-import { ensureBaseBranch } from './base-branch.js';
+import { ensureBaseBranch, pickUpThreadBranch } from './base-branch.js';
 import type { HoldNotices } from './hold-notice.js';
 import { RunSubject } from './run-subject.js';
 
@@ -241,6 +241,7 @@ export class TicketSubject extends RunSubject<ClaimedRun> {
     return this.host.serialGit(async () => {
       // A missing base is created (the parent's branch) or stops the run here, never a silent fallback.
       await ensureBaseBranch(checkoutRoot, t, logger);
+      await pickUpThreadBranch(checkoutRoot, t.branchName);
       return workspace.ensure(
         t.identifier,
         t.branchName,

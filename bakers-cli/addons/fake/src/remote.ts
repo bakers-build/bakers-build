@@ -408,6 +408,7 @@ export class FakeBbRemote implements BbRemote {
   readonly threadRuns: (OpenThreadRun & {
     closed: boolean;
     errorLog?: string;
+    worktreeKept?: string;
   })[] = [];
 
   private threadRun(runUuid: string) {
@@ -435,6 +436,12 @@ export class FakeBbRemote implements BbRemote {
         closed: true,
         errorLog,
       });
+    },
+    saveWorktree: async (uuid, worktreePath) => {
+      this.threadRun(uuid).worktreePath = worktreePath;
+    },
+    keepWorktree: async (uuid, reason) => {
+      this.threadRun(uuid).worktreeKept = reason;
     },
     closeRun: async (uuid) => {
       this.threadRun(uuid).closed = true;

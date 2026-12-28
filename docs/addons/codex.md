@@ -51,6 +51,12 @@ Runs default to `system`; `permissions: 'sandbox'` starts the OS sandbox. [Execu
 
 Needs Codex 0.166.0+. Writable: Git directories, not config or hooks; read-only: `.agents`, `.codex`, `.aws`.
 
+## Read-only threads
+
+A [thread](/get-started/daily-work/talk-in-a-thread) without its own worktree starts like this in every mode, also `yolo`: `--sandbox read-only -a never`, without plugins, without your MCP servers and without any command rule, since a rule lets a command leave the sandbox. Of the `-c` keys in `args` only those that start with `model` are accepted.
+
+A project with its own `.codex` folder, or a linked Git worktree as checkout, opens as an untrusted folder, so its rules, hooks and servers stay off. Codex then asks once in the terminal: choose *Open restricted*.
+
 ## Isolated runtimes
 
 [Bubblewrap](/addons/runtime-bwrap) and [Docker](/addons/runtime-docker) runs get a private `CODEX_HOME`: copied `config.toml` and `rules/`, read-only plugins, writable `sessions/`, and `auth.json` minus its refresh token. `CODEX_API_KEY` or `OPENAI_API_KEY`, from the [secrets file](/configuration/machine#secrets-file) or the runner's shell, replaces it. Docker installs `@openai/codex` in the run image unless `image` supplies one.

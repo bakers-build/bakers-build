@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { mkdir, mkdtemp, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import grokAgentDefault, { GrokAgent, grokAgent } from '../src/index.js';
 
 const addonRoot = new URL('..', import.meta.url).pathname;
@@ -772,6 +772,70 @@ describe('herdr agent name', () => {
   it('declares grok so herdr identifies an isolated run', async () => {
     const agent = new GrokAgent({});
     expect(agent.herdrAgent).toBe('grok');
+  });
+});
+
+describe('GrokAgent launched read-only', () => {
+  let cache: string;
+  beforeEach(() => {
+    cache = mkdtempSync(join(tmpdir(), 'grok-read-only-'));
+    vi.stubEnv('XDG_CACHE_HOME', cache);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(cache, { recursive: true, force: true });
+  });
+  const readOnly = (options: object = {}, tools?: { url: string }) =>
+    new GrokAgent({ permissions: 'yolo', ...options }).launchCommand(
+      'x',
+      undefined,
+      '/repo',
+      tools,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+
+  it.each([
+    'yolo',
+    'system',
+    'sandbox',
+  ])('offers no tool that writes or runs a command when set to %s', (permissions) => {
+    const argv = captureArgv('grok', readOnly({ permissions }));
+    const offered = argv[argv.indexOf('--tools') + 1]?.split(',') ?? [];
+    expect(offered).toContain('read_file');
+    for (const tool of [
+      'run_terminal_command',
+      'write',
+      'search_replace',
+      'monitor',
+      'spawn_subagent',
+    ])
+      expect(offered).not.toContain(tool);
+    // Another MCP server's tool could write: what is not allowed is refused.
+    expect(argv[argv.indexOf('--permission-mode') + 1]).toBe('dontAsk');
+    expect(argv).not.toContain('MCPTool(*)');
+  });
+
+  it("brings the conductor's tools in an agent file that names no token", () => {
+    const argv = captureArgv(
+      'grok',
+      readOnly({}, { url: 'http://127.0.0.1:4100' }),
+    );
+    expect(argv[argv.indexOf('--allow') + 1]).toBe('MCPTool(bakers__*)');
+    const file = argv[argv.indexOf('--agent') + 1] as string;
+    expect(file.startsWith(cache)).toBe(true);
+    expect(readFileSync(file, 'utf8')).toContain(
+      '"url":"http://127.0.0.1:4100","bearer_token_env_var":"BAKERS_CONDUCTOR_TOKEN"',
+    );
+  });
+
+  it('refuses configured options that would hand out tools again', () => {
+    expect(() => readOnly({ args: ['--always-approve'] })).toThrow(
+      /read-only.*--always-approve/,
+    );
   });
 });
 

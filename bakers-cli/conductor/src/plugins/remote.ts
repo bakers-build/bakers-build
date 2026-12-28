@@ -104,6 +104,12 @@ export interface Thread
   > {
   uuid: string;
   title: string;
+  /** The branch of its own worktree; absent: it has none and only reads. */
+  branchName?: string;
+  /** The project's default branch. */
+  defaultBranch?: string;
+  /** The ticket it is about. */
+  ticket?: Pick<Ticket, 'identifier' | 'branchName' | 'baseBranch'>;
 }
 
 /** A thread's run the runner still has to look after. */
@@ -113,14 +119,18 @@ export interface OpenThreadRun {
   threadUuid: string;
   /** `claimed` or `running`; any other state means the thread has ended. */
   state: string;
+  /** Where its agent works, once the runner recorded it. */
+  worktreePath?: string;
 }
 
 /** What a runner reads and writes for threads. */
 export interface ThreadRemote
-  extends Pick<BbRemote, 'markRunning' | 'markFailed'> {
+  extends Pick<BbRemote, 'markRunning' | 'markFailed' | 'saveWorktree'> {
   get(threadUuid: string): Promise<Thread>;
   /** This conductor's thread runs that are not closed; none on a server without threads. */
   openRuns(conductorId: string): Promise<OpenThreadRun[]>;
+  /** Records why the thread's worktree stays on this machine. */
+  keepWorktree(runUuid: string, reason: string): Promise<void>;
   /** Closes an ended run; its state stays, and nothing of the conversation is sent. */
   closeRun(runUuid: string): Promise<void>;
 }

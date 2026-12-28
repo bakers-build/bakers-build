@@ -176,26 +176,59 @@ async function throwingRunLogFetcher(): Promise<string> {
   );
 }
 
-/** The project a ticket or thread belongs to and that project's workspace. */
-function projectOf(
+/** The entity `source` refers to in `name`, with its included resource. */
+function relatedOf(
   doc: JsonApiTicketDoc,
-): Pick<Thread, 'projectId' | 'projectName' | 'workspaceId' | 'workspaceName'> {
-  const related = (
-    source:
-      | { relationships?: Record<string, { data?: unknown } | undefined> }
-      | undefined,
-    name: string,
-  ) => {
-    const ref = source?.relationships?.[name]?.data as JsonApiRef | undefined;
-    return (
-      ref && {
+  source:
+    | { relationships?: Record<string, { data?: unknown } | undefined> }
+    | undefined,
+  name: string,
+) {
+  const ref = source?.relationships?.[name]?.data as
+    | JsonApiRef
+    | null
+    | undefined;
+  return ref
+    ? {
         id: ref.id,
         resource: doc.included?.find(
           (r) => r.type === ref.type && r.id === ref.id,
         ),
       }
-    );
+    : undefined;
+}
+
+/** What the worktree of a thread starts from: its ticket, and the project's default branch. */
+function threadStartOf(
+  doc: JsonApiTicketDoc,
+): Pick<Thread, 'defaultBranch' | 'ticket'> {
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  const repository = relatedOf(doc, doc.data, 'project_id')?.resource
+    ?.attributes?.repository as { default_branch?: unknown } | null | undefined;
+  // The fallback a ticket's base branch has on the server.
+  const defaultBranch = text(repository?.default_branch) || 'main';
+  const ref = relatedOf(doc, doc.data, 'ticket_id');
+  if (!ref) return { defaultBranch };
+  if (!ref.resource)
+    throw new Error('the ticket of the thread is not readable');
+  const { identifier, branch_name, base_branch } =
+    ref.resource.attributes ?? {};
+  return {
+    defaultBranch,
+    ticket: {
+      identifier: text(identifier),
+      branchName: text(branch_name),
+      ...(text(base_branch) ? { baseBranch: text(base_branch) } : {}),
+    },
   };
+}
+
+/** The project a ticket or thread belongs to and that project's workspace. */
+function projectOf(
+  doc: JsonApiTicketDoc,
+): Pick<Thread, 'projectId' | 'projectName' | 'workspaceId' | 'workspaceName'> {
+  const related = (source: Parameters<typeof relatedOf>[1], name: string) =>
+    relatedOf(doc, source, name);
   const project = related(doc.data, 'project_id');
   const group = related(project?.resource, 'group_id');
   const workspace = related(group?.resource, 'workspace_id');
@@ -216,13 +249,16 @@ export class DrupalBbRemote implements BbRemote {
   readonly threads: ThreadRemote = {
     get: async (uuid) => {
       const doc = (await this.api.get(
-        `bb_thread/bb_thread/${uuid}?include=project_id.group_id.workspace_id`,
+        `bb_thread/bb_thread/${uuid}?include=project_id.group_id.workspace_id,ticket_id`,
       )) as JsonApiTicketDoc;
-      const title = doc.data?.attributes?.title;
+      const { title, branch_name: branchName } = doc.data?.attributes ?? {};
       return {
         uuid,
         title: typeof title === 'string' ? title : '',
         ...projectOf(doc),
+        ...(typeof branchName === 'string' && branchName
+          ? { branchName, ...threadStartOf(doc) }
+          : {}),
       };
     },
     openRuns: async (id) => {
@@ -231,7 +267,12 @@ export class DrupalBbRemote implements BbRemote {
           .collection(THREAD_RUN)
           .where('conductor_id.conductor_id', '=', id)
           .where('closed', '=', '0')
-          .fields(['drupal_internal__id', 'state', 'thread_id'])
+          .fields([
+            'drupal_internal__id',
+            'state',
+            'thread_id',
+            'worktree_path',
+          ])
           .page(100)
           .list();
         return rows.map((r) => ({
@@ -239,6 +280,9 @@ export class DrupalBbRemote implements BbRemote {
           runId: Number(r.attr<number>('drupal_internal__id')),
           threadUuid: r.rel('thread_id') ?? '',
           state: r.attr<string>('state') ?? '',
+          ...(r.attr<string>('worktree_path')
+            ? { worktreePath: r.attr<string>('worktree_path') as string }
+            : {}),
         }));
       } catch (err) {
         // An older server has no such resource, so no threads either.
@@ -249,6 +293,16 @@ export class DrupalBbRemote implements BbRemote {
     markRunning: (uuid, attrs) => this.writeRunning(THREAD_RUN, uuid, attrs),
     markFailed: (uuid, errorLog) =>
       this.writeFailed(THREAD_RUN, uuid, errorLog),
+    saveWorktree: async (uuid, worktreePath) => {
+      await this.api.update(THREAD_RUN, uuid, {
+        attributes: { worktree_path: worktreePath },
+      });
+    },
+    keepWorktree: async (uuid, reason) => {
+      await this.api.update(THREAD_RUN, uuid, {
+        attributes: { worktree_kept: reason },
+      });
+    },
     closeRun: async (uuid) => {
       await this.api.update(THREAD_RUN, uuid, {
         attributes: {
@@ -334,7 +388,9 @@ export class DrupalBbRemote implements BbRemote {
           ...(c.excludeTickets?.length
             ? { exclude_tickets: c.excludeTickets }
             : {}),
-          ...(c.acceptsThreads ? { accepts_threads: true } : {}),
+          ...(c.acceptsThreads
+            ? { accepts_threads: true, accepts_thread_worktrees: true }
+            : {}),
           machine_id: c.conductorId,
         },
       },

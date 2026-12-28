@@ -11,23 +11,31 @@ import type { ToolBinding } from '../plugins/tools.js';
 import type { EnsuredWorkspace } from '../plugins/workspace.js';
 import type { ConductorFileConfig } from '../types.js';
 import { RunSubject } from './run-subject.js';
+import {
+  createThreadWorktree,
+  removeThreadWorktree,
+  type ThreadWorktreeHost,
+  threadBase,
+} from './thread-worktree.js';
 
 /** What the thread steps use of their conductor. */
-export interface ThreadHost {
+export interface ThreadHost extends ThreadWorktreeHost {
   config: ConductorFileConfig;
   threads: ThreadRemote;
   /** Absent: the executor addon has no place for threads. */
   executor: BbExecutor | undefined;
   agents: ResolvedAgent[];
   runtimes: SlotCatalog<RuntimePlugin>;
-  checkoutRoot: string;
+  /** Runs git work of the checkout one at a time. */
+  serialGit<T>(fn: () => Promise<T>): Promise<T>;
   /** The core run env of a project, without anything of a ticket. */
   projectEnv(project: Thread, runUuid: string): Promise<Record<string, string>>;
 }
 
 /**
- * A run that holds a conversation: the default agent in the project checkout,
- * on the host. It has no worktree, branch, lifecycle hook or transcript.
+ * A run that holds a conversation: the default agent on the host, reading in
+ * the project checkout or working in a worktree of its own. It has no
+ * lifecycle hook and no transcript.
  */
 export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   readonly kind = 'thread';
@@ -88,6 +96,10 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       throw new Error(
         `agent ${agent.alias ?? agent.id} cannot hold a conversation, so it cannot run a thread`,
       );
+    if (this.readOnly && !agent.agent.launchesReadOnly)
+      throw new Error(
+        `agent ${agent.alias ?? agent.id} has no read-only mode, so it cannot run a thread without its own worktree`,
+      );
     return { agent, reason: routed ? 'default-route' : 'fallback' };
   }
 
@@ -104,31 +116,70 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     );
   }
 
+  /** Without its own worktree the agent stands in the checkout that a person uses too. */
+  override get readOnly(): boolean {
+    return !this.t.branchName;
+  }
+
   env(): Promise<Record<string, string>> {
     return this.host.projectEnv(this.t, this.run.runUuid);
   }
 
   async ensureWorkspace(): Promise<EnsuredWorkspace> {
+    const { t, host } = this;
+    const { branchName } = t;
+    if (branchName)
+      return host.serialGit(() =>
+        createThreadWorktree(host, { ...t, branchName }),
+      );
     return {
-      path: this.host.checkoutRoot,
+      path: host.checkoutRoot,
       instructions: null,
       created: false,
     };
   }
 
+  /** A worktree that holds nothing goes again; the reason of one that stays is recorded. */
+  override async afterFailure(ws: EnsuredWorkspace): Promise<void> {
+    const { branchName } = this.t;
+    if (!branchName) return;
+    let kept: string | undefined;
+    try {
+      await this.executor.cleanupRun(this.sessionKey, this.run.runId);
+      kept = await this.host.serialGit(() =>
+        removeThreadWorktree(this.host, branchName, ws.path),
+      );
+    } catch {
+      kept = 'Its terminal could not be closed.';
+    }
+    if (kept) await this.runs.keepWorktree(this.run.runUuid, kept);
+  }
+
   prompt(): string {
-    const { title, projectName } = this.t;
+    const { title, projectName, branchName, ticket } = this.t;
+    const intro = `This is a thread, a conversation with the person at this terminal. Its title is ${JSON.stringify(title)}, its project is ${JSON.stringify(projectName ?? this.host.config.project)}.`;
+    const start =
+      'Start by asking what they want to know, unless the title already asks it.';
+    if (branchName)
+      return [
+        intro,
+        `You are in your own worktree on the new branch ${branchName}, which starts from ${threadBase(this.t)}. No workflow applies here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.`,
+        `Change and commit only in this worktree. Push only this branch, with \`git push origin ${branchName}\`. Never merge: the code reaches the project only through a ticket's pull request.`,
+        `When the work should go on, propose a ticket for it. Once the person agrees, push the branch and create the ticket with branch_name ${branchName}${ticket ? ` and parent ${ticket.identifier}` : ''}. Its run continues on your commits and opens the pull request, after this thread has ended.`,
+        'When the thread ends, the worktree is removed only if everything is committed and pushed.',
+        start,
+      ].join('\n\n');
     return [
-      `This is a thread, a conversation with the person at this terminal. Its title is ${JSON.stringify(title)}, its project is ${JSON.stringify(projectName ?? this.host.config.project)}.`,
+      intro,
       "You are in the project's own checkout, which that person uses too. No ticket and no workflow applies here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.",
-      'Read and explain, but change no code, branch or worktree. When something should change, propose a ticket for it and create it once the person agrees.',
-      'Start by asking what they want to know, unless the title already asks it.',
+      'You were started without write access: read and explain, but change no code, branch or worktree. When something should change, propose a ticket for it and create it once the person agrees.',
+      start,
     ].join('\n\n');
   }
 
-  /** The host's own text is about a worktree; one the machine configured stays. */
+  /** The host's own text is about a worktree, so it needs one; a text the machine configured stays. */
   override runtimeNote({ prompt }: RuntimePlugin): string | undefined {
-    return prompt === hostRuntime.prompt ? undefined : prompt;
+    return prompt === hostRuntime.prompt && this.readOnly ? undefined : prompt;
   }
 
   override toolBinding(): Omit<ToolBinding, 'worktreePath'> {

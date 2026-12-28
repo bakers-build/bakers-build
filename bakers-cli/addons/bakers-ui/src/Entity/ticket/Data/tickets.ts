@@ -474,4 +474,5 @@ export const stallLabel = (reason: string): string =>
   ({
     'no conductor': 'no runner',
     'conductor no access': 'no access',
+    'thread open': 'thread still open',
   })[reason] ?? reason;

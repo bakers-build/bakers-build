@@ -3916,7 +3916,7 @@
     {
       "name": "tool_api__bakers_thread_create",
       "title": "Create a thread",
-      "description": "Creates a thread (agent conversation) on one of your own runners, in that runner’s project. It stays new until bakers_thread_start. Only the runner’s owner may do this.",
+      "description": "Creates a thread (agent conversation) on one of your own runners, in that runner’s project. Its agent only reads the project files, unless you ask for a worktree. It stays new until bakers_thread_start. Only the runner’s owner may do this.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3943,6 +3943,12 @@
             ],
             "description": "Ticket identifier (e.g. BAKERS-15) or UUID in the runner’s project, when the thread is about one.",
             "title": "Ticket"
+          },
+          "worktree": {
+            "type": "boolean",
+            "description": "TRUE: the agent works in its own new worktree and branch, starting from the ticket’s branch or else the project’s default branch. FALSE (default): it only reads. It cannot be changed later.",
+            "default": false,
+            "title": "Worktree"
           }
         },
         "additionalProperties": false,
@@ -4162,7 +4168,7 @@
     {
       "name": "tool_api__bakers_thread_read",
       "title": "Read a thread",
-      "description": "Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket and why it failed. bakers.build stores no messages.",
+      "description": "Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket, why it failed, its branch and a worktree that was kept. bakers.build stores no messages.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4265,6 +4271,42 @@
             ],
             "description": "Why its newest run failed, or null.",
             "title": "Reason"
+          },
+          "branch": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The branch of its own worktree, or null when it has none and only reads.",
+            "title": "Branch"
+          },
+          "worktree": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The path of its worktree on the runner’s machine when the runner kept it after the thread, or null.",
+            "title": "Worktree"
+          },
+          "worktree_reason": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the runner kept the worktree, or null.",
+            "title": "Worktree reason"
           }
         }
       }

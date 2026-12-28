@@ -47,6 +47,10 @@ pi has no OS sandbox and no tool-permission gate: its tools run with the runner 
 { use: '@bakers-build/addon-pi', with: { permissions: 'custom', config: { extensions: ['./pi-sandbox.ts'] } } }
 ```
 
+## Read-only threads
+
+A [thread](/get-started/daily-work/talk-in-a-thread) without its own worktree starts like this in every mode, also `yolo`: `--tools` allows only `read`, `grep`, `find`, `ls` and the tools of the `bakers` server, which a small extension of the addon adds. Extensions still load, so their own code can do anything.
+
 ## Isolated runtimes
 
 [Bubblewrap](/addons/runtime-bwrap) and [Docker](/addons/runtime-docker) runs get a private `PI_CODING_AGENT_DIR`: copied `settings.json` and `models.json`, the agent dir's folders (extensions, skills) read-only, and the host's shared `auth.json`. A provider key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) from the [secrets file](/configuration/machine#secrets-file) or the runner's shell reaches the run beside that login; pi chooses per provider. Docker installs `@earendil-works/pi-coding-agent` in the run image unless `image` supplies one.
