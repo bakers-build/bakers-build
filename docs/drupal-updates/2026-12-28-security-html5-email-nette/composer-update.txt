@@ -1,0 +1,33 @@
+Gathering patches for root package.
+Loading composer repositories with package information
+Updating dependencies
+Lock file operations: 0 installs, 3 updates, 0 removals
+  - Upgrading egulias/email-validator (4.0.5 => 4.0.7)
+  - Upgrading masterminds/html5 (2.12.0 => 2.15.1)
+  - Upgrading nette/utils (v4.1.6 => v4.1.7)
+Writing lock file
+Installing dependencies from lock file (including require-dev)
+Package operations: 1 install, 3 updates, 0 removals
+  - Downloading egulias/email-validator (4.0.7)
+  - Downloading masterminds/html5 (2.15.1)
+  - Downloading nette/utils (v4.1.7)
+ 0/3 [>---------------------------]   0%
+ 1/3 [=========>------------------]  33%
+ 2/3 [==================>---------]  66%
+ 3/3 [============================] 100%
+Gathering patches for root package.
+Gathering patches for dependencies. This might take a minute.
+  - Upgrading egulias/email-validator (4.0.5 => 4.0.7): Extracting archive
+  - Upgrading masterminds/html5 (2.12.0 => 2.15.1): Extracting archive
+  - Installing drupal/ui_patterns (2.0.23): Extracting archive
+  - Upgrading nette/utils (v4.1.6 => v4.1.7): Extracting archive
+ 0/4 [>---------------------------]   0%
+ 4/4 [============================] 100%
+  - Applying patches for drupal/ui_patterns
+
+Package doctrine/common is abandoned, you should avoid using it. No replacement was suggested.
+Generating autoload files
+115 packages you are using are looking for funding.
+Use the `composer fund` command to find out more!
+phpstan/extension-installer: Extensions installed
+No security vulnerability advisories found.
