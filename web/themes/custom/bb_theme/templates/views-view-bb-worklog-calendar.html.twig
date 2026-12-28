@@ -1,6 +1,6 @@
 {# The `bb_worklog_calendar` style hands over the time calendar as `rows`:
-   scope sentence, a clear-filters address, day-mode week strip props, the period or week total, a day-mode proposed total
-   and proposal bar, and either day list items, week grid table props or the
+   scope sentence, a clear-filters address, day-mode week strip props, the period or week total, a day-mode proposed total,
+   the card on the own week's state, and either day list items, week grid table props or the
    employee's editable week form. This file only maps that data into
    components; it emits no markup of its own.
 
@@ -19,9 +19,8 @@
 {% if rows.proposed_total %}
   {{ include('bb_theme:text', { text: rows.proposed_total, as: 'p', tone: 'faint' }, with_context = false) }}
 {% endif %}
-{% if rows.proposal %}
-  {{ include('bb_theme:message', { status: 'status', body: rows.proposal.text }, with_context = false) }}
-  {{ rows.proposal.actions }}
+{% if rows.card %}
+  {{ include('bb_theme:notice-card', rows.card, with_context = false) }}
 {% endif %}
 {% if rows.empty %}
   {{ include('bb_theme:empty-state', { message: rows.empty, icon: 'clock', compact: true }, with_context = false) }}

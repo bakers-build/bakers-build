@@ -6,8 +6,11 @@
  *
  * Reached by name: bb_theme_form_alter() sets this wrapper on every core
  * rendered form with actions, Settings and the ticket properties alike.
+ *
+ * `#bb_hint` on the actions element is one sentence at the start of the row.
  */
 #}
 <div{{ attributes.addClass(['flex', 'flex-wrap', 'items-center', 'justify-end', 'gap-stack', 'pt-5', 'mt-5', 'border-t', 'border-border-2']) }}>
+  {%- if element['#bb_hint'] %}{{ include('bb_theme:text', { text: element['#bb_hint'], size: 'meta', tone: 'light', attributes: create_attribute({ class: ['mr-auto'] }) }, with_context = false) }}{% endif -%}
   {{- children -}}
 </div>

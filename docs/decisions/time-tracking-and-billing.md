@@ -73,6 +73,10 @@ bakers.build introduces five canonical commercial concepts and one employee prof
    used to turn approved Work Evidence into company cost.
 
 Tickets remain part of the bakers.build execution model and are not extended with commercial fields.
+A Ticket may name a **milestone** of its project. A milestone is project planning, a name and an
+optional day, and holds no billing data: a billing account's milestone fee refers to the milestone,
+never the other way round. Time counts for a milestone through its Ticket, or the nearest ancestor
+that has one.
 Delivery Items link to Tickets, but a Ticket never links back to an Engagement,
 Delivery Item, Work Evidence, or Billable Unit. Runs remain execution/audit records. Neither Runs
 nor Work Evidence directly determine customer price.

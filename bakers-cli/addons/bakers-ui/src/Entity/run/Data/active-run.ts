@@ -29,7 +29,7 @@ export function activeRunInfo(
 ): ActiveRunInfo | null {
   const data = document.data;
   const runs = (document.included ?? []).filter(
-    (r) => r.type === 'bb_run--bb_run',
+    (r) => r.type === 'bb_run--ticket',
   );
   const live = runs.find((r) => ACTIVE_RUN_STATES.has(attr(r, 'state')));
   const derived = attr(data, 'derived_status');

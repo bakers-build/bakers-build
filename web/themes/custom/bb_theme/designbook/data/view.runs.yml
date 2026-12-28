@@ -3,17 +3,17 @@
   rows:
     - type: entity
       entity_type: bb_run
-      bundle: bb_run
+      bundle: ticket
       view_mode: default
       record: 0
     - type: entity
       entity_type: bb_run
-      bundle: bb_run
+      bundle: ticket
       view_mode: default
       record: 1
     - type: entity
       entity_type: bb_run
-      bundle: bb_run
+      bundle: ticket
       view_mode: default
       record: 2
   __designbook:

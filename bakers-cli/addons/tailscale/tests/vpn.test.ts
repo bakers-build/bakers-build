@@ -4,7 +4,7 @@ import type {
   RunnerContext,
   VpnSession,
 } from '../../../conductor/src/plugins/executor.js';
-import { type TailscaleOptions, tailscaleHook } from '../src/index.js';
+import { tailscaleHook } from '../src/index.js';
 
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 vi.mock('node:os', async (original) => ({
@@ -90,6 +90,9 @@ const hook = () =>
 const check = async (login: string | null | undefined) =>
   (await hook().runner_check?.(context(login))) ?? [];
 
+const ups = () =>
+  vi.mocked(execFile).mock.calls.filter(([, args]) => args?.[0] === 'up');
+
 describe('VPN off', () => {
   it.each([
     undefined,
@@ -97,7 +100,7 @@ describe('VPN off', () => {
   ])('without a login server (%s) makes no call and reports vpn: off', async (login) => {
     expect(await check(login)).toEqual([{ text: 'vpn: off', ok: true }]);
     await hook().runner_started?.(context(login));
-    expect(execFile).not.toHaveBeenCalled();
+    expect(ups()).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -431,7 +434,7 @@ describe('VPN join without a client secret', () => {
       ]);
       await hook().runner_started?.(refused(join));
       await vi.advanceTimersByTimeAsync(5_000);
-      expect(execFile).not.toHaveBeenCalled();
+      expect(ups()).toEqual([]);
       expect(join).not.toHaveBeenCalled();
     });
 
@@ -589,69 +592,177 @@ describe('VPN secrets', () => {
   });
 });
 
-describe('VPN connection URL', () => {
-  const start = (
-    machine: { connection_url?: string | null },
-    session?: () => Promise<VpnSession>,
-    options?: TailscaleOptions,
-  ) =>
-    tailscaleHook(options).before_conductor_start?.(machine, {
-      id: 'c',
-      project: 'p',
-      variant: 'conductor',
-      ...(session ? { vpn: { session } } : {}),
-    });
-  const joined = {
-    'status --json': status('Running', 'bb-box-1', ['tag:bb-machine']),
+describe('VPN state report', () => {
+  const joined = vi.fn<(joined: boolean) => void>();
+  const address = vi.fn<(url: string) => void>();
+  const admitted = status('Running', 'bb-box-1', ['tag:bb-machine']);
+  const node = (answer: string | Error) => ({
+    ...ready,
+    'debug prefs': prefs(LOGIN, 'runner', false),
+    'status --json': answer,
+  });
+  const reporting = (
+    session: Partial<VpnSession> | (() => Promise<VpnSession>) = {},
+  ): RunnerContext => ({
+    ...context(LOGIN),
+    publishVpnJoined: joined,
+    publishConnectionUrl: address,
+    vpn: {
+      session:
+        typeof session === 'function'
+          ? session
+          : async () => ({ login_server: LOGIN, ...session }),
+    },
+  });
+  const states = () => joined.mock.calls.map(([state]) => state);
+  beforeEach(() => {
+    clientSecret = undefined;
+    joined.mockReset();
+    address.mockReset();
+    vi.useFakeTimers();
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  it('follows the machine in both directions, at the start and every minute', async () => {
+    const answers: Record<string, string | Error> = node(admitted);
+    tailscale(answers);
+    await hook().runner_started?.(reporting());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states()).toEqual([true]);
+    answers['status --json'] = status('Stopped');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(states()).toEqual([true, false]);
+    answers['status --json'] = admitted;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(states()).toEqual([true, false, true]);
+  });
+
+  it.each([
+    ['stopped', status('Stopped', 'bb-box-1', ['tag:bb-machine'])],
+    ['signed out', status('NeedsLogin')],
+    ['in another network', status('Running', 'laptop')],
+    ['not admitted yet', status('Running', 'bb-box-1')],
+    ['another machine', status('Running', 'bb-box-2', ['tag:bb-machine'])],
+    [
+      'admitted as an earlier machine',
+      status('Running', 'bb-box-1', ['tag:bb-machine', 'tag:bb-m-old']),
+    ],
+  ])('%s is not joined', async (_n, answer) => {
+    tailscale(node(answer));
+    await hook().runner_started?.(reporting({ machine_uuid: 'new' }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states()).toEqual([false]);
+    expect(address).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['fails or times out', new Error('timeout')],
+    ['is starting', status('Starting')],
+    ['has no state yet', status('NoState')],
+    ['answers no JSON', 'oops'],
+  ])('a client that %s reports nothing, and is asked again', async (_n, answer) => {
+    const answers: Record<string, string | Error> = node(answer);
+    tailscale(answers);
+    await hook().runner_started?.(reporting());
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(joined).not.toHaveBeenCalled();
+    answers['status --json'] = admitted;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(states()).toEqual([true]);
+  });
+
+  it('asks bakers again until it answered once', async () => {
+    tailscale(node(admitted));
+    const session = vi
+      .fn<() => Promise<VpnSession>>()
+      .mockRejectedValueOnce(new Error('down'))
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValue({ login_server: LOGIN });
+    await hook().runner_started?.(reporting(session));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(joined).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(states()).toEqual([true, true, true]);
+    expect(session).toHaveBeenCalledTimes(3);
+  });
+
+  it('never runs two checks at once', async () => {
+    tailscale(node(admitted));
+    const answer = vi.mocked(execFile).getMockImplementation() as any;
+    let hanging = 0;
+    vi.mocked(execFile).mockImplementation(((...call: any[]) => {
+      if (call[1][0] === 'status' && call[2].timeout === 1500) {
+        hanging++;
+        return {};
+      }
+      return answer(...call);
+    }) as any);
+    await hook().runner_started?.(reporting());
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(hanging).toBe(1);
+    expect(joined).not.toHaveBeenCalled();
+  });
+
+  it('ends when the runner stops', async () => {
+    tailscale(node(admitted));
+    const started = await hook().runner_started?.(reporting());
+    await vi.advanceTimersByTimeAsync(0);
+    await started?.stop();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(states()).toEqual([true]);
+  });
+
+  it.each([
+    ['the host bakers names', { host: 'bb-named' }, 'bb-named', true],
+    ['its own rule on an older server', {}, 'bb-box-1', true],
+    ['no host without a valid name', { host: null }, 'bb-box-1', false],
+  ])('uses %s', async (_n, session, host, state) => {
+    tailscale(node(status('Running', host, ['tag:bb-machine'])));
+    await hook().runner_started?.(reporting(session));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states()).toEqual([state]);
+  });
+
+  it('a machine without a valid host name is reported, not joined', async () => {
+    tailscale(ready);
+    clientSecret = SECRET;
+    await hook().runner_started?.(reporting({ host: null }));
+    expect(ups()).toEqual([]);
+    expect(logs.join()).toContain('machine_id');
+  });
+
+  it.each([
+    ['the SSH user', { ssh_user: 'coder' }, [['ssh://coder@bb-box-1']]],
+    ['bakers from an older server', {}, [['ssh://bakers@bb-box-1']]],
+    ['nothing for a refused name', { ssh_user: 'root' }, []],
+  ])('gives an older server the address once per join, with %s', async (_n, session, sent) => {
+    tailscale(node(admitted));
+    await hook().runner_started?.(reporting(session));
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(address.mock.calls).toEqual(sent);
+  });
+});
+
+describe('Tailscale IPv4 address beside the VPN', () => {
+  const start = async (answer: string) => {
+    tailscale({ 'status --json': answer, 'ip -4': '100.64.0.10' });
+    const machine: { connection_url?: string | null } = {};
+    await tailscaleHook({ ssh_user: 'other' }).before_conductor_start?.(
+      machine,
+      { id: 'c', project: 'p', variant: 'conductor' },
+    );
+    return machine;
   };
 
-  it('joined: publishes ssh://bakers@bb-<machine_id>', async () => {
-    tailscale({
-      'status --json': status('Running', 'bb-box-1', ['tag:bb-machine']),
-    });
-    const machine: { connection_url?: string | null } = {};
-    await start(machine);
-    expect(machine.connection_url).toBe('ssh://bakers@bb-box-1');
+  it('is not published by a joined machine', async () => {
+    expect(
+      await start(status('Running', 'bb-box-1', ['tag:bb-machine'])),
+    ).toEqual({});
   });
 
-  it.each([
-    ['the configured user', { ssh_user: 'coder' }, 'ssh://coder@bb-box-1'],
-    ['bakers from an older server', {}, 'ssh://bakers@bb-box-1'],
-    ['nothing for a refused name', { ssh_user: 'root' }, undefined],
-  ])('joined: publishes %s, whatever the option ssh_user says', async (_n, answer, url) => {
-    tailscale(joined);
-    const machine: { connection_url?: string | null } = {};
-    await start(machine, async () => ({ login_server: LOGIN, ...answer }), {
-      ssh_user: 'other',
+  it('is published by a machine in a network of its own', async () => {
+    expect(await start(status('Running', 'laptop'))).toEqual({
+      connection_url: 'ssh://other@100.64.0.10:22',
     });
-    expect(machine.connection_url).toBe(url);
-  });
-
-  it('joined: publishes nothing when bakers does not answer', async () => {
-    tailscale(joined);
-    const machine: { connection_url?: string | null } = {};
-    await start(machine, async () => {
-      throw new Error('down');
-    });
-    expect(machine).toEqual({});
-  });
-
-  it('a manual URL wins', async () => {
-    tailscale({
-      'status --json': status('Running', 'bb-box-1', ['tag:bb-machine']),
-    });
-    const machine = { connection_url: 'https://manual.example' };
-    await start(machine);
-    expect(machine.connection_url).toBe('https://manual.example');
-  });
-
-  it.each([
-    ['untagged', status('Running', 'bb-box-1')],
-    ['not running', status('NeedsLogin', 'bb-box-1', ['tag:bb-machine'])],
-  ])('%s: publishes nothing without ssh_user', async (_n, answer) => {
-    tailscale({ 'status --json': answer });
-    const machine: { connection_url?: string | null } = {};
-    await start(machine);
-    expect(machine).toEqual({});
   });
 });

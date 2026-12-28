@@ -2,6 +2,8 @@
 // conductor's own credentials. Only the allowlist is served, under the plain
 // name. Reads go to any project; writes stay in the run ticket's project, except
 // a create in another project and updates of the tickets the run created there.
+// A thread's writes stay in its project without exception, and it never changes
+// the state of the ticket it is about.
 
 import type { ConductorLogger } from '@bakers-build/core';
 import type { SiteToolClient } from '../plugins/remote.js';
@@ -49,8 +51,8 @@ export interface SiteTool {
 }
 
 export interface SiteToolProxy {
-  /** The allowlisted site tools; none while the site is unreachable. */
-  list(): Promise<SiteTool[]>;
+  /** The allowlisted site tools this run may call; none while the site is unreachable. */
+  list(binding: ToolBinding): Promise<SiteTool[]>;
   /** Forwards an allowed call; throws a refusal or the site's error text. */
   call(
     name: string,
@@ -64,11 +66,16 @@ export function siteToolProxy(
   logger?: ConductorLogger,
 ): SiteToolProxy {
   return {
-    async list() {
+    async list(binding) {
       try {
         return (await client.list()).flatMap((t) => {
           const name = t.name.slice(WIRE.length);
-          if (!t.name.startsWith(WIRE) || !SITE_TOOLS.includes(name)) return [];
+          if (
+            !t.name.startsWith(WIRE) ||
+            !SITE_TOOLS.includes(name) ||
+            (binding.project && name === ANY_PROJECT)
+          )
+            return [];
           return [
             {
               name,
@@ -104,9 +111,14 @@ export function siteToolProxy(
         throw new Error(
           `${name}: an entry point (…/ticket/<id>/link/<key>) reaches a ticket only through link(<key>, {…}, save: true); call that instead`,
         );
-      const ticket = binding.ticket;
-      const project = ticket?.projectId;
-      if (!ticket || !project)
+      const { ticket } = binding;
+      if (binding.project && name === ANY_PROJECT)
+        throw new Error(
+          `${name}: a runner belongs to no project, so a thread may not change it`,
+        );
+      const project = binding.project?.id ?? ticket?.projectId;
+      const workspace = binding.project?.workspaceId ?? ticket?.workspaceId;
+      if (!project)
         throw new Error(
           `${name}: this run's ticket has no project, so it may call no site tool`,
         );
@@ -138,12 +150,13 @@ export function siteToolProxy(
         );
       if (FILLS_PROJECT.includes(name) && blank(scoped.project))
         scoped.project = project;
-      if (
-        name === 'bakers_label_list' &&
-        ticket.workspaceId &&
-        blank(scoped.workspace)
-      )
-        scoped.workspace = ticket.workspaceId;
+      if (name === 'bakers_label_list' && workspace && blank(scoped.workspace))
+        scoped.workspace = workspace;
+
+      const about = binding.project?.ticket;
+      // An empty parent is an answer: a ticket without one.
+      if (name === 'bakers_ticket_create' && about?.epic)
+        scoped.parent ??= about.uuid;
 
       const refs: Array<['ticket' | 'project', string, unknown]> = [
         ['ticket', 'ticket', scoped.ticket],
@@ -158,9 +171,9 @@ export function siteToolProxy(
         ['project', 'project', scoped.project],
       ];
       // A create may target another project; its parent and blockers come from there.
-      // An update may reach a ticket this run created there.
+      // An update may reach a ticket this run created there. A thread stays in its project.
       let home = project;
-      if (name === 'bakers_ticket_create' && !blank(scoped.project))
+      if (name === 'bakers_ticket_create' && ticket && !blank(scoped.project))
         home = await ownerOf('project', String(scoped.project));
       if (name === 'bakers_ticket_update')
         home = owners.get(`created:${String(scoped.ticket)}`) ?? project;
@@ -182,6 +195,21 @@ export function siteToolProxy(
           );
       }
 
+      if (
+        name === 'bakers_ticket_transition' &&
+        about &&
+        !blank(scoped.state)
+      ) {
+        // Only the site knows every spelling that names a ticket.
+        const read = await client.call(`${WIRE}bakers_ticket_read`, {
+          ticket: scoped.ticket,
+        });
+        if (resultJson(read).id === about.uuid)
+          throw new Error(
+            `${name}: a thread may not change the state of the ticket it is about; leave that to the person`,
+          );
+      }
+
       const result = await client.call(`${WIRE}${name}`, scoped);
       if (name === 'bakers_ticket_create' && home !== project) {
         // shortcut: kept in memory, so a conductor restart forgets it; persist it if runs need that.
@@ -196,6 +224,9 @@ export function siteToolProxy(
 
 /** A ticket's entry point, as the server's `LinkKind::fromUri` classifies it `entry`. */
 const ENTRY_LINK = /\/ticket\/[^/?#]+\/link\/[a-z]/i;
+
+/** The one write that names a runner and no project. */
+const ANY_PROJECT = 'bakers_conductor_update';
 
 /** Reads and lookups that may name any project or workspace. */
 const READS = [

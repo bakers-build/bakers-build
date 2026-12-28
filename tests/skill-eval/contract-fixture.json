@@ -3912,6 +3912,489 @@
           }
         }
       }
+    },
+    {
+      "name": "tool_api__bakers_thread_create",
+      "title": "Create a thread",
+      "description": "Creates a thread (agent conversation) on one of your own runners, in that runner’s project. Its agent only reads the project files, also when it is set to yolo, unless you ask for a worktree or a label chooses a runtime that isolates. It can still create tickets. It stays new until bakers_thread_start. Only the runner’s owner may do this.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "conductor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The UUID of your runner, from bakers_conductor_list.",
+            "title": "Runner"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the thread is about, at most 255 characters.",
+            "title": "Title"
+          },
+          "ticket": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ticket identifier (e.g. BAKERS-15) or UUID in the runner’s project, when the thread is about one.",
+            "title": "Ticket"
+          },
+          "labels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Label names. agent:<alias> chooses the agent and runtime:<alias> the environment, both by the runner’s aliases; without them the thread runs the default agent on the host. An unknown alias ends the thread. Fixed once it starts.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "One label name.",
+              "title": "Label"
+            },
+            "title": "Labels"
+          },
+          "worktree": {
+            "type": "boolean",
+            "description": "TRUE: the agent works in its own new worktree and branch, starting from the ticket’s branch or else the project’s default branch. FALSE (default): on the host it only reads. It cannot be changed later, and a runtime:<alias> label that isolates ends such a thread.",
+            "default": false,
+            "title": "Worktree"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "conductor",
+          "title"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "The thread UUID.",
+            "title": "UUID"
+          },
+          "state": {
+            "type": "string",
+            "description": "The state after the call.",
+            "title": "State"
+          }
+        }
+      }
+    },
+    {
+      "name": "tool_api__bakers_thread_end",
+      "title": "End a thread",
+      "description": "Ends a thread that has not ended yet, and with it its open run. Only the runner’s owner may do this.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Thread UUID, e.g. from bakers_thread_list.",
+            "title": "Thread"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "thread"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "The thread UUID.",
+            "title": "UUID"
+          },
+          "state": {
+            "type": "string",
+            "description": "The state after the call.",
+            "title": "State"
+          }
+        }
+      }
+    },
+    {
+      "name": "tool_api__bakers_thread_list",
+      "title": "List threads",
+      "description": "Lists the threads (agent conversations) of one readable project or ticket, newest first, with runner and state. bakers.build stores no messages.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Project identifier prefix (e.g. BAKERS) or UUID.",
+            "title": "Project"
+          },
+          "ticket": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only the threads about this ticket of the project: identifier (e.g. BAKERS-15) or UUID.",
+            "title": "Ticket"
+          },
+          "limit": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rows per page, 1-100; default 50.",
+            "title": "Limit"
+          },
+          "offset": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rows to skip; default 0.",
+            "title": "Offset"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "project"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "threads": {
+            "type": "array",
+            "description": "The readable threads of this page.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "uuid": {
+                  "type": "string",
+                  "description": "The thread UUID.",
+                  "title": "UUID"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The thread title.",
+                  "title": "Title"
+                },
+                "state": {
+                  "type": "string",
+                  "description": "new, waiting (for its runner), running or ended.",
+                  "title": "State"
+                },
+                "project": {
+                  "type": "string",
+                  "description": "The project UUID.",
+                  "title": "Project"
+                },
+                "ticket": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The identifier of the ticket it is about, or null.",
+                  "title": "Ticket"
+                },
+                "conductor": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The UUID of its runner, or null once that was deleted.",
+                  "title": "Runner"
+                },
+                "conductor_label": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The label of its runner, or null.",
+                  "title": "Runner label"
+                },
+                "owner": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The display name of its owner, or null.",
+                  "title": "Owner"
+                },
+                "created": {
+                  "type": "string",
+                  "description": "ISO 8601 time.",
+                  "title": "Created"
+                }
+              },
+              "required": [
+                "uuid",
+                "title",
+                "state",
+                "project",
+                "ticket",
+                "conductor",
+                "conductor_label",
+                "owner",
+                "created"
+              ],
+              "description": "One thread.",
+              "title": "Thread"
+            },
+            "title": "Threads"
+          },
+          "next_offset": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The offset of the next page, or null on the last page.",
+            "title": "Next offset"
+          }
+        }
+      }
+    },
+    {
+      "name": "tool_api__bakers_thread_read",
+      "title": "Read a thread",
+      "description": "Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket, labels, why it failed, its branch and a worktree that was kept. bakers.build stores no messages.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Thread UUID, e.g. from bakers_thread_list.",
+            "title": "Thread"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "thread"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "The thread UUID.",
+            "title": "UUID"
+          },
+          "title": {
+            "type": "string",
+            "description": "The thread title.",
+            "title": "Title"
+          },
+          "state": {
+            "type": "string",
+            "description": "new, waiting (for its runner), running or ended.",
+            "title": "State"
+          },
+          "project": {
+            "type": "string",
+            "description": "The project UUID.",
+            "title": "Project"
+          },
+          "ticket": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of the ticket it is about, or null.",
+            "title": "Ticket"
+          },
+          "conductor": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The UUID of its runner, or null once that was deleted.",
+            "title": "Runner"
+          },
+          "conductor_label": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The label of its runner, or null.",
+            "title": "Runner label"
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The display name of its owner, or null.",
+            "title": "Owner"
+          },
+          "created": {
+            "type": "string",
+            "description": "ISO 8601 time.",
+            "title": "Created"
+          },
+          "labels": {
+            "type": "array",
+            "description": "The label names.",
+            "items": {
+              "type": "string",
+              "description": "A label name.",
+              "title": "Label"
+            },
+            "title": "Labels"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why its newest run failed, or null.",
+            "title": "Reason"
+          },
+          "branch": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The branch of its own worktree, or null when it has none.",
+            "title": "Branch"
+          },
+          "worktree": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last known path of its worktree on the runner’s machine when the runner kept it after the thread, or null.",
+            "title": "Worktree"
+          },
+          "worktree_reason": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the runner kept the worktree, or null.",
+            "title": "Worktree reason"
+          }
+        }
+      }
+    },
+    {
+      "name": "tool_api__bakers_thread_start",
+      "title": "Start a thread",
+      "description": "Starts a new thread: it then waits for its runner to open the agent. Only the runner’s owner may do this.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Thread UUID, e.g. from bakers_thread_list.",
+            "title": "Thread"
+          },
+          "labels": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "Label names to add before it starts, as in bakers_thread_create. They are fixed from then on; to drop one, create a new thread.",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "One label name.",
+              "title": "Label"
+            },
+            "title": "Labels"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "thread"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "The thread UUID.",
+            "title": "UUID"
+          },
+          "state": {
+            "type": "string",
+            "description": "The state after the call.",
+            "title": "State"
+          }
+        }
+      }
     }
   ]
 }

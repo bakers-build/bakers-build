@@ -1,0 +1,34 @@
+component: bb_theme:dialog
+name: Entry
+props:
+  open: true
+  title: Proposed entry
+  id: bakers-dialog-entry
+  dismissible: true
+  badge: Not booked
+  meta: Mon 14 Dec 2026
+slots:
+  body:
+    - type: component
+      component: bb_theme:text
+      props:
+        text: The fields of the entry go here.
+        tone: light
+  actions_start:
+    - type: component
+      component: bb_theme:button
+      props:
+        variant: danger
+        label: Remove entry
+  actions:
+    - type: component
+      component: bb_theme:button
+      props:
+        variant: neutral
+        label: Cancel
+    - type: component
+      component: bb_theme:button
+      props:
+        variant: primary
+        label: Apply
+        type: submit

@@ -10,7 +10,7 @@
    Freeze <identifier> until I say otherwise.
    ```
 
-2. **See the reason.** The ticket page and the tickets list show why a ticket stands still: *frozen*, *blocked*, *no runner* or *failing*, for example `frozen 2 minutes ago`.
+2. **See the reason.** The ticket page and the tickets list show why a ticket stands still: *frozen*, *blocked*, *thread still open*, *no runner* or *failing*, for example `frozen 2 minutes ago`.
 
 3. **Release it.** Choose **Unfreeze ticket**. The ticket keeps its state and becomes eligible again. A new run still needs an available runner with access, a free place on its machine, a supported state, and no blockers or failure hold.
 

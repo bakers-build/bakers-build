@@ -899,3 +899,84 @@ describe('herdr agent name', () => {
     expect(agent.herdrAgent).toBe('claude');
   });
 });
+
+describe('ClaudeAgent launched read-only', () => {
+  const readOnly = (options: object = {}, tools?: { url: string }) =>
+    new ClaudeAgent({ permissions: 'yolo', ...options }).launchCommand(
+      'x',
+      undefined,
+      undefined,
+      tools,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+  const tools = { url: 'http://127.0.0.1:4100' };
+
+  it.each([
+    'yolo',
+    'system',
+    'sandbox',
+  ])('offers no tool that writes or runs a command when set to %s', (permissions) => {
+    const argv = captureArgv('claude', readOnly({ permissions }, tools));
+    expect(argv).not.toContain('--dangerously-skip-permissions');
+    const offered = flagValue(argv, '--tools').split(',');
+    expect(offered).toContain('Read');
+    const denied = flagValue(argv, '--disallowedTools').split(',');
+    for (const tool of ['Bash', 'Edit', 'Write', 'NotebookEdit', 'Monitor']) {
+      expect(offered).not.toContain(tool);
+      expect(denied).toContain(tool);
+    }
+  });
+
+  it("reaches the conductor's tools without a prompt, and no other server", () => {
+    const own = { mcp_servers: { files: { command: 'files-mcp' } } };
+    const argv = captureArgv(
+      'claude',
+      readOnly({ permissions: 'sandbox', sandbox: own }, tools),
+    );
+    expect(argv).toContain('--strict-mcp-config');
+    expect(
+      Object.keys(JSON.parse(flagValue(argv, '--mcp-config')).mcpServers),
+    ).toEqual(['bakers']);
+    expect(flagValue(argv, '--allowedTools')).toBe('mcp__bakers');
+    expect(readOnly()).toContain('--strict-mcp-config');
+  });
+
+  it('refuses configured options that would hand out tools again', () => {
+    expect(() => readOnly({ args: ['--allowedTools', 'Bash'] })).toThrow(
+      /read-only.*--allowedTools/,
+    );
+    expect(readOnly({ args: ['--verbose'] })).toContain('--verbose');
+  });
+});
+
+describe('ClaudeAgent in a thread', () => {
+  const bypass = '--dangerously-skip-permissions';
+  const launch = (askApprovals?: boolean) =>
+    new ClaudeAgent({ permissions: 'yolo' }).launchCommand(
+      'x',
+      undefined,
+      '/repo',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      askApprovals,
+    );
+
+  it('can hold a conversation', () => {
+    expect(new ClaudeAgent().holdsConversation).toBe(true);
+  });
+
+  it('asks for approvals although it is set to yolo', () => {
+    expect(launch(true)).not.toContain(bypass);
+  });
+
+  it('keeps its bypass where nothing asks for approvals', () => {
+    expect(launch(false)).toContain(bypass);
+    expect(launch()).toContain(bypass);
+  });
+});

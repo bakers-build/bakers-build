@@ -100,6 +100,7 @@ abstract class BbEntityKernelTestBase extends KernelTestBase {
     // Conductor.machine references bb_machine (BB-353); sample/view
     // dependency calculation can resolve the ER target type.
     $this->installEntitySchema('bb_machine');
+    $this->installEntitySchema('bb_thread');
     $this->installEntitySchema('bb_run');
     $this->installEntitySchema('bb_term');
     // The dashboard config install generates a sample bb_ticket whose

@@ -181,12 +181,44 @@ services:
     alias: bb_core.ticket_interventions
   bb_core.ticket_stall_reason:
     class: Drupal\bb_core\Claim\TicketStallReason
-    arguments: ['@bb_core.ticket_run_deriver', '@bb_core.failed_run_circuit_breaker', '@bb_core.conductor_owner_access']
+    arguments: ['@bb_core.ticket_run_deriver', '@bb_core.failed_run_circuit_breaker', '@bb_core.conductor_owner_access', '@bb_core.thread_branch_hold']
   Drupal\bb_core\Claim\TicketStallReason:
     alias: bb_core.ticket_stall_reason
-  bb_core.ticket_claim:
-    class: Drupal\bb_core\Claim\TicketClaimService
-    arguments: ['@entity_type.manager', '@datetime.time', '@lock', '@database', '@bb_core.failed_run_circuit_breaker', '@event_dispatcher', '@bb_core.conductor_owner_access', '@bb_core.active_runs']
+  # The one claim for every kind of run subject; a kind adds tagged rules.
+  bb_core.run_claim:
+    class: Drupal\bb_core\Claim\RunClaimService
+    arguments:
+      - '@entity_type.manager'
+      - '@datetime.time'
+      - '@lock'
+      - '@database'
+      - '@bb_core.conductor_owner_access'
+      - '@bb_core.active_runs'
+      - !tagged_iterator bb_core.run_claim_rules
+  Drupal\bb_core\Claim\RunClaimService:
+    alias: bb_core.run_claim
+  bb_core.ticket_claim_rules:
+    class: Drupal\bb_core\Claim\TicketClaimRules
+    arguments: ['@entity_type.manager', '@lock', '@database', '@bb_core.failed_run_circuit_breaker', '@event_dispatcher', '@bb_core.claim_project_guard', '@bb_core.thread_branch_hold']
+    tags:
+      - { name: bb_core.run_claim_rules }
+  bb_core.thread_claim_rules:
+    class: Drupal\bb_core\Claim\ThreadClaimRules
+    arguments: ['@entity_type.manager', '@bb_core.claim_project_guard']
+    tags:
+      # Before tickets: someone waits for the answer.
+      - { name: bb_core.run_claim_rules, priority: 10 }
+  bb_core.thread_branch_hold:
+    class: Drupal\bb_core\Claim\ThreadBranchHold
+    arguments: ['@entity_type.manager']
+  bb_core.thread_lifecycle:
+    class: Drupal\bb_core\Thread\ThreadLifecycle
+    arguments: ['@entity_type.manager', '@lock', '@bb_core.conductor_owner_access', '@bb_core.ticket_writer']
+  Drupal\bb_core\Thread\ThreadLifecycle:
+    alias: bb_core.thread_lifecycle
+  bb_core.claim_project_guard:
+    class: Drupal\bb_core\Claim\ClaimProjectGuard
+    arguments: ['@bb_core.conductor_owner_access']
   bb_core.conductor_deactivation_reassigner:
     class: Drupal\bb_core\Conductor\ConductorDeactivationReassigner
     arguments: ['@entity_type.manager', '@logger.channel.bb_core', '@bb_core.active_runs', '@bb_core.conductor_owner_access']
@@ -204,7 +236,7 @@ services:
     alias: bb_core.conductor_owner_access
   bb_core.ticket_transition_subscriber:
     class: Drupal\bb_core\EventSubscriber\TicketTransitionSubscriber
-    arguments: ['@bb_core.ticket_claim']
+    arguments: ['@bb_core.run_claim']
     tags:
       - { name: event_subscriber }
   bb_core.has_children_filter_subscriber:
@@ -225,8 +257,6 @@ services:
     class: Drupal\bb_core\EventSubscriber\RunLogCompressionSubscriber
     tags:
       - { name: event_subscriber }
-  Drupal\bb_core\Claim\TicketClaimService:
-    alias: bb_core.ticket_claim
   bb_core.write_scope:
     class: Drupal\bb_core\Access\BbWriteScope
     arguments: ['@entity_type.manager', '@bb_core.active_runs']
@@ -682,7 +712,7 @@ services:
       - { name: bb_core.workspace_transfer_step, priority: 80 }
   bb_core.workspace_transfer.term:
     class: Drupal\bb_core\Workspace\Transfer\Step\TermStep
-    arguments: ['@database']
+    arguments: ['@database', '@Drupal\bb_core\Hook\ThreadHooks']
     tags:
       - { name: bb_core.workspace_transfer_step, priority: 70 }
   bb_core.workspace_transfer.invite:

@@ -52,7 +52,7 @@ final class RunWordingTest extends KernelTestBase {
     parent::setUp();
     $this->allowRunLogStorage();
     foreach ([
-      'bb_workspace', 'bb_group', 'bb_project', 'bb_ticket', 'bb_run',
+      'bb_workspace', 'bb_group', 'bb_project', 'bb_ticket', 'bb_thread', 'bb_run',
       'bb_conductor', 'file', 'user', 'og_membership',
     ] as $type) {
       $this->installEntitySchema($type);

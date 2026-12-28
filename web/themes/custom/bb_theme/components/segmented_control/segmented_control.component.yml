@@ -7,7 +7,8 @@ description: >-
   A horizontal group of mutually exclusive positions. List filters are links,
   exactly one active and marked aria-current="page". In-page filters pass
   items[].value plus `state` (an ancestor Alpine key) and render buttons with
-  aria-pressed. It is not page navigation and not an entity tab — that is
+  aria-pressed. With `name` it is a form field that submits the chosen
+  item's value. It is not page navigation and not an entity tab — that is
   `tabs`, bound to `page_header`'s `tabs` slot, which switches the subject of an
   entity page.
 provider: bb_theme
@@ -17,7 +18,9 @@ props:
     label:
       type: string
       title: Accessible name
-      description: aria-label for the segmented control group (e.g. Closed rows).
+      description: >-
+        aria-label for the segmented control group (e.g. Closed rows); the
+        visible field label when `name` is set.
     state:
       type: string
       title: Alpine state key
@@ -43,11 +46,15 @@ props:
           value:
             type: string
             title: Value
-            description: In-page filter value assigned to `state` on click.
+            description: >-
+              In-page filter value assigned to `state` on click, or the value
+              the form field submits.
           active:
             type: boolean
             title: Active
-            description: Selected link position; rendered as aria-current=page.
+            description: >-
+              Selected link position, rendered as aria-current=page; the initial
+              choice of a form field.
           count:
             type: integer
             title: Count
@@ -62,6 +69,13 @@ props:
         In-page filter only: the value selected first. When set, the control
         holds `state` in its own Alpine scope instead of reading it from an
         ancestor.
+    name:
+      type: string
+      title: Field name
+      description: >-
+        Makes the control a form field that submits the chosen item's `value`;
+        `label` is then shown above it and `active` marks the initial choice.
+        Wins over `state`.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

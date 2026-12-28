@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -909,5 +910,108 @@ describe('herdr agent name', () => {
   it('declares codex so herdr identifies an isolated run', async () => {
     const agent = new CodexAgent({});
     expect(agent.herdrAgent).toBe('codex');
+  });
+});
+
+describe('CodexAgent launched read-only', () => {
+  const readOnly = (options: object = {}, tools?: { url: string }) =>
+    new CodexAgent({ permissions: 'yolo', ...options }).launchCommand(
+      'x',
+      undefined,
+      '/repo',
+      tools,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+  const tools = { url: 'http://127.0.0.1:4100' };
+
+  it.each([
+    'yolo',
+    'system',
+    'sandbox',
+  ])("runs in Codex's read-only sandbox without asking when set to %s", (permissions) => {
+    const command = readOnly({ permissions }, tools);
+    expect(command).toContain('--sandbox read-only -a never');
+    expect(command).not.toMatch(
+      /bypass|danger-full-access|default_permissions/,
+    );
+    expect(command).toContain('mcp_servers.bakers=');
+  });
+
+  it("keeps a project's own Codex rules and servers out, and asks about trust only then", () => {
+    const project = mkdtempSync(join(tmpdir(), 'codex-read-only-'));
+    const inner = join(project, 'web');
+    mkdirSync(inner);
+    mkdirSync(join(project, '.git'));
+    const trust = () =>
+      /trust_level="(\w+)"/.exec(
+        new CodexAgent().launchCommand(
+          'x',
+          undefined,
+          inner,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          false,
+          true,
+        ),
+      )?.[1];
+    try {
+      expect(trust()).toBe('trusted');
+      mkdirSync(join(project, '.codex'));
+      expect(trust()).toBe('untrusted');
+      rmSync(join(project, '.codex'), { recursive: true });
+      // A linked worktree also takes hooks from its main checkout.
+      rmSync(join(project, '.git'), { recursive: true });
+      writeFileSync(join(project, '.git'), 'gitdir: elsewhere');
+      expect(trust()).toBe('untrusted');
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses configured options that could loosen the sandbox', () => {
+    for (const args of [
+      ['-c', 'sandbox_mode="danger-full-access"'],
+      ['--config=mcp_servers.files.command="files-mcp"'],
+      ['--add-dir', '/repo'],
+      ['--profile', 'mine'],
+    ])
+      expect(() => readOnly({ args })).toThrow(/read-only/);
+    expect(readOnly({ args: ['-c', 'model_provider="own"'] })).toContain(
+      'model_provider',
+    );
+  });
+});
+
+describe('CodexAgent in a thread', () => {
+  const bypass = '--dangerously-bypass';
+  const launch = (askApprovals?: boolean) =>
+    new CodexAgent({ permissions: 'yolo' }).launchCommand(
+      'x',
+      undefined,
+      '/repo',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      askApprovals,
+    );
+
+  it('can hold a conversation', () => {
+    expect(new CodexAgent().holdsConversation).toBe(true);
+  });
+
+  it('asks for approvals although it is set to yolo', () => {
+    expect(launch(true)).not.toContain(bypass);
+  });
+
+  it('keeps its bypass where nothing asks for approvals', () => {
+    expect(launch(false)).toContain(bypass);
+    expect(launch()).toContain(bypass);
   });
 });

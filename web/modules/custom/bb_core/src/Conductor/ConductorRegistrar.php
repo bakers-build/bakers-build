@@ -63,9 +63,10 @@ final class ConductorRegistrar {
    *   The authenticated conductor owner.
    * @param array<string, mixed> $attrs
    *   Registration attributes: conductor_id, host_key (the machine_id),
-   *   machine_label, project, states, label, workspace_root, current_load,
-   *   lease_seconds, last_pid, conductor_name, daemon (none, installed or
-   *   running; stored on the machine).
+   *   machine_label, ssh_user, project, states, label, workspace_root,
+   *   current_load, lease_seconds, last_pid, conductor_name, daemon (none,
+   *   installed or running; stored on the machine), connection_url and
+   *   vpn_joined (MachineAddressReport).
    *
    * @return \Drupal\bb_core\Entity\BbConductorInterface
    *   The upserted conductor.
@@ -195,9 +196,7 @@ final class ConductorRegistrar {
       $this->refuseRebinding($owner, $existing, $hostKey, $projectId, (string) $attrs['project']);
     }
     $machine = $this->loadOrCreateMachine($owner, $hostKey, $attrs);
-    if (array_key_exists('connection_url', $attrs)) {
-      $machine->set('connection_url', $attrs['connection_url']);
-    }
+    MachineAddressReport::apply($machine, $attrs);
     if (in_array($attrs['daemon'] ?? NULL, ['none', 'installed', 'running'], TRUE)) {
       $machine->set('daemon', $attrs['daemon']);
     }
@@ -322,7 +321,7 @@ final class ConductorRegistrar {
    *   The machine_id from machine.config.js.
    * @param array<string, mixed> $attrs
    *   Registration attributes: `machine_label` at creation and while the
-   *   name is still the host key.
+   *   name is still the host key; `ssh_user` at creation only.
    */
   private function loadOrCreateMachine(AccountInterface $owner, string $hostKey, array $attrs): BbMachineInterface {
     // The name field holds 255 characters.
@@ -353,7 +352,23 @@ final class ConductorRegistrar {
     if (!$machine instanceof BbMachineInterface) {
       throw new UnprocessableEntityHttpException('Could not create machine.');
     }
+    // Only here: a later report must not change who signs in as whom.
+    $this->takeSshUser($machine, $attrs['ssh_user'] ?? NULL);
     return $machine;
+  }
+
+  /**
+   * Gives a new machine the reported SSH user; an unusable one leaves bakers.
+   */
+  private function takeSshUser(BbMachineInterface $machine, mixed $reported): void {
+    if (!is_string($reported) || $reported === '') {
+      return;
+    }
+    $ssh_user = $machine->get('ssh_user');
+    $ssh_user->setValue($reported);
+    if ($ssh_user->validate()->count() > 0) {
+      $ssh_user->applyDefaultValue();
+    }
   }
 
   /**

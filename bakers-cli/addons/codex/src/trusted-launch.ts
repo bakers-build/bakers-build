@@ -1,5 +1,6 @@
 // Runs `codex` in a private CODEX_HOME whose `rules/` adds this launch's
-// sandbox.trusted_commands to the operator's own rules; see docs/addons/codex.md.
+// sandbox.trusted_commands to the operator's own rules, or, with empty rules,
+// has none: a rule lets a command leave a read-only sandbox. See docs/addons/codex.md.
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -17,7 +18,7 @@ import { promisify } from 'node:util';
 
 async function main(): Promise<void> {
   const [rules, executable, ...args] = process.argv.slice(2);
-  if (!rules || executable !== 'codex')
+  if (rules === undefined || executable !== 'codex')
     throw new Error('Invalid trusted Codex invocation');
   const { stdout } = await promisify(execFile)('codex', ['--version'], {
     timeout: 15000,
@@ -53,19 +54,22 @@ async function main(): Promise<void> {
     for (const name of await readdir(source))
       if (name !== 'rules') await symlink(join(source, name), join(home, name));
     // Codex skips linked .rules files, so the operator's rules are copied.
-    const inherited = await readdir(join(source, 'rules')).catch(() => []);
+    const inherited = rules
+      ? await readdir(join(source, 'rules')).catch(() => [])
+      : [];
     for (const name of inherited)
       await cp(join(source, 'rules', name), join(home, 'rules', name), {
         recursive: true,
         dereference: true,
       });
-    await writeFile(
-      join(home, 'rules', 'bakers-trusted-commands.rules'),
-      rules,
-      {
-        flag: 'wx',
-      },
-    );
+    if (rules)
+      await writeFile(
+        join(home, 'rules', 'bakers-trusted-commands.rules'),
+        rules,
+        {
+          flag: 'wx',
+        },
+      );
     const child = spawn('codex', args, {
       stdio: 'inherit',
       env: { ...process.env, CODEX_HOME: home },
@@ -97,7 +101,7 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   console.error(
-    `Cannot run Codex with sandbox.trusted_commands: ${error instanceof Error ? error.message : String(error)}`,
+    `Cannot run Codex with ${process.argv[2] ? 'sandbox.trusted_commands' : 'read-only access'}: ${error instanceof Error ? error.message : String(error)}`,
   );
   process.exitCode = 1;
 });

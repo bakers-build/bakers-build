@@ -35,14 +35,20 @@ bb_track.project_time:
   base_route: entity.bb_project.canonical
   weight: 3
 
+bb_track.workspace.insights_budgets:
+  title: 'Budgets'
+  route_name: bb_track.workspace.insights_budgets
+  base_route: bb_core.workspace.insights
+  weight: 1
+
 bb_track.workspace.insights_billing:
   title: 'Billing report'
   route_name: bb_track.workspace.insights_billing
   base_route: bb_core.workspace.insights
-  weight: 1
+  weight: 2
 
 bb_track.workspace.insights_billing_sheets:
   title: 'Billing sheets'
   route_name: bb_track.workspace.billing_sheets
   base_route: bb_core.workspace.insights
-  weight: 2
+  weight: 3

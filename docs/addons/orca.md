@@ -47,6 +47,10 @@ The agent terminal title is set as the terminal's manual name (`orca terminal re
 
 Git creates the exact ticket branch; Orca adopts the worktree after the addon registers the repository. The executor registers it too, so it adopts a worktree from any workspace ([Runner slots](/addons/slots)). `stopRun` does nothing; cleanup closes the terminal, including after an Orca restart. Removal uses `orca worktree rm`, falling back to Git when Orca does not know the worktree.
 
+## Threads
+
+A [thread](/get-started/daily-work/talk-in-a-thread) is a terminal in Orca, titled `Thread: <title> · <id>`, of the project checkout or of the thread's [own worktree](/get-started/daily-work/give-a-thread-a-worktree). Open that one in the Orca app and select the terminal. From another computer, connect an Orca client to the machine; Orca describes this under [SSH and remote servers](https://www.onorca.dev/docs/ssh). Orca has no command that opens the terminal in a plain SSH session.
+
 ## Verify
 
 Run `bakers runner check`, then [a small ticket](/get-started/run-the-first-ticket). The Git worktree should appear in Orca and the agent should run in its terminal. Adoption waits up to 35 seconds by default. An unreachable-runtime error requires starting Orca and retrying dispatch.

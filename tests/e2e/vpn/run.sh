@@ -4,7 +4,8 @@
 # attaches to the network and is detached again. The script starts the
 # Headscale (headscale.yaml); only the sync in `bakers daemon` connects it to bakers.
 #   bash tests/e2e/vpn/run.sh
-# Needs a built bakers-cli (`pnpm -r run build`) and tailscale and tailscaled on this host, whose
+# Needs the `playwright` kit's browser, `npm ci` in tests/playwright, a built bakers-cli
+# (`pnpm -r run build`) and tailscale and tailscaled on this host, whose
 # binaries the test nodes run in containers; the host's own Tailscale is never touched.
 # Restores the site and removes its containers when it ends. Takes minutes: the sync's real cadence.
 set -euo pipefail
@@ -66,7 +67,8 @@ login() {
   wait_for 20 grep -q /register/ "$work/up-$name.log" || fail "$name: no login URL"
   url=$(grep -o "https://[^ ]*/register/[^ ]*" "$work/up-$name.log" | head -n 1)
   uli=$(ddev drush uli --name "$persona" --uri "https://$site.ddev.site" --no-browser)
-  docker exec -w /var/www/html "ddev-$site-playwright" node tests/e2e/vpn/login.mjs "$uli" "$url" >"$work/login-$name.log" 2>&1
+  PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/playwright/browsers}" \
+    node tests/e2e/vpn/login.mjs "$uli" "$url" "$headscale_ip" >"$work/login-$name.log" 2>&1
 }
 nodes() { hs nodes list -o json; }
 ssh_() { on "$1" timeout 8 tailscale ssh "$2@bb-${3:-$machine}" true 2>/dev/null; }
@@ -85,6 +87,7 @@ docker run -d --name "$headscale" --network ddev_default --network-alias "$domai
   -e HEADSCALE_OIDC_CLIENT_ID="$(of login_id)" -e HEADSCALE_OIDC_CLIENT_SECRET="$(of login_secret)" \
   headscale/headscale:v0.30.0-alpha.1-debug serve >/dev/null
 wait_for 20 hs users list || { docker logs --tail 5 "$headscale" >&2; fail "the workspace's Headscale does not start"; }
+headscale_ip=$(docker inspect -f '{{.NetworkSettings.Networks.ddev_default.IPAddress}}' "$headscale")
 own_key=$(hs api keys create --expiry 1h 2>/dev/null | tail -n 1)
 # connect <file> <key id> <key secret>: a connection of the CLI with an API key.
 connect() {

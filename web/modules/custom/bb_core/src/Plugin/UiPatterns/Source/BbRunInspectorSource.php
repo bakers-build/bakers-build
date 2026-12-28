@@ -8,7 +8,7 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Run\BbRunInspectorRows;
 use Drupal\bb_core\Run\RunInterventions;
 use Drupal\ui_patterns\Attribute\Source;
@@ -72,14 +72,14 @@ final class BbRunInspectorSource extends SourcePluginBase implements ContainerFa
   /**
    * The run this display is rendering, or NULL off a run.
    */
-  private function run(): ?BbRunInterface {
+  private function run(): ?TicketRun {
     try {
       $entity = $this->getContextValue('entity');
     }
     catch (\Exception) {
       return NULL;
     }
-    return $entity instanceof BbRunInterface ? $entity : NULL;
+    return $entity instanceof TicketRun ? $entity : NULL;
   }
 
 }

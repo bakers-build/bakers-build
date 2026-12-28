@@ -1,16 +1,23 @@
 import { rmSync } from 'node:fs';
 import {
+  isThreadName,
   type LaunchScript,
   type LaunchWatchOptions,
+  requireRows,
+  threadName,
+  threadToken,
   watchLaunch,
   writeLaunchScript,
 } from '@bakers-build/addon-herdr/shared';
 import type {
   BbExecutor,
   ExecutorCapabilities,
+  ExecutorDeps,
   ExecutorPlugin,
   SpawnedSession,
   SpawnRunInput,
+  SpawnRunInputBase,
+  SpawnThreadInput,
 } from '@bakers-build/conductor/contract';
 import {
   type ConductorLogger,
@@ -108,9 +115,34 @@ export function sessionLabel(
   return `${identifier}-${runId} ${branch}`;
 }
 
+/** What a run's session is called and how it is found again. */
+interface SessionNames {
+  label(input: SpawnRunInputBase): string;
+  /** The end of the label only this run's session has; `key` is what `cleanupRun` gets. */
+  suffix(key: string, runId: number): string;
+  /** A failed cleanup is thrown: nothing but another call would end the agent. */
+  throwOnFailure?: true;
+}
+
+const ticketSessions: SessionNames = {
+  label: ({ ticket, run }: SpawnRunInput) =>
+    sessionLabel(ticket.identifier, run.id, ticket.branchName),
+  suffix: (branch, runId) => `-${runId} ${branch}`,
+};
+
+export const threadSessions: SessionNames = {
+  label: ({ thread }: SpawnThreadInput) => threadName(thread),
+  suffix: (thread) => ` · ${threadToken(thread)}`,
+  throwOnFailure: true,
+};
+
 /** `rex ls --json` prints `{sessions: [{session_id, label}]}`. */
-function parseSessions(output: string): { id: string; label: string }[] {
+function parseSessions(
+  output: string,
+  strict = false,
+): { id: string; label: string }[] {
   const list = (JSON.parse(output) as { sessions?: unknown } | null)?.sessions;
+  if (strict) requireRows(list, 'session_id', 'label');
   if (!Array.isArray(list)) return [];
   return list.flatMap((s) => {
     const r = s as { session_id?: unknown; label?: unknown } | null;
@@ -132,13 +164,14 @@ export class RexExecutor implements BbExecutor {
     private readonly options: RexExecutorOptions,
     private readonly rex: RexExec = defaultRex,
     private readonly logger: ConductorLogger = noopLogger,
+    private readonly names: SessionNames = ticketSessions,
   ) {}
 
   capabilities(): ExecutorCapabilities {
     return { persistent: true };
   }
 
-  async startRun(input: SpawnRunInput): Promise<SpawnedSession> {
+  async startRun(input: SpawnRunInputBase): Promise<SpawnedSession> {
     await assertRexVersion(this.rex);
     let launch: LaunchScript | undefined;
     let session: string | undefined;
@@ -148,11 +181,7 @@ export class RexExecutor implements BbExecutor {
       const created = JSON.parse(
         await this.rex([
           'new',
-          sessionLabel(
-            input.ticket.identifier,
-            input.run.id,
-            input.ticket.branchName,
-          ),
+          this.names.label(input),
           '--cwd',
           input.workspacePath,
           '--shell',
@@ -181,34 +210,45 @@ export class RexExecutor implements BbExecutor {
   }
 
   /** No-op: `cleanupRun` ends the program; the transcript is already on disk. */
-  async stopRun(_branch: string): Promise<void> {}
+  async stopRun(_key: string): Promise<void> {}
 
   /**
-   * Kill the sessions of ONE run, found by the label suffix `-<runId> <branch>`;
+   * Kill the sessions of ONE run, found by its label suffix;
    * a sibling run's session is left alone. Best-effort: a failure is logged,
-   * never thrown, and a missing match is warned about, since it may leave an
-   * agent running.
+   * and thrown only for {@link SessionNames.throwOnFailure}; a missing match is warned
+   * about, since it may leave an agent running.
    */
-  async cleanupRun(branch: string, runId: number): Promise<void> {
+  async cleanupRun(key: string, runId: number): Promise<void> {
     try {
-      const suffix = `-${runId} ${branch}`;
-      const sessions = parseSessions(await this.rex(['ls', '--json'])).filter(
-        (s) => s.label.endsWith(suffix),
-      );
+      const suffix = this.names.suffix(key, runId);
+      const sessions = parseSessions(
+        await this.rex(['ls', '--json']),
+        this.names.throwOnFailure,
+      ).filter((s) => s.label.endsWith(suffix));
       if (sessions.length === 0) {
         this.logger.warn(
-          { branch, runId },
+          { branch: key, runId },
           'no Rex session found for this run; its agent may still be running',
         );
         return;
       }
       for (const s of sessions) await this.kill(s.id);
     } catch (err) {
+      if (this.names.throwOnFailure) throw err;
       this.logger.warn(
-        { branch, runId, err: String(err) },
+        { branch: key, runId, err: String(err) },
         'Rex cleanup failed (best-effort)',
       );
     }
+  }
+
+  async hasTerminal(thread: string): Promise<boolean> {
+    const listed = JSON.parse(await this.rex(['ls', '--json'])) as {
+      sessions?: unknown;
+    } | null;
+    return requireRows(listed?.sessions, 'session_id', 'label').some((s) =>
+      isThreadName(s.label, thread),
+    );
   }
 
   /** `rex session kill`; exit 3 means the session is already gone. */
@@ -220,7 +260,7 @@ export class RexExecutor implements BbExecutor {
     }
   }
 
-  private commandFor(input: SpawnRunInput): string {
+  private commandFor(input: SpawnRunInputBase): string {
     const env = Object.entries(input.env ?? {}).map(([key, value]) => {
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
         throw new Error(`invalid environment variable name for rex: ${key}`);
@@ -233,17 +273,20 @@ export class RexExecutor implements BbExecutor {
 }
 
 export function rexExecutor(options: RexExecutorOptions = {}): ExecutorPlugin {
+  const create =
+    (names: SessionNames) => async (_: unknown, deps: ExecutorDeps) =>
+      new RexExecutor(
+        { ...options, command: options.command ?? 'claude' },
+        defaultRex,
+        deps.logger,
+        names,
+      );
   return {
     kind: 'executor',
     id: 'rex',
     requiredModules: [],
-    async createExecutor(_config, deps) {
-      return new RexExecutor(
-        { ...options, command: options.command ?? 'claude' },
-        defaultRex,
-        deps.logger,
-      );
-    },
+    createExecutor: create(ticketSessions),
+    createThreadExecutor: create(threadSessions),
   };
 }
 

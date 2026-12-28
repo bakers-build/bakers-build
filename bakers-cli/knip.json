@@ -13,6 +13,7 @@
     },
     "addons/codex": { "entry": ["src/trusted-launch.ts"] },
     "addons/grok": { "entry": ["src/managed-launch.ts"] },
+    "addons/pi": { "entry": ["src/conductor-tools.ts"] },
     "addons/runtime-bwrap": { "entry": ["launch.mjs"] }
   }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Claim\ClaimConflictException;
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Claim\TicketClaimedEvent;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Verifies the TicketClaimService claim and claimNext logic.
+ * Verifies the RunClaimService claim and claimNext logic.
  *
  * Covers lease creation, conflict detection, the states/project eligibility
  * model, the conductor-assignment rule, priority-based ordering, and
@@ -51,7 +51,7 @@ final class TicketClaimServiceTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor',
-      'bb_ticket', 'bb_comment', 'bb_run', 'bb_term',
+      'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -209,13 +209,13 @@ final class TicketClaimServiceTest extends KernelTestBase {
   }
 
   /**
-   * Returns the TicketClaimService from the service container.
+   * Returns the RunClaimService from the service container.
    *
-   * @return \Drupal\bb_core\Claim\TicketClaimService
+   * @return \Drupal\bb_core\Claim\RunClaimService
    *   The claim service.
    */
-  private function claim(): TicketClaimService {
-    return $this->container->get('bb_core.ticket_claim');
+  private function claim(): RunClaimService {
+    return $this->container->get('bb_core.run_claim');
   }
 
   /**
@@ -340,7 +340,7 @@ final class TicketClaimServiceTest extends KernelTestBase {
 
     $run = $this->claim()->claimNext($conductor, 600);
     $this->assertInstanceOf(BbRunInterface::class, $run);
-    $this->assertSame((int) $review->id(), $run->getTicketId());
+    $this->assertSame((int) $review->id(), (int) $run->get('ticket_id')->target_id);
     $this->assertSame('review', $run->get('state_at_start')->value);
   }
 
@@ -553,9 +553,9 @@ final class TicketClaimServiceTest extends KernelTestBase {
     $high = $this->assignToConductor($this->createActiveTicket('GL-N2', ['priority' => 1]), $conductor);
     $none = $this->assignToConductor($this->createActiveTicket('GL-N3'), $conductor);
 
-    $this->assertSame((int) $high->id(), $this->claim()->claimNext($conductor, 600)->getTicketId());
-    $this->assertSame((int) $low->id(), $this->claim()->claimNext($conductor, 600)->getTicketId());
-    $this->assertSame((int) $none->id(), $this->claim()->claimNext($conductor, 600)->getTicketId());
+    $this->assertSame((int) $high->id(), (int) $this->claim()->claimNext($conductor, 600)->get('ticket_id')->target_id);
+    $this->assertSame((int) $low->id(), (int) $this->claim()->claimNext($conductor, 600)->get('ticket_id')->target_id);
+    $this->assertSame((int) $none->id(), (int) $this->claim()->claimNext($conductor, 600)->get('ticket_id')->target_id);
   }
 
   /**
@@ -578,7 +578,7 @@ final class TicketClaimServiceTest extends KernelTestBase {
 
     $run = $this->claim()->claimNext($conductor, 600);
     $this->assertInstanceOf(BbRunInterface::class, $run);
-    $this->assertSame((int) $good->id(), $run->getTicketId());
+    $this->assertSame((int) $good->id(), (int) $run->get('ticket_id')->target_id);
   }
 
   /**
@@ -612,7 +612,7 @@ final class TicketClaimServiceTest extends KernelTestBase {
       $run,
       'claimNext() must claim the open ticket despite a full window of closed tickets.',
     );
-    $this->assertSame((int) $open->id(), $run->getTicketId());
+    $this->assertSame((int) $open->id(), (int) $run->get('ticket_id')->target_id);
   }
 
   /**
@@ -639,7 +639,7 @@ final class TicketClaimServiceTest extends KernelTestBase {
     $run = $this->claim()->claimNext($conductor, 600);
     // @phpstan-ignore method.impossibleType
     $this->assertNotNull($run);
-    $this->assertSame((int) $ticket->id(), $run->getTicketId());
+    $this->assertSame((int) $ticket->id(), (int) $run->get('ticket_id')->target_id);
   }
 
   /**

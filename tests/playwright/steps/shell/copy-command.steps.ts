@@ -1,5 +1,5 @@
 // The `setup_command` copy control, wherever it renders: a row is found by
-// its Copy button's accessible label. Consumers: features/user/api-keys.
+// its Copy button's accessible label. Consumers: features/user/api-keys, features/machines.
 import { When, Then } from '../../bdd.fixtures';
 import { expect, type Page } from '@playwright/test';
 
@@ -64,6 +64,14 @@ Then('the copy status of {string} is {string}', async ({ page }, label: string, 
 Then('the clipboard holds the command of {string}', async ({ page }, label: string) => {
     const command = (await copyRow(page, label).locator('code').innerText()).trim();
     expect(await page.evaluate('window.__bakersClipboard || ""')).toBe(command);
+});
+
+Then('the clipboard holds {string}', async ({ page }, text: string) => {
+    await expect.poll(() => page.evaluate('window.__bakersClipboard || ""')).toBe(text);
+});
+
+Then('there is no copy button {string}', async ({ page }, label: string) => {
+    await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(0);
 });
 
 When('I set the viewport to {int} by {int}', async ({ page }, width: number, height: number) => {

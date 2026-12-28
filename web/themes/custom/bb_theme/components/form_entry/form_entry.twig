@@ -1,0 +1,39 @@
+{# One entry of `form_rows`: a card, or one line under the head of `form_rows`,
+   whose columns carry the same widths. A line's captions repeat the column
+   labels on a phone, where that head is hidden; they are decorative, because
+   each control keeps its own label. A field label with a hint beside it reads
+   as one line, the hint in its own case. #}
+{% set is_line = layout|default('card') == 'line' %}
+{% set caption = 'md:hidden text-label text-text-light' %}
+{% set field_label = '[&_label]:flex [&_label]:items-baseline [&_label]:gap-inline-xs [&_label>span]:shrink-0 [&_label>span]:whitespace-nowrap' %}
+<div{{ (attributes ?: create_attribute()).addClass(is_line
+    ? ['relative', 'flex', 'items-center', 'max-md:items-end', 'max-md:flex-wrap', 'gap-inline']
+    : ['relative', 'flex', 'flex-col', 'gap-group', 'rounded-sm', 'border', 'border-border', 'bg-surface', 'p-group']
+  ).setAttribute('role', 'group').setAttribute('aria-label', label) }}>
+  {% if is_line %}
+    <div class="flex flex-1 max-md:basis-full min-w-0 flex-col gap-inline-xs">
+      {% if captions.wide %}<span class="{{ caption }}" aria-hidden="true">{{ captions.wide }}</span>{% endif %}
+      {{ wide }}
+    </div>
+    <div class="flex w-30 max-md:w-auto max-md:flex-1 min-w-0 flex-col gap-inline-xs [&_input]:text-right">
+      {% if captions.narrow %}<span class="{{ caption }}" aria-hidden="true">{{ captions.narrow }}</span>{% endif %}
+      {{ narrow }}
+    </div>
+    <div class="flex w-40 max-md:w-auto max-md:flex-1 min-w-0 flex-col gap-inline-xs">
+      {% if captions.date %}<span class="{{ caption }}" aria-hidden="true">{{ captions.date }}</span>{% endif %}
+      {{ date }}
+    </div>
+    <div class="flex w-touch shrink-0 justify-center *:text-stat-value *:font-normal">{{ remove }}</div>
+  {% else %}
+    <div class="flex max-md:flex-col items-start gap-group">
+      <div class="w-44 max-md:w-full shrink-0 {{ field_label }}">{{ narrow }}</div>
+      <div class="flex-1 max-md:w-full min-w-0 {{ field_label }}">{{ wide }}</div>
+    </div>
+    {% if option or remove %}
+    <div class="flex items-center justify-between gap-group">
+      <div class="max-md:[&_label]:inline-flex max-md:[&_label]:min-h-touch max-md:[&_label]:items-center">{{ option }}</div>
+      <div class="shrink-0 *:border-transparent">{{ remove }}</div>
+    </div>
+    {% endif %}
+  {% endif %}
+</div>

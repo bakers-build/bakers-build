@@ -147,6 +147,33 @@ describe('Pi security', () => {
     });
   });
 
+  it('offers a read-only launch no tool that writes or runs a command', async () => {
+    const { PiAgent } = await loadPiModule();
+    const readOnly = (options: object = {}) =>
+      new PiAgent(options).launchCommand(
+        'task',
+        undefined,
+        '/repo',
+        { url: 'http://127.0.0.1:4100' },
+        undefined,
+        undefined,
+        undefined,
+        false,
+        true,
+      );
+    const command = readOnly();
+    // An allowlist: a tool of an extension or of another MCP server is not on it.
+    expect(command).toContain("--tools 'read,grep,find,ls,mcp__bakers__*'");
+    expect(command).toMatch(/ -e '[^']+conductor-tools\.[jt]s'/);
+    // Custom mode loads no built-in extension, so also not the one for MCP.
+    expect(
+      readOnly({ permissions: 'custom', config: { extensions: ['./own.ts'] } }),
+    ).toContain("-e './own.ts' -e builtin:mcp -e ");
+    expect(() => readOnly({ args: ['--tools', 'bash'] })).toThrow(
+      /read-only.*--tools/,
+    );
+  });
+
   it('loads only the configured extensions in custom mode', async () => {
     const { PiAgent } = await loadPiModule();
     const agent = new PiAgent({
@@ -383,5 +410,12 @@ describe('herdr agent name', () => {
   it('declares pi so herdr identifies an isolated run', async () => {
     const agent = new (await loadPiModule()).PiAgent({});
     expect(agent.herdrAgent).toBe('pi');
+  });
+});
+
+describe('PiAgent in a thread', () => {
+  it('can hold a conversation', async () => {
+    const { PiAgent } = await import('../src/index.js');
+    expect(new PiAgent().holdsConversation).toBe(true);
   });
 });

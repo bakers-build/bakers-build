@@ -75,6 +75,9 @@ final class AccountAccess extends EntityAccessControlHandler {
     if (in_array($name, ['tickets', 'is_default'], TRUE)) {
       return AccessResult::forbidden('Tickets and the project default are managed by WorkAssignments, not the API.');
     }
+    if (in_array($name, ['fee_released', 'fee_released_by'], TRUE)) {
+      return AccessResult::forbidden('A fee is released or taken back by AccountFees, not the API.');
+    }
     if ($name === 'project_id') {
       if (!$entity instanceof Account || !$entity->isNew()) {
         return AccessResult::forbidden('The project of an existing billing account cannot change.');
@@ -103,7 +106,7 @@ final class AccountAccess extends EntityAccessControlHandler {
    */
   private function fieldViewAccess(string $operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items): AccessResultInterface {
     $entity = $items?->getEntity();
-    $priced = ['external_id', ...AccountValidation::TERMS];
+    $priced = ['external_id', 'fee_released', 'fee_released_by', ...AccountValidation::TERMS];
     if ($operation !== 'view' || !in_array($field_definition->getName(), $priced, TRUE)) {
       return parent::checkFieldAccess($operation, $field_definition, $account, $items);
     }

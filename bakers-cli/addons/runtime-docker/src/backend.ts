@@ -363,24 +363,16 @@ export function dockerRuntime(
         );
         return;
       }
-      try {
-        const { stdout } = await deps.exec(docker, [
-          'ps',
-          '-aq',
-          '--filter',
-          `name=^bb-run-${r.uuid}$`,
-          '--filter',
-          `label=build.bakers.run=${r.uuid}`,
-        ]);
-        const ids = stdout.split('\n').filter(Boolean);
-        if (ids.length > 0) await deps.exec(docker, ['rm', '-f', ...ids]);
-      } catch (err) {
-        deps.logger.warn(
-          { run: r.uuid, err: String(err) },
-          'runtime container cleanup failed',
-        );
-        return;
-      }
+      const { stdout } = await deps.exec(docker, [
+        'ps',
+        '-aq',
+        '--filter',
+        `name=^bb-run-${r.uuid}$`,
+        '--filter',
+        `label=build.bakers.run=${r.uuid}`,
+      ]);
+      const ids = stdout.split('\n').filter(Boolean);
+      if (ids.length > 0) await deps.exec(docker, ['rm', '-f', ...ids]);
       startedAt.delete(r.uuid);
       rmSync(runHomeOf(r.uuid), { recursive: true, force: true });
     },

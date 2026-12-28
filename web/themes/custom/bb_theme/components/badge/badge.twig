@@ -90,6 +90,7 @@
 {#- OUTLINE (BAKERS-520) is the run status chip: neutral, shaped like the state
     chip (surface-2, full radius, text colour); only the dot or the icon carries
     the tone, and the dot is a RUN dot (run-running, run-attention). #}
+{#- DASHED is something that does not exist yet ("Not booked"): a dashed hairline, no ground. #}
 {% set is_outline = appearance == 'outline' %}
 {% set is_lg = size == 'lg' and not plain %}
 {% set badge_classes = [
@@ -101,6 +102,8 @@
   {% set badge_classes = badge_classes|merge(['min-h-7', 'md:h-7', 'px-inline', 'rounded-full', 'text-item-title', outlined ? 'border border-border text-text' : (is_outline ? 'bg-surface-2 text-text' : tint_map[tone_key]|default('bg-surface-2 text-text'))]) %}
 {% elseif is_outline %}
   {% set badge_classes = badge_classes|merge(['min-h-7', 'md:h-7', 'pl-2', 'pr-3', 'rounded-full', 'bg-surface-2', 'text-body-strong', 'text-text']) %}
+{% elseif appearance == 'dashed' %}
+  {% set badge_classes = badge_classes|merge(['min-h-5', 'md:h-5', 'px-inline', 'rounded-sm', 'text-badge', 'bg-transparent', 'border', 'border-dashed', 'border-control-border', 'text-text-light']) %}
 {% else %}
   {% set badge_classes = badge_classes|merge(['min-h-5', 'md:h-5', 'px-inline', 'rounded-sm', 'text-badge', tint_map[tone_key]|default(quiet)]) %}
 {% endif %}

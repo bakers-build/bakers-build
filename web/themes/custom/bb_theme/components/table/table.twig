@@ -171,7 +171,8 @@
       {#- An address outside bakers.build: styled like a prose link, opened apart. #}
       <a class="text-body text-link underline underline-offset-2 max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring break-all" href="{{ c.url|default('#') }}" target="_blank" rel="noopener noreferrer">{{ c.value }}</a>
     {%- else -%}
-    <a class="{{ c.mono ? 'font-mono text-data' : 'text-body' }} text-text no-underline max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"{% if c.full_load %} data-hx-boost="false"{% endif %} href="{{ c.url|default('#') }}">{{ c.value }}</a>
+    {#- With `hx` it opens a dialog; it is an action then, so it is underlined at rest. #}
+    <a class="{{ c.mono ? 'font-mono text-data' : 'text-body' }} text-text {{ c.hx ? 'underline underline-offset-2 hover:decoration-2' : 'no-underline hover:underline' }} max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"{% if c.full_load %} data-hx-boost="false"{% endif %}{% if c.aria_label %} aria-label="{{ c.aria_label }}"{% endif %}{% if c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% if c.autofocus %} autofocus{% endif %}{% for key in ['get', 'target', 'select', 'swap'] %}{% if c.hx[key] is defined and c.hx[key] is not empty %} data-hx-{{ key }}="{{ c.hx[key] }}"{% endif %}{% endfor %} href="{{ c.url|default('#') }}">{{ c.value }}</a>
     {%- endif -%}
   {%- elseif c.kind == 'badge' -%}
     {#- With `url` a badge is a linked chip; hover dims it, because underline
@@ -335,21 +336,25 @@
         membership is.
 
         ITS FIELD LIST IS `button`'S, and that is the whole contract — `label`,
-        `icon`, `icon_only`, `variant`. There is no `aria_label`: `button` declares
-        none, and moves `label` into `aria-label` when the control is icon-only, so
-        a second name field would be a second copy of one name that could disagree
-        with the first. The `label` of an icon-only action is therefore expected to
-        be a SENTENCE naming the effect, which is what
+        `icon`, `icon_only`, `variant`, `type`, `href`, `aria_label`. An icon-only
+        action needs no `aria_label`: `button` moves its `label` into `aria-label`,
+        so that `label` is expected to be a SENTENCE naming the effect, which is what
         `action-pattern.md` asks of a single-step action with a server-side one.
+        `aria_label` is for a visible `label` that repeats, such as "Save" under
+        every day.
 
         With `href` the control is a link that works without JavaScript; `hx`
         adds the create-trigger htmx attributes, so a row action can open a
-        dialog. Without either it stays a `<button type="button">`.
+        dialog. Without either it stays a `<button type="button">`, or with
+        `type: submit` a submit that posts its `name` and `value`.
 
         `ghost` IS THE DEFAULT WEIGHT. A row action is secondary to the row it sits
         on; a listing where every item carries a primary-weight button emphasises
         nothing, which is the same argument the add surface's single `lead` makes. #}
     {%- set action_attributes = create_attribute() -%}
+    {%- if c.type == 'submit' and c.name -%}
+      {%- set action_attributes = action_attributes.setAttribute('name', c.name).setAttribute('value', c.value|default('')) -%}
+    {%- endif -%}
     {%- for key in ['get', 'target', 'select', 'swap'] -%}
       {%- if c.hx[key] is defined and c.hx[key] is not empty -%}
         {%- set action_attributes = action_attributes.setAttribute('data-hx-' ~ key, c.hx[key]) -%}
@@ -361,7 +366,8 @@
     {%- endif -%}
     {{ include('bb_theme:button', {
       variant: c.variant|default('ghost'),
-      type: 'button',
+      type: c.type|default('button'),
+      aria_label: c.aria_label|default(''),
       href: c.href|default(''),
       attributes: action_attributes,
       icon_only: c.icon_only|default(false),
@@ -381,11 +387,14 @@
         way the action kind does. `stored` and `sums` feed `live_sums`.
         `time` completes a typed time when the input loses focus, as
         `input--bb-time` does for a form field: `duration` turns a bare whole
-        hour into H:00, `clock` pads a bare hour or H:MM to HH:MM. #}
+        hour into H:00, `clock` pads a bare hour or H:MM to HH:MM.
+        `look` draws what the value is; proposed and day off are also said in
+        the accessible name, an error through `aria-invalid` and the row's
+        error line (`described_by`). `!` beats form_input's own border. #}
     {%- set input_id = c.name|replace({'[': '-', ']': ''}) -%}
     {%- set input_attributes = create_attribute()
       .addClass(['text-right', 'tabular-nums'])
-      .setAttribute('aria-label', c.label|default(''))
+      .setAttribute('aria-label', c.label|default('') ~ ({ 'proposed': ', proposed', 'day_off': ', day off' }[c.look]|default('')))
       .setAttribute('inputmode', 'text')
       .setAttribute('size', '5') -%}
     {%- if c.sums is defined -%}
@@ -398,6 +407,21 @@
         .addClass(['border-state-attention-mark'])
         .setAttribute('aria-invalid', 'true')
         .setAttribute('aria-describedby', input_id ~ '--error') -%}
+    {%- endif -%}
+    {%- if c.look -%}
+      {%- set look_map = {
+        'proposed': ['border-dashed'],
+        'empty': ['border-border-2!'],
+        'day_off': ['border-border-2!', 'bg-surface-3!'],
+        'error': ['border-state-unassigned!'],
+      } -%}
+      {%- set input_attributes = input_attributes.addClass(look_map[c.look]|default([])) -%}
+      {%- if c.look == 'error' -%}
+        {%- set input_attributes = input_attributes.setAttribute('aria-invalid', 'true') -%}
+      {%- endif -%}
+    {%- endif -%}
+    {%- if c.described_by -%}
+      {%- set input_attributes = input_attributes.setAttribute('aria-describedby', (c.error ? input_id ~ '--error ' : '') ~ c.described_by) -%}
     {%- endif -%}
     {%- if c.autofocus -%}
       {%- set input_attributes = input_attributes.setAttribute('autofocus', 'autofocus') -%}
@@ -444,9 +468,39 @@
       <span id="{{ input_id }}--error" class="text-meta text-state-attention-ink" role="alert">{{ c.error }}</span>
       {%- endif -%}
     </span>
+  {%- elseif c.kind == 'entries' -%}
+    {#- SEVERAL ENTRIES IN ONE TIMESHEET CELL: their sum, drawn like the `input`
+        beside it but a link that opens the dialog holding them all. The offset
+        box is the stack behind it and the bubble counts it; the link's name
+        says both in words, and `exact` is its tooltip. #}
+    {%- set tip_id = 'table-exact-' ~ random(1000000) -%}
+    {%- set described = [c.exact ? tip_id : '', c.look == 'error' ? c.described_by|default('') : '']|filter(id => id is not empty) -%}
+    {%- set entries_attributes = create_attribute()
+      .addClass(['relative', 'inline-flex', 'items-center', 'justify-end', 'w-20', 'h-control', 'max-md:min-h-touch', 'px-stack', 'bg-surface', 'border', 'rounded-sm', 'text-body', 'text-text', 'tabular-nums', 'no-underline', 'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring'])
+      .addClass(c.look == 'error' ? ['border-state-unassigned'] : (c.look == 'proposed' ? ['border-dashed', 'border-control-border'] : ['border-control-border']))
+      .setAttribute('href', c.url|default('#'))
+      .setAttribute('data-hx-boost', 'false')
+      .setAttribute('aria-label', c.label|default('') ~ (c.look == 'proposed' ? ', proposed' : '')) -%}
+    {%- if described is not empty -%}
+      {%- set entries_attributes = entries_attributes.setAttribute('aria-describedby', described|join(' ')) -%}
+    {%- endif -%}
+    {%- if c.autofocus -%}
+      {%- set entries_attributes = entries_attributes.setAttribute('autofocus', 'autofocus') -%}
+    {%- endif -%}
+    {%- for key in ['get', 'target', 'select', 'swap'] -%}
+      {%- if c.hx[key] is defined and c.hx[key] is not empty -%}
+        {%- set entries_attributes = entries_attributes.setAttribute('data-hx-' ~ key, c.hx[key]) -%}
+      {%- endif -%}
+    {%- endfor -%}
+    <span class="relative inline-flex group/entries" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
+      <span class="absolute inset-0 translate-0.5 rounded-sm border border-control-border bg-surface" aria-hidden="true"></span>
+      <a{{ entries_attributes }}>{{ c.value }}</a>
+      {%- if c.count %}<span class="absolute -top-2 -right-2 grid place-items-center size-4.5 rounded-full bg-text text-surface text-meta leading-none pointer-events-none" aria-hidden="true">{{ c.count }}</span>{% endif -%}
+      {%- if c.exact %}<span id="{{ tip_id }}" role="tooltip" class="absolute right-0 bottom-full z-10 mb-inline-xs w-max max-w-prose whitespace-normal text-left rounded-xs bg-text px-inline py-inline-xs text-meta font-normal text-surface pointer-events-none not-group-hover/entries:not-group-focus-within/entries:hidden" :class="{ '!hidden': dismissed }">{{ c.exact }}</span>{% endif -%}
+    </span>
   {%- elseif c.kind == 'meter' -%}
     {#- A load against a capacity, drawn by `meter`. -#}
-    {{ include('bb_theme:meter', { label: c.label }|merge(c.share is defined and c.share is not null ? { share: c.share } : {}), with_context = false) }}
+    {{ include('bb_theme:meter', { label: c.label, bare: c.bare|default(false) }|merge(c.share is defined and c.share is not null ? { share: c.share } : {})|merge(c.limit_share is defined and c.limit_share is not null ? { limit_share: c.limit_share } : {}), with_context = false) }}
   {%- elseif c.kind == 'time' -%}
     {#- A point in time, already formatted by BbDate. #}
     {{ include('bb_theme:time', { label: c.label, datetime: c.datetime, title: c.title|default('') }, with_context = false) }}
@@ -502,7 +556,7 @@
     {#- `mono` gives a machine name (a runner) its face; `tone: attention` is the
         run-attention status after it on a listing runner line (BAKERS-520). #}
     <span class="block max-w-full overflow-hidden text-ellipsis whitespace-pre-line {{ c.mono ? 'font-mono' : '' }} {{ c.tone == 'attention' ? 'text-run-attention' : emphasis_map[c.emphasis]|default('text-text') }}"
-      {%- if c.sum %} data-sheet-sum="{{ c.sum }}" data-sheet-seconds="{{ c.seconds|default(0) }}"{% endif %}>{{ c.value }}</span>
+      {%- if c.sum %} data-sheet-sum="{{ c.sum }}" data-sheet-seconds="{{ c.seconds|default(0) }}"{% if c.zero %} data-sheet-zero="{{ c.zero }}"{% endif %}{% endif %}>{{ c.value }}</span>
   {%- endif -%}
 {% endmacro %}
 
@@ -555,7 +609,9 @@
     save, and after a refused save already on render. Each input names its
     totals (`sums`) and the seconds it held; each total shows its base plus
     every change made into it. Unparsable text
-    counts nothing, exactly as the server would refuse it. #}
+    counts nothing, exactly as the server would refuse it. A total may stand
+    outside the table, as the toolbar's week total does.
+    shortcut: one live_sums sheet per page, prefix the keys if a page gets two. #}
 {#- STACKED below `lg`: each row becomes a wrapping line, the row header on
     its own line and no longer sticky, every value after it with its column
     label. The opaque sticky header column would otherwise cover the values
@@ -563,11 +619,14 @@
     technology; empty cells disappear. #}
 {% set stack_cell = stack ? 'max-lg:h-auto max-lg:py-inline max-lg:border-b-0 max-lg:empty:hidden' : '' %}
 {% set stack_row_header = stack ? 'max-lg:relative max-lg:basis-full max-lg:whitespace-normal' : '' %}
+{#- On a phone a two-line row label gives up width, so the inputs beside the
+    sticky column stay in reach. #}
+{% set narrow_header = 'max-md:min-w-40 max-md:max-w-40 max-md:whitespace-normal max-md:wrap-anywhere' %}
 {% set stack_value = stack ? 'max-lg:inline-flex max-lg:items-baseline max-lg:gap-inline-xs' : '' %}
 {% set table_attributes = (attributes ?: create_attribute()).addClass(['w-full', 'border-collapse', 'text-body']).addClass(stack ? ['max-lg:block'] : []) %}
 {% if live_sums %}
   {% set table_attributes = table_attributes
-    .setAttribute('x-data', "{ secs(v) { const m = /^(\\d{1,6})(?::([0-5]\\d))?$/.exec((v || '').trim()); return m ? m[1] * 3600 + (m[2] || 0) * 60 : 0 }, recalc() { const t = {}; this.$root.querySelectorAll('[data-sheet-sums]').forEach((i) => { const d = this.secs(i.value) - Number(i.dataset.sheetStored || 0); i.dataset.sheetSums.split(' ').forEach((k) => { t[k] = (t[k] || 0) + d }) }); this.$root.querySelectorAll('[data-sheet-sum]').forEach((c) => { const s = Math.max(0, Number(c.dataset.sheetSeconds || 0) + (t[c.dataset.sheetSum] || 0)); c.textContent = Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') }) } }")
+    .setAttribute('x-data', "{ secs(v) { const m = /^(\\d{1,6})(?::([0-5]\\d))?$/.exec((v || '').trim()); return m ? m[1] * 3600 + (m[2] || 0) * 60 : 0 }, recalc() { const t = {}; this.$root.querySelectorAll('[data-sheet-sums]').forEach((i) => { const d = this.secs(i.value) - Number(i.dataset.sheetStored || 0); i.dataset.sheetSums.split(' ').forEach((k) => { t[k] = (t[k] || 0) + d }) }); document.querySelectorAll('[data-sheet-sum]').forEach((c) => { const s = Math.max(0, Number(c.dataset.sheetSeconds || 0) + (t[c.dataset.sheetSum] || 0)); c.textContent = s === 0 && c.dataset.sheetZero ? c.dataset.sheetZero : Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') }) } }")
     .setAttribute('x-init', 'recalc()')
     .setAttribute('x-on:input', 'recalc()') %}
 {% endif %}
@@ -591,11 +650,15 @@
         a chevron through a class for exactly this reason. It is `aria-hidden`
         through the icon component, because `aria-sort` on the cell already says
         what it shows. #}
+    {#- Day actions make headers of unequal height, so their first lines align. #}
+    {% set tall_head = columns|filter(c => c.note or c.actions)|length > 0 %}
     {% set sort_aria = { 'asc': 'ascending', 'desc': 'descending', 'none': 'none' } %}
     <tr>
       {% for column in columns %}
-        <th class="text-left {{ neutral_head ? 'text-body' : 'text-label' }} text-text-light {{ neutral_head ? 'border-border' : 'bg-app border-border-2' }} {{ listing_width[loop.index]|default('') }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }}"
+        <th class="text-left {{ neutral_head ? 'text-body' : 'text-label' }} text-text-light {{ neutral_head ? 'border-border' : 'bg-app border-border-2' }} {{ listing_width[loop.index]|default('') }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }}{{ tall_head ? ' align-top' : '' }}"
           {%- if column.sort %} aria-sort="{{ sort_aria[column.sort]|default('none') }}"{% endif %}>
+          {#- `relative` keeps the hidden word inside the table's own scroll area. #}
+          {%- if column.current %}<span class="relative inline-flex items-center gap-inline-xs"><span class="w-2 h-2 shrink-0 rounded-full bg-title" aria-hidden="true"></span>{% endif -%}
           {%- if column.sort %}
             <a data-table-sort class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
               {{- column.label -}}
@@ -604,8 +667,13 @@
               {%- endif -%}
             </a>
           {%- else %}{{ column.label }}{% endif -%}
+          {%- if column.current %} <span class="sr-only">Today</span></span>{% endif -%}
           {#- The space keeps label and sublabel apart in the header's text. #}
-          {%- if column.sublabel %} <span class="block text-body-strong text-text">{{ column.sublabel }}</span>{% endif -%}
+          {#- A live day header: its sum and the note's amount follow typing. #}
+          {%- if column.sublabel and column.sum %} <span class="block text-body text-text"><span class="font-semibold" data-sheet-sum="{{ column.sum }}" data-sheet-seconds="{{ column.seconds|default(0) }}"{% if column.zero %} data-sheet-zero="{{ column.zero }}"{% endif %}>{{ column.sublabel }}</span>{% if column.sublabel_note %} <span class="text-text-light">{{ column.sublabel_note }}</span>{% endif %}</span>
+          {%- elseif column.sublabel %} <span class="block text-body-strong text-text">{{ column.sublabel }}{% if column.sublabel_note %} <span class="font-normal text-text-light">{{ column.sublabel_note }}</span>{% endif %}</span>{% endif -%}
+          {%- if column.note %} <span class="block {{ column.note_value ? 'text-body' : 'text-meta' }} text-text-light">{% if column.note_value %}<span{% if column.note_sum %} data-sheet-sum="{{ column.note_sum }}" data-sheet-seconds="{{ column.note_seconds|default(0) }}"{% endif %}>{{ column.note_value }}</span> {% endif %}{{ column.note }}</span>{% endif -%}
+          {%- if column.actions %} <span class="flex flex-col items-end gap-inline-xs pt-inline-xs">{% for action in column.actions %}{{ cells.cell(action) }}{% endfor %}</span>{% endif -%}
         </th>
       {% endfor %}
     </tr>
@@ -617,16 +685,24 @@
         That is the difference between a value in the wrong column and a value
         that is absent, and it is the whole reason the cells are keyed. #}
     {% for row in rows %}
+      {#- A quiet name over the rows after it; it stays at the left edge while the table scrolls. #}
+      {% if row.group %}
+      <tr data-table-row-group{% if stack %} class="max-lg:block"{% endif %}>
+        <th scope="rowgroup" colspan="{{ columns|length }}" class="{{ stack ? 'max-lg:block ' }}px-stack pt-group pb-inline-xs border-b border-border-2 text-left text-meta text-text-light"><span class="sticky left-stack">{{ row.group }}</span></th>
+      </tr>
+      {% else %}
       {% set row_classes = ['group', 'transition-colors', 'duration-fast', 'hover:bg-app'] %}
       {% if row.accent in ['wait', 'critical'] %}{% set row_classes = row_classes|merge(['bg-state-unassigned-tint']) %}{% endif %}
-      {% if stack %}{% set row_classes = row_classes|merge(['max-lg:flex', 'max-lg:flex-wrap', 'max-lg:items-baseline', 'max-lg:py-inline-xs', 'max-lg:border-b', 'max-lg:border-border-2']) %}{% endif %}
+      {% if stack %}{% set row_classes = row_classes|merge(['max-lg:flex', 'max-lg:flex-wrap', 'max-lg:items-baseline', 'max-lg:py-inline-xs']|merge(row.errors ? [] : ['max-lg:border-b', 'max-lg:border-border-2'])) %}{% endif %}
       <tr data-table-row class="{{ row_classes|join(' ') }}"{% if row.url %} data-row-url="{{ row.url }}"{% endif %}>
         {% for column in columns %}
           {%- set c = row.cells[column.key]|default(null) -%}
           {#- A row-header column names its row for assistive technology and
               stays at the left edge while the table scrolls sideways. #}
           {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
-          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %} class="{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle {{ loop.index == title_index ? title_cell : 'whitespace-nowrap' ~ (listing ? ' md:[&_[data-table-stack]>span]:flex-nowrap md:[&_span]:whitespace-nowrap' : '') }} {{ row.detail ? '' : 'border-b border-border-2' }} {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums' : '' }} {{ column.row_header ? (listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header) : stack_value }} {{ stack_cell }}">
+          {#- A refused value that is no input (a link, a badge) is marked on its cell. #}
+          {%- set refused = c and c.look|default('') == 'error' and c.kind not in ['input', 'entries'] -%}
+          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %}{% if refused %} data-table-refused{% if c.kind != 'link' and c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% endif %} class="{{ refused ? 'outline-1 -outline-offset-1 outline-state-unassigned ' }}{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle {{ loop.index == title_index ? title_cell : 'whitespace-nowrap' ~ (listing ? ' md:[&_[data-table-stack]>span]:flex-nowrap md:[&_span]:whitespace-nowrap' : '') }} {{ column.row_header and c and c.kind == 'stack' and not listing and not stack ? narrow_header }} {{ row.detail or row.errors ? '' : 'border-b border-border-2' }} {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums [&_[data-table-stack]>span]:justify-end' : '' }} {{ column.row_header ? (listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header) : stack_value }} {{ stack_cell }}">
             {%- if loop.first and not listing %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
             {%- if column.row_header and row.depth is defined -%}
               {#- A TREE ROW: indented one step per level, its disclosure a plain
@@ -653,8 +729,20 @@
       {#- A row's detail line (e.g. a run's failure) spans every column beneath it. #}
       {% if row.detail %}
       <tr data-table-row-detail class="{{ row.accent in ['wait', 'critical'] ? 'bg-state-unassigned-tint' : '' }}">
-        <td colspan="{{ columns|length }}" class="px-stack pb-inline border-b border-border-2 font-mono text-meta text-state-unassigned-ink {{ run_detail ? 'max-w-0 truncate' : 'whitespace-normal wrap-anywhere' }}"{% if run_detail %} title="{{ row.detail }}"{% endif %}>{{ row.detail }}</td>
+        <td colspan="{{ columns|length }}" class="px-stack pb-inline {{ row.errors ? '' : 'border-b border-border-2' }} font-mono text-meta text-state-unassigned-ink {{ run_detail ? 'max-w-0 truncate' : 'whitespace-normal wrap-anywhere' }}"{% if run_detail %} title="{{ row.detail }}"{% endif %}>{{ row.detail }}</td>
       </tr>
+      {% endif %}
+      {#- The row's error lines, each named by an input's `described_by`. They stay
+          in view and wrap on a phone while the table scrolls sideways. #}
+      {% if row.errors %}
+      <tr data-table-row-errors{% if stack %} class="max-lg:block max-lg:border-b max-lg:border-border-2"{% endif %}>
+        <td colspan="{{ columns|length }}" class="{{ stack ? 'max-lg:block max-lg:border-b-0 ' }}px-stack pb-inline border-b border-border-2 whitespace-normal">
+          {%- for error in row.errors %}
+          <p id="{{ error.id }}" role="alert" class="m-0 sticky left-stack flex w-fit max-md:max-w-xs items-baseline gap-inline text-meta text-state-unassigned-ink"><span class="w-2 h-2 shrink-0 rounded-full bg-state-unassigned" aria-hidden="true"></span><span class="min-w-0">{{ error.text }}</span></p>
+          {%- endfor %}
+        </td>
+      </tr>
+      {% endif %}
       {% endif %}
     {% endfor %}
   </tbody>

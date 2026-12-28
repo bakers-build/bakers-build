@@ -7,7 +7,7 @@ A runner runs each ticket in its own Git worktree, and each run's agent in a ter
 | Slot | Job | Interface |
 |---|---|---|
 | Workspace | Create or reuse the ticket's worktree; remove it when the ticket is done | `BbWorkspace`: `ensure`, `remove` |
-| Executor | Start the agent's terminal in that worktree, stop it, clean it up; optionally show a fresh worktree in the tool | `BbExecutor`: `capabilities`, `startRun`, `stopRun`, `cleanupRun`, optional `openWorkspace`, `closeWorkspace` and `sweepWorkspaces` |
+| Executor | Start the agent's terminal in that worktree, stop it, clean it up; optionally show a fresh worktree in the tool | `BbExecutor`: `capabilities`, `startRun`, `stopRun`, `cleanupRun`, optional `openWorkspace`, `closeWorkspace`, `sweepWorkspaces` and `hasTerminal` |
 | Runner | Call both, and run every lifecycle hook (`after_create`, `before_run`, `after_run`, `after_done`) itself | — |
 
 The two never call each other. The runner hands the worktree path and the branch from the workspace to the executor, so any executor runs on any workspace's worktree. One runner has exactly one executor and one workspace.
@@ -45,6 +45,17 @@ The rules each method must keep:
 - An executor never creates, changes or removes a worktree, and runs no hooks.
 
 Label each terminal with the branch and run id when you start it, so `cleanupRun` can find it again without any state of its own; the runner may have restarted in between. [herdr-core](/addons/herdr-core) does this with `hc` labels.
+
+### Threads
+
+A [thread](/get-started/daily-work/talk-in-a-thread) runs in the project checkout, or at `workspacePath` in its own worktree or, when its label names a runtime that isolates, in a copy, and has no ticket. To host threads, add `createThreadExecutor(config, deps)` to the plugin. It returns a second `BbExecutor`, whose `startRun` gets `SpawnThreadInput`: `thread.uuid` and `thread.title` in place of `ticket`. The runner calls `cleanupRun(thread.uuid, runId)` to end it.
+
+- Start the terminal's name with `Thread` and add the title. Two threads may share a title, so find a terminal by the UUID too.
+- Close only this thread's terminal; the checkout is the user's own, and the runner removes the thread's worktree itself, through the workspace addon's `remove`.
+- Here `cleanupRun` throws when it could not look for the terminal, read the answer or close it. The runner keeps the run open and calls again on its next tick. A terminal that is already gone is still a quiet no-op.
+- **`hasTerminal(thread.uuid)`** is optional. It says whether the terminal of a running thread still exists; on the second `false` in a row the runner ends the thread with the reason *its terminal is gone*. Throw when the client cannot be asked or its answer cannot be read: the thread then stays *running*. Without the method a lost terminal goes unnoticed.
+
+Without the method tickets run as before, and a thread ends with the reason that the executor cannot host it.
 
 ## Write a workspace
 

@@ -32,10 +32,12 @@ and `playwright-cli` into the ticket VM. `<site>` is the host of `PLAYWRIGHT_BAS
 
 A Designbook skill's `npx storybook-addon-designbook …` or `_debo …` is that last command, with
 theme-relative paths and full `http` URLs (`OUT=<file>` before `bash` keeps long output in a file).
-Storybook itself, and Designbook steps that call `drush`, run in web:
-`ddev(['exec', '--raw', '--', 'bash', '.bakers/scripts/designbook-cli.sh', …])` with
-`storybook start --port 6006 --force`, `stop`, `status`, and `storybook build`; the VM reaches it at
-`http://<site>:6005`. Designbook's plan, task-list and result files live under `web/themes/custom/bb_theme/designbook/`, paths relative to the theme.
+Storybook runs there too and needs no DDEV: once per worktree
+`(cd web/themes/custom/bb_theme && corepack pnpm install --frozen-lockfile && corepack pnpm build)`, then that
+command with `storybook start --port 6006 --force`, `stop` or `status`, and `storybook build`; it answers at
+`http://localhost:6006`. `ports_up storybook` shares it with a person.
+Designbook steps that call `drush` run in web:
+`ddev(['exec', '--raw', '--', 'bash', '.bakers/scripts/designbook-cli.sh', …])`. Designbook's plan, task-list and result files live under `web/themes/custom/bb_theme/designbook/`, paths relative to the theme.
 Captures of Drupal (`sync-verify`'s actual side) sign a persona in first:
 `ddev(['drush', 'uli', '--name', <persona>, '--uri', 'http://<site>', '--no-browser'])` prints a link; in the
 theme directory run
@@ -46,16 +48,17 @@ gets no `ddev` tool: its PHPCS, PHPMD, PHPStan, PHPUnit and Playwright results c
 On `system` the run is not isolated: it runs the same `ddev` commands in the shell.
 The site profiles (`recipe-test`, `existing-config`, `existing-config-fresh`) and the `login` and
 `preview` links are `ddev` commands in `.bakers/project.config.js`, each after
-`.bakers/scripts/ddev-own-project.sh`; the host-side profiles (`deps`, `docs-preview`,
-`conductor-e2e*`) and the `docs` link go through the fixed `.bakers/provision.sh`.
+`.bakers/scripts/ddev-own-project.sh`; the host-side profiles (`deps`,
+`conductor-e2e*`), `docs-preview` (in the ticket VM, else on the host) and the `docs` link go through the fixed `.bakers/provision.sh`.
 Under an isolating runtime (`BAKERS_RUNTIME_ISOLATES=1`) the run installs and builds itself:
 `cd bakers-cli && pnpm install`, likewise in `docs`, and `npm ci` in `tests/skill-eval` for the core tests; the host installs nothing. Otherwise never run
 `pnpm install` in a run: the `before_run` hook installs the `bakers-cli` dependencies, and
 `provision_up('deps')` installs them and those of `docs`. A site profile's initialization installs and builds
 `web/themes/custom/bb_theme`. A docs preview for functional checks or manual review starts with
 `provision_up('docs-preview')`, which builds and serves `docs/`, and is shared with `ports_up docs`;
-never run `vitepress preview` in a run. A server an agent starts in the
-sandbox is reachable only within that same command, except DDEV's own services. Skill and conductor
+never run `vitepress preview` in a run. In a ticket VM, `ports_up <key>` shares any server of the
+worktree that a ports `services` entry matches; it must outlive the command that started it (`setsid`), and
+in an sbx VM not be bound to `127.0.0.1`, as the docs preview is. Skill and conductor
 behavior is tested in the playground workspace that `.bakers/scripts/setup-test-project.sh` sets up; a
 sandboxed run starts a playground conductor with `provision_up('conductor-e2e')` and stops or
 restarts it through `provision_up` with the `conductor-e2e-stop` and `conductor-e2e-start` profiles. Core tests, Playwright, conductor and skill-behavior
@@ -74,7 +77,7 @@ Apply all matching rows.
 | Scenes under `web/themes/custom/bb_theme/` | `designbook:design-screen`, or `designbook:design-shell` for the application shell |
 | Entity mappings under `web/themes/custom/bb_theme/` | `designbook:design-entity` |
 | Design tokens under `web/themes/custom/bb_theme/` | `designbook:tokens`, then `designbook:css-generate` for the token CSS |
-| Storybook for Designbook work under `web/themes/custom/bb_theme/` | `designbook:sb`, run through the `ddev` tool (bb-phase-provision) |
+| Storybook for Designbook work under `web/themes/custom/bb_theme/` | `designbook:sb`, run in the ticket VM (bb-phase-provision) |
 | Work from a design reference (Figma, Claude Design) under `web/themes/custom/bb_theme/` | `designbook:extract-reference` first |
 | Scenes or screens built from a design reference | `designbook:design-verify` last, `designbook:repair` for its findings |
 | Skills, frontmatter or plugin manifests | `mattpocock-skills:writing-for-agents`, `ponytail:ponytail` |

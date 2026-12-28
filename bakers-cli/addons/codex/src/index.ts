@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, symlinkSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, symlinkSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import {
@@ -10,6 +10,8 @@ import {
   type AgentPlugin,
   type AgentRunContext,
   type AgentRunIdentity,
+  approvalMode,
+  assertReadOnlyArgs,
   type BbAgent,
   CONDUCTOR_TOKEN_ENV,
   CONDUCTOR_TOOL_TIMEOUT_MS,
@@ -85,6 +87,42 @@ const CODEX_RESERVED = [
   '-a',
   '--ask-for-approval',
 ] as const;
+
+/** What a read-only run refuses in `args`; of the `-c` keys it takes only the model's. */
+const READ_ONLY_REFUSED = [
+  '--add-dir',
+  '--profile',
+  '-p',
+  '--enable',
+  '--yolo',
+  '--full-auto',
+] as const;
+
+/**
+ * Whether Codex would load rules, hooks or servers of the project at `path`.
+ * A linked worktree also takes hooks from its main checkout, so it counts as one that has some.
+ */
+function hasProjectConfig(path: string): boolean {
+  for (let dir = path; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.codex'))) return true;
+    const git = statSync(join(dir, '.git'), { throwIfNoEntry: false });
+    if (git) return !git.isDirectory();
+    if (dir === dirname(dir)) return false;
+  }
+}
+
+function assertReadOnlyCodexArgs(args: readonly string[]): void {
+  assertReadOnlyArgs(args, READ_ONLY_REFUSED);
+  args.forEach((arg, i) => {
+    const [, inline] = /^(?:--config=|-c=?)(.*)$/s.exec(arg) ?? [];
+    if (inline === undefined && arg !== '--config') return;
+    const assignment = inline || args[i + 1] || '';
+    if (!assignment.startsWith('model'))
+      throw new Error(
+        `a read-only run cannot start with the configured option -c ${assignment.split('=')[0]}`,
+      );
+  });
+}
 
 const SANDBOX_DEFAULTS: Required<SandboxOptions> = {
   trusted_commands: [],
@@ -195,6 +233,8 @@ export const codexInstallCommand = 'npm install -g @openai/codex@latest';
 
 export class CodexAgent implements BbAgent {
   readonly id = 'codex';
+  readonly holdsConversation = true;
+  readonly launchesReadOnly = true;
   readonly installCommand = codexInstallCommand;
   readonly herdrAgent = 'codex';
   readonly secretEnv = CODEX_SECRET_ENV;
@@ -323,8 +363,10 @@ export class CodexAgent implements BbAgent {
     workspacePath: string,
     withTools: boolean,
     isolatedGit: boolean,
+    askApprovals: boolean,
   ): string[] {
-    const { mode, sandbox, config } = this.security;
+    const { sandbox, config } = this.security;
+    const mode = approvalMode(this.security.mode, askApprovals);
     if (mode === 'system') return [];
     if (mode === 'yolo') {
       return [
@@ -366,16 +408,45 @@ export class CodexAgent implements BbAgent {
       '-c',
       `permissions.bakers=${profile}`,
     ];
-    for (const id of this.userMcpServers()) {
-      // A launch with the conductor's server replaces that id whole below.
-      if (
-        !Object.hasOwn(sandbox.mcp_servers, id) &&
-        !(withTools && id === CONDUCTOR_TOOLS_SERVER)
-      ) {
-        flags.push(...pairs([[`mcp_servers.${id}.enabled`, false]]));
-      }
-    }
-    return flags;
+    return [
+      ...flags,
+      ...this.withoutServers(withTools, Object.keys(sandbox.mcp_servers)),
+    ];
+  }
+
+  /** Switches off the user's own MCP servers except `keep`. */
+  private withoutServers(withTools: boolean, keep: string[] = []): string[] {
+    return (
+      this.userMcpServers()
+        // A launch with the conductor's server replaces that id whole below.
+        .filter(
+          (id) =>
+            !keep.includes(id) && !(withTools && id === CONDUCTOR_TOOLS_SERVER),
+        )
+        .flatMap((id) => ['-c', `mcp_servers.${id}.enabled=false`])
+    );
+  }
+
+  /**
+   * Codex's read-only sandbox confines commands and patches, but neither MCP
+   * servers nor a command that a rule allows: so no plugin, no server of the
+   * user or of the project, and a home without rules ({@link launchCommand}).
+   * Codex asks once before it opens an untrusted folder, so only a project with
+   * a configuration of its own is one.
+   */
+  private readOnlyFlags(workspacePath: string, withTools: boolean): string[] {
+    const trust = hasProjectConfig(workspacePath) ? 'untrusted' : 'trusted';
+    return [
+      '--sandbox',
+      'read-only',
+      '-a',
+      'never',
+      '--disable',
+      'plugins',
+      '-c',
+      `projects={${JSON.stringify(workspacePath)}={trust_level="${trust}"}}`,
+      ...this.withoutServers(withTools),
+    ];
   }
 
   private userMcpServers(): string[] {
@@ -397,23 +468,32 @@ export class CodexAgent implements BbAgent {
     env: Readonly<Record<string, string>> = {},
     pluginArgs: readonly string[] = [],
     isolatedGit = false,
+    askApprovals = false,
+    readOnly = false,
   ): string {
+    if (readOnly) assertReadOnlyCodexArgs(this.args);
+    // Its rules, or that it has none.
+    const privateHome = readOnly || this.trustedRules !== '';
     // Quote at assembly; a plain word has nothing for the shell to expand.
     const word = (t: string) => (/^[\w./=-]+$/.test(t) ? t : shellQuote(t));
     const parts = [
       'codex',
       // A shared daemon would serve another home's rules.
-      ...(this.trustedRules ? ['--no-daemon'] : []),
-      ...this.securityFlags(
-        workspacePath,
-        tools !== undefined,
-        isolatedGit,
+      ...(privateHome ? ['--no-daemon'] : []),
+      ...(readOnly
+        ? this.readOnlyFlags(workspacePath, tools !== undefined)
+        : this.securityFlags(
+            workspacePath,
+            tools !== undefined,
+            isolatedGit,
+            askApprovals,
+          )
       ).map(word),
     ];
-    for (const arg of pluginArgs)
+    for (const arg of readOnly ? [] : pluginArgs)
       if (!parts.includes(arg)) parts.push(word(arg));
     // The agent home starts with no trusted project; trust this run's worktree only.
-    if (this.pluginsOn)
+    if (this.pluginsOn && !readOnly)
       parts.push(
         '-c',
         word(`projects.${JSON.stringify(workspacePath)}.trust_level="trusted"`),
@@ -451,7 +531,7 @@ export class CodexAgent implements BbAgent {
       parts.push(shellQuote(prompt));
       parts.push(...this.args.map(shellQuote));
     }
-    if (this.trustedRules) {
+    if (privateHome) {
       const launcher = fileURLToPath(
         new URL(
           import.meta.url.endsWith('.ts')
@@ -463,7 +543,7 @@ export class CodexAgent implements BbAgent {
       parts.unshift(
         shellQuote(process.execPath),
         shellQuote(launcher),
-        shellQuote(this.trustedRules),
+        shellQuote(readOnly ? '' : this.trustedRules),
       );
     }
     return parts.join(' ');

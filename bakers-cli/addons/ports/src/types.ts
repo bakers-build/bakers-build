@@ -160,7 +160,8 @@ export interface ClaimedDiscovery {
   readonly unclaimed: readonly RawPort[];
 }
 
-/** A single bounded, non-redirecting HTTP probe — injected, never a real fetch here. */
+/** A single bounded, non-redirecting HTTP probe — injected, never a real fetch here.
+ *  `null` means no HTTP answer; it throws when the probe could not run or timed out. */
 export type HttpProbe = (
   url: string,
   opts: { readonly timeoutMs: number },

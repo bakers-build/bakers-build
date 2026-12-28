@@ -88,7 +88,8 @@ props:
         line, no longer sticky, and each non-empty value after it with its
         column label; the header row is visually hidden but kept for assistive
         technology. For a sheet whose columns cannot fit a phone (Submission
-        review). From `lg` up the table is unchanged.
+        review). From `lg` up the table is unchanged. Not with column `actions`:
+        the hidden header would hide them, so such a table scrolls.
     columns:
       type: array
       title: Columns
@@ -147,6 +148,54 @@ props:
               A second header line under `label`, aligned like the column: the
               recorded total of a day above that day's hours in a week grid.
               Absent renders the label alone, as before.
+          sublabel_note:
+            type: string
+            title: Sublabel note
+            description: Regular-weight text after `sublabel`, e.g. "of 8:00".
+          sum:
+            type: string
+            title: Live sum of the sublabel
+            description: >-
+              With `live_sums`: the total key `sublabel` shows while the reader
+              types.
+          seconds:
+            type: integer
+            title: Sublabel seconds
+            description: Stored seconds behind `sublabel`, the base of `sum`.
+          zero:
+            type: string
+            title: Zero text
+            description: >-
+              What a live sublabel shows at zero, e.g. "—" on a day off. Default
+              "0:00".
+          note:
+            type: string
+            title: Header note
+            description: One more quiet header line, e.g. "4:45 proposed".
+          note_value:
+            type: string
+            title: Note value
+            description: A duration before `note`, e.g. "4:45" before "proposed".
+          note_sum:
+            type: string
+            title: Live sum of the note
+            description: The total key `note_value` shows.
+          note_seconds:
+            type: integer
+            title: Note seconds
+            description: Stored seconds behind `note_value`.
+          current:
+            type: boolean
+            title: Current column
+            description: A dot before the label, announced as "Today".
+          actions:
+            type: array
+            title: Header actions
+            description: >-
+              `action` cells under the header lines, such as Save and Discard of
+              a day. Not with `stack`: its header is hidden below lg.
+            items:
+              type: object
           row_header:
             type: boolean
             title: Row header
@@ -251,6 +300,30 @@ props:
             description: >-
               One mono line in the critical colour beneath the row, spanning
               every column, e.g. the failure of a run.
+          errors:
+            type: array
+            title: Error lines
+            description: >-
+              One line per error beneath the row, spanning every column. An
+              `input` cell names its line through `described_by`.
+            items:
+              type: object
+              properties:
+                id:
+                  type: string
+                  title: Element ID
+                text:
+                  type: string
+                  title: Error text
+              required:
+                - id
+                - text
+          group:
+            type: string
+            title: Group name
+            description: >-
+              Makes the row a quiet heading over the rows after it, across the
+              full width. Its other keys are ignored.
           badges:
             type: array
             title: Name badges
@@ -326,6 +399,7 @@ props:
                     - stack
                     - run_sign
                     - state_chip
+                    - entries
                   title: Cell kind
                 value:
                   type: string
@@ -338,7 +412,8 @@ props:
                     A `text` cell whose value is abbreviated: the unabbreviated
                     value and its calculation. Shown when the value is hovered
                     or focused, dismissed with Escape; the value becomes
-                    focusable when set.
+                    focusable when set. On an `entries` cell: the tooltip line,
+                    e.g. "2 entries · 0:45 + 0:15 · click to edit".
                 working:
                   type: boolean
                   title: Working
@@ -390,8 +465,8 @@ props:
                   type: string
                   title: Badge width of
                   description: >-
-                    A `badge` cell's `sizer`: text the badge is at least as
-                    wide as, so chips given the longest label share one width.
+                    A `badge` cell's `sizer`: text the badge is at least as wide
+                    as, so chips given the longest label share one width.
                 full_load:
                   type: boolean
                   title: Full document load
@@ -428,6 +503,8 @@ props:
                     icon-only `action` it is the accessible name and is expected
                     to be a SENTENCE naming the effect, because `button` moves
                     it into `aria-label`.
+                    On an `entries` cell: the accessible name with day, row,
+                    sum, count and "edit".
                 tone:
                   type: string
                   enum:
@@ -664,6 +741,7 @@ props:
                   type: string
                   enum:
                     - primary
+                    - neutral
                     - ghost
                     - danger
                   title: Action weight
@@ -674,6 +752,21 @@ props:
                     primary-weight control emphasises nothing. `danger` is the
                     quiet outline for an intervention on the row's record —
                     Cancel run on a running run.
+                type:
+                  type: string
+                  enum:
+                    - button
+                    - submit
+                  title: Action type
+                  description: >-
+                    An `action` cell's button type. A `submit` with a `name`
+                    posts that name with the cell's `value`. Default `button`.
+                aria_label:
+                  type: string
+                  title: Action accessible name
+                  description: >-
+                    An `action` or `link` cell's accessible name when its text
+                    does not say enough: "Save Mon 14" for a "Save" under a day.
                 icon_only:
                   type: boolean
                   title: Icon-only action
@@ -723,7 +816,9 @@ props:
                     dialog URL, `target` the overlay (`#bakers-overlay`),
                     `select` `dialog`, `swap` `innerHTML`. Normally paired with
                     `href`. An `input` cell uses the same set on its corner
-                    entry link, paired with `url`.
+                    entry link, paired with `url`. An `entries` cell uses it on
+                    the whole cell, paired with `url`. A `link` cell with it
+                    opens a dialog and is underlined, paired with `url`.
                   additionalProperties: false
                   properties:
                     get:
@@ -753,6 +848,30 @@ props:
                     An `input` cell's field error, shown under the input and
                     tied to it with aria-describedby; the input is marked
                     invalid.
+                look:
+                  type: string
+                  enum:
+                    - recorded
+                    - proposed
+                    - empty
+                    - day_off
+                    - error
+                  title: Input look
+                  description: >-
+                    What an `input` cell's value is, drawn by its border:
+                    recorded solid, proposed dashed, empty faint, day_off faint
+                    and filled, error red and marked invalid. Proposed and day
+                    off are also said in the accessible name. Absent, the input
+                    is drawn as before. On a cell of another kind only error
+                    applies: it draws the red border around the cell. An
+                    `entries` cell draws recorded, proposed and error the same
+                    way.
+                described_by:
+                  type: string
+                  title: Input described by
+                  description: >-
+                    The `id` of the row's error line that explains an `input`
+                    cell, or any other cell with the error look.
                 hint:
                   type: string
                   title: Input hint
@@ -813,6 +932,12 @@ props:
                   type: integer
                   title: Total base seconds
                   description: A live total `text` cell's stored seconds.
+                zero:
+                  type: string
+                  title: Zero text
+                  description: >-
+                    What a `text` cell with a `sum` shows at zero, e.g. "—".
+                    Default "0:00".
                 markup:
                   type: string
                   title: Rendered markup
@@ -853,6 +978,22 @@ props:
                     A `meter` cell: the filled share of the bar, 0 to 100,
                     computed by the caller. Absent, the cell shows its label
                     alone (faint): an unknown capacity is not zero.
+                limit_share:
+                  type: integer
+                  title: Limit within the bar
+                  description: >-
+                    A `meter` cell above its limit: where the limit sits in the
+                    full bar, 0 to 100, passed to `meter`; the part after it is
+                    red.
+                  minimum: 0
+                  maximum: 100
+                bare:
+                  type: boolean
+                  title: Bar alone
+                  description: >-
+                    A `meter` cell: passes `bare` to `meter`. The row's other
+                    cells say the figures, and `label` is the bar's accessible
+                    name.
                 lines:
                   type: array
                   title: Stacked lines
@@ -891,6 +1032,7 @@ props:
                   enum:
                     - soft
                     - outline
+                    - dashed
                   title: Badge appearance
                   description: >-
                     A `badge` cell: passes `appearance` to the badge; `outline`
@@ -899,14 +1041,20 @@ props:
                   type: boolean
                   title: Badge pulse
                   description: >-
-                    A `badge` cell: passes `pulse` to the badge, the pulsing
-                    dot of a running run.
+                    A `badge` cell: passes `pulse` to the badge, the pulsing dot
+                    of a running run.
                 placeholder:
                   type: boolean
                   title: Placeholder avatar
                   description: >-
                     A `person` cell: the dashed empty avatar of an unassigned
                     ticket.
+                count:
+                  type: integer
+                  title: Entry count
+                  description: >-
+                    An `entries` cell: how many entries `value` sums up, drawn
+                    as the bubble at the corner.
   additionalProperties: false
 variants:
   ticket_list:

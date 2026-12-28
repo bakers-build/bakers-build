@@ -46,9 +46,9 @@ Given('the session actor owns a running lease for ticket {string}', async ({ api
     // way, so the shared write is a no-op collision rather than a race.
     const membership = apiClient.fixtureId('membership.session.workspace.home');
     Drush.exec(`php:eval '$m = \\Drupal::service("entity.repository")->loadEntityByUuid("og_membership", "${membership}"); if (!$m) { throw new \\RuntimeException("Missing session membership fixture"); } $r = \\Drupal::entityTypeManager()->getStorage("og_role")->load("bb_workspace-bb_workspace-contributor"); $m->set("roles", [$r])->save();'`);
-    await apiClient.send('POST', '/jsonapi/bb_run/bb_run', JSON.stringify({
+    await apiClient.send('POST', '/jsonapi/bb_run/ticket', JSON.stringify({
         data: {
-            type: 'bb_run--bb_run',
+            type: 'bb_run--ticket',
             attributes: { state: 'running', claim_expires_at: new Date(Date.now() + 600000).toISOString().replace(/\.\d{3}Z$/, '+00:00') },
             relationships: {
                 ticket_id: { data: { type: 'bb_ticket--bb_ticket', id: ticket } },

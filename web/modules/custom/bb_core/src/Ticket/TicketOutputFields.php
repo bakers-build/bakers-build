@@ -32,13 +32,13 @@ final class TicketOutputFields {
       'type', 'recipe', 'labels', 'links', 'project', 'branch_name',
       'base_branch', 'target_branch', 'conductor', 'priority',
       'time_estimate', 'frozen', 'metrics', 'blocked_by', 'parent',
-      'children', 'blocks', 'deployments',
+      'children', 'blocks', 'deployments', 'milestone',
     ],
     self::UPDATE => [
       'links', 'reviewers', 'assignee', 'identifier', 'title', 'description',
       'conductor', 'labels', 'frozen', 'priority', 'time_estimate', 'origin',
       'environments', 'referenced_tickets', 'blocked_by', 'base_branch',
-      'parent',
+      'parent', 'milestone',
     ],
     self::CREATE => [
       'id', 'identifier', 'title', 'origin', 'state', 'branch_name',
@@ -168,6 +168,12 @@ final class TicketOutputFields {
         new TranslatableMarkup('The readable tickets waiting for this one, oldest first.'),
         item_definition: self::ticket(new TranslatableMarkup('Blocked ticket'), new TranslatableMarkup('One ticket this one blocks.')),
       ),
+      'milestone' => new MapOutputDefinition(new TranslatableMarkup('Milestone'), new TranslatableMarkup('The readable milestone the ticket works towards, its own or the nearest ancestor’s; null when none.'), nullable: TRUE, property_definitions: [
+        'uuid' => new OutputDefinition('string', new TranslatableMarkup('UUID'), new TranslatableMarkup('The milestone UUID.')),
+        'name' => new OutputDefinition('string', new TranslatableMarkup('Name'), new TranslatableMarkup('The milestone name.')),
+        'date' => new OutputDefinition('string', new TranslatableMarkup('Date'), new TranslatableMarkup('The planned day, YYYY-MM-DD.'), nullable: TRUE),
+        'inherited' => new OutputDefinition('boolean', new TranslatableMarkup('Inherited'), new TranslatableMarkup('Whether an ancestor holds it, not the ticket itself.')),
+      ]),
       'deployments' => new ListOutputDefinition(new TranslatableMarkup('Deployments'), new TranslatableMarkup('The viewable ship tickets whose referenced tickets contain this ticket, oldest first; empty when none does.'), item_definition: new MapOutputDefinition(new TranslatableMarkup('Deployment'), new TranslatableMarkup('One ship ticket.'), property_definitions: [
         'identifier' => new OutputDefinition('string', new TranslatableMarkup('Identifier'), new TranslatableMarkup('The ship ticket identifier.'), nullable: TRUE),
         'environments' => new ListOutputDefinition(

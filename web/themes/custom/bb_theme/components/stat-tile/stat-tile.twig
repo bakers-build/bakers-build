@@ -1,11 +1,13 @@
 {# One figure, named and attributed (BB-333 D10/D11).
 
-   The tone accent is applied to the VALUE only, and the label repeats in text what the accent
+   The tone accent is applied to the VALUE only (`critical` also to `detail`), and the label repeats in text what the accent
    suggests, so nothing here is carried by colour alone (C2). #}
 {% set tone_map = {
   'attention': 'text-state-attention-ink',
+  'critical': 'text-state-unassigned-ink',
   'muted': 'text-text-faint'
 } %}
+{% set detail_ink = tone == 'critical' ? 'text-state-unassigned-ink' : 'text-text-light' %}
 {% set kpi = size|default('default') == 'kpi' %}
 {% set tile_classes = kpi
   ? ['stat-tile', 'flex', 'flex-col', 'gap-1.5', 'p-group', 'bg-surface', 'border', 'border-border-2', 'rounded-sm', 'min-w-0']
@@ -73,11 +75,11 @@
     {% endif %}
     {% if detail and detail_exact %}
       <span class="relative z-20 inline-flex group" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
-        <span tabindex="0" aria-describedby="{{ uid }}-detail" class="text-meta text-text-light rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">{{ detail }}</span>
+        <span tabindex="0" aria-describedby="{{ uid }}-detail" class="text-meta {{ detail_ink }} rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">{{ detail }}</span>
         <span id="{{ uid }}-detail" role="tooltip" class="{{ tip_classes }} not-group-hover:not-group-focus-within:hidden" :class="{ '!hidden': dismissed }">{{ detail_exact }}</span>
       </span>
     {% elseif detail %}
-      <span class="text-meta text-text-light">{{ detail }}</span>
+      <span class="text-meta {{ detail_ink }}">{{ detail }}</span>
     {% endif %}
     {% if not info %}
       <span class="stat-tile__source text-data text-text-faint font-mono break-words">{{ source }}</span>

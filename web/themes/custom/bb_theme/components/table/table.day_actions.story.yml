@@ -1,0 +1,118 @@
+component: bb_theme:table
+name: Day actions
+props:
+  columns:
+    - key: project
+      label: Project
+      row_header: true
+    - key: mon_14
+      label: Mon 14
+      num: true
+      sublabel: "6:15"
+      sublabel_note: of 8:00
+      note: 4:45 proposed
+      actions:
+        - kind: action
+          label: Save
+          aria_label: Save Mon 14
+          variant: primary
+          type: submit
+          name: save
+          value: mon_14
+        - kind: action
+          label: Discard
+          aria_label: Discard Mon 14
+          variant: neutral
+          type: submit
+          name: discard
+          value: mon_14
+    - key: tue_15
+      label: Tue 15
+      num: true
+      sublabel: "7:30"
+      sublabel_note: of 8:00
+    - key: wed_16
+      label: Wed 16
+      num: true
+      sublabel: "3:00"
+      sublabel_note: of 8:00
+      current: true
+    - key: thu_17
+      label: Thu 17
+      num: true
+      sublabel: "0:00"
+      sublabel_note: of 8:00
+    - key: fri_18
+      label: Fri 18
+      num: true
+      sublabel: "0:00"
+      sublabel_note: of 8:00
+  rows:
+    - cells:
+        project:
+          kind: text
+          value: Harbour website
+        mon_14:
+          kind: input
+          name: cells[harbour-website:mon_14][duration]
+          value: "6:15"
+          label: Mon 14 · Harbour website
+          look: recorded
+        tue_15:
+          kind: input
+          name: cells[harbour-website:tue_15][duration]
+          value: "4:30"
+          label: Tue 15 · Harbour website
+          look: recorded
+        wed_16:
+          kind: input
+          name: cells[harbour-website:wed_16][duration]
+          value: "3:00"
+          label: Wed 16 · Harbour website
+          look: recorded
+        thu_17:
+          kind: input
+          name: cells[harbour-website:thu_17][duration]
+          value: ""
+          label: Thu 17 · Harbour website
+          look: empty
+        fri_18:
+          kind: input
+          name: cells[harbour-website:fri_18][duration]
+          value: ""
+          label: Fri 18 · Harbour website
+          look: empty
+    - cells:
+        project:
+          kind: text
+          value: Bakery shop
+        mon_14:
+          kind: input
+          name: cells[bakery-shop:mon_14][duration]
+          value: "4:45"
+          label: Mon 14 · Bakery shop
+          look: proposed
+        tue_15:
+          kind: input
+          name: cells[bakery-shop:tue_15][duration]
+          value: "3:00"
+          label: Tue 15 · Bakery shop
+          look: recorded
+        wed_16:
+          kind: input
+          name: cells[bakery-shop:wed_16][duration]
+          value: ""
+          label: Wed 16 · Bakery shop
+          look: empty
+        thu_17:
+          kind: input
+          name: cells[bakery-shop:thu_17][duration]
+          value: ""
+          label: Thu 17 · Bakery shop
+          look: empty
+        fri_18:
+          kind: input
+          name: cells[bakery-shop:fri_18][duration]
+          value: ""
+          label: Fri 18 · Bakery shop
+          look: empty

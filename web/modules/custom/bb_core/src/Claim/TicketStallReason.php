@@ -16,10 +16,10 @@ use Drupal\bb_core\Workflow\TypeWorkflows;
 /**
  * Names why a ticket is standing still.
  *
- * Operator-facing labels, in priority order: frozen, blocked, no conductor,
- * conductor no access, failing. A closed or terminal ticket has none. A live
- * run short-circuits to no reason, except freeze which wins even while a run
- * is still finishing.
+ * Operator-facing labels, in priority order: frozen, blocked, thread open,
+ * no conductor, conductor no access, failing. A closed or terminal ticket has
+ * none. A live run short-circuits to no reason, except freeze which wins even
+ * while a run is still finishing.
  * `running` is live regardless of lease; `claimed` only with a live lease.
  */
 final class TicketStallReason {
@@ -33,11 +33,14 @@ final class TicketStallReason {
    *   The failed-run circuit breaker, used for the failing label.
    * @param \Drupal\bb_core\Conductor\ConductorOwnerAccess $ownerAccess
    *   Whether the assigned conductor's owner may still work in the project.
+   * @param \Drupal\bb_core\Claim\ThreadBranchHold $threadBranch
+   *   Whether an open thread works on the ticket's branch.
    */
   public function __construct(
     private readonly TicketRunDeriver $runs,
     private readonly FailedRunCircuitBreaker $circuitBreaker,
     private readonly ConductorOwnerAccess $ownerAccess,
+    private readonly ThreadBranchHold $threadBranch,
   ) {
   }
 
@@ -91,14 +94,14 @@ final class TicketStallReason {
   /**
    * Cacheability of anything that shows a ticket's stall reason.
    *
-   * "blocked" depends on other tickets and runs, so the reason follows both
-   * list tags; "conductor no access" follows memberships; a freeze age and the
-   * next attempt of a failing one are relative to now, so both are
-   * uncacheable.
+   * "blocked" depends on other tickets and runs and "thread open" on threads,
+   * so the reason follows their list tags; "conductor no access" follows
+   * memberships; a freeze age and the next attempt of a failing one are
+   * relative to now, so both are uncacheable.
    */
   public static function cacheability(BbTicketInterface $ticket): CacheableMetadata {
     $metadata = CacheableMetadata::createFromObject($ticket)
-      ->addCacheTags(['bb_run_list', 'bb_ticket_list', 'og_membership_list']);
+      ->addCacheTags(['bb_run_list', 'bb_ticket_list', 'bb_thread_list', 'og_membership_list']);
     if (in_array((string) $ticket->get('stall_reason')->value, ['frozen', 'failing'], TRUE)) {
       $metadata->setCacheMaxAge(0);
     }
@@ -112,6 +115,7 @@ final class TicketStallReason {
     return (string) match ($reason) {
       'frozen' => new TranslatableMarkup('frozen'),
       'blocked' => new TranslatableMarkup('blocked'),
+      'thread open' => new TranslatableMarkup('thread still open'),
       'no conductor' => new TranslatableMarkup('no runner'),
       'conductor no access' => new TranslatableMarkup('runner has no access'),
       'failing' => new TranslatableMarkup('failing'),
@@ -147,8 +151,9 @@ final class TicketStallReason {
     if ($this->runs->hasLiveRun($ticket)) {
       return '';
     }
-    if ($ticket->hasOpenBlockers()) {
-      return 'blocked';
+    $reason = $this->heldReason($ticket);
+    if ($reason !== '') {
+      return $reason;
     }
     if ($workflow !== '') {
       $reason = $this->conductorReason($ticket);
@@ -160,6 +165,16 @@ final class TicketStallReason {
       return 'failing';
     }
     return '';
+  }
+
+  /**
+   * What the ticket waits for: a blocker or the thread on its branch, or empty.
+   */
+  private function heldReason(BbTicketInterface $ticket): string {
+    if ($ticket->hasOpenBlockers()) {
+      return 'blocked';
+    }
+    return $this->threadBranch->holds($ticket) ? 'thread open' : '';
   }
 
   /**

@@ -1,0 +1,128 @@
+source:
+  kind: "figma"
+  identity: "https://www.figma.com/design/sr31HfHNWbCeNsxvXbt4wv?node-id=1309-427"
+  revision: "2437301405967309419"
+role: "reference"
+elements:
+  - id: "time-week-proposal"
+    locator:
+      kind: "figma-node"
+      value: "1309:3646"
+    states:
+      - name: "proposal-open"
+        session: "anonymous"
+    views:
+      - id: "desktop"
+        width: 1440
+        height: 1377
+  - id: "time-week-day-saved"
+    locator:
+      kind: "figma-node"
+      value: "1309:4166"
+    states:
+      - name: "day-saved"
+        session: "anonymous"
+    views:
+      - id: "desktop"
+        width: 1440
+        height: 1403
+  - id: "time-week-day-discarded"
+    locator:
+      kind: "figma-node"
+      value: "1309:4681"
+    states:
+      - name: "day-discarded-undo"
+        session: "anonymous"
+    views:
+      - id: "desktop"
+        width: 1440
+        height: 1377
+  - id: "time-week-multiple-entries"
+    locator:
+      kind: "figma-node"
+      value: "1309:5196"
+    states:
+      - name: "multiple-entries-cell"
+        session: "anonymous"
+    views:
+      - id: "desktop"
+        width: 1440
+        height: 1377
+  - id: "time-week-two-weeks"
+    locator:
+      kind: "figma-node"
+      value: "1309:2007"
+    states:
+      - name: "proposal-two-weeks"
+        session: "anonymous"
+    views:
+      - id: "desktop"
+        width: 1440
+        height: 1400
+  - id: "time-week-save-failed"
+    locator:
+      kind: "figma-node"
+      value: "1309:2530"
+    states:
+      - name: "save-failed"
+        session: "anonymous"
+    views:
+      - id: "desktop"
+        width: 1440
+        height: 1530
+  - id: "time-week-saved"
+    locator:
+      kind: "figma-node"
+      value: "1309:1012"
+    states:
+      - name: "week-saved-not-submitted"
+        session: "anonymous"
+    views:
+      - id: "desktop"
+        width: 1440
+        height: 1223
+  - id: "time-entry-dialog"
+    locator:
+      kind: "figma-node"
+      value: "1309:428"
+    states:
+      - name: "edit-entry-dialog"
+        session: "anonymous"
+    views:
+      - id: "desktop"
+        width: 1440
+        height: 1377
+  - id: "time-entry-dialog-error"
+    locator:
+      kind: "figma-node"
+      value: "1309:3061"
+    states:
+      - name: "edit-entry-dialog-error"
+        session: "anonymous"
+    views:
+      - id: "desktop"
+        width: 1440
+        height: 1377
+  - id: "time-entries-dialog"
+    locator:
+      kind: "figma-node"
+      value: "1309:5720"
+    states:
+      - name: "edit-multiple-entries-dialog"
+        session: "anonymous"
+    views:
+      - id: "desktop"
+        width: 1440
+        height: 1377
+  - id: "time-discard-dialog"
+    locator:
+      kind: "figma-node"
+      value: "1309:1472"
+    states:
+      - name: "discard-proposal-dialog"
+        session: "anonymous"
+    views:
+      - id: "desktop"
+        width: 1440
+        height: 1377
+assets_dir: "assets"

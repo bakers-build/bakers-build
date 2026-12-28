@@ -16,7 +16,7 @@ const document: TicketDetailDocument = {
   data: { id: 'ticket-1', attributes: { identifier: 'BB-1' } },
   included: [
     {
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       id: 'run-1',
       attributes: { status: 'running' },
     },

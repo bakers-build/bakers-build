@@ -29,14 +29,19 @@ use Drupal\user\EntityOwnerInterface;
 use Drupal\user\EntityOwnerTrait;
 
 /**
- * Represents one execution attempt of a bakers.build ticket by a conductor.
+ * Represents one execution attempt of a ticket or thread by a conductor.
  *
- * A run is created when a conductor claims a ticket from the dispatch queue.
+ * What it works on is its bundle, each with a class of its own: TicketRun and
+ * ThreadRun, declared in EntitySchemaHooks::entityBundleInfo().
+ *
+ * A run is created when a conductor claims its subject.
  * It tracks the full lifecycle of that attempt — from the initial 'claimed'
  * state through 'running' and into a terminal state ('done', or 'expired' when
  * a claimed-but-never-started run is reaped past its lease).  The conductor
  * identity, lease timing, and execution context
  * (worktree path, log) are persisted here for auditing.
+ *
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 #[ContentEntityType(
   id: 'bb_run',
@@ -44,7 +49,7 @@ use Drupal\user\EntityOwnerTrait;
   label_collection: new TranslatableMarkup('bakers.build runs'),
   label_singular: new TranslatableMarkup('bakers.build run'),
   label_plural: new TranslatableMarkup('bakers.build runs'),
-  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'owner' => 'owner_user_id'],
+  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'bundle' => 'type', 'owner' => 'owner_user_id'],
   handlers: [
     'access' => BbRunAccessControlHandler::class,
     // Narrowed to the account's OG read scope by
@@ -78,10 +83,10 @@ use Drupal\user\EntityOwnerTrait;
     'delete-form' => '/_workspace/{bb_workspace}/run/{bb_run}/delete',
   ],
   admin_permission: 'administer bakers',
-  constraints: ['BbRunLogOmission' => []],
+  constraints: ['BbRunLogOmission' => [], 'BbRunSubject' => []],
   base_table: 'bb_run',
 )]
-final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityOwnerInterface {
+class BbRun extends BbContentEntityBase implements BbRunInterface, EntityOwnerInterface {
 
   // owner_user_id is defined in ::baseFieldDefinitions() and written from the
   // conductor at claim time, so ownerBaseFieldDefinitions() is deliberately not
@@ -111,16 +116,26 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
   /**
    * {@inheritdoc}
    */
+  public static function preCreate(EntityStorageInterface $storage, array &$values): void {
+    parent::preCreate($storage, $values);
+    $values += ['type' => 'ticket'];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public static function baseFieldDefinitions(EntityTypeInterface $entity_type): array {
     $fields = parent::baseFieldDefinitions($entity_type);
+    // Workspace anchor via the subject → project → group → workspace. Each kind
+    // of run requires its own, so none is orphaned outside project scope.
     $fields['ticket_id'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Ticket'))
-      // Workspace anchor via ticket → project → group → workspace. Required so
-      // a run is never orphaned outside project scope (multi-workspace).
-      ->setRequired(TRUE)
       ->setSetting('target_type', 'bb_ticket')
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'entity_reference_autocomplete', 'weight' => 1]);
+    $fields['thread_id'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Thread'))
+      ->setSetting('target_type', 'bb_thread');
     $fields['conductor_id'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Runner'))
       ->setSetting('target_type', 'bb_conductor')
@@ -128,7 +143,7 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
       ->setDisplayOptions('form', ['type' => 'entity_reference_autocomplete', 'weight' => 3]);
     // Denormalised from the conductor so query access is a column comparison
     // rather than a join, and so entity_jsonapi_entity_filter_access() can map
-    // it. Written at claim time by TicketClaimService; a conductor that later
+    // it. Written at claim time by RunClaimService; a conductor that later
     // changes owner deliberately leaves historical runs alone — a run belongs
     // to whoever ran it.
     // Anonymous, i.e. "no owner known" — deliberately NOT the acting account.
@@ -169,6 +184,9 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
       ->setSetting('max_length', 2048)
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 8]);
+    $fields['worktree_kept'] = BaseFieldDefinition::create('string_long')
+      ->setLabel(new TranslatableMarkup('Worktree kept'))
+      ->setDescription(new TranslatableMarkup("Why the runner kept a thread's worktree after its run. Empty: it was removed."));
     $fields['agent'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('Agent'))
       ->setDescription(new TranslatableMarkup('Id of the agent the runner chose for this run, for footprint routing. Records which agent ran; not selection state.'))
@@ -529,42 +547,9 @@ final class BbRun extends BbContentEntityBase implements BbRunInterface, EntityO
 
   /**
    * {@inheritdoc}
-   *
-   * Nested canonical and overlay templates need `{bb_ticket}`. The parent
-   * only fills the workspace slug and this entity's own slot.
    */
-  protected function urlRouteParameters($rel) {
-    $parameters = parent::urlRouteParameters($rel);
-    $template = $this->getEntityType()->getLinkTemplate($rel);
-    if (!is_string($template) || !str_contains($template, '{bb_ticket}')) {
-      return $parameters;
-    }
-    $ticket = $this->getTicket();
-    if ($ticket === NULL) {
-      return $parameters;
-    }
-    $reference = $ticket->getIdentifier();
-    $parameters['bb_ticket'] = $reference !== '' ? mb_strtolower($reference) : $ticket->id();
-    return $parameters;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getTicketId(): ?int {
-    if ($this->get('ticket_id')->isEmpty()) {
-      return NULL;
-    }
-    $value = $this->get('ticket_id')->target_id;
-    return is_numeric($value) ? (int) $value : NULL;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getTicket(): ?BbTicketInterface {
-    $entity = $this->get('ticket_id')->entity;
-    return $entity instanceof BbTicketInterface ? $entity : NULL;
+  public function getSubject(): ?RunSubjectInterface {
+    return NULL;
   }
 
   /**

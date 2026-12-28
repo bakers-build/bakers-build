@@ -41,23 +41,21 @@ Navigation has six tab scopes. Tabbed screens show the bar for their current sco
 | Level | Tabs |
 |-------|------|
 | Root | **My work** · **Projects** · **Members** (workspace lead only) · **Machines** |
-| Project | **Overview** · **Tickets** · **Runs** · **Runners** |
-| Ticket | **Overview** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
+| Project | **Overview** · **Tickets** · **Runs** · **Threads** · **Runners** |
+| Ticket | **Overview** · **Runs** · **Threads**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card |
 | Workspace member | **Overview** · **Tickets** · **Runs** |
 | Machine | **Overview** · **Runners** |
 | Runner | **Overview** · **Held work** · **Assigned** · **Log** |
 
-**A list only opens.** `Enter` (or a click) opens the row's own detail; no key acts on a row. The ticket **Addons** tab is the exception.
+**A list only opens.** `Enter` (or a click) opens the row's own detail; no key acts on a row. Exception: the ticket **Addons** tab. [Threads](/addons/bakers-ui/usage#threads): `n` creates; `x` on its detail ends.
 
 Run detail has no bar; `Esc` returns to the preceding screen. An addon places a tab with `weight` or `before`/`after` anchors: see [Adding a screen as a tab](/addons/bakers-ui/tabs) and [Addons](/addons/configure-addons).
 
-**Every bar is drawn in the same row**, under the header box, and is clickable where it is drawn and only at its own level: on root **Projects** a click at the column where the project bar's `Runs` would sit is inert, because that bar is not there. On the ticket screen the same column may fall inside ` Runs `, opening that tab, but still reaches no project screen. Workspace Member **Overview** shows the person's username, position and About me.
-
-The root **Members** tab is available to workspace leads.
+**Every bar is drawn in the same row**, under the header box, and is clickable where it is drawn and only at its own level: on root **Projects** a click at the column where the project bar's `Runs` would sit is inert: that bar is absent. On the ticket screen the same column may fall inside ` Runs `, opening that tab, but still reaches no project screen. Workspace Member **Overview** shows the person's username, position and About me.
 
 ## The ticket page
 
-**Overview** is the web ticket page. The main column holds the web's zones in order: **Description**, **Sub-tickets** ("N of M done"; a ship lists its deployment's tickets), **Runs** (a summary line, the run trail when expanded) and **Documents**: one tab per comment the ticket's `documents` field names (**Summary**, **Acceptance**, **Spec**, **Plan**, **Test plan**), each the newest readable comment of its kind. The server decides which comments are documents, for the web page and `bakers ui` alike; other comment types, such as qualification, coding or review, get no tab. Every text body starts collapsed with a `… +N more lines` row; `Enter` or a click on it opens the body.
+**Overview** is the web ticket page. The main column holds the web's zones in order: **Description**, **Sub-tickets** ("N of M done"; a ship lists its deployment's tickets), [**Threads**](/addons/bakers-ui/usage#threads) (epics and parents), **Runs** (a summary line, the run trail when expanded) and **Documents**: one tab per comment the ticket's `documents` field names (**Summary**, **Acceptance**, **Spec**, **Plan**, **Test plan**), each the newest readable comment of its kind. The server decides which comments are documents, for the web page and `bakers ui` alike; other comment types, such as qualification, coding or review, get no tab. Every text body starts collapsed with a `… +N more lines` row; `Enter` or a click on it opens the body.
 
 The **Details** card stands beside the main column at 100 columns or wider and below it when narrower. It follows the web's inspector: **Reviews**, **Properties** (assignee, reviewers, runner, priority, estimate, labels, recipe, type, parent, blocked by, origin) and **Code** (branch, base branch, environments), then **Status** (closed, frozen, stall, time spent, created, changed, created by). A click on a related ticket opens it. Where a terminal cannot follow the web, the package README lists the difference under *Terminal deviations*.
 
@@ -65,7 +63,7 @@ The header box keeps the identifier, title, labels, state, its links (**Code**, 
 
 The ticket's **labels** and its **state** are full-width rows of the header box, in that order under the title (`Labels: agent:claude`, `State: working`). Each is its own row rather than appended to the title, because a too-narrow terminal truncates a shared row and they would appear or vanish by terminal width.
 
-A piped render has no header box, so it opens with a State section, then prints the zones and the Details groups in order.
+A piped render has no header box, so it opens with a State section, then prints the zones, except Threads, and the Details groups in order.
 
 ### Markdown bodies render as Markdown
 

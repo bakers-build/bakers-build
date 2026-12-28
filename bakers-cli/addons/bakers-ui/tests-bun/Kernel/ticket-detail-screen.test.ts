@@ -64,7 +64,7 @@ const run = (
   phase: string,
 ) => ({
   id,
-  type: 'bb_run--bb_run',
+  type: 'bb_run--ticket',
   attributes: {
     drupal_internal__id: drupalId,
     state,
@@ -631,7 +631,8 @@ describe('BB-255 AC-6/AC-7 — runs are rows, and a row opens a run screen', () 
 
   it('a ticket with no runs shows an explicit empty state', async () => {
     const tui = await boot({ screen: 'ticket', ticketId: BARE, view: 'full' });
-    for (let i = 0; i < TABS_TO_RUNS; i += 1) await tui.press(TAB);
+    await tui.press(TAB); // Without a Testing tab, Runs is the next one.
+    expect(tui.frame()).toContain('[Runs]');
     expect(bodyRows(tui).join('\n')).toContain('No runs for this ticket.');
     await quit(tui);
   });

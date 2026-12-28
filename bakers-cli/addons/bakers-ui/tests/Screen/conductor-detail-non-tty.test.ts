@@ -51,7 +51,7 @@ const ticketResource = {
 };
 const runResource = {
   id: 'r1',
-  type: 'bb_run--bb_run',
+  type: 'bb_run--ticket',
   attributes: {
     drupal_internal__id: 538,
     state: 'running',
@@ -87,7 +87,7 @@ function fakeContext(): ScreenContext {
       if (path.startsWith('bb_conductor/bb_conductor/')) {
         return { data: conductorResource, included: [machineResource] };
       }
-      if (path === 'bb_run/bb_run') {
+      if (path === 'bb_run/ticket') {
         return { data: [runResource], included: [ticketResource] };
       }
       if (path === 'bb_ticket/bb_ticket') {

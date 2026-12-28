@@ -8,8 +8,9 @@ use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Conductor\ConductorRegistrar;
+use Drupal\bb_core\Entity\BbThread;
 use Drupal\jsonapi\JsonApiResource\JsonApiDocumentTopLevel;
 use Drupal\jsonapi\JsonApiResource\LinkCollection;
 use Drupal\jsonapi\JsonApiResource\NullIncludedData;
@@ -21,7 +22,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 /**
- * Claims the next best matching ticket for the current conductor.
+ * Claims the next best matching thread or ticket for the current conductor.
  */
 final class ClaimNextResource extends EntityResourceBase implements ContainerInjectionInterface {
 
@@ -34,15 +35,15 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    *   The entity type manager.
    * @param \Drupal\Core\Session\AccountInterface $currentUser
    *   The current user account.
-   * @param \Drupal\bb_core\Claim\TicketClaimService $ticketClaim
-   *   The ticket claim service used to select and claim the next ticket.
+   * @param \Drupal\bb_core\Claim\RunClaimService $runClaim
+   *   The claim service used to select and claim the next ticket.
    * @param \Drupal\bb_core\Conductor\ConductorRegistrar $registrar
    *   Resolves the caller's runner; the claim answers an inactive one itself.
    */
   public function __construct(
     EntityTypeManagerInterface $entity_type_manager,
     private readonly AccountInterface $currentUser,
-    private readonly TicketClaimService $ticketClaim,
+    private readonly RunClaimService $runClaim,
     private readonly ConductorRegistrar $registrar,
   ) {
     $this->entityTypeManager = $entity_type_manager;
@@ -55,7 +56,7 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
     return new static(
       $container->get('entity_type.manager'),
       $container->get('current_user'),
-      $container->get('bb_core.ticket_claim'),
+      $container->get('bb_core.run_claim'),
       $container->get('bb_core.conductor_registrar'),
     );
   }
@@ -63,8 +64,15 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
   /**
    * Handles the claim-next POST request.
    *
-   * Selects the highest-priority dispatchable ticket for the resolved conductor
-   * and creates a run entity. Returns 204 No Content when the queue is empty.
+   * Selects the runner's next waiting thread, else the highest-priority
+   * dispatchable ticket, and creates a run entity. Returns 204 No Content when
+   * the queue is empty. A client that does not send accepts_threads: true
+   * cannot open a thread, so it gets tickets only. One that does not send
+   * accepts_thread_labels: true would ignore a thread's labels, so it gets
+   * threads without labels only. One that does not send
+   * accepts_thread_worktrees: true would open a thread with its own worktree in
+   * the project checkout, so that thread ends instead, also when it has labels
+   * the client would ignore.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request carrying conductor attributes.
@@ -73,10 +81,13 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    *   A 201 run, 200 with refusal metadata, or 204 without a candidate.
    */
   public function process(Request $request): ResourceResponse {
-    $result = $this->ticketClaim->claimNextResult(
+    $attributes = $this->requestAttributes($request);
+    $result = $this->runClaim->claimNextResult(
       $this->registrar->callerConductor($this->registrationId($request), $this->currentUser, FALSE),
       $this->leaseSeconds($request),
       $this->excludeTickets($request),
+      ($attributes['accepts_threads'] ?? FALSE) === TRUE ? NULL : ['bb_ticket'],
+      ($attributes['accepts_thread_labels'] ?? FALSE) === TRUE,
     );
     if ($result->capacity !== NULL) {
       return new ResourceResponse(new JsonApiDocumentTopLevel(
@@ -97,17 +108,39 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
     if ($result->run === NULL) {
       return new ResourceResponse(NULL, 204);
     }
+    $subject = $result->run->getSubject();
+    if ($subject instanceof BbThread && $subject->getBranchName() !== NULL && !$this->opensWorktreeThread($subject, $attributes)) {
+      // Closed too: the runner never learns of this run.
+      $result->run->setErrorLog('Error: Update the runner: it is too old to give a thread its own worktree.')
+        ->setRunState('failed')
+        ->markClosed($request->server->getInt('REQUEST_TIME'))
+        ->save();
+      return new ResourceResponse(NULL, 204);
+    }
     return $this->createJsonapiResponse($this->createIndividualDataFromEntity($result->run), $request, 201);
   }
 
   /**
-   * Reads the optional exclude_tickets attribute: a list of ticket UUIDs.
+   * Whether the client gives this thread its worktree and follows its labels.
+   *
+   * @param \Drupal\bb_core\Entity\BbThread $thread
+   *   A thread with its own worktree.
+   * @param array<string, mixed> $attributes
+   *   The request attributes.
+   */
+  private function opensWorktreeThread(BbThread $thread, array $attributes): bool {
+    return ($attributes['accepts_thread_worktrees'] ?? FALSE) === TRUE
+      && ($thread->get('labels')->isEmpty() || ($attributes['accepts_thread_labels'] ?? FALSE) === TRUE);
+  }
+
+  /**
+   * Reads the optional exclude_tickets attribute: ticket and thread UUIDs.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request.
    *
    * @return string[]
-   *   The ticket UUIDs not to claim; empty when the attribute is absent.
+   *   The UUIDs not to claim; empty when the attribute is absent.
    *
    * @throws \Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException
    *   When the attribute is not a list of UUIDs.
@@ -115,11 +148,11 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
   private function excludeTickets(Request $request): array {
     $exclude = $this->requestAttributes($request)['exclude_tickets'] ?? [];
     if (!is_array($exclude) || !array_is_list($exclude)) {
-      throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket UUIDs.');
+      throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket and thread UUIDs.');
     }
     foreach ($exclude as $uuid) {
       if (!is_string($uuid) || !Uuid::isValid($uuid)) {
-        throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket UUIDs.');
+        throw new UnprocessableEntityHttpException('exclude_tickets must be a list of ticket and thread UUIDs.');
       }
     }
     return $exclude;

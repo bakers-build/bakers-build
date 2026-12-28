@@ -50,7 +50,7 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    foreach (['bb_conductor', 'bb_comment', 'bb_run', 'bb_term', 'bb_track_billing_sheet'] as $type) {
+    foreach (['bb_conductor', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term', 'bb_track_billing_sheet'] as $type) {
       $this->installEntitySchema($type);
     }
     $this->installConfig(['system', 'user']);
@@ -162,6 +162,28 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     self::assertSame(['Void'], $this->buttons($this->detail($sheet)));
     $this->sheets()->void($sheet);
     self::assertSame([], $this->buttons($this->detail($sheet)));
+  }
+
+  /**
+   * The detail page lists the fees; a snapshot from before has none.
+   */
+  public function testDetailShowsFees(): void {
+    $fees = $this->container->get('bb_track.account_fees');
+    $fees->saveFees($this->account(), ['billing_type' => 'fixed_fee', 'fixed_fee' => '900'], NULL);
+    $fees->release($this->account(), 'single');
+    $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL, ['single']);
+    $cells = fn(): array => array_map(
+      static fn(array $table): array => array_map(static fn(array $row): array => array_column($row['cells'], 'value'), $table['#props']['rows']),
+      $this->components($this->detail($sheet), 'bb_theme:table'),
+    );
+    self::assertContains([['Fixed fee', '900.00 EUR']], $cells());
+
+    $this->sheets()->bill($sheet, 'INV-1');
+    $stored = $this->reload($sheet);
+    $old = json_decode($stored->get('snapshot')->value, TRUE);
+    unset($old['fees']);
+    $stored->set('snapshot', json_encode($old))->save();
+    self::assertNotContains([['Fixed fee', '900.00 EUR']], $cells());
   }
 
   /**

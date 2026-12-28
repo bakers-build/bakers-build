@@ -2,8 +2,7 @@ import { execFile } from 'node:child_process';
 import { isIP } from 'node:net';
 import type { HookListener } from '@bakers-build/conductor/contract';
 import { homeBbDir, isValidMachineConnectionUrl } from '@bakers-build/core';
-import { sshUserOf } from './policy.js';
-import { checkVpn, joinedHost, joinVpn } from './vpn.js';
+import { checkVpn, joinedHost, joinVpn, reportVpn } from './vpn.js';
 
 export interface TailscaleOptions {
   /** Account in the published Tailscale IPv4 address; without it none is published. The private network ignores it. */
@@ -48,26 +47,22 @@ export function tailscaleHook(
           },
         }
       : {}),
-    runner_started: (ctx) => joinVpn(ctx, options?.client_secret),
+    async runner_started(ctx) {
+      const report = reportVpn(ctx);
+      const join = await joinVpn(ctx, options?.client_secret);
+      return {
+        stop: async () => {
+          report.stop();
+          await join?.stop();
+        },
+      };
+    },
     runner_check: async (ctx) => [await checkVpn(ctx, options?.client_secret)],
-    async before_conductor_start(machine, { vpn }) {
+    async before_conductor_start(machine) {
       if (machine.connection_url !== undefined) return;
-      const joined = await joinedHost();
-      if (joined !== undefined) {
-        let user: string | undefined;
-        try {
-          user = sshUserOf((await vpn?.session())?.ssh_user);
-        } catch {
-          console.warn('tailscale: ssh_user_unknown');
-        }
-        // Unknown: the stored address stays, instead of a wrong one.
-        if (user === undefined) return;
-        // Tailscale SSH listens on 22 of the tailnet name.
-        const url = `ssh://${user}@${joined}`;
-        if (isValidMachineConnectionUrl(url)) machine.connection_url = url;
-        return;
-      }
       if (options?.ssh_user === undefined) return;
+      // reportVpn() reports a machine in the private network.
+      if (typeof (await joinedHost()) === 'string') return;
       const address = await new Promise<string | undefined>((resolve) => {
         execFile(
           'tailscale',

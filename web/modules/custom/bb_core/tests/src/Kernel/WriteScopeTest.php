@@ -48,7 +48,7 @@ final class WriteScopeTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_team', 'bb_project',
-      'bb_conductor', 'bb_ticket', 'bb_run',
+      'bb_conductor', 'bb_ticket', 'bb_thread', 'bb_run',
     ] as $type) {
       $this->installEntitySchema($type);
     }

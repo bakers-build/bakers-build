@@ -57,6 +57,8 @@ description: >
   - `machines` — Machines **list** (BB-619): Title search and this account's
     machines (linked name, host key, load, max parallel), reached from the
     person mark as Machines. Read-only listing; View and Edit live on the row.
+  - `team-machines` — a team's Machines tab: the machines of its service
+    accounts, each with status, places and its copyable SSH command.
   - `machine-detail-overview` — one machine's View: host key, max parallel,
     current load, workspace, owner. Two tabs, View and Edit.
   - `conductor-detail-overview` — one runner's Overview: Activities beside
@@ -874,6 +876,68 @@ scenes:
                                   value: ''
                         - entity: view.machines
                           view_mode: default
+  - name: team-machines
+    group: Screens
+    section: projects
+    docs: >-
+      A TEAM'S MACHINES TAB, `/{ws}/team/{id}/machines`: the machines of the
+      team's service accounts that the visitor may see. Each row is the linked
+      name, online or offline, the service account, the host key, the places
+      and tickets taken, and the SSH command with Copy. The second machine has
+      the same name and no SSH address: the host key tells them apart.
+    items:
+      - scene: design-system:shell
+        with:
+          overlay: ''
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Automation Crew
+                      description: The machines of this team's service accounts.
+                    slots:
+                      tabs:
+                        component: bb_theme:tabs
+                        props:
+                          label: Team sections
+                          items:
+                            - label: Overview
+                              url: >-
+                                /?path=/story/designbook-sections-projects-scenes--team-machines
+                              active: false
+                            - label: Insights
+                              url: >-
+                                /?path=/story/designbook-sections-projects-scenes--team-machines
+                              active: false
+                            - label: Projects
+                              url: >-
+                                /?path=/story/designbook-sections-projects-scenes--team-machines
+                              active: false
+                            - label: Tickets
+                              url: >-
+                                /?path=/story/designbook-sections-projects-scenes--team-machines
+                              active: false
+                            - label: Runs
+                              url: >-
+                                /?path=/story/designbook-sections-projects-scenes--team-machines
+                              active: false
+                            - label: Machines
+                              url: >-
+                                /?path=/story/designbook-sections-projects-scenes--team-machines
+                              active: true
+                            - label: Members
+                              url: >-
+                                /?path=/story/designbook-sections-projects-scenes--team-machines
+                              active: false
+                            - label: Settings
+                              url: >-
+                                /?path=/story/designbook-sections-projects-scenes--team-machines
+                              active: false
+                main:
+                  - entity: view.machines
+                    view_mode: team
   - name: machine-detail-overview
     group: Screens
     section: projects

@@ -1,6 +1,6 @@
 # Machine
 
-The private file `machine.config.js` identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists machines at `/user/{user}/machines`; a row opens View (its tickets, UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment, [Private network](/self-hosting/vpn#a-person-s-machine), [SSH user](/self-hosting/vpn#_4-choose-the-ssh-user), also for a service account's workspace admins). The heartbeat creates a machine; Settings offers **Delete** (runners never used) or **Disable**. The Overview lists its runners. **Restart runs** (owner only; machine or runner row) lists covered tickets; **OK** restarts each afresh. `bakers ui`: `r` on a machine/runner Overview.
+The private file `machine.config.js` identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists machines at `/user/{user}/machines`, those of a team's service accounts on the team's **Machines** tab; a row opens View (its tickets, UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment, [Private network](/self-hosting/vpn#a-person-s-machine), [SSH user](/self-hosting/vpn#_4-choose-the-ssh-user), also for a service account's workspace admins). The heartbeat creates a machine; Settings offers **Delete** (runners never used) or **Disable**. The Overview lists its runners. **Restart runs** (owner only; machine or runner row) lists covered tickets; **OK** restarts each afresh. `bakers ui`: `r` on a machine/runner Overview.
 
 ## Location
 
@@ -45,7 +45,7 @@ export default {
 | `runtime.catalog`, `runtime.catalog[].alias`, `runtime.catalog[].use`, `runtime.catalog[].with` | Entries `{ alias, use, with? }`. |
 | `runtime.routes` | Named routes, as for agents. |
 | `runtime.select` | Optional function `(candidates, ticket) => alias`. |
-| `runtime.allow_unsandboxed` | Boolean, default `false`. |
+| `runtime.allow_unsandboxed` | Boolean, [default `false`](/configuration/slot-catalogs#unsandboxed-runs). |
 | `runtime.placement` | Removed: ignored with a warning. |
 | `agents.args`, `agents.model`, `agents.effort`, `agents.permissions`, `agents.sandbox`, `agents.sandbox.trusted_commands`, `agents.sandbox.deny_read`, `agents.sandbox.allow_write`, `agents.sandbox.network`, `agents.sandbox.mcp_servers`, `agents.config`, `agents.env_deny`, `runtime.image`, `runtime.shared`, `runtime.prompt`, `runtime.network`, `runtime.network.allow`, `runtime.network.ignore` | [Slot keys](/configuration/slot-catalogs#slot-keys). |
 | `agents.allow`, `runtime.allow` | Keys a project may change. |
@@ -68,11 +68,11 @@ Assigning means setting a runner on a ticket or template. The machine's **Assign
 | `allow` | The owner and anyone who can view the runner. |
 | `forbid` | The owner only; nobody else, administrators included. |
 
-A new machine starts with `forbid`; machines registered before this setting existed were set to `allow`. Only the owner changes it, on the machine's web UI **Settings**; `machine.config.js` and the CLI never write it, so re-registering keeps it. A runner can override it ([Runners](/configuration/project/runners-and-variants#who-may-assign-this-runner)). `bakers_user_read`, `bakers_machine_list` and `bakers_conductor_list` show the value ([Tools](/cli/tools)).
+New machines start with `forbid`; those older than this setting have `allow`. Only the owner changes it, on the machine's web UI **Settings**; `machine.config.js` and the CLI never write it, so re-registering keeps it. A runner can override it ([Runners](/configuration/project/runners-and-variants#who-may-assign-this-runner)). `bakers_user_read`, `bakers_machine_list` and `bakers_conductor_list` show the value ([Tools](/cli/tools)).
 
 ## Preview-link tunnels
 
-`tunnel: true` tells workflow agents to share addon-claimed HTTP(S) services through [Ports](/addons/ports), using this machine's configured transport. The flag does not install or start a transport. Agents receive `BAKERS_TUNNEL` (`1` or `0`); omitted or `false` means share local URLs only. Unknown policy or a failed share must be reported as local-only. Public URLs are reachable from the internet while the tunnel is active. `bakers config check --scope machine` reports the effective policy and its source.
+`tunnel: true` tells workflow agents to share addon-claimed HTTP(S) services through [Ports](/addons/ports), using this machine's configured transport. The flag installs or starts no transport. Agents receive `BAKERS_TUNNEL` (`1` or `0`); omitted or `false` means share local URLs only. Report an unknown policy or failed share as local-only. Public URLs are on the internet while the tunnel is active. `bakers config check --scope machine` reports the effective policy and its source.
 
 ## Shared service tunnels (`bakers ports`)
 
@@ -80,7 +80,7 @@ Configure [Ports](/addons/ports) and its chosen transport in this machine's `add
 
 ## Agents
 
-Top-level `addons` supplies harnesses; the sibling `agents` object holds the catalog, filters and routes. Keep these beside `machine_id`, not in the project file. The guide shows complete files for [one catalog agent](/agents/configure-and-select-agents#use-one-agent) and [agent routes](/agents/configure-and-select-agents#use-agent-routes).
+Top-level `addons` supplies harnesses; the sibling `agents` object holds the catalog, filters and routes. Keep these beside `machine_id`, not in the project file. Complete files: [one catalog agent](/agents/configure-and-select-agents#use-one-agent) and [agent routes](/agents/configure-and-select-agents#use-agent-routes).
 
 ### The agents object
 
@@ -136,19 +136,23 @@ bakers config check --scope machine
 bakers agents
 ```
 
-Check host identity; from a connected checkout, the agent catalog must contain an installed, authenticated harness.
+Check host identity; in a connected checkout, the catalog must list an installed, authenticated harness.
 
 ## Connection address
 
-Set `connection_url: 'ssh://christian@192.168.1.20:22'` or an absolute HTTPS URL
-in the machine configuration. The address is shown on the machine page, so it must not be secret: never include
-passwords, tokens or secret query parameters. SSH permits an optional username and
+Set `connection_url: 'ssh://christian@192.168.1.20:22'` or an absolute HTTPS URL. The machine page
+shows it: never include passwords, tokens or secret query parameters. SSH permits an optional username and
 port (1–65535), DNS, IPv4 or bracketed IPv6, and no path except `/`. HTTPS permits
-paths, queries and fragments but no username. The maximum length is 2048 characters.
+paths, queries and fragments but no username. At most 2048 characters.
 
-An actual runner start publishes the address. A manual value takes precedence
-over addon discovery; `connection_url: null` explicitly clears it. Omitting the
-field preserves the saved address. Later heartbeats and CLI preflight registrations
-do not change it. Invalid manual addresses are omitted with a warning and disable
-start discovery for that start. If the server refuses the address, the runner
-still starts and the saved address stays unchanged. The address is a snapshot, not proof of reachability.
+The page's sidebar and the team's tab show every viewer:
+
+1. for a direct SSH address, `ssh -p 2222 christian@192.168.1.20`; a shell-unsafe user name gives none;
+2. `ssh <SSH user>@bb-<machine_id>` in the [private network](/addons/tailscale#private-network).
+
+`connection_url` in the API: direct, else private.
+
+A runner start publishes the direct address. A manual value beats addon discovery; `null`
+hides both ways. Omitting the field keeps the saved address until the machine joins that
+network. An invalid manual address is omitted with a warning and disables discovery. A refused address
+leaves the saved one. The address is a snapshot, not proof of reachability.

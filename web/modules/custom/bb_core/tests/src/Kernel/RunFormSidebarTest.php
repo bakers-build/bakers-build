@@ -56,7 +56,7 @@ final class RunFormSidebarTest extends KernelTestBase {
       'bb_project',
       'bb_conductor',
       'bb_ticket',
-      'bb_run',
+      'bb_thread', 'bb_run',
     ] as $type) {
       $this->installEntitySchema($type);
     }

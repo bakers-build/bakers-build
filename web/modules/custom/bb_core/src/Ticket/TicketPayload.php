@@ -163,6 +163,27 @@ final class TicketPayload {
       'children' => $this->rows($this->readable($this->ids($ticket, 'sub_tickets', $viewer), $viewer), $viewer),
       'blocks' => $this->rows($this->waiting($ticket, $viewer), $viewer),
       'deployments' => $this->deployments($ticket, $viewer),
+      'milestone' => $this->milestone($ticket, $viewer),
+    ];
+  }
+
+  /**
+   * The milestone the ticket works towards, its own or an ancestor's.
+   *
+   * @return array{uuid: string|null, name: string, date: string|null, inherited: bool}|null
+   *   The milestone, NULL when none is readable.
+   */
+  private function milestone(BbTicketInterface $ticket, AccountInterface $viewer): ?array {
+    $own = $this->visible($ticket, 'milestone_id', $viewer);
+    $milestone = $own === NULL ? NULL : $ticket->getMilestone();
+    if ($own === NULL || !$milestone?->access('view', $viewer)) {
+      return NULL;
+    }
+    return [
+      'uuid' => $milestone->uuid(),
+      'name' => $milestone->getName(),
+      'date' => $milestone->getDate(),
+      'inherited' => $own->target_id != $milestone->id(),
     ];
   }
 

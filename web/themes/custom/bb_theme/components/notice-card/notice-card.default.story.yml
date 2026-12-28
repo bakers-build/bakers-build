@@ -1,0 +1,21 @@
+component: bb_theme:notice-card
+name: Default
+props:
+  title: Time proposal for review
+  badge: Not booked
+  badge_appearance: dashed
+  text: >-
+    7 entries · Mon 14 – Wed 16 Dec · 18:30 h · prepared today at 08:12 from
+    your runs and activities
+  legend:
+    - look: proposed
+      label: Proposed — save or discard each day above its column
+    - look: recorded
+      label: Recorded
+slots:
+  actions:
+    - type: component
+      component: bb_theme:button
+      props:
+        variant: neutral
+        label: Discard proposal

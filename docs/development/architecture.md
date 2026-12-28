@@ -6,13 +6,13 @@ bakers.build has three parts with fixed boundaries: a Drupal control plane that 
 
 The control plane is a Drupal application. Its code lives in `web/modules/custom/bb_core`, and it is the only authority for a ticket's state.
 
-- **Entities.** Workspaces, teams, projects, tickets, comments, runs, runners, machines, environments, measurements and the terms of the type, recipe and label vocabularies.
-- **State machines.** They are defined in code, in `bb_core.workflows.yml`: one ticket workflow, `bb_work`, which every ticket runs, one for runs and one for reviews. The kind of work is ticket data: a type, a recipe and labels; a shipment is a ticket of type `ship`, a verification one of type `verification`. A state marked `claimable` may be picked up by a runner. `done` and `cancelled` are never claimable. [Workflows and states](../skills-and-workflows/workflow-reference.md) lists them.
+- **Entities.** Workspaces, teams, projects, tickets, threads, comments, runs, runners, machines, environments, measurements and the terms of the type, recipe and label vocabularies.
+- **State machines.** They are defined in code, in `bb_core.workflows.yml`: one ticket workflow, `bb_work`, which every ticket runs, one for threads, one for runs and one for reviews. The kind of work is ticket data: a type, a recipe and labels; a shipment is a ticket of type `ship`, a verification one of type `verification`. A state marked `claimable` may be picked up by a runner. `done` and `cancelled` are never claimable. [Workflows and states](../skills-and-workflows/workflow-reference.md) lists them.
 - **Access.** Everything goes through the server's API, JSON:API and the named tools at `/mcp`, authenticated with OAuth. Agents, `bakers ui` and `bakers tools` all write through the server's API; nothing writes behind it.
 
 ### Claims
 
-A claim is made by `TicketClaimService`, which rechecks eligibility on the server and mints a run in one atomic step. A ticket is eligible when:
+Every claim is made by `RunClaimService`, which rechecks eligibility on the server and mints a run in one atomic step. What a kind of work adds, its candidates and eligibility, sits in its claim rules, a service tagged `bb_core.run_claim_rules`; tickets have `TicketClaimRules`, threads `ThreadClaimRules`. A run belongs to exactly one ticket or one thread and is of that kind, `ticket` or `thread`. A ticket is eligible when:
 
 - the runner is active, its project matches the ticket's, and the ticket's state is claimable, inside the runner's optional list of served states;
 - the ticket is assigned to that runner. A ticket with no workflow yet is the exception: any runner of the project may claim it to qualify it;
@@ -20,7 +20,7 @@ A claim is made by `TicketClaimService`, which rechecks eligibility on the serve
 - it is not frozen;
 - it already holds a place on the runner's machine, or fewer than `max_parallel` tickets do. A place belongs to the ticket (`place_machine`), not to a run: the first claim takes it, and closing or freezing the ticket gives it back.
 
-A run is both one attempt at one ticket state and the lease on that ticket. The lease is 300 seconds by default and at most 3,600, and a run that was claimed but never started expires, which makes the ticket claimable again. Run states are `claimed`, `running`, `done`, `expired`, `failed` and `cancelled`.
+A ticket's run is both one attempt at one ticket state and the lease on that ticket. The lease is 300 seconds by default and at most 3,600, and a run that was claimed but never started expires, which makes the ticket claimable again. Run states are `claimed`, `running`, `done`, `expired`, `failed` and `cancelled`.
 
 A run ends on the server. When the ticket moves to its next state, the server closes the run that executed the previous state, and a ticket that enters `done` or `cancelled` closes its last run. No client command releases a run.
 
@@ -32,6 +32,17 @@ A run is cancelled in three ways, each setting the existing state `cancelled`; e
 
 Cancelled runs never count toward the failed-run circuit breaker.
 
+### Threads
+
+A thread is an agent conversation in a project, optionally about one of its tickets, on one person's runner. bakers.build stores its title, labels, runner and state, but no messages and no transcript. Everyone who can read the project can read its threads and their runs.
+
+- **Moves.** A thread is `new`, `waiting`, `running` or `ended`. `ThreadLifecycle` creates, starts and ends threads, and only for the runner's owner while they have access to the project; leads and administrators are refused too. `ended` is final. The entity API refuses every write.
+- **Worktree.** Asked for at creation and fixed then: the thread gets a `branch_name`, `thread/` and twelve digits of its UUID. Without a branch its agent is started read-only, except in a runtime that isolates.
+- **Claims.** A waiting thread goes only to its own runner, before any ticket, and takes no place in `max_parallel`. A runner gets threads only when its claim request says `accepts_threads`, and threads with labels only when it also says `accepts_thread_labels`. One with a worktree ends with a reason unless the request also says `accepts_thread_worktrees`. A ticket on a thread's branch is not claimed until the thread has ended and its runner has closed the run; `ThreadBranchHold` answers that for the claim and for the stall reason *thread still open*.
+- **Labels.** The owner sets them at create or start. The runner follows `agent:` and `runtime:`; one it cannot follow fails the run, which ends the thread, and so does an isolating runtime for a thread with a worktree. A label that now has another name is refused. When a label of a started thread is renamed or deleted before its run is `running`, the thread ends too.
+- **Runs.** A run that ends also ends its thread, and ending a thread cancels its open run. Only the runner's owner changes a thread's run, and it cannot move to another thread or runner. Thread runs stay out of run lists, ticket health, Insights and billing.
+- **Deletes.** Deleting the runner or its owner's account ends the thread, which stays listed. Deleting the project deletes its threads; deleting the ticket only detaches them.
+
 ## Runner
 
 The runner is the claim-and-dispatch loop that `bakers runner start` runs, in `@bakers-build/conductor`. One runner serves one project checkout, and the control plane coordinates them; there is no central daemon. Each tick does the following.
@@ -39,8 +50,9 @@ The runner is the claim-and-dispatch loop that `bakers runner start` runs, in `@
 1. Send a heartbeat, which refreshes the registration and recomputes the machine's load.
 2. Read the machine's shared capacity.
 3. Finalise runs the server has closed (`done`) or cancelled: stop the agent, store the transcript, compute the effort metrics, close the hosted session. The run keeps its state, and the `run finalised` log names it.
-4. Reap the worktrees of finished tickets.
-5. Claim one ticket at a time while the machine has capacity, and dispatch each claim: resolve the agent, ensure the workspace, start the session and mark the run `running`. A failed dispatch marks the run `failed` with the error.
+4. Close the terminal and the tool access of threads that ended, remove their sandbox and copy, remove their worktrees or record why one stays, then close their runs. A running thread whose terminal is gone ends the same way. What fails is tried again on the next tick.
+5. Reap the worktrees of finished tickets, except one whose branch an open thread works on.
+6. Claim one ticket or thread at a time while the machine has capacity, and dispatch each claim: resolve the agent, ensure the workspace, start the session and mark the run `running`. A failed dispatch marks the run `failed` with the error. A thread needs no capacity and has no hooks. On the host it runs read-only in the project checkout or in its own new worktree, never in the checkout when that worktree cannot be created. When its label names a runtime that isolates, it runs in a throwaway clone of the checkout's current commit.
 
 The runner does not decide implementation, does not write a ticket's state and does not create tickets. The agent does those through the API.
 
@@ -50,7 +62,7 @@ Four typed slots connect the loop to the outside world. The loop depends on the 
 |---|---|---|---|
 | server | `BbRemote` | Register, heartbeat, claim, read tickets, update runs, finalise | `addon-remote-drupal` |
 | executor | `BbExecutor` | Start, stop and clean up a run's terminal; show a fresh worktree | `addon-herdr`, `addon-herdr-core`, `addon-orca` |
-| worktree | `BbWorkspace` | Ensure and remove the ticket's git worktree | `addon-herdr`, `addon-orca` or `addon-workspace-git` |
+| worktree | `BbWorkspace` | Ensure and remove the git worktree of a ticket or a thread | `addon-herdr`, `addon-orca` or `addon-workspace-git` |
 | agent | `BbAgent` | Launch command, read the transcript, parse the footprint | `addon-claude`, `addon-codex`, `addon-grok`, `addon-kimi`, `addon-opencode`, `addon-pi` |
 
 The agent for a ticket comes from its `agent:` labels first, then the machine's `default` route, else its first enabled agent. The runner composes three inputs: the machine file, which owns identity, capacity and the agent catalog; the project's `.bakers/project.config.js`, which owns the wiring; and a connection, which is loaded separately and names the server and the sign-in. [Which file owns what](../configuration/index.md) and [project configuration](../configuration/project.md) describe each.

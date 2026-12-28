@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_track\Kernel\Tool;
 
-use Drupal\Core\Session\AccountInterface;
 use Drupal\Tests\bb_track\Kernel\BillingAccountFixtureTrait;
 use Drupal\Tests\bb_track\Kernel\BillingSheetFixtureTrait;
 use Drupal\bb_core\Entity\BbProjectInterface;
@@ -28,7 +27,7 @@ final class BillingHoursToolTest extends TimeToolTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    foreach (['bb_conductor', 'bb_comment', 'bb_run', 'bb_term', 'bb_track_billing_sheet'] as $type) {
+    foreach (['bb_conductor', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term', 'bb_track_billing_sheet'] as $type) {
       $this->installEntitySchema($type);
     }
   }
@@ -189,13 +188,6 @@ final class BillingHoursToolTest extends TimeToolTestBase {
   private function hours(array $values = []): array {
     $input = $values + ['workspace' => $this->fixtureWorkspace()->uuid(), 'from' => '2026-08-01', 'to' => '2026-08-31'];
     return $this->outputs($this->runTool('bakers_billing_hours', $input))['accounts'];
-  }
-
-  /**
-   * Runs the following tools as the user.
-   */
-  private function as(AccountInterface $user): void {
-    $this->container->get('current_user')->setAccount($user);
   }
 
 }

@@ -6,7 +6,7 @@ namespace Drupal\Tests\bb_activity\Kernel;
 
 use Drupal\bb_core\Claim\ClaimConflictException;
 use Drupal\bb_activity\Entity\BbActivity;
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\KernelTests\KernelTestBase;
@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Verifies the TicketClaimService claim and claimNext logic.
+ * Verifies the RunClaimService claim and claimNext logic.
  *
  * Covers lease creation, conflict detection, the states/project eligibility
  * model, the conductor-assignment rule, priority-based ordering, and
@@ -52,7 +52,7 @@ final class ClaimActivityTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor',
-      'bb_ticket', 'bb_activity', 'bb_notification_setting', 'bb_comment', 'bb_run', 'bb_term',
+      'bb_ticket', 'bb_activity', 'bb_notification_setting', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -210,13 +210,13 @@ final class ClaimActivityTest extends KernelTestBase {
   }
 
   /**
-   * Returns the TicketClaimService from the service container.
+   * Returns the RunClaimService from the service container.
    *
-   * @return \Drupal\bb_core\Claim\TicketClaimService
+   * @return \Drupal\bb_core\Claim\RunClaimService
    *   The claim service.
    */
-  private function claim(): TicketClaimService {
-    return $this->container->get('bb_core.ticket_claim');
+  private function claim(): RunClaimService {
+    return $this->container->get('bb_core.run_claim');
   }
 
   /**

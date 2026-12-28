@@ -96,7 +96,7 @@ final class WorkspaceRouteAccessTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_environment', 'bb_run',
+      'bb_project', 'bb_ticket', 'bb_environment', 'bb_thread', 'bb_run',
       // The add forms below render entity-reference widgets for the
       // conductor and the label vocabulary, which query these tables.
       'bb_comment', 'bb_conductor', 'bb_term', 'bb_invite', 'bb_machine',

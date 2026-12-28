@@ -1,13 +1,19 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   type AgentFootprint,
   type AgentPlugin,
   type AgentRunContext,
   type AgentRunIdentity,
+  approvalMode,
+  assertReadOnlyArgs,
   type BbAgent,
+  CONDUCTOR_TOKEN_ENV,
+  CONDUCTOR_TOOLS_SERVER,
+  homePath,
   type KnownOptionSpec,
   type ResolvedSecurity,
   type RunEnvPolicy,
@@ -41,6 +47,44 @@ export interface GrokAgentOptions extends SecurityOptions {
 }
 
 const GROK_RESERVED = ['--permission-mode', '--session-id', '-s'] as const;
+
+/** All a read-only run gets: none of these writes a file or runs a command. */
+const READ_ONLY_TOOLS =
+  'read_file,list_dir,grep,search_tool,use_tool,ask_user_question,todo_write';
+const READ_ONLY_REFUSED = [
+  '--tools',
+  '--disallowed-tools',
+  '--always-approve',
+  '--allow',
+  '--allowedTools',
+  '--allowed-tools',
+  '--agent',
+  '--agents',
+  '--cwd',
+  '-w',
+  '--worktree',
+] as const;
+
+/**
+ * The agent file through which a read-only run, which has no shell, reaches the
+ * conductor's tools: Grok takes a server for one launch only from there.
+ */
+function toolsAgentFile(url: string): string {
+  const server = {
+    [CONDUCTOR_TOOLS_SERVER]: {
+      type: 'http',
+      url,
+      bearer_token_env_var: CONDUCTOR_TOKEN_ENV,
+    },
+  };
+  const file = homePath('grok', `read-only-${encodeURIComponent(url)}.md`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(
+    file,
+    `---\nname: bakers-read-only\ndescription: Reads the project and uses the bakers.build tools.\nmcpServers: [${JSON.stringify(server)}]\n---\nYou read and explain the project in this folder. You cannot change files or run commands. The bakers.build tools are on the MCP server ${CONDUCTOR_TOOLS_SERVER}.\n`,
+  );
+  return file;
+}
 
 /** Flags sandbox mode owns on top of `GROK_RESERVED` (`docs/addons/grok.md`). */
 const GROK_SANDBOX_RESERVED = [
@@ -194,6 +238,8 @@ export const grokInstallCommand = [
 
 export class GrokAgent implements BbAgent {
   readonly id = 'grok';
+  readonly holdsConversation = true;
+  readonly launchesReadOnly = true;
   readonly installCommand = grokInstallCommand;
   readonly herdrAgent = 'grok';
   readonly secretEnv = GROK_SECRET_ENV;
@@ -264,9 +310,17 @@ export class GrokAgent implements BbAgent {
     prompt: string,
     run?: AgentRunIdentity,
     _workspacePath?: string,
-    _tools?: { url: string },
+    tools?: { url: string },
     env: Readonly<Record<string, string>> = {},
+    _args?: readonly string[],
+    _isolatedGit?: boolean,
+    askApprovals = false,
+    readOnly = false,
   ): string {
+    if (readOnly) {
+      assertReadOnlyArgs(this.args, READ_ONLY_REFUSED);
+      rejectClusteredReserved(this.args, READ_ONLY_REFUSED);
+    }
     const parts = ['grok'];
     if (prompt !== '') {
       // Positional — the interactive form Grok Build documents
@@ -275,7 +329,11 @@ export class GrokAgent implements BbAgent {
       // dispatched into instead of holding a session there.
       parts.push(shellQuote(prompt));
     }
-    parts.push(...this.securityFlags());
+    parts.push(
+      ...(readOnly
+        ? this.readOnlyFlags(tools)
+        : this.securityFlags(askApprovals)),
+    );
     if (this.model !== undefined && !this.overrides.model) {
       parts.push('-m', shellQuote(this.model));
     }
@@ -292,7 +350,7 @@ export class GrokAgent implements BbAgent {
     if (prompt !== '') {
       parts.push(...this.args.map(shellQuote));
     }
-    if (this.security.sandbox.allow_write.length) {
+    if (this.security.sandbox.allow_write.length && !readOnly) {
       const launcher = fileURLToPath(
         new URL(
           import.meta.url.endsWith('.ts')
@@ -313,10 +371,24 @@ export class GrokAgent implements BbAgent {
     return parts.join(' ');
   }
 
+  /** `dontAsk` refuses the tools of every other MCP server, which could write. */
+  private readOnlyFlags(tools: { url: string } | undefined): string[] {
+    return [
+      '--tools',
+      READ_ONLY_TOOLS,
+      '--permission-mode',
+      'dontAsk',
+      '--allow',
+      shellQuote(`MCPTool(${CONDUCTOR_TOOLS_SERVER}__*)`),
+      ...(tools ? ['--agent', shellQuote(toolsAgentFile(tools.url))] : []),
+    ];
+  }
+
   /** The launch flags a security mode owns (`docs/addons/grok.md`). */
-  private securityFlags(): string[] {
-    if (this.security.mode === 'system') return [];
-    if (this.security.mode === 'yolo') {
+  private securityFlags(askApprovals: boolean): string[] {
+    const mode = approvalMode(this.security.mode, askApprovals);
+    if (mode === 'system') return [];
+    if (mode === 'yolo') {
       return ['--permission-mode', 'bypassPermissions'];
     }
     return [

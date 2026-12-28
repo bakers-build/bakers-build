@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\bb_track\Entity\Account;
+use Drupal\bb_track\Entity\BillingSheet;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -525,6 +526,69 @@ final class AccountJsonApiTest extends WorkTimeTestBase {
     [$status] = $patch($internal->uuid(), ['hourly_rate' => '90']);
     self::assertSame(422, $status);
     self::assertNull($this->reload($internal)->get('hourly_rate')->value);
+  }
+
+  /**
+   * Fee kinds are writable, releases are not; an old client still works.
+   */
+  public function testFeeKindsThroughTheApi(): void {
+    $account = $this->createAccount('Fees', '');
+    $path = '/jsonapi/bb_track_account/bb_track_account/' . $account->uuid();
+    $patch = fn (array $attributes, array $relationships = []): int => $this->jsonApi('PATCH', $path, $this->employee, [
+      'data' => array_filter([
+        'type' => 'bb_track_account--bb_track_account',
+        'id' => $account->uuid(),
+        'attributes' => $attributes,
+        'relationships' => $relationships,
+      ]),
+    ])[0];
+    self::assertSame(200, $patch([
+      'billing_type' => 'fixed_fee',
+      'fee_kind' => 'monthly',
+      'fixed_fee' => '500',
+      'month_first' => '2027-01',
+    ]));
+    self::assertSame(422, $patch(['fee_planned' => '2027-01-31']));
+    self::assertSame(200, $patch(['fee_kind' => 'single', 'month_first' => NULL, 'fee_planned' => '2027-01-31']));
+    self::assertSame(403, $patch(['fee_released' => '2027-01-31T00:00:00+00:00']));
+    self::assertSame(403, $patch([], [
+      'fee_released_by' => ['data' => ['type' => 'user--user', 'id' => $this->employee->uuid()]],
+    ]));
+    self::assertTrue($this->reload($account)->get('fee_released')->isEmpty());
+    // A client that knows no fee kind clears only the fields it knows.
+    self::assertSame(200, $patch(['fee_planned' => NULL]));
+    self::assertSame(200, $patch(['billing_type' => 'time_material', 'fixed_fee' => NULL]));
+    self::assertNull($this->reload($account)->get('fee_kind')->value);
+    self::assertTrue($this->container->get('jsonapi.resource_type.repository')->get('bb_track_milestone_fee', 'bb_track_milestone_fee')->isInternal());
+  }
+
+  /**
+   * What a draft or a release locks is a validation error, not a server error.
+   */
+  public function testLockedTermsAreUnprocessable(): void {
+    $account = $this->createAccount('Locked', '');
+    $patch = fn (array $attributes): int => $this->jsonApi('PATCH', '/jsonapi/bb_track_account/bb_track_account/' . $account->uuid(), $this->employee, [
+      'data' => ['type' => 'bb_track_account--bb_track_account', 'id' => $account->uuid(), 'attributes' => $attributes],
+    ])[0];
+    $draft = BillingSheet::create([
+      'workspace_id' => $this->fixtureWorkspace()->id(),
+      'account_id' => $account->id(),
+      'number' => 'BS-2026-0001',
+      'sequence' => 1,
+      'period_from' => '2026-08-01',
+      'period_to' => '2026-08-31',
+      'owner_user_id' => $this->employee->id(),
+    ]);
+    $draft->save();
+    self::assertSame(422, $patch(['billing_type' => 'non_billable']));
+    self::assertSame('time_material', $this->reload($account)->get('billing_type')->value);
+
+    self::assertSame(200, $patch(['billing_type' => 'fixed_fee', 'fixed_fee' => '500']));
+    $this->container->get('current_user')->setAccount($this->employee);
+    $this->container->get('bb_track.account_fees')->release($this->reload($account), 'single');
+    self::assertSame(422, $patch(['fixed_fee' => '600']));
+    self::assertSame(200, $patch(['name' => 'Renamed']));
+    self::assertSame(500.0, (float) $this->reload($account)->get('fixed_fee')->value);
   }
 
   /**

@@ -395,7 +395,7 @@ final class TicketWriterUpdateTest extends BakersToolTestBase {
     $ticket = $this->ticket('TU-3');
     $this->assertRefused([
       'ticket' => $ticket->getIdentifier(),
-    ], 'Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments or referenced tickets to add or remove, blockers to add or remove, a base branch or a parent.');
+    ], 'Give a title, a description, a conductor, an assignee, labels to add or remove, frozen, a priority, a time estimate, an origin, environments or referenced tickets to add or remove, blockers to add or remove, a base branch, a parent or a milestone.');
     self::assertSame('TU-3', $this->reload($ticket)->label());
   }
 
@@ -979,8 +979,7 @@ final class TicketWriterUpdateTest extends BakersToolTestBase {
    * A base branch is set and cleared; an invalid one saves nothing.
    */
   public function testBaseBranchSetAndCleared(): void {
-    $parent = $this->ticket('TU-BB-P');
-    $ticket = $this->ticket('TU-BB', ['parent_id' => $parent->id()]);
+    $ticket = $this->ticket('TU-BB');
     $out = $this->update([
       'ticket' => $ticket->getIdentifier(),
       'base_branch' => 'develop',
@@ -998,8 +997,49 @@ final class TicketWriterUpdateTest extends BakersToolTestBase {
       'ticket' => $ticket->getIdentifier(),
       'base_branch' => '',
     ]);
-    self::assertSame((string) $parent->get('branch_name')->value, $out['base_branch']);
+    self::assertSame('main', $out['base_branch']);
     self::assertTrue($this->reload($ticket)->get('base_branch_override')->isEmpty());
+  }
+
+  /**
+   * A parent and an own base branch exclude each other; one call may swap them.
+   */
+  public function testParentAndBaseBranchExcludeEachOther(): void {
+    $epic = $this->ticket('TU-X-E');
+    $branch = (string) $epic->get('branch_name')->value;
+    $child = $this->ticket('TU-X-C', ['parent_id' => $epic->id()]);
+    $based = $this->ticket('TU-X-B', ['base_branch_override' => 'develop']);
+    foreach ([
+      [$child, ['base_branch' => 'next']],
+      [$based, ['parent' => $epic->getIdentifier()]],
+    ] as [$ticket, $change]) {
+      $label = $ticket->label();
+      $this->assertRefused(
+        ['ticket' => $ticket->getIdentifier(), 'title' => 'Not saved'] + $change,
+        $branch . ', and cannot have its own. Leave base_branch empty.',
+      );
+      self::assertSame($label, $this->reload($ticket)->label());
+    }
+    self::assertTrue($this->reload($child)->get('base_branch_override')->isEmpty());
+    self::assertTrue($this->reload($based)->get('parent_id')->isEmpty());
+
+    $out = $this->update(['ticket' => $based->getIdentifier(), 'parent' => $epic->getIdentifier(), 'base_branch' => '']);
+    self::assertSame($branch, $out['base_branch']);
+    $out = $this->update(['ticket' => $based->getIdentifier(), 'parent' => '', 'base_branch' => 'develop']);
+    self::assertNull($out['parent']);
+    self::assertSame('develop', $out['base_branch']);
+  }
+
+  /**
+   * A ticket stored with both keeps both when another field changes.
+   */
+  public function testStoredParentAndBaseBranchAreKept(): void {
+    $epic = $this->ticket('TU-K-E');
+    $ticket = $this->ticket('TU-K', ['parent_id' => $epic->id(), 'base_branch_override' => 'develop']);
+    $out = $this->update(['ticket' => $ticket->getIdentifier(), 'title' => 'Renamed']);
+    self::assertSame('develop', $out['base_branch']);
+    self::assertSame($epic->getIdentifier(), $out['parent']['identifier']);
+    self::assertSame('Renamed', $this->reload($ticket)->label());
   }
 
   /**
@@ -1073,14 +1113,13 @@ final class TicketWriterUpdateTest extends BakersToolTestBase {
     ]);
     $out = $this->update([
       'ticket' => $ticket->getIdentifier(),
-      'base_branch' => 'develop',
       'parent' => $epic->getIdentifier(),
     ]);
-    self::assertSame('develop', $out['base_branch']);
+    self::assertSame((string) $epic->get('branch_name')->value, $out['base_branch']);
   }
 
   /**
-   * A parent is set and cleared; the base branch follows unless overridden.
+   * A parent is set and cleared; the base branch follows.
    */
   public function testParentSetAndCleared(): void {
     $epic = $this->ticket('TU-PA-E');
@@ -1095,14 +1134,12 @@ final class TicketWriterUpdateTest extends BakersToolTestBase {
     $out = $this->update([
       'ticket' => $ticket->getIdentifier(),
       'parent' => $other->uuid(),
-      'base_branch' => 'develop',
     ]);
     self::assertSame($other->getIdentifier(), $out['parent']['identifier']);
-    self::assertSame('develop', $out['base_branch']);
+    self::assertSame((string) $other->get('branch_name')->value, $out['base_branch']);
     $out = $this->update([
       'ticket' => $ticket->getIdentifier(),
       'parent' => '',
-      'base_branch' => '',
     ]);
     self::assertNull($out['parent']);
     self::assertSame('main', $out['base_branch']);

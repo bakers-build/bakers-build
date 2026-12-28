@@ -1,0 +1,31 @@
+{
+ "source": {
+  "kind": "storybook",
+  "identity": "http://localhost:6106/iframe.html?id=designbook-sections-my-work-scenes--my-time-week-two-weeks&viewMode=story",
+  "revision": "e97b288c"
+ },
+ "role": "actual",
+ "elements": [
+  {
+   "id": "my-time-week-two-weeks-card",
+   "locator": {
+    "kind": "css",
+    "value": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2) > div > section"
+   },
+   "states": [
+    {
+     "name": "proposal-two-weeks",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 1600
+    }
+   ]
+  }
+ ],
+ "assets_dir": "assets"
+}

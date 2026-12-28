@@ -1,0 +1,19 @@
+component: bb_theme:message
+name: Second line
+props:
+  status: error
+slots:
+  body:
+    - type: component
+      component: bb_theme:text
+      props:
+        text: The week was not saved. Correct the marked cells; nothing was changed.
+        tone: strong
+    - type: component
+      component: bb_theme:text
+      props:
+        text: >-
+          2 cells · your other changes are kept in the form until you save
+          again.
+        size: meta
+        tone: light

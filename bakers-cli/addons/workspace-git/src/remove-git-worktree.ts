@@ -1,7 +1,6 @@
 import { existsSync, rmSync } from 'node:fs';
 import type { WorktreeTeardown } from '@bakers-build/conductor/contract';
-import type { ConductorLogger } from '@bakers-build/core';
-import { restoreWritable } from './fs.js';
+import { type ConductorLogger, restoreWritable } from '@bakers-build/core';
 
 /** Runs `git <args>` in `cwd`; resolves with stdout, rejects on non-zero exit. */
 export type WorktreeGitExec = (args: string[], cwd: string) => Promise<string>;

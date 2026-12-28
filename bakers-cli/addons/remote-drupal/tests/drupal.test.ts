@@ -149,7 +149,7 @@ describe('DrupalBbRemote', () => {
 
     const active = await remote.fetchActiveRuns('cond-id');
 
-    expect(api.collection).toHaveBeenCalledWith('bb_run');
+    expect(api.collection).toHaveBeenCalledWith('bb_run/ticket');
     expect(col.where).toHaveBeenCalledWith(
       'conductor_id.conductor_id',
       '=',
@@ -1119,6 +1119,42 @@ describe('DrupalBbRemote', () => {
     expect(body.data.attributes.connection_url).toBe(connection_url);
   });
 
+  it.each([
+    undefined,
+    false,
+    true,
+  ])('transports vpn_joined %s only when reported', async (vpn_joined) => {
+    const post = vi.fn(async () => ({ data: { id: 'uuid' } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    await remote.heartbeat({ ...takeoverReg, vpn_joined }, 0, 60);
+    const body = post.mock.calls[0]?.[1] as {
+      data: { attributes: Record<string, unknown> };
+    };
+    expect(Object.hasOwn(body.data.attributes, 'vpn_joined')).toBe(
+      vpn_joined !== undefined,
+    );
+    expect(body.data.attributes.vpn_joined).toBe(vpn_joined);
+  });
+
+  it.each([
+    undefined,
+    'coder',
+  ])('transports ssh_user %s only when known', async (ssh_user) => {
+    const post = vi.fn(async () => ({ data: { id: 'uuid' } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    await remote.registerConductor({
+      ...takeoverReg,
+      ...(ssh_user ? { ssh_user } : {}),
+    });
+    const body = post.mock.calls[0]?.[1] as {
+      data: { attributes: Record<string, unknown> };
+    };
+    expect(Object.hasOwn(body.data.attributes, 'ssh_user')).toBe(
+      ssh_user !== undefined,
+    );
+    expect(body.data.attributes.ssh_user).toBe(ssh_user);
+  });
+
   it('registerConductor turns a takeover 409 into the offered conductors', async () => {
     const detail = 'Take over "cw-framework", or start a new conductor.';
     const post = vi.fn(async () => {
@@ -1309,7 +1345,7 @@ describe('DrupalBbRemote', () => {
     const remote = new DrupalBbRemote(api);
     await remote.markRunning('run-1');
     const body = update.mock.calls[0]?.[2] as ResourceWriteBody;
-    expect(update.mock.calls[0]?.[0]).toBe('bb_run');
+    expect(update.mock.calls[0]?.[0]).toBe('bb_run/ticket');
     expect(body.attributes).toHaveProperty('state', 'running');
     expect(body.attributes).toHaveProperty('heartbeat');
     expect(body.attributes).not.toHaveProperty('claim_expires_at');
@@ -1376,7 +1412,7 @@ describe('DrupalBbRemote', () => {
     const remote = new DrupalBbRemote(fakeClient({ update }));
     await remote.saveWorktree('run-1', '/wt/bb-1');
     expect(update.mock.calls).toEqual([
-      ['bb_run', 'run-1', { attributes: { worktree_path: '/wt/bb-1' } }],
+      ['bb_run/ticket', 'run-1', { attributes: { worktree_path: '/wt/bb-1' } }],
     ]);
   });
 
@@ -1385,7 +1421,7 @@ describe('DrupalBbRemote', () => {
     const api = fakeClient({ update });
     const remote = new DrupalBbRemote(api);
     await remote.markFailed('run-1', 'startRun boom');
-    expect(update.mock.calls[0]?.[0]).toBe('bb_run');
+    expect(update.mock.calls[0]?.[0]).toBe('bb_run/ticket');
     expect(update.mock.calls[0]?.[1]).toBe('run-1');
     const body = update.mock.calls[0]?.[2] as ResourceWriteBody;
     expect(body.attributes).toHaveProperty('state', 'failed');
@@ -1461,7 +1497,7 @@ describe('DrupalBbRemote', () => {
     const remote = new DrupalBbRemote(fakeClient({ update, resource }));
     await remote.finalizeRun('run-1', 'HUGE TRANSCRIPT', CLOSE_METRICS);
     expect(update).toHaveBeenCalledTimes(2);
-    expect(resource).toHaveBeenCalledWith('bb_run', 'run-1');
+    expect(resource).toHaveBeenCalledWith('bb_run/ticket', 'run-1');
     const fallback = update.mock.calls[1]?.[2] as ResourceWriteBody;
     expect(fallback.attributes).toMatchObject({
       closed: true,
@@ -1824,7 +1860,7 @@ describe('DrupalBbRemote', () => {
 
     expect(fetchRunLog).toHaveBeenCalledWith('run-9');
     const body = update.mock.calls.at(-1)?.[2] as ResourceWriteBody;
-    expect(update.mock.calls.at(-1)?.[0]).toBe('bb_run');
+    expect(update.mock.calls.at(-1)?.[0]).toBe('bb_run/ticket');
     expect(update.mock.calls.at(-1)?.[1]).toBe('run-9');
     expect(body.attributes).toHaveProperty(
       'log',
@@ -1849,7 +1885,7 @@ describe('DrupalBbRemote', () => {
 
     await remote.appendRunNote('run-9', 'worktree already absent at /repo/wt');
 
-    expect(collection).toHaveBeenCalledWith('bb_run');
+    expect(collection).toHaveBeenCalledWith('bb_run/ticket');
     expect(col.where).toHaveBeenCalledWith('id', '=', 'run-9');
     expect(col.fields).toHaveBeenCalledWith(['id', 'run_log_storage_allowed']);
   });
@@ -2305,6 +2341,21 @@ describe('preview session and host (zero-config previews)', () => {
     });
   });
 
+  it.each([
+    ['bb-box-1', { host: 'bb-box-1' }],
+    [null, { host: null }],
+    [undefined, {}],
+  ])('vpnSession returns the host %s as %j', async (host, expected) => {
+    const post = vi.fn(async () => ({
+      data: { attributes: { login_server: null, host } },
+    }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    expect(await remote.vpnSession('runner-1')).toEqual({
+      login_server: null,
+      ...expected,
+    });
+  });
+
   it('vpnSession refuses an answer without a login server field', async () => {
     const post = vi.fn(async () => ({ data: { attributes: {} } }));
     const remote = new DrupalBbRemote(fakeClient({ post }));
@@ -2350,5 +2401,346 @@ describe('preview session and host (zero-config previews)', () => {
     await expect(remote.previewHost('r', 'T-1', 'web')).rejects.toThrow(
       /no preview host/,
     );
+  });
+});
+
+describe('DrupalBbRemote threads', () => {
+  const claim = { leaseSeconds: 300, conductorId: 'c1' };
+
+  it('asks for threads only when the runner accepts them', async () => {
+    const api = fakeClient({ post: vi.fn(async () => ({ data: null })) });
+    const remote = new DrupalBbRemote(api);
+    await remote.claimNext({ ...claim, acceptsThreads: true });
+    await remote.claimNext(claim);
+    await remote.claimNext({ ...claim, acceptsThreadLabels: true });
+    const sent = vi
+      .mocked(api.post)
+      .mock.calls.map(
+        ([, body]) =>
+          (body as { data: { attributes: object } }).data.attributes,
+      );
+    expect(sent[0]).toMatchObject({ accepts_threads: true });
+    expect(sent[0]).not.toHaveProperty('accepts_thread_labels');
+    expect(sent[1]).not.toHaveProperty('accepts_threads');
+    expect(sent[2]).toMatchObject({ accepts_thread_labels: true });
+  });
+
+  it('tells a claimed thread run from a ticket run', async () => {
+    const api = fakeClient({
+      post: vi.fn(async () => ({
+        data: {
+          id: 'run-9',
+          attributes: { state_at_start: 'thread', drupal_internal__id: 9 },
+          relationships: { thread_id: { data: { id: 'thr-9' } } },
+        },
+      })),
+    });
+    expect(
+      await new DrupalBbRemote(api).claimNext({
+        ...claim,
+        acceptsThreads: true,
+      }),
+    ).toEqual({
+      runUuid: 'run-9',
+      runId: 9,
+      threadUuid: 'thr-9',
+      stateAtStart: 'thread',
+      handler: 'thread',
+    });
+  });
+
+  it('reads a thread with its project and workspace', async () => {
+    const get = vi.fn(async () => ({
+      data: {
+        id: 'thr-9',
+        attributes: { title: 'Why?', state: 'running' },
+        relationships: { project_id: { data: { type: 'p', id: 'proj' } } },
+      },
+      included: [
+        {
+          type: 'p',
+          id: 'proj',
+          attributes: { name: 'Shop' },
+          relationships: { group_id: { data: { type: 'g', id: 'grp' } } },
+        },
+        {
+          type: 'g',
+          id: 'grp',
+          relationships: { workspace_id: { data: { type: 'w', id: 'ws' } } },
+        },
+        { type: 'w', id: 'ws', attributes: { name: 'Acme' } },
+      ],
+    }));
+    const remote = new DrupalBbRemote(fakeClient({ get }));
+    expect(await remote.threads.get('thr-9')).toEqual({
+      uuid: 'thr-9',
+      title: 'Why?',
+      projectId: 'proj',
+      projectName: 'Shop',
+      workspaceId: 'ws',
+      workspaceName: 'Acme',
+      labels: [],
+      state: 'running',
+    });
+    // A server that knows no thread labels refuses to include them.
+    expect(get.mock.calls).toEqual([
+      [
+        'bb_thread/bb_thread/thr-9?include=project_id.group_id.workspace_id,ticket_id.ticket_type,ticket_id.sub_tickets',
+      ],
+    ]);
+  });
+
+  const labelled = (included: object[]) =>
+    new DrupalBbRemote(
+      fakeClient({
+        get: vi.fn(async (path: string) => ({
+          data: {
+            id: 'thr-9',
+            relationships: {
+              labels: {
+                data: [
+                  { type: 'l', id: 'l1' },
+                  { type: 'l', id: 'l2' },
+                ],
+              },
+            },
+          },
+          ...(path.endsWith('?include=labels') ? { included } : {}),
+        })),
+      }),
+    );
+
+  it('reads the names of its labels', async () => {
+    const thread = await labelled([
+      { type: 'l', id: 'l2', attributes: { name: 'runtime:docker' } },
+      { type: 'l', id: 'l1', attributes: { name: 'agent:sonnet' } },
+    ]).threads.get('thr-9');
+    expect(thread.labels).toEqual(['agent:sonnet', 'runtime:docker']);
+  });
+
+  it('reads its state after the names of its labels', async () => {
+    let state = 'running';
+    const get = vi.fn(async (path: string) => {
+      const doc = {
+        data: {
+          id: 'thr-9',
+          attributes: { state },
+          relationships: { labels: { data: [{ type: 'l', id: 'l1' }] } },
+        },
+        included: [{ type: 'l', id: 'l1', attributes: { name: 'agent:opus' } }],
+      };
+      // The rename to agent:opus ended the thread, seen only by a later read.
+      if (path.endsWith('?include=labels')) state = 'ended';
+      return doc;
+    });
+    const remote = new DrupalBbRemote(fakeClient({ get }));
+    expect((await remote.threads.get('thr-9')).state).toBe('ended');
+  });
+
+  it('refuses a thread with a label it cannot read, instead of dropping it', async () => {
+    await expect(
+      labelled([
+        { type: 'l', id: 'l1', attributes: { name: 'agent:sonnet' } },
+      ]).threads.get('thr-9'),
+    ).rejects.toThrow('a label of the thread is not readable');
+  });
+
+  it('reads what the worktree of a thread starts from', async () => {
+    const read = (
+      ticket: unknown,
+      included: unknown[] = [],
+      repository: unknown = { default_branch: 'next' },
+    ) =>
+      new DrupalBbRemote(
+        fakeClient({
+          get: vi.fn(async () => ({
+            data: {
+              id: 'thr-9',
+              attributes: { title: 'Try', branch_name: 'thread/0123456789ab' },
+              relationships: {
+                project_id: { data: { type: 'p', id: 'proj' } },
+                ticket_id: { data: ticket },
+              },
+            },
+            included: [
+              { type: 'p', id: 'proj', attributes: { repository } },
+              ...included,
+            ],
+          })),
+        }),
+      ).threads.get('thr-9');
+    const ref = { type: 't', id: 'tick' };
+    expect(await read(null)).toEqual({
+      uuid: 'thr-9',
+      title: 'Try',
+      labels: [],
+      state: '',
+      projectId: 'proj',
+      branchName: 'thread/0123456789ab',
+      defaultBranch: 'next',
+    });
+    expect(await read(null, [], null)).toMatchObject({ defaultBranch: 'main' });
+    expect(
+      await read(ref, [
+        {
+          ...ref,
+          attributes: {
+            identifier: 'SHOP-1',
+            branch_name: 'feat/one',
+            base_branch: 'next',
+          },
+        },
+      ]),
+    ).toMatchObject({
+      ticket: {
+        identifier: 'SHOP-1',
+        branchName: 'feat/one',
+        baseBranch: 'next',
+      },
+    });
+    // Starting from the default branch instead would hide the ticket's work.
+    await expect(read(ref)).rejects.toThrow(/ticket of the thread/);
+  });
+
+  it('reads the ticket of a thread and its readable children without a branch', async () => {
+    const read = (ticket: unknown, included: unknown[] = []) =>
+      new DrupalBbRemote(
+        fakeClient({
+          get: vi.fn(async () => ({
+            data: {
+              id: 'thr-9',
+              attributes: { title: 'Ask' },
+              relationships: { ticket_id: { data: ticket } },
+            },
+            included,
+          })),
+        }),
+      ).threads.get('thr-9');
+    const ref = { type: 't', id: 'tick' };
+    const thread = await read(ref, [
+      {
+        ...ref,
+        attributes: {
+          identifier: 'SHOP-1',
+          title: 'Checkout',
+          state: 'plan',
+          branch_name: 'feat/one',
+        },
+        relationships: {
+          ticket_type: { data: { type: 'term', id: 'type' } },
+          sub_tickets: {
+            data: [
+              { type: 't', id: 'child' },
+              { type: 't', id: 'hidden' },
+            ],
+          },
+        },
+      },
+      { type: 'term', id: 'type', attributes: { name: 'epic' } },
+      {
+        type: 't',
+        id: 'child',
+        attributes: { identifier: 'SHOP-2', title: 'Pay', state: 'done' },
+      },
+    ]);
+    expect(thread.ticket).toEqual({
+      uuid: 'tick',
+      identifier: 'SHOP-1',
+      title: 'Checkout',
+      type: 'epic',
+      state: 'plan',
+      branchName: 'feat/one',
+      children: [{ identifier: 'SHOP-2', title: 'Pay', state: 'done' }],
+    });
+    expect(thread).not.toHaveProperty('defaultBranch');
+    await expect(read(ref)).rejects.toThrow(/ticket of the thread/);
+    // The server takes a deleted ticket off its threads.
+    expect(await read(null)).not.toHaveProperty('ticket');
+  });
+
+  it("reads a thread's branch without what the thread refers to", async () => {
+    const branchOf = (branch_name: unknown) => {
+      const get = vi.fn(async () => ({
+        data: {
+          id: 'thr-9',
+          attributes: { branch_name },
+          relationships: { ticket_id: { data: { type: 't', id: 'tick' } } },
+        },
+      }));
+      return new DrupalBbRemote(fakeClient({ get })).threads.branchOf('thr-9');
+    };
+    expect(await branchOf('thread/0123456789ab')).toBe('thread/0123456789ab');
+    expect(await branchOf(null)).toBeUndefined();
+  });
+
+  it('writes a thread run to the thread resource', async () => {
+    const api = fakeClient();
+    const { threads } = new DrupalBbRemote(api);
+    await threads.markRunning('r', { agent: 'claude', startedAt: 5 });
+    await threads.markFailed('r', 'no terminal');
+    await threads.closeRun('r');
+    await threads.saveWorktree('r', '/wt/thread');
+    const kept = { path: '/wt/thread', reason: 'It has uncommitted files.' };
+    await threads.closeRun('r', kept);
+    const calls = vi.mocked(api.update).mock.calls;
+    expect(calls.map(([type, id]) => [type, id])).toEqual(
+      Array(5).fill(['bb_run/thread', 'r']),
+    );
+    const attrs = calls.map(([, , body]) => body.attributes);
+    expect(attrs[0]).toMatchObject({
+      state: 'running',
+      agent: 'claude',
+      started_at: 5,
+    });
+    // Open until its terminal is closed.
+    expect(attrs[1]).toEqual({ state: 'failed', error_log: 'no terminal' });
+    expect(attrs[2]).toEqual({ closed: true, closed_date: expect.any(Number) });
+    expect(attrs[3]).toEqual({ worktree_path: '/wt/thread' });
+    // In the one write that closes the run, so neither can be lost.
+    expect(attrs[4]).toEqual({
+      worktree_path: '/wt/thread',
+      worktree_kept: 'It has uncommitted files.',
+      closed: true,
+      closed_date: expect.any(Number),
+    });
+  });
+
+  it('lists the thread runs that are not closed', async () => {
+    const col = fakeCollection({
+      list: [
+        fakeResource(
+          'run-1',
+          {
+            drupal_internal__id: 4,
+            state: 'cancelled',
+            worktree_path: '/wt/thread',
+          },
+          { thread_id: 'thr-1' },
+        ),
+      ],
+    });
+    const api = fakeClient({ collection: vi.fn(() => col) });
+    expect(await new DrupalBbRemote(api).threads.openRuns('c1')).toEqual([
+      {
+        runUuid: 'run-1',
+        runId: 4,
+        threadUuid: 'thr-1',
+        state: 'cancelled',
+        worktreePath: '/wt/thread',
+      },
+    ]);
+    expect(api.collection).toHaveBeenCalledWith('bb_run/thread');
+    expect(col.where).toHaveBeenCalledWith('closed', '=', '0');
+  });
+
+  it('takes a server without thread runs as one that has none', async () => {
+    const failing = (status: number) => {
+      const col = fakeCollection();
+      vi.mocked(col.list).mockRejectedValue(new HttpError(status, 'no'));
+      return new DrupalBbRemote(fakeClient({ collection: vi.fn(() => col) }))
+        .threads;
+    };
+    expect(await failing(404).openRuns('c1')).toEqual([]);
+    await expect(failing(500).openRuns('c1')).rejects.toThrow('no');
   });
 });

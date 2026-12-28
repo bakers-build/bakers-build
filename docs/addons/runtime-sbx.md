@@ -48,12 +48,12 @@ A ticket label `runtime:system` overrides `runtime.default: 'sbx'`.
 - **Holds:** a failed setup, kit builds included, holds the ticket 5 minutes with sbx's error; so
   does a sandbox without `node`, or with another workload, mounts, kits or arguments; a ticket
   comment names `sbx rm <name>`.
-- **Runs:** the agent starts with `sbx exec` in a work tree on the sandbox's own disk, at the
+- **Runs:** start with `sbx exec` in a work tree on the sandbox's own disk, at the
   host's branch tip; uncommitted work does not carry over.
 - **Provisioning:** `provision_up` runs inside the sandbox; use `ddev`, not `provision_exec`.
-- **Tunnels:** `bakers ports` shares DDEV via `sbx ports`; an older router (before
+- **Tunnels:** `bakers ports` shares DDEV and the sandbox's processes via `sbx ports`; an older router (before
   `router_bind_all_interfaces`) needs `ddev poweroff`.
-- **Commits:** the Git directory is mounted from the host, so commits survive the sandbox;
+- **Commits:** the Git directory is mounted from the host, so commits survive;
   `forge_push` checks and pushes them.
 - **Run token:** stays on the host; tools and `bakers ports` go through the sbx MCP gateway.
 - **Credentials:** only as [sbx secrets](/addons/runtime-sbx/secrets); a subscription token is the

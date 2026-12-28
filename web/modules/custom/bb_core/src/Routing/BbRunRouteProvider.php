@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Routing;
 
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\entity\Routing\AdminHtmlRouteProvider;
 use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Symfony\Component\Routing\Route;
 
 /**
@@ -56,6 +59,28 @@ final class BbRunRouteProvider extends AdminHtmlRouteProvider {
   protected function getCanonicalRoute(EntityTypeInterface $entity_type): ?Route {
     $route = parent::getCanonicalRoute($entity_type);
     return $route === NULL ? NULL : $this->pinProductView($route, 'bb_run.full');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function getAddFormRoute(EntityTypeInterface $entity_type): ?Route {
+    // The path carries no bundle, and only a claim creates a thread's run.
+    return parent::getAddFormRoute($entity_type)?->setRequirement('_entity_create_access', 'bb_run:ticket');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function getEditFormRoute(EntityTypeInterface $entity_type): ?Route {
+    return parent::getEditFormRoute($entity_type)?->setRequirement('_custom_access', self::class . '::editAccess');
+  }
+
+  /**
+   * Only a ticket's run has the page its edit form returns to.
+   */
+  public static function editAccess(BbRunInterface $bb_run): AccessResultInterface {
+    return AccessResult::allowedIf($bb_run instanceof TicketRun)->addCacheableDependency($bb_run);
   }
 
   /**

@@ -1,0 +1,9 @@
+{#
+/**
+ * @file
+ * Fields of a proposed time entry, stacked or in `#bb_columns` columns.
+ *
+ * @see \Drupal\bb_track\Form\ProposedEntryLayout::arrange()
+ */
+#}
+{{ include('bb_theme:zone', { inset: 'none', gap: 'md', columns: element['#bb_columns']|default(1), content: children }, with_context = false) }}

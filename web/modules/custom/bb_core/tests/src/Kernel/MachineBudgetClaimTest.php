@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\bb_core\Claim\ClaimConflictException;
@@ -66,7 +66,7 @@ final class MachineBudgetClaimTest extends KernelTestBase {
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_project',
       'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_comment',
-      'bb_run', 'bb_term', 'file',
+      'bb_thread', 'bb_run', 'bb_term', 'file',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -162,8 +162,8 @@ final class MachineBudgetClaimTest extends KernelTestBase {
   /**
    * Returns the claim service.
    */
-  private function claimService(): TicketClaimService {
-    return $this->container->get('bb_core.ticket_claim');
+  private function claimService(): RunClaimService {
+    return $this->container->get('bb_core.run_claim');
   }
 
   /**
@@ -188,7 +188,7 @@ final class MachineBudgetClaimTest extends KernelTestBase {
     $second = $this->createConductor($owner, 'second-host', $this->createMachine($owner, 'second', 1));
     $this->claimService()->claim($this->createAssignedTicket('OTHER-FIRST', $first), $first);
     $target = $this->createAssignedTicket('OTHER-SECOND', $second);
-    $this->assertSame((int) $target->id(), $this->claimService()->claimNext($second)?->getTicketId());
+    $this->assertSame((int) $target->id(), (int) $this->claimService()->claimNext($second)?->get('ticket_id')->target_id);
   }
 
   /**
@@ -201,7 +201,7 @@ final class MachineBudgetClaimTest extends KernelTestBase {
     $target = $this->createAssignedTicket('LOCKED-TARGET', $conductor);
     // Kernel tests default to a null lock; use independent real lock owners.
     $this->container->set('lock', new DatabaseLockBackend($this->container->get('database')));
-    $this->container->set('bb_core.ticket_claim', NULL);
+    $this->container->set('bb_core.run_claim', NULL);
     $peer = new DatabaseLockBackend($this->container->get('database'));
     $name = 'bb_machine:' . $machine->id();
     $this->assertTrue($peer->acquire($name));
@@ -215,7 +215,7 @@ final class MachineBudgetClaimTest extends KernelTestBase {
     finally {
       $peer->release($name);
     }
-    $this->assertSame((int) $target->id(), $this->claimService()->claimNext($conductor)?->getTicketId());
+    $this->assertSame((int) $target->id(), (int) $this->claimService()->claimNext($conductor)?->get('ticket_id')->target_id);
     $this->assertNull($this->claimService()->claimNext($conductor));
   }
 
@@ -315,7 +315,7 @@ final class MachineBudgetClaimTest extends KernelTestBase {
 
     $conductor = $this->reloadConductor($conductor);
     $run = $this->claimService()->claimNext($conductor);
-    $this->assertSame((int) $first->id(), $run?->getTicketId());
+    $this->assertSame((int) $first->id(), (int) $run?->get('ticket_id')->target_id);
     $this->assertFull($conductor, 2, 1);
   }
 
@@ -329,7 +329,7 @@ final class MachineBudgetClaimTest extends KernelTestBase {
       $this->createAssignedTicket('WAITING-' . $i, $conductor);
     }
 
-    $this->assertSame((int) $first->id(), $this->claimService()->claimNext($conductor)?->getTicketId());
+    $this->assertSame((int) $first->id(), (int) $this->claimService()->claimNext($conductor)?->get('ticket_id')->target_id);
     $this->assertFull($conductor, 2, 2);
   }
 
@@ -357,7 +357,7 @@ final class MachineBudgetClaimTest extends KernelTestBase {
 
     $this->reload($first)->set('frozen', TRUE)->save();
     $this->assertSame(['SECOND'], $this->placed($machine));
-    $this->assertSame((int) $third->id(), $this->claimService()->claimNext($conductor)?->getTicketId());
+    $this->assertSame((int) $third->id(), (int) $this->claimService()->claimNext($conductor)?->get('ticket_id')->target_id);
 
     $this->transition($second, 'to_working');
     $this->transition($second, 'finish');
@@ -378,11 +378,11 @@ final class MachineBudgetClaimTest extends KernelTestBase {
     $this->reload($first)->set('frozen', FALSE)->save();
     $this->assertSame(['SECOND'], $this->placed($machine), 'unfreezing takes no place');
 
-    $this->assertSame((int) $urgent->id(), $this->claimService()->claimNext($conductor)?->getTicketId());
+    $this->assertSame((int) $urgent->id(), (int) $this->claimService()->claimNext($conductor)?->get('ticket_id')->target_id);
     $this->assertFull($conductor, 2, 2);
 
     $this->transition($second, 'cancel');
-    $this->assertSame((int) $first->id(), $this->claimService()->claimNext($conductor)?->getTicketId());
+    $this->assertSame((int) $first->id(), (int) $this->claimService()->claimNext($conductor)?->get('ticket_id')->target_id);
     $this->assertSame(['FIRST', 'URGENT'], $this->placed($machine));
   }
 

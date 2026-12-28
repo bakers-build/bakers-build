@@ -7,8 +7,10 @@
  * (BB-64). It is a plain `BAKERS_*` env entry on purpose: it rides {@link envArgs}
  * like every other pane var instead of adding a second mechanism.
  *
- * AGENT panes only — the executor's per-run tab and its layout panes. NOT the
- * workspace's own open-layout pane: that one is the human's landing pane, and the opt-in unsets `HISTFILE`. See
+ * AGENT panes only — the executor's per-run tab and its layout panes, and the
+ * pane of a thread's workspace. NOT the open-layout pane of a ticket's
+ * workspace: that one is the human's landing pane, and the opt-in unsets
+ * `HISTFILE`. See
  * `docs/runner/node.md` § Agent-pane shell marker.
  */
 export const AGENT_SHELL_ENV: Record<string, string> = {

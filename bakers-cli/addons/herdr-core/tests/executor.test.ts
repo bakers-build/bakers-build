@@ -1,12 +1,16 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { SpawnRunInput } from '@bakers-build/conductor/contract';
+import type {
+  SpawnRunInput,
+  SpawnThreadInput,
+} from '@bakers-build/conductor/contract';
 import type { ConductorLogger } from '@bakers-build/core';
 import { describe, expect, it } from 'vitest';
 import herdrCoreExecutor, {
   HcNotFound,
   HerdrCoreExecutor,
   terminalName,
+  threadTerminals,
 } from '../src/index.js';
 import { executors, scopes, worktrees } from '../src/preset.js';
 
@@ -313,5 +317,128 @@ describe('herdrCoreExecutor factory and preset', () => {
     expect(executors?.([], {}).map((p) => p.id)).toEqual(['herdr-core']);
     expect(worktrees).toBeUndefined();
     expect(scopes).toEqual(['machine', 'project']);
+  });
+});
+
+describe('HerdrCoreExecutor for threads', () => {
+  const THREAD = '1a2b3c4d-0000-4000-8000-000000000001';
+  const threadInput: SpawnThreadInput = {
+    thread: { uuid: THREAD, title: 'Why is the build so slow today?' },
+    run: { uuid: 'run-uuid', id: 7, handler: 'claude' },
+    workspacePath: '/repo',
+    instructions: null,
+    command: 'claude',
+  };
+
+  it('starts the agent in the checkout, in a terminal named after the thread', async () => {
+    const { hc, requests } = fakeHc();
+    await new HerdrCoreExecutor(
+      { launch_watch: INSTANT_WATCH },
+      hc,
+      undefined,
+      threadTerminals,
+    ).startRun(threadInput);
+    const params = requests[0]?.params;
+    expect(params?.cwd).toBe('/repo');
+    // hc takes 32 characters; the id is never cut.
+    expect(params?.name).toBe('thread--why-is-the-buil-1a2b3c4d');
+    expect(params?.labels).toEqual({ 'bakers.thread': THREAD });
+  });
+
+  it('ends only the terminals labelled with its thread', async () => {
+    const { hc, calls } = fakeHc({
+      terminals: [{ address: 't4', name: 'thread--x-1a2b3c4d', state: 'live' }],
+    });
+    await new HerdrCoreExecutor({}, hc, undefined, threadTerminals).cleanupRun(
+      THREAD,
+      7,
+    );
+    expect(calls).toEqual([
+      ['ls', '--all', '--label', `bakers.thread=${THREAD}`, '--json'],
+      ['kill', 't4', '--json'],
+      ['rm', 't4', '--json'],
+    ]);
+  });
+
+  it('takes a terminal that is already gone as ended', async () => {
+    const { hc, calls } = fakeHc();
+    await expect(
+      new HerdrCoreExecutor({}, hc, undefined, threadTerminals).cleanupRun(
+        THREAD,
+        7,
+      ),
+    ).resolves.toBeUndefined();
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    'ls',
+    'kill',
+  ])('reports a failed %s, so the runner tries again', async (failOn) => {
+    const { hc } = fakeHc({
+      terminals: [{ address: 't4', state: 'live' }],
+      failOn,
+    });
+    await expect(
+      new HerdrCoreExecutor({}, hc, undefined, threadTerminals).cleanupRun(
+        THREAD,
+        7,
+      ),
+    ).rejects.toThrow(`hc ${failOn} failed`);
+  });
+
+  it.each([
+    ['a live terminal', [{ address: 't4', state: 'live' }], true],
+    ['only a finished one', [{ address: 't4', state: 'finished' }], false],
+    ['none', [], false],
+  ])('looks for its terminal and finds %s', async (_name, terminals, found) => {
+    const { hc, calls } = fakeHc({ terminals });
+    await expect(
+      new HerdrCoreExecutor({}, hc, undefined, threadTerminals).hasTerminal(
+        THREAD,
+      ),
+    ).resolves.toBe(found);
+    expect(calls).toEqual([
+      ['ls', '--all', '--label', `bakers.thread=${THREAD}`, '--json'],
+    ]);
+  });
+
+  it.each([
+    ['a failed ls', { failOn: 'ls' }],
+    ['no list', { terminals: 'none' }],
+    ['a terminal without state', { terminals: [{ address: 't4' }] }],
+  ])('does not take %s for a missing terminal', async (_name, opts) => {
+    await expect(
+      new HerdrCoreExecutor(
+        {},
+        fakeHc(opts).hc,
+        undefined,
+        threadTerminals,
+      ).hasTerminal(THREAD),
+    ).rejects.toThrow();
+  });
+
+  it.each([
+    ['no list', 'none'],
+    ['a terminal without state', [{ address: 't4' }]],
+  ])('does not take %s for a closed terminal, unlike a ticket run', async (_name, terminals) => {
+    const { hc } = fakeHc({ terminals });
+    await expect(
+      new HerdrCoreExecutor({}, hc, undefined, threadTerminals).cleanupRun(
+        THREAD,
+        7,
+      ),
+    ).rejects.toThrow('unreadable');
+    await expect(
+      new HerdrCoreExecutor({}, hc).cleanupRun('feat/x', 7),
+    ).resolves.toBeUndefined();
+  });
+
+  it('is what the addon hands out for threads', async () => {
+    const executor = await herdrCoreExecutor().createThreadExecutor?.(
+      {} as never,
+      { logger: spyLogger().logger },
+    );
+    expect(executor?.id).toBe('herdr-core');
   });
 });

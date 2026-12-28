@@ -1,0 +1,33 @@
+{# A Chart.js widget, built like flow-chart: the markup carries the model in
+   `data-threshold-chart` and threshold-chart.src.js paints the canvas. What the
+   critical colour says stands in `status` in words, and the exact values are
+   plain markup, so nothing depends on the canvas. #}
+{# A limit without a value is no limit. #}
+{% set limit = (limit.value ?? null) is null ? null : limit %}
+{% set model = { points: points, limit: limit, end_label: end_label|default(''), ticks: ticks, dates: dates|default([]) } %}
+<section{{ (attributes ?: create_attribute()).addClass(['min-w-0', 'flex', 'flex-col', 'gap-group', 'py-group']) }}>
+  <div class="flex flex-wrap items-baseline gap-x-inline gap-y-inline-xs">
+    <h2 class="m-0 text-section-title text-title">{{ label }}</h2>
+    {% if caption %}
+      <p class="m-0 text-meta text-text-light">{{ caption }}</p>
+    {% endif %}
+  </div>
+  {% if status %}
+    <p class="m-0 text-body-strong {{ over ? 'text-state-unassigned-ink' : 'text-text' }}">{{ status }}</p>
+  {% endif %}
+  {% if points is empty %}
+    <p class="m-0 text-body text-text">No amounts recorded yet.</p>
+  {% else %}
+  <div class="relative w-full h-72" data-threshold-chart="{{ model|json_encode|e('html_attr') }}">
+    <canvas class="block w-full h-full" role="img" aria-label="{{ [label, end_label, limit.label|default(''), status]|filter(part => part)|join(', ') }}"></canvas>
+  </div>
+  <details class="text-meta text-text-light">
+    <summary class="w-fit max-md:inline-flex max-md:items-center max-md:min-h-touch cursor-pointer rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">Exact values</summary>
+    <ul class="mt-inline p-0 m-0 list-none text-meta text-text">
+      {% for point in points %}
+        <li>{{ point.label|default(point.at) }} · {{ point.value_label|default(point.value) }}</li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>

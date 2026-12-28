@@ -1,0 +1,111 @@
+{
+  "role": "reference",
+  "source": {
+    "kind": "figma",
+    "identity": "https://www.figma.com/design/sr31HfHNWbCeNsxvXbt4wv?node-id=1309-9240",
+    "revision": "d116fc2d15419924a8be5964074a3d859169fb89e5ac10f28c1045505fb38d39"
+  },
+  "elements": [
+    {
+      "id": "insights-overview",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:9241"
+      },
+      "states": [
+        {
+          "name": "overview",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1823
+        }
+      ]
+    },
+    {
+      "id": "insights-budgets",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:9825"
+      },
+      "states": [
+        {
+          "name": "budgets",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1171
+        }
+      ]
+    },
+    {
+      "id": "insights-billing-report",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:10233"
+      },
+      "states": [
+        {
+          "name": "billing-report",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1021
+        }
+      ]
+    },
+    {
+      "id": "insights-billing-sheets",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:10705"
+      },
+      "states": [
+        {
+          "name": "billing-sheets",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 900
+        }
+      ]
+    },
+    {
+      "id": "insights-billing-sheet",
+      "locator": {
+        "kind": "figma-node",
+        "value": "1309:11077"
+      },
+      "states": [
+        {
+          "name": "billing-sheet-draft",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 900
+        }
+      ]
+    }
+  ],
+  "assets_dir": "assets"
+}

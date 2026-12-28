@@ -2,7 +2,7 @@
 // Consumers: features/week-sheet.feature, features/time-proposal.feature,
 // features/manual-worklog.feature.
 import { randomUUID } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { Given, Then, When } from '../../bdd.fixtures';
 import { php } from '../drush';
 import { openDialog, openInDialog } from '../dialog';
@@ -35,21 +35,142 @@ When('I save the week', async ({ page }) => {
 Then('the week grid row {string} on {string} shows the error {string}', async ({ page }, row: string, column: string, error: string) => {
   const input = (await gridCell(page, row, column)).locator('input[type="text"]');
   await expect(input).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.locator(`[id="${await input.getAttribute('aria-describedby')}"]`)).toHaveText(error);
+  await expect(page.locator(`[id="${await input.getAttribute('aria-describedby')}"]`)).toHaveText(`${column} · ${error}`);
 });
 
-Then('the week grid row {string} on {string} is locked', async ({ page }, row: string, column: string) => {
+Then('the week grid row {string} on {string} opens its entries in a dialog', async ({ page }, row: string, column: string) => {
   const cell = await gridCell(page, row, column);
   await expect(cell.locator('input[type="text"]')).toHaveCount(0);
-  await expect(cell.getByRole('link')).toHaveText(/entries$/);
+  await expect(cell.getByRole('link')).toHaveAccessibleName(/, \d+ entries, edit(, proposed)?$/);
 });
 
+When('I open the entries of the week grid row {string} on {string}', async ({ page }, row: string, column: string) => {
+  await openInDialog(page, (await gridCell(page, row, column)).getByRole('link'));
+});
+
+When('I open the entries of the week grid row {string} on {string} with the keyboard', async ({ page }, row: string, column: string) => {
+  await openInDialog(page, (await gridCell(page, row, column)).getByRole('link'), (link) => link.press('Enter'));
+});
+
+/** The card of one entry in the open cell dialog, counted from 1. */
+function entryCard(page: Page, number: number) {
+  return openDialog(page).getByRole('group', { name: `Entry ${number}`, exact: true });
+}
+
+/** Runs an action that rebuilds the dialog, and waits for the rebuilt one. */
+async function rebuildsDialog(page: Page, action: () => Promise<void>): Promise<void> {
+  const answered = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/time/week/cell/'));
+  await action();
+  await answered;
+}
+
+When('I fill entry {int} of the cell with {string} described as {string}', async ({ page }, number: number, duration: string, description: string) => {
+  await entryCard(page, number).getByRole('textbox', { name: /^Duration/ }).fill(duration);
+  await entryCard(page, number).getByRole('textbox', { name: 'Description' }).fill(description);
+});
+
+When('I mark entry {int} of the cell as non-billable', async ({ page }, number: number) => {
+  await entryCard(page, number).getByRole('checkbox', { name: 'Non-billable' }).check();
+});
+
+When('I add an entry to the cell', async ({ page }) => {
+  const count = await openDialog(page).getByRole('group', { name: /^Entry \d+$/ }).count();
+  await rebuildsDialog(page, () => openDialog(page).getByRole('button', { name: 'Add entry', exact: true }).click());
+  await expect(entryCard(page, count + 1).getByRole('textbox', { name: /^Duration/ })).toBeFocused();
+});
+
+/** Removes an entry; the later ones move up. */
+async function removeEntry(page: Page, number: number, press: (button: Locator) => Promise<void>): Promise<void> {
+  const cards = openDialog(page).getByRole('group', { name: /^Entry \d+$/ });
+  const count = await cards.count();
+  await rebuildsDialog(page, () => press(entryCard(page, number).getByRole('button', { name: `Remove entry ${number}`, exact: true })));
+  await expect(cards).toHaveCount(count - 1);
+}
+
+When('I remove entry {int} of the cell', async ({ page }, number: number) => {
+  await removeEntry(page, number, (button) => button.click());
+});
+
+When('I remove entry {int} of the cell with the keyboard', async ({ page }, number: number) => {
+  await removeEntry(page, number, (button) => button.press('Enter'));
+  await expect(openDialog(page).getByRole('button', { name: 'Add entry', exact: true })).toBeFocused();
+});
+
+When('I apply the entries', async ({ page }) => {
+  await rebuildsDialog(page, () => openDialog(page).getByRole('button', { name: 'Apply', exact: true }).click());
+});
+
+When('I type {string} into entry {int} of the cell and press Enter', async ({ page }, duration: string, number: number) => {
+  const input = entryCard(page, number).getByRole('textbox', { name: /^Duration/ });
+  await input.fill(duration);
+  await rebuildsDialog(page, () => input.press('Enter'));
+});
+
+Then('entry {int} of the cell has the focus and shows {string}', async ({ page }, number: number, error: string) => {
+  const input = entryCard(page, number).getByRole('textbox', { name: /^Duration/ });
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(input).toHaveAccessibleDescription(error);
+  // At the field only, not again above the form.
+  await expect(openDialog(page).getByText(error)).toHaveCount(1);
+});
+
+Then('the time dialog fits the screen', async ({ page }) => {
+  expect(await openDialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+});
+
+Given('{string} has no time on {string} for project {string}', async ({}, account: string, date: string, project: string) => {
+  // A retry starts without what an earlier attempt left.
+  php(
+    '$s = \\Drupal::entityTypeManager()->getStorage("bb_track_worklog");' +
+      `$u = current(\\Drupal::entityTypeManager()->getStorage("user")->loadByProperties(["name" => "${safe(account)}"]));` +
+      `$s->delete($s->loadByProperties(["owner_user_id" => $u->id(), "work_date" => "${safe(date)}", "project_id" => ${projectId(project)}]));`,
+  );
+});
+
+/** The id of a project, by name. */
+function projectId(name: string): string {
+  return php(`print current(\\Drupal::entityTypeManager()->getStorage("bb_project")->loadByProperties(["name" => "${safe(name)}"]))->id();`);
+}
+
+When('I visit the entries of {string} on {string}', async ({ page }, project: string, date: string) => {
+  await page.goto(`/time/week/cell/${date}/${projectId(project)}/0`);
+});
+
+When('I visit the day {string} filtered by project {string}', async ({ page }, date: string, project: string) => {
+  await page.goto(`/bakers/time?mode=day&date=${date}&project=${projectId(project)}`);
+});
+
+/** A cell says what its value is in the input's name, after the row. */
+async function expectCellState(page: Page, row: string, column: string, name: RegExp): Promise<void> {
+  await expect((await gridCell(page, row, column)).getByRole('textbox')).toHaveAccessibleName(name);
+}
+
 Then('the week grid row {string} on {string} is marked Proposed', async ({ page }, row: string, column: string) => {
-  await expect((await gridCell(page, row, column)).getByText('Proposed', { exact: true })).toBeVisible();
+  await expectCellState(page, row, column, /, proposed$/);
 });
 
 Then('the week grid row {string} on {string} is not marked Proposed', async ({ page }, row: string, column: string) => {
-  await expect((await gridCell(page, row, column)).getByText('Proposed', { exact: true })).toHaveCount(0);
+  await expectCellState(page, row, column, /(?<!, proposed)$/);
+});
+
+Then('the week grid row {string} on {string} is marked a day off', async ({ page }, row: string, column: string) => {
+  await expectCellState(page, row, column, /, day off$/);
+});
+
+Then('the week shows the card {string} marked {string}', async ({ page }, title: string, badge: string) => {
+  await expect(page.getByRole('region', { name: title, exact: true }).getByText(badge, { exact: true })).toBeVisible();
+});
+
+Then('the week shows no card', async ({ page }) => {
+  await expect(page.getByRole('region', { name: /^(Time proposal for review|This week is not submitted)$/ })).toHaveCount(0);
+});
+
+Then("the week grid marks only today's column as {string}", async ({ page }, mark: string) => {
+  const marked = page.getByRole('table').getByRole('columnheader', { name: new RegExp(`\\b${mark}\\b`) });
+  await expect(marked).toHaveCount(1);
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit' }).format(new Date());
+  await expect(marked).toContainText(day.replace(',', ''));
 });
 
 Then('{string} of {string} on {string} totals {int} seconds', async ({}, account: string, project: string, date: string, seconds: number) => {
@@ -106,10 +227,60 @@ Then('no proposed entry of the proposal is left', async () => {
   expect(Number(count)).toBe(0);
 });
 
-When('I discard the proposal', async ({ page }) => {
-  await page.getByRole('button', { name: 'Discard proposal', exact: true }).click();
-  await page.waitForLoadState('domcontentloaded');
+When('I open the week of {string}', async ({ page }, date: string) => {
+  await page.goto(`/bakers/time?mode=week&date=${date}`);
   await markDocument(page);
+});
+
+When('I press {string}', async ({ page }, name: string) => {
+  const loaded = page.waitForEvent('load');
+  await page.getByRole('button', { name, exact: true }).click();
+  await loaded;
+  await markDocument(page);
+});
+
+When('I follow the link {string}', async ({ page }, name: string) => {
+  // A link that opens another page may carry an arrow after its text.
+  await page.getByRole('link', { name: new RegExp(`^${name}\\s*→?$`) }).click();
+  await page.waitForLoadState('domcontentloaded');
+});
+
+When('I press Enter in the week grid row {string} on {string}', async ({ page }, row: string, column: string) => {
+  await (await gridCell(page, row, column)).locator('input[type="text"]').focus();
+  await submitWithEnter(page);
+});
+
+Then('only the days {string} offer Save and Discard', async ({ page }, days: string) => {
+  const names = await page.getByRole('table').getByRole('columnheader').getByRole('button')
+    .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
+  expect(names).toEqual(days.split(', ').flatMap((day) => [`Save ${day}`, `Discard ${day}`]));
+});
+
+Then('the proposal card says {string}', async ({ page }, text: string) => {
+  await expect(page.getByRole('region', { name: 'Time proposal for review', exact: true })).toContainText(text);
+});
+
+Then('the page announces {string}', async ({ page }, text: string) => {
+  await expect(page.getByRole('status').filter({ hasText: text })).toBeVisible();
+});
+
+When('I ask to discard the proposal', async ({ page }) => {
+  await openInDialog(page, page.getByRole('link', { name: 'Discard proposal', exact: true }));
+});
+
+Then('the dialog says {string}', async ({ page }, text: string) => {
+  await expect(openDialog(page).getByText(text, { exact: true })).toBeVisible();
+});
+
+When('I cancel the dialog with the keyboard', async ({ page }) => {
+  await tabTo(page, (el) => el.matches('dialog[open] [data-dialog-cancel]') && el.textContent?.trim() === 'Cancel', 'Cancel');
+  await page.keyboard.press('Enter');
+  await expect(openDialog(page)).toHaveCount(0);
+});
+
+When('I confirm discarding the proposal', async ({ page }) => {
+  await openDialog(page).getByRole('button', { name: 'Discard proposal', exact: true }).click();
+  await expect(openDialog(page)).toHaveCount(0);
 });
 
 When('I open the proposed entry dated {string}', async ({ page }, date: string) => {
@@ -121,8 +292,10 @@ When('I open the proposed entry dated {string}', async ({ page }, date: string) 
   await page.goto(`/time/${uuid}/edit`);
 });
 
-Then('I see the Submit action', async ({ page }) => {
-  await expect(page.getByRole('button', { name: 'Submit', exact: true })).toBeVisible();
+When('I submit the week', async ({ page }) => {
+  await page.getByRole('button', { name: 'Submit week', exact: true }).click();
+  await page.waitForLoadState('domcontentloaded');
+  await markDocument(page);
 });
 
 Given(
@@ -143,6 +316,18 @@ Given(
     expect(result).toBe('ok');
   },
 );
+
+When('I fill the proposed entry with {string} and apply it', async ({ page }, duration: string) => {
+  await openDialog(page).getByRole('textbox', { name: /^Duration/ }).fill(duration);
+  await openDialog(page).getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.getByText('It stays proposed until you save the week.')).toBeVisible();
+});
+
+When('I remove the proposed entry in its dialog', async ({ page }) => {
+  await openInDialog(page, openDialog(page).getByRole('link', { name: 'Remove entry', exact: true }));
+  await openDialog(page).getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(page.getByText('Time entry deleted.').first()).toBeVisible();
+});
 
 When('I open the details of the week grid row {string} on {string}', async ({ page }, row: string, column: string) => {
   await openInDialog(page, (await gridCell(page, row, column)).getByRole('link', { name: 'Details' }));
@@ -197,8 +382,8 @@ When('I add the week row for project {string} and ticket {string} in the dialog'
   await addWeekRow(page, project, ticket);
 });
 
-Then('the week grid has a row ending in {string}', async ({ page }, text: string) => {
-  await expect(page.getByRole('table').getByRole('rowheader', { name: new RegExp(`${text}$`) })).toBeVisible();
+Then('the week grid has a row for the ticket {string}', async ({ page }, title: string) => {
+  await expect(page.getByRole('table').getByRole('rowheader', { name: new RegExp(`^${title} \\S+ · `) })).toBeVisible();
 });
 
 Then('the week grid has a row {string}', async ({ page }, row: string) => {
@@ -207,11 +392,6 @@ Then('the week grid has a row {string}', async ({ page }, row: string) => {
 
 Then('the week grid row {string} reads {string} on {string}', async ({ page }, row: string, value: string, column: string) => {
   await expect(await gridCell(page, row, column)).toHaveText(value);
-});
-
-When('I follow the locked cell of the week grid row {string} on {string}', async ({ page }, row: string, column: string) => {
-  await (await gridCell(page, row, column)).getByRole('link').click();
-  await page.waitForLoadState('domcontentloaded');
 });
 
 Then('the address filters by project', async ({ page }) => {
@@ -227,6 +407,10 @@ Then('the address keeps the day {string} without filters', async ({ page }, date
   await expect(page).toHaveURL(new RegExp(`date=${date}`));
   await expect(page).not.toHaveURL(/[?&](project|ticket|person)=/);
   await expect(page.getByRole('link', { name: 'Clear filters', exact: true })).toHaveCount(0);
+});
+
+Given('I use a desktop screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
 });
 
 Given('I use a phone-sized screen', async ({ page }) => {
@@ -325,123 +509,4 @@ When(
 
 When('I open the submission canonical', async ({ page }) => {
   await page.goto(`/time/submission/${proposalUuid}`);
-});
-
-Then('the submission shows only the days {string}', async ({ page }, dates: string) => {
-  await expect(page.getByRole('heading', { name: 'Submission', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Time', exact: true })).toBeVisible();
-  const headers = await page.getByRole('columnheader').allTextContents();
-  const days = headers.flatMap((header) => header.match(/\d{4}-\d{2}-\d{2}/g) ?? []);
-  expect(days).toEqual(dates.split(','));
-});
-
-When('I change the first submission entry to {string} described as {string}', async ({ page }, duration: string, description: string) => {
-  const row = page.locator('[data-submission-entry]').first();
-  await page.getByLabel('Duration (hours:minutes)', { exact: true }).first().fill(duration);
-  if (!(await row.evaluate((element) => (element as HTMLDetailsElement).open))) await row.locator('summary').click();
-  await row.getByLabel('Description', { exact: true }).fill(description);
-});
-
-When('I open the first submission entry details', async ({ page }) => {
-  const details = page.locator('[data-submission-entry]').first();
-  if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) await details.locator('summary').click();
-});
-
-Then('the submission total is {string}', async ({ page }, total: string) => {
-  // The value, not the column label a stacked cell also carries.
-  await expect(page.getByRole('table').getByRole('row').last().getByRole('cell').last().locator('[data-sheet-sum]')).toHaveText(total);
-});
-
-Then('every submission time and total is on screen and uncovered', async ({ page }) => {
-  const values = page.locator('form [data-sheet-sum], form input[aria-label="Duration (hours:minutes)"]');
-  expect(await values.count()).toBeGreaterThan(0);
-  for (const value of await values.all()) {
-    // Scroll the page vertically only: reaching a value sideways is the failure.
-    const hidden = await value.evaluate((el) => {
-      window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - window.innerHeight / 2);
-      const box = el.getBoundingClientRect();
-      if (!box.width || !box.height) return 'has no size';
-      if (box.left < 0 || box.right > window.innerWidth) return `ends outside the viewport (${box.left}–${box.right})`;
-      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return top && el.contains(top) ? '' : `is covered by ${top?.tagName}`;
-    });
-    expect(hidden, await value.evaluate((el) => el.outerHTML.slice(0, 120))).toBe('');
-  }
-});
-
-Then('every submission entry title is on screen', async ({ page }) => {
-  const width = page.viewportSize()!.width;
-  for (const title of await page.locator('[data-submission-entry] > summary').all()) {
-    const box = await title.boundingBox();
-    expect(box !== null && box.width > 0 && box.x >= 0 && box.x + box.width <= width).toBe(true);
-  }
-  expect(await page.locator('[data-submission-entry] > summary').count()).toBeGreaterThan(0);
-});
-
-When('I save the submission', async ({ page }) => {
-  await page.getByRole('button', { name: 'Save time', exact: true }).click();
-  await page.waitForLoadState('domcontentloaded');
-});
-
-/** The oldest live entry of the current proposal. */
-function firstSubmissionEntry(): string {
-  return php(
-    '$s = current(\\Drupal::entityTypeManager()->getStorage("bb_track_submission")' +
-    `->loadByProperties(["uuid" => "${proposalUuid}"]));` +
-    '$store = \\Drupal::entityTypeManager()->getStorage("bb_track_worklog");' +
-    '$ids = $store->getQuery()->accessCheck(FALSE)->condition("submission_id", $s->id())->condition("voided", 0)->sort("id")->range(0, 1)->execute();' +
-    'print $store->load(reset($ids))->uuid();',
-  );
-}
-
-When('another tab changes the first submission entry to {string}', async ({ page }, description: string) => {
-  const other = await page.context().newPage();
-  await other.goto(`/time/${firstSubmissionEntry()}/edit`);
-  await other.getByLabel('Description', { exact: true }).fill(description);
-  await other.getByRole('button', { name: 'Save', exact: true }).click();
-  await other.waitForLoadState('domcontentloaded');
-  await other.close();
-});
-
-When('another tab deletes the first submission entry', async ({ page }) => {
-  const other = await page.context().newPage();
-  await other.goto(`/time/${firstSubmissionEntry()}/delete`);
-  await other.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await other.waitForLoadState('domcontentloaded');
-  await other.close();
-});
-
-Then('the first submission entry retains description {string}', async ({ page }, description: string) => {
-  const response = await page.request.get(`/jsonapi/bb_track_worklog/bb_track_worklog/${firstSubmissionEntry()}`);
-  expect(response.status()).toBe(200);
-  expect((await response.json()).data.attributes.description).toBe(description);
-});
-
-Then('the first submission entry is assigned to project {string} and ticket {string}', async ({}, project: string, ticket: string) => {
-  const uuid = firstSubmissionEntry();
-  const stored = php(
-    '$e = current(\\Drupal::entityTypeManager()->getStorage("bb_track_worklog")' +
-    `->loadByProperties(["uuid" => "${uuid}"]));` +
-    'print json_encode([$e->get("project_id")->entity->label(), $e->get("ticket_id")->entity?->label()]);',
-  );
-  expect(JSON.parse(stored)).toEqual([project, ticket]);
-});
-
-When('I choose the first submission project {string} without JavaScript', async ({ page }, project: string) => {
-  const row = page.locator('[data-submission-entry]').first();
-  await row.locator('label.option-list__control').filter({ has: page.locator('.option-list__label', { hasText: new RegExp(`· ${project}$`) }) }).first().click();
-  await page.getByRole('button', { name: 'Update ticket choices', exact: true }).click();
-  await page.waitForLoadState('domcontentloaded');
-});
-
-When('I choose the first submission ticket {string} without JavaScript', async ({ page }, ticket: string) => {
-  const row = page.locator('[data-submission-entry]').first();
-  await row.getByLabel('Find a ticket', { exact: true }).fill(ticket);
-  await page.getByRole('button', { name: 'Update ticket choices', exact: true }).click();
-  await page.waitForLoadState('domcontentloaded');
-  await row.locator('label.option-list__control').filter({ has: page.locator('.option-list__label', { hasText: ticket }) }).first().click();
-});
-
-Then('the first submission duration is {string}', async ({ page }, duration: string) => {
-  await expect(page.getByLabel('Duration (hours:minutes)', { exact: true }).first()).toHaveValue(duration);
 });

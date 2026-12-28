@@ -55,6 +55,7 @@ final class WorkspaceRouteThemeTest extends KernelTestBase {
 
   use UserCreationTrait;
   use RunsNavigationViewsTrait;
+  use MachinesNavigationViewsTrait;
 
   /**
    * {@inheritdoc}
@@ -134,6 +135,7 @@ final class WorkspaceRouteThemeTest extends KernelTestBase {
     // `view the administration theme`; the admin-route case below needs one.
     $this->setUpCurrentUser([], ['view the administration theme']);
     $this->installRunsNavigationViews();
+    $this->installMachinesNavigationViews();
     $this->container->get('router.builder')->rebuild();
   }
 
@@ -159,6 +161,7 @@ final class WorkspaceRouteThemeTest extends KernelTestBase {
       'entity.bb_team.canonical',
       'bb_core.bb_team.members',
       'view.runs.team_runs',
+      'view.machines.team_machines',
       'entity.bb_run.canonical',
       'entity.bb_comment.canonical',
     ] as $route_name) {

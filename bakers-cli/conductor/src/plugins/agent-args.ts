@@ -137,6 +137,22 @@ export function validateAgentArgs(
   return copy;
 }
 
+/**
+ * Refuses a read-only launch whose configured `args` name one of `flags`,
+ * which could give the agent write access again.
+ */
+export function assertReadOnlyArgs(
+  args: readonly string[],
+  flags: readonly string[],
+): void {
+  for (const arg of args)
+    for (const flag of flags)
+      if (isReservedToken(arg, flag))
+        throw new Error(
+          `a read-only run cannot start with the configured option ${flag}`,
+        );
+}
+
 export function validateOptionalString(
   value: unknown,
   field: string,
@@ -300,6 +316,14 @@ export function resolveAgentCliOptions(
 
 export const SECURITY_MODES = ['sandbox', 'system', 'yolo', 'custom'] as const;
 export type SecurityMode = (typeof SECURITY_MODES)[number];
+
+/** `yolo` counts on an isolated run: a launch that is asked for approvals takes the harness's own settings instead. */
+export function approvalMode(
+  mode: SecurityMode,
+  askApprovals = false,
+): SecurityMode {
+  return askApprovals && mode === 'yolo' ? 'system' : mode;
+}
 
 /** The `sandbox` block of an agent addon's `with` (mode `sandbox` only). */
 export interface SandboxOptions {

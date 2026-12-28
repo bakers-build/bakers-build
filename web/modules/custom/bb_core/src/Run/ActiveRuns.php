@@ -9,7 +9,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Entity\BbRunInterface;
-use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\RunSubjectInterface;
 
 /**
  * Says which runs are active, and which can still be ended.
@@ -76,27 +76,29 @@ final class ActiveRuns {
   public function forTickets(array $ticketIds): array {
     $groups = [];
     foreach ($ticketIds === [] ? [] : $this->load($this->narrow($this->query()->condition('ticket_id', $ticketIds, 'IN'))) as $id => $run) {
-      $groups[(int) $run->getTicketId()][$id] = $run;
+      $groups[(int) $run->get('ticket_id')->target_id][$id] = $run;
     }
     return $groups;
   }
 
   /**
-   * Whether the ticket has an active run.
+   * Whether the subject has an active run.
    */
-  public function has(BbTicketInterface $ticket): bool {
-    return !$ticket->isNew()
-      && $this->narrow($this->query()->condition('ticket_id', $ticket->id()))->range(0, 1)->execute() !== [];
+  public function has(RunSubjectInterface $subject): bool {
+    return !$subject->isNew()
+      && $this->narrow($this->query()->condition($subject->getRunField(), $subject->id()))->range(0, 1)->execute() !== [];
   }
 
   /**
-   * The ticket's open runs, optionally off one conductor.
+   * The subject's open runs, optionally off one conductor.
    *
    * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
    *   The runs keyed by id.
+   *
+   * @phpstan-return ($subject is \Drupal\bb_core\Entity\BbTicketInterface ? array<int|string, \Drupal\bb_core\Entity\TicketRun> : array<int|string, \Drupal\bb_core\Entity\BbRunInterface>)
    */
-  public function openRuns(BbTicketInterface $ticket, ?int $exceptConductor = NULL): array {
-    $query = $this->open()->condition('ticket_id', $ticket->id());
+  public function openRuns(RunSubjectInterface $subject, ?int $exceptConductor = NULL): array {
+    $query = $this->open()->condition($subject->getRunField(), $subject->id());
     if ($exceptConductor !== NULL) {
       $query->condition('conductor_id', $exceptConductor, '<>');
     }

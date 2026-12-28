@@ -1333,3 +1333,792 @@ scenes:
                           props:
                             label: Open projects
                             href: /bakers/projects
+  - name: form rows
+    group: Form
+    docs: >-
+      A standalone demonstration of bb_theme:form_rows and bb_theme:form_entry,
+      not a screen: time entries as cards and milestones as lines with column
+      labels and a sum.
+    items:
+      - component: bb_theme:form_rows
+        props:
+          label: Time entries, Mon 14
+          layout: cards
+        slots:
+          entries:
+            - component: bb_theme:form_entry
+              props:
+                label: Entry 1
+                layout: card
+              slots:
+                narrow:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: duration-1
+                      title_display: before
+                      label_display: before
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: duration-1
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Duration
+                                  as: span
+                              - component: bb_theme:text
+                                props:
+                                  text: hours:minutes
+                                  as: span
+                                  size: meta
+                                  tone: light
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: duration-1
+                            name: duration-1
+                            value: '4:00'
+                wide:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: description-1
+                      title_display: before
+                      label_display: before
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: description-1
+                            title_display: before
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Description
+                                  as: span
+                      children:
+                        - component: bb_theme:form_textarea
+                          props:
+                            id: description-1
+                            name: description-1
+                            rows: 2
+                            value: 'Week view: columns and day totals'
+                option:
+                  - component: bb_theme:form_field
+                    props:
+                      type: checkbox
+                      name: non-billable-1
+                      title_display: after
+                      label_display: after
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: non-billable-1
+                            inline: true
+                          slots:
+                            title: Non-billable
+                      children:
+                        - component: bb_theme:form_check
+                          props:
+                            id: non-billable-1
+                            name: non-billable-1
+                            value: '1'
+                            attributes:
+                              type: checkbox
+                remove:
+                  - component: bb_theme:button
+                    props:
+                      variant: danger
+                      label: Remove
+                      aria_label: Remove entry 1
+            - component: bb_theme:form_entry
+              props:
+                label: Entry 2
+                layout: card
+              slots:
+                narrow:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: duration-2
+                      title_display: before
+                      label_display: before
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: duration-2
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Duration
+                                  as: span
+                              - component: bb_theme:text
+                                props:
+                                  text: hours:minutes
+                                  as: span
+                                  size: meta
+                                  tone: light
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: duration-2
+                            name: duration-2
+                            value: '2:15'
+                wide:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: description-2
+                      title_display: before
+                      label_display: before
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: description-2
+                            title_display: before
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Description
+                                  as: span
+                      children:
+                        - component: bb_theme:form_textarea
+                          props:
+                            id: description-2
+                            name: description-2
+                            rows: 2
+                            value: Review with the Harbour Institute
+                option:
+                  - component: bb_theme:form_field
+                    props:
+                      type: checkbox
+                      name: non-billable-2
+                      title_display: after
+                      label_display: after
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: non-billable-2
+                            inline: true
+                          slots:
+                            title: Non-billable
+                      children:
+                        - component: bb_theme:form_check
+                          props:
+                            id: non-billable-2
+                            name: non-billable-2
+                            value: '1'
+                            attributes:
+                              type: checkbox
+                remove:
+                  - component: bb_theme:button
+                    props:
+                      variant: danger
+                      label: Remove
+                      aria_label: Remove entry 2
+          add:
+            - component: bb_theme:button
+              props:
+                variant: neutral
+                label: Add entry
+              slots:
+                icon:
+                  - component: bb_theme:icon
+                    props:
+                      name: plus
+                      size: sm
+      - component: bb_theme:form_rows
+        props:
+          label: Milestones
+          layout: lines
+          head:
+            wide: Milestone
+            narrow: Fee in €
+            date: Planned
+          summary: 5 milestones · €133,760
+        slots:
+          entries:
+            - component: bb_theme:form_entry
+              props:
+                label: Concept
+                layout: line
+                captions:
+                  wide: Milestone
+                  narrow: Fee in €
+                  date: Planned
+              slots:
+                wide:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: milestone-0
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: milestone-0
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Milestone
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: milestone-0
+                            name: milestone-0
+                            value: Concept
+                narrow:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: fee-0
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: fee-0
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Fee in €
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: fee-0
+                            name: fee-0
+                            value: 18,400
+                date:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: planned-0
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: planned-0
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Planned
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: date
+                            id: planned-0
+                            name: planned-0
+                            value: '2026-08-14'
+                remove:
+                  - component: bb_theme:button
+                    props:
+                      variant: ghost
+                      icon_only: true
+                      label: Remove milestone Concept
+                    slots:
+                      icon: ×
+            - component: bb_theme:form_entry
+              props:
+                label: Design
+                layout: line
+                captions:
+                  wide: Milestone
+                  narrow: Fee in €
+                  date: Planned
+              slots:
+                wide:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: milestone-1
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: milestone-1
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Milestone
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: milestone-1
+                            name: milestone-1
+                            value: Design
+                narrow:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: fee-1
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: fee-1
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Fee in €
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: fee-1
+                            name: fee-1
+                            value: 27,600
+                date:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: planned-1
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: planned-1
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Planned
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: date
+                            id: planned-1
+                            name: planned-1
+                            value: '2026-09-18'
+                remove:
+                  - component: bb_theme:button
+                    props:
+                      variant: ghost
+                      icon_only: true
+                      label: Remove milestone Design
+                    slots:
+                      icon: ×
+            - component: bb_theme:form_entry
+              props:
+                label: Build
+                layout: line
+                captions:
+                  wide: Milestone
+                  narrow: Fee in €
+                  date: Planned
+              slots:
+                wide:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: milestone-2
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: milestone-2
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Milestone
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: milestone-2
+                            name: milestone-2
+                            value: Build
+                narrow:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: fee-2
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: fee-2
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Fee in €
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: fee-2
+                            name: fee-2
+                            value: 52,800
+                date:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: planned-2
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: planned-2
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Planned
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: date
+                            id: planned-2
+                            name: planned-2
+                            value: '2026-11-20'
+                remove:
+                  - component: bb_theme:button
+                    props:
+                      variant: ghost
+                      icon_only: true
+                      label: Remove milestone Build
+                    slots:
+                      icon: ×
+            - component: bb_theme:form_entry
+              props:
+                label: Migration
+                layout: line
+                captions:
+                  wide: Milestone
+                  narrow: Fee in €
+                  date: Planned
+              slots:
+                wide:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: milestone-3
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: milestone-3
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Milestone
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: milestone-3
+                            name: milestone-3
+                            value: Migration
+                narrow:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: fee-3
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: fee-3
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Fee in €
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: fee-3
+                            name: fee-3
+                            value: 21,360
+                date:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: planned-3
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: planned-3
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Planned
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: date
+                            id: planned-3
+                            name: planned-3
+                            value: '2026-12-11'
+                remove:
+                  - component: bb_theme:button
+                    props:
+                      variant: ghost
+                      icon_only: true
+                      label: Remove milestone Migration
+                    slots:
+                      icon: ×
+            - component: bb_theme:form_entry
+              props:
+                label: Launch
+                layout: line
+                captions:
+                  wide: Milestone
+                  narrow: Fee in €
+                  date: Planned
+              slots:
+                wide:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: milestone-4
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: milestone-4
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Milestone
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: milestone-4
+                            name: milestone-4
+                            value: Launch
+                narrow:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: fee-4
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: fee-4
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Fee in €
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: text
+                            id: fee-4
+                            name: fee-4
+                            value: 13,600
+                date:
+                  - component: bb_theme:form_field
+                    props:
+                      type: textfield
+                      name: planned-4
+                      title_display: invisible
+                      label_display: invisible
+                      description_display: after
+                    slots:
+                      label:
+                        - component: bb_theme:form_label
+                          props:
+                            for: planned-4
+                            title_display: invisible
+                          slots:
+                            title:
+                              - component: bb_theme:text
+                                props:
+                                  text: Planned
+                                  as: span
+                      children:
+                        - component: bb_theme:form_input
+                          props:
+                            type: date
+                            id: planned-4
+                            name: planned-4
+                            value: '2027-01-15'
+                remove:
+                  - component: bb_theme:button
+                    props:
+                      variant: ghost
+                      icon_only: true
+                      label: Remove milestone Launch
+                    slots:
+                      icon: ×
+          add:
+            - component: bb_theme:button
+              props:
+                variant: ghost
+                label: Add milestone
+              slots:
+                icon:
+                  - component: bb_theme:icon
+                    props:
+                      name: plus
+                      size: sm
+  - name: threshold chart
+    group: Data Display
+    docs: >-
+      A standalone demonstration of bb_theme:threshold-chart, not a screen: a
+      recorded amount that crosses its limit in the last weeks.
+    items:
+      - component: bb_theme:threshold-chart
+        props:
+          label: Budget over time
+          caption: Harbour website
+          status: €1,018 over budget
+          over: true
+          end_label: Recorded €59,098
+          limit:
+            value: 58080
+            label: Budget €58,080
+          points:
+            - at: '2026-07-20'
+              value: 0
+              label: 20 Jul
+              value_label: €0
+            - at: '2026-08-17'
+              value: 11200
+              label: 17 Aug
+              value_label: €11,200
+            - at: '2026-09-14'
+              value: 24650
+              label: 14 Sep
+              value_label: €24,650
+            - at: '2026-10-12'
+              value: 37900
+              label: 12 Oct
+              value_label: €37,900
+            - at: '2026-11-09'
+              value: 49300
+              label: 9 Nov
+              value_label: €49,300
+            - at: '2026-12-07'
+              value: 57200
+              label: 7 Dec
+              value_label: €57,200
+            - at: '2026-12-21'
+              value: 59098
+              label: 21 Dec
+              value_label: €59,098
+          ticks:
+            - value: 0
+              label: €0
+            - value: 15000
+              label: €15,000
+            - value: 30000
+              label: €30,000
+            - value: 45000
+              label: €45,000
+            - value: 60000
+              label: €60,000
+          dates:
+            - at: '2026-07-20'
+              label: 20 Jul
+            - at: '2026-09-01'
+              label: Sep
+            - at: '2026-11-01'
+              label: Nov
+            - at: '2026-12-21'
+              label: Today

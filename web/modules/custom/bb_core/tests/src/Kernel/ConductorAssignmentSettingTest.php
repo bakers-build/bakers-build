@@ -51,7 +51,7 @@ final class ConductorAssignmentSettingTest extends KernelTestBase {
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_machine',
       'bb_group', 'bb_project', 'bb_conductor',
-      'bb_ticket', 'bb_comment', 'bb_run', 'bb_term',
+      'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
     }

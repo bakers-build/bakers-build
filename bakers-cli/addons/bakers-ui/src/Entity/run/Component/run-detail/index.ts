@@ -40,7 +40,7 @@ export function runResource(
 ): JsonApiResource | undefined {
   if (!runId) return undefined;
   return (document.included ?? []).find(
-    (r) => r.type === 'bb_run--bb_run' && r.id === runId,
+    (r) => r.type === 'bb_run--ticket' && r.id === runId,
   );
 }
 

@@ -1,6 +1,6 @@
 // The herdr pieces a sibling host addon (`@bakers-build/addon-orca`) reuses
 // rather than copies: the 0600 launch wrapper + its watch, the label template,
-// the Drupal write-bit restore and the worktree base-ref resolution.
+// the Drupal write-bit restore, the thread terminal's name and the worktree base-ref resolution.
 export { renderTemplate } from './config.js';
 export { restoreWritable } from './fs.js';
 export {
@@ -9,7 +9,9 @@ export {
   watchLaunch,
   writeLaunchScript,
 } from './launch-script.js';
+export { requireRows } from './list-rows.js';
 export { truncateOpenTabTitle } from './open-layout.js';
+export { isThreadName, threadName, threadToken } from './thread-name.js';
 
 /** Runs `git <args>`; resolves with stdout, rejects on non-zero exit. */
 export type BaseRefGitExec = (args: string[]) => Promise<string>;

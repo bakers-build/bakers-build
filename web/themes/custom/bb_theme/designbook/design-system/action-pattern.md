@@ -491,10 +491,12 @@ refusal. No form builds a messages place of its own.
   once.
 - **Exceptions.** Gate and onboarding forms keep their errors inside the gate
   card (`Messages::errors()`), since the page's place stands outside it. The
-  worklog forms (`/time/add`, `/time/week/row`, `/time/{worklog}/edit` and
-  `/delete`) keep a full messages place of their own because no island
-  profile, and so no page messages place, covers those paths; only
-  `/time/submission/*` has one.
+  worklog forms (`/time/add`, `/time/week/row`, `/time/week/cell/…`,
+  `/time/{worklog}/edit` and `/delete`) keep a full messages place of their
+  own because no island profile, and so no page messages place, covers those
+  paths; the discard dialog of a time proposal (`/time/proposal/*`) does the
+  same. The week's day actions rebuild their page: a saved day answers in the
+  proposal card, a discarded day in a `toast` with Undo that stays.
 
 ## Which components carry this
 

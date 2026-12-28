@@ -21,13 +21,15 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_billing_sheet_update',
   label: new TranslatableMarkup('Update a billing sheet'),
-  description: new TranslatableMarkup('Changes a draft billing sheet: adds open worklogs of its account and period, removes its own worklogs, sets the note. Returns the sheet.'),
+  description: new TranslatableMarkup('Changes a draft billing sheet: adds open worklogs of its period and fees ready to bill of its account, removes its own, sets the note. Returns the sheet.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   input_definitions: [
     'sheet' => new InputDefinition('string', new TranslatableMarkup('Billing sheet'), new TranslatableMarkup('Billing sheet UUID.')),
     'add' => new ListInputDefinition(label: new TranslatableMarkup('Add'), description: new TranslatableMarkup('UUIDs of open worklogs of the account and period to add.'), required: FALSE, item_definition: new InputDefinition('string', new TranslatableMarkup('Worklog'), new TranslatableMarkup('Worklog UUID.'))),
     'remove' => new ListInputDefinition(label: new TranslatableMarkup('Remove'), description: new TranslatableMarkup('UUIDs of worklogs on the sheet to remove.'), required: FALSE, item_definition: new InputDefinition('string', new TranslatableMarkup('Worklog'), new TranslatableMarkup('Worklog UUID.'))),
+    'add_fees' => new ListInputDefinition(label: new TranslatableMarkup('Add fees'), description: new TranslatableMarkup('Keys of the account’s fees ready to bill.'), required: FALSE, item_definition: new InputDefinition('string', new TranslatableMarkup('Fee'), new TranslatableMarkup('Fee key.'))),
+    'remove_fees' => new ListInputDefinition(label: new TranslatableMarkup('Remove fees'), description: new TranslatableMarkup('Keys of fees on the sheet to remove.'), required: FALSE, item_definition: new InputDefinition('string', new TranslatableMarkup('Fee'), new TranslatableMarkup('Fee key.'))),
     'note' => new InputDefinition('string', new TranslatableMarkup('Note'), new TranslatableMarkup('The new note; omit to keep it.'), required: FALSE),
   ],
   output_definitions: [
@@ -49,6 +51,7 @@ use Drupal\tool\TypedData\OutputDefinition;
         'project' => new MapOutputDefinition(new TranslatableMarkup('Project'), new TranslatableMarkup('uuid and name, or null.'), nullable: TRUE),
         'totals' => new MapOutputDefinition(new TranslatableMarkup('Totals'), new TranslatableMarkup('seconds, people, tickets, rate and amount in cents, billing_type.')),
         'budget' => new MapOutputDefinition(new TranslatableMarkup('Budget'), new TranslatableMarkup('type, total, before, this, remaining; or null.'), nullable: TRUE),
+        'fees' => new ListOutputDefinition(label: new TranslatableMarkup('Fees'), description: new TranslatableMarkup('Per fee: key, label, amount in cents.')),
         'persons' => new ListOutputDefinition(label: new TranslatableMarkup('People'), description: new TranslatableMarkup('Per person: uid, name, seconds, amount, rows.')),
         'tickets' => new ListOutputDefinition(label: new TranslatableMarkup('Tickets'), description: new TranslatableMarkup('Per ticket: identifier, title, seconds.')),
       ],
@@ -64,7 +67,7 @@ final class BillingSheetUpdate extends ToolBase {
    */
   protected function doExecute(array $values): ExecutableResult {
     $sheet = $this->managedSheet($values['sheet']);
-    $sheet = $this->refusable(fn() => $this->sheets->update($sheet, $values['add'] ?? [], $values['remove'] ?? [], $values['note'] ?? NULL));
+    $sheet = $this->refusable(fn() => $this->sheets->update($sheet, $values['add'] ?? [], $values['remove'] ?? [], $values['note'] ?? NULL, $values['add_fees'] ?? [], $values['remove_fees'] ?? []));
     return $this->sheetResult($sheet, new TranslatableMarkup('Billing sheet updated.'));
   }
 

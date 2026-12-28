@@ -54,11 +54,13 @@ final class BbRankEntityFence {
   /**
    * The hop taken when the HOP_FIELDS target is empty.
    *
-   * A ticket template belongs to exactly one project or one workspace.
+   * A ticket template belongs to exactly one project or one workspace, a run
+   * to exactly one ticket or one thread.
    *
    * @var array<string, string>
    */
   public const ALTERNATE_HOP_FIELDS = [
+    'bb_run' => 'thread_id',
     'bb_ticket_template' => 'workspace_id',
   ];
 

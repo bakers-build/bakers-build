@@ -9,8 +9,11 @@ use Drupal\bb_core\Form\BbContentEntityDeleteForm;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\bb_core\Conductor\MachineConnectionUrl;
 use Drupal\bb_core\Field\MachineAvailabilityItemList;
+use Drupal\bb_core\Field\MachineConnectionUrlItemList;
 use Drupal\bb_core\Field\MachineLastRunItemList;
+use Drupal\bb_core\Field\MachineRunnerStatusItemList;
 use Drupal\bb_core\Field\MachineTicketsTakenItemList;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\entity\EntityPermissionProvider;
@@ -120,10 +123,25 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setDisplayOptions('form', ['type' => 'number', 'weight' => 3])
       ->setDisplayConfigurable('view', TRUE);
     $fields['owner_user_id'] = static::ownerBaseFieldDefinition();
+    // Registration alone writes direct_url and vpn_joined
+    // (BbMachineAccessControlHandler::checkFieldAccess()).
     $fields['connection_url'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('Connection URL'))
-      ->setSetting('max_length', 2048)
+      ->setDescription(new TranslatableMarkup('The direct address, or else the one of the private network (computed; never writable).'))
+      ->setComputed(TRUE)
+      ->setReadOnly(TRUE)
+      ->setClass(MachineConnectionUrlItemList::class)
       ->setDisplayConfigurable('view', TRUE);
+    $fields['direct_url'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Direct URL'))
+      ->setDescription(new TranslatableMarkup('The SSH or HTTPS address that works without the private network.'))
+      ->setSetting('max_length', 2048);
+    $fields['vpn_joined'] = BaseFieldDefinition::create('boolean')
+      ->setLabel(new TranslatableMarkup('In the private network'))
+      ->setDescription(new TranslatableMarkup('Whether this machine is in the private network, as its runner reported it last.'))
+      ->setDefaultValue(FALSE)
+      // Fills the existing rows when bb_core_update_11018 installs the field.
+      ->setInitialValue(FALSE);
     // Owner-only (AccessFenceHooks); registration never writes it.
     $fields['assignment'] = BaseFieldDefinition::create('list_string')
       ->setLabel(new TranslatableMarkup('Assignment'))
@@ -182,6 +200,13 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setSetting('allowed_values', ['disabled' => 'Disabled'])
       ->setComputed(TRUE)
       ->setClass(MachineAvailabilityItemList::class)
+      ->setInternal(TRUE);
+    // The team listing's badge: online while any of its runners is.
+    $fields['runner_status'] = BaseFieldDefinition::create('list_string')
+      ->setLabel(new TranslatableMarkup('Status'))
+      ->setSetting('allowed_values', ['online' => 'Online', 'offline' => 'Offline'])
+      ->setComputed(TRUE)
+      ->setClass(MachineRunnerStatusItemList::class)
       ->setInternal(TRUE);
 
     return $fields;
@@ -292,6 +317,21 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
    */
   public function getSshUser(): string {
     return (string) $this->get('ssh_user')->value ?: 'bakers';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getDirectUrl(): ?string {
+    return $this->get('direct_url')->value;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getPrivateUrl(): ?string {
+    $host = $this->get('vpn_joined')->value ? MachineConnectionUrl::privateHost($this->getHostKey()) : NULL;
+    return $host === NULL ? NULL : 'ssh://' . $this->getSshUser() . '@' . $host;
   }
 
 }

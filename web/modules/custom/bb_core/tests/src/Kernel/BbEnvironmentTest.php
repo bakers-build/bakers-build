@@ -188,6 +188,7 @@ final class BbEnvironmentTest extends KernelTestBase {
    */
   public function testTicketReferencesEnvironment(): void {
     // bb_ticket presave queries bb_run — install both schemas.
+    $this->installEntitySchema('bb_thread');
     $this->installEntitySchema('bb_run');
     $this->installEntitySchema('bb_ticket');
 
@@ -213,6 +214,7 @@ final class BbEnvironmentTest extends KernelTestBase {
    */
   public function testTicketReferencesMultipleEnvironments(): void {
     // bb_ticket presave queries bb_run — install both schemas.
+    $this->installEntitySchema('bb_thread');
     $this->installEntitySchema('bb_run');
     $this->installEntitySchema('bb_ticket');
 

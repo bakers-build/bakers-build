@@ -181,8 +181,8 @@ describe('the project-scoped Conductors tab', () => {
       tui: { route: PROJECT_ROUTE, conductorProcess: host },
     });
     // Project route lands on Overview (BB-256 D12); one Tab per step of
-    // the registry order reaches: tickets(1) → runs(2) → conductors(3).
-    for (let i = 0; i < 3; i += 1) await tui.press('\t');
+    // the registry order reaches: tickets(1) → runs(2) → threads(3) → conductors(4).
+    for (let i = 0; i < 4; i += 1) await tui.press('\t');
     return tui;
   }
 

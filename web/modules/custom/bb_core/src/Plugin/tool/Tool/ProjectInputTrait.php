@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
 use Drupal\bb_core\Entity\BbEnvironmentInterface;
+use Drupal\bb_core\Entity\BbMilestone;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\Component\Uuid\Uuid;
 
@@ -47,6 +48,50 @@ trait ProjectInputTrait {
       throw new \InvalidArgumentException(sprintf('Environment %s is not one of project %s’s environments.', $environment, $project->getKey()));
     }
     return $entity;
+  }
+
+  /**
+   * The readable milestone of this project, by name or UUID, or an error.
+   *
+   * @throws \InvalidArgumentException
+   */
+  protected function readableMilestone(BbProjectInterface $project, string $milestone): BbMilestone {
+    $storage = $this->entities()->getStorage('bb_milestone');
+    $ids = $storage->getQuery()->accessCheck(TRUE)
+      ->condition('project_id', $project->id())
+      ->condition(Uuid::isValid($milestone) ? 'uuid' : 'name', $milestone)
+      ->range(0, 1)->execute();
+    $entity = $ids ? $storage->load(reset($ids)) : NULL;
+    if (!$entity instanceof BbMilestone) {
+      throw new \InvalidArgumentException(sprintf('Milestone %s is not one of project %s’s milestones.', $milestone, $project->getKey()));
+    }
+    return $entity;
+  }
+
+  /**
+   * Refuses whoever may not update the project, as milestones follow it.
+   *
+   * @throws \InvalidArgumentException
+   */
+  protected function assertWritesMilestones(BbProjectInterface $project): void {
+    if (!$project->access('update', $this->currentUser)) {
+      throw new \InvalidArgumentException(sprintf('You may not change the milestones of project %s: it needs update access to the project.', $project->getKey()));
+    }
+  }
+
+  /**
+   * The output of a milestone tool: the stored milestone.
+   *
+   * @return array<string, mixed>
+   *   Output values keyed by name.
+   */
+  protected function milestoneOutput(BbMilestone $milestone): array {
+    return [
+      'uuid' => $milestone->uuid(),
+      'name' => $milestone->getName(),
+      'date' => $milestone->getDate(),
+      'project' => $milestone->getProject()?->getKey(),
+    ];
   }
 
   /**

@@ -1,0 +1,14 @@
+component: bb_theme:form
+name: Hint
+props:
+  hint: >-
+    Save week records every change of this week, proposed entries included.
+    Nothing is submitted yet.
+slots:
+  actions:
+    - type: component
+      component: bb_theme:button
+      props:
+        variant: primary
+        label: Save week
+        type: submit

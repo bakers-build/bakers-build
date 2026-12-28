@@ -364,12 +364,13 @@ describe('entity slices: the target layout EXISTS — AC-15/AC-16/AC-17', () => 
     'project',
     'run',
     'term',
+    'thread',
     'ticket',
     'user',
     'workspace',
   ];
 
-  it('all seven entity slices exist', () => {
+  it('all eight entity slices exist', () => {
     expect(subDirs(entityDir).sort()).toEqual(SLICES);
   });
 
@@ -395,6 +396,21 @@ describe('entity slices: the target layout EXISTS — AC-15/AC-16/AC-17', () => 
         );
       }
     }
+  });
+});
+
+describe('the thread slice knows no terminal client', () => {
+  // The runner has the executor and keeps a thread's state true, so this
+  // renderer works the same with every client.
+  it('names none and starts no process', () => {
+    const files = tsFiles(join(entityDir, 'thread'));
+    expect(files.length).toBeGreaterThan(0);
+    const offenders = files.filter(
+      (file) =>
+        /herdr|orca|\brex\b|\bhc\b/i.test(readFileSync(file, 'utf8')) ||
+        specifiers(file).some((spec) => /child_process|addon-/.test(spec)),
+    );
+    expect(offenders.map((file) => relative(packageDir, file))).toEqual([]);
   });
 });
 

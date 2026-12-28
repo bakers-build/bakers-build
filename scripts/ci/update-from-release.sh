@@ -36,7 +36,7 @@ if [ -z "${BRANCH_IMAGE_PHP:-}" ]; then
 fi
 echo "release $release_image -> branch $branch_image"
 
-export COMPOSE_PROJECT_NAME=update-from-release COMPOSE_FILE=docker-compose.yml COMPOSE_PROFILES=
+export COMPOSE_PROJECT_NAME="update-from-release-${GITHUB_RUN_ID:-$$}" COMPOSE_FILE=docker-compose.yml COMPOSE_PROFILES=
 export DOMAIN=nginx DB_NAME=db DB_USER=db DB_PASSWORD=db DB_ROOT_PASSWORD=root
 export DRUPAL_HASH_SALT=update-from-release-hash-salt-not-a-secret REGISTRY_IMAGE_NGINX=unused
 cleanup() {
@@ -67,14 +67,21 @@ $term = function (string $vid, string $name) use ($types, $workspace) {
   $term->save();
   return $term;
 };
-$types->getStorage("bb_ticket")->create(["identifier" => "UPD-1", "title" => "Update shipment", "workflow" => "bb_work", "project_id" => $project->id(),
-  "ticket_type" => $term("type", "ship")->id(), "recipe" => $term("recipe", "ship")->id()])->save();
+$ticket = $types->getStorage("bb_ticket")->create(["identifier" => "UPD-1", "title" => "Update shipment", "workflow" => "bb_work", "project_id" => $project->id(),
+  "ticket_type" => $term("type", "ship")->id(), "recipe" => $term("recipe", "ship")->id()]);
+$ticket->save();
+// A failed run as the release stores it: a run has no kind yet.
+$types->getStorage("bb_run")->create(["ticket_id" => $ticket->id(), "state" => "failed", "tokens" => 4321])->setErrorLog("update error log")->save();
+// Machines as the release stores them: one text for the address, whichever network it is in.
+foreach (["update-own" => "ssh://coder@bb-update-own", "update-direct" => "ssh://user@100.64.0.10:22"] as $host_key => $url) {
+  $types->getStorage("bb_machine")->create(["name" => $host_key, "host_key" => $host_key, "owner_user_id" => $member->id(), "connection_url" => $url])->save();
+}
 // Worklogs open, in a draft and in a billed sheet, where the release has billing sheets.
 $account = $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]);
 $account = reset($account);
-$log = function (string $date, string $kind) use ($types, $member, $project, $account) {
+$log = function (string $date, string $kind, ?object $on = NULL) use ($types, $member, $project, $account) {
   $entry = $types->getStorage("bb_track_worklog")->create(["owner_user_id" => $member->id(), "work_date" => $date, "timezone" => "UTC",
-    "duration_seconds" => 3600, "description" => "Update $kind", "project_id" => $project->id(), "account_id" => $account->id()]);
+    "duration_seconds" => 3600, "description" => "Update $kind", "project_id" => $project->id(), "account_id" => ($on ?? $account)->id()]);
   $entry->save();
   return $entry;
 };
@@ -87,21 +94,13 @@ if ($types->hasDefinition("bb_track_billing_sheet")) {
   $sheets = \Drupal::service("bb_track.billing_sheets");
   $sheets->bill($sheets->create($account, "2026-01-07", "2026-01-07", [$billed->uuid()], NULL), "UPD-INV");
   $sheets->create($account, "2026-01-06", "2026-01-06", [$draft->uuid()], NULL);
-}
-// Tickets that ran on a machine: open, frozen and closed.
-$owner = ["owner_user_id" => $member->id()];
-$machine = $types->getStorage("bb_machine")->create(["name" => "Update machine", "host_key" => "update-host"] + $owner);
-$machine->save();
-$runner = $types->getStorage("bb_conductor")->create(["conductor_id" => "update-runner", "label" => "Update runner", "project_id" => $project->id(), "machine" => $machine->id()] + $owner);
-$runner->save();
-foreach (["open" => [], "frozen" => ["frozen" => TRUE], "closed" => ["state" => "done", "closed" => TRUE]] as $kind => $values) {
-  $ticket = $types->getStorage("bb_ticket")->create(["title" => "Update place $kind", "workflow" => "bb_work", "state" => "review", "project_id" => $project->id()]);
-  $ticket->save();
-  $types->getStorage("bb_run")->create(["ticket_id" => $ticket->id(), "conductor_id" => $runner->id(), "state" => "done", "state_at_start" => "working"] + $owner)->save();
-  foreach ($values as $field => $value) {
-    $ticket->set($field, $value);
+  // Fixed-fee accounts as the release stores them: no kind of fee; one billed, one only on a draft.
+  foreach (["billed", "draft"] as $kind) {
+    $fixed = $types->getStorage("bb_track_account")->create(["name" => "Update fee $kind", "project_id" => $project->id(), "billing_type" => "fixed_fee", "fixed_fee" => "1500.00"]);
+    $fixed->save();
+    $sheet = $sheets->create($fixed, "2026-01-08", "2026-01-08", [$log("2026-01-08", $kind, $fixed)->uuid()], NULL);
+    $kind === "billed" && $sheets->bill($sheet, "UPD-FEE");
   }
-  $ticket->save();
 }
 echo "seeded\n";'
 
@@ -126,6 +125,18 @@ foreach (["bb_track_account.bb_track_account.full", "bb_invite.bb_invite.full", 
 $ticket = $types->getStorage("bb_ticket")->loadByProperties(["identifier" => "UPD-1"]);
 $ticket = reset($ticket) ?: throw new \RuntimeException("ship ticket lost");
 $ticket->get("ticket_type")->entity?->label() === "ship" && $ticket->get("recipe")->entity?->label() === "ship" ?: throw new \RuntimeException("ship ticket lost its type or recipe");
+// Every released run is a run of its ticket and keeps its data.
+$runs = $types->getStorage("bb_run")->loadByProperties(["ticket_id" => $ticket->id()]);
+$run = reset($runs) ?: throw new \RuntimeException("run lost");
+$kept = [$run->bundle(), $run->get("state")->value, (int) $run->get("tokens")->value, $run->getErrorLog()];
+$kept === ["ticket", "failed", 4321, "update error log"] ?: throw new \RuntimeException("run changed: " . json_encode($kept));
+// The private network address became a state, which bakers builds the address from; the direct one stayed.
+foreach (["update-own" => [NULL, TRUE, "ssh://bakers@bb-update-own"], "update-direct" => ["ssh://user@100.64.0.10:22", FALSE, "ssh://user@100.64.0.10:22"]] as $host_key => $expected) {
+  $machines = $types->getStorage("bb_machine")->loadByProperties(["host_key" => $host_key]);
+  $machine = reset($machines) ?: throw new \RuntimeException("machine lost: $host_key");
+  $kept = [$machine->get("direct_url")->value, (bool) $machine->get("vpn_joined")->value, $machine->get("connection_url")->value];
+  $kept === $expected ?: throw new \RuntimeException("machine address changed: " . json_encode($kept));
+}
 // Each seeded worklog carries the billing status of its sheet; the open one always exists.
 foreach (["open", "draft", "billed"] as $kind) {
   $found = $types->getStorage("bb_track_worklog")->loadByProperties(["description" => "Update $kind"]);
@@ -134,10 +145,19 @@ foreach (["open", "draft", "billed"] as $kind) {
     $entry->get("billing_status")->value === $kind ?: throw new \RuntimeException("billing status lost: $kind");
   }
 }
-// An open ticket holds a place on the machine of its last run; a frozen or closed one holds none.
-foreach (["open" => "Update machine", "frozen" => NULL, "closed" => NULL] as $kind => $machine) {
-  $found = $types->getStorage("bb_ticket")->loadByProperties(["title" => "Update place $kind"]);
-  $ticket = reset($found) ?: throw new \RuntimeException("$kind ticket lost");
-  $ticket->get("place_machine")->entity?->label() === $machine ?: throw new \RuntimeException("wrong place of the $kind ticket");
+// An entry the release stored as open can become non-billable.
+$open = $types->getStorage("bb_track_worklog")->loadByProperties(["description" => "Update open"]);
+$open = reset($open);
+$open->setNonBillable(TRUE)->save();
+$types->getStorage("bb_track_worklog")->loadUnchanged($open->id())->isNonBillable() ?: throw new \RuntimeException("open worklog did not become non-billable");
+// A fixed fee becomes one single fee, not released; only the billed sheet holds it.
+foreach (["billed" => ["single"], "draft" => []] as $kind => $fees) {
+  foreach ($types->getStorage("bb_track_account")->loadByProperties(["name" => "Update fee $kind"]) as $fixed) {
+    $fixed->get("fee_kind")->value === "single" && $fixed->get("fee_released")->isEmpty() && (float) $fixed->get("fixed_fee")->value === 1500.0
+      ?: throw new \RuntimeException("fixed fee not kept as a single fee: $kind");
+    foreach ($types->getStorage("bb_track_billing_sheet")->loadByProperties(["account_id" => $fixed->id()]) as $sheet) {
+      array_column($sheet->get("fees")->getValue(), "value") === $fees ?: throw new \RuntimeException("wrong fees on the $kind sheet");
+    }
+  }
 }
 echo "update checks passed\n";'

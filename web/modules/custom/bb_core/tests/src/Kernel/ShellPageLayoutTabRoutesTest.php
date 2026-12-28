@@ -21,6 +21,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
 
   use TicketNavigationViewsTrait;
   use RunsNavigationViewsTrait;
+  use MachinesNavigationViewsTrait;
   use ProjectsNavigationViewsTrait;
 
   /**
@@ -45,7 +46,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
   ];
 
   /**
-   * The team screen's five tab routes, Overview first.
+   * The team screen's tab routes, Overview first.
    *
    * Overview is the DEFAULT local task and therefore IS the canonical route
    * (`BbTeamRouteProvider`), beside the two route-specific controller names
@@ -59,6 +60,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
     'view.projects.team_projects_page',
     'view.tickets.team_tickets',
     'view.runs.team_runs',
+    'view.machines.team_machines',
     'bb_core.bb_team.members',
     'bb_core.bb_team.settings',
   ];
@@ -94,6 +96,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
 
     $this->installTicketNavigationViews();
     $this->installRunsNavigationViews();
+    $this->installMachinesNavigationViews();
     $this->installProjectsTabRoute();
     $this->container->get('router.builder')->rebuild();
   }
@@ -126,11 +129,11 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
   /**
    * Account-area routes get the account shell; other `/user/*` pages a shell.
    *
-   * Both profiles cover the submission path. The account shell's
-   * `bb_user_area_route` condition and its lower weight make it win there,
-   * while `bb_shell` still covers `/user/*` pages outside the account area.
+   * The account shell's `bb_user_area_route` condition and its lower weight
+   * make it win on account routes, while `bb_shell` still covers `/user/*`
+   * pages outside the account area and the refusal of a submission address.
    */
-  public function testSubmissionCanonicalUsesTheShell(): void {
+  public function testAccountAreaAndSubmissionAddressUseShell(): void {
     $file = dirname(__DIR__, 7) . '/config/sync/island.profile.bb_shell_account.yml';
     self::assertFileExists($file, 'The account-area shell profile must be emitted alongside bb_shell.');
     $account_emitted = Yaml::parseFile($file);
@@ -249,7 +252,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
   }
 
   /**
-   * The team screen's local tasks are exactly the five tab routes.
+   * The team screen's local tasks are exactly the tab routes.
    *
    * The heading island always builds `local_tasks_block`; what is measured is
    * the route set that block would render, so a drifted tab still fails.
@@ -272,7 +275,7 @@ final class ShellPageLayoutTabRoutesTest extends KernelTestBase {
     self::assertSame(
       $expected,
       $rendered,
-      'The local tasks the heading island renders are exactly the five tab routes.',
+      'The local tasks the heading island renders are exactly the tab routes.',
     );
   }
 

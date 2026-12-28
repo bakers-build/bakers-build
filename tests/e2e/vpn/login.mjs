@@ -1,10 +1,13 @@
-// Signs a persona in and confirms its device: node login.mjs <one-time login URL> <register URL>.
+// Signs a persona in and confirms its device: node login.mjs <one-time login URL> <register URL> <Headscale IP>.
 // Prints the page Headscale ends on.
 import { createRequire } from 'node:module';
 
-const { chromium } = createRequire('/var/www/html/tests/playwright/package.json')('@playwright/test');
-const [login, register] = process.argv.slice(2);
-const browser = await chromium.launch();
+const { chromium } = createRequire(new URL('../../playwright/package.json', import.meta.url))('@playwright/test');
+const [login, register, headscale] = process.argv.slice(2);
+// Outside DDEV's network nothing resolves the Headscale container's name.
+const browser = await chromium.launch({
+  args: [`--host-resolver-rules=MAP ${new URL(register).hostname} ${headscale}`],
+});
 try {
   // The local certificate authority is not in the browser's trust store.
   const page = await browser.newPage({ ignoreHTTPSErrors: true });

@@ -39,6 +39,8 @@ final class BillingSheets {
     private readonly AccountInterface $currentUser,
     private readonly TimeInterface $time,
     private readonly ConfigFactoryInterface $configFactory,
+    private readonly AccountFees $fees,
+    private readonly AccountFigures $figures,
   ) {
   }
 
@@ -57,7 +59,7 @@ final class BillingSheets {
   }
 
   /**
-   * Creates a draft of the account's open worklogs in the inclusive period.
+   * Creates a draft of open worklogs in the inclusive period and of fees.
    *
    * Callers check mayManage() first; this method checks no permission.
    *
@@ -71,14 +73,16 @@ final class BillingSheets {
    *   Exactly these open worklogs, or NULL for all open ones.
    * @param string|null $note
    *   The note.
+   * @param list<string> $fees
+   *   Keys of due fees, as AccountFees names them.
    *
    * @throws \InvalidArgumentException
    *   When refused; nothing is saved then.
    */
-  public function create(Account $account, string $from, string $to, ?array $worklogUuids, ?string $note): BillingSheet {
+  public function create(Account $account, string $from, string $to, ?array $worklogUuids, ?string $note, array $fees = []): BillingSheet {
     self::checkPeriod($from, $to);
     self::checkNote($note);
-    return $this->mutation->run('account:' . $account->id(), function () use ($account, $from, $to, $worklogUuids, $note): BillingSheet {
+    return $this->mutation->run('account:' . $account->id(), function () use ($account, $from, $to, $worklogUuids, $note, $fees): BillingSheet {
       $account = $this->entityTypeManager->getStorage('bb_track_account')->loadUnchanged($account->id());
       assert($account instanceof Account);
       if ($account->get('billing_type')->value === 'non_billable') {
@@ -89,17 +93,18 @@ final class BillingSheets {
       }
       $open = $this->openWorklogIds((int) $account->id(), $from, $to);
       $ids = $worklogUuids === NULL ? $open : $this->idsAmong($worklogUuids, $open, 'Worklog %s is not open in this account and period.');
-      if ($ids === []) {
+      $fees = $this->dueFees($account, $fees);
+      if ($ids === [] && $fees === []) {
         throw new \InvalidArgumentException('No open worklog in this account and period.');
       }
-      $sheet = $this->newSheet($account, $from, $to, $note);
+      $sheet = $this->newSheet($account, $from, $to, $note, $fees);
       $this->link($ids, (int) $sheet->id(), fn(array $ids): bool => !array_diff($ids, $this->openWorklogIds((int) $account->id(), $from, $to)));
       return $sheet;
     });
   }
 
   /**
-   * Adds open worklogs to a draft, removes its own, sets the note.
+   * Adds open worklogs and due fees to a draft, removes its own, sets the note.
    *
    * Callers check mayManage() first; this method checks no permission.
    *
@@ -111,14 +116,18 @@ final class BillingSheets {
    *   UUIDs of worklogs on this sheet.
    * @param string|null $note
    *   The new note; NULL leaves it.
+   * @param list<string> $addFees
+   *   Keys of due fees of the account.
+   * @param list<string> $removeFees
+   *   Keys of fees on this sheet.
    *
    * @throws \InvalidArgumentException
    *   When refused; nothing is saved then.
    */
-  public function update(BillingSheet $sheet, array $add, array $remove, ?string $note): BillingSheet {
+  public function update(BillingSheet $sheet, array $add, array $remove, ?string $note, array $addFees = [], array $removeFees = []): BillingSheet {
     self::checkNote($note);
     $account_id = (int) $sheet->get('account_id')->target_id;
-    return $this->mutation->run('account:' . $account_id, function () use ($sheet, $account_id, $add, $remove, $note): BillingSheet {
+    return $this->mutation->run('account:' . $account_id, function () use ($sheet, $account_id, $add, $remove, $note, $addFees, $removeFees): BillingSheet {
       $sheet = $this->entityTypeManager->getStorage('bb_track_billing_sheet')->loadUnchanged($sheet->id());
       assert($sheet instanceof BillingSheet);
       if ($sheet->get('state')->value !== 'draft') {
@@ -130,10 +139,17 @@ final class BillingSheets {
       $own = fn(array $ids): bool => !array_diff($ids, $this->memberIds($sheet));
       $add_ids = $this->idsAmong($add, $this->openWorklogIds($account_id, $from, $to), 'Worklog %s is not open in this account and period.');
       $remove_ids = $this->idsAmong($remove, $this->memberIds($sheet), 'Worklog %s is not on this billing sheet.');
+      $account = $this->entityTypeManager->getStorage('bb_track_account')->loadUnchanged($account_id);
+      assert($account instanceof Account);
+      $fees = array_column($sheet->get('fees')->getValue(), 'value');
+      foreach (array_diff($removeFees, $fees) as $key) {
+        throw new \InvalidArgumentException(sprintf('Fee %s is not on this billing sheet.', $key));
+      }
+      $changed = [...array_diff($fees, $removeFees), ...$this->dueFees($account, $addFees)];
       $this->link($add_ids, (int) $sheet->id(), $open);
       $this->link($remove_ids, NULL, $own);
-      if ($note !== NULL) {
-        $sheet->set('note', $note)->save();
+      if ($note !== NULL || $changed !== $fees) {
+        $sheet->set('note', $note ?? $sheet->get('note')->value)->set('fees', $changed)->save();
       }
       return $sheet;
     });
@@ -150,13 +166,72 @@ final class BillingSheets {
    */
   public function openWorklogIds(int $account, string $from, string $to): array {
     self::checkPeriod($from, $to);
+    return $this->openIds($account, 'id', $from, $to);
+  }
+
+  /**
+   * What can go on a new sheet of the account, NULL when nothing can.
+   *
+   * Less than what is ready to bill: that also counts drafts and approved
+   * time. A fixed fee needs a free fee, since a sheet without one is never
+   * billed.
+   *
+   * @return array{from: string, to: string, fees: array<string, array<string, mixed>>}|null
+   *   The period, and the free due fees as AccountFees::fees() returns them:
+   *   the due months of a monthly fee, else the first to the last open day,
+   *   else the current month.
+   */
+  public function proposal(Account $account): ?array {
+    $type = $account->get('billing_type')->value;
+    if (!$account->get('active')->value || $type === 'non_billable') {
+      return NULL;
+    }
+    $fees = array_filter($this->fees->fees($account), static fn (array $fee): bool => $fee['due'] && $fee['sheet'] === NULL);
+    if ($type === 'fixed_fee' && $fees === []) {
+      return NULL;
+    }
+    $monthly = str_starts_with((string) array_key_first($fees), 'month:');
+    if (!$monthly) {
+      $ids = $this->openIds((int) $account->id(), 'work_date');
+      if ($ids !== []) {
+        return ['from' => $this->day($ids[0]), 'to' => $this->day($ids[count($ids) - 1]), 'fees' => $fees];
+      }
+      if ($fees === []) {
+        return NULL;
+      }
+    }
+    $months = $monthly ? array_column($fees, 'label') : [$this->fees->currentMonth()];
+    return [
+      'from' => reset($months) . '-01',
+      'to' => (new \DateTimeImmutable(end($months) . '-01'))->format('Y-m-t'),
+      'fees' => $fees,
+    ];
+  }
+
+  /**
+   * The work date of a worklog.
+   */
+  private function day(int $id): string {
+    $entry = $this->entityTypeManager->getStorage('bb_track_worklog')->load($id);
+    assert($entry instanceof Worklog);
+    return (string) $entry->get('work_date')->value;
+  }
+
+  /**
+   * The account's worklogs a new sheet can take, of any day by default.
+   *
+   * @return list<int>
+   *   The worklog ids.
+   */
+  private function openIds(int $account, string $sort, string $from = '0001-01-01', string $to = '9999-12-31'): array {
     $ids = $this->entityTypeManager->getStorage('bb_track_worklog')->getQuery()->accessCheck(FALSE)
       ->condition('account_id', $account)
       ->condition('state', 'recorded')
       ->condition('voided', 0)
       ->condition('billing_status', 'open')
       ->condition('work_date', [$from, $to], 'BETWEEN')
-      ->sort('id')->execute();
+      ->sort($sort)
+      ->execute();
     return array_map('intval', array_values($ids));
   }
 
@@ -177,7 +252,8 @@ final class BillingSheets {
     }
     $read = json_decode($snapshot, TRUE, flags: JSON_THROW_ON_ERROR);
     $read['state'] = $sheet->get('state')->value;
-    return $read;
+    // Snapshots from before fees existed have none.
+    return $read + ['fees' => []];
   }
 
   /**
@@ -209,7 +285,13 @@ final class BillingSheets {
           ->set('billed', $this->time->getRequestTime())
           ->set('billed_by', $this->currentUser->id());
         $read = $this->live($sheet);
-        if ($read['persons'] === []) {
+        if ($read['billing_type'] === 'non_billable') {
+          throw new \InvalidArgumentException('A non-billable account has no billing sheets. Void this draft.');
+        }
+        if ($read['billing_type'] === 'fixed_fee' && $read['fees'] === []) {
+          throw new \InvalidArgumentException('A fixed-fee billing sheet is billed with at least one fee.');
+        }
+        if ($read['persons'] === [] && $read['fees'] === []) {
           throw new \InvalidArgumentException('A billing sheet with no worklog is not billed.');
         }
         // Before the sheet save: the guard lets members of a draft change.
@@ -221,7 +303,9 @@ final class BillingSheets {
   }
 
   /**
-   * Voids a draft or billed sheet; its worklogs become open again.
+   * Voids a draft or billed sheet; its worklogs and fees become open again.
+   *
+   * The keys stay on the sheet: AccountFees ignores voided sheets.
    *
    * Callers check mayManage() first; this method checks no permission.
    *
@@ -313,7 +397,7 @@ final class BillingSheets {
     $type = (string) $account->get('billing_type')->value;
     // shortcut: currency is EUR, add a currency field when an account bills
     // in another one.
-    $rate = $type === 'time_material' ? self::cents($account->get('hourly_rate')->value) : NULL;
+    $rate = $type === 'time_material' ? AccountFigures::cents($account->get('hourly_rate')->value) : NULL;
     $storage = $this->entityTypeManager->getStorage('bb_track_worklog');
     $ids = $storage->getQuery()->accessCheck(FALSE)
       ->condition('billing_sheet_id', $sheet->id())
@@ -352,14 +436,15 @@ final class BillingSheets {
     }
     foreach ($persons as &$person) {
       // Per person, rounded once; hours themselves are never rounded.
-      $person['amount'] = $rate === NULL ? NULL : (int) round($rate * $person['seconds'] / 3600);
+      $person['amount'] = AccountFigures::cost($person['seconds'], $rate);
     }
     unset($person);
     usort($persons, static fn(array $a, array $b): int => [$a['name'], $a['uid']] <=> [$b['name'], $b['uid']]);
     usort($tickets, static fn(array $a, array $b): int => (string) $a['identifier'] <=> (string) $b['identifier']);
     $seconds = array_sum(array_column($persons, 'seconds'));
+    $fees = $this->sheetFees($sheet, $account);
     $amount = match (TRUE) {
-      $type === 'fixed_fee' => self::cents($account->get('fixed_fee')->value),
+      $fees !== [] => array_sum(array_column($fees, 'amount')),
       $rate !== NULL => array_sum(array_column($persons, 'amount')),
       default => NULL,
     };
@@ -394,6 +479,7 @@ final class BillingSheets {
         'billing_type' => $type,
       ],
       'budget' => $this->budget($account, $sheet, $seconds, $amount),
+      'fees' => $fees,
       'persons' => $persons,
       'tickets' => $tickets,
     ];
@@ -404,24 +490,25 @@ final class BillingSheets {
    *
    * Before: the account's other billed sheets, which a draft or a sheet
    * being billed follows; with the monthly reset, those of its start month.
+   * The budget of a fixed fee is its fees.
    *
    * @return array{type: string, total: int, before: int, this: int, remaining: int}|null
    *   Seconds for an hours budget, cents for an amount budget.
    */
   private function budget(Account $account, BillingSheet $sheet, int $seconds, ?int $amount): ?array {
-    $type = (string) $account->get('budget_kind')->value;
-    if (!in_array($type, ['hours', 'amount'], TRUE)) {
+    $figures = $this->figures->read($account);
+    $type = $figures['unit'];
+    if ($type === NULL) {
       return NULL;
     }
     $hours = $type === 'hours';
-    $value = (string) $account->get('budget_value')->value;
-    $total = $hours ? (int) round((float) $value * 3600) : (int) self::cents($value);
+    $total = (int) $figures['total']['budget'];
     $storage = $this->entityTypeManager->getStorage('bb_track_billing_sheet');
     $query = $storage->getQuery()->accessCheck(FALSE)
       ->condition('account_id', $account->id())
       ->condition('state', 'billed')
       ->condition('id', $sheet->id(), '<>');
-    if ($account->get('budget_resets_monthly')->value) {
+    if ($account->get('budget_resets_monthly')->value && $account->get('billing_type')->value !== 'fixed_fee') {
       $query->condition('period_from', substr((string) $sheet->get('period_from')->value, 0, 7), 'STARTS_WITH');
     }
     $before = 0;
@@ -429,6 +516,9 @@ final class BillingSheets {
       assert($other instanceof BillingSheet);
       $totals = $this->read($other)['totals'];
       $before += $hours ? $totals['seconds'] : (int) $totals['amount'];
+    }
+    if ($hours) {
+      $before += $this->nonBillableSeconds($account, $sheet);
     }
     $this_sheet = $hours ? $seconds : (int) $amount;
     return [
@@ -441,22 +531,90 @@ final class BillingSheets {
   }
 
   /**
-   * A two-decimal amount in cents.
+   * Recorded and approved non-billable seconds that use the hours budget.
+   *
+   * The whole account, or the sheet's month when the budget resets monthly.
    */
-  private static function cents(?string $value): ?int {
-    return $value === NULL || $value === '' ? NULL : (int) round((float) $value * 100);
+  private function nonBillableSeconds(Account $account, BillingSheet $sheet): int {
+    $query = $this->entityTypeManager->getStorage('bb_track_worklog')->getAggregateQuery()->accessCheck(FALSE)
+      ->condition('account_id', $account->id())
+      ->condition('billing_status', 'non_billable')
+      ->condition('state', ['recorded', 'approved'], 'IN')
+      ->condition('voided', 0)
+      ->aggregate('duration_seconds', 'SUM');
+    if ($account->get('budget_resets_monthly')->value) {
+      $query->condition('work_date', substr((string) $sheet->get('period_from')->value, 0, 7), 'STARTS_WITH');
+    }
+    /** @var list<array<string, string|null>> $result */
+    $result = $query->execute();
+    return (int) ($result[0]['duration_seconds_sum'] ?? 0);
+  }
+
+  /**
+   * The given fees once each, all of them due and on no other sheet.
+   *
+   * @param \Drupal\bb_track\Entity\Account $account
+   *   The account, read inside its lock.
+   * @param list<string> $keys
+   *   Fee keys.
+   *
+   * @return list<string>
+   *   The keys.
+   */
+  private function dueFees(Account $account, array $keys): array {
+    $fees = $keys === [] ? [] : $this->fees->fees($account);
+    foreach ($keys as $key) {
+      $fee = $fees[$key] ?? throw new \InvalidArgumentException(sprintf('This billing account has no fee %s.', $key));
+      if ($fee['sheet'] !== NULL) {
+        throw new \InvalidArgumentException(sprintf('Fee %s is already on billing sheet %s.', $key, $fee['sheet']['number']));
+      }
+      if (!$fee['due']) {
+        throw new \InvalidArgumentException(sprintf(str_starts_with($key, 'month:') ? 'Fee %s has not ended.' : 'Fee %s is not released.', $key));
+      }
+    }
+    return array_values(array_unique($keys));
+  }
+
+  /**
+   * The fees on the sheet with their present label and amount.
+   *
+   * @return list<array{key: string, label: string, amount: int}>
+   *   The fees.
+   */
+  private function sheetFees(BillingSheet $sheet, Account $account): array {
+    $keys = array_column($sheet->get('fees')->getValue(), 'value');
+    $fees = $keys === [] ? [] : $this->fees->fees($account);
+    return array_values(array_map(
+      static fn (string $key): array => [
+        'key' => $key,
+        'label' => $fees[$key]['label'],
+        'amount' => $fees[$key]['amount'],
+      ],
+      array_filter($keys, static fn (string $key): bool => isset($fees[$key])),
+    ));
   }
 
   /**
    * Saves the numbered draft under the workspace number lock.
+   *
+   * @param \Drupal\bb_track\Entity\Account $account
+   *   The account.
+   * @param string $from
+   *   First day.
+   * @param string $to
+   *   Last day.
+   * @param string|null $note
+   *   The note.
+   * @param list<string> $fees
+   *   The fee keys.
    */
-  private function newSheet(Account $account, string $from, string $to, ?string $note): BillingSheet {
+  private function newSheet(Account $account, string $from, string $to, ?string $note, array $fees): BillingSheet {
     $project = $account->get('project_id')->entity;
     $workspace = $project instanceof BbProjectInterface ? $project->getGroup()?->getWorkspace() : NULL;
     if (!$workspace instanceof BbWorkspaceInterface) {
       throw new \InvalidArgumentException('The account belongs to no workspace.');
     }
-    return $this->mutation->run('billing-number:' . $workspace->id(), function () use ($account, $workspace, $from, $to, $note): BillingSheet {
+    return $this->mutation->run('billing-number:' . $workspace->id(), function () use ($account, $workspace, $from, $to, $note, $fees): BillingSheet {
       $created = $this->time->getRequestTime();
       $timezone = new \DateTimeZone($this->configFactory->get('system.date')->get('timezone.default') ?: 'UTC');
       $year = (int) (new \DateTimeImmutable('@' . $created))->setTimezone($timezone)->format('Y');
@@ -474,6 +632,7 @@ final class BillingSheets {
         'period_from' => $from,
         'period_to' => $to,
         'note' => $note,
+        'fees' => $fees,
         'created' => $created,
         'owner_user_id' => $this->currentUser->id(),
       ]);

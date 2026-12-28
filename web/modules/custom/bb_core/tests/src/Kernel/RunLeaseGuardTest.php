@@ -55,7 +55,7 @@ final class RunLeaseGuardTest extends KernelTestBase {
     parent::setUp();
     $entity_types = [
       'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor',
-      'bb_ticket', 'bb_run', 'file',
+      'bb_ticket', 'bb_thread', 'bb_run', 'file',
     ];
     foreach ($entity_types as $type) {
       $this->installEntitySchema($type);
@@ -244,7 +244,7 @@ final class RunLeaseGuardTest extends KernelTestBase {
 
     $editable = [
       'state', 'claim_expires_at', 'started_at', 'heartbeat',
-      'worktree_path', 'agent', 'log', 'log_upload_omitted',
+      'worktree_path', 'worktree_kept', 'agent', 'log', 'log_upload_omitted',
       'closed', 'closed_date',
     ];
     foreach ($editable as $field) {
@@ -280,6 +280,21 @@ final class RunLeaseGuardTest extends KernelTestBase {
     $run = $this->createRun('done', 600);
 
     $run->setRunState('running');
+    $this->assertGreaterThan(0, count($run->validate()->getByField('state')));
+  }
+
+  /**
+   * Verifies that a cancelled run cannot be reported as failed afterwards.
+   *
+   * A thread's owner may end it while its agent starts; a start that then fails
+   * must not give the ended run another end.
+   */
+  public function testCancelledRunCannotFail(): void {
+    $user = $this->createConductorUser('lease-cancelled');
+    $this->container->get('current_user')->setAccount($user);
+    $run = $this->createRun('cancelled', 600);
+
+    $run->setRunState('failed');
     $this->assertGreaterThan(0, count($run->validate()->getByField('state')));
   }
 

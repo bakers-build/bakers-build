@@ -30,8 +30,8 @@ final class ClaimCapacityResponseTest extends ClaimKernelTestBase {
     $this->container->set('datetime.time', $time);
     // Saves in setUp() build both services on the real clock; rebuild them.
     $this->container->set('bb_core.active_runs', NULL);
-    $this->container->set('bb_core.ticket_claim', NULL);
-    $this->claimService = $this->container->get('bb_core.ticket_claim');
+    $this->container->set('bb_core.run_claim', NULL);
+    $this->claimService = $this->container->get('bb_core.run_claim');
     $etm = $this->container->get('entity_type.manager');
     $this->installEntitySchema('bb_workspace');
     $this->installEntitySchema('bb_machine');
@@ -84,7 +84,7 @@ final class ClaimCapacityResponseTest extends ClaimKernelTestBase {
     $this->reloadTicket($ticket)->set('frozen', TRUE)->save();
     $claimed = $this->claimService->claimNext($this->conductor);
     $this->assertNotNull($claimed);
-    $this->assertSame((int) $target->id(), $claimed->getTicketId());
+    $this->assertSame((int) $target->id(), (int) $claimed->get('ticket_id')->target_id);
     $this->assertSame(204, $resource->process($request)->getStatusCode());
   }
 

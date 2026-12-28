@@ -11,7 +11,19 @@ export interface ExecutorCapabilities {
   persistent: boolean;
 }
 
-export interface SpawnRunInput {
+/** What every launch carries, whatever the run works on. */
+export interface SpawnRunInputBase {
+  run: { uuid: string; id: number; handler: string };
+  workspacePath: string;
+  instructions: { path: string; sha256: string; text: string } | null;
+  command?: string;
+  env?: Record<string, string>;
+  /** The harness's herdr agent name, set only for an isolated run: the launcher carries it. */
+  agent?: string;
+}
+
+/** The launch of a run that works on a ticket. */
+export interface SpawnRunInput extends SpawnRunInputBase {
   ticket: {
     uuid: string;
     identifier: string;
@@ -20,13 +32,11 @@ export interface SpawnRunInput {
     state: string;
     url?: string;
   };
-  run: { uuid: string; id: number; handler: string };
-  workspacePath: string;
-  instructions: { path: string; sha256: string; text: string } | null;
-  command?: string;
-  env?: Record<string, string>;
-  /** The harness's herdr agent name, set only for an isolated run: the launcher carries it. */
-  agent?: string;
+}
+
+/** The launch of a run that holds a thread's conversation. */
+export interface SpawnThreadInput extends SpawnRunInputBase {
+  thread: { uuid: string; title: string };
 }
 
 /** The lifecycle-hook slots, keyed exactly like `config.hooks`. */
@@ -106,6 +116,8 @@ export interface VpnSession {
   may_join?: boolean;
   /** The local user SSH signs in as on this machine; an older server sends none, which means `bakers`. */
   ssh_user?: string;
+  /** This machine's host name in the private network; null: its `machine_id` gives no valid one; an older server sends none. */
+  host?: string | null;
 }
 
 /** The runner's VPN calls on its bakers server, as this conductor. */
@@ -127,6 +139,18 @@ export interface RunnerContext {
   home: string;
   /** Absent when the server slot offers no previews. */
   preview?: PreviewAccess;
+  /**
+   * Sends this machine's SSH or HTTPS address with the next heartbeat, for a
+   * listener that learns it after registration. A configured `connection_url`
+   * wins. Absent in `runner check`.
+   */
+  publishConnectionUrl?(url: string): void;
+  /**
+   * Sends whether this machine is in the private network with the next
+   * heartbeat, also beside a configured `connection_url`; `null` there always
+   * sends false. Absent in `runner check`.
+   */
+  publishVpnJoined?(joined: boolean): void;
   logger: Pick<ConductorLogger, 'info' | 'warn' | 'error'>;
 }
 
@@ -245,7 +269,11 @@ export interface BbExecutor {
    * implementations log and swallow a failure so it never wedges dispatch.
    */
   openWorkspace?(path: string, ctx: OpenWorkspaceContext): Promise<void>;
-  startRun(input: SpawnRunInput): Promise<SpawnedSession>;
+  /**
+   * A ticket's run always comes as {@link SpawnRunInput}; an executor of
+   * `createThreadExecutor` only gets {@link SpawnThreadInput}.
+   */
+  startRun(input: SpawnRunInputBase): Promise<SpawnedSession>;
   /**
    * Signal the run's agent to stop. Called by the conductor's run-finalise pass
    * BEFORE it captures the agent transcript (BB-132), so a stop must not
@@ -255,7 +283,7 @@ export interface BbExecutor {
    * it). The seam exists for executors whose agent outlives its UI surface.
    * Best-effort; gated by the conductor on `capabilities().persistent`.
    */
-  stopRun(branch: string): Promise<void>;
+  stopRun(key: string): Promise<void>;
   /**
    * Tear down ONE run's hosted UI surface — for herdr, close only the tab whose
    * label carries the `#<runId>` token (`startRun` labels every tab
@@ -268,9 +296,19 @@ export interface BbExecutor {
    * tab → a quiet no-op. Does NOT touch the branch worktree (that is
    * {@link BbWorkspace.remove}). Best-effort: a failing tab-close is
    * swallowed and never aborts finalisation or dispatch. A no-op for
-   * non-persistent executors.
+   * non-persistent executors. `key` is the ticket's branch, for a thread's run
+   * the thread's UUID. An executor of `createThreadExecutor` throws when it
+   * could not look for the terminal or close it: no worktree reap follows, so
+   * the conductor keeps the run open and calls again.
    */
-  cleanupRun(branch: string, runId: number): Promise<void>;
+  cleanupRun(key: string, runId: number): Promise<void>;
+  /**
+   * Whether the thread `key` (its UUID) still has its terminal. Optional; asked
+   * only of an executor of `createThreadExecutor`, on every tick. Two misses in a
+   * row end the thread for good, so throw when the client cannot be asked or its
+   * answer cannot be read. Without it a thread runs until its owner ends it.
+   */
+  hasTerminal?(key: string): Promise<boolean>;
   /**
    * Close the branch's hosted workspace once the reaper has torn its worktree
    * down (`removed` or `already_absent`), whichever workspace addon did it.

@@ -2,7 +2,7 @@ import { pipeReport } from '../pipe-report.js';
 // Whole-ticket pipe fixtures exercise the kernel composer. The ticket page
 // prints as the web places it: State, the canvas zones in order
 // (Description, Sub-tickets, Runs, Documents), then the Details groups with Links below Properties;
-// the Runs tab adds its own block. Body rows are unchanged by that move.
+// the Runs and Threads tabs add their own blocks. Body rows are unchanged by that move.
 // Compact views and individual addon reports remain single-screen checks.
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -82,7 +82,7 @@ const rich: TicketDetailDocument = {
       attributes: { label: 'cw-framework' },
     },
     {
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       id: 'run-1',
       attributes: {
         drupal_internal__id: 4599,
@@ -92,7 +92,7 @@ const rich: TicketDetailDocument = {
       },
     },
     {
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       id: 'run-2',
       attributes: {
         drupal_internal__id: 4600,
@@ -210,6 +210,13 @@ const markdown: TicketDetailDocument = {
   ],
 };
 
+/** The Threads tab's block: these fixtures name no project. */
+const NO_THREADS = [
+  'Threads',
+  "Threads are not available: the ticket's project is not readable",
+  '',
+];
+
 /** WRITTEN FROM D2 — what each construct renders as, row for row. */
 const MARKDOWN = [
   'State',
@@ -273,6 +280,7 @@ const MARKDOWN = [
   'RUN TICKET STATE PHASE AGENT STARTED',
   'No runs for this ticket.',
   '',
+  ...NO_THREADS,
 ];
 
 /** No attributes at all: every section falls to its explicit empty state. */
@@ -471,6 +479,7 @@ const RICH = [
   '#4600 — review — — just now',
   '#4599 — coding — — just now',
   '',
+  ...NO_THREADS,
 ];
 
 /** Full mode, a bare document — every zone's empty state. */
@@ -514,6 +523,7 @@ const BARE = [
   'RUN TICKET STATE PHASE AGENT STARTED',
   'No runs for this ticket.',
   '',
+  ...NO_THREADS,
 ];
 
 /** CAPTURED BEFORE THE CONVERSION — --view teaser */
@@ -590,6 +600,7 @@ const LADDER_LABELS = [
   'RUN TICKET STATE PHASE AGENT STARTED',
   'No runs for this ticket.',
   '',
+  ...NO_THREADS,
 ];
 
 /** The label ladder, no labels. */
@@ -633,6 +644,7 @@ const LADDER_RAW = [
   'RUN TICKET STATE PHASE AGENT STARTED',
   'No runs for this ticket.',
   '',
+  ...NO_THREADS,
 ];
 
 /**
@@ -689,6 +701,7 @@ const FILLED = [
   'RUN TICKET STATE PHASE AGENT STARTED',
   'No runs for this ticket.',
   '',
+  ...NO_THREADS,
 ];
 
 describe('F5 — the ticket report preserves content in weighted tab order', () => {
@@ -975,6 +988,7 @@ const TYPED_SPEC_PLAN = [
   'RUN TICKET STATE PHASE AGENT STARTED',
   'No runs for this ticket.',
   '',
+  ...NO_THREADS,
 ];
 
 // Scope composition belongs to the kernel. These assertions cover the addon

@@ -9,6 +9,7 @@ import {
   selectAgents,
   selectExecutor,
   selectRemote,
+  selectThreadExecutor,
   selectWorkspace,
 } from '../plugins/plugins.js';
 import type { ConductorFileConfig } from '../types.js';
@@ -34,6 +35,8 @@ export async function openConductor(
   const checkoutRoot =
     overrides.checkoutRoot ?? (await deriveCheckoutRoot(config.config_path));
   const logger = overrides.logger ?? createLogger({ checkoutRoot });
+  const threadExecutor =
+    overrides.threadExecutor ?? (await selectThreadExecutor(config, logger));
   return new Conductor({
     config,
     checkoutRoot,
@@ -41,6 +44,7 @@ export async function openConductor(
     envFiles: overrides.envFiles ?? loadEnvFiles(),
     remote: overrides.remote ?? (await selectRemote(config)),
     executor: overrides.executor ?? (await selectExecutor(config, logger)),
+    ...(threadExecutor ? { threadExecutor } : {}),
     workspace: overrides.workspace ?? (await selectWorkspace(config, logger)),
     agents: overrides.agents ?? (await selectAgents(config)),
     frozenStateFile: overrides.frozenStateFile ?? stateFileOf(config, 'frozen'),

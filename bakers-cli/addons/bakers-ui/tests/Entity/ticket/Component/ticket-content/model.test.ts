@@ -120,10 +120,11 @@ const value = (
 ): string | undefined => items.find((item) => item.key === key)?.value;
 
 describe('the main area follows the web canvas', () => {
-  it('places Description, Sub-tickets, Acceptance criteria, Runs, Documents in that order, with no Comments zone', () => {
+  it('places Description, Sub-tickets, Threads, Acceptance criteria, Runs, Documents in that order, with no Comments zone', () => {
     expect(model(document()).zones.map((item) => item.title)).toEqual([
       'Description',
       'Sub-tickets',
+      'Threads',
       'Acceptance criteria',
       'Runs',
       'Documents',
@@ -251,7 +252,7 @@ describe('the main area follows the web canvas', () => {
       started: string,
     ): JsonApiResource => ({
       id,
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: {
         state,
         state_at_start: 'working',

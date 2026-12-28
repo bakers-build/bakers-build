@@ -18,9 +18,9 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Plugin\Field\FieldWidget\PickerWidgetInterface;
 use Drupal\bb_core\Plugin\UiPatterns\Source\BbRunRowSource;
 use Drupal\bb_core\Plugin\UiPatterns\Source\EntityFormSource;
@@ -61,6 +61,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   use UserCreationTrait;
   use TicketNavigationViewsTrait;
   use RunsNavigationViewsTrait;
+  use MachinesNavigationViewsTrait;
 
   /**
    * {@inheritdoc}
@@ -119,7 +120,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     // its schema every save here dies with a missing-table SQL error.
     $types = [
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_comment', 'bb_run',
+      'bb_project', 'bb_ticket', 'bb_milestone', 'bb_comment', 'bb_thread', 'bb_run',
       'bb_conductor', 'bb_term', 'bb_environment', 'bb_addon',
       'bb_track_account', 'bb_track_worklog', 'bb_track_worklog_change',
     ];
@@ -146,6 +147,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $this->setUpCurrentUser(['uid' => 1], ['administer bakers']);
     $this->installTicketNavigationViews();
     $this->installRunsNavigationViews();
+    $this->installMachinesNavigationViews();
     // bb_track's Time tab on a team needs the route of its view's display.
     $worklog = Yaml::decode((string) file_get_contents(dirname(DRUPAL_ROOT) . '/recipes/bakers/config/views.view.worklog.yml'));
     View::create([
@@ -494,7 +496,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertEqualsCanonicalizing(
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
-        'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id',
+        'time_estimate', 'ticket_type', 'recipe', 'labels', 'milestone_id', 'parent_id',
         'blocked_by', 'origin',
       ],
       array_keys(json_decode(base64_decode(strtr($input['property_baseline'], '-_', '+/')), TRUE)),
@@ -1269,7 +1271,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertEqualsCanonicalizing(
       [
         'assignee_user_id', 'reviewers', 'conductor_id', 'priority',
-        'time_estimate', 'ticket_type', 'recipe', 'labels', 'parent_id',
+        'time_estimate', 'ticket_type', 'recipe', 'labels', 'milestone_id', 'parent_id',
         'blocked_by', 'origin',
       ],
       array_keys($display->getComponents()),
@@ -1283,6 +1285,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
         'ticket_type' => 'No type',
         'recipe' => 'No recipe',
         'labels' => 'No labels',
+        'milestone_id' => 'No milestone',
         'parent_id' => 'No parent',
         'blocked_by' => 'Nothing blocking',
       ],
@@ -1309,7 +1312,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $form = $source->getPropValue();
     self::assertSame('bb_theme:zone', $form['readonly']['properties']['#component']);
     self::assertSame('bb_theme:zone', $form['readonly']['relations']['#component']);
-    self::assertCount(12, self::blockItems($form['readonly']), 'Nine property rows and three relations.');
+    self::assertCount(13, self::blockItems($form['readonly']), 'Ten property rows and three relations.');
     self::assertFalse($form['actions']['submit']['#access']);
     $ordinary = $this->container->get('plugin.manager.ui_patterns_source')->createInstance('entity_form', [
       'settings' => ['operation' => 'default'],
@@ -1362,6 +1365,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     self::assertSame(
       [
         'Stall' => 'badge',
+        'Milestone' => 'text',
         'Created by' => 'text',
         'Runs' => 'badge',
         'Estimate' => 'text',
@@ -1577,12 +1581,13 @@ final class TicketDetailScreenTest extends KernelTestBase {
         'view.projects.team_projects_page',
         'view.tickets.team_tickets',
         'view.runs.team_runs',
+        'view.machines.team_machines',
         'bb_core.bb_team.members',
         'bb_core.bb_team.settings',
         'view.worklog.team',
       ],
       $tabs,
-      'A team is an entity place with six faces, plus Time, and keeps its tab row.',
+      'A team is an entity place with eight faces, plus Time, and keeps its tab row.',
     );
   }
 
@@ -1704,7 +1709,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   public function testFailedTicketOffersRestartRuns(): void {
     self::assertNotContains('Restart runs', $this->headerActionLabels($this->headerActions()), 'No run, nothing to restart.');
     $newest = $this->createRun('failed', 'working', 1770000000);
-    self::assertInstanceOf(BbRunInterface::class, $newest);
+    self::assertInstanceOf(TicketRun::class, $newest);
     $html = $this->headerActions();
     self::assertContains('Restart runs', $this->headerActionLabels($html));
     self::assertStringContainsString('/restart', $html, 'Restart runs opens the ticket\'s Restart runs dialog.');
@@ -2077,7 +2082,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $older = $this->createRun('failed', 'working', 1770000000);
     $newest = $this->createRun('failed', 'working', 1770003600);
     foreach ([$older, $newest] as $run) {
-      self::assertInstanceOf(BbRunInterface::class, $run);
+      self::assertInstanceOf(TicketRun::class, $run);
       $run->set('error_log_bytes', 42)->save();
     }
 
@@ -2120,7 +2125,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   public function testClaimedRunRowExplainsTheClaim(): void {
     $now = $this->container->get('datetime.time')->getRequestTime();
     $claimed = $this->createRun('claimed', 'working', $now - 120);
-    self::assertInstanceOf(BbRunInterface::class, $claimed);
+    self::assertInstanceOf(TicketRun::class, $claimed);
     $claimed->set('created', $now - 120)->set('claim_expires_at', $now + 600)->save();
     // A label that HTML-escapes: the sentence must reach the page escaped once.
     $conductor = $claimed->get('conductor_id')->entity;
@@ -2499,7 +2504,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'core.entity_form_display.bb_ticket.bb_ticket.property' => $recipe,
       'core.entity_view_display.bb_ticket.bb_ticket.full' => $recipe,
       'core.entity_view_mode.bb_run.teaser' => $module . '/config/optional',
-      'core.entity_view_display.bb_run.bb_run.teaser' => $recipe,
+      'core.entity_view_display.bb_run.ticket.teaser' => $recipe,
       'core.entity_view_mode.bb_comment.full' => $module . '/config/optional',
       'core.entity_view_display.bb_comment.bb_comment.full' => $recipe,
       'core.entity_view_display.bb_comment.review.full' => $recipe,

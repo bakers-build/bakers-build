@@ -29,7 +29,7 @@ final class BillingReportTest extends WorkTimeTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    foreach (['bb_conductor', 'bb_comment', 'bb_run', 'bb_term', 'bb_track_billing_sheet'] as $type) {
+    foreach (['bb_conductor', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term', 'bb_track_billing_sheet'] as $type) {
       $this->installEntitySchema($type);
     }
   }
@@ -67,6 +67,18 @@ final class BillingReportTest extends WorkTimeTestBase {
   }
 
   /**
+   * Non-billable time counts in the hours and in none of the billing columns.
+   */
+  public function testNonBillableTimeIsNoOpenTime(): void {
+    $this->worklog(3600);
+    $free = $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->loadUnchanged($this->worklog(1800)->id());
+    assert($free instanceof Worklog);
+    $free->setNonBillable(TRUE)->save();
+    $node = $this->find($this->report(), 'a' . $this->accountId);
+    self::assertSame([5400, 3600, 0, 0], [$node['hours'], $node['open'], $node['draft'], $node['billed']]);
+  }
+
+  /**
    * Hours count on the account the worklog was booked on.
    */
   public function testHoursStayOnTheWorklogsOwnAccount(): void {
@@ -91,6 +103,25 @@ final class BillingReportTest extends WorkTimeTestBase {
     $nodes = $this->report();
     self::assertSame(100, $this->find($nodes, 'a' . $account->id())['tokens']);
     self::assertSame(50, $this->find($nodes, 'a' . $this->accountId)['tokens']);
+  }
+
+  /**
+   * Tokens of a thread's run are not billed.
+   */
+  public function testThreadRunsAreNotBilled(): void {
+    $this->createRun($this->ticket('Plain'), 50);
+    $etm = $this->container->get('entity_type.manager');
+    $thread = $etm->getStorage('bb_thread')->create(['title' => 'Ask', 'project_id' => $this->project->id()]);
+    $thread->save();
+    $etm->getStorage('bb_run')->create([
+      'type' => 'thread',
+      'thread_id' => $thread->id(),
+      'state' => 'running',
+      'created' => $this->period()->from() + 10 * 86400,
+      'tokens' => 500,
+    ])->save();
+
+    self::assertSame(50, array_sum(array_column($this->report(), 'tokens')));
   }
 
   /**

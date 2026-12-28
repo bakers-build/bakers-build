@@ -1,21 +1,33 @@
 import { rmSync } from 'node:fs';
 import {
+  isThreadName,
   type LaunchScript,
   renderTemplate,
+  requireRows,
+  threadName,
   truncateOpenTabTitle,
   watchLaunch,
   writeLaunchScript,
 } from '@bakers-build/addon-herdr/shared';
 import type {
   BbExecutor,
+  ConductorFileConfig,
   ExecutorCapabilities,
+  ExecutorDeps,
   ExecutorPlugin,
   OpenWorkspaceContext,
   SpawnedSession,
   SpawnRunInput,
+  SpawnRunInputBase,
+  SpawnThreadInput,
 } from '@bakers-build/conductor/contract';
 import type { ConductorLogger } from '@bakers-build/core';
-import { deriveCheckoutRoot, shellQuote, slugify } from '@bakers-build/core';
+import {
+  deriveCheckoutRoot,
+  loadRunClone,
+  shellQuote,
+  slugify,
+} from '@bakers-build/core';
 import { type OrcaExecutorOptions, resolveTabLabel } from './config.js';
 import {
   assertOrcaReachable,
@@ -49,6 +61,58 @@ function titleMatchesRun(title: unknown, runId: number): boolean {
   return m !== null && Number(m[1]) === runId;
 }
 
+/** What a run's terminal is called and how it is found again. */
+interface TerminalNames {
+  title(input: SpawnRunInputBase, options: OrcaExecutorOptions): string;
+  /** `SpawnedSession.sessionRef`, and the `key` `cleanupRun` gets. */
+  key(input: SpawnRunInputBase): string;
+  /** Whether a listed terminal is this run's, judged by one of its titles. */
+  matches(
+    title: unknown,
+    terminal: Record<string, unknown>,
+    key: string,
+    runId: number,
+  ): boolean;
+  /** The worktree whose terminal it is; default the run's workspace. */
+  worktree?(
+    options: OrcaExecutorOptions,
+    input: SpawnRunInputBase,
+  ): string | undefined;
+  /** A failed cleanup is thrown: nothing but another call would end the agent. */
+  throwOnFailure?: true;
+}
+
+const ticketTerminals: TerminalNames = {
+  title: (input: SpawnRunInput, options) =>
+    `${renderTemplate(resolveTabLabel(options, input.ticket.state), {
+      identifier: input.ticket.identifier,
+      state: input.ticket.state,
+      title: input.ticket.title,
+      title_slug: slugify(input.ticket.title),
+      run_uuid: input.run.uuid,
+      workspace_path: input.workspacePath,
+    })} #${input.run.id}`,
+  key: (input: SpawnRunInput) => input.ticket.branchName,
+  matches: (title, { branch }, key, runId) =>
+    typeof branch === 'string' &&
+    branch.replace(/^refs\/heads\//, '') === key &&
+    titleMatchesRun(title, runId),
+};
+
+/**
+ * A thread's terminal is one of the main checkout or of its own worktree, whose
+ * branch may change meanwhile. Orca knows no copy a thread may work in: that
+ * terminal is one of the main checkout, and the launch goes to the copy itself.
+ */
+export const threadTerminals: TerminalNames = {
+  title: ({ thread }: SpawnThreadInput) => threadName(thread),
+  key: ({ thread }: SpawnThreadInput) => thread.uuid,
+  matches: (title, _terminal, thread) => isThreadName(title, thread),
+  worktree: ({ root }, { workspacePath }) =>
+    loadRunClone(workspacePath) ? root : workspacePath,
+  throwOnFailure: true,
+};
+
 /** Tab id → tab title from `terminal list --include-visual-layouts`. */
 function visualTabTitles(layouts: unknown): Map<string, unknown> {
   const titles = new Map<string, unknown>();
@@ -73,10 +137,46 @@ function visualTabTitles(layouts: unknown): Map<string, unknown> {
 }
 
 /**
- * Executor hosting each run's agent in an Orca terminal of the ticket's
- * worktree. Terminal handles do not survive an Orca restart, so none is kept
- * beyond the call that obtained it: a run's terminal is found again by branch
- * and the `#<runId>` token in its title.
+ * Whether a listed terminal carries the title. Desktop Orca keeps the rename on
+ * the tab while the terminal reports the agent's own title; headless Orca keeps
+ * it on the terminal.
+ */
+function hasTitle(
+  terminal: Record<string, unknown>,
+  tabTitles: Map<string, unknown>,
+  matches: (title: unknown) => boolean,
+): boolean {
+  return (
+    matches(terminal.title) ||
+    (typeof terminal.tabId === 'string' &&
+      matches(tabTitles.get(terminal.tabId)))
+  );
+}
+
+/**
+ * A terminal no tab shows has the id `pty:…` and carries its own name. Any
+ * other keeps the name on its tab: without that one it may be the thread's.
+ */
+function assertTabTitles(
+  rows: Record<string, unknown>[],
+  tabTitles: Map<string, unknown>,
+): void {
+  if (
+    rows.some(
+      ({ tabId }) =>
+        typeof tabId === 'string' &&
+        !tabId.startsWith('pty:') &&
+        tabTitles.get(tabId) === undefined,
+    )
+  )
+    throw new Error('orca listed a terminal without the title of its tab');
+}
+
+/**
+ * Executor hosting each run's agent in an Orca terminal of the run's
+ * directory. Terminal handles do not survive an Orca restart, so none is kept
+ * beyond the call that obtained it: a run's terminal is found again by its
+ * title (see {@link TerminalNames}).
  */
 export class OrcaExecutor implements BbExecutor {
   readonly id = 'orca';
@@ -86,23 +186,18 @@ export class OrcaExecutor implements BbExecutor {
     private readonly execOrca: OrcaExec = createOrcaExec(),
     private readonly logger: ConductorLogger = noopLogger,
     private readonly sleep: Sleep = defaultSleep,
+    private readonly names: TerminalNames = ticketTerminals,
   ) {}
 
   capabilities(): ExecutorCapabilities {
     return { persistent: true };
   }
 
-  async startRun(input: SpawnRunInput): Promise<SpawnedSession> {
-    const tabLabel = resolveTabLabel(this.options, input.ticket.state);
-    await this.adopt(input.workspacePath);
-    const title = `${renderTemplate(tabLabel, {
-      identifier: input.ticket.identifier,
-      state: input.ticket.state,
-      title: input.ticket.title,
-      title_slug: slugify(input.ticket.title),
-      run_uuid: input.run.uuid,
-      workspace_path: input.workspacePath,
-    })} #${input.run.id}`;
+  async startRun(input: SpawnRunInputBase): Promise<SpawnedSession> {
+    const title = this.names.title(input, this.options);
+    const worktree =
+      this.names.worktree?.(this.options, input) ?? input.workspacePath;
+    await this.adopt(worktree);
 
     let launch: LaunchScript | undefined;
     let handle: string | undefined;
@@ -114,7 +209,7 @@ export class OrcaExecutor implements BbExecutor {
         'terminal',
         'create',
         '--worktree',
-        `path:${input.workspacePath}`,
+        `path:${worktree}`,
         '--title',
         title,
         '--command',
@@ -130,7 +225,7 @@ export class OrcaExecutor implements BbExecutor {
       }
       // A create `--title` is only a launch title the agent's OSC title replaces;
       // a rename is a manual name restarts keep (on the tab in desktop Orca, on
-      // the terminal headless), so cleanupRun can still find the `#<runId>` token.
+      // the terminal headless), so cleanupRun can still find it.
       await this.execOrca([
         'terminal',
         'rename',
@@ -144,7 +239,7 @@ export class OrcaExecutor implements BbExecutor {
         ...(this.options.launch_watch ?? {}),
         readPane: () => this.readTail(readHandle),
       });
-      return { sessionRef: input.ticket.branchName };
+      return { sessionRef: this.names.key(input) };
     } catch (err) {
       if (launch) {
         rmSync(launch.dir, { recursive: true, force: true });
@@ -170,11 +265,12 @@ export class OrcaExecutor implements BbExecutor {
     return Array.isArray(tail) ? tail.join('\n') : '';
   }
 
-  /** Best-effort: a live or unverifiable stop must not abort the caller. */
-  private async closeTerminal(handle: string): Promise<void> {
+  /** Best-effort unless `rethrow`: a live or unverifiable stop must not abort the caller. */
+  private async closeTerminal(handle: string, rethrow = false): Promise<void> {
     try {
       await this.execOrca(['terminal', 'close', '--terminal', handle]);
     } catch (err) {
+      if (rethrow) throw err;
       this.logger.warn(
         { terminal: handle, err: String(err) },
         'orca terminal close failed (best-effort, ignored)',
@@ -186,55 +282,74 @@ export class OrcaExecutor implements BbExecutor {
    * No-op, as for herdr: the transcript is captured after this call, and
    * {@link cleanupRun} closing the terminal is what ends the agent.
    */
-  async stopRun(_branch: string): Promise<void> {}
+  async stopRun(_key: string): Promise<void> {}
 
-  /** Close every terminal of this run on this branch; best-effort throughout. */
-  async cleanupRun(branch: string, runId: number): Promise<void> {
+  /** Orca returns 200 rows unless told otherwise; a cut-off run terminal would leak. */
+  private listTerminals(): Promise<unknown> {
+    return this.execOrca([
+      'terminal',
+      'list',
+      '--include-visual-layouts',
+      '--limit',
+      '10000',
+    ]);
+  }
+
+  async hasTerminal(thread: string): Promise<boolean> {
+    await assertOrcaReachable(this.execOrca);
+    const listed = await this.listTerminals();
+    const { terminals, visualLayouts } = isRecord(listed) ? listed : {};
+    const tabTitles = visualTabTitles(visualLayouts);
+    const rows = requireRows(terminals, 'handle');
+    if (
+      rows.some((t) =>
+        hasTitle(t, tabTitles, (title) => isThreadName(title, thread)),
+      )
+    )
+      return true;
+    assertTabTitles(rows, tabTitles);
+    return false;
+  }
+
+  /** Close every terminal of this run; best-effort unless the names say {@link TerminalNames.throwOnFailure}. */
+  async cleanupRun(key: string, runId: number): Promise<void> {
     let listed: unknown;
     try {
-      // Orca returns 200 rows unless told otherwise; a cut-off run terminal would leak.
-      listed = await this.execOrca([
-        'terminal',
-        'list',
-        '--include-visual-layouts',
-        '--limit',
-        '10000',
-      ]);
+      // An Orca that is not running lists nothing, which says nothing about the agent.
+      if (this.names.throwOnFailure) await assertOrcaReachable(this.execOrca);
+      listed = await this.listTerminals();
     } catch (err) {
+      if (this.names.throwOnFailure) throw err;
       this.logger.warn(
-        { branch, runId, err: String(err) },
+        { branch: key, runId, err: String(err) },
         'orca terminal list failed (best-effort, ignored)',
       );
       return;
     }
-    const terminals =
-      isRecord(listed) && Array.isArray(listed.terminals)
-        ? listed.terminals
-        : [];
-    // Desktop Orca keeps the rename on the tab while the terminal reports the
-    // agent's own title; headless Orca keeps it on the terminal.
-    const tabTitles = visualTabTitles(
-      isRecord(listed) ? listed.visualLayouts : undefined,
-    );
+    const { terminals: list, visualLayouts } = isRecord(listed) ? listed : {};
+    const tolerated = Array.isArray(list) ? list : [];
+    const terminals = this.names.throwOnFailure
+      ? requireRows(list, 'handle')
+      : tolerated;
+    const tabTitles = visualTabTitles(visualLayouts);
     let matched = false;
     for (const t of terminals) {
       if (
         isRecord(t) &&
         typeof t.handle === 'string' &&
-        typeof t.branch === 'string' &&
-        t.branch.replace(/^refs\/heads\//, '') === branch &&
-        (titleMatchesRun(t.title, runId) ||
-          (typeof t.tabId === 'string' &&
-            titleMatchesRun(tabTitles.get(t.tabId), runId)))
+        hasTitle(t, tabTitles, (title) =>
+          this.names.matches(title, t, key, runId),
+        )
       ) {
         matched = true;
-        await this.closeTerminal(t.handle);
+        await this.closeTerminal(t.handle, this.names.throwOnFailure);
       }
     }
     // A missed match would otherwise leak a running agent without a trace.
     if (!matched) {
+      if (this.names.throwOnFailure) assertTabTitles(terminals, tabTitles);
       this.logger.warn(
-        { branch, runId },
+        { branch: key, runId },
         'no orca terminal found for this run; its agent may still be running',
       );
     }
@@ -299,7 +414,7 @@ export class OrcaExecutor implements BbExecutor {
     );
   }
 
-  private commandFor(input: SpawnRunInput): string {
+  private commandFor(input: SpawnRunInputBase): string {
     const env = Object.entries(input.env ?? {}).map(([key, value]) => {
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
         throw new Error(`invalid environment variable name for orca: ${key}`);
@@ -314,11 +429,9 @@ export class OrcaExecutor implements BbExecutor {
 export function orcaExecutor(
   options: OrcaExecutorOptions = {},
 ): ExecutorPlugin {
-  return {
-    kind: 'executor',
-    id: 'orca',
-    requiredModules: [],
-    async createExecutor(config, deps) {
+  const create =
+    (names: TerminalNames) =>
+    async (config: ConductorFileConfig, deps: ExecutorDeps) => {
       const root = await deriveCheckoutRoot(config.config_path, {
         ...(options.root !== undefined ? { override: options.root } : {}),
         ...(options.execGit ? { execGit: options.execGit } : {}),
@@ -331,8 +444,16 @@ export function orcaExecutor(
         },
         createOrcaExec(),
         deps.logger,
+        defaultSleep,
+        names,
       );
-    },
+    };
+  return {
+    kind: 'executor',
+    id: 'orca',
+    requiredModules: [],
+    createExecutor: create(ticketTerminals),
+    createThreadExecutor: create(threadTerminals),
   };
 }
 

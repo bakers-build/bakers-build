@@ -106,6 +106,54 @@ it('creates a private home, keeps secrets out of argv, and records namespace/pro
   expect(existsSync(context.homePath)).toBe(false);
 });
 
+it('starts and ends a thread in its copy beside a ticket run', async () => {
+  const copy = join(root, 'threads/thread-1a2b3c4d');
+  const { gitDir } = createRunClone({
+    parent: join(root, 'main'),
+    workspace: copy,
+    gitDir: join(root, 'storage/thread.git'),
+    branch: 'thread-1a2b3c4d',
+    commit: 'HEAD',
+  });
+  const runtime = make();
+  const ticket = await runtime.prepareRun!(run);
+  const thread = {
+    uuid: 'thread-run',
+    id: 2,
+    ticket: { uuid: 't', identifier: 'thread-1a2b3c4d', worktreePath: copy },
+  };
+  const context = await runtime.prepareRun!(thread);
+  const launch = await runtime.wrap({
+    command: 'pwd; git log --format=%s; echo x > note; git add note',
+    env: {},
+    workspacePath: copy,
+    gitDir,
+    run: thread,
+    harness: 'any',
+    ...context,
+  });
+  const { argv } = JSON.parse(
+    readFileSync(join(root, 'cache/thread-run.launch.json'), 'utf8'),
+  );
+  expect(argv).toContain(copy);
+  expect(argv).toContain(gitDir);
+  expect(argv).not.toContain(ws);
+  expect(argv.join(' ')).not.toContain(join(root, 'main'));
+  if (canBwrap) {
+    const result = spawnSync('sh', ['-c', launch.command], {
+      env: { ...process.env, ...launch.env },
+      encoding: 'utf8',
+      timeout: 15000,
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe(`${copy}\nbase\n`);
+  }
+  await runtime.cleanup({ uuid: 'thread-run', id: 2 });
+  expect(existsSync(context.homePath)).toBe(false);
+  expect(existsSync(ticket.homePath)).toBe(true);
+  await runtime.cleanup(run);
+});
+
 it('rejects invalid run names', async () => {
   await expect(
     make().prepareRun!({ uuid: '../escape', id: 1 }),

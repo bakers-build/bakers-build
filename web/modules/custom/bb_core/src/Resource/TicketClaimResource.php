@@ -8,7 +8,7 @@ use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Claim\ClaimConflictException;
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Conductor\ConductorRegistrar;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\jsonapi\ResourceResponse;
@@ -31,15 +31,15 @@ final class TicketClaimResource extends EntityResourceBase implements ContainerI
    *   The entity type manager.
    * @param \Drupal\Core\Session\AccountInterface $currentUser
    *   The current user account.
-   * @param \Drupal\bb_core\Claim\TicketClaimService $ticketClaim
-   *   The ticket claim service used to create a run for the given ticket.
+   * @param \Drupal\bb_core\Claim\RunClaimService $runClaim
+   *   The claim service used to create a run for the given ticket.
    * @param \Drupal\bb_core\Conductor\ConductorRegistrar $registrar
    *   Resolves the caller's runner; the claim answers an inactive one itself.
    */
   public function __construct(
     EntityTypeManagerInterface $entity_type_manager,
     private readonly AccountInterface $currentUser,
-    private readonly TicketClaimService $ticketClaim,
+    private readonly RunClaimService $runClaim,
     private readonly ConductorRegistrar $registrar,
   ) {
     $this->entityTypeManager = $entity_type_manager;
@@ -52,7 +52,7 @@ final class TicketClaimResource extends EntityResourceBase implements ContainerI
     return new static(
       $container->get('entity_type.manager'),
       $container->get('current_user'),
-      $container->get('bb_core.ticket_claim'),
+      $container->get('bb_core.run_claim'),
       $container->get('bb_core.conductor_registrar'),
     );
   }
@@ -76,7 +76,7 @@ final class TicketClaimResource extends EntityResourceBase implements ContainerI
    */
   public function process(Request $request, BbTicketInterface $bb_ticket): ResourceResponse {
     try {
-      $run = $this->ticketClaim->claim(
+      $run = $this->runClaim->claim(
         $bb_ticket,
         $this->registrar->callerConductor($this->registrationId($request), $this->currentUser, FALSE),
         $this->leaseSeconds($request),

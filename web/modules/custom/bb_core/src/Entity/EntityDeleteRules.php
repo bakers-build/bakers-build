@@ -55,6 +55,7 @@ final class EntityDeleteRules {
       [self::CASCADE, 'bb_run', 'ticket_id'],
       [self::CASCADE, 'bb_inbox_message', 'ticket_id'],
       [self::CASCADE, 'bb_activity', 'ticket_id'],
+      [self::DETACH, 'bb_thread', 'ticket_id'],
       [self::DETACH, 'bb_ticket', 'parent_id'],
       [self::DETACH, 'bb_ticket', 'blocked_by'],
       [self::DETACH, 'bb_ticket', 'referenced_tickets'],
@@ -66,7 +67,10 @@ final class EntityDeleteRules {
       [self::BLOCK, 'bb_track_worklog', 'project_id'],
       // Worklogs block above, so no logged time goes with its account.
       [self::CASCADE, 'bb_track_account', 'project_id'],
+      // After the accounts, whose milestone fees keep a milestone.
+      [self::CASCADE, 'bb_milestone', 'project_id'],
       [self::CASCADE, 'bb_environment', 'project_id'],
+      [self::CASCADE, 'bb_thread', 'project_id'],
       // A conductor serves one project; its own rules detach the rest.
       [self::CASCADE, 'bb_conductor', 'project_id'],
       // Their triggers follow through TicketTriggerHooks::entityDelete().
@@ -74,10 +78,14 @@ final class EntityDeleteRules {
       [self::CASCADE, 'bb_webhook', 'project_id'],
       [self::DETACH, 'bb_profile', 'favorite_projects'],
     ],
+    'bb_thread' => [
+      [self::CASCADE, 'bb_run', 'thread_id'],
+    ],
     'bb_track_account' => [
       [self::BLOCK, 'bb_track_worklog', 'account_id'],
       // Sheets are never deleted, so their account stays too.
       [self::BLOCK, 'bb_track_billing_sheet', 'account_id'],
+      [self::CASCADE, 'bb_track_milestone_fee', 'account_id'],
     ],
     'bb_team' => [
       [self::SOLE, 'bb_project', 'teams'],
@@ -92,6 +100,10 @@ final class EntityDeleteRules {
     'bb_environment' => [
       [self::DETACH, 'bb_ticket', 'environments'],
     ],
+    'bb_milestone' => [
+      [self::BLOCK, 'bb_track_milestone_fee', 'milestone_id'],
+      [self::DETACH, 'bb_ticket', 'milestone_id'],
+    ],
     'bb_comment' => [
       [self::DETACH, 'bb_activity', 'comment_id'],
     ],
@@ -102,10 +114,14 @@ final class EntityDeleteRules {
       [self::BLOCK, 'bb_ticket_template', 'recipe'],
       [self::DETACH, 'bb_ticket', 'labels'],
       [self::DETACH, 'bb_ticket_template', 'labels'],
+      // Ends a thread that still waits for its runner.
+      [self::DETACH, 'bb_thread', 'labels'],
     ],
     'bb_conductor' => [
       [self::DETACH, 'bb_ticket', 'conductor_id'],
       [self::DETACH, 'bb_run', 'conductor_id'],
+      // After the runs: it ends the thread, which ends its open run.
+      [self::DETACH, 'bb_thread', 'conductor_id'],
       [self::DETACH, 'bb_ticket_template', 'conductor_id'],
       [self::DETACH, 'bb_inbox_message', 'conductor_id'],
       [self::DETACH, 'bb_activity', 'conductor_id'],
@@ -270,7 +286,8 @@ final class EntityDeleteRules {
   /**
    * What blocks a cascaded entity also blocks this delete, before any change.
    *
-   * A blocker that this delete cascades itself goes with it and does not block.
+   * A blocker that this delete cascades, itself or through another cascaded
+   * entity, goes with it and does not block.
    *
    * @param list<array{0: string, 1: \Drupal\Core\Entity\ContentEntityInterface, 2: string}> $matches
    *   The entity's own matches.
@@ -287,16 +304,20 @@ final class EntityDeleteRules {
       }
     }
     $blockers = [];
+    $gone = $cascaded;
     foreach ($cascaded as $referencing) {
       // Detach rules cannot block; skip loading what they would touch.
       $rules = array_values(array_filter(self::RULES[$referencing->getEntityTypeId()] ?? [], fn(array $rule) => $rule[0] !== self::DETACH));
       foreach ($this->matches($referencing, $rules) as $match) {
-        if ($match[0] === self::BLOCK && !isset($cascaded[$key($match[1])])) {
+        if ($match[0] === self::BLOCK) {
           $blockers[] = $match;
+        }
+        elseif ($match[0] === self::CASCADE) {
+          $gone[$key($match[1])] = $match[1];
         }
       }
     }
-    return $blockers;
+    return array_values(array_filter($blockers, static fn (array $match): bool => !isset($gone[$key($match[1])])));
   }
 
   /**

@@ -20,7 +20,11 @@ export interface ConductorRegistration {
   host_key?: string;
   /** This machine's display label; names a newly created bb_machine. */
   machine_label?: string;
+  /** The local user this process runs as; a newly created bb_machine starts with it. */
+  ssh_user?: string;
   connection_url?: string | null;
+  /** Whether this machine is in the private network; absent leaves the stored state. */
+  vpn_joined?: boolean;
   project: string;
   /** Empty = serve all claimable states in the project (BB-207). */
   states: string[];
@@ -72,14 +76,91 @@ export interface ClaimOptions {
   conductorId: string;
   /** Tickets the server must not claim: held after a dispatch that cannot heal by itself. */
   excludeTickets?: string[];
+  /** This runner can host threads; without it the server hands out tickets only. */
+  acceptsThreads?: boolean;
+  /** This runner follows a thread's labels; without it the server keeps threads that have some. */
+  acceptsThreadLabels?: boolean;
 }
 
-export interface ClaimedRun {
+/** A claimed run, whatever it works on. */
+export interface ClaimedRunBase {
   runUuid: string;
   runId: number;
-  ticketUuid: string;
   stateAtStart: string;
   handler: string;
+}
+
+/** A claimed run of a ticket. */
+export interface ClaimedRun extends ClaimedRunBase {
+  ticketUuid: string;
+}
+
+/** A claimed run of a thread. */
+export interface ClaimedThreadRun extends ClaimedRunBase {
+  threadUuid: string;
+}
+
+/** A thread as its run needs it. */
+export interface Thread
+  extends Pick<
+    Ticket,
+    'projectId' | 'projectName' | 'workspaceId' | 'workspaceName'
+  > {
+  uuid: string;
+  title: string;
+  labels: string[];
+  /** Read after the label names: `running` means none changed since the claim. */
+  state: string;
+  /** The branch of its own worktree; absent: it has none, so on the host it only reads. */
+  branchName?: string;
+  /** The project's default branch. */
+  defaultBranch?: string;
+  /** The ticket it is about, with the direct children its runner can read. */
+  ticket?: Pick<
+    Ticket,
+    | 'uuid'
+    | 'identifier'
+    | 'title'
+    | 'type'
+    | 'state'
+    | 'branchName'
+    | 'baseBranch'
+  > & { children: Pick<Ticket, 'identifier' | 'title' | 'state'>[] };
+}
+
+/** A thread's run the runner still has to look after. */
+export interface OpenThreadRun {
+  runUuid: string;
+  runId: number;
+  threadUuid: string;
+  /** `claimed` or `running`; any other state means the thread has ended. */
+  state: string;
+  /** Where its agent works, once the runner recorded it. */
+  worktreePath?: string;
+}
+
+/** A thread's worktree that stays on this machine. */
+export interface KeptWorktree {
+  /** Where it was last known to be, so it may be gone; absent when that was never known. */
+  path?: string;
+  reason: string;
+}
+
+/** What a runner reads and writes for threads. */
+export interface ThreadRemote
+  extends Pick<BbRemote, 'markRunning' | 'saveWorktree'> {
+  /** Ends the run with its reason; it stays open until {@link closeRun}. */
+  markFailed(runUuid: string, errorLog: string): Promise<void>;
+  get(threadUuid: string): Promise<Thread>;
+  /** The thread's branch alone, also when its ticket cannot be read. */
+  branchOf(threadUuid: string): Promise<string | undefined>;
+  /** This conductor's thread runs that are not closed; none on a server without threads. */
+  openRuns(conductorId: string): Promise<OpenThreadRun[]>;
+  /**
+   * Closes an ended run; its state stays, and nothing of the conversation is
+   * sent. `kept` is written with it: where its worktree stays, and why.
+   */
+  closeRun(runUuid: string, kept?: KeptWorktree): Promise<void>;
 }
 
 export interface Ticket {
@@ -390,6 +471,8 @@ export interface SiteToolClient {
 }
 
 export interface BbRemote {
+  /** Threads; absent: this remote serves tickets only. */
+  threads?: ThreadRemote;
   /** The site's tools, served to agent runs on the `bakers` MCP server; absent: none. */
   siteTools?: SiteToolClient;
   /** The preview transport settings, and with `issue` a new token; absent: no previews. */
@@ -431,7 +514,10 @@ export interface BbRemote {
     hostKey: string,
   ): Promise<{ maxParallel: number; ticketsTaken: number } | null>;
   fetchActiveRuns(conductorId: string): Promise<ActiveRun[]>;
-  claimNext(claim: ClaimOptions): Promise<ClaimedRun | ClaimWithheld | null>;
+  /** A thread's run comes only with `acceptsThreads`. */
+  claimNext(
+    claim: ClaimOptions,
+  ): Promise<ClaimedRun | ClaimedThreadRun | ClaimWithheld | null>;
   getTicket(ticketUuid: string): Promise<Ticket>;
   /**
    * BB-495: every `bb_workspace` uuid the dispatching identity can reach —

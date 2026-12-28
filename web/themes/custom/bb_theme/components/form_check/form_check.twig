@@ -4,6 +4,7 @@
 <input{{ (attributes ?: create_attribute()).addClass([
     'focus-visible:outline-2', 'focus-visible:outline-offset-2', 'focus-visible:outline-focus-ring',
   ]) }}
+  {%- if type and ' type="' not in (attributes ~ '') %} type="{{ type }}"{% endif %}
   {%- if id %} id="{{ id }}"{% endif %}
   {%- if name %} name="{{ name }}"{% endif %}
   {%- if value %} value="{{ value }}"{% endif %}

@@ -95,7 +95,7 @@ When('the ticket\'s conductor claims the disposable ticket on its next check', a
   const { ticket } = subject(page);
   // What the conductor's poll does: claim the ticket it is assigned.
   expect(lastLine(
-    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${ticket}"); print \\Drupal::service("bb_core.ticket_claim")->claim($t, $t->getConductor())->getRunState();`,
+    `$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${ticket}"); print \\Drupal::service("bb_core.run_claim")->claim($t, $t->getConductor())->getRunState();`,
   )).toBe('claimed');
 });
 

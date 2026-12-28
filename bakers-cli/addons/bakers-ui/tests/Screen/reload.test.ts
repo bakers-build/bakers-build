@@ -106,12 +106,12 @@ describe('BB-285 — every data screen declares reload (AC-1)', () => {
     const screen = new RunsScreen();
     screen.enter(context);
     await vi.waitFor(() => expect(screen.busy).toBe(false));
-    expect(gets(client, 'bb_run/bb_run')).toBe(1);
+    expect(gets(client, 'bb_run/ticket')).toBe(1);
 
     screen.reload(context);
     expect(screen.busy).toBe(true);
     await vi.waitFor(() => expect(screen.busy).toBe(false));
-    expect(gets(client, 'bb_run/bb_run')).toBe(2);
+    expect(gets(client, 'bb_run/ticket')).toBe(2);
   });
 
   it('TicketDetailScreen.reload re-reads and states loading', async () => {

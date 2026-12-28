@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
-use Drupal\bb_core\Claim\TicketClaimService;
+use Drupal\bb_core\Claim\RunClaimService;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicket;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -51,7 +51,7 @@ final class TicketConductorAssignmentTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor',
-      'bb_ticket', 'bb_comment', 'bb_run', 'bb_term',
+      'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -88,7 +88,7 @@ final class TicketConductorAssignmentTest extends KernelTestBase {
 
     $run = $this->claim()->claimNext($conductor, 300);
     $this->assertNotNull($run);
-    $this->assertSame((int) $ticket->id(), $run->getTicketId());
+    $this->assertSame((int) $ticket->id(), (int) $run->get('ticket_id')->target_id);
   }
 
   /**
@@ -140,14 +140,14 @@ final class TicketConductorAssignmentTest extends KernelTestBase {
 
     $run = $this->claim()->claimNext($conductor, 300);
     $this->assertNotNull($run);
-    $this->assertSame((int) $ticket->id(), $run->getTicketId());
+    $this->assertSame((int) $ticket->id(), (int) $run->get('ticket_id')->target_id);
   }
 
   /**
-   * Returns the TicketClaimService from the container.
+   * Returns the RunClaimService from the container.
    */
-  private function claim(): TicketClaimService {
-    return $this->container->get('bb_core.ticket_claim');
+  private function claim(): RunClaimService {
+    return $this->container->get('bb_core.run_claim');
   }
 
   /**

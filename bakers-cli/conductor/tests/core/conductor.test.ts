@@ -487,6 +487,142 @@ describe('Conductor', () => {
       expect(reg).not.toHaveProperty('connection_url');
   });
 
+  describe('an address published after registration', () => {
+    const address = 'ssh://bakers@bb-box-1';
+    const sent = (heartbeat: { mock: { calls: unknown[][] } }) =>
+      heartbeat.mock.calls.map(
+        ([reg]) => (reg as { connection_url?: unknown }).connection_url,
+      );
+    async function serving(config = {}) {
+      const remote = new FakeBbRemote();
+      const heartbeat = vi.spyOn(remote, 'heartbeat');
+      const { log, calls } = spyLogger();
+      const conductor = await testConductor({
+        config: makeConfig(config),
+        remote,
+        ...recorded(new RecordingExecutor(), new FakeWorkspace()),
+        logger: log,
+      });
+      conductor.claimServeProcess();
+      await conductor.start();
+      return { conductor, heartbeat, calls };
+    }
+
+    it('goes out with the next heartbeat only', async () => {
+      const { conductor, heartbeat } = await serving();
+      conductor.publishConnectionUrl(address);
+      await conductor.tick();
+      await conductor.tick();
+      expect(sent(heartbeat)).toEqual([address, undefined]);
+    });
+
+    it.each([
+      'https://manual.example',
+      null,
+    ])('never replaces the manual value %s', async (connection_url) => {
+      const { conductor, heartbeat } = await serving({ connection_url });
+      conductor.publishConnectionUrl(address);
+      await conductor.tick();
+      expect(sent(heartbeat)).toEqual([undefined]);
+    });
+
+    it('drops an invalid address without quoting it', async () => {
+      const { conductor, heartbeat, calls } = await serving();
+      conductor.publishConnectionUrl('ssh://user@host/secret');
+      await conductor.tick();
+      expect(sent(heartbeat)).toEqual([undefined]);
+      expect(JSON.stringify(calls)).toContain('invalid connection URL');
+      expect(JSON.stringify(calls)).not.toContain('secret');
+    });
+
+    it('costs no heartbeat when the server refuses it', async () => {
+      const { conductor, heartbeat, calls } = await serving();
+      heartbeat.mockRejectedValueOnce(new HttpError(422, `422 ${address}`, {}));
+      conductor.publishConnectionUrl(address);
+      await conductor.tick();
+      await conductor.tick();
+      expect(sent(heartbeat)).toEqual([address, undefined, undefined]);
+      expect(JSON.stringify(calls)).toContain('refused the connection URL');
+      expect(JSON.stringify(calls)).not.toContain(address);
+    });
+
+    it('is sent again after any other failed heartbeat', async () => {
+      const { conductor, heartbeat } = await serving();
+      heartbeat.mockRejectedValueOnce(new HttpError(503, 'HTTP 503', {}));
+      conductor.publishConnectionUrl(address);
+      await expect(conductor.tick()).rejects.toThrow('HTTP 503');
+      await conductor.tick();
+      expect(sent(heartbeat)).toEqual([address, address]);
+    });
+  });
+
+  describe('the private network state published by an addon', () => {
+    const address = 'ssh://bakers@bb-box-1';
+    async function serving(config = {}) {
+      const remote = new FakeBbRemote();
+      const heartbeat = vi.spyOn(remote, 'heartbeat');
+      const conductor = await testConductor({
+        config: makeConfig(config),
+        remote,
+        ...recorded(new RecordingExecutor(), new FakeWorkspace()),
+      });
+      conductor.claimServeProcess();
+      await conductor.start();
+      const sent = () =>
+        heartbeat.mock.calls.map(([{ connection_url, vpn_joined }]) => [
+          connection_url,
+          vpn_joined,
+        ]);
+      return { conductor, heartbeat, sent };
+    }
+
+    it('goes out with the next heartbeat only, also beside a manual address', async () => {
+      const { conductor, sent } = await serving({
+        connection_url: 'https://manual.example',
+      });
+      conductor.publishVpnJoined(true);
+      conductor.publishConnectionUrl(address);
+      await conductor.tick();
+      await conductor.tick();
+      expect(sent()).toEqual([
+        [undefined, true],
+        [undefined, undefined],
+      ]);
+    });
+
+    it('is never joined with connection_url: null, which hides every address', async () => {
+      const { conductor, sent } = await serving({ connection_url: null });
+      conductor.publishVpnJoined(true);
+      await conductor.tick();
+      expect(sent()).toEqual([[undefined, false]]);
+    });
+
+    it('is kept until a heartbeat succeeds, the newest state winning', async () => {
+      const { conductor, heartbeat, sent } = await serving();
+      heartbeat.mockRejectedValueOnce(new HttpError(503, 'HTTP 503', {}));
+      conductor.publishVpnJoined(true);
+      await expect(conductor.tick()).rejects.toThrow('HTTP 503');
+      conductor.publishVpnJoined(false);
+      await conductor.tick();
+      expect(sent()).toEqual([
+        [undefined, true],
+        [undefined, false],
+      ]);
+    });
+
+    it('survives a refused address', async () => {
+      const { conductor, heartbeat, sent } = await serving();
+      heartbeat.mockRejectedValueOnce(new HttpError(422, '422', {}));
+      conductor.publishVpnJoined(true);
+      conductor.publishConnectionUrl(address);
+      await conductor.tick();
+      expect(sent()).toEqual([
+        [address, true],
+        [undefined, true],
+      ]);
+    });
+  });
+
   it('starts without the connection address when the server refuses it', async () => {
     const remote = new FakeBbRemote();
     const register = vi
@@ -1553,7 +1689,7 @@ describe('Conductor', () => {
     // after the ~300s lease (the old silent stall). This is NOT the BB-41
     // runaway: `failed` is a terminal sibling of `expired` and does not reopen
     // the ticket the way a fabricated `done` did (no finalizeRun client-side).
-    // The circuit breaker (server-side, TicketClaimService) then parks a
+    // The circuit breaker (server-side, FailedRunCircuitBreaker) then parks a
     // hot-looping ticket after the retry cap.
     const seed: FakeRemoteSeed = {
       tickets: {

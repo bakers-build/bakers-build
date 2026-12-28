@@ -1,6 +1,7 @@
 _meta:
   version: '1.0'
   entity_type: bb_run
+  bundle: ticket
   uuid: fc79bc73-1be8-508b-9d1c-abde836f27ed
   default_langcode: en
   depends:

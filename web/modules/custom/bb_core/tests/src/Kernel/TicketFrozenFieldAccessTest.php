@@ -40,7 +40,7 @@ final class TicketFrozenFieldAccessTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    foreach (['user', 'og_membership', 'bb_project', 'bb_conductor', 'bb_ticket', 'bb_run'] as $type) {
+    foreach (['user', 'og_membership', 'bb_project', 'bb_conductor', 'bb_ticket', 'bb_thread', 'bb_run'] as $type) {
       $this->installEntitySchema($type);
     }
     $this->installConfig(['user']);

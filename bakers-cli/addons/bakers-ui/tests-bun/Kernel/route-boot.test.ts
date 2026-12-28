@@ -64,7 +64,7 @@ const ticketDoc = {
     },
     {
       id: 'r1',
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: {
         drupal_internal__id: 901,
         state: 'running',
@@ -291,7 +291,7 @@ const manyConductorsDoc = {
 const runListDoc = {
   data: [901, 902, 903].map((drupalId, i) => ({
     id: `run-${i}`,
-    type: 'bb_run--bb_run',
+    type: 'bb_run--ticket',
     attributes: {
       drupal_internal__id: drupalId,
       state: 'running',
@@ -1868,9 +1868,9 @@ const TICKET_SHAPE = chromeShape(2, true);
 const TICKET_BAR_ROW = chromeRowOf(TICKET_SHAPE, TAB_BAR_ID);
 /** First body row (1-based) — framed top under the bar (SEPARATOR_ROWS = 0). */
 const TICKET_BODY_ROW = chromeRowCount(TICKET_SHAPE) + 1;
-// The project bar: Overview(1) Tickets(20) Runs(40) Conductors(50).
+// The project bar: Overview, Tickets, Runs, Threads, Conductors.
 // Overview: cols 2–11 · Tickets: cols 14–22 · Runs: cols 25–30 ·
-// Conductors: cols 33–44.
+// Threads: cols 33–41 · Conductors (` Runners `): cols 44–52.
 const COL_TOP_OVERVIEW = 6; // Overview column (first tab)
 const COL_TOP_TICKETS = 18; // Tickets column
 const COL_TOP_RUNS = 27; // Runs column
@@ -1880,11 +1880,11 @@ const COL_TOP_PROJECTS = 18;
 const COL_ROOT_MY_WORK = 6;
 const COL_ROOT_CONDUCTORS = 30;
 // The ticket bar's own columns: `[Overview]` at 2..11, the join at 12..13,
-// ` Testing ` at 14..22, the join at 23..24, ` Runs ` at 25..30 — Planning and
-// History went into the Overview page.
+// ` Testing ` at 14..22, the join at 23..24, ` Runs ` at 25..30, the join at
+// 31..32, ` Threads ` at 33..41 — Planning and History went into the Overview page.
 const COL_DETAIL_OVERVIEW = 6;
 const COL_DETAIL_RUNS = 27;
-/** The ticket bar ends with ` Runs ` at column 30, so this is its last one. */
+/** The last column of ` Runs `. */
 const COL_DETAIL_RUNS_LAST = 30;
 /**
  * Past the last label on EITHER bar — the bar's own empty space. The root bar
@@ -1894,7 +1894,7 @@ const COL_DETAIL_RUNS_LAST = 30;
 const COL_BAR_EMPTY = 60;
 /**
  * Past the last label on the PROJECT bar specifically, kept well clear of
- * `[Conductors]` (columns 33..44) should the bar grow again; the ticket-level
+ * `[Runners]` (columns 44..52) should the bar grow again; the ticket-level
  * bar keeps using {@link COL_BAR_EMPTY}.
  */
 const COL_PROJECT_BAR_EMPTY = 90;
@@ -2086,8 +2086,8 @@ describe('a tab click cannot strand the TUI in search mode (AC-11)', () => {
     // typing), so the click invented it.
     //
     // BB-239 re-authors the RECOVERY PROBE only. AC-7 removed the letter
-    // shortcuts, so the probe is `Tab`, which wraps `runs → conductors →
-    // overview → tickets`. Same question — does the keyboard still work after
+    // shortcuts, so the probe is `Tab`, which wraps `runs → threads →
+    // conductors → overview → tickets`. Same question — does the keyboard still work after
     // the click — asked with a key that exists.
     //
     // BB-256: on the project's TICKET LIST, which is where `/` is bound — a
@@ -2107,10 +2107,10 @@ describe('a tab click cannot strand the TUI in search mode (AC-11)', () => {
     await click(tui, TOP_TAB_ROW, COL_TOP_RUNS);
     expect(frameOf(tui), 'the run table renders').toContain('#901');
 
-    // Three `Tab`s wrap Runs → Conductors → Overview → Tickets. If search mode
-    // survived the click they are typed into the filter instead and nothing
+    // Four `Tab`s wrap Runs → Threads → Conductors → Overview → Tickets. If
+    // search mode survived the click they are typed into the filter instead and nothing
     // moves.
-    await tabTo(tui, 3);
+    await tabTo(tui, 4);
     expect(frameOf(tui), 'the keyboard still works after the click').toContain(
       '[Tickets]',
     );
@@ -2453,18 +2453,16 @@ describe('a truncated tab bar publishes no span the user cannot see (AC-11)', ()
   //
   // AC-11's invariant is unchanged and holds for the same structural reason it
   // holds for the other two levels: a column that is not rendered is not part of
-  // any node, so it cannot be hit. The ticket bar is 30 columns since Planning
-  // and History joined the Overview page, so no supported width cuts it: what
-  // is left to pin is that the columns past it stay inert.
+  // any node, so it cannot be hit.
   it('the ticket bar: at the width floor the columns past it are inert', async () => {
-    // Width 35: column 36 is off screen, column 33 is past ` Runs `.
+    // Width 35 cuts ` Threads ` (33..41): 36 is in its cut part, 44 past the bar.
     const tui = await bootTty(
       { screen: 'ticket', ticketId: TICKET, view: 'full' },
       {},
       35,
     );
     await click(tui, TICKET_BAR_ROW, 36);
-    await click(tui, TICKET_BAR_ROW, COL_DETAIL_RUNS_LAST + 3);
+    await click(tui, TICKET_BAR_ROW, 44);
     expect(frameOf(tui)).toContain('[Overview]');
 
     await quit(tui);

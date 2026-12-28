@@ -65,6 +65,7 @@ final class BbTicketDetailHeaderSource extends SourcePluginBase implements Conta
   private const array STALL_ICONS = [
     'frozen' => 'snowflake',
     'blocked' => 'minus-circle',
+    'thread open' => 'branch',
     'no conductor' => 'signpost-missing',
     'conductor no access' => 'signpost-denied',
   ];

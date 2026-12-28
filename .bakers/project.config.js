@@ -103,6 +103,11 @@ export default {
         command: 'bash .bakers/provision.sh link docs',
         description: 'Open the docs preview',
       },
+      storybook: {
+        // The run starts Storybook on this port (WORKFLOW.md › bb-phase-provision); the link starts nothing.
+        command: 'bash .bakers/provision.sh link storybook',
+        description: 'Open Storybook, when a run has started it',
+      },
     },
   },
   // A host runtime's run (docker, bwrap) sees these read-only, plus .bakers:

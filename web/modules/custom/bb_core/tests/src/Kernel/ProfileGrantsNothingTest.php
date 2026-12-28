@@ -46,7 +46,7 @@ final class ProfileGrantsNothingTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_project',
-      'bb_conductor', 'bb_ticket', 'bb_run', 'bb_workspace', 'bb_profile',
+      'bb_conductor', 'bb_ticket', 'bb_thread', 'bb_run', 'bb_workspace', 'bb_profile',
     ] as $type) {
       $this->installEntitySchema($type);
     }

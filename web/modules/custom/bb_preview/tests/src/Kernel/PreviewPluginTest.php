@@ -89,7 +89,8 @@ final class PreviewPluginTest extends KernelTestBase {
       self::assertTrue($this->newProxy(['proxy_type' => $type, 'subdomain' => $own])['reject'], $type);
     }
     self::assertTrue($this->newProxy(['subdomain' => 'my-free-name'])['reject'], 'free name');
-    self::assertTrue($this->newProxy(['subdomain' => substr($own, 0, -1) . 'a'])['reject'], 'forged hash');
+    $forged = substr($own, 0, -1) . (str_ends_with($own, 'a') ? 'b' : 'a');
+    self::assertTrue($this->newProxy(['subdomain' => $forged])['reject'], 'forged hash');
     self::assertTrue($this->newProxy([])['reject'], 'no name');
     $two = ['subdomain' => $own, 'custom_domains' => ["$own.preview.test"]];
     self::assertTrue($this->newProxy($two)['reject'], 'two names');

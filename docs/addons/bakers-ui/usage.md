@@ -18,8 +18,8 @@ Open the `bakers ui` cockpit, find a ticket, read it, edit it, and keep the scre
    | Level | Tabs |
    |---|---|
    | Root | My work, Projects, Members (workspace leads only), Machines |
-   | Project | Overview, Tickets, Runs, Runners |
-   | Ticket | Overview, Runs, then addon tabs such as Artifacts; Ports is an Overview message card |
+   | Project | Overview, Tickets, Runs, Threads, Runners |
+   | Ticket | Overview, Runs, Threads, then addon tabs such as Artifacts; Ports is an Overview message card |
    | Machine | Overview, Runners |
    | Runner | Overview, Held work, Assigned, Log |
 
@@ -39,10 +39,34 @@ Open the `bakers ui` cockpit, find a ticket, read it, edit it, and keep the scre
 
 4. **Read a ticket.** Overview is the web ticket page: description, runs, the documents (summary, acceptance, spec, plan, test plan) as tabs, with a Details card beside them. Runs lists the runs; `Enter` opens one, and `x` there cancels it. `Enter` or `Space` expands the selected entry.
 
-5. **Act on the detail, not the list.** A list only opens: `Enter` (or a click) on a row opens its own detail, and the actions live there. On a ticket press `e`: assignee, runner, estimate and spent, parent and labels. `Ctrl+S` saves. `y` and `Y` copy its identifier and link. `x` cancels the ticket, and on a run detail the run; `r` restarts the ticket's active run. On **Machines**, `Enter` opens a machine; `r` on its Overview restarts the runs of a machine you own, and `r` on a runner's Overview those of a runner whose machine you own. Cancel and restart ask first in a confirmation dialog with the buttons **Confirm** and **Close**; `Esc` writes nothing. A runner's Overview also offers `s` start and `x` stop for a runner of this machine.
+5. **Act on the detail, not the list.** A list only opens: `Enter` (or a click) on a row opens its own detail, and the actions live there. On a ticket press `e`: assignee, runner, estimate and spent, parent and labels. `Ctrl+S` saves. `y` and `Y` copy its identifier and link. `x` cancels the ticket, and on a run detail the run; `r` restarts the ticket's active run. On **Machines**, `Enter` opens a machine; `r` on its Overview restarts the runs of a machine you own, and `r` on a runner's Overview those of a runner whose machine you own. Cancel and restart ask first in a confirmation dialog with the buttons **Confirm** and **Close**; `Esc` writes nothing. A runner's Overview also offers `s` start and `x` stop for a runner of this machine. On the **Threads** tab of a project or ticket, `n` starts a [thread](#threads) and `x` on its detail ends it.
 
 6. **Reload** with `R`. Anything that can write a file can do the same with `touch .bakers/ui-refresh` inside the project.
 
 Piped output prints the target once and exits, so scripts and agents read what you would see: `bakers ui <identifier> | cat`.
 
 **Done when:** you can open a ticket and read its latest summary. Every screen, filter and key is in the [terminal UI reference](/addons/bakers-ui/reference).
+
+## Threads
+
+The project tab **Threads** lists every [thread](/get-started/daily-work/talk-in-a-thread) of the project, newest first, 20 per page, with title, runner and state. `Enter` opens one: title, state, runner, owner, creation time, and the reason if it failed. Messages stay in the agent's terminal.
+
+The ticket tab **Threads** lists only the threads [about that ticket](/get-started/daily-work/talk-about-a-ticket), with the same keys; a thread created there is about the ticket, and its detail names it. An epic and a ticket with children also show their newest three on **Overview**, where `n` creates one too. If the server is too old to list them by ticket, the tab says so.
+
+The *current runner* is your own runner of the checkout you opened `bakers ui` in, for the open project. With several, it is the first one online, in Overview's order.
+
+| Key | Where | Effect |
+|---|---|---|
+| `n` | Threads; Overview of an epic or a ticket with children | Asks for a title, up to 255 characters, then creates and starts the thread on the current runner and opens it. Without a running one the form says why and saves nothing. |
+| `x` | Thread that has not ended, on your runner of this checkout | Ends it after a confirmation, also while that runner is offline. |
+
+- **Running** shows the name of its terminal. Look for the id at the end in your terminal client; herdr-core writes the rest differently. `bakers ui` opens no terminal itself. While the runner is offline, the state is marked *not checked*.
+- **New** means created but not started. The refusal is shown once, right after creating; end the thread and create another.
+- Threads on any other runner are listed without actions, your own ones included.
+
+A running thread whose terminal is gone, for example because you closed it, ends by itself with the reason *its terminal is gone*.
+
+- The runner finds the terminal by its name, in herdr-core by a label. Do not rename it: the thread would end and lose its sandbox copy or [its own worktree](/get-started/daily-work/give-a-thread-a-worktree), which stays only when it holds unsaved work. On Linux its agent ends too; on macOS it goes on without its bakers.build tools.
+- After a restart of the machine or of the terminal client the agent is gone. If the client restores the terminal with an empty shell, as herdr can, the thread stays *running* until you end it.
+- End your running threads before you change the runner's executor or herdr session. The runner looks only in the new place, so it would end them.
+- If the terminal client cannot be asked, the thread stays *running*. So does one whose agent quit in a terminal that is still open.

@@ -221,6 +221,11 @@ export interface BbAgent extends AgentRuntimeInfo {
   readonly id: string;
   /** herdr agent manifest name; an isolated run's launcher carries it so herdr and hc identify the pane. */
   readonly herdrAgent?: string;
+  /**
+   * True when a launch with a prompt stays open for a person to answer. A
+   * thread needs that; without it a thread ends with that reason.
+   */
+  readonly holdsConversation?: boolean;
   /** Prepare configuration in a private run home without runtime-specific flags. */
   prepareRun?(
     context: AgentRunContext,
@@ -258,6 +263,14 @@ export interface BbAgent extends AgentRuntimeInfo {
    */
   readonly withoutConductorTools?: boolean;
   /**
+   * True when `launchCommand` can start the harness so that no tool of the
+   * agent writes a file or runs an unconfined command. Any other agent is refused
+   * for a thread on the host without its own worktree.
+   */
+  readonly launchesReadOnly?: boolean;
+  /** Where inside its workspace the harness keeps transcripts: no work of the run. */
+  readonly transcriptDir?: string;
+  /**
    * Build the full agent CLI invocation for a bakers.build prompt. With an empty
    * prompt, returns the bare launch command (no prompt argument).
    *
@@ -288,6 +301,10 @@ export interface BbAgent extends AgentRuntimeInfo {
     args?: readonly string[],
     /** The workspace is a run clone: grant `<workspace>/.git`, ask Git nothing. */
     isolatedGit?: boolean,
+    /** Launch `yolo` as `system`, so the harness's own settings decide; other modes stay (see {@link approvalMode}). */
+    askApprovals?: boolean,
+    /** Launch without write access, whatever the mode; only with {@link launchesReadOnly}. The conductor's tools stay. */
+    readOnly?: boolean,
   ): string;
   /**
    * Locate and read this agent's run transcript for a run that executed in

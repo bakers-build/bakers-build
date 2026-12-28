@@ -6,7 +6,12 @@ import {
   type AgentPlugin,
   type AgentRunContext,
   type AgentRunIdentity,
+  approvalMode,
+  assertReadOnlyArgs,
   type BbAgent,
+  CONDUCTOR_TOKEN_ENV,
+  CONDUCTOR_TOOL_TIMEOUT_MS,
+  CONDUCTOR_TOOLS_SERVER,
   type KnownOptionSpec,
   type ResolvedSecurity,
   type RunEnvPolicy,
@@ -28,6 +33,50 @@ export interface OpencodeAgentOptions extends SecurityOptions {
 }
 
 const OPENCODE_RESERVED = ['--prompt', '--auto'] as const;
+
+const READ_ONLY_AGENT = 'bakers-read-only';
+
+/**
+ * The config of a read-only run. A permission of its own agent is the one that
+ * neither the user's nor the project's config outranks, and its `*` also denies
+ * tools of other MCP servers. The agents that write are off, so nothing switches back.
+ */
+function readOnlyConfig(tools: { url: string } | undefined): string {
+  return JSON.stringify({
+    agent: {
+      [READ_ONLY_AGENT]: {
+        mode: 'primary',
+        permission: {
+          '*': 'deny',
+          read: 'allow',
+          glob: 'allow',
+          grep: 'allow',
+          list: 'allow',
+          skill: 'allow',
+          question: 'allow',
+          webfetch: 'allow',
+          websearch: 'allow',
+          [`${CONDUCTOR_TOOLS_SERVER}_*`]: 'allow',
+        },
+      },
+      build: { disable: true },
+      plan: { disable: true },
+    },
+    ...(tools
+      ? {
+          mcp: {
+            [CONDUCTOR_TOOLS_SERVER]: {
+              type: 'remote',
+              url: tools.url,
+              headers: { Authorization: `Bearer {env:${CONDUCTOR_TOKEN_ENV}}` },
+              oauth: false,
+              timeout: CONDUCTOR_TOOL_TIMEOUT_MS,
+            },
+          },
+        }
+      : {}),
+  });
+}
 
 /** Only satisfies the shared resolver: sandbox mode is rejected before any key is used. */
 const SANDBOX_DEFAULTS: Required<SandboxOptions> = {
@@ -87,6 +136,8 @@ export const opencodeInstallCommand = 'npm install -g opencode-ai@latest';
 
 export class OpencodeAgent implements BbAgent {
   readonly id = 'opencode';
+  readonly holdsConversation = true;
+  readonly launchesReadOnly = true;
   readonly installCommand = opencodeInstallCommand;
   readonly herdrAgent = 'opencode';
   readonly secretEnv = OPENCODE_SECRET_ENV;
@@ -139,10 +190,21 @@ export class OpencodeAgent implements BbAgent {
     );
   }
 
-  launchCommand(prompt: string, _run?: AgentRunIdentity): string {
+  launchCommand(
+    prompt: string,
+    _run?: AgentRunIdentity,
+    _workspacePath?: string,
+    tools?: { url: string },
+    _env?: Readonly<Record<string, string>>,
+    _args?: readonly string[],
+    _isolatedGit?: boolean,
+    askApprovals = false,
+    readOnly = false,
+  ): string {
     if (prompt === '') {
       return 'opencode';
     }
+    if (readOnly) assertReadOnlyArgs(this.args, ['--agent']);
 
     // Interactive TUI with the initial prompt — mirrors the claude plugin
     // (`claude '<prompt>' … --dangerously-skip-permissions`). `opencode run`
@@ -153,7 +215,12 @@ export class OpencodeAgent implements BbAgent {
       parts.push('--model', shellQuote(this.model));
     }
     // Auto-approval is not protection: only yolo gets it.
-    if (this.security.mode === 'yolo') {
+    if (readOnly) {
+      parts.unshift(
+        `OPENCODE_CONFIG_CONTENT=${shellQuote(readOnlyConfig(tools))}`,
+      );
+      parts.push('--agent', READ_ONLY_AGENT);
+    } else if (approvalMode(this.security.mode, askApprovals) === 'yolo') {
       parts.push('--auto');
     }
     parts.push(...this.args.map(shellQuote));

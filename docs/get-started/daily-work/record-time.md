@@ -1,6 +1,6 @@
 # Record time
 
-**Your agent proposes your hours. You review them and save. Only saved time counts.**
+**Your agent proposes hours; you review and save. Only saved time counts.**
 
 **You need:** permission to record time on the selected project, normally Contributor rank in its workspace.
 
@@ -10,13 +10,17 @@
    Propose my attributable activities for this week with concrete durations, then give me the review link.
    ```
 
-   Tell your agent about holidays, illness and other exceptions. Its **proposal** books nothing: only you see it, marked **Proposed**. Agent run duration is not your working time.
+   Mention holidays and illness. Only you see the **proposal**; it books nothing.
 
-2. **Review it.** The link opens a table with activities as rows and dates as columns. Adjust durations in the cells (`1:30` is ninety minutes) and expand a row to change description, project or ticket.
+2. **Review it.** The link opens its week in **My time** and names any others. Dashed cells are proposed. Adjust durations (`1:30` is ninety minutes).
 
-3. **Save.** **Save time** records the whole proposal at once; saving twice never books twice. **Discard proposal** removes it.
+3. **Save or discard.** **Save** above a day records it, **Save week** the week shown. A wrong cell stops the save. **Discard** drops a day's proposed entries, **Undo** restores them. **Discard proposal** removes everything proposed, for good.
 
-4. **Add time yourself.** **Record time** (the plus button) asks for project, optional ticket, date, duration and description. The billing account comes from the project or ticket; you can pick another active account of that project.
+   A numbered cell holds several entries. Save typed hours, then open it: **Apply** stores all changes; proposed entries stay proposed. **Details** show a proposed entry's source; **Remove entry** drops it for good.
+
+4. **Submit week** closes the saved week.
+
+5. **Add time yourself.** **Record time** (the plus button) adds an entry. Its billing account comes from project or ticket, or you choose.
 
 ## Where you see your time
 
@@ -29,15 +33,21 @@
 
 ## Your schedule
 
-Under Account → **Schedule** you enter your usual hours per weekday; `0:00` means a day off. Your agent plans your time proposals with them (see [time evidence](/addons/track)), and an optional proposal-day cap limits what it proposes per day. Nothing is booked or enforced; only you see the page.
+Under Account → **Schedule** you enter your usual hours per weekday; `0:00` means a day off. Your agent plans proposals with them (see [time evidence](/addons/track)), up to an optional daily cap. Only you see the page.
+
+## Non-billable time
+
+**Non-billable** entries count as your time and against an hours budget, never as Open or on a billing sheet.
 
 ## Billing sheets
 
-Workspace leads group the recorded time of one billing account and period into a billing sheet, which they bill under Insights → **Billing sheets** or Project → Billing → **Billing sheets**.
+Leads group a billing account's time into a billing sheet under Insights → **Budgets** → **Create sheet**, billed under Insights or Project → Billing → **Billing sheets**.
 
-Billed entries show a **billed · reference** badge and are locked. Voiding the sheet releases them.
+Billed entries are locked until the sheet is voided.
 
-Billing status, Open, Draft or Billed, follows the sheet; all time views filter by it ([details](/cli/billing-sheet-tools#billing-status)). Open hours: recorded or approved, unvoided entries on no sheet.
+[Fixed fees](/cli/billing-sheet-tools#fees) go on sheets too. Time counts for its ticket's **Milestone**.
+
+All time views filter by [billing status](/cli/billing-sheet-tools#billing-status): Open (on no sheet), Draft or Billed.
 
 ## Who sees what
 
@@ -47,8 +57,8 @@ Billing status, Open, Draft or Billed, follows the sheet; all time views filter 
 | A lead of your team | Recorded entries in that team's workspace | Unbilled recorded entries, not their project; you see changes |
 | Anyone else | No | No |
 
-Historical approved entries are read-only. Managing billing accounts alone gives no access to other people's hours.
+Approved entries are read-only. Managing billing accounts opens nobody else's hours.
 
 **Done when:** your saved entries match your work.
 
-**Next:** return to **My time** to check recorded totals or correct an editable entry.
+**Next:** check totals in **My time**.

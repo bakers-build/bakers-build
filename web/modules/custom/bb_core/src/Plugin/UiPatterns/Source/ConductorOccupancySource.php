@@ -106,13 +106,14 @@ final class ConductorOccupancySource extends SourcePluginBase implements Contain
   }
 
   /**
-   * Live run ids on this conductor (its active runs).
+   * Live ticket run ids on this conductor; a thread takes no place.
    *
    * @return array<string|int, string>
    *   Storage ids of occupying runs.
    */
   private function liveRunIds(BbConductorInterface $conductor): array {
     $query = $this->entityTypeManager->getStorage('bb_run')->getQuery()->accessCheck(FALSE)
+      ->condition('type', 'ticket')
       ->condition('conductor_id', $conductor->id());
     return $this->activeRuns->narrow($query)->execute();
   }

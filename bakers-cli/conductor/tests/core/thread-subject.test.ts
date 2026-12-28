@@ -1,0 +1,2134 @@
+import { execFileSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  FakeBbRemote,
+  fakeExecutor,
+  fakeRemote,
+  fakeWorkspace,
+} from '@bakers-build/addon-fake';
+import { GitWorkspace } from '@bakers-build/addon-workspace-git';
+import type {
+  BbAgent,
+  BbExecutor,
+  BbWorkspace,
+  ConductorFileConfig,
+  ResolvedAgent,
+  RuntimeLaunch,
+  RuntimePlugin,
+  RuntimeRun,
+  SpawnRunInputBase,
+  SpawnThreadInput,
+  Thread,
+} from '@bakers-build/conductor/contract';
+import {
+  type ConductorLogger,
+  DispatchBlocked,
+  loadRunClone,
+} from '@bakers-build/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Conductor } from '../../src/core/conductor.js';
+import { startToolServer } from '../../src/core/tool-server.js';
+import { hostRuntime } from '../../src/plugins/runtime.js';
+
+const THREAD = '1a2b3c4d-0000-4000-8000-000000000001';
+const TICKET = 'ticket-1';
+
+vi.mock('../../src/core/tool-server.js', async (original) => ({
+  ...(await original<typeof import('../../src/core/tool-server.js')>()),
+  startToolServer: vi.fn(),
+}));
+
+let root: string;
+beforeEach(() => {
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'bakers-thread-')));
+  vi.stubEnv('XDG_CACHE_HOME', join(root, 'cache'));
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
+
+function agentOf(
+  alias: string,
+  holdsConversation: boolean,
+  launchesReadOnly = true,
+) {
+  const launchCommand = vi.fn((prompt: string) => `${alias} '${prompt}'`);
+  const getRunLog = vi.fn(async () => 'a transcript');
+  const agent: ResolvedAgent = {
+    id: alias,
+    alias,
+    agent: {
+      id: alias,
+      ...(holdsConversation ? { holdsConversation } : {}),
+      ...(launchesReadOnly ? { launchesReadOnly } : {}),
+      launchCommand,
+      getRunLog,
+      prepareRun: async () => ({ env: {} }),
+    } as unknown as BbAgent,
+  };
+  return { agent, launchCommand, getRunLog };
+}
+
+function recordingExecutor() {
+  const started: SpawnRunInputBase[] = [];
+  const ended: [string, number][] = [];
+  const executor: BbExecutor = {
+    id: 'recording',
+    capabilities: () => ({ persistent: true }),
+    async startRun(input: SpawnRunInputBase) {
+      started.push(input);
+      return { sessionRef: 'session' };
+    },
+    async stopRun() {},
+    async cleanupRun(key, runId) {
+      ended.push([key, runId]);
+    },
+  };
+  return { executor, started, ended };
+}
+
+function setup(
+  config: Record<string, unknown> = {},
+  opts: {
+    threads?: boolean;
+    agents?: ResolvedAgent[];
+    checkout?: string;
+    workspace?: BbWorkspace;
+    labels?: string[];
+  } = {},
+) {
+  const remote = new FakeBbRemote({
+    tickets: {
+      [TICKET]: { identifier: 'BAKERS-1', title: 'T', state: 'working' },
+    },
+  });
+  remote.threadSeeds.set(THREAD, {
+    uuid: THREAD,
+    title: 'Why is the build slow?',
+    projectId: 'project-1',
+    projectName: 'Shop',
+    workspaceId: 'workspace-1',
+    labels: opts.labels ?? [],
+    state: 'running',
+  });
+  const claude = agentOf('claude', true);
+  const tickets = recordingExecutor();
+  const threads = recordingExecutor();
+  const hooks: string[] = [];
+  const quiet = () => {};
+  const logger: ConductorLogger = {
+    debug: quiet,
+    info: quiet,
+    warn: quiet,
+    error: quiet,
+  };
+  const ensure = vi.fn(() => Promise.reject(new Error('no worktree here')));
+  const conductor = new Conductor({
+    config: {
+      site: { base_url: 'http://web', jsonapi_prefix: '/jsonapi' },
+      remote: fakeRemote(),
+      executor: fakeExecutor(),
+      workspace: fakeWorkspace(),
+      label: 'test',
+      conductor_id: 'test-conductor',
+      project: 'shop',
+      states: [],
+      prompt: 'Ticket prompt.',
+      host_key: 'test-host',
+      poll_interval_ms: 5000,
+      lease_seconds: 300,
+      config_path: join(root, 'conductor.config.js'),
+      marketplaces: [],
+      ...config,
+    } as unknown as ConductorFileConfig,
+    remote,
+    executor: tickets.executor,
+    ...(opts.threads === false ? {} : { threadExecutor: threads.executor }),
+    workspace: opts.workspace ?? { ensure, remove: async () => 'removed' },
+    agents: opts.agents ?? [claude.agent],
+    logger,
+    checkoutRoot: opts.checkout ?? join(root, 'checkout'),
+    envRoot: root,
+    runHook: async (hook) => {
+      hooks.push(hook);
+      return { hook, ran: true, ok: true };
+    },
+  });
+  const claimThread = () =>
+    remote.threadQueue.push({
+      runUuid: 'run-1',
+      runId: 7,
+      threadUuid: THREAD,
+      stateAtStart: 'thread',
+      handler: 'thread',
+    });
+  return {
+    conductor,
+    remote,
+    claude,
+    tickets,
+    threads,
+    hooks,
+    ensure,
+    claimThread,
+  };
+}
+
+const isolating: RuntimePlugin = {
+  ...hostRuntime,
+  id: 'vm',
+  isolates: true,
+  createRuntime: () => Promise.reject(new Error('a thread needs no vm')),
+};
+/** Tickets run isolated, and the project does not even offer the host. */
+const isolatedOnly = {
+  catalogs: {
+    runtime: {
+      slot: 'runtime',
+      entries: { vm: isolating },
+      default: 'vm',
+      routes: {},
+    },
+  },
+};
+
+describe('a claimed thread', () => {
+  it('opens the default agent in the project checkout, with no part of a ticket run', async () => {
+    const s = setup();
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+
+    expect(s.threads.started).toHaveLength(1);
+    const input = s.threads.started[0] as SpawnThreadInput;
+    expect(input).toMatchObject({
+      thread: { uuid: THREAD, title: 'Why is the build slow?' },
+      run: { uuid: 'run-1', id: 7 },
+      workspacePath: join(root, 'checkout'),
+      env: {
+        BAKERS_RUN_UUID: 'run-1',
+        BAKERS_PROJECT_ID: 'project-1',
+        BAKERS_WORKSPACE_ID: 'workspace-1',
+      },
+    });
+    for (const key of ['BAKERS_ID', 'BAKERS_TICKET_IDENTIFIER', 'BAKERS_STATE'])
+      expect(input.env).not.toHaveProperty(key);
+    expect(s.remote.threadRuns).toMatchObject([{ state: 'running' }]);
+    expect(s.tickets.started).toEqual([]);
+    expect(s.ensure).not.toHaveBeenCalled();
+    expect(s.hooks).toEqual([]);
+    expect(s.remote.calls).toMatchObject({
+      markRunning: [],
+      markFailed: [],
+      appendRunNote: [],
+    });
+  });
+
+  it('tells the agent the title, the project and that no ticket applies', async () => {
+    const s = setup();
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    const prompt = s.claude.launchCommand.mock.calls[0]?.[0] ?? '';
+    expect(prompt).toContain('Why is the build slow?');
+    expect(prompt).toContain('Shop');
+    expect(prompt).toMatch(/no ticket and no workflow/i);
+    expect(prompt).toMatch(/propose a ticket/i);
+    expect(prompt).not.toContain('Ticket prompt.');
+    // The host's own text is about a worktree, which a thread does not have.
+    expect(prompt).not.toMatch(/inside the worktree|outside the worktree/);
+  });
+
+  it("keeps the machine's own text for runs on the host", async () => {
+    const system = { ...hostRuntime, prompt: 'Use no sudo.' };
+    const s = setup({
+      catalogs: {
+        runtime: {
+          slot: 'runtime',
+          entries: { system },
+          default: 'system',
+          routes: {},
+        },
+      },
+    });
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.claude.launchCommand.mock.calls[0]?.[0]).toContain('Use no sudo.');
+  });
+
+  it('runs on the host although tickets run isolated and the machine is full', async () => {
+    const s = setup(isolatedOnly);
+    s.remote.seedMachinePlaces('test-host', { ticketsTaken: 1 });
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([{ state: 'running' }]);
+    expect(s.threads.started).toHaveLength(1);
+  });
+
+  it.each([
+    ['asks for approvals where runs are isolated', isolatedOnly, true],
+    [
+      'keeps the configured permissions where the machine allows unsandboxed runs',
+      { ...isolatedOnly, allow_unsandboxed: true },
+      false,
+    ],
+    ['keeps them where no runtime isolates', {}, false],
+  ])('%s', async (_name, config, asks) => {
+    const s = setup(config);
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.claude.launchCommand.mock.calls[0]?.at(7)).toBe(asks);
+  });
+
+  it('takes the machine default agent', async () => {
+    const codex = agentOf('codex', true);
+    const s = setup(
+      { routes: { default: { '*': 'codex' } } },
+      { agents: [agentOf('claude', true).agent, codex.agent] },
+    );
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(codex.launchCommand).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [
+      'its agent only answers once',
+      { agents: [agentOf('kimi', false).agent] },
+      /kimi cannot hold a conversation/,
+    ],
+    [
+      'the executor has no place for threads',
+      { threads: false },
+      /executor fake cannot host threads/,
+    ],
+    [
+      'its agent has no read-only mode',
+      { agents: [agentOf('grok', true, false).agent] },
+      /grok has no read-only mode/,
+    ],
+  ])('ends with the reason when %s', async (_name, opts, reason) => {
+    const s = setup({}, opts);
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringMatching(reason),
+      },
+    ]);
+    expect(s.threads.started).toEqual([]);
+  });
+
+  it('ends for good on a failure that would hold a ticket for a retry', async () => {
+    const s = setup();
+    s.claimThread();
+    s.remote.threads.markRunning = async () => {
+      throw new DispatchBlocked('blocked for now', () => false);
+    };
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('blocked for now'),
+      },
+    ]);
+    // Once before the launch, once for the terminal it had opened.
+    expect(s.threads.ended).toEqual([
+      [THREAD, 7],
+      [THREAD, 7],
+    ]);
+    await s.conductor.tick();
+    expect(s.remote.claims.at(-1)).not.toHaveProperty('excludeTickets');
+  });
+});
+
+const BRANCH = 'thread/1a2b3c4d0000';
+
+/** A checkout with a remote that has `main` and the branch `feat/one` of a ticket. */
+function repository() {
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  const origin = join(root, 'origin.git');
+  const checkout = join(root, 'checkout');
+  git(root, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(root, 'clone', '-q', origin, checkout);
+  git(checkout, 'config', 'user.email', 't@example.com');
+  git(checkout, 'config', 'user.name', 't');
+  const commit = (cwd: string, file: string) => {
+    writeFileSync(join(cwd, file), `${file}\n`);
+    git(cwd, 'add', file);
+    git(cwd, 'commit', '-qm', file);
+    return git(cwd, 'rev-parse', 'HEAD');
+  };
+  writeFileSync(join(checkout, '.gitignore'), '/.bakers-worktrees\n/build\n');
+  git(checkout, 'add', '.');
+  const main = commit(checkout, 'main.txt');
+  git(checkout, 'push', '-q', 'origin', 'main');
+  git(checkout, 'switch', '-qc', 'feat/one');
+  const ticket = commit(checkout, 'ticket.txt');
+  git(checkout, 'push', '-q', 'origin', 'feat/one');
+  git(checkout, 'switch', '-q', 'main');
+  // A commit of the person that only the checkout has.
+  const own = commit(checkout, 'own.txt');
+  return {
+    git: (...args: string[]) => git(checkout, ...args),
+    commit,
+    origin,
+    checkout,
+    main,
+    ticket,
+    own,
+    worktree: join(checkout, '.bakers-worktrees', BRANCH),
+    workspace: new GitWorkspace({ root: checkout }),
+    onOrigin: (branch: string) =>
+      git(
+        origin,
+        'for-each-ref',
+        '--format=%(objectname)',
+        `refs/heads/${branch}`,
+      ),
+  };
+}
+
+/** Runs `command` each time origin is asked, before it answers. */
+function whileAsked(r: ReturnType<typeof repository>, command: string) {
+  const script = join(root, 'upload-pack.sh');
+  writeFileSync(script, `#!/bin/sh\n${command}\nexec git-upload-pack "$@"\n`, {
+    mode: 0o755,
+  });
+  r.git('config', 'remote.origin.uploadpack', script);
+}
+
+/** A claimed thread with its own worktree. */
+function worktreeThread(
+  thread: Record<string, unknown> = {},
+  repo = repository(),
+  config: Record<string, unknown> = {},
+) {
+  const s = setup(config, {
+    checkout: repo.checkout,
+    workspace: repo.workspace,
+  });
+  s.remote.threadSeeds.set(THREAD, {
+    uuid: THREAD,
+    title: 'Try a faster build',
+    projectId: 'project-1',
+    branchName: BRANCH,
+    defaultBranch: 'main',
+    labels: [],
+    state: 'running',
+    ...thread,
+  });
+  s.claimThread();
+  const run = async () => {
+    await s.conductor.start();
+    await s.conductor.tick();
+  };
+  const end = async () => {
+    const [r] = s.remote.threadRuns;
+    if (r) r.state = 'cancelled';
+    await s.conductor.tick();
+    return s.remote.threadRuns[0];
+  };
+  const prompt = () => s.claude.launchCommand.mock.calls[0]?.[0] ?? '';
+  return { ...s, repo, run, end, prompt };
+}
+
+/** The ticket a thread is about. */
+const ticketOf = (
+  ticket: Partial<NonNullable<Thread['ticket']>> = {},
+): NonNullable<Thread['ticket']> => ({
+  uuid: 'ticket-uuid',
+  identifier: 'SHOP-1',
+  title: 'New checkout',
+  type: 'feature',
+  state: 'plan',
+  branchName: 'feat/one',
+  baseBranch: 'main',
+  children: [],
+  ...ticket,
+});
+
+const readOnlyOf = (s: ReturnType<typeof setup>) =>
+  s.claude.launchCommand.mock.calls[0]?.at(8);
+
+describe('a thread about a ticket', () => {
+  const children = [
+    { identifier: 'SHOP-2', title: 'Pay by card', state: 'done' },
+    { identifier: 'SHOP-3', title: 'Pay later', state: 'working' },
+  ];
+  const places = {
+    checkout: { branchName: undefined },
+    worktree: {},
+    copy: { branchName: undefined, labels: ['runtime:box'] },
+  };
+  const promptIn = async (
+    place: keyof typeof places,
+    ticket: Thread['ticket'],
+  ) => {
+    const repo = repository();
+    // A copy mounts it.
+    mkdirSync(join(repo.checkout, '.bakers'));
+    repo.commit(repo.checkout, '.bakers/config');
+    const s = worktreeThread(
+      { ...places[place], ticket },
+      repo,
+      place === 'copy'
+        ? catalogOf({ box: recordingRuntime('box').plugin })
+        : {},
+    );
+    await s.run();
+    return s.prompt();
+  };
+
+  it.each([
+    'checkout',
+    'worktree',
+    'copy',
+  ] as const)('names the ticket, its children and its rules in the %s', async (place) => {
+    const prompt = await promptIn(place, ticketOf({ type: 'epic', children }));
+    expect(prompt).toContain('SHOP-1 "New checkout" (type epic, state plan)');
+    expect(prompt).toContain('- SHOP-2 "Pay by card" (done)');
+    expect(prompt).toContain('- SHOP-3 "Pay later" (working)');
+    expect(prompt).toMatch(/bakers_ticket_read.* before you answer/);
+    expect(prompt).toMatch(/becomes a child of SHOP-1/);
+    expect(prompt).toContain("parent: ''");
+    expect(prompt).toMatch(/runner refuses .*state of SHOP-1/);
+    expect(prompt).not.toMatch(/no ticket/i);
+  });
+
+  it('speaks of no children and no default parent where there are none', async () => {
+    const prompt = await promptIn('checkout', ticketOf());
+    expect(prompt).toContain(
+      'SHOP-1 "New checkout" (type feature, state plan)',
+    );
+    expect(prompt).not.toMatch(/child/i);
+  });
+});
+
+describe('a thread without its own worktree', () => {
+  it('starts its agent read-only', async () => {
+    const s = setup();
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(readOnlyOf(s)).toBe(true);
+    expect(s.claude.launchCommand.mock.calls[0]?.[0]).toMatch(
+      /without write access/,
+    );
+  });
+});
+
+describe('a thread with its own worktree', () => {
+  it('works on a new branch from the project default branch and leaves the checkout alone', async () => {
+    const s = worktreeThread();
+    await s.run();
+    const { repo } = s;
+    expect(s.threads.started).toMatchObject([
+      {
+        workspacePath: repo.worktree,
+        env: { BAKERS_WORKTREE_PATH: repo.worktree },
+      },
+    ]);
+    expect(readOnlyOf(s)).toBe(false);
+    expect(repo.git('-C', repo.worktree, 'branch', '--show-current')).toBe(
+      BRANCH,
+    );
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+    expect(repo.git('rev-parse', 'HEAD')).toBe(repo.own);
+    expect(repo.git('status', '--porcelain')).toBe('');
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'running', worktreePath: repo.worktree },
+    ]);
+    expect(s.hooks).toEqual([]);
+  });
+
+  it('runs an agent that has no read-only mode', async () => {
+    const repo = repository();
+    const grok = agentOf('grok', true, false);
+    const s = setup(
+      {},
+      {
+        checkout: repo.checkout,
+        workspace: repo.workspace,
+        agents: [grok.agent],
+      },
+    );
+    s.remote.threadSeeds.set(THREAD, {
+      uuid: THREAD,
+      title: 'T',
+      projectId: 'project-1',
+      branchName: BRANCH,
+      defaultBranch: 'main',
+      labels: [],
+      state: 'running',
+    });
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.threads.started).toHaveLength(1);
+  });
+
+  it("starts from its ticket's branch, not in the ticket's worktree", async () => {
+    const repo = repository();
+    const ticketTree = join(repo.checkout, '.bakers-worktrees', 'feat/one');
+    repo.git('worktree', 'add', '-q', ticketTree, 'feat/one');
+    const s = worktreeThread(
+      {
+        ticket: ticketOf({ branchName: 'feat/one' }),
+      },
+      repo,
+    );
+    await s.run();
+    expect(s.threads.started).toMatchObject([{ workspacePath: repo.worktree }]);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.ticket);
+    expect(repo.git('-C', ticketTree, 'branch', '--show-current')).toBe(
+      'feat/one',
+    );
+    expect(s.prompt()).toContain('parent SHOP-1');
+  });
+
+  it("starts a ticket's branch that is not on the remote yet at the ticket's base", async () => {
+    const s = worktreeThread({
+      ticket: ticketOf({ identifier: 'SHOP-2', branchName: 'feat/two' }),
+    });
+    await s.run();
+    expect(s.repo.onOrigin('feat/two')).toBe(s.repo.main);
+    expect(s.repo.git('rev-parse', BRANCH)).toBe(s.repo.main);
+  });
+
+  it('tells the agent where it may change, push and never merge', async () => {
+    const s = worktreeThread();
+    await s.run();
+    const prompt = s.prompt();
+    expect(prompt).toMatch(/commit only in this worktree/i);
+    expect(prompt).toContain(`git push origin ${BRANCH}`);
+    expect(prompt).toMatch(/never merge/i);
+    expect(prompt).toMatch(/only through a ticket's pull request/);
+    expect(prompt).toContain(`branch_name ${BRANCH}`);
+    expect(prompt).not.toMatch(/without write access|parent /);
+  });
+
+  it.each([
+    [
+      'the base is missing',
+      { defaultBranch: 'gone' },
+      () => {},
+      /base branch 'gone' does not exist/,
+    ],
+    [
+      'the remote cannot be asked for the current base',
+      {},
+      (repo: ReturnType<typeof repository>) =>
+        repo.git('remote', 'set-url', 'origin', join(root, 'nowhere')),
+      /could not be fetched from origin/,
+    ],
+    [
+      'its branch exists already',
+      {},
+      (repo: ReturnType<typeof repository>) => repo.git('branch', BRANCH),
+      /exists already/,
+    ],
+    [
+      'the worktree cannot be added',
+      {},
+      (repo: ReturnType<typeof repository>) =>
+        writeFileSync(join(repo.checkout, '.bakers-worktrees'), 'in the way'),
+      /worktree could not be created/,
+    ],
+  ])('ends with the reason and never runs in the checkout when %s', async (_name, thread, prepare, reason) => {
+    const repo = repository();
+    prepare(repo);
+    const s = worktreeThread(thread, repo);
+    await s.run();
+    expect(s.threads.started).toEqual([]);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringMatching(reason),
+      },
+    ]);
+  });
+
+  it('ends when the workspace gives it no new worktree', async () => {
+    const repo = repository();
+    const s = worktreeThread(
+      {},
+      {
+        ...repo,
+        workspace: {
+          ensure: async () => ({
+            path: repo.checkout,
+            instructions: null,
+            created: false,
+          }),
+          remove: async () => 'removed',
+        } as unknown as GitWorkspace,
+      },
+    );
+    await s.run();
+    expect(s.threads.started).toEqual([]);
+    expect(s.remote.threadRuns).toMatchObject([{ state: 'failed' }]);
+  });
+});
+
+describe('the worktree of an ended thread', () => {
+  const gone = (s: ReturnType<typeof worktreeThread>) => {
+    expect(existsSync(s.repo.worktree)).toBe(false);
+    expect(s.repo.git('branch', '--list', BRANCH)).toBe('');
+  };
+
+  it('is removed with its branch when nothing was changed', async () => {
+    const s = worktreeThread();
+    await s.run();
+    // Ignored files are build output, not work.
+    mkdirSync(join(s.repo.worktree, 'build'));
+    writeFileSync(join(s.repo.worktree, 'build', 'out'), 'x');
+    const run = await s.end();
+    expect(run).toMatchObject({ closed: true });
+    expect(run).not.toHaveProperty('worktreeKept');
+    gone(s);
+    expect(s.repo.git('rev-parse', 'HEAD')).toBe(s.repo.own);
+  });
+
+  it('is removed although its agent keeps a transcript in it', async () => {
+    const s = worktreeThread();
+    Object.assign(s.claude.agent.agent, { transcriptDir: '.bakers/chats' });
+    await s.run();
+    mkdirSync(join(s.repo.worktree, '.bakers', 'chats'), { recursive: true });
+    writeFileSync(join(s.repo.worktree, '.bakers', 'chats', 'one.jsonl'), '{}');
+    await s.end();
+    gone(s);
+  });
+
+  it('is removed when every commit was pushed', async () => {
+    const s = worktreeThread();
+    await s.run();
+    const tip = s.repo.commit(s.repo.worktree, 'work.txt');
+    s.repo.git('-C', s.repo.worktree, 'push', '-q', 'origin', BRANCH);
+    await s.end();
+    gone(s);
+    expect(s.repo.onOrigin(BRANCH)).toBe(tip);
+  });
+
+  it.each([
+    [
+      'has a changed file',
+      (r: ReturnType<typeof repository>) =>
+        writeFileSync(join(r.worktree, 'main.txt'), 'changed'),
+      /uncommitted or untracked/,
+    ],
+    [
+      'has an untracked file',
+      (r: ReturnType<typeof repository>) => {
+        r.git('config', 'status.showUntrackedFiles', 'no');
+        writeFileSync(join(r.worktree, 'new.txt'), 'new');
+      },
+      /uncommitted or untracked/,
+    ],
+    [
+      'has a commit that was not pushed',
+      (r: ReturnType<typeof repository>) => r.commit(r.worktree, 'work.txt'),
+      /not on the remote/,
+    ],
+    [
+      'has a pushed commit whose branch was deleted on the remote',
+      (r: ReturnType<typeof repository>) => {
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+        execFileSync('git', ['branch', '-qD', BRANCH], { cwd: r.origin });
+      },
+      /not on the remote/,
+    ],
+    [
+      'left commits on its branch and stands on another',
+      (r: ReturnType<typeof repository>) => {
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'switch', '-q', '--detach', 'origin/main');
+      },
+      /not on the remote/,
+    ],
+    [
+      'has a pushed commit that names an unpushed one of a submodule',
+      (r: ReturnType<typeof repository>) => {
+        const sub = join(r.worktree, 'sub');
+        r.git(
+          ...['-C', r.worktree, '-c', 'protocol.file.allow=always'],
+          ...['submodule', '--quiet', 'add', r.origin, 'sub'],
+        );
+        r.git('-C', sub, 'config', 'user.email', 't@example.com');
+        r.git('-C', sub, 'config', 'user.name', 't');
+        r.commit(sub, 'inner.txt');
+        r.git('-C', r.worktree, 'add', '.');
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+      },
+      /repository of its own/,
+    ],
+    [
+      'has a repository in it that was committed as a link',
+      (r: ReturnType<typeof repository>) => {
+        const sub = join(r.worktree, 'sub');
+        r.git('clone', '-q', r.origin, sub);
+        r.git('-C', sub, 'config', 'user.email', 't@example.com');
+        r.git('-C', sub, 'config', 'user.name', 't');
+        r.commit(sub, 'inner.txt');
+        r.git('-C', r.worktree, 'add', '.');
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+      },
+      /repository of its own/,
+    ],
+    [
+      'made a commit on no branch and went back to its branch',
+      (r: ReturnType<typeof repository>) => {
+        r.git('-C', r.worktree, 'switch', '-q', '--detach');
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'switch', '-q', BRANCH);
+      },
+      /not on the remote/,
+    ],
+    [
+      'has a changed file that Git was told not to look at',
+      (r: ReturnType<typeof repository>) => {
+        r.git(
+          ...['-C', r.worktree, 'update-index', '--skip-worktree', 'main.txt'],
+        );
+        writeFileSync(join(r.worktree, 'main.txt'), 'changed');
+      },
+      /told not to check/,
+    ],
+    [
+      'has changes that a paused rebase set aside',
+      (r: ReturnType<typeof repository>) => {
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+        writeFileSync(join(r.worktree, 'main.txt'), 'changed');
+        r.git(
+          ...['-C', r.worktree, '-c', 'sequence.editor=sed -i s/^pick/edit/'],
+          ...['rebase', '-q', '-i', '--autostash', 'HEAD~1'],
+        );
+        expect(r.git('-C', r.worktree, 'status', '--porcelain')).toBe('');
+      },
+      /rebase or merge/,
+    ],
+    [
+      'has changes that an unfinished merge set aside',
+      (r: ReturnType<typeof repository>) => {
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+        writeFileSync(join(r.worktree, 'main.txt'), 'changed');
+        r.git(
+          ...['-C', r.worktree, 'merge', '-q', '--autostash', '--no-commit'],
+          ...['-s', 'ours', 'origin/feat/one'],
+        );
+        expect(r.git('-C', r.worktree, 'status', '--porcelain')).toBe('');
+      },
+      /rebase or merge/,
+    ],
+    [
+      'has a repository that was started in a folder of tracked files',
+      (r: ReturnType<typeof repository>) => {
+        const lib = join(r.worktree, 'lib', 'deep');
+        mkdirSync(lib, { recursive: true });
+        r.commit(r.worktree, 'lib/deep/a.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+        const inner = join(r.worktree, 'lib');
+        r.git('init', '-q', inner);
+        r.git('-C', inner, 'config', 'user.email', 't@example.com');
+        r.git('-C', inner, 'config', 'user.name', 't');
+        r.git('-C', inner, 'add', '.');
+        r.git('-C', inner, 'commit', '-qm', 'inner');
+        expect(r.git('-C', r.worktree, 'status', '--porcelain')).toBe('');
+      },
+      /repository of its own/,
+    ],
+    [
+      'has a worktree with new files in an ignored folder',
+      (r: ReturnType<typeof repository>) => {
+        const inner = join(r.worktree, 'build', 'inner');
+        r.git('-C', r.worktree, 'worktree', 'add', '-q', '--detach', inner);
+        writeFileSync(join(inner, 'new.txt'), 'new');
+        expect(r.git('-C', r.worktree, 'status', '--porcelain')).toBe('');
+      },
+      /another worktree/,
+    ],
+    [
+      'is locked',
+      (r: ReturnType<typeof repository>) =>
+        r.git('worktree', 'lock', r.worktree),
+      /locked/,
+    ],
+    [
+      'has an unfinished merge that set nothing aside',
+      (r: ReturnType<typeof repository>) => {
+        r.git(
+          ...['-C', r.worktree, 'merge', '-q', '--no-commit'],
+          ...['-s', 'ours', 'origin/feat/one'],
+        );
+        expect(r.git('-C', r.worktree, 'status', '--porcelain')).toBe('');
+      },
+      /rebase or merge/,
+    ],
+    [
+      'gets a file while the remote is asked',
+      (r: ReturnType<typeof repository>) =>
+        whileAsked(r, `echo new > '${join(r.worktree, 'new.txt')}'`),
+      /uncommitted or untracked/,
+    ],
+    [
+      'gets a commit while the remote is asked',
+      (r: ReturnType<typeof repository>) =>
+        whileAsked(
+          r,
+          `git -C '${r.worktree}' commit -q --allow-empty -m late >&2`,
+        ),
+      /not on the remote/,
+    ],
+    [
+      'cannot ask the remote',
+      (r: ReturnType<typeof repository>) =>
+        r.git('remote', 'set-url', 'origin', join(root, 'nowhere')),
+      /could not be checked/,
+    ],
+    [
+      'lost its Git link, so Git would answer for the checkout',
+      (r: ReturnType<typeof repository>) => {
+        writeFileSync(join(r.worktree, 'new.txt'), 'new');
+        rmSync(join(r.worktree, '.git'));
+      },
+      /not a worktree of its own/,
+    ],
+  ])('stays, with the reason, when it %s', async (_name, change, reason) => {
+    const s = worktreeThread();
+    await s.run();
+    change(s.repo);
+    expect(await s.end()).toMatchObject({
+      closed: true,
+      worktreePath: s.repo.worktree,
+      worktreeKept: expect.stringMatching(reason),
+    });
+    expect(existsSync(s.repo.worktree)).toBe(true);
+    expect(s.repo.git('branch', '--list', BRANCH)).not.toBe('');
+  });
+
+  it('stays, with its new path, when someone moved it', async () => {
+    const s = worktreeThread();
+    await s.run();
+    const moved = join(root, 'moved');
+    s.repo.git('worktree', 'move', s.repo.worktree, moved);
+    expect(await s.end()).toMatchObject({
+      closed: true,
+      worktreePath: moved,
+      worktreeKept: expect.stringMatching(/moved/),
+    });
+    expect(existsSync(moved)).toBe(true);
+    expect(s.repo.git('branch', '--list', BRANCH)).not.toBe('');
+  });
+
+  it.each([
+    [
+      'was moved while it stood on no branch',
+      (r: ReturnType<typeof repository>, to: string) => {
+        r.git('-C', r.worktree, 'switch', '-q', '--detach');
+        r.git('worktree', 'move', r.worktree, to);
+      },
+    ],
+    [
+      'was moved without Git, with a commit on no branch',
+      (r: ReturnType<typeof repository>, to: string) => {
+        r.git('-C', r.worktree, 'switch', '-q', '--detach');
+        r.commit(r.worktree, 'work.txt');
+        renameSync(r.worktree, to);
+      },
+    ],
+    [
+      'was moved during a rebase',
+      (r: ReturnType<typeof repository>, to: string) => {
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+        r.git(
+          ...['-C', r.worktree, '-c', 'sequence.editor=sed -i s/^pick/edit/'],
+          ...['rebase', '-q', '-i', 'HEAD~1'],
+        );
+        r.git('worktree', 'move', r.worktree, to);
+      },
+    ],
+  ])('leaves its branch, with the reason, when it %s', async (_name, move) => {
+    const s = worktreeThread();
+    await s.run();
+    const moved = join(root, 'moved');
+    move(s.repo, moved);
+    expect(await s.end()).toMatchObject({
+      closed: true,
+      worktreePath: s.repo.worktree,
+      worktreeKept: expect.stringMatching(/no longer there/),
+    });
+    expect(existsSync(join(moved, 'main.txt'))).toBe(true);
+    expect(s.repo.git('branch', '--list', BRANCH)).not.toBe('');
+    // Git would forget the moved worktree, and with it a commit on no branch.
+    expect(
+      s.repo.git('worktree', 'list', '--porcelain').split('\n\n').length,
+    ).toBeGreaterThan(1);
+  });
+
+  it('is removed although the ticket of its thread is no longer readable', async () => {
+    const s = worktreeThread();
+    await s.run();
+    s.remote.threads.get = () =>
+      Promise.reject(new Error('the ticket of the thread is not readable'));
+    expect(await s.end()).toMatchObject({ closed: true });
+    gone(s);
+  });
+
+  it('stays when Git keeps no history that would show a commit made on no branch', async () => {
+    const repo = repository();
+    repo.git('config', 'core.logAllRefUpdates', 'false');
+    const s = worktreeThread({}, repo);
+    await s.run();
+    expect(await s.end()).toMatchObject({
+      worktreeKept: expect.stringMatching(/could not be checked/),
+    });
+    expect(existsSync(repo.worktree)).toBe(true);
+  });
+
+  it('is removed by a runner that was restarted before it recorded the path', async () => {
+    const s = worktreeThread();
+    await s.run();
+    const [run] = s.remote.threadRuns;
+    delete run?.worktreePath;
+    await s.end();
+    gone(s);
+  });
+
+  it('stays with path and reason when the terminal is gone and work is unsaved', async () => {
+    const s = worktreeThread();
+    await s.run();
+    writeFileSync(join(s.repo.worktree, 'new.txt'), 'new');
+    s.threads.executor.hasTerminal = async () => false;
+    await s.conductor.tick();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: 'its terminal is gone',
+        worktreePath: s.repo.worktree,
+        worktreeKept: expect.stringMatching(/uncommitted or untracked/),
+      },
+    ]);
+    expect(existsSync(join(s.repo.worktree, 'new.txt'))).toBe(true);
+  });
+
+  it('is removed when the terminal is gone and nothing was changed', async () => {
+    const s = worktreeThread();
+    await s.run();
+    s.threads.executor.hasTerminal = async () => false;
+    await s.conductor.tick();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', closed: true },
+    ]);
+    gone(s);
+  });
+
+  it('stays until its terminal is closed', async () => {
+    const s = worktreeThread();
+    await s.run();
+    const { cleanupRun } = s.threads.executor;
+    s.threads.executor.cleanupRun = () => Promise.reject(new Error('busy'));
+    expect(await s.end()).toMatchObject({ closed: false });
+    expect(existsSync(s.repo.worktree)).toBe(true);
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    gone(s);
+  });
+
+  it('is removed when its agent could not be started', async () => {
+    const s = worktreeThread();
+    s.threads.executor.startRun = () => Promise.reject(new Error('no pane'));
+    await s.run();
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', errorLog: expect.stringContaining('no pane') },
+    ]);
+    gone(s);
+  });
+
+  it('stays after a failed start until its terminal closes, then with path and reason', async () => {
+    const s = worktreeThread();
+    const { cleanupRun } = s.threads.executor;
+    s.threads.executor.startRun = async () => {
+      writeFileSync(join(s.repo.worktree, 'new.txt'), 'new');
+      s.threads.executor.cleanupRun = () => Promise.reject(new Error('busy'));
+      throw new Error('no pane');
+    };
+    await s.run();
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({ state: 'failed', closed: false });
+    expect(run).not.toHaveProperty('worktreeKept');
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    expect(run).toMatchObject({
+      closed: true,
+      errorLog: expect.stringContaining('no pane'),
+      worktreePath: s.repo.worktree,
+      worktreeKept: expect.stringMatching(/uncommitted or untracked/),
+    });
+    expect(existsSync(s.repo.worktree)).toBe(true);
+  });
+
+  it.each([
+    ['its terminal closes', false],
+    ['its terminal does not close at first', true],
+  ])("is someone else's when the branch was there before, and stays when %s", async (_name, stuck) => {
+    const repo = repository();
+    const other = join(root, 'other');
+    repo.git('worktree', 'add', '-q', '-b', BRANCH, other, 'origin/main');
+    const s = worktreeThread({}, repo);
+    const { cleanupRun } = s.threads.executor;
+    if (stuck)
+      s.threads.executor.cleanupRun = () => Promise.reject(new Error('busy'));
+    await s.run();
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({ state: 'failed', closed: !stuck });
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    expect(run).toMatchObject({
+      closed: true,
+      errorLog: expect.stringContaining('exists already'),
+    });
+    expect(run).not.toHaveProperty('worktreeKept');
+    expect(existsSync(other)).toBe(true);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  it('is not reported as kept when only closing the run failed, also without the remote', async () => {
+    const s = worktreeThread();
+    s.threads.executor.startRun = () => Promise.reject(new Error('no pane'));
+    const { closeRun } = s.remote.threads;
+    s.remote.threads.closeRun = () => Promise.reject(new Error('502'));
+    await s.run();
+    gone(s);
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({ state: 'failed', closed: false });
+    s.repo.git('remote', 'set-url', 'origin', join(root, 'nowhere'));
+    s.remote.threads.closeRun = closeRun;
+    await s.conductor.tick();
+    expect(run).toMatchObject({ state: 'failed', closed: true });
+    expect(run).not.toHaveProperty('worktreeKept');
+  });
+
+  it.each([
+    ['is removed when nothing is in it', () => {}, undefined],
+    [
+      'stays, with path and reason, when it holds work',
+      (r: ReturnType<typeof repository>) =>
+        writeFileSync(join(r.worktree, 'new.txt'), 'new'),
+      /uncommitted or untracked/,
+    ],
+  ])('%s after a start whose path could not be recorded', async (_name, change, reason) => {
+    const s = worktreeThread();
+    s.remote.threads.saveWorktree = async () => {
+      change(s.repo);
+      throw new Error('502 from the server');
+    };
+    await s.run();
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({
+      state: 'failed',
+      closed: true,
+      errorLog: expect.stringContaining('502'),
+    });
+    if (reason)
+      expect(run).toMatchObject({
+        worktreePath: s.repo.worktree,
+        worktreeKept: expect.stringMatching(reason),
+      });
+    else gone(s);
+  });
+
+  it('stays, with path and reason, when its creation failed halfway and the remote is gone', async () => {
+    const repo = repository();
+    const { workspace } = repo;
+    const s = worktreeThread(
+      {},
+      {
+        ...repo,
+        workspace: {
+          ensure: async (...args: Parameters<GitWorkspace['ensure']>) => {
+            await workspace.ensure(...args);
+            repo.git('remote', 'set-url', 'origin', join(root, 'nowhere'));
+            throw new Error('no space for the pane');
+          },
+          remove: workspace.remove.bind(workspace),
+        } as unknown as GitWorkspace,
+      },
+    );
+    await s.run();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('no space for the pane'),
+        worktreePath: repo.worktree,
+        worktreeKept: expect.stringMatching(/could not be checked/),
+      },
+    ]);
+    expect(existsSync(repo.worktree)).toBe(true);
+  });
+});
+
+describe("a ticket on a thread's branch", () => {
+  /** The thread's work as a ticket that is claimed, or closed, on this runner. */
+  const ticketOn = (
+    s: ReturnType<typeof setup>,
+    extra: Record<string, unknown> = {},
+  ) => {
+    s.remote.tickets[TICKET] = {
+      identifier: 'SHOP-3',
+      title: 'Faster build',
+      state: 'working',
+      branchName: BRANCH,
+      baseBranch: 'main',
+      ...extra,
+    };
+  };
+  const claimTicket = (s: ReturnType<typeof setup>) =>
+    s.remote.queue.push({
+      runUuid: 'run-t',
+      runId: 9,
+      ticketUuid: TICKET,
+      stateAtStart: 'working',
+      handler: 'working',
+    });
+
+  it('goes on with the pushed commits after the worktree is gone', async () => {
+    const s = worktreeThread();
+    await s.run();
+    const tip = s.repo.commit(s.repo.worktree, 'work.txt');
+    s.repo.git('-C', s.repo.worktree, 'push', '-q', 'origin', BRANCH);
+    await s.end();
+    ticketOn(s);
+    claimTicket(s);
+    await s.conductor.tick();
+    expect(s.tickets.started).toMatchObject([
+      { workspacePath: s.repo.worktree },
+    ]);
+    expect(s.repo.git('-C', s.repo.worktree, 'rev-parse', 'HEAD')).toBe(tip);
+  });
+
+  it('fails instead of starting without them when the remote cannot be asked', async () => {
+    const s = worktreeThread();
+    await s.run();
+    await s.end();
+    s.repo.git('remote', 'set-url', 'origin', join(root, 'nowhere'));
+    ticketOn(s);
+    claimTicket(s);
+    await s.conductor.tick();
+    expect(s.tickets.started).toEqual([]);
+    expect(JSON.stringify(s.remote.calls.markFailed)).toContain(BRANCH);
+  });
+
+  it('works in a kept worktree with its uncommitted files', async () => {
+    const s = worktreeThread();
+    await s.run();
+    writeFileSync(join(s.repo.worktree, 'new.txt'), 'draft');
+    await s.end();
+    ticketOn(s);
+    claimTicket(s);
+    await s.conductor.tick();
+    expect(s.tickets.started).toMatchObject([
+      { workspacePath: s.repo.worktree },
+    ]);
+    expect(readFileSync(join(s.repo.worktree, 'new.txt'), 'utf8')).toBe(
+      'draft',
+    );
+  });
+
+  it('keeps them too when its run is isolated in a clone', async () => {
+    const s = worktreeThread();
+    await s.run();
+    writeFileSync(join(s.repo.worktree, 'new.txt'), 'draft');
+    s.repo.git('-C', s.repo.worktree, 'commit', '--allow-empty', '-qm', 'more');
+    const tip = s.repo.git('rev-parse', BRANCH);
+    await s.end();
+    const ws = await s.repo.workspace.ensure('SHOP-3', BRANCH, 'origin/main', {
+      clone: true,
+    });
+    expect(ws.path).toBe(s.repo.worktree);
+    expect(ws.clone?.expected).toBe(tip);
+    expect(readFileSync(join(ws.path, 'new.txt'), 'utf8')).toBe('draft');
+  });
+
+  /** A thread that ended with `change` in its worktree, then a run of its ticket in a sandbox. */
+  const isolatedAfter = async (
+    change: (r: ReturnType<typeof repository>) => void,
+  ) => {
+    const s = worktreeThread(
+      {},
+      repository(),
+      catalogOf({ vm: recordingRuntime('vm').plugin }),
+    );
+    await s.run();
+    change(s.repo);
+    // The launch in a sandbox expects it, as every initialized project has it.
+    mkdirSync(join(s.repo.worktree, '.bakers'));
+    expect(await s.end()).toHaveProperty('worktreeKept');
+    ticketOn(s);
+    claimTicket(s);
+    await s.conductor.tick();
+    return s;
+  };
+
+  it('takes an amended commit and uncommitted files into the clone of its isolated run', async () => {
+    const s = await isolatedAfter((r) => {
+      r.commit(r.worktree, 'work.txt');
+      r.git('-C', r.worktree, 'commit', '-q', '--amend', '-m', 'better');
+      writeFileSync(join(r.worktree, 'new.txt'), 'draft');
+    });
+    expect(s.tickets.started).toMatchObject([
+      { workspacePath: s.repo.worktree },
+    ]);
+    expect(loadRunClone(s.repo.worktree)).toBeDefined();
+    expect(readFileSync(join(s.repo.worktree, 'new.txt'), 'utf8')).toBe(
+      'draft',
+    );
+  });
+
+  it.each([
+    [
+      'changes that a paused rebase set aside',
+      (r: ReturnType<typeof repository>) => {
+        r.commit(r.worktree, 'work.txt');
+        writeFileSync(join(r.worktree, 'main.txt'), 'changed');
+        r.git(
+          ...['-C', r.worktree, '-c', 'sequence.editor=sed -i s/^pick/edit/'],
+          ...['rebase', '-q', '-i', '--autostash', 'HEAD~1'],
+        );
+      },
+      /unfinished rebase or merge/,
+      (r: ReturnType<typeof repository>) => {
+        r.git('-C', r.worktree, 'rebase', '--continue');
+        expect(readFileSync(join(r.worktree, 'main.txt'), 'utf8')).toBe(
+          'changed',
+        );
+      },
+    ],
+    [
+      'a commit on no branch',
+      (r: ReturnType<typeof repository>) => {
+        r.git('-C', r.worktree, 'switch', '-q', '--detach');
+        r.commit(r.worktree, 'work.txt');
+      },
+      /commits that are on no branch/,
+      (r: ReturnType<typeof repository>) =>
+        expect(
+          r.git('-C', r.worktree, 'log', '-1', '--format=%s', 'HEAD'),
+        ).toBe('work.txt'),
+    ],
+    [
+      'a commit on no branch that it left again',
+      (r: ReturnType<typeof repository>) => {
+        r.git('-C', r.worktree, 'switch', '-q', '--detach');
+        r.commit(r.worktree, 'work.txt');
+        r.git('-C', r.worktree, 'switch', '-q', BRANCH);
+      },
+      /commits that are on no branch/,
+      (r: ReturnType<typeof repository>) =>
+        expect(
+          r.git('-C', r.worktree, 'log', '-1', '--format=%s', 'HEAD@{1}'),
+        ).toBe('work.txt'),
+    ],
+  ])('fails its isolated run, with path and reason, instead of losing %s', async (_name, change, reason, intact) => {
+    const s = await isolatedAfter(change);
+    expect(s.tickets.started).toEqual([]);
+    const failed = JSON.stringify(s.remote.calls.markFailed);
+    expect(failed).toContain(s.repo.worktree);
+    expect(failed).toMatch(reason);
+    intact(s.repo);
+  });
+
+  it('is not cleaned up while the thread is open', async () => {
+    const s = worktreeThread();
+    await s.run();
+    ticketOn(s, { state: 'cancelled', closed: true });
+    await s.conductor.reap();
+    expect(existsSync(s.repo.worktree)).toBe(true);
+    expect(s.remote.tickets[TICKET]?.cleanedUp).toBeFalsy();
+  });
+
+  it('leaves a kept worktree alone when it never ran', async () => {
+    const s = worktreeThread();
+    await s.run();
+    writeFileSync(join(s.repo.worktree, 'new.txt'), 'draft');
+    await s.end();
+    ticketOn(s, { state: 'cancelled', closed: true });
+    await s.conductor.reap();
+    expect(existsSync(join(s.repo.worktree, 'new.txt'))).toBe(true);
+    expect(s.remote.tickets[TICKET]?.cleanedUp).toBe(true);
+  });
+});
+
+describe('an ended thread', () => {
+  it('closes only its own terminal and run, and sends no transcript', async () => {
+    const s = setup();
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    s.threads.ended.length = 0;
+    const [run] = s.remote.threadRuns;
+    if (run) run.state = 'cancelled';
+    await s.conductor.tick();
+    expect(s.threads.ended).toEqual([[THREAD, 7]]);
+    expect(run).toMatchObject({ state: 'cancelled', closed: true });
+    expect(s.tickets.ended).toEqual([]);
+    expect(s.remote.calls.finalizeRun).toEqual([]);
+    expect(s.claude.getRunLog).not.toHaveBeenCalled();
+    expect(s.hooks).toEqual([]);
+    // Nothing left to do on the next tick.
+    await s.conductor.tick();
+    expect(s.threads.ended).toHaveLength(1);
+  });
+
+  it('is ended by a runner that was restarted meanwhile', async () => {
+    const s = setup();
+    s.remote.threadRuns.push(
+      {
+        runUuid: 'run-1',
+        runId: 7,
+        threadUuid: THREAD,
+        state: 'cancelled',
+        closed: false,
+      },
+      {
+        runUuid: 'run-2',
+        runId: 8,
+        threadUuid: 'another',
+        state: 'running',
+        closed: false,
+      },
+    );
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.threads.ended).toEqual([[THREAD, 7]]);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'cancelled', closed: true },
+      { state: 'running', closed: false },
+    ]);
+  });
+
+  it('keeps its run open until its terminal could be closed', async () => {
+    const s = setup();
+    s.remote.threadRuns.push({
+      runUuid: 'run-1',
+      runId: 7,
+      threadUuid: THREAD,
+      state: 'cancelled',
+      closed: false,
+    });
+    const { cleanupRun } = s.threads.executor;
+    s.threads.executor.cleanupRun = async () => {
+      throw new Error('the terminal program does not answer');
+    };
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([{ closed: false }]);
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    expect(s.threads.ended).toEqual([[THREAD, 7]]);
+    expect(s.remote.threadRuns).toMatchObject([{ closed: true }]);
+  });
+
+  it('stays ended when it ends while its agent starts', async () => {
+    const s = setup();
+    s.claimThread();
+    const { startRun } = s.threads.executor;
+    s.threads.executor.startRun = async (input) => {
+      const session = await startRun(input);
+      const [run] = s.remote.threadRuns;
+      if (run) run.state = 'cancelled';
+      return session;
+    };
+    await s.conductor.start();
+    await s.conductor.tick();
+    // Once before the launch, once for the terminal that opened too late.
+    expect(s.threads.ended).toEqual([
+      [THREAD, 7],
+      [THREAD, 7],
+    ]);
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({ state: 'cancelled', closed: true });
+    expect(run).not.toHaveProperty('errorLog');
+  });
+});
+
+describe('a thread whose start failed', () => {
+  /** Its terminal opens, then what is passed happens, and the start ends with an error. */
+  function failing(meanwhile: (s: ReturnType<typeof setup>) => void) {
+    const s = setup();
+    const { startRun } = s.threads.executor;
+    s.threads.executor.startRun = async (input) => {
+      await startRun(input);
+      meanwhile(s);
+      throw new Error('the agent did not start');
+    };
+    return s;
+  }
+  const busy = async () => {
+    throw new Error('the terminal program does not answer');
+  };
+  const failed = {
+    state: 'failed',
+    errorLog: expect.stringContaining('the agent did not start'),
+  };
+
+  it('has its terminal closed, also when the start command itself failed', async () => {
+    const s = failing(() => {});
+    await dispatch(s);
+    // Once before the launch, once for the terminal it had opened.
+    expect(s.threads.ended).toEqual([
+      [THREAD, 7],
+      [THREAD, 7],
+    ]);
+    expect(s.remote.threadRuns).toMatchObject([{ ...failed, closed: true }]);
+  });
+
+  it('shows its reason at once, but keeps its run open until its terminal is closed', async () => {
+    const s = failing(({ threads }) => {
+      threads.executor.cleanupRun = busy;
+    });
+    const { cleanupRun } = s.threads.executor;
+    await dispatch(s);
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([{ ...failed, closed: false }]);
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([{ ...failed, closed: true }]);
+  });
+
+  it('is cleaned up by a runner that was restarted meanwhile', async () => {
+    const first = failing(({ threads }) => {
+      threads.executor.cleanupRun = busy;
+    });
+    await dispatch(first);
+    const s = setup();
+    s.remote.threadRuns.push(...first.remote.threadRuns);
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.threads.ended).toEqual([[THREAD, 7]]);
+    expect(s.remote.threadRuns).toMatchObject([{ ...failed, closed: true }]);
+  });
+
+  it.each([
+    ['its terminal closes', false],
+    ['its terminal does not close at first', true],
+  ])('stays ended, without a reason, when its owner ended it meanwhile and %s', async (_name, stuck) => {
+    const s = failing(({ remote, threads }) => {
+      const [run] = remote.threadRuns;
+      if (run) run.state = 'cancelled';
+      if (stuck) threads.executor.cleanupRun = busy;
+    });
+    const { cleanupRun } = s.threads.executor;
+    await dispatch(s);
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({ state: 'cancelled', closed: !stuck });
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    expect(run).toMatchObject({ state: 'cancelled', closed: true });
+    expect(run).not.toHaveProperty('errorLog');
+  });
+
+  it('shows its reason also when its run cannot be read right after the failure', async () => {
+    const s = failing(({ remote }) => {
+      vi.spyOn(remote.threads, 'openRuns').mockRejectedValueOnce(
+        new Error('502'),
+      );
+    });
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([{ ...failed, closed: true }]);
+  });
+
+  it('is closed although it became unreadable before anything was started', async () => {
+    const s = setup();
+    const unreadable = () => Promise.reject(new Error('not readable'));
+    s.remote.threads.get = unreadable;
+    s.remote.threads.branchOf = unreadable;
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('not readable'),
+      },
+    ]);
+  });
+
+  it('has its terminal closed but its run left open when the failure cannot be written', async () => {
+    const s = failing(() => {});
+    s.remote.threads.markFailed = () => Promise.reject(new Error('502'));
+    await dispatch(s);
+    expect(s.threads.ended).toHaveLength(2);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'claimed', closed: false },
+    ]);
+  });
+});
+
+describe('a runner restart', () => {
+  it('leaves a running thread alone and keeps its tools', async () => {
+    const s = setup({ tools: { list: () => [] } });
+    s.remote.threadRuns.push({
+      runUuid: 'run-1',
+      runId: 7,
+      threadUuid: THREAD,
+      state: 'running',
+      closed: false,
+    });
+    vi.mocked(startToolServer).mockResolvedValue({
+      url: 'http://tools',
+      issueRunToken: () => 'token',
+      revokeRunToken: () => {},
+      stop: async () => {},
+    });
+    await s.conductor.startTools();
+    await s.conductor.start();
+    await s.conductor.tick();
+    // The tool server drops every grant that is not named here.
+    expect(vi.mocked(startToolServer).mock.calls[0]?.[0].openRuns).toEqual([
+      'run-1',
+    ]);
+    expect(s.threads.ended).toEqual([]);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'running', closed: false },
+    ]);
+  });
+});
+
+describe('a running thread whose terminal is gone', () => {
+  /** A running thread, whose executor answers each check with the next of `answers`. */
+  async function withAnswers(...answers: (boolean | Error)[]) {
+    const s = setup();
+    s.remote.threadRuns.push({
+      runUuid: 'run-1',
+      runId: 7,
+      threadUuid: THREAD,
+      state: 'running',
+      closed: false,
+    });
+    const hasTerminal = vi.fn(async (_key: string) => {
+      const answer = answers.shift() ?? true;
+      if (answer instanceof Error) throw answer;
+      return answer;
+    });
+    s.threads.executor.hasTerminal = hasTerminal;
+    await s.conductor.start();
+    return { ...s, hasTerminal };
+  }
+  const untouched = [{ state: 'running', closed: false }];
+
+  it('ends with that reason after two misses, its terminal cleaned up first', async () => {
+    const s = await withAnswers(false, false);
+    const { markFailed } = s.remote.threads;
+    s.remote.threads.markFailed = async (...args) => {
+      expect(s.threads.ended).toEqual([[THREAD, 7]]);
+      await markFailed(...args);
+    };
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject(untouched);
+    await s.conductor.tick();
+    expect(s.hasTerminal).toHaveBeenCalledWith(THREAD);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', closed: true, errorLog: 'its terminal is gone' },
+    ]);
+    await s.conductor.tick();
+    expect(s.threads.ended).toHaveLength(1);
+  });
+
+  it('counts from the start again once the terminal is found', async () => {
+    const s = await withAnswers(false, true, false, true);
+    for (let i = 0; i < 4; i++) await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject(untouched);
+    expect(s.threads.ended).toEqual([]);
+  });
+
+  it('counts from the start again after a check that failed', async () => {
+    const s = await withAnswers(false, new Error('no server'), false);
+    for (let i = 0; i < 3; i++) await s.conductor.tick();
+    expect(s.hasTerminal).toHaveBeenCalledTimes(3);
+    expect(s.remote.threadRuns).toMatchObject(untouched);
+    expect(s.threads.ended).toEqual([]);
+  });
+
+  it('stays running while the client cannot be asked', async () => {
+    const down = new Error('no server');
+    const s = await withAnswers(down, down, down);
+    for (let i = 0; i < 3; i++) await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject(untouched);
+    expect(s.threads.ended).toEqual([]);
+  });
+
+  it('is not looked for while its terminal may still be opening', async () => {
+    const s = await withAnswers(false, false);
+    const [run] = s.remote.threadRuns;
+    if (run) run.state = 'claimed';
+    await s.conductor.tick();
+    await s.conductor.tick();
+    expect(s.hasTerminal).not.toHaveBeenCalled();
+    expect(s.remote.threadRuns).toMatchObject([{ closed: false }]);
+  });
+
+  it('is not marked failed when its owner ends it meanwhile', async () => {
+    const s = await withAnswers(false, false);
+    const { cleanupRun } = s.threads.executor;
+    s.threads.executor.cleanupRun = async (key, runId) => {
+      await cleanupRun(key, runId);
+      const [run] = s.remote.threadRuns;
+      if (run) run.state = 'cancelled';
+    };
+    await s.conductor.tick();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'cancelled', closed: true },
+    ]);
+  });
+
+  it('stays running with its agent when its client fails before the end', async () => {
+    const s = await withAnswers(false, false, true);
+    const [run] = s.remote.threadRuns;
+    const runUuid = randomUUID();
+    if (run) run.runUuid = runUuid;
+    s.threads.executor.cleanupRun = async () => {
+      throw new Error('no server');
+    };
+    const agent = spawn('sleep', ['60'], {
+      env: { ...process.env, BAKERS_RUN_UUID: runUuid },
+      stdio: 'ignore',
+    });
+    try {
+      await s.conductor.tick();
+      await s.conductor.tick();
+      expect(s.remote.threadRuns).toMatchObject(untouched);
+      expect(agent.signalCode).toBeNull();
+    } finally {
+      agent.kill('SIGKILL');
+    }
+  });
+});
+
+/** A runtime that isolates and only records what it is asked. */
+function recordingRuntime(id: string) {
+  const launches: RuntimeLaunch[] = [];
+  const removed: object[] = [];
+  const cleaned: RuntimeRun[] = [];
+  const fail: { wrap?: Error; remove?: Error } = {};
+  const plugin: RuntimePlugin = {
+    ...isolating,
+    id,
+    createRuntime: async () => ({
+      id,
+      prepareRun: async () => ({ homePath: join(root, 'home') }),
+      wrap: async (launch) => {
+        launches.push(launch);
+        if (fail.wrap) throw fail.wrap;
+        return { command: `boxed ${launch.command}`, env: launch.env };
+      },
+      cleanup: async (run) => {
+        cleaned.push(run);
+      },
+      removeTicket: async (ticket) => {
+        if (fail.remove) throw fail.remove;
+        // The sandbox goes before the copy it has mounted.
+        expect(existsSync(ticket.worktreePath)).toBe(true);
+        removed.push(ticket);
+      },
+    }),
+  };
+  return { plugin, launches, removed, cleaned, fail };
+}
+
+const catalogOf = (
+  entries: Record<string, RuntimePlugin>,
+  routes: Record<string, Record<string, string>> = {},
+) => ({
+  catalogs: {
+    runtime: {
+      slot: 'runtime',
+      entries,
+      default: Object.keys(entries)[0],
+      routes,
+    },
+  },
+});
+
+const dispatch = async (s: ReturnType<typeof setup>) => {
+  s.claimThread();
+  await s.conductor.start();
+  await s.conductor.tick();
+};
+
+describe('the labels of a thread', () => {
+  it('are asked for by the claim', async () => {
+    const s = setup();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.remote.claims[0]).toMatchObject({ acceptsThreadLabels: true });
+  });
+
+  it.each([
+    ['its alias', 'agent:codex'],
+    ['a named route', 'agent:deep'],
+  ])('choose the agent by %s', async (_name, label) => {
+    const codex = agentOf('codex', true);
+    const claude = agentOf('claude', true);
+    const s = setup(
+      { routes: { default: { '*': 'claude' }, deep: { '*': 'codex' } } },
+      { agents: [claude.agent, codex.agent], labels: ['idea', label] },
+    );
+    await dispatch(s);
+    expect(codex.launchCommand).toHaveBeenCalledOnce();
+    expect(claude.launchCommand).not.toHaveBeenCalled();
+    expect(s.threads.started[0]?.workspacePath).toBe(join(root, 'checkout'));
+  });
+
+  it.each([
+    ['an unknown agent', ['agent:gone'], /agent.*'gone'/],
+    ['an agent label without an alias', ['agent:'], /'agent:'/],
+    [
+      'an agent label for a state',
+      ['agent:claude@plan'],
+      /'agent:claude@plan'/,
+    ],
+    ['an agent label in other letters', ['Agent:claude'], /'Agent:claude'/],
+    ['a route with nothing for a thread', ['agent:plans'], /'agent:plans'/],
+    [
+      'two agents',
+      ['agent:claude', 'agent:codex'],
+      /'agent:claude', 'agent:codex'/,
+    ],
+    ['an unknown runtime', ['runtime:gone'], /runtime.*'gone'/],
+    ['a runtime label without an alias', ['runtime:'], /'runtime:'/],
+    [
+      'two runtimes',
+      ['runtime:vm', 'runtime:box'],
+      /'runtime:vm', 'runtime:box'/,
+    ],
+  ])('end the thread with the reason for %s', async (_name, labels, reason) => {
+    const s = setup(
+      { routes: { default: { '*': 'claude' }, plans: { plan: 'codex' } } },
+      {
+        agents: [agentOf('claude', true).agent, agentOf('codex', true).agent],
+        labels,
+      },
+    );
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringMatching(reason),
+      },
+    ]);
+    expect(s.threads.started).toEqual([]);
+  });
+});
+
+it('a thread that ended after its claim starts nothing', async () => {
+  // Its deleted `runtime:` label is gone, so it would open on the host.
+  const s = setup();
+  const thread = s.remote.threadSeeds.get(THREAD);
+  if (thread) thread.state = 'ended';
+  await dispatch(s);
+  expect(s.threads.started).toEqual([]);
+  expect(s.remote.threadRuns).toMatchObject([
+    { errorLog: expect.stringContaining('the thread is ended') },
+  ]);
+});
+
+describe('a thread in an isolating runtime', () => {
+  const COPY = 'thread-1a2b3c4d';
+  const checkout = () => join(root, 'checkout');
+  const copy = () => join(root, 'cache/bakers/threads', COPY);
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
+      { cwd: checkout(), encoding: 'utf8', stdio: 'pipe' },
+    ).trim();
+  beforeEach(() => {
+    execFileSync('git', ['init', '-q', '-b', 'main', checkout()]);
+    writeFileSync(join(checkout(), '.gitignore'), '.env\n');
+    writeFileSync(join(checkout(), 'file'), 'committed');
+    mkdirSync(join(checkout(), '.bakers'));
+    writeFileSync(join(checkout(), '.bakers/project.config.js'), '');
+    git('add', '.');
+    git('commit', '-qm', 'base');
+    git('checkout', '-q', '--detach');
+    writeFileSync(join(checkout(), 'file'), 'uncommitted');
+    writeFileSync(join(checkout(), '.env'), 'SECRET=1');
+  });
+  const boxed = (
+    box: ReturnType<typeof recordingRuntime>,
+    label = 'runtime:box',
+  ) =>
+    setup(
+      catalogOf({ vm: isolating, box: box.plugin }, { closed: { '*': 'box' } }),
+      { labels: [label] },
+    );
+
+  it.each([
+    'runtime:box',
+    'runtime:closed',
+  ])('works in a throwaway copy of the current commit with %s', async (label) => {
+    const box = recordingRuntime('box');
+    const s = boxed(box, label);
+    const before = git('for-each-ref');
+    await dispatch(s);
+
+    expect(s.remote.threadRuns).toMatchObject([{ state: 'running' }]);
+    expect(s.threads.started[0]).toMatchObject({
+      workspacePath: copy(),
+      command: expect.stringMatching(/^boxed /),
+      env: { BAKERS_PROJECT_ID: 'project-1' },
+    });
+    expect(box.launches[0]).toMatchObject({
+      workspacePath: copy(),
+      run: {
+        uuid: 'run-1',
+        ticket: { uuid: THREAD, identifier: COPY, worktreePath: copy() },
+      },
+    });
+    expect(box.launches[0]).not.toHaveProperty('sharedObjects');
+    expect(readdirSync(copy()).sort()).toEqual([
+      '.bakers',
+      '.git',
+      '.gitignore',
+      'file',
+    ]);
+    expect(readFileSync(join(copy(), 'file'), 'utf8')).toBe('committed');
+    expect(git('for-each-ref')).toBe(before);
+    expect(existsSync(join(checkout(), '.git/worktrees'))).toBe(false);
+    for (const key of ['BAKERS_ID', 'BAKERS_TICKET_IDENTIFIER', 'BAKERS_STATE'])
+      expect(box.launches[0]?.env).not.toHaveProperty(key);
+    // The sandbox is what `yolo` was chosen for.
+    expect(s.claude.launchCommand.mock.calls[0]?.at(7)).toBe(false);
+    // Trying things out is what the copy is for.
+    expect(readOnlyOf(s)).toBe(false);
+  });
+
+  it('runs an agent that has no read-only mode', async () => {
+    const box = recordingRuntime('box');
+    const s = setup(catalogOf({ vm: isolating, box: box.plugin }), {
+      agents: [agentOf('plain', true, false).agent],
+      labels: ['runtime:box'],
+    });
+    await dispatch(s);
+    expect(s.threads.started).toMatchObject([{ workspacePath: copy() }]);
+  });
+
+  it('is removed also when the thread can no longer be read', async () => {
+    const box = recordingRuntime('box');
+    const s = boxed(box);
+    await dispatch(s);
+    s.remote.threads.branchOf = () => Promise.reject(new Error('403'));
+    const [run] = s.remote.threadRuns;
+    if (run) run.state = 'cancelled';
+    await s.conductor.tick();
+    expect(run).toMatchObject({ closed: true });
+    nothingLeft();
+  });
+
+  it('tells the agent that its changes are lost', async () => {
+    const s = boxed(recordingRuntime('box'));
+    await dispatch(s);
+    const prompt = s.claude.launchCommand.mock.calls[0]?.[0] ?? '';
+    expect(prompt).toMatch(/copy/);
+    expect(prompt).toMatch(/lost when the thread ends/);
+    expect(prompt).not.toMatch(/project's own checkout/);
+  });
+
+  const nothingLeft = () => {
+    expect(existsSync(copy())).toBe(false);
+    expect(readdirSync(join(root, 'cache/bakers/run-git'))).toEqual([]);
+    expect(readFileSync(join(checkout(), 'file'), 'utf8')).toBe('uncommitted');
+  };
+
+  it('is removed with its sandbox when it ends, also by a restarted runner', async () => {
+    const box = recordingRuntime('box');
+    const first = boxed(box);
+    await dispatch(first);
+    const s = boxed(box);
+    s.remote.threadRuns.push({
+      ...(first.remote.threadRuns[0] as (typeof s.remote.threadRuns)[0]),
+      state: 'cancelled',
+    });
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(box.removed).toEqual([
+      { uuid: THREAD, identifier: COPY, worktreePath: copy() },
+    ]);
+    expect(s.remote.threadRuns).toMatchObject([{ closed: true }]);
+    nothingLeft();
+  });
+
+  it('is removed with its sandbox when its terminal is gone', async () => {
+    const box = recordingRuntime('box');
+    const s = boxed(box);
+    await dispatch(s);
+    s.threads.executor.hasTerminal = async () => false;
+    await s.conductor.tick();
+    expect(existsSync(copy())).toBe(true);
+    await s.conductor.tick();
+    expect(box.removed).toHaveLength(1);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', closed: true, errorLog: 'its terminal is gone' },
+    ]);
+    nothingLeft();
+  });
+
+  it('keeps its run open until its sandbox could be removed', async () => {
+    const box = recordingRuntime('box');
+    const s = boxed(box);
+    await dispatch(s);
+    const [run] = s.remote.threadRuns;
+    if (run) run.state = 'cancelled';
+    box.fail.remove = new Error('disk busy');
+    await s.conductor.tick();
+    expect(run).toMatchObject({ closed: false });
+    expect(existsSync(copy())).toBe(true);
+    delete box.fail.remove;
+    await s.conductor.tick();
+    expect(run).toMatchObject({ closed: true });
+    nothingLeft();
+  });
+
+  it('leaves no copy and no sandbox after a failed start, trying again when that fails', async () => {
+    const box = recordingRuntime('box');
+    const s = boxed(box);
+    box.fail.wrap = new Error('no image');
+    box.fail.remove = new Error('disk busy');
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', errorLog: expect.stringContaining('no image') },
+    ]);
+    expect(existsSync(copy())).toBe(true);
+    delete box.fail.remove;
+    await s.conductor.tick();
+    expect(box.removed).toHaveLength(1);
+    nothingLeft();
+  });
+
+  it('ends with the reason when the checkout cannot be copied', async () => {
+    git(
+      'update-index',
+      '--add',
+      '--cacheinfo',
+      `160000,${git('rev-parse', 'HEAD')},sub`,
+    );
+    git('commit', '-qm', 'submodule');
+    const box = recordingRuntime('box');
+    const s = boxed(box);
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        errorLog: expect.stringContaining('submodules are not supported'),
+      },
+    ]);
+    expect(box.launches).toEqual([]);
+    expect(existsSync(copy())).toBe(false);
+  });
+});
+
+describe('a runtime label of a thread with its own worktree', () => {
+  const labelled = (label: string) => {
+    const box = recordingRuntime('box');
+    const s = worktreeThread(
+      { labels: [label] },
+      repository(),
+      catalogOf(
+        { system: hostRuntime, box: box.plugin },
+        { closed: { '*': 'box' } },
+      ),
+    );
+    return { ...s, box };
+  };
+
+  it.each([
+    'runtime:box',
+    'runtime:closed',
+  ])('ends the thread with the reason and leaves nothing when %s isolates', async (label) => {
+    const s = labelled(label);
+    await s.run();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringMatching(/'box' isolates.*own worktree/),
+      },
+    ]);
+    expect(s.remote.threadRuns[0]).not.toHaveProperty('worktreeKept');
+    expect(s.threads.started).toEqual([]);
+    expect(s.box.launches).toEqual([]);
+    expect(existsSync(s.repo.worktree)).toBe(false);
+    expect(s.repo.git('branch', '--list', BRANCH)).toBe('');
+    expect(existsSync(join(root, 'cache/bakers/threads'))).toBe(false);
+  });
+
+  it('keeps the worktree when it names the host', async () => {
+    const s = labelled('runtime:system');
+    await s.run();
+    expect(s.threads.started).toMatchObject([
+      { workspacePath: s.repo.worktree },
+    ]);
+  });
+});
+
+it("a thread with its own worktree gets it on the host although the machine's default route isolates", async () => {
+  const box = recordingRuntime('box');
+  const s = worktreeThread(
+    {},
+    repository(),
+    catalogOf({ box: box.plugin }, { default: { '*': 'box' } }),
+  );
+  await s.run();
+  expect(s.threads.started).toMatchObject([{ workspacePath: s.repo.worktree }]);
+  expect(box.launches).toEqual([]);
+});
+
+describe('ticket runs beside threads', () => {
+  it('go on when the server cannot list threads', async () => {
+    const s = setup();
+    s.remote.threads.openRuns = () => Promise.reject(new Error('500'));
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.remote.claims).toHaveLength(1);
+  });
+});

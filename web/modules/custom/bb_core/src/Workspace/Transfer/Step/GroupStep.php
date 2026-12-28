@@ -80,11 +80,13 @@ final class GroupStep implements WorkspaceTransferStepInterface {
   }
 
   /**
-   * How many runs of the workspace's tickets are active.
+   * How many runs of the workspace's tickets and threads are active.
    */
   private function activeRuns(int $workspaceId): int {
-    $query = $this->entityTypeManager->getStorage('bb_run')->getQuery()->accessCheck(FALSE)
-      ->condition('ticket_id.entity.project_id.entity.group_id.entity.workspace_id', $workspaceId);
+    $query = $this->entityTypeManager->getStorage('bb_run')->getQuery()->accessCheck(FALSE);
+    $query->condition($query->orConditionGroup()
+      ->condition('ticket_id.entity.project_id.entity.group_id.entity.workspace_id', $workspaceId)
+      ->condition('thread_id.entity.project_id.entity.group_id.entity.workspace_id', $workspaceId));
     return (int) $this->activeRuns->narrow($query)->count()->execute();
   }
 

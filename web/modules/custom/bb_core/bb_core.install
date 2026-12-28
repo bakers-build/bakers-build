@@ -8,8 +8,10 @@
 declare(strict_types=1);
 
 use Drupal\bb_core\Account\UnknownUser;
+use Drupal\bb_core\Conductor\MachineConnectionUrl;
 use Drupal\bb_core\Install\CliConsumer;
 use Drupal\bb_core\Install\DefaultWorkspace;
+use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Utility\UpdateException;
 
 /**
@@ -190,4 +192,102 @@ function bb_core_update_11013(): void {
     $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_ticket')['place_machine'];
     $manager->installFieldStorageDefinition('place_machine', 'bb_ticket', 'bb_core', $definition);
   }
+}
+
+/**
+ * Installs milestones and the ticket's milestone.
+ */
+function bb_core_update_11014(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getEntityType('bb_milestone') === NULL) {
+    $manager->installEntityType(\Drupal::entityTypeManager()->getDefinition('bb_milestone'));
+  }
+  if ($manager->getFieldStorageDefinition('milestone_id', 'bb_ticket') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_ticket')['milestone_id'];
+    $manager->installFieldStorageDefinition('milestone_id', 'bb_ticket', 'bb_core', $definition);
+  }
+}
+
+/**
+ * Installs threads and the kind of a run; every existing run is a ticket's.
+ */
+function bb_core_update_11015(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $types = \Drupal::entityTypeManager();
+  if ($manager->getEntityType('bb_thread') === NULL) {
+    $manager->installEntityType($types->getDefinition('bb_thread'));
+  }
+  $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_run');
+  $type = $definitions['type'];
+  assert($type instanceof BaseFieldDefinition);
+  $type->setInitialValue('ticket');
+  foreach (['type', 'thread_id'] as $field) {
+    if ($manager->getFieldStorageDefinition($field, 'bb_run') === NULL) {
+      $manager->installFieldStorageDefinition($field, 'bb_run', 'bb_core', $definitions[$field]);
+    }
+  }
+  $manager->updateEntityType($types->getDefinition('bb_run'));
+  // Only as the bundle key does its column become required.
+  $manager->updateFieldStorageDefinition($manager->getFieldStorageDefinition('type', 'bb_run'));
+}
+
+/**
+ * Installs the labels of a thread, none for existing threads.
+ */
+function bb_core_update_11016(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getFieldStorageDefinition('labels', 'bb_thread') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_thread')['labels'];
+    $manager->installFieldStorageDefinition('labels', 'bb_thread', 'bb_core', $definition);
+  }
+}
+
+/**
+ * Installs a thread's own branch and why its worktree was kept.
+ */
+function bb_core_update_11017(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  foreach (['bb_thread' => 'branch_name', 'bb_run' => 'worktree_kept'] as $type => $field) {
+    if ($manager->getFieldStorageDefinition($field, $type) === NULL) {
+      $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions($type)[$field];
+      $manager->installFieldStorageDefinition($field, $type, 'bb_core', $definition);
+    }
+  }
+}
+
+/**
+ * Splits the machine address into a direct URL and the private network state.
+ *
+ * The column is read directly, because connection_url is computed now. It does
+ * not exist yet where bb_core_post_update_machine_connection_url() never ran.
+ */
+function bb_core_update_11018(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_machine');
+  foreach (['direct_url', 'vpn_joined'] as $field) {
+    if ($manager->getFieldStorageDefinition($field, 'bb_machine') === NULL) {
+      $manager->installFieldStorageDefinition($field, 'bb_machine', 'bb_core', $definitions[$field]);
+    }
+  }
+  $old = $manager->getFieldStorageDefinition('connection_url', 'bb_machine');
+  if ($old === NULL) {
+    return;
+  }
+  $database = \Drupal::database();
+  $machines = $database->select('bb_machine', 'm')
+    ->fields('m', ['id', 'host_key', 'connection_url'])
+    ->isNotNull('connection_url')
+    ->execute()
+    ->fetchAll();
+  foreach ($machines as $machine) {
+    $own = MachineConnectionUrl::isPrivateAddress($machine->connection_url, $machine->host_key);
+    $database->update('bb_machine')
+      ->fields($own ? ['vpn_joined' => 1] : ['direct_url' => $machine->connection_url])
+      ->condition('id', $machine->id)
+      ->execute();
+  }
+  // Emptied first, or the field deletion keeps a copy of the values for cron.
+  $database->update('bb_machine')->fields(['connection_url' => NULL])->execute();
+  $manager->uninstallFieldStorageDefinition($old);
+  \Drupal::entityTypeManager()->getStorage('bb_machine')->resetCache();
 }

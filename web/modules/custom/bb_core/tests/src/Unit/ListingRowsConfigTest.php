@@ -39,7 +39,10 @@ final class ListingRowsConfigTest extends UnitTestCase {
       'machine_places' => ['bb_ticket', 'attention_item', 'bb_rows'],
     ],
     'groups' => ['default' => ['bb_group', 'list_item', 'bb_rows']],
-    'machines' => ['default' => ['bb_machine', 'list_item', 'bb_rows']],
+    'machines' => [
+      'default' => ['bb_machine', 'list_item', 'bb_rows'],
+      'team_machines' => ['bb_machine', 'list_item_team', 'bb_rows'],
+    ],
     'projects' => ['default' => ['bb_project', 'list_item', 'bb_rows']],
     'runs' => [
       'default' => ['bb_run', 'list_item', 'bb_rows'],
@@ -69,9 +72,11 @@ final class ListingRowsConfigTest extends UnitTestCase {
     $options = $this->effectiveOptions($view_id, $display_id);
     self::assertSame($style, $options['style']['type'] ?? NULL, "$view_id:$display_id arranges rows with $style.");
     $row = $options['row'] ?? [];
+    // Runs are the only listed entities whose bundle has its own name.
+    $bundle = $entity_type === 'bb_run' ? 'ticket' : $entity_type;
     if (str_starts_with((string) $this->view($view_id)['base_table'], 'search_api_index_')) {
       self::assertSame('search_api', $row['type'] ?? NULL, "$view_id:$display_id renders indexed rows as entities.");
-      self::assertSame($view_mode, $row['options']['view_modes']["entity:$entity_type"][$entity_type] ?? NULL, "$view_id:$display_id renders $entity_type in $view_mode.");
+      self::assertSame($view_mode, $row['options']['view_modes']["entity:$entity_type"][$bundle] ?? NULL, "$view_id:$display_id renders $entity_type in $view_mode.");
     }
     else {
       self::assertSame("entity:$entity_type", $row['type'] ?? NULL, "$view_id:$display_id renders rows as $entity_type entities.");
@@ -79,9 +84,11 @@ final class ListingRowsConfigTest extends UnitTestCase {
     }
     $mode = $this->config("core.entity_view_mode.$entity_type.$view_mode");
     self::assertSame("$entity_type.$view_mode", $mode['id'] ?? NULL, "The $view_mode view mode exists on $entity_type.");
-    $display = $this->config("core.entity_view_display.$entity_type.$entity_type.$view_mode");
+    $display = $this->config("core.entity_view_display.$entity_type.$bundle.$view_mode");
     self::assertTrue($display['status'] ?? FALSE, "$entity_type has an enabled $view_mode display.");
     self::assertNotEmpty($display['third_party_settings']['display_builder']['sources'] ?? [], "The $entity_type $view_mode row is built in Display Builder.");
+    preg_match_all("/(?:field|field_formatter|entity_reference):$entity_type:(\\w+):/", json_encode($display, JSON_THROW_ON_ERROR), $sources);
+    self::assertSame([], array_values(array_diff($sources[1], [$bundle])), "The $entity_type $view_mode row reads only sources of its own bundle.");
   }
 
   /**

@@ -24,7 +24,10 @@ The public interfaces are exported from `@bakers-build/conductor/contract`. Java
 | Preset `agents(acc)` | Return the previous candidates plus your candidate. |
 | Candidate `{ alias, agent }` | Give the integration a selectable name and its plugin. |
 | `AgentPlugin.createAgent(config)` | Construct a `BbAgent`. |
-| `launchCommand(prompt, run?, workspacePath?, tools?, env?)` | Return the shell command; the executor starts it in the worktree. |
+| `launchCommand(prompt, run?, workspacePath?, tools?, env?, …, askApprovals?)` | Return the shell command; the executor starts it in the worktree. `askApprovals`, the eighth argument, is `true` for a [thread](/get-started/daily-work/talk-in-a-thread) on the host of a machine that isolates ticket runs: start `yolo` as `system`, so the harness's own settings decide; keep every other mode. |
+| `launchesReadOnly` (optional) | `true` when `launchCommand` honours `readOnly`, its ninth argument, in every mode, also `yolo`: no file can be written and no command can write one, while the `tools` server stays usable. Without it, only threads with their own worktree or in a runtime that isolates run. |
+| `transcriptDir` (optional) | The directory inside the worktree where the harness keeps transcripts, so they do not count as work when a thread's worktree is removed. |
+| `holdsConversation` (optional) | `true` when the command stays open for more messages after the first answer. Only such an agent runs threads. |
 | `getRunLog(worktreePath, run?)` | Return only the named run's transcript; return `''` when unavailable. |
 | `parseFootprint(log)` | Return usage metrics without throwing on missing or partial logs. |
 | `secretEnv` (optional, on the agent and its plugin) | Names the variables its runs may receive from the [env files](/configuration/env-files) or the runner's shell. `prepareRun` gets the values in `context.secrets` and reads no env file or `process.env` for them; an undeclared machine-file value never reaches a run. |

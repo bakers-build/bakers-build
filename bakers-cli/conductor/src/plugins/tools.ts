@@ -82,6 +82,13 @@ export interface ToolBinding {
   worktreePath: string;
   /** The run's ticket. */
   ticket?: RunTicket;
+  /** The project of a run without a ticket, which gets the bakers site tools only. */
+  project?: {
+    id: string;
+    workspaceId?: string;
+    /** The ticket a thread is about, whose state it may not change; an epic is the default parent of what it creates. */
+    ticket?: { uuid: string; epic: boolean };
+  };
   /** Reads the run's ticket from the server at call time; never persisted. */
   currentTicket?: () => Promise<RunTicket>;
   /** Adds links to the run's own ticket with the conductor's credentials; per call, never persisted. */

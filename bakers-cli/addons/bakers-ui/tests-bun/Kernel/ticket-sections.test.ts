@@ -56,7 +56,7 @@ const run = (
   phase: string,
 ) => ({
   id,
-  type: 'bb_run--bb_run',
+  type: 'bb_run--ticket',
   attributes: {
     drupal_internal__id: drupalId,
     state,
@@ -344,8 +344,8 @@ describe('A4 — per-section state survives the walk', () => {
     const tui = await boot(TICKET_ROUTE);
     for (let i = 0; i < TABS_TO_RUNS; i += 1) await tui.press(TAB); // -> Runs
     await tui.press('\x1b[B'); // select the older run
-    await tui.press(TAB); // -> Overview (wraps; the Addons tab is retired, BB-661)
-    for (let i = 0; i < TABS_TO_RUNS; i += 1) await tui.press(TAB); // -> Runs again
+    // Once round the bar, back to Runs.
+    for (let i = 0; i < ticketTabs.length; i += 1) await tui.press(TAB);
     await tui.press('\r');
     expect(
       drawnRows(tui).join('\n'),

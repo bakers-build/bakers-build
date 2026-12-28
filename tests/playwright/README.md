@@ -200,7 +200,8 @@ one spec file (see `fullyParallel` in the config), so a feature never spans two 
 **Ordering is a correctness constraint, not a preference.** The world is created first
 (`scripts/e2e/seed-test-world.sh` after the recipe install), and the conductor integration suite
 (`scripts/e2e/run-integration.sh`) runs only after the browser suite, because it mutates the bb_e2e seed so the conductor can claim a ticket.
-`ddev bakers-test-functional` is now an alias for the `@functional` BDD subset. CI runs
+`ddev bakers-test-functional` is an alias for the `@functional` BDD subset. It runs in the ticket VM
+with the `playwright` kit's browser, not in a DDEV container. CI runs
 the full suite, including these contracts, with `--retries=1`: only failed tests retry once.
 Local runs default to zero retries. Tests passing on retry appear as flaky in the HTML report;
 failed-attempt traces are retained, and a second failure still fails CI.

@@ -1,0 +1,61 @@
+component: bb_theme:table
+name: Input cell states
+props:
+  columns:
+    - key: state
+      label: State
+      row_header: true
+    - key: mon_14
+      label: Mon 14
+      num: true
+  rows:
+    - cells:
+        state:
+          kind: text
+          value: Recorded
+        mon_14:
+          kind: input
+          name: cells[recorded:mon_14][duration]
+          value: "6:15"
+          label: Mon 14 · Recorded
+          look: recorded
+    - cells:
+        state:
+          kind: text
+          value: Proposed
+        mon_14:
+          kind: input
+          name: cells[proposed:mon_14][duration]
+          value: "4:45"
+          label: Mon 14 · Proposed
+          look: proposed
+    - cells:
+        state:
+          kind: text
+          value: Empty
+        mon_14:
+          kind: input
+          name: cells[empty:mon_14][duration]
+          value: ""
+          label: Mon 14 · Empty
+          look: empty
+    - cells:
+        state:
+          kind: text
+          value: Day off
+        mon_14:
+          kind: input
+          name: cells[day-off:mon_14][duration]
+          value: ""
+          label: Mon 14 · Day off
+          look: day_off
+    - cells:
+        state:
+          kind: text
+          value: Error
+        mon_14:
+          kind: input
+          name: cells[error:mon_14][duration]
+          value: "1:75"
+          label: Mon 14 · Error
+          look: error

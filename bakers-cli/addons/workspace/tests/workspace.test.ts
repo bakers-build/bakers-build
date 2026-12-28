@@ -314,6 +314,22 @@ describe('read scoping', () => {
     ).toBe('project_id.group_id.workspace_id.id');
   });
 
+  it.each([
+    ['a ticket', 'ticket', 'ticket_id'],
+    ['a thread', 'thread', 'thread_id'],
+  ])('reaches the workspace of the run of %s through it', async (_name, bundle, field) => {
+    const plugin = workspacePlugin({ workspace_id: WS });
+    const out = await plugin.alterRequest?.(
+      getReq(`https://example.test/jsonapi/bb_run/${bundle}`),
+      { ...ctx('search', 'bb_run'), bundle },
+    );
+    expect(
+      new URL(out!.url).searchParams.get(
+        'filter[bb_ambient_workspace][condition][path]',
+      ),
+    ).toBe(`${field}.project_id.group_id.workspace_id.id`);
+  });
+
   it('template reads are scoped by project OR workspace', async () => {
     const plugin = workspacePlugin({ workspace_id: WS });
     const out = await plugin.alterRequest?.(

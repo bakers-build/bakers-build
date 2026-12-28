@@ -34,12 +34,12 @@ const document: TicketDetailDocument = {
   included: [
     {
       id: 'R1',
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: { status: 'running', created: '2026-01-02T00:00:00Z' },
     },
     {
       id: 'R2',
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: { status: 'done', created: '2026-01-01T00:00:00Z' },
     },
     {
@@ -139,7 +139,7 @@ describe('ticket routes', () => {
   it.each([
     [
       'overview',
-      'labels,ticket_type,recipe,parent_id,blocked_by,conductor_id,assignee_user_id,comments,runs,owner_user_id,sub_tickets,referenced_tickets,reviewers,pending_reviews,documents',
+      'labels,ticket_type,recipe,parent_id,blocked_by,conductor_id,assignee_user_id,comments,runs,owner_user_id,sub_tickets,referenced_tickets,reviewers,pending_reviews,documents,project_id',
     ],
     ['runs', 'runs'],
   ])('%s reads only its own includes', async (tab, includes) => {
