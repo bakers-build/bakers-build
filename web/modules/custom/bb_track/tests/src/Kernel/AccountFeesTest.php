@@ -83,7 +83,11 @@ final class AccountFeesTest extends WorkTimeTestBase {
    */
   public function testUnchangedTermsAreNotWritten(): void {
     $this->account()->set('billing_type', 'fixed_fee')->set('fee_kind', NULL)->set('fixed_fee', '500')->save();
-    $this->fees()->saveFees($this->account(), ['billing_type' => 'fixed_fee', 'fee_kind' => 'single', 'fixed_fee' => '500'], NULL);
+    $this->fees()->saveFees($this->account(), [
+      'billing_type' => 'fixed_fee',
+      'fee_kind' => 'single',
+      'fixed_fee' => '500',
+    ], NULL);
     self::assertNull($this->account()->get('fee_kind')->value);
     $this->fees()->saveFees($this->account(), ['fixed_fee' => '600'], NULL);
     self::assertSame([NULL, 600.0], [

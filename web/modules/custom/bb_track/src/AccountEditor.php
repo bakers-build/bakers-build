@@ -200,7 +200,11 @@ final class AccountEditor {
    */
   private static function plainErrors(Account $account, array $values): array {
     $errors = [];
-    foreach (['name' => ['name' => $values['name']], 'external_id' => ['name' => '-', 'external_id' => $values['external_id']]] as $field => $checked) {
+    $checks = [
+      'name' => ['name' => $values['name']],
+      'external_id' => ['name' => '-', 'external_id' => $values['external_id']],
+    ];
+    foreach ($checks as $field => $checked) {
       try {
         AccountValidation::values($checked);
       }
@@ -265,7 +269,9 @@ final class AccountEditor {
   private function planRows(array $plan, BbProjectInterface $project, Account $account, array $locks, array $rows): array {
     $stored = [];
     foreach ($this->fees->milestoneFees($account) as $key => $fee) {
-      $stored[substr($key, 10)] = ['milestone' => $fee->get('milestone_id')->entity, 'fee' => $fee->get('fee')->value];
+      $milestone = $fee->get('milestone_id')->entity;
+      assert($milestone instanceof BbMilestone);
+      $stored[substr($key, 10)] = ['milestone' => $milestone, 'fee' => (string) $fee->get('fee')->value];
     }
     $unseen = array_diff_key($stored, $rows);
     $names = [];
@@ -275,29 +281,19 @@ final class AccountEditor {
         $plan['errors'] += array_intersect_key($locks, [self::row($key) => TRUE]);
         continue;
       }
-      $row['name'] = trim($row['name']);
-      $milestone = clone ($stored[$key]['milestone'] ?? $this->milestone($project, $row['name']));
-      assert($milestone instanceof BbMilestone);
-      $before = ['name' => (string) $milestone->getName(), 'date' => (string) $milestone->getDate()];
-      if (!isset($stored[$key]) && !$milestone->isNew()) {
-        // Reused: it keeps its spelling, and its date unless one was typed.
-        $row = ['name' => $before['name'], 'date' => $row['date'] ?: $before['date']] + $row;
-      }
+      $planned = $this->planRow($project, $row, $stored[$key]['milestone'] ?? NULL, $stored, $locks);
+      $milestone = $planned['milestone'];
       $uuid = (string) $milestone->uuid();
       unset($unseen[$uuid]);
-      $lock = $locks[self::row($uuid)] ?? NULL;
-      $errors = $lock === NULL
-        ? self::rowErrors($milestone->set('name', $row['name'])->set('date', $row['date'] ?: NULL), $row)
-        : self::lockErrors($lock, $row, $before + ['fee' => $stored[$uuid]['fee']]);
-      $name = mb_strtolower($row['name']);
+      $name = mb_strtolower($planned['name']);
       if ($name !== '' && (isset($names[$name]) || in_array($uuid, $names, TRUE))) {
-        $errors['name'] = sprintf('Milestone %s is listed twice.', $row['name']);
+        $planned['errors']['name'] = sprintf('Milestone %s is listed twice.', $planned['name']);
       }
       $names[$name] = $uuid;
-      foreach ($errors as $field => $message) {
+      foreach ($planned['errors'] as $field => $message) {
         $plan['errors'][self::row($key) . '][' . $field] = $message;
       }
-      if ($milestone->isNew() || $before !== ['name' => $row['name'], 'date' => $row['date']]) {
+      if ($planned['changed']) {
         $plan['milestones'][] = $milestone;
       }
       $plan['fees'][] = ['milestone' => $milestone, 'fee' => $row['fee']];
@@ -306,6 +302,43 @@ final class AccountEditor {
       $plan['errors'][''] = 'Another milestone was added to this billing account. Reload the page.';
     }
     return $plan;
+  }
+
+  /**
+   * Checks one row that stays and puts its name and date on the milestone.
+   *
+   * @param \Drupal\bb_core\Entity\BbProjectInterface $project
+   *   The project.
+   * @param PostedRow $row
+   *   The row.
+   * @param \Drupal\bb_core\Entity\BbMilestone|null $own
+   *   The milestone of a stored row; NULL for an added one.
+   * @param array<string, array{milestone: \Drupal\bb_core\Entity\BbMilestone, fee: string}> $stored
+   *   The account's milestones and fees by UUID.
+   * @param array<string, string> $locks
+   *   The account's locks.
+   *
+   * @return array{milestone: \Drupal\bb_core\Entity\BbMilestone, name: string, changed: bool, errors: array<string, string>}
+   *   The milestone, its name, whether to save it, and messages by field.
+   */
+  private function planRow(BbProjectInterface $project, array $row, ?BbMilestone $own, array $stored, array $locks): array {
+    $row['name'] = trim($row['name']);
+    $milestone = clone ($own ?? $this->milestone($project, $row['name']));
+    $before = ['name' => (string) $milestone->getName(), 'date' => (string) $milestone->getDate()];
+    if ($own === NULL && !$milestone->isNew()) {
+      // Reused: it keeps its spelling, and its date unless one was typed.
+      $row = ['name' => $before['name'], 'date' => $row['date'] ?: $before['date']] + $row;
+    }
+    $uuid = (string) $milestone->uuid();
+    $lock = $locks[self::row($uuid)] ?? NULL;
+    return [
+      'milestone' => $milestone,
+      'name' => $row['name'],
+      'changed' => $milestone->isNew() || $before !== ['name' => $row['name'], 'date' => $row['date']],
+      'errors' => $lock === NULL
+        ? self::rowErrors($milestone->set('name', $row['name'])->set('date', $row['date'] ?: NULL), $row)
+        : self::lockErrors($lock, $row, $before + ['fee' => $stored[$uuid]['fee']]),
+    ];
   }
 
   /**

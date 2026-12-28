@@ -8,6 +8,8 @@ use Drupal\bb_track\Entity\Account;
 
 /**
  * Stateless content checks shared by every billing-account writer.
+ *
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 final class AccountValidation {
 

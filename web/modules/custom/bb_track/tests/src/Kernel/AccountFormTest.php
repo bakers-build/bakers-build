@@ -220,7 +220,10 @@ final class AccountFormTest extends WorkTimeTestBase {
     $fields = $form['fields'];
     self::assertSame(['time_material', 'fixed_fee', 'non_billable'], array_keys($fields['billing_type']['#options']));
     self::assertSame(['none', 'hours', 'amount'], array_keys($fields['kind']['budget_kind']['#options']));
-    self::assertSame(['time_material', 'none'], [$fields['billing_type']['#default_value'], $fields['kind']['budget_kind']['#default_value']]);
+    self::assertSame(['time_material', 'none'], [
+      $fields['billing_type']['#default_value'],
+      $fields['kind']['budget_kind']['#default_value'],
+    ]);
     foreach ([$fields['billing_type'], $fields['kind']['budget_kind']] as $trigger) {
       self::assertSame('radios', $trigger['#type']);
       self::assertSame('change', $trigger['#attributes']['data-hx-trigger'] ?? NULL);
@@ -321,10 +324,33 @@ final class AccountFormTest extends WorkTimeTestBase {
    */
   public function testUnchangedSaveKeepsStoredData(): void {
     $variants = [
-      'Time' => ['billing_type' => 'time_material', 'hourly_rate' => '95.50', 'budget_kind' => 'amount', 'budget_value' => '900', 'budget_resets_monthly' => TRUE],
-      'Single' => ['billing_type' => 'fixed_fee', 'fixed_fee' => '500', 'fee_planned' => '2027-01-31', 'budget_kind' => 'hours', 'budget_value' => '10'],
-      'Monthly' => ['billing_type' => 'fixed_fee', 'fee_kind' => 'monthly', 'fixed_fee' => '500', 'month_first' => '2027-01', 'month_last' => '2027-06'],
-      'Internal' => ['billing_type' => 'non_billable', 'budget_kind' => 'hours', 'budget_value' => '20', 'budget_resets_monthly' => TRUE],
+      'Time' => [
+        'billing_type' => 'time_material',
+        'hourly_rate' => '95.50',
+        'budget_kind' => 'amount',
+        'budget_value' => '900',
+        'budget_resets_monthly' => TRUE,
+      ],
+      'Single' => [
+        'billing_type' => 'fixed_fee',
+        'fixed_fee' => '500',
+        'fee_planned' => '2027-01-31',
+        'budget_kind' => 'hours',
+        'budget_value' => '10',
+      ],
+      'Monthly' => [
+        'billing_type' => 'fixed_fee',
+        'fee_kind' => 'monthly',
+        'fixed_fee' => '500',
+        'month_first' => '2027-01',
+        'month_last' => '2027-06',
+      ],
+      'Internal' => [
+        'billing_type' => 'non_billable',
+        'budget_kind' => 'hours',
+        'budget_value' => '20',
+        'budget_resets_monthly' => TRUE,
+      ],
     ];
     foreach ($variants as $name => $terms) {
       $account = $this->assignments()->saveAccount($this->projectId(), ['name' => $name] + $terms);
@@ -353,10 +379,19 @@ final class AccountFormTest extends WorkTimeTestBase {
    * Locked controls are disabled with their reason; a forged value is refused.
    */
   public function testLockedFieldsSayWhyAndRefuseForgedValues(): void {
-    $account = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Single', 'billing_type' => 'fixed_fee', 'fixed_fee' => '500']);
+    $account = $this->assignments()->saveAccount($this->projectId(), [
+      'name' => 'Single',
+      'billing_type' => 'fixed_fee',
+      'fixed_fee' => '500',
+    ]);
     $this->container->get('bb_track.account_fees')->release($account, 'single');
     $fields = $this->dialogForm($account, [])['fields'];
-    foreach ([$fields['billing_type'], $fields['kind']['fee_kind'], $fields['terms']['fixed_fee'], $fields['terms']['fee_planned']] as $locked) {
+    foreach ([
+      $fields['billing_type'],
+      $fields['kind']['fee_kind'],
+      $fields['terms']['fixed_fee'],
+      $fields['terms']['fee_planned'],
+    ] as $locked) {
       self::assertTrue($locked['#disabled']);
       self::assertStringContainsString('released', (string) $locked['#description']);
     }
@@ -413,7 +448,11 @@ final class AccountFormTest extends WorkTimeTestBase {
    * Save after a type change the browser never refreshed for stores nothing.
    */
   public function testSwitchedTypeShowsItsFieldsFirst(): void {
-    $account = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Time', 'billing_type' => 'time_material', 'hourly_rate' => '80']);
+    $account = $this->assignments()->saveAccount($this->projectId(), [
+      'name' => 'Time',
+      'billing_type' => 'time_material',
+      'hourly_rate' => '80',
+    ]);
     $state = $this->post($account, ['name' => 'Typed', 'billing_type' => 'fixed_fee']);
     self::assertSame([], $state->getErrors());
     self::assertTrue($state->isRebuilding());
@@ -422,6 +461,16 @@ final class AccountFormTest extends WorkTimeTestBase {
     self::assertSame(['Typed', '80'], [$fields['name']['#value'], $fields['terms']['hourly_rate']['#value']]);
     self::assertSame('time_material', $this->terms($account)[0]);
     self::assertNull($this->named('Typed'));
+
+    // The next post is checked against its own type, not the rebuilt form's.
+    $state = $this->post($account, [
+      'billing_type' => 'non_billable',
+      'variant' => 'fixed_fee:single',
+      'form_build_id' => $state->getCompleteForm()['#build_id'],
+    ]);
+    self::assertTrue($state->isRebuilding());
+    self::assertArrayHasKey('budget_kind', $state->getCompleteForm()['fields']['kind']);
+    self::assertSame('time_material', $this->terms($account)[0]);
   }
 
   /**

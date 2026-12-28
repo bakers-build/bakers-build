@@ -141,6 +141,8 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
       && ((int) $bb_track_account->get('project_id')->target_id !== (int) $bb_project->id() || !$bb_track_account->get('active')->value)) {
       throw new NotFoundHttpException();
     }
+    // A cached copy would show and check the fields of the previous variant.
+    $form_state->disableCache();
     $form_state->set('project', $bb_project);
     $form_state->set('account_id', $bb_track_account?->id());
     $account = $bb_track_account ?? Account::create(['project_id' => $bb_project->id()]);
@@ -163,6 +165,7 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
     $form['fields'] = [
       '#picker_region' => 'lines',
       '#pre_render' => [[self::class, 'renderFields']],
+      '#plain_page' => !$this->isDialogRequest(),
       'name' => [
         '#type' => 'textfield',
         '#title' => $this->t('Name'),
@@ -248,12 +251,14 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
       '#theme_wrappers' => ['radios__segmented'],
       '#bb_inline_error' => TRUE,
     ] + $this->lock($form_state, $name, $locks[$name] ?? NULL);
+    $choice = $segments($name, $title, $kinds, $kind);
+    $this->refresh($name, '#' . self::TERMS_ID)->applyTo($choice);
     $elements = [
       'billing_type' => $segments('billing_type', $this->t('Type'), $types, $type),
       'kind' => [
         '#type' => 'container',
         '#attributes' => ['id' => self::KIND_ID],
-        $name => $segments($name, $title, $kinds, $kind),
+        $name => $choice,
       ],
       'terms' => [
         '#type' => 'container',
@@ -263,7 +268,6 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
       ] + $this->termElements($form_state, $account, $type === 'fixed_fee' ? $kind : $type, $kind, $locks),
     ];
     $this->refresh('billing_type', '#' . self::TERMS_ID)->selectOob('#' . self::KIND_ID . ':outerHTML')->applyTo($elements['billing_type']);
-    $this->refresh($name, '#' . self::TERMS_ID)->applyTo($elements['kind'][$name]);
     return $elements;
   }
 
@@ -502,7 +506,10 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
    *   Element properties.
    */
   private function lock(FormStateInterface $form_state, string $name, ?string $reason): array {
-    return $reason === NULL || isset($form_state->getUserInput()[$name]) ? [] : ['#disabled' => TRUE, '#description' => $reason];
+    return $reason === NULL || isset($form_state->getUserInput()[$name]) ? [] : [
+      '#disabled' => TRUE,
+      '#description' => $reason,
+    ];
   }
 
   /**
@@ -568,6 +575,9 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
       '#props' => $props + ['inset' => 'none', 'gap' => 'md'],
       '#slots' => ['content' => $content],
     ];
+    if ($element['#plain_page']) {
+      self::leaveRequiredToServer($element['terms']);
+    }
     $row = ['gap' => 'lg', 'direction' => 'row'];
     $fields = [];
     foreach (Element::children($element['terms']) as $key) {
@@ -588,6 +598,21 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
     ]);
     unset($element['name'], $element['billing_type'], $element['kind'], $element['terms'], $element['external_id'], $element['active']);
     return $element;
+  }
+
+  /**
+   * Keeps the browser from holding back Save for an empty field.
+   *
+   * Without JavaScript, Save is also what leaves a type for another one.
+   */
+  private static function leaveRequiredToServer(array &$element): void {
+    foreach (Element::children($element) as $key) {
+      if (!empty($element[$key]['#required'])) {
+        $element[$key]['#required'] = FALSE;
+        $element[$key]['#attributes']['aria-required'] = 'true';
+      }
+      self::leaveRequiredToServer($element[$key]);
+    }
   }
 
   /**
@@ -624,7 +649,12 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
     $element['content'] = [
       '#type' => 'component',
       '#component' => 'bb_theme:form_rows',
-      '#props' => ['label' => (string) t('Milestones'), 'layout' => 'lines', 'head' => $head, 'summary' => $element['#summary']],
+      '#props' => [
+        'label' => (string) t('Milestones'),
+        'layout' => 'lines',
+        'head' => $head,
+        'summary' => $element['#summary'],
+      ],
       '#slots' => ['entries' => $lines, 'add' => $element['add']],
     ];
     unset($element['add']);
@@ -722,7 +752,11 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
       'external_id' => (string) $form_state->getValue('external_id'),
       'active' => (bool) $form_state->getValue('active'),
     ];
-    $shown = ['billing_type', ...Element::children($form['fields']['kind']), ...Element::children($form['fields']['terms'])];
+    $shown = [
+      'billing_type',
+      ...Element::children($form['fields']['kind']),
+      ...Element::children($form['fields']['terms']),
+    ];
     foreach (array_intersect(AccountValidation::TERMS, $shown) as $name) {
       $value = $form_state->getValue($name);
       $values[$name] = match (TRUE) {

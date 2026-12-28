@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_track\Kernel;
 
-use Drupal\bb_core\Entity\BbMilestone;
 use Drupal\bb_track\AccountEditor;
 use Drupal\bb_track\AccountFees;
 use Drupal\bb_track\Entity\Account;
@@ -47,12 +46,12 @@ final class AccountEditorTest extends WorkTimeTestBase {
       ['Design', 50000, '2027-01-31'],
       ['Launch', 70050, '2027-03-01'],
     ], $this->stored());
-    self::assertSame((int) $design->id(), (int) current($this->milestones('Design'))->id());
+    self::assertSame([(int) $design->id()], $this->milestoneIds('Design'));
 
     // A repeated post finds what the first one stored.
     self::assertSame([], $this->apply(self::MILESTONES, $rows));
     self::assertCount(2, $this->stored());
-    self::assertCount(1, $this->milestones('Launch'));
+    self::assertCount(1, $this->milestoneIds('Launch'));
   }
 
   /**
@@ -73,8 +72,8 @@ final class AccountEditorTest extends WorkTimeTestBase {
     self::assertSame([], $this->apply(self::MILESTONES, $rows));
     // An emptied date of a stored row is a change, unlike an added row's.
     self::assertSame([['Concept', 55000, NULL]], $this->stored());
-    self::assertSame((int) $design->id(), (int) current($this->milestones('Concept'))->id());
-    self::assertCount(1, $this->milestones('Build'));
+    self::assertSame([(int) $design->id()], $this->milestoneIds('Concept'));
+    self::assertCount(1, $this->milestoneIds('Build'));
 
     $rows = [$design->uuid() => $this->row('Taken', '550')];
     self::assertSame(['milestones][' . $design->uuid() . '][name'], array_keys($this->apply(self::MILESTONES, $rows)));
@@ -99,7 +98,7 @@ final class AccountEditorTest extends WorkTimeTestBase {
       'milestones][33333333-3333-4333-8333-333333333333][name',
       'milestones][33333333-3333-4333-8333-333333333333][fee',
     ], array_keys($errors));
-    self::assertSame([], $this->milestones('Design'));
+    self::assertSame([], $this->milestoneIds('Design'));
     self::assertSame('time_material', $this->account()->get('billing_type')->value);
   }
 
@@ -117,7 +116,7 @@ final class AccountEditorTest extends WorkTimeTestBase {
     catch (\Throwable $error) {
       self::assertStringContainsString('bb_track_milestone_fee', $error->getMessage());
     }
-    self::assertSame([], $this->milestones('Design'));
+    self::assertSame([], $this->milestoneIds('Design'));
     self::assertSame([], $this->container->get('entity_type.manager')->getStorage('bb_track_account')->loadByProperties(['name' => 'New']));
   }
 
@@ -139,7 +138,10 @@ final class AccountEditorTest extends WorkTimeTestBase {
     self::assertSame(['milestones][' . self::SECOND . '][fee'], array_keys($this->apply(self::MILESTONES, [
       self::SECOND => $this->row('Design', '1'),
     ])));
-    self::assertSame(['billing_type'], array_keys($this->apply(['billing_type' => 'time_material', 'budget_kind' => 'none'], [])));
+    self::assertSame(['billing_type'], array_keys($this->apply([
+      'billing_type' => 'time_material',
+      'budget_kind' => 'none',
+    ], [])));
 
     self::assertSame([], $this->apply(['hourly_rate' => '95'] + self::MILESTONES, [
       $design->uuid() => $same,
@@ -162,7 +164,12 @@ final class AccountEditorTest extends WorkTimeTestBase {
    * A single fee locks with its release and names the sheet that holds it.
    */
   public function testSingleFeeLocks(): void {
-    $terms = ['billing_type' => 'fixed_fee', 'fee_kind' => 'single', 'fixed_fee' => '500', 'fee_planned' => '2027-01-31'];
+    $terms = [
+      'billing_type' => 'fixed_fee',
+      'fee_kind' => 'single',
+      'fixed_fee' => '500',
+      'fee_planned' => '2027-01-31',
+    ];
     self::assertSame([], $this->apply($terms));
     self::assertSame([], $this->editor()->locks($this->account()));
     $this->fees()->release($this->account(), 'single');
@@ -178,7 +185,13 @@ final class AccountEditorTest extends WorkTimeTestBase {
    * A month on a sheet locks the first month and bounds the last one.
    */
   public function testTakenMonthLocks(): void {
-    $terms = ['billing_type' => 'fixed_fee', 'fee_kind' => 'monthly', 'fixed_fee' => '500', 'month_first' => '2026-01', 'month_last' => NULL];
+    $terms = [
+      'billing_type' => 'fixed_fee',
+      'fee_kind' => 'monthly',
+      'fixed_fee' => '500',
+      'month_first' => '2026-01',
+      'month_last' => NULL,
+    ];
     self::assertSame([], $this->apply($terms));
     $this->sheetWithFees('draft', 'month:2026-03');
     self::assertSame(['billing_type', 'fee_kind', 'month_first'], array_keys($this->editor()->locks($this->account())));
@@ -196,7 +209,10 @@ final class AccountEditorTest extends WorkTimeTestBase {
     $fixed = ['billing_type' => 'fixed_fee', 'fee_kind' => 'single', 'fixed_fee' => '500'];
     self::assertSame([], $this->apply(['billing_type' => 'time_material', 'hourly_rate' => '90'] + $budget));
     self::assertSame([], $this->apply($fixed));
-    self::assertSame(['none', NULL], [$this->account()->get('budget_kind')->value, $this->account()->get('budget_value')->value]);
+    self::assertSame(['none', NULL], [
+      $this->account()->get('budget_kind')->value,
+      $this->account()->get('budget_value')->value,
+    ]);
 
     // Stored by a tool.
     $this->fees()->saveFees($this->account(), $budget, NULL);
@@ -216,12 +232,23 @@ final class AccountEditorTest extends WorkTimeTestBase {
     $time = ['billing_type' => 'time_material', 'budget_kind' => 'none'];
     self::assertSame(['active'], array_keys($this->apply($time, [], ['active' => FALSE] + self::PLAIN)));
     $this->sheetWithFees('draft');
-    self::assertSame(['billing_type'], array_keys($this->apply(['billing_type' => 'non_billable', 'budget_kind' => 'none'])));
+    self::assertSame(['billing_type'], array_keys($this->apply([
+      'billing_type' => 'non_billable',
+      'budget_kind' => 'none',
+    ])));
 
     $other = $this->container->get('bb_track.assignments')->saveAccount((int) $this->project->id(), ['name' => 'Other']);
-    self::assertSame([], $this->editor()->apply($this->project, (int) $other->id(), ['name' => 'Other', 'external_id' => '', 'active' => FALSE] + $time, []));
+    self::assertSame([], $this->editor()->apply($this->project, (int) $other->id(), [
+      'name' => 'Other',
+      'external_id' => '',
+      'active' => FALSE,
+    ] + $time, []));
     // Archived meanwhile: a late save does not bring it back.
-    self::assertSame([''], array_keys($this->editor()->apply($this->project, (int) $other->id(), ['name' => 'Other', 'external_id' => '', 'active' => TRUE] + $time, [])));
+    self::assertSame([''], array_keys($this->editor()->apply($this->project, (int) $other->id(), [
+      'name' => 'Other',
+      'external_id' => '',
+      'active' => TRUE,
+    ] + $time, [])));
   }
 
   /**
@@ -268,15 +295,16 @@ final class AccountEditorTest extends WorkTimeTestBase {
   }
 
   /**
-   * The project's milestones of this name.
+   * Ids of the project's milestones of this name.
    *
-   * @return array<int, \Drupal\bb_core\Entity\BbMilestone>
-   *   Milestones.
+   * @return list<int>
+   *   Milestone ids.
    */
-  private function milestones(string $name): array {
-    $storage = $this->container->get('entity_type.manager')->getStorage('bb_milestone');
-    $storage->resetCache();
-    return array_filter($storage->loadByProperties(['name' => $name]), static fn (object $found): bool => $found instanceof BbMilestone);
+  private function milestoneIds(string $name): array {
+    return array_map(intval(...), array_values($this->container->get('entity_type.manager')->getStorage('bb_milestone')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('name', $name)
+      ->execute()));
   }
 
   /**
