@@ -289,16 +289,13 @@ Drupal.behaviors.bakersFlowChart = {
           return;
         }
         const section = model.sections[index];
-        const title = section.label + (section.running ? host.dataset.runningSuffix : '');
+        const title = (section.title || section.label) + (section.running ? host.dataset.runningSuffix : '');
         tooltip.querySelector('[data-flow-chart-title]').textContent = title;
         tooltip.querySelector('[data-flow-chart-value="new"]').textContent = section.new;
         tooltip.querySelector('[data-flow-chart-value="done"]').textContent = section.done;
-        const openRow = tooltip.querySelector('[data-flow-chart-open-row]');
-        const openLabel = tooltip.querySelector('[data-flow-chart-open-label]');
-        openRow.hidden = section.open === null || section.open === undefined;
-        openLabel.dataset.label ??= openLabel.textContent;
-        openLabel.textContent = section.running && model.open_at ? host.dataset.openRunningLabel : openLabel.dataset.label;
-        tooltip.querySelector('[data-flow-chart-value="open"]').textContent = openRow.hidden ? '' : section.open;
+        const backlog = tooltip.querySelector('[data-flow-chart-value="backlog"]');
+        backlog.textContent = section.backlog;
+        backlog.dataset.trend = section.new > section.done ? 'grows' : section.new < section.done ? 'shrinks' : '';
         tooltip.hidden = false;
 
         // Beside the column, flipped to its left when it would leave the host.
@@ -309,7 +306,6 @@ Drupal.behaviors.bakersFlowChart = {
 
         if (live) {
           const rows = [...tooltip.querySelectorAll('dl > div')]
-            .filter((row) => !row.hidden)
             .map((row) => `${row.querySelector('dt').textContent} ${row.querySelector('dd').textContent}`);
           live.textContent = `${title}: ${rows.join(', ')}`;
         }

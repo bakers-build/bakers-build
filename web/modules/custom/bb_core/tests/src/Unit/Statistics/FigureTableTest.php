@@ -81,6 +81,24 @@ final class FigureTableTest extends UnitTestCase {
   }
 
   /**
+   * Only the total row is marked as one, and the table shows its sort hints.
+   */
+  public function testTotalRowAndSortHintAreMarked(): void {
+    $table = $this->build($this->figure(['atlas' => 12, 'pfiff' => 3]), []);
+    self::assertSame([FALSE, FALSE, TRUE], array_map(static fn(array $row): bool => $row['total'] ?? FALSE, $this->rows($table)));
+    self::assertTrue($table['table']['sort_hint']);
+  }
+
+  /**
+   * An unknown sort column falls back to the table's own default order.
+   */
+  public function testUnknownSortColumnFallsBackToTheDefault(): void {
+    $table = FigureTable::build($this->figure(['alpha' => 1, 'zulu' => 9]), FigureTable::projectColumns(), ['sort' => ['workspace_projects' => 'bogus']], NULL, 'projects', [], 'closed', 'desc');
+    self::assertSame(['zulu', 'alpha'], $this->names($table));
+    self::assertSame('desc', $this->column($table, 'closed')['sort']);
+  }
+
+  /**
    * Abbreviated token cells and the total carry their exact value.
    */
   public function testTokenCellsCarryExactValue(): void {

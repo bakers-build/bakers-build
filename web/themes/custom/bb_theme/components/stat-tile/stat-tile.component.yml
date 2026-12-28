@@ -59,8 +59,8 @@ props:
         Optional accent on the value. Never the only carrier of meaning: the
         label and the value say the same thing in text, so the tile stays
         readable in greyscale (BB-333 C2). `muted` greys the value for a figure
-        withheld as a small sample (shown as —). `critical` colours the value and
-        the `detail` line of a figure that is past its limit.
+        withheld as a small sample (shown as —). `critical` colours the value
+        and the `detail` line of a figure that is past its limit.
     size:
       type: string
       enum:
@@ -79,8 +79,9 @@ props:
       description: >-
         The same figure for the comparison period, all strings preformatted by
         the caller (FigureRenderer::tiles()); the tile does no arithmetic.
-        direction picks the arrow; the delta text always names the change, so
-        direction is never colour-only.
+        direction picks the arrow of the default size; the kpi chip has none.
+        The delta text always names the change, so neither direction nor tone is
+        colour-only.
       properties:
         value:
           type: string
@@ -107,6 +108,14 @@ props:
             The unabbreviated previous value and its calculation. Shown when the
             value is hovered or focused, dismissed with Escape; the value
             becomes focusable when set.
+        tone:
+          type: string
+          enum:
+            - good
+          title: Tone
+          description: >-
+            `good` tints the kpi chip for a change the caller knows to be an
+            improvement. Absent for any other change, which stays neutral.
       required:
         - value
         - label

@@ -116,23 +116,25 @@ props:
       description: >-
         `band` is one bordered strip of equal cells with a hairline between
         them, on the wide measure — the Result figures of a closed ticket as
-        grouped stat tiles. It stacks below `sm`.
-        `split` is a toolbar row: the cells keep their intrinsic widths on one
-        line, the first at the left edge and the last at the right (a filter and
-        its sort), wrapping when they do not fit.
-        `fill` is one row for a single field and its submit (or a search and its
-        sort): the first cell takes the remaining width, every later cell keeps
-        its intrinsic width on one line, and all cells align to the bottom edge,
-        so a button lines up with the input rather than with the field label. It
-        wraps only when the row cannot fit — below the first cell's basis the
-        later cells move to a new line, capped at the row width — so a narrow
-        column never overflows. How the content is arranged. `column` (the
-        default) is the `columns`-wide grid. `row` is a WRAPPING row whose
-        children keep their intrinsic widths — which is what `section`'s
-        `justify_items: start` was working around: a grid cell blockifies its
-        child, so an `inline-flex` badge became a full-width rounded rectangle
-        and a list of labels rendered as a column of them instead of as pills
-        (F9). In `row`, `columns` has nothing to do and is ignored.
+        grouped stat tiles. It stacks below `sm`. With `columns: 4` the strip
+        takes the full width instead: four cells from `lg`, two from `sm`, one
+        below it, without clipping the tooltips of its tiles. `split` is a
+        toolbar row: the cells keep their intrinsic widths on one line, the
+        first at the left edge and the last at the right (a filter and its
+        sort), wrapping when they do not fit. `fill` is one row for a single
+        field and its submit (or a search and its sort): the first cell takes
+        the remaining width, every later cell keeps its intrinsic width on one
+        line, and all cells align to the bottom edge, so a button lines up with
+        the input rather than with the field label. It wraps only when the row
+        cannot fit — below the first cell's basis the later cells move to a new
+        line, capped at the row width — so a narrow column never overflows. How
+        the content is arranged. `column` (the default) is the `columns`-wide
+        grid. `row` is a WRAPPING row whose children keep their intrinsic widths
+        — which is what `section`'s `justify_items: start` was working around: a
+        grid cell blockifies its child, so an `inline-flex` badge became a
+        full-width rounded rectangle and a list of labels rendered as a column
+        of them instead of as pills (F9). In `row`, `columns` has nothing to do
+        and is ignored.
     align:
       type: string
       enum:
@@ -155,7 +157,7 @@ props:
       description: >-
         Number of columns the content grid renders at `lg` and above, narrowing
         to two at `md` and one below it. Only meaningful when `direction` is
-        `column`. Defaults to 1.
+        `column`, and as `4` when it is `band`. Defaults to 1.
     description:
       type: string
       title: Description

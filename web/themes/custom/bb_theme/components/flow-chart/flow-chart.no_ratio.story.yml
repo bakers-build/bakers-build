@@ -12,21 +12,27 @@ props:
       done: '0'
     open_at: null
     sections:
-      - label: Mon 12
+      - label: '12'
+        title: Mon 12 Oct
         new: 5
         done: 0
+        backlog: '+5'
         open: 5
         running: false
         cut: false
-      - label: Tue 13
+      - label: '13'
+        title: Tue 13 Oct
         new: 3
         done: 0
+        backlog: '+3'
         open: 8
         running: false
         cut: false
-      - label: Wed 14
+      - label: '14'
+        title: Wed 14 Oct
         new: 1
         done: 0
+        backlog: '+1'
         open: 9
         running: false
         cut: false

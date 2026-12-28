@@ -33,14 +33,15 @@
 <div{{ (attributes ?: create_attribute()).addClass(tile_classes).setAttribute('role', 'group').setAttribute('aria-label', tile_name) }}>
   {% if url|default('') is not empty %}<a href="{{ url }}" class="absolute inset-0 z-10 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" aria-label="{{ tile_name }}"></a>{% endif %}
   {% if kpi %}
-    <span class="flex items-center gap-1.5 text-label text-text-light">
+    {# The info spans the tile's width, so the last tile and a phone do not cut it off. #}
+    <span class="relative z-20 flex items-center gap-1.5 text-label text-text-light pointer-events-none">
       <span class="stat-tile__label">{{ label }}</span>
       {% if info %}
-        <span class="relative z-20 inline-flex group" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
+        <span class="inline-flex group pointer-events-auto" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
           <button type="button" class="inline-flex items-center justify-center max-md:min-h-touch max-md:min-w-touch rounded-xs text-text-faint hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" aria-label="About {{ label }}" aria-describedby="{{ uid }}-info">
             {{- include('bb_theme:icon', { name: 'info-circle', size: 'xs' }, with_context = false) -}}
           </button>
-          <span id="{{ uid }}-info" role="tooltip" class="{{ tip_classes }} not-group-hover:not-group-focus-within:hidden" :class="{ '!hidden': dismissed }">{{ info }} Source: {{ source }}</span>
+          <span id="{{ uid }}-info" role="tooltip" class="{{ tip_classes|replace({'w-max': 'w-full'}) }} not-group-hover:not-group-focus-within:hidden" :class="{ '!hidden': dismissed }">{{ info }} Source: {{ source }}</span>
         </span>
       {% endif %}
     </span>
@@ -56,12 +57,9 @@
       {% if unit %}<span class="text-meta text-text-light">{{ unit }}</span>{% endif %}
     </span>
     {% if comparison %}
-      {% set arrow = comparison.direction == 'up' ? '-rotate-90' : (comparison.direction == 'down' ? 'rotate-90' : '') %}
+      {# The signed delta names the change; the tint only repeats that it is an improvement. #}
       <span class="flex flex-wrap items-center gap-1.5">
-        <span class="inline-flex items-center gap-inline-xs px-1.5 rounded-xs bg-surface-3 text-badge text-text">
-          {{- include('bb_theme:icon', { name: 'arrow-right', size: 'xs', attributes: create_attribute({'aria-hidden': 'true'}).addClass([arrow]|filter(c => c)) }, with_context = false) -}}
-          {{ comparison.delta }}
-        </span>
+        <span class="inline-flex items-center px-1.5 rounded-xs {{ comparison.tone == 'good' ? 'bg-chart-flow-shrinks' : 'bg-surface-3' }} text-badge text-text">{{ comparison.delta }}</span>
         {% if comparison.exact %}
           <span class="relative z-20 inline-flex gap-inline-xs group text-meta text-text-light" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
             {{ comparison.label }}

@@ -225,6 +225,15 @@ props:
         `default`, so no existing table changes. `lg` is the 76 px listing row
         of the ticket list (BAKERS-466), with 32 px content margin; below `md`
         it shows only its first two columns and lets the row header wrap.
+    sort_hint:
+      type: boolean
+      title: Sort hint
+      description: >-
+        Marks every sortable column that is not the sort column with a faint
+        mark, and sets the sorted header in the text colour, so a reader sees
+        that any column sorts. Opt-in: without it only the sorted column is
+        marked.
+      default: false
     rows:
       type: array
       title: Rows
@@ -502,9 +511,8 @@ props:
                     field name of a `picker`, or the name of an `action`. On an
                     icon-only `action` it is the accessible name and is expected
                     to be a SENTENCE naming the effect, because `button` moves
-                    it into `aria-label`.
-                    On an `entries` cell: the accessible name with day, row,
-                    sum, count and "edit".
+                    it into `aria-label`. On an `entries` cell: the accessible
+                    name with day, row, sum, count and "edit".
                 tone:
                   type: string
                   enum:
@@ -1038,6 +1046,10 @@ props:
                   description: >-
                     An `entries` cell: how many entries `value` sums up, drawn
                     as the bubble at the corner.
+          total:
+            type: boolean
+            title: Total row
+            description: Highlights the row that sums up every other one.
   additionalProperties: false
 variants:
   ticket_list:

@@ -255,9 +255,19 @@ final class FigureRendererTest extends KernelTestBase {
     self::assertSame('Throughput', $tile['#props']['label']);
     self::assertSame('12', $tile['#props']['value']);
     self::assertSame('closed', $tile['#props']['unit']);
-    self::assertSame(['value' => '10', 'label' => 'vs', 'delta' => '+20 %', 'direction' => 'up'], $tile['#props']['comparison']);
+    self::assertSame(['value' => '10', 'label' => 'vs', 'delta' => '+20 %', 'direction' => 'up', 'tone' => 'good'], $tile['#props']['comparison']);
     self::assertSame('15 created · backlog +3', $tile['#props']['detail']);
     self::assertSame('Tickets closed in the period (done or cancelled), by their closed date (UTC).', $tile['#props']['info']);
+  }
+
+  /**
+   * The four key figures form one strip that draws the border for its tiles.
+   */
+  public function testKeyFiguresFormOneStrip(): void {
+    $strip = $this->renderFigure($this->overviewFigure([]))['#slots']['content'];
+    self::assertSame('band', $strip['#props']['direction']);
+    self::assertSame(4, $strip['#props']['columns']);
+    self::assertSame([TRUE, TRUE, TRUE, TRUE], array_values(array_map(static fn(array $tile): bool => $tile['#props']['grouped'] ?? FALSE, $strip['#slots']['content'])));
   }
 
   /**
@@ -270,7 +280,7 @@ final class FigureRendererTest extends KernelTestBase {
       'closed_tickets_many_runs' => [5, 4],
     ]))['runs_per_ticket'];
     self::assertSame('4.9', $tile['#props']['value']);
-    self::assertSame(['value' => '5.6', 'label' => 'vs', 'delta' => '-0.7', 'direction' => 'down'], $tile['#props']['comparison']);
+    self::assertSame(['value' => '5.6', 'label' => 'vs', 'delta' => '-0.7', 'direction' => 'down', 'tone' => 'good'], $tile['#props']['comparison']);
     self::assertSame('42 % needed > 3 runs', $tile['#props']['detail']);
 
     $small = $this->renderWidgets($this->overviewFigure(['closed_tickets' => [3, 10], 'runs' => [6, 56]]))['runs_per_ticket'];
@@ -291,7 +301,7 @@ final class FigureRendererTest extends KernelTestBase {
     ]))['job_rating'];
     self::assertSame('4.1', $tile['#props']['value']);
     self::assertSame('of 5, job rating', $tile['#props']['unit']);
-    self::assertSame(['value' => '3.9', 'label' => 'vs', 'delta' => '+0.2', 'direction' => 'up'], $tile['#props']['comparison']);
+    self::assertSame(['value' => '3.9', 'label' => 'vs', 'delta' => '+0.2', 'direction' => 'up', 'tone' => 'good'], $tile['#props']['comparison']);
     self::assertSame('6 of 12 rated', $tile['#props']['detail']);
 
     $unrated = $this->renderWidgets($this->overviewFigure([
@@ -346,6 +356,27 @@ final class FigureRendererTest extends KernelTestBase {
       '1,890,000,000 tokens — Sum of run tokens by run start, UTC',
       '10,000,000 tokens — Sum of run tokens by run start, UTC',
     ], array_column($breakdown['#props']['entries'], 'exact'));
+  }
+
+  /**
+   * Models are told apart by colour; unattributed usage and projects are not.
+   */
+  public function testModelBarsCarryDistinctStyles(): void {
+    $keys = ['m1', 'm2', 'unattributed', 'm3', 'm4', 'm5', 'm6', 'm7'];
+    $figure = $this->lineFigure(
+      array_map(static fn(string $key): array => ['key' => $key, 'label' => $key], $keys),
+      [$this->tokens(array_fill_keys($keys, 10))],
+    );
+    $figure['widget'] = 'bars';
+    $figure['id'] = 'workspace_models';
+    $models = $this->renderWidgets($figure)['breakdown']['#props'];
+    self::assertSame(['a', 'b', 'neutral', 'c', 'd', 'e', 'f', 'a'], array_column($models['entries'], 'style'));
+    self::assertStringContainsString('Not a billable quantity', $models['caption']);
+
+    $figure['id'] = 'workspace_projects_tokens';
+    $projects = $this->renderWidgets($figure)['breakdown']['#props'];
+    self::assertSame([], array_column($projects['entries'], 'style'));
+    self::assertArrayNotHasKey('caption', $projects);
   }
 
   /**
@@ -512,15 +543,24 @@ final class FigureRendererTest extends KernelTestBase {
     self::assertSame([
       'state' => 'ready',
       'label' => 'New vs. done',
-      'caption' => 'Per day, UTC · Sun 20 is still running',
+      'caption' => 'Per day, UTC',
       'ratio' => '0.8',
       'ratio_label' => 'done : new',
       'totals' => ['new' => '6', 'done' => '3'],
       'open_at' => '13:42 UTC',
       'sections' => [
-        ['label' => 'Fri 18', 'new' => 3, 'done' => 1, 'open' => 5, 'running' => FALSE, 'cut' => TRUE],
-        ['label' => 'Sat 19', 'new' => 2, 'done' => 2, 'open' => 5, 'running' => FALSE, 'cut' => FALSE],
-        ['label' => 'Sun 20', 'new' => 1, 'done' => 0, 'open' => 6, 'running' => TRUE, 'cut' => FALSE],
+        [
+          'label' => '18', 'title' => 'Fri 18 Sep', 'new' => 3, 'done' => 1,
+          'backlog' => '+2', 'open' => 5, 'running' => FALSE, 'cut' => TRUE,
+        ],
+        [
+          'label' => '19', 'title' => 'Sat 19 Sep', 'new' => 2, 'done' => 2,
+          'backlog' => '±0', 'open' => 5, 'running' => FALSE, 'cut' => FALSE,
+        ],
+        [
+          'label' => '20', 'title' => 'Sun 20 Sep', 'new' => 1, 'done' => 0,
+          'backlog' => '+1', 'open' => 6, 'running' => TRUE, 'cut' => FALSE,
+        ],
       ],
     ], $widgets['chart']['#props']['chart']);
   }
@@ -544,6 +584,9 @@ final class FigureRendererTest extends KernelTestBase {
     self::assertNull($chart['ratio']);
     self::assertNull($chart['open_at']);
     self::assertSame('Per month, UTC', $chart['caption']);
+    self::assertSame(['Jul 2026', 'Aug 2026'], array_column($chart['sections'], 'label'));
+    self::assertSame([], array_column($chart['sections'], 'title'));
+    self::assertSame(['-1', '-2'], array_column($chart['sections'], 'backlog'));
   }
 
   /**
@@ -561,7 +604,10 @@ final class FigureRendererTest extends KernelTestBase {
       NULL,
     );
 
-    self::assertSame('Per hour, UTC · 01:00 is still running', $this->renderWidgets($figure)['chart']['#props']['chart']['caption']);
+    $chart = $this->renderWidgets($figure)['chart']['#props']['chart'];
+    self::assertSame('Per hour, UTC', $chart['caption']);
+    self::assertSame(['00:00', '01:00'], array_column($chart['sections'], 'label'));
+    self::assertSame([], array_column($chart['sections'], 'title'));
   }
 
   /**
