@@ -47,16 +47,20 @@ final class BillingReportPageTest extends WorkTimeTestBase {
   }
 
   /**
-   * The group switch reaches the table and keeps the period.
+   * The group switch reaches the table and keeps the period and the filters.
    */
   public function testGroupSwitchReachesTable(): void {
     $this->seed();
-    $build = $this->page(['group' => 'person', 'filter' => ['period' => 'year']]);
+    $filter = ['period' => 'year', 'project' => [$this->project->uuid()]];
+    $build = $this->page(['group' => 'person', 'filter' => $filter]);
     self::assertSame('Person / account / project / ticket', $this->components($build, 'bb_theme:table')[0]['#props']['columns'][0]['label']);
     $switch = $this->components($build, 'bb_theme:segmented_control')[0]['#props']['items'];
     self::assertSame([FALSE, TRUE], array_column($switch, 'active'));
-    self::assertSame('/week/insights/billing?filter%5Bperiod%5D=year', $switch[0]['url']);
-    self::assertSame([['name' => 'group', 'value' => 'person']], $this->components($build, 'bb_theme:period-range')[0]['#props']['params']);
+    self::assertSame('/week/insights/billing?' . http_build_query(['filter' => $filter]), $switch[0]['url']);
+    self::assertSame([
+      ['name' => 'filter[project][]', 'value' => $this->project->uuid()],
+      ['name' => 'group', 'value' => 'person'],
+    ], $this->components($build, 'bb_theme:period-range')[0]['#props']['params']);
   }
 
   /**
@@ -80,22 +84,47 @@ final class BillingReportPageTest extends WorkTimeTestBase {
       'open' => ['x'],
       'sort' => ['billing' => 'drop table'],
     ]);
-    self::assertCount(3, $this->components($build, 'bb_theme:stat-tile'));
+    self::assertCount(4, $this->components($build, 'bb_theme:stat-tile'));
     self::assertSame([], array_filter($this->components($build, 'bb_theme:button'), static fn(array $button): bool => $button['#props']['label'] === 'Clear filters'));
   }
 
   /**
-   * The note explains the sources; the tiles total hours, accounts, tokens.
+   * Four key figures split the hours; the footnote says what counts.
    */
-  public function testNoteAndTilesShowTotals(): void {
+  public function testKeyFiguresAndFootnote(): void {
     $this->seed();
     $build = $this->page([]);
-    $note = $this->components($build, 'bb_theme:note')[0]['#slots']['body']['#plain_text'];
-    self::assertStringContainsString('proposed time is excluded', $note);
-    $tiles = array_column(array_column($this->components($build, 'bb_theme:stat-tile'), '#props'), NULL, 'label');
-    self::assertSame(['3.0 h', '2.0 h approved · 1.0 h recorded'], [$tiles['Hours']['value'], $tiles['Hours']['detail']]);
-    self::assertSame(['1', 'across 1 project'], [$tiles['Accounts']['value'], $tiles['Accounts']['detail']]);
-    self::assertSame(['1.5 K', 'usage, not billed'], [$tiles['AI tokens']['value'], $tiles['AI tokens']['detail']]);
+    $period = $this->container->get('bb_core.insights_filter_options')->period($this->fixtureWorkspace(), [])->label;
+    self::assertSame([
+      ['Hours', '3.0 h', '1 account · ' . $period],
+      ['Open', '3.0 h', 'billable, on no sheet'],
+      ['On draft sheets', '0.0 h', '0 draft sheets'],
+      ['Non-billable', '0.0 h', 'never billed'],
+    ], $this->figures($build));
+    $notes = array_column(array_column($this->components($build, 'bb_theme:text'), '#props'), 'text');
+    self::assertContains('Recorded and approved worklogs; proposed time is excluded. Open means billable and on no sheet; non-billable hours are never open. AI tokens are context, never a billable quantity.', $notes);
+    self::assertSame('Billing report', $this->components($build, 'bb_theme:table')[0]['#props']['caption']);
+    self::assertStringNotContainsString('€', json_encode($this->components($build, 'bb_theme:table')[0]['#props'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+  }
+
+  /**
+   * The figures cover every account, also those on the table's next page.
+   */
+  public function testKeyFiguresCoverEveryPage(): void {
+    $assignments = $this->container->get('bb_track.assignments');
+    for ($i = 1; $i <= 21; $i++) {
+      $account = $assignments->saveAccount((int) $this->project->id(), [
+        'name' => sprintf('Account %02d', $i),
+        'billing_type' => $i === 21 ? 'non_billable' : 'time_material',
+      ]);
+      $this->entry('recorded', 3600, (int) $account->id());
+    }
+    foreach (['account', 'person'] as $group) {
+      $figures = array_column($this->figures($this->page(['group' => $group])), NULL, 0);
+      self::assertSame('21.0 h', $figures['Hours'][1]);
+      self::assertStringStartsWith('21 accounts · ', $figures['Hours'][2]);
+      self::assertSame(['20.0 h', '1.0 h'], [$figures['Open'][1], $figures['Non-billable'][1]]);
+    }
   }
 
   /**
@@ -116,7 +145,7 @@ final class BillingReportPageTest extends WorkTimeTestBase {
   public function testFiltersApplyThroughHtmx(): void {
     $this->seed();
     $build = $this->page([]);
-    $form = $build['controls']['#slots']['content']['filters'];
+    $form = $build['controls']['#slots']['content']['narrow']['#slots']['content']['filters'];
     self::assertSame('/week/insights/billing', $form['#attributes']['data-hx-get']);
     self::assertSame('#billing-report', $form['#attributes']['data-hx-target']);
     self::assertSame('billing-report', $build['content']['#attributes']['id']);
@@ -145,20 +174,8 @@ final class BillingReportPageTest extends WorkTimeTestBase {
    * Recorded 1 h, approved 2 h, proposed 4 h and 1,500 tokens today.
    */
   private function seed(): void {
-    $today = gmdate('Y-m-d', $this->container->get('datetime.time')->getRequestTime());
     foreach (['recorded' => 3600, 'approved' => 7200, 'proposed' => 14400] as $state => $seconds) {
-      $entry = Worklog::create([
-        'owner_user_id' => $this->employee->id(),
-        'work_date' => $today,
-        'timezone' => 'UTC',
-        'duration_seconds' => $seconds,
-        'description' => 'Work',
-        'derivation' => 'manual',
-        'state' => $state,
-        'project_id' => $this->project->id(),
-      ]);
-      assert($entry instanceof Worklog);
-      LegacyWorklogFixture::save($entry);
+      $this->entry($state, $seconds);
     }
     $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
       'title' => 'Tokens',
@@ -173,6 +190,40 @@ final class BillingReportPageTest extends WorkTimeTestBase {
       'created' => $this->container->get('datetime.time')->getRequestTime() - 60,
       'tokens' => 1500,
     ])->save();
+  }
+
+  /**
+   * Saves today's worklog of the employee, on the default account or another.
+   */
+  private function entry(string $state, int $seconds, ?int $account = NULL): void {
+    $entry = Worklog::create([
+      'owner_user_id' => $this->employee->id(),
+      'work_date' => gmdate('Y-m-d', $this->container->get('datetime.time')->getRequestTime()),
+      'timezone' => 'UTC',
+      'duration_seconds' => $seconds,
+      'description' => 'Work',
+      'derivation' => 'manual',
+      'state' => $state,
+      'project_id' => $this->project->id(),
+    ] + ($account === NULL ? [] : ['account_id' => $account]));
+    assert($entry instanceof Worklog);
+    LegacyWorklogFixture::save($entry);
+  }
+
+  /**
+   * Label, value and detail of every key figure.
+   *
+   * @param array<string, mixed> $build
+   *   The page.
+   *
+   * @return array<int, list<mixed>>
+   *   The figures in order.
+   */
+  private function figures(array $build): array {
+    return array_map(
+      static fn(array $tile): array => [$tile['#props']['label'], $tile['#props']['value'], $tile['#props']['detail']],
+      $this->components($build, 'bb_theme:stat-tile'),
+    );
   }
 
   /**

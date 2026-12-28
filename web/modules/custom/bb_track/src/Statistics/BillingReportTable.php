@@ -13,7 +13,8 @@ use Drupal\bb_core\Statistics\Render\FigureTable;
  * Siblings are sorted within their parent; the "none" rows (No billing
  * account, Without ticket, Unassigned) sort last either way. Only the top
  * level is paged, and a row shows its children while its key is in
- * `open[]`. The total row covers every top-level row on every page.
+ * `open[]`; a project lists its first tickets until `<key>.more` is open too.
+ * The total row covers every top-level row on every page.
  */
 final class BillingReportTable {
 
@@ -28,6 +29,16 @@ final class BillingReportTable {
   private const LAST = ['none', 'no_ticket', 'unassigned'];
 
   /**
+   * How many tickets an open project lists before "N more tickets".
+   */
+  private const TICKETS = 10;
+
+  /**
+   * The cell of a column the row has no value for.
+   */
+  private const DASH = ['kind' => 'text', 'value' => '—', 'emphasis' => 'faint'];
+
+  /**
    * Builds the table props and the pager.
    *
    * @param list<array<string, mixed>> $nodes
@@ -37,7 +48,7 @@ final class BillingReportTable {
    * @param array<string, mixed> $query
    *   The request query.
    *
-   * @return array{table: array{columns: array<int, array<string, mixed>>, rows: list<array<string, mixed>>}, pager: array<string, mixed>|null}
+   * @return array{table: array{variant: string, caption: string, columns: array<int, array<string, mixed>>, rows: list<array<string, mixed>>}, pager: array<string, mixed>|null}
    *   The `bb_theme:table` props and the pager.
    */
   public static function build(array $nodes, string $group, array $query): array {
@@ -58,6 +69,8 @@ final class BillingReportTable {
     $rows[] = self::totalRow($nodes);
     return [
       'table' => [
+        'variant' => 'report',
+        'caption' => 'Billing report',
         'columns' => FigureTable::header(self::columns($group), self::ID, $sort, $order, $query),
         'rows' => $rows,
       ],
@@ -112,13 +125,14 @@ final class BillingReportTable {
    *   The sorted nodes.
    */
   private static function sorted(array $nodes, string $sort, string $order): array {
-    usort($nodes, static function (array $left, array $right) use ($sort, $order): int {
+    $name = static fn(array $node): string => $node['identifier'] . ' ' . $node['label'];
+    usort($nodes, static function (array $left, array $right) use ($sort, $order, $name): int {
       $last = in_array($left['kind'], self::LAST, TRUE) <=> in_array($right['kind'], self::LAST, TRUE);
       if ($last !== 0) {
         return $last;
       }
-      $result = $sort === 'label' ? strnatcasecmp($left['label'], $right['label']) : $left[$sort] <=> $right[$sort];
-      return ($order === 'desc' ? -$result : $result) ?: strnatcasecmp($left['label'], $right['label']);
+      $result = $sort === 'label' ? strnatcasecmp($name($left), $name($right)) : $left[$sort] <=> $right[$sort];
+      return ($order === 'desc' ? -$result : $result) ?: strnatcasecmp($name($left), $name($right));
     });
     return array_map(static fn(array $node): array => ['children' => self::sorted($node['children'], $sort, $order)] + $node, $nodes);
   }
@@ -140,6 +154,9 @@ final class BillingReportTable {
   private static function rows(array $node, int $depth, array $open, array $query, array &$rows): void {
     $expanded = isset($open[$node['key']]);
     $row = ['depth' => $depth, 'cells' => self::cells($node)];
+    if ($depth === 0) {
+      $row['cells']['label']['emphasis'] = 'strong';
+    }
     if ($node['children'] !== []) {
       $row['disclosure'] = ['href' => self::toggle($query, $node['key']), 'expanded' => $expanded];
     }
@@ -149,9 +166,46 @@ final class BillingReportTable {
     }
     $rows[] = $row;
     if ($expanded) {
-      foreach ($node['children'] as $child) {
-        self::rows($child, $depth + 1, $open, $query, $rows);
-      }
+      self::children($node, $depth + 1, $open, $query, $rows);
+    }
+  }
+
+  /**
+   * Appends an open node's children: of many tickets the first, then a link.
+   *
+   * @param array<string, mixed> $node
+   *   The node.
+   * @param int $depth
+   *   The children's level.
+   * @param array<string, int> $open
+   *   The open keys.
+   * @param array<string, mixed> $query
+   *   The request query.
+   * @param list<array<string, mixed>> $rows
+   *   The rows, appended to in place.
+   */
+  private static function children(array $node, int $depth, array $open, array $query, array &$rows): void {
+    $more = $node['key'] . '.more';
+    $tickets = count(array_filter($node['children'], static fn(array $child): bool => $child['kind'] === 'ticket'));
+    $hidden = isset($open[$more]) ? 0 : max(0, $tickets - self::TICKETS);
+    foreach (array_slice($node['children'], 0, self::TICKETS) as $child) {
+      self::rows($child, $depth, $open, $query, $rows);
+    }
+    if ($hidden > 0) {
+      $rows[] = [
+        'depth' => $depth,
+        'cells' => [
+          'label' => [
+            'kind' => 'link',
+            'value' => $hidden === 1 ? '1 more ticket' : $hidden . ' more tickets',
+            'url' => self::toggle($query, $more),
+          ],
+        ],
+      ];
+    }
+    // Tickets sort before the time without one, which always stays in view.
+    foreach (array_slice($node['children'], self::TICKETS + $hidden) as $child) {
+      self::rows($child, $depth, $open, $query, $rows);
     }
   }
 
@@ -165,7 +219,7 @@ final class BillingReportTable {
    *   Cells by column key.
    */
   private static function cells(array $node): array {
-    $dash = ['kind' => 'text', 'value' => '—', 'emphasis' => 'faint'];
+    $dash = self::DASH;
     $leaf = in_array($node['kind'], ['ticket', 'no_ticket'], TRUE);
     $people = in_array($node['kind'], ['person', 'unassigned'], TRUE)
       ? $dash
@@ -175,10 +229,16 @@ final class BillingReportTable {
       $people = $initials === [] ? $dash : ['kind' => 'text', 'value' => implode(', ', $initials)];
     }
     return [
-      'label' => ['kind' => 'text', 'value' => $node['label']],
-      'external_id' => (string) $node['external_id'] === ''
-        ? $dash
-        : ['kind' => 'mono', 'value' => (string) $node['external_id']],
+      'label' => ['kind' => 'text', 'value' => $node['label']] + ($node['identifier'] === NULL ? [] : ['identifier' => $node['identifier']]),
+      'external_id' => match (TRUE) {
+        (string) $node['external_id'] !== '' => ['kind' => 'text', 'value' => (string) $node['external_id']],
+        $node['kind'] === 'account' && $node['billing_type'] !== 'non_billable' => [
+          'kind' => 'text',
+          'value' => 'missing',
+          'emphasis' => 'critical',
+        ],
+        default => $dash,
+      },
       'tickets' => $leaf ? $dash : ['kind' => 'text', 'value' => (string) count($node['tickets'])],
       'people' => $people,
       'hours' => self::hoursCell($node['hours']),
@@ -195,8 +255,8 @@ final class BillingReportTable {
    * @param array<string, mixed> $node
    *   The node.
    *
-   * @return list<array<string, string>>
-   *   Badges with label and tone.
+   * @return list<array<string, string|bool>>
+   *   An account's type; a single fee is just a fixed fee.
    */
   private static function badges(array $node): array {
     if ($node['kind'] === 'none') {
@@ -205,14 +265,8 @@ final class BillingReportTable {
     if ($node['kind'] !== 'account') {
       return [];
     }
-    $badges = [];
-    if ($node['default']) {
-      $badges[] = ['label' => 'default account', 'tone' => 'neutral'];
-    }
-    if ((string) $node['external_id'] === '') {
-      $badges[] = ['label' => 'no external ID', 'tone' => 'attention'];
-    }
-    return $badges;
+    $kind = in_array($node['fee_kind'], [NULL, 'single'], TRUE) ? '' : ' · ' . BudgetsTable::KINDS[$node['fee_kind']];
+    return [['label' => BudgetsTable::TYPES[$node['billing_type']] . $kind, 'size' => 'lg', 'outlined' => TRUE]];
   }
 
   /**
@@ -227,12 +281,13 @@ final class BillingReportTable {
   private static function totalRow(array $nodes): array {
     $tickets = array_replace([], ...array_column($nodes, 'tickets'));
     $people = array_replace([], ...array_column($nodes, 'people'));
-    $strong = static fn(array $cell): array => ['emphasis' => 'strong'] + $cell;
+    // A dash stays faint.
+    $strong = static fn(array $cell): array => $cell + ['emphasis' => 'strong'];
     return [
-      'depth' => 0,
+      'total' => TRUE,
       'cells' => [
         'label' => ['kind' => 'text', 'value' => 'Total', 'emphasis' => 'strong'],
-        'external_id' => ['kind' => 'text', 'value' => '—', 'emphasis' => 'faint'],
+        'external_id' => self::DASH,
         'tickets' => ['kind' => 'text', 'value' => (string) count($tickets), 'emphasis' => 'strong'],
         'people' => ['kind' => 'text', 'value' => self::people($people), 'emphasis' => 'strong'],
         'hours' => $strong(self::hoursCell(array_sum(array_column($nodes, 'hours')))),
@@ -261,13 +316,10 @@ final class BillingReportTable {
    *   The cell.
    */
   private static function hoursCell(int $seconds): array {
-    if ($seconds === 0) {
-      return ['kind' => 'text', 'value' => '—', 'emphasis' => 'faint'];
-    }
-    return [
+    return $seconds === 0 ? self::DASH : [
       'kind' => 'text',
       'value' => self::hours($seconds),
-      'exact' => number_format($seconds / 3600, 2) . ' h — Recorded and approved worklogs by work date',
+      'exact' => self::exactHours($seconds),
     ];
   }
 
@@ -279,7 +331,7 @@ final class BillingReportTable {
    */
   private static function tokensCell(int $tokens): array {
     if ($tokens === 0) {
-      return ['kind' => 'text', 'value' => '—', 'emphasis' => 'faint'];
+      return self::DASH;
     }
     return [
       'kind' => 'text',
@@ -289,16 +341,17 @@ final class BillingReportTable {
   }
 
   /**
-   * Hours: one decimal under 100 h, whole hours with separators above.
-   *
-   * 52200 seconds read "14.5 h", 6271200 read "1,742 h", none reads "—".
+   * Hours with one decimal: 1128240 seconds read "313.4 h".
    */
   public static function hours(int $seconds): string {
-    if ($seconds === 0) {
-      return '—';
-    }
-    $hours = $seconds / 3600;
-    return number_format($hours, $hours < 100 ? 1 : 0) . ' h';
+    return number_format($seconds / 3600, 1) . ' h';
+  }
+
+  /**
+   * The unrounded hours and where they come from, for hover and focus.
+   */
+  public static function exactHours(int $seconds): string {
+    return number_format($seconds / 3600, 2) . ' h — Recorded and approved worklogs by work date';
   }
 
   /**

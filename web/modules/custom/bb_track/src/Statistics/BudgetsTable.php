@@ -28,7 +28,7 @@ final class BudgetsTable {
   /**
    * The fee kinds as the tab names them.
    */
-  private const array KINDS = ['single' => 'Single', 'milestones' => 'Milestones', 'monthly' => 'Monthly'];
+  public const array KINDS = ['single' => 'Single', 'milestones' => 'Milestones', 'monthly' => 'Monthly'];
 
   private const array UNKNOWN = ['kind' => 'text', 'value' => 'Unknown', 'emphasis' => 'faint'];
 
@@ -314,7 +314,8 @@ final class BudgetsTable {
    *   The cell.
    */
   private static function hours(int $seconds): array {
-    return self::line(($seconds < 0 ? '−' : '') . ($seconds === 0 ? '0 h' : BillingReportTable::hours(abs($seconds))));
+    $hours = abs($seconds) / 3600;
+    return self::line(($seconds < 0 ? '−' : '') . number_format($hours, $seconds === 0 || $hours >= 100 ? 0 : 1) . ' h');
   }
 
   /**
