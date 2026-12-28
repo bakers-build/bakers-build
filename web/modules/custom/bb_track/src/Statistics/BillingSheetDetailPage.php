@@ -205,7 +205,7 @@ final class BillingSheetDetailPage {
     foreach ($tickets as $delta => $ticket) {
       $rows[] = [
         'cells' => [
-          'ticket' => $ticket['identifier'] === NULL ? self::text((string) $this->t('No ticket')) : [
+          'ticket' => $ticket['identifier'] === NULL ? ['emphasis' => 'faint'] + self::text((string) $this->t('No ticket')) : [
             'kind' => 'stack',
             'lines' => [[['kind' => 'mono', 'value' => $ticket['identifier']], self::text((string) $ticket['title'])]],
           ],
@@ -213,7 +213,7 @@ final class BillingSheetDetailPage {
           'hours' => self::text(BillingSheetFormat::hours($ticket['seconds'])),
           'amount' => self::text(BillingSheetFormat::money($amounts[$delta])),
         ],
-      ] + ($ticket['identifier'] === NULL ? ['emphasis' => 'muted'] : []);
+      ];
     }
     foreach ($read['fees'] as $fee) {
       $rows[] = [
@@ -224,9 +224,9 @@ final class BillingSheetDetailPage {
       ];
     }
     $rows[] = [
-      'emphasis' => 'total',
+      'total' => TRUE,
       'cells' => [
-        'ticket' => self::text((string) $this->t('Total')),
+        'ticket' => ['emphasis' => 'strong'] + self::text((string) $this->t('Total')),
         'people' => self::text((string) $this->formatPlural($read['totals']['people'], '1 person', '@count people')),
         'hours' => self::text(BillingSheetFormat::hours($read['totals']['seconds'])),
         'amount' => self::text(BillingSheetFormat::money($read['totals']['amount'])),

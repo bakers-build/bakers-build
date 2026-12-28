@@ -13,6 +13,8 @@ use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Plugin\Field\FieldFormatter\PersonIdentityTrait;
 use Drupal\bb_core\Statistics\Period\PeriodRange;
+use Drupal\bb_track\AccountValidation;
+use Drupal\bb_track\Entity\Account;
 use Drupal\bb_track\WorkAssignments;
 use Drupal\user\UserInterface;
 
@@ -25,13 +27,14 @@ use Drupal\user\UserInterface;
  * in "No billing account". By person, hours belong to the worklog's owner
  * and tokens to the ticket's assignee.
  *
- * A node is `['key', 'kind', 'label', 'entity', 'hours', 'approved',
- * 'recorded', 'open', 'draft', 'billed', 'tokens', 'external_id', 'default',
- * 'tickets', 'people',
- * 'children']`: seconds, tokens, an account's external ID and default flag
- * (NULL and FALSE elsewhere), the distinct ticket ids as keys and the
- * people's initials by user id. Every parent sums its
- * children, because each contribution is added to every node on its path.
+ * A node is `['key', 'kind', 'label', 'entity', 'hours', 'open', 'draft',
+ * 'billed', 'non_billable', 'tokens', 'identifier', 'external_id',
+ * 'billing_type', 'fee_kind', 'sheets', 'tickets', 'people', 'children']`:
+ * seconds, tokens, a ticket's identifier, an account's external ID, type and
+ * fee kind (NULL elsewhere), the distinct draft sheet and ticket ids as keys
+ * and the people's initials by user id. Hours are Open + Draft + Billed +
+ * Non-billable. Every parent sums its children, because each contribution is
+ * added to every node on its path.
  */
 final class BillingReport {
 
@@ -42,7 +45,7 @@ final class BillingReport {
    * Worklog states that count as billable time.
    */
   // Sheets collect only recorded time, but approved time is unbilled billable
-  // time too, so it counts as open and Open + Draft + Billed equals Hours.
+  // time too, so it counts as open.
   public const STATES = ['recorded', 'approved'];
 
   public function __construct(
@@ -78,6 +81,12 @@ final class BillingReport {
     $initials = array_map(fn(EntityInterface $user): string => $user instanceof UserInterface ? $this->personInitials($this->personDisplayName($user)) : '', $entities['person']);
     $root = ['children' => []];
     foreach ($rows as $row) {
+      // Time on a non-billable account is never billed, though its worklogs
+      // say open.
+      if (isset($entities['account'][$row['account']]) && $entities['account'][$row['account']]->get('billing_type')->value === 'non_billable') {
+        $row['non_billable'] += $row['open'];
+        $row['open'] = 0;
+      }
       $this->add($root, $this->path($row, $group, $entities), $row, $initials);
     }
     return self::lists($root)['children'];
@@ -140,7 +149,7 @@ final class BillingReport {
   }
 
   /**
-   * Billable seconds per account, project, ticket, owner and state.
+   * Seconds per account, project, ticket, owner, billing status and sheet.
    *
    * @param list<int> $projects
    *   Project ids.
@@ -164,8 +173,8 @@ final class BillingReport {
       ->groupBy('project_id')
       ->groupBy('ticket_id')
       ->groupBy('owner_user_id')
-      ->groupBy('state')
       ->groupBy('billing_status')
+      ->groupBy('billing_sheet_id')
       ->aggregate('duration_seconds', 'SUM');
     if ($accounts !== []) {
       $query->condition('account_id', $accounts, 'IN');
@@ -182,12 +191,12 @@ final class BillingReport {
         'ticket' => (int) $row['ticket_id'],
         'person' => (int) $row['owner_user_id'],
         'hours' => $seconds,
-        'approved' => $row['state'] === 'approved' ? $seconds : 0,
-        'recorded' => $row['state'] === 'recorded' ? $seconds : 0,
         'open' => $status === 'open' ? $seconds : 0,
         'draft' => $status === 'draft' ? $seconds : 0,
         'billed' => $status === 'billed' ? $seconds : 0,
+        'non_billable' => $status === 'non_billable' ? $seconds : 0,
         'tokens' => 0,
+        'sheet' => $status === 'draft' ? (int) $row['billing_sheet_id'] : 0,
       ];
     }
     return $rows;
@@ -242,12 +251,12 @@ final class BillingReport {
           'ticket' => $ticket,
           'person' => (int) $tickets[$ticket]->get('assignee_user_id')->target_id,
           'hours' => 0,
-          'approved' => 0,
-          'recorded' => 0,
           'open' => 0,
           'draft' => 0,
           'billed' => 0,
+          'non_billable' => 0,
           'tokens' => $sums[$ticket],
+          'sheet' => 0,
         ];
       }
     }
@@ -296,12 +305,13 @@ final class BillingReport {
         ? self::node('n', 'none', (string) $this->t('No billing account'))
         : [
           'external_id' => (string) $account->get('external_id')->value,
-          'default' => (bool) $account->get('is_default')->value,
+          'billing_type' => (string) $account->get('billing_type')->value,
+          'fee_kind' => $account instanceof Account ? AccountValidation::feeKind($account) : NULL,
         ] + self::node('a' . $row['account'], 'account', (string) $account->label(), $account),
       self::node('p' . $row['account'] . '-' . $row['project'], 'project', (string) $project?->label(), $project),
       $ticket === NULL
         ? self::node('w' . $row['project'], 'no_ticket', (string) $this->t('Without ticket'))
-        : self::node('t' . $row['ticket'], 'ticket', $ticket->get('identifier')->value . ' · ' . $ticket->get('title')->value, $ticket),
+        : ['identifier' => (string) $ticket->get('identifier')->value] + self::node('t' . $row['ticket'], 'ticket', (string) $ticket->get('title')->value, $ticket),
     ];
     if ($group !== 'person') {
       return $path;
@@ -329,14 +339,16 @@ final class BillingReport {
       'label' => $label,
       'entity' => $entity,
       'hours' => 0,
-      'approved' => 0,
-      'recorded' => 0,
       'open' => 0,
       'draft' => 0,
       'billed' => 0,
+      'non_billable' => 0,
       'tokens' => 0,
+      'identifier' => NULL,
       'external_id' => NULL,
-      'default' => FALSE,
+      'billing_type' => NULL,
+      'fee_kind' => NULL,
+      'sheets' => [],
       'tickets' => [],
       'people' => [],
       'children' => [],
@@ -362,8 +374,11 @@ final class BillingReport {
     }
     $node = &$parent['children'][$step['key']];
     $node ??= $step;
-    foreach (['hours', 'approved', 'recorded', 'open', 'draft', 'billed', 'tokens'] as $sum) {
+    foreach (['hours', 'open', 'draft', 'billed', 'non_billable', 'tokens'] as $sum) {
       $node[$sum] += $row[$sum];
+    }
+    if ($row['sheet'] > 0) {
+      $node['sheets'][$row['sheet']] = TRUE;
     }
     if ($row['ticket'] > 0) {
       $node['tickets'][$row['ticket']] = TRUE;

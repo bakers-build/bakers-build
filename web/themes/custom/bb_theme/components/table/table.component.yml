@@ -69,10 +69,25 @@ description: >-
   (stalled/offline/failed). `run_detail` variant: header row neutral
   (`bg-transparent`, bottom hairline, meta-coloured 13 px labels, no `bg-app`);
   the detail (failure) line is one line, `truncate`, full text in `title`.
+
+  BAKERS-697 delta: variant `report`: neutral header row like run_detail (no
+  bg-app, `border-border` rule), body rows `h-13 py-0`, first column without
+  left padding in header and body; below md its row-header cell is `static`, not
+  sticky, so the name column never covers the figures while the table scrolls in
+  its own container. New optional props `caption`, row `total` (bg-app on the
+  row and its sticky cell), badge `size` and `outlined`, cell `identifier`
+  (font-mono text-data text-text-light, a text space before the value). A caller
+  that passes none of them renders byte-identical markup.
 provider: bb_theme
 props:
   type: object
   properties:
+    caption:
+      type: string
+      title: Caption
+      description: >-
+        Names the table for assistive technology when no visible heading does.
+        Rendered as a visually hidden `<caption>`.
     live_sums:
       type: boolean
       title: Live sums
@@ -272,12 +287,10 @@ props:
             type: string
             enum:
               - muted
-              - total
             title: Row emphasis
             description: >-
               `muted` quiets the text of a row that no longer counts, such as a
-              voided sheet. `total` tints the closing row and sets it semibold.
-              A cell says the same in words: a state, or "Total".
+              voided sheet. A cell says the same in words.
           depth:
             type: integer
             minimum: 0
@@ -349,6 +362,24 @@ props:
                 tone:
                   type: string
                   title: Badge tone
+                size:
+                  type: string
+                  enum:
+                    - md
+                    - lg
+                  title: Badge size
+                  description: Forwarded to `badge`. Default `md`.
+                outlined:
+                  type: boolean
+                  title: Badge outlined
+                  description: >-
+                    Forwarded to `badge`; with `size: lg` a hairline pill.
+          total:
+            type: boolean
+            title: Total row
+            description: >-
+              Tints the row as the total over the rows above, sticky cell
+              included.
           cells:
             type: object
             title: Cells
@@ -415,6 +446,12 @@ props:
                   type: string
                   title: Value
                   description: The value of a `text`, `mono`, `link` or `masked` cell.
+                identifier:
+                  type: string
+                  title: Identifier
+                  description: >-
+                    A `text` cell: a machine name before the value in the mono
+                    face, such as the ticket key.
                 exact:
                   type: string
                   title: Exact value
@@ -1080,6 +1117,11 @@ variants:
     description: >-
       Run history table with a neutral header row and one-line truncated failure
       text.
+  report:
+    title: Report
+    description: >-
+      Tree table of a report page: neutral header, 52 px rows, first column
+      flush with the page edge.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

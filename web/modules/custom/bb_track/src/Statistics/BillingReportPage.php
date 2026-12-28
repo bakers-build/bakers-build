@@ -16,13 +16,12 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_core\Statistics\InsightsFilterOptions;
 use Drupal\bb_core\Statistics\Period\PeriodRange;
 use Drupal\bb_core\Statistics\Period\PeriodResolver;
-use Drupal\bb_core\Statistics\Render\FigureFormat;
 use Drupal\bb_track\Entity\Account;
 use Drupal\bb_track\Form\BillingReportFilterForm;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * The workspace Insights › Billing report page: controls, tiles, tree table.
+ * The workspace Insights › Billing report page: controls, figures, tree table.
  */
 final class BillingReportPage {
 
@@ -69,20 +68,6 @@ final class BillingReportPage {
       '#type' => 'container',
       '#attributes' => ['data-bakers-tab-body' => 'insights'],
       'controls' => $this->controls($workspace, $period, $filters, $group, $query, $ids === [] ? $nodes : NULL),
-      'note' => [
-        '#type' => 'component',
-        '#component' => 'bb_theme:zone',
-        '#props' => ['inset' => 'lg'],
-        '#slots' => [
-          'content' => [
-            '#type' => 'component',
-            '#component' => 'bb_theme:note',
-            '#slots' => [
-              'body' => ['#plain_text' => (string) $this->t('Hours come from bakers.build time tracking: recorded and approved worklogs; proposed time is excluded. AI tokens are usage for context — they never set a billable quantity. No prices or costs are shown here.')],
-            ],
-          ],
-        ],
-      ],
       'content' => [
         '#type' => 'container',
         // No htmx history snapshot: Back after a tick refetches the page.
@@ -201,27 +186,48 @@ final class BillingReportPage {
       'value' => (string) $entity->uuid(),
       'label' => (string) $entity->label(),
     ], $entities), $options);
+    return $this->zone('sm', 'split', 'sm', [
+      'view' => $this->zone('none', 'row', 'sm', [
+        'period' => [
+          '#type' => 'container',
+          '#attributes' => ['id' => 'insights-period'],
+          'range' => ['#type' => 'component', '#component' => 'bb_theme:period-range', '#props' => $props],
+        ],
+        'group' => [
+          '#type' => 'container',
+          '#attributes' => ['id' => 'billing-group'],
+          'switch' => $this->groupSwitch($workspace, $group, $query),
+        ],
+      ]),
+      'narrow' => $this->zone('none', 'row', 'sm', [
+        'filters' => $this->formBuilder->getForm(BillingReportFilterForm::class, $workspace, $filters, $entries, $group),
+        // Present even when empty, so the first tick has a target to fill.
+        'clear' => ['#type' => 'container', '#attributes' => ['id' => 'insights-clear']] + $this->clearLink($workspace, $filters, $group),
+      ]),
+    ]);
+  }
+
+  /**
+   * A zone laying out its cells.
+   *
+   * @param string $inset
+   *   The zone's inset.
+   * @param string $direction
+   *   The zone's direction.
+   * @param string $gap
+   *   The gap between the cells.
+   * @param array<int|string, mixed> $content
+   *   The cells.
+   *
+   * @return array<string, mixed>
+   *   The component render array.
+   */
+  private function zone(string $inset, string $direction, string $gap, array $content): array {
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:zone',
-      '#props' => ['inset' => 'lg', 'direction' => 'row', 'gap' => 'sm'],
-      '#slots' => [
-        'content' => [
-          'period' => [
-            '#type' => 'container',
-            '#attributes' => ['id' => 'insights-period'],
-            'range' => ['#type' => 'component', '#component' => 'bb_theme:period-range', '#props' => $props],
-          ],
-          'group' => [
-            '#type' => 'container',
-            '#attributes' => ['id' => 'billing-group'],
-            'switch' => $this->groupSwitch($workspace, $group, $query),
-          ],
-          'filters' => $this->formBuilder->getForm(BillingReportFilterForm::class, $workspace, $filters, $entries, $group),
-          // Present even when empty, so the first tick has a target to fill.
-          'clear' => ['#type' => 'container', '#attributes' => ['id' => 'insights-clear']] + $this->clearLink($workspace, $filters, $group),
-        ],
-      ],
+      '#props' => ['inset' => $inset, 'direction' => $direction, 'gap' => $gap],
+      '#slots' => ['content' => $content],
     ];
   }
 
@@ -289,7 +295,7 @@ final class BillingReportPage {
   }
 
   /**
-   * The tiles, the tree table and its pager.
+   * The key figures, the tree table, its pager and what the figures count.
    *
    * @param list<array<string, mixed>> $nodes
    *   The top-level nodes.
@@ -298,7 +304,7 @@ final class BillingReportPage {
    * @param array<string, mixed> $query
    *   The page query.
    * @param \Drupal\bb_core\Statistics\Period\PeriodRange $period
-   *   The period the tiles cover.
+   *   The period the figures cover.
    *
    * @return array<string, mixed>
    *   The render array.
@@ -324,77 +330,67 @@ final class BillingReportPage {
         ],
       ];
     }
+    $table['note'] = [
+      '#type' => 'component',
+      '#component' => 'bb_theme:text',
+      '#props' => [
+        'text' => (string) $this->t('Recorded and approved worklogs; proposed time is excluded. Open means billable and on no sheet; non-billable hours are never open. AI tokens are context, never a billable quantity.'),
+        'size' => 'meta',
+        'tone' => 'light',
+      ],
+    ];
     return [
-      'tiles' => [
-        '#type' => 'component',
-        '#component' => 'bb_theme:zone',
-        '#props' => ['inset' => 'lg', 'direction' => 'row', 'gap' => 'md'],
-        '#slots' => ['content' => $this->tiles($nodes, $period)],
-      ],
-      'table' => [
-        '#type' => 'component',
-        '#component' => 'bb_theme:zone',
-        '#props' => ['inset' => 'lg', 'gap' => 'sm'],
-        '#slots' => [
-          'heading' => ['#plain_text' => (string) $this->t('Billing report')],
-          'content' => $table,
-        ],
-      ],
+      'figures' => $this->zone('sm', 'row', 'section', $this->figures($nodes, $period)),
+      'table' => $this->zone('sm', 'column', 'lg', $table),
     ];
   }
 
   /**
-   * The Hours, Accounts and AI tokens tiles over every row.
+   * Hours, Open, On draft sheets and Non-billable over every row.
    *
    * @param list<array<string, mixed>> $nodes
    *   The top-level nodes.
    * @param \Drupal\bb_core\Statistics\Period\PeriodRange $period
-   *   The period the tiles cover.
+   *   The period the figures cover.
    *
    * @return list<array<string, mixed>>
    *   The `bb_theme:stat-tile` render arrays.
    */
-  private function tiles(array $nodes, PeriodRange $period): array {
-    $sum = static fn(string $key): int => (int) array_sum(array_column($nodes, $key));
-    $found = ['account' => [], 'project' => []];
-    $walk = static function (array $nodes) use (&$walk, &$found): void {
+  private function figures(array $nodes, PeriodRange $period): array {
+    $accounts = [];
+    $walk = static function (array $nodes) use (&$walk, &$accounts): void {
       foreach ($nodes as $node) {
-        if (isset($found[$node['kind']])) {
-          $found[$node['kind']][$node['entity']->id()] = TRUE;
+        if ($node['kind'] === 'account') {
+          $accounts[$node['entity']->id()] = TRUE;
         }
-        $walk($node['children']);
+        elseif ($node['kind'] === 'person' || $node['kind'] === 'unassigned') {
+          $walk($node['children']);
+        }
       }
     };
     $walk($nodes);
-    $tokens = $sum('tokens');
-    $tile = static fn(array $props): array => [
-      '#type' => 'component',
-      '#component' => 'bb_theme:stat-tile',
-      '#props' => $props + ['window' => $period->label],
-    ];
+    $sheets = array_replace([], ...array_column($nodes, 'sheets'));
+    $figure = static function (string $key, string $source, string $label, string $detail) use ($nodes): array {
+      $seconds = (int) array_sum(array_column($nodes, $key));
+      return [
+        '#type' => 'component',
+        '#component' => 'bb_theme:stat-tile',
+        '#props' => [
+          'size' => 'plain',
+          'label' => $label,
+          'value' => BillingReportTable::hours($seconds),
+          'detail' => $detail,
+          'source' => $source,
+          'exact' => BillingReportTable::exactHours($seconds),
+        ],
+      ];
+    };
+    $status = 'bb_track_worklog.billing_status';
     return [
-      $tile([
-        'source' => 'bb_track_worklog.duration_seconds',
-        'value' => BillingReportTable::hours($sum('hours')),
-        'label' => (string) $this->t('Hours'),
-        'detail' => (string) $this->t('@approved approved · @recorded recorded', [
-          '@approved' => BillingReportTable::hours($sum('approved')),
-          '@recorded' => BillingReportTable::hours($sum('recorded')),
-        ]),
-      ]),
-      $tile([
-        'source' => 'bb_track_account',
-        'value' => (string) count($found['account']),
-        'label' => (string) $this->t('Accounts'),
-        'detail' => (string) $this->formatPlural(count($found['project']), 'across 1 project', 'across @count projects'),
-      ]),
-      $tile([
-        'source' => 'bb_run.tokens',
-        'value' => FigureFormat::abbreviate($tokens),
-        'label' => (string) $this->t('AI tokens'),
-        'exact' => FigureFormat::exactTokens($tokens),
-        'detail' => (string) $this->t('usage, not billed'),
-      ]),
+      $figure('hours', 'bb_track_worklog.duration_seconds', (string) $this->t('Hours'), $this->formatPlural(count($accounts), '1 account', '@count accounts') . ' · ' . $period->label),
+      $figure('open', $status, (string) $this->t('Open'), (string) $this->t('billable, on no sheet')),
+      $figure('draft', $status, (string) $this->t('On draft sheets'), (string) $this->formatPlural(count($sheets), '1 draft sheet', '@count draft sheets')),
+      $figure('non_billable', $status, (string) $this->t('Non-billable'), (string) $this->t('never billed')),
     ];
   }
 

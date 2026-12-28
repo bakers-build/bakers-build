@@ -43,11 +43,3 @@ props:
           value: "1.0\_h"
         amount:
           value: €110
-    - emphasis: total
-      cells:
-        ticket:
-          value: Total
-        hours:
-          value: "5.5\_h"
-        amount:
-          value: €605

@@ -14,7 +14,7 @@ Feature: Workspace leads read the billing report of their workspace
     And I click the tab "Billing report"
     Then the tab "Billing report" is current
     And the page heading is "Insights"
-    And the page header describes the screen as "The billing report of this workspace."
+    And the page header describes the screen as "Hours per billing account, project and ticket. Amounts are on the billing sheets."
     And the rail marks "Insights" as current
     And the page shows "proposed time is excluded"
 
@@ -31,7 +31,7 @@ Feature: Workspace leads read the billing report of their workspace
     When I expand the row "Statistics demo" of the table "Billing report"
     Then the row "Statistics demo" of the table "Billing report" is expanded
     When I expand the row "Statistics demo" of the table "Billing report"
-    Then the table "Billing report" lists the row "STATS-1 · Statistics demo 1"
+    Then the table "Billing report" lists the row "STATS-1 Statistics demo 1"
 
   Scenario: Grouping the report by person
     Given I am logged in as the account "north-lead"
@@ -54,6 +54,9 @@ Feature: Workspace leads read the billing report of their workspace
     And I open the filter "Account"
     And I tick "Time capture billing" in the filter
     Then the address carries "filter[account][]="
+    And the filter "Account" reads "Time capture billing"
+    When I follow "By person"
+    Then the address carries "group=person"
     And the filter "Account" reads "Time capture billing"
 
   Scenario: The report offers no export

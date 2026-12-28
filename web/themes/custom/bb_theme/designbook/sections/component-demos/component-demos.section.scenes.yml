@@ -2333,20 +2333,21 @@ scenes:
                         value: "13.5\_h"
                       amount:
                         value: €1,485
-                  - emphasis: muted
-                    cells:
+                  - cells:
                       ticket:
                         value: No ticket
+                        emphasis: faint
                       people:
                         value: TM
                       hours:
                         value: "1.0\_h"
                       amount:
                         value: €110
-                  - emphasis: total
+                  - total: true
                     cells:
                       ticket:
                         value: Total
+                        emphasis: strong
                       people:
                         value: 2 people
                       hours:

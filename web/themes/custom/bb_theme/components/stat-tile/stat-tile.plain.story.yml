@@ -1,8 +1,9 @@
 component: bb_theme:stat-tile
 name: Plain
 props:
-  value: €1,595
-  label: Draft
   size: plain
-  source: bb_track_billing_sheet.amount
-  detail: 1 sheet · D11 Updates
+  label: Hours
+  value: 313.4 h
+  detail: 6 accounts · Dec 2026
+  source: bb_track_worklog.duration_seconds
+  exact: 313.40 h — Recorded and approved worklogs by work date
