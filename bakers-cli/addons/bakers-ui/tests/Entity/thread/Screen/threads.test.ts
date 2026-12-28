@@ -3,13 +3,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { formatActionLadder } from '../../../../src/Component/footer-actions/index.js';
+import { createSessionStore } from '../../../../src/Data/session-store.js';
 import { ThreadCreateScreen } from '../../../../src/Entity/thread/Screen/thread-create.js';
 import { ThreadDetailScreen } from '../../../../src/Entity/thread/Screen/thread-detail.js';
 import { ThreadsScreen } from '../../../../src/Entity/thread/Screen/threads.js';
+import { TicketDetailScreen } from '../../../../src/Entity/ticket/Screen/ticket-detail.js';
+import { TicketThreadsScreen } from '../../../../src/Entity/ticket/Screen/ticket-threads.js';
 import type { AsyncScreen } from '../../../../src/Screen/async-screen.js';
 import type { ConfirmRequest } from '../../../../src/Screen/confirm-dialog.js';
 import type { ScreenContext } from '../../../../src/Screen/screen.js';
-import type { DropshClient } from '../../../../src/types.js';
+import type {
+  DropshClient,
+  TicketDetailDocument,
+} from '../../../../src/types.js';
 import { renderTree } from '../../../render-tree.js';
 import { toResource } from '../../../test-support.js';
 
@@ -52,10 +58,11 @@ interface Site {
   /** Open outside a checkout. */
   noCheckout?: boolean;
   tools?: Record<string, unknown>;
+  ticket?: TicketDetailDocument;
 }
 
 /** A screen context over a site with one runner of this checkout and the given tool answers. */
-function open({ runner = {}, noCheckout, tools = {} }: Site = {}) {
+function open({ runner = {}, noCheckout, tools = {}, ticket }: Site = {}) {
   const online = runner?.online !== false;
   const record = {
     id: 'c1',
@@ -95,6 +102,8 @@ function open({ runner = {}, noCheckout, tools = {} }: Site = {}) {
         return { data: record, included };
       if (path.startsWith('bb_conductor'))
         return { data: runner ? [record] : [], included };
+      // A copy, as from a site: a shared object would hide a stale one.
+      if (path.startsWith('bb_ticket/')) return structuredClone(ticket);
       return { data: [user] };
     },
     collection: () => {
@@ -248,6 +257,342 @@ describe('the Threads tab', () => {
   });
 });
 
+/** Ticket BB-1 of the project, of the given type and with that many readable children. */
+const ticketOf = (type = 'feature', children = 0): TicketDetailDocument => {
+  const subs = Array.from({ length: children }, (_, i) => ({
+    type: 'bb_ticket--bb_ticket',
+    id: `sub-${i}`,
+    attributes: { identifier: `BB-${i + 2}`, title: 'Child', state: 'plan' },
+  }));
+  return {
+    data: {
+      id: 'k1',
+      type: 'bb_ticket--bb_ticket',
+      attributes: { identifier: 'BB-1', title: 'Checkout', state: 'plan' },
+      relationships: {
+        project_id: { data: { id: 'p1' } },
+        ticket_type: { data: { id: 'type-1' } },
+        sub_tickets: { data: subs.map(({ id }) => ({ id })) },
+      },
+    },
+    included: [
+      {
+        type: 'bb_project--bb_project',
+        id: 'p1',
+        attributes: { name: 'bakers' },
+      },
+      { type: 'bb_term--type', id: 'type-1', attributes: { name: type } },
+      ...subs,
+    ],
+  };
+};
+
+/** `open()` at the ticket, whose routes carry no project, with the session's store. */
+function openTicket(site: Site) {
+  const opened = open({ ticket: ticketOf(), ...site });
+  const { project: _project, ...context } = opened.context;
+  return {
+    ...opened,
+    context: {
+      ...context,
+      params: { ticketId: 'k1' },
+      store: createSessionStore(),
+    },
+  };
+}
+const PROJECT = { projectId: 'p1', projectName: 'bakers' };
+const atTicket = (over: Record<string, unknown> = {}) =>
+  served({ ticket: 'BB-1', ...over });
+const listOf = (threads: unknown[], next_offset: number | null = null) => ({
+  bakers_thread_list: { threads, next_offset },
+});
+
+describe("a ticket's Threads tab", () => {
+  it('lists its threads page by page and opens one', async () => {
+    const { context, navigate, calls } = openTicket({
+      tools: listOf([atTicket()], 20),
+    });
+    const { screen, text } = await show(new TicketThreadsScreen(), context);
+    expect(text()).toMatch(/Why is the build slow\?\s+cw-framework\s+running/);
+    expect(screen.present(context).title).toBe('BB-1 · Checkout');
+    screen.handleInput('enter', context);
+    expect(navigate).toHaveBeenCalledWith('thread.detail', {
+      ...PROJECT,
+      threadId: THREAD,
+    });
+    screen.handleInput('right', context);
+    await settle();
+    expect(calls('bakers_thread_list')).toEqual([
+      { project: 'p1', ticket: 'k1', limit: 20, offset: 0 },
+      { project: 'p1', ticket: 'k1', limit: 20, offset: 20 },
+    ]);
+  });
+
+  it('says that there are none and creates one about the ticket', async () => {
+    const { context, navigate } = openTicket({ tools: listOf([]) });
+    const { screen, text, keys } = await show(
+      new TicketThreadsScreen(),
+      context,
+    );
+    expect(text()).toContain('No threads at this ticket.');
+    expect(keys()).toContain('n new thread');
+    screen.handleInput('n', context);
+    expect(navigate).toHaveBeenCalledWith('thread.create', {
+      ...PROJECT,
+      ticketId: 'k1',
+    });
+    screen.receiveResult({ type: 'thread-created', id: 't9' }, context);
+    expect(navigate).toHaveBeenLastCalledWith(
+      'thread.detail',
+      { ...PROJECT, threadId: 't9' },
+      undefined,
+    );
+  });
+
+  it("offers no form beside someone else's runner", async () => {
+    const { context, navigate } = openTicket({
+      runner: { owner: 'someone' },
+      tools: listOf([atTicket()]),
+    });
+    const { screen, text, keys } = await show(
+      new TicketThreadsScreen(),
+      context,
+    );
+    expect(text()).toContain('Why is the build slow?');
+    expect(keys()).not.toContain('n new thread');
+    screen.handleInput('n', context);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, unknown, RegExp]>([
+    [
+      'refuses the ticket',
+      new Error('ticket: This input is not defined for the tool.'),
+      /not available: ticket: This input is not defined/,
+    ],
+    [
+      'ignores the ticket',
+      { threads: [atTicket(), served()], next_offset: null },
+      /not available: .*too old/,
+    ],
+  ])('says so when an older site %s, and lists nothing', async (_name, answer, message) => {
+    const { context } = openTicket({ tools: { bakers_thread_list: answer } });
+    const { screen, text, keys } = await show(
+      new TicketThreadsScreen(),
+      context,
+    );
+    expect(text()).toMatch(message);
+    expect(text()).not.toContain('Why is the build slow?');
+    expect(keys()).not.toContain('n new thread');
+    expect(screen.renderNonInteractive(context).join('\n')).toMatch(message);
+  });
+
+  it('reads the ticket again with its threads on reload', async () => {
+    const ticket = ticketOf();
+    const { context, calls } = openTicket({ ticket, tools: listOf([]) });
+    const { screen } = await show(new TicketThreadsScreen(), context);
+    expect(screen.present(context).title).toBe('BB-1 · Checkout');
+    Object.assign(ticket.data?.attributes ?? {}, { title: 'Payment' });
+    await screen.reload(context);
+    expect(screen.present(context).title).toBe('BB-1 · Payment');
+    expect(calls('bakers_thread_list')).toHaveLength(2);
+  });
+
+  it('stays with its ticket when the answer for the one left before arrives', async () => {
+    const { context, navigate } = openTicket({ tools: listOf([]) });
+    const other = ticketOf();
+    Object.assign(other.data ?? {}, {
+      id: 'k2',
+      attributes: { identifier: 'BB-9', title: 'Refund', state: 'plan' },
+    });
+    let visited = 'k1';
+    const visit = (ticketId: string): ScreenContext => ({
+      ...context,
+      params: { ticketId },
+      isActive: () => visited === ticketId,
+    });
+    const { screen } = await show(new TicketThreadsScreen(), visit('k1'));
+    let answer = (_: TicketDetailDocument) => {};
+    const client = context.services?.client as DropshClient;
+    const get = client.get.bind(client);
+    client.get = (async (path: string) => {
+      if (path.endsWith('/k1'))
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      return path.endsWith('/k2') ? structuredClone(other) : get(path);
+    }) as DropshClient['get'];
+    void screen.reload(visit('k1'));
+    screen.leave();
+    visited = 'k2';
+    const second = visit('k2');
+    await show(screen, second);
+    answer(ticketOf());
+    await settle();
+    expect(screen.present(second).title).toBe('BB-9 · Refund');
+    screen.handleInput('n', second);
+    expect(navigate).toHaveBeenLastCalledWith('thread.create', {
+      ...PROJECT,
+      ticketId: 'k2',
+    });
+  });
+
+  it('prints its rows when piped', async () => {
+    const { context } = openTicket({ tools: listOf([atTicket()]) });
+    const { screen } = await show(new TicketThreadsScreen(), context);
+    const lines = screen.renderNonInteractive(context).join('\n');
+    expect(lines).toMatch(/Threads[\s\S]*Why is the build slow\?/);
+  });
+});
+
+describe("the threads on a ticket's Overview", () => {
+  it.each([
+    ['an epic', ticketOf('epic')],
+    ['a ticket with children', ticketOf('feature', 1)],
+  ])('show the newest three and the create action at %s', async (_name, ticket) => {
+    const { context, navigate, calls } = openTicket({
+      ticket,
+      tools: listOf(
+        [atTicket(), atTicket({ uuid: 't2' }), atTicket({ uuid: 't3' })],
+        3,
+      ),
+    });
+    const { screen, text, keys } = await show(
+      new TicketDetailScreen(),
+      context,
+    );
+    expect(calls('bakers_thread_list')).toEqual([
+      { project: 'p1', ticket: 'k1', limit: 3, offset: 0 },
+    ]);
+    expect(text()).toContain('Threads · newest 3');
+    expect(text()).toContain('Why is the build slow? · cw-framework · running');
+    expect(keys()).toContain('n new thread');
+    expect(screen.actionForInput('n', context)).toEqual({
+      type: 'navigate',
+      routeId: 'thread.create',
+      params: { ...PROJECT, ticketId: 'k1' },
+    });
+    const row = screen
+      .contentProps(context)
+      .model.selectableKeys.indexOf(`thread:${THREAD}`);
+    expect(screen.activate(row, context)).toBe(true);
+    expect(navigate).toHaveBeenLastCalledWith('thread.detail', {
+      ...PROJECT,
+      threadId: THREAD,
+    });
+    screen.receiveResult(
+      { type: 'thread-created', id: 't9', startError: 'retired' },
+      context,
+    );
+    expect(navigate).toHaveBeenLastCalledWith(
+      'thread.detail',
+      { ...PROJECT, threadId: 't9' },
+      { startError: 'retired' },
+    );
+  });
+
+  it('say that an epic has none yet', async () => {
+    const { context } = openTicket({
+      ticket: ticketOf('epic'),
+      tools: listOf([]),
+    });
+    const { text } = await show(new TicketDetailScreen(), context);
+    expect(text()).toContain('Threads · none yet');
+  });
+
+  it('are read again on reload', async () => {
+    const tools = listOf([]);
+    const { context, calls } = openTicket({ ticket: ticketOf('epic'), tools });
+    const { screen, text } = await show(new TicketDetailScreen(), context);
+    Object.assign(tools, listOf([atTicket()]));
+    screen.reload(context);
+    await settle();
+    expect(calls('bakers_thread_list')).toHaveLength(2);
+    expect(text()).toContain('Why is the build slow?');
+  });
+
+  const parent = ticketOf('feature', 1);
+  it.each<
+    [
+      string,
+      (
+        screen: TicketDetailScreen,
+        at: ScreenContext,
+        ticket: TicketDetailDocument,
+      ) => unknown,
+    ]
+  >([
+    ['on reload', (screen, at) => screen.reload(at)],
+    [
+      'on return from its reloaded Threads tab',
+      async (screen, at, ticket) => {
+        screen.leave();
+        // The tab includes no children, so its answer only refers to them.
+        ticket.included = ticketOf().included;
+        const tab = new TicketThreadsScreen();
+        tab.enter(at);
+        await settle();
+        await tab.reload(at);
+        tab.leave();
+        ticket.included = parent.included;
+        screen.enter(at);
+      },
+    ],
+  ])('appear with the first child %s', async (_name, again) => {
+    const ticket = ticketOf();
+    const { context } = openTicket({ ticket, tools: listOf([]) });
+    const { screen, text, keys } = await show(
+      new TicketDetailScreen(),
+      context,
+    );
+    expect(text()).not.toContain('Threads');
+    Object.assign(ticket, structuredClone(parent));
+    await again(screen, context, ticket);
+    await settle();
+    expect(text()).toContain('Sub-tickets');
+    expect(text()).toContain('Threads · none yet');
+    expect(keys()).toContain('n new thread');
+  });
+
+  it('are neither read nor offered at another ticket', async () => {
+    const { context, calls } = openTicket({ tools: listOf([atTicket()]) });
+    const { screen, text, keys } = await show(
+      new TicketDetailScreen(),
+      context,
+    );
+    expect(calls('bakers_thread_list')).toEqual([]);
+    expect(text()).not.toContain('Threads');
+    expect(keys()).not.toContain('n new thread');
+    expect(screen.actionForInput('n', context)).toBeUndefined();
+  });
+
+  it("offer no create beside someone else's runner", async () => {
+    const { context } = openTicket({
+      ticket: ticketOf('epic'),
+      runner: { owner: 'someone' },
+      tools: listOf([atTicket()]),
+    });
+    const { screen, text, keys } = await show(
+      new TicketDetailScreen(),
+      context,
+    );
+    expect(text()).toContain('Why is the build slow?');
+    expect(keys()).not.toContain('n new thread');
+    expect(screen.actionForInput('n', context)).toBeUndefined();
+  });
+
+  it('are left out when they cannot be read, and the page stays', async () => {
+    const { context } = openTicket({
+      ticket: ticketOf('epic', 1),
+      tools: { bakers_thread_list: new Error('no such input') },
+    });
+    const { text, keys } = await show(new TicketDetailScreen(), context);
+    expect(text()).toContain('Sub-tickets');
+    expect(text()).not.toContain('Threads');
+    expect(keys()).not.toContain('n new thread');
+  });
+});
+
 describe('the create form', () => {
   const tools = {
     bakers_thread_create: { uuid: 't9', state: 'new' },
@@ -279,6 +624,18 @@ describe('the create form', () => {
       id: 't9',
     });
     expect(screen.takeAction()).toBeUndefined();
+  });
+
+  it('creates the thread about the ticket it was opened at', async () => {
+    const { context, calls } = open({ tools });
+    const at = { ...context, params: { ...context.params, ticketId: 'k1' } };
+    const { screen } = await show(new ThreadCreateScreen(), at);
+    type(screen, 'Why?', at);
+    screen.handleInput('enter', at);
+    await settle();
+    expect(calls('bakers_thread_create')).toEqual([
+      { conductor: 'c1', title: 'Why?', ticket: 'k1' },
+    ]);
   });
 
   it('takes a pasted title and refuses one that is too long', async () => {
@@ -373,6 +730,13 @@ describe('the thread detail', () => {
     // The rest of the name differs between clients; the id is the same everywhere.
     expect(text()).toContain('Look for the id 1a2b3c4d');
     expect(text()).not.toContain('Reason');
+    expect(text()).not.toContain('Ticket');
+  });
+
+  it('names its ticket', async () => {
+    const { context } = open({ tools: read({ ticket: 'BB-1' }) });
+    const { text } = await show(new ThreadDetailScreen(), context);
+    expect(text()).toContain('Ticket: BB-1');
   });
 
   it('marks running as not checked while the runner is offline', async () => {

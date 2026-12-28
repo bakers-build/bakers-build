@@ -116,7 +116,7 @@ interface TerminalNames {
   /** The labels only this run's terminal has; `key` is what `cleanupRun` gets. */
   find(key: string, runId: number): Record<string, string>;
   /** A failed cleanup is thrown: nothing but another call would end the agent. */
-  retried?: true;
+  throwOnFailure?: true;
 }
 
 const ticketTerminals: TerminalNames = {
@@ -138,7 +138,7 @@ export const threadTerminals: TerminalNames = {
     terminalName(`Thread: ${thread.title}`, threadToken(thread.uuid)),
   labels: ({ thread }: SpawnThreadInput) => ({ 'bakers.thread': thread.uuid }),
   find: (thread) => ({ 'bakers.thread': thread }),
-  retried: true,
+  throwOnFailure: true,
 };
 
 /** A terminal of `hc ls --json`. */
@@ -151,9 +151,10 @@ interface HcTerminal {
  * `hc ls --json` prints `{hidden_finished, terminals: [{address, name, state}]}`
  * (hc 0.1.18); `address` (`t4`) is unique even among finished terminals.
  */
-function parseTerminals(output: string): HcTerminal[] {
+function parseTerminals(output: string, strict = false): HcTerminal[] {
   const list = (JSON.parse(output) as { terminals?: unknown } | null)
     ?.terminals;
+  if (strict) requireRows(list, 'address', 'state');
   if (!Array.isArray(list)) return [];
   return list.flatMap((t) => {
     const r = t as { address?: unknown; state?: unknown } | null;
@@ -222,7 +223,7 @@ export class HerdrCoreExecutor implements BbExecutor {
   /**
    * End and remove the terminals of ONE run, found by its labels; a sibling
    * run's terminal is left alone. Best-effort: a failure is logged, and thrown
-   * only for {@link TerminalNames.retried}; a missing match is warned about,
+   * only for {@link TerminalNames.throwOnFailure}; a missing match is warned about,
    * since it may leave an agent running.
    */
   async cleanupRun(key: string, runId: number): Promise<void> {
@@ -236,6 +237,7 @@ export class HerdrCoreExecutor implements BbExecutor {
           ),
           '--json',
         ]),
+        this.names.throwOnFailure,
       );
       if (terminals.length === 0) {
         this.logger.warn(
@@ -245,9 +247,9 @@ export class HerdrCoreExecutor implements BbExecutor {
         return;
       }
       for (const t of terminals)
-        await this.drop(t.id, t.live, this.names.retried);
+        await this.drop(t.id, t.live, this.names.throwOnFailure);
     } catch (err) {
-      if (this.names.retried) throw err;
+      if (this.names.throwOnFailure) throw err;
       this.logger.warn(
         { branch: key, runId, err: String(err) },
         'herdr-core cleanup failed (best-effort)',

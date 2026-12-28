@@ -31,6 +31,7 @@ import type {
   RuntimeRun,
   SpawnRunInputBase,
   SpawnThreadInput,
+  Thread,
 } from '@bakers-build/conductor/contract';
 import {
   type ConductorLogger,
@@ -460,8 +461,77 @@ function worktreeThread(
   return { ...s, repo, run, end, prompt };
 }
 
+/** The ticket a thread is about. */
+const ticketOf = (
+  ticket: Partial<NonNullable<Thread['ticket']>> = {},
+): NonNullable<Thread['ticket']> => ({
+  uuid: 'ticket-uuid',
+  identifier: 'SHOP-1',
+  title: 'New checkout',
+  type: 'feature',
+  state: 'plan',
+  branchName: 'feat/one',
+  baseBranch: 'main',
+  children: [],
+  ...ticket,
+});
+
 const readOnlyOf = (s: ReturnType<typeof setup>) =>
   s.claude.launchCommand.mock.calls[0]?.at(8);
+
+describe('a thread about a ticket', () => {
+  const children = [
+    { identifier: 'SHOP-2', title: 'Pay by card', state: 'done' },
+    { identifier: 'SHOP-3', title: 'Pay later', state: 'working' },
+  ];
+  const places = {
+    checkout: { branchName: undefined },
+    worktree: {},
+    copy: { branchName: undefined, labels: ['runtime:box'] },
+  };
+  const promptIn = async (
+    place: keyof typeof places,
+    ticket: Thread['ticket'],
+  ) => {
+    const repo = repository();
+    // A copy mounts it.
+    mkdirSync(join(repo.checkout, '.bakers'));
+    repo.commit(repo.checkout, '.bakers/config');
+    const s = worktreeThread(
+      { ...places[place], ticket },
+      repo,
+      place === 'copy'
+        ? catalogOf({ box: recordingRuntime('box').plugin })
+        : {},
+    );
+    await s.run();
+    return s.prompt();
+  };
+
+  it.each([
+    'checkout',
+    'worktree',
+    'copy',
+  ] as const)('names the ticket, its children and its rules in the %s', async (place) => {
+    const prompt = await promptIn(place, ticketOf({ type: 'epic', children }));
+    expect(prompt).toContain('SHOP-1 "New checkout" (type epic, state plan)');
+    expect(prompt).toContain('- SHOP-2 "Pay by card" (done)');
+    expect(prompt).toContain('- SHOP-3 "Pay later" (working)');
+    expect(prompt).toMatch(/bakers_ticket_read.* before you answer/);
+    expect(prompt).toMatch(/becomes a child of SHOP-1/);
+    expect(prompt).toContain("parent: ''");
+    expect(prompt).toMatch(/runner refuses .*state of SHOP-1/);
+    expect(prompt).not.toMatch(/no ticket/i);
+  });
+
+  it('speaks of no children and no default parent where there are none', async () => {
+    const prompt = await promptIn('checkout', ticketOf());
+    expect(prompt).toContain(
+      'SHOP-1 "New checkout" (type feature, state plan)',
+    );
+    expect(prompt).not.toMatch(/child/i);
+  });
+});
 
 describe('a thread without its own worktree', () => {
   it('starts its agent read-only', async () => {
@@ -532,11 +602,7 @@ describe('a thread with its own worktree', () => {
     repo.git('worktree', 'add', '-q', ticketTree, 'feat/one');
     const s = worktreeThread(
       {
-        ticket: {
-          identifier: 'SHOP-1',
-          branchName: 'feat/one',
-          baseBranch: 'main',
-        },
+        ticket: ticketOf({ branchName: 'feat/one' }),
       },
       repo,
     );
@@ -551,11 +617,7 @@ describe('a thread with its own worktree', () => {
 
   it("starts a ticket's branch that is not on the remote yet at the ticket's base", async () => {
     const s = worktreeThread({
-      ticket: {
-        identifier: 'SHOP-2',
-        branchName: 'feat/two',
-        baseBranch: 'main',
-      },
+      ticket: ticketOf({ identifier: 'SHOP-2', branchName: 'feat/two' }),
     });
     await s.run();
     expect(s.repo.onOrigin('feat/two')).toBe(s.repo.main);
@@ -1020,17 +1082,68 @@ describe('the worktree of an ended thread', () => {
     gone(s);
   });
 
-  it('stays after a failed start whose terminal does not close', async () => {
+  it('stays after a failed start until its terminal closes, then with path and reason', async () => {
     const s = worktreeThread();
+    const { cleanupRun } = s.threads.executor;
     s.threads.executor.startRun = async () => {
+      writeFileSync(join(s.repo.worktree, 'new.txt'), 'new');
       s.threads.executor.cleanupRun = () => Promise.reject(new Error('busy'));
       throw new Error('no pane');
     };
     await s.run();
-    expect(s.remote.threadRuns).toMatchObject([
-      { state: 'failed', worktreeKept: expect.stringMatching(/terminal/) },
-    ]);
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({ state: 'failed', closed: false });
+    expect(run).not.toHaveProperty('worktreeKept');
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    expect(run).toMatchObject({
+      closed: true,
+      errorLog: expect.stringContaining('no pane'),
+      worktreePath: s.repo.worktree,
+      worktreeKept: expect.stringMatching(/uncommitted or untracked/),
+    });
     expect(existsSync(s.repo.worktree)).toBe(true);
+  });
+
+  it.each([
+    ['its terminal closes', false],
+    ['its terminal does not close at first', true],
+  ])("is someone else's when the branch was there before, and stays when %s", async (_name, stuck) => {
+    const repo = repository();
+    const other = join(root, 'other');
+    repo.git('worktree', 'add', '-q', '-b', BRANCH, other, 'origin/main');
+    const s = worktreeThread({}, repo);
+    const { cleanupRun } = s.threads.executor;
+    if (stuck)
+      s.threads.executor.cleanupRun = () => Promise.reject(new Error('busy'));
+    await s.run();
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({ state: 'failed', closed: !stuck });
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    expect(run).toMatchObject({
+      closed: true,
+      errorLog: expect.stringContaining('exists already'),
+    });
+    expect(run).not.toHaveProperty('worktreeKept');
+    expect(existsSync(other)).toBe(true);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  it('is not reported as kept when only closing the run failed, also without the remote', async () => {
+    const s = worktreeThread();
+    s.threads.executor.startRun = () => Promise.reject(new Error('no pane'));
+    const { closeRun } = s.remote.threads;
+    s.remote.threads.closeRun = () => Promise.reject(new Error('502'));
+    await s.run();
+    gone(s);
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({ state: 'failed', closed: false });
+    s.repo.git('remote', 'set-url', 'origin', join(root, 'nowhere'));
+    s.remote.threads.closeRun = closeRun;
+    await s.conductor.tick();
+    expect(run).toMatchObject({ state: 'failed', closed: true });
+    expect(run).not.toHaveProperty('worktreeKept');
   });
 
   it.each([
@@ -1370,6 +1483,121 @@ describe('an ended thread', () => {
     expect(s.threads.ended).toEqual([
       [THREAD, 7],
       [THREAD, 7],
+    ]);
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({ state: 'cancelled', closed: true });
+    expect(run).not.toHaveProperty('errorLog');
+  });
+});
+
+describe('a thread whose start failed', () => {
+  /** Its terminal opens, then what is passed happens, and the start ends with an error. */
+  function failing(meanwhile: (s: ReturnType<typeof setup>) => void) {
+    const s = setup();
+    const { startRun } = s.threads.executor;
+    s.threads.executor.startRun = async (input) => {
+      await startRun(input);
+      meanwhile(s);
+      throw new Error('the agent did not start');
+    };
+    return s;
+  }
+  const busy = async () => {
+    throw new Error('the terminal program does not answer');
+  };
+  const failed = {
+    state: 'failed',
+    errorLog: expect.stringContaining('the agent did not start'),
+  };
+
+  it('has its terminal closed, also when the start command itself failed', async () => {
+    const s = failing(() => {});
+    await dispatch(s);
+    // Once before the launch, once for the terminal it had opened.
+    expect(s.threads.ended).toEqual([
+      [THREAD, 7],
+      [THREAD, 7],
+    ]);
+    expect(s.remote.threadRuns).toMatchObject([{ ...failed, closed: true }]);
+  });
+
+  it('shows its reason at once, but keeps its run open until its terminal is closed', async () => {
+    const s = failing(({ threads }) => {
+      threads.executor.cleanupRun = busy;
+    });
+    const { cleanupRun } = s.threads.executor;
+    await dispatch(s);
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([{ ...failed, closed: false }]);
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([{ ...failed, closed: true }]);
+  });
+
+  it('is cleaned up by a runner that was restarted meanwhile', async () => {
+    const first = failing(({ threads }) => {
+      threads.executor.cleanupRun = busy;
+    });
+    await dispatch(first);
+    const s = setup();
+    s.remote.threadRuns.push(...first.remote.threadRuns);
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.threads.ended).toEqual([[THREAD, 7]]);
+    expect(s.remote.threadRuns).toMatchObject([{ ...failed, closed: true }]);
+  });
+
+  it.each([
+    ['its terminal closes', false],
+    ['its terminal does not close at first', true],
+  ])('stays ended, without a reason, when its owner ended it meanwhile and %s', async (_name, stuck) => {
+    const s = failing(({ remote, threads }) => {
+      const [run] = remote.threadRuns;
+      if (run) run.state = 'cancelled';
+      if (stuck) threads.executor.cleanupRun = busy;
+    });
+    const { cleanupRun } = s.threads.executor;
+    await dispatch(s);
+    const [run] = s.remote.threadRuns;
+    expect(run).toMatchObject({ state: 'cancelled', closed: !stuck });
+    s.threads.executor.cleanupRun = cleanupRun;
+    await s.conductor.tick();
+    expect(run).toMatchObject({ state: 'cancelled', closed: true });
+    expect(run).not.toHaveProperty('errorLog');
+  });
+
+  it('shows its reason also when its run cannot be read right after the failure', async () => {
+    const s = failing(({ remote }) => {
+      vi.spyOn(remote.threads, 'openRuns').mockRejectedValueOnce(
+        new Error('502'),
+      );
+    });
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([{ ...failed, closed: true }]);
+  });
+
+  it('is closed although it became unreadable before anything was started', async () => {
+    const s = setup();
+    const unreadable = () => Promise.reject(new Error('not readable'));
+    s.remote.threads.get = unreadable;
+    s.remote.threads.branchOf = unreadable;
+    await dispatch(s);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('not readable'),
+      },
+    ]);
+  });
+
+  it('has its terminal closed but its run left open when the failure cannot be written', async () => {
+    const s = failing(() => {});
+    s.remote.threads.markFailed = () => Promise.reject(new Error('502'));
+    await dispatch(s);
+    expect(s.threads.ended).toHaveLength(2);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'claimed', closed: false },
     ]);
   });
 });

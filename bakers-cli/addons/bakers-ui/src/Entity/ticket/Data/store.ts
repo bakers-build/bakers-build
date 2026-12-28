@@ -53,6 +53,7 @@ const allIncludes = [
   'reviewers',
   'pending_reviews',
   'documents',
+  'project_id',
 ];
 const ids = (data: { id: string } | { id: string }[] | null | undefined) =>
   (Array.isArray(data) ? data : data ? [data] : []).map((item) => item.id);

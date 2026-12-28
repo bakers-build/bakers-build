@@ -7,8 +7,9 @@ import {
 } from '../../../../Component/section-list/index.js';
 import { ticketLinkStrip } from '../../../../lib/ticket-links.js';
 import type { TicketDetailDocument } from '../../../../types.js';
-import { listTableRows } from '../../../collection.js';
+import { listTableRows, type Page } from '../../../collection.js';
 import { TICKET_RUN_TABLE, ticketRunRows } from '../../../run/Data/runs.js';
+import type { ThreadRow } from '../../../thread/Data/threads.js';
 import { stallLabel } from '../../Data/tickets.js';
 import {
   type CanvasZone,
@@ -29,6 +30,7 @@ import {
   headerAssignee,
   headerCreatedBy,
   headerLabels,
+  termName,
   toManyIds,
 } from '../ticket-detail/index.js';
 
@@ -43,6 +45,8 @@ export interface TicketContentEntry {
   readonly more?: string;
   /** The ticket this entry opens instead of expanding (a Sub-tickets row). */
   readonly ticketId?: string;
+  /** The thread this entry opens instead of expanding (a Threads row). */
+  readonly threadId?: string;
 }
 
 export interface TicketProperty {
@@ -65,7 +69,7 @@ export interface TicketSidebar {
 /** One canvas zone and the entries it holds, in `TICKET_CANVAS` order. */
 export interface TicketZone {
   readonly title: CanvasZone;
-  /** A headline drawn above the entries (Sub-tickets only). */
+  /** A headline drawn above the entries (Sub-tickets and Threads). */
   readonly heading?: string;
   readonly entries: readonly TicketContentEntry[];
 }
@@ -350,10 +354,49 @@ const sidebarModel = (
   };
 };
 
+/** The tickets `name` refers to; ids not sideloaded are skipped: the reader may not view them. */
+const readableTickets = (document: TicketDetailDocument, name: string) =>
+  relationshipIds(document, name).flatMap((id) => {
+    const ticket = (document.included ?? []).find(
+      (resource) =>
+        resource.id === id && resource.type === 'bb_ticket--bb_ticket',
+    );
+    return ticket === undefined ? [] : [{ ...ticket, id }];
+  });
+
+/** Whether the page names the ticket's threads: at an epic and at a ticket with children. */
+export const showsThreads = (document: TicketDetailDocument): boolean =>
+  termName(document, 'ticket_type', 'bb_term--type') === 'epic' ||
+  readableTickets(document, 'sub_tickets').length > 0;
+
+const threadZone = (
+  threads: Page<ThreadRow> | undefined,
+): Pick<TicketZone, 'heading' | 'entries'> => {
+  if (threads === undefined) return { entries: [] };
+  const { rows, hasNext } = threads;
+  const note = hasNext
+    ? ` · newest ${rows.length}`
+    : rows.length === 0
+      ? ' · none yet'
+      : '';
+  return {
+    heading: `Threads${note}`,
+    entries: rows.map(({ id, title, runner, state }) => ({
+      ...contentEntry(
+        `thread:${id}`,
+        [title, runner, state].join(' · '),
+        false,
+        [],
+        [],
+      ),
+      threadId: id,
+    })),
+  };
+};
+
 /**
  * The web's child row: the sub-tickets, or a ship ticket's referenced tickets,
- * one selectable entry each. Ids not sideloaded are skipped: the reader may not
- * view them.
+ * one selectable entry each.
  */
 const childZone = (
   document: TicketDetailDocument,
@@ -361,16 +404,10 @@ const childZone = (
   labels: AssignmentLabels | undefined,
 ): Pick<TicketZone, 'heading' | 'entries'> => {
   const ship = firstLine(byHeading.get('Type')).trim() === 'ship';
-  const children = relationshipIds(
+  const children = readableTickets(
     document,
     ship ? 'referenced_tickets' : 'sub_tickets',
-  ).flatMap((id) => {
-    const child = (document.included ?? []).find(
-      (resource) =>
-        resource.id === id && resource.type === 'bb_ticket--bb_ticket',
-    );
-    return child === undefined ? [] : [{ ...child, id }];
-  });
+  );
   if (children.length === 0) return { entries: [] };
   const done = children.filter(
     (child) => child.attributes?.state === 'done',
@@ -452,6 +489,7 @@ export function ticketContentModel(
   document: TicketDetailDocument,
   labels: AssignmentLabels | undefined,
   nowSeconds: number,
+  threads?: Page<ThreadRow>,
 ): TicketContentModel {
   const byHeading = new Map(
     detailSections(document, labels, nowSeconds).map((section) => [
@@ -470,6 +508,7 @@ export function ticketContentModel(
       ),
     ],
     'Sub-tickets': () => [...children.entries],
+    Threads: () => [...threadEntries.entries],
     // The newest acceptance comment, as the web's latest_acceptance block.
     'Acceptance criteria': () => {
       const latest = items
@@ -498,9 +537,11 @@ export function ticketContentModel(
     Documents: () => documentEntries(document, items, nowSeconds),
   };
   const children = childZone(document, byHeading, labels);
+  const threadEntries = threadZone(threads);
   const zones: TicketZone[] = TICKET_CANVAS.map((title) => ({
     title,
     ...(title === 'Sub-tickets' ? children : {}),
+    ...(title === 'Threads' ? threadEntries : {}),
     entries: zoneEntries[title](),
   }));
   const entries = zones.flatMap((zone) => zone.entries);

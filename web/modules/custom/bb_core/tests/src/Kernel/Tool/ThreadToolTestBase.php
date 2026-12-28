@@ -6,6 +6,7 @@ namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbThread;
+use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 
@@ -41,13 +42,14 @@ abstract class ThreadToolTestBase extends BakersToolTestBase {
   }
 
   /**
-   * Creates a thread of the actor in the given state.
+   * Creates a thread of the actor in the given state, about a ticket if given.
    */
-  protected function thread(string $title, string $state = 'new'): BbThread {
+  protected function thread(string $title, string $state = 'new', ?BbTicketInterface $ticket = NULL): BbThread {
     $thread = BbThread::create([
       'title' => $title,
       'state' => $state,
       'project_id' => $this->project->id(),
+      'ticket_id' => $ticket?->id(),
       'conductor_id' => $this->runner->id(),
       'owner_user_id' => $this->actor->id(),
     ]);

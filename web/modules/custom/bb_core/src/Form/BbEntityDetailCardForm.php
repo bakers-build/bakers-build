@@ -11,7 +11,7 @@ use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Controller\TitleResolverInterface;
 use Drupal\Core\Htmx\Htmx;
-use Drupal\bb_core\Conductor\MachineConnectionUrl;
+use Drupal\Core\Render\Element;
 use Drupal\bb_core\Plugin\UiPatterns\Source\BbPageTitleSource;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Routing\Route;
@@ -296,7 +296,7 @@ final class BbEntityDetailCardForm extends BbPropertyFormBase {
   }
 
   /**
-   * The copyable SSH command of a machine's address, below the rows.
+   * The copyable SSH commands of a machine, below the rows.
    *
    * @return array<string, mixed>
    *   The `ssh_command` element, or empty without a visible SSH address.
@@ -306,21 +306,8 @@ final class BbEntityDetailCardForm extends BbPropertyFormBase {
       return [];
     }
     $url = $this->entity->get('connection_url');
-    $command = $url->access('view') ? MachineConnectionUrl::sshCommand($url->getString()) : NULL;
-    if ($command === NULL) {
-      return [];
-    }
-    return [
-      'ssh_command' => [
-        '#type' => 'component',
-        '#component' => 'bb_theme:setup_command',
-        '#props' => [
-          'command' => $command,
-          'label' => (string) $this->t('Copy the SSH command'),
-        ],
-        '#weight' => 60,
-      ],
-    ];
+    $commands = $url->access('view') ? $url->view(['type' => 'bb_ssh_command', 'label' => 'hidden']) : [];
+    return Element::children($commands) === [] ? [] : ['ssh_command' => $commands + ['#weight' => 60]];
   }
 
   /**

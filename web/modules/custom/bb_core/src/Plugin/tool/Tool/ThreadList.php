@@ -19,12 +19,12 @@ use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 
 /**
- * Lists the threads of one readable project, newest first.
+ * Lists the threads of one readable project or ticket, newest first.
  */
 #[Tool(
   id: 'bakers_thread_list',
   label: new TranslatableMarkup('List threads'),
-  description: new TranslatableMarkup('Lists the threads (agent conversations) of one readable project, newest first, with runner and state. bakers.build stores no messages.'),
+  description: new TranslatableMarkup('Lists the threads (agent conversations) of one readable project or ticket, newest first, with runner and state. bakers.build stores no messages.'),
   operation: ToolOperation::Read,
   permission: 'view bb_project',
   input_definitions: [
@@ -33,6 +33,12 @@ use Drupal\tool\TypedData\OutputDefinition;
       label: new TranslatableMarkup('Project'),
       description: new TranslatableMarkup('Project identifier prefix (e.g. BAKERS) or UUID.'),
       constraints: ['NotBlank' => []],
+    ),
+    'ticket' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Ticket'),
+      description: new TranslatableMarkup('Only the threads about this ticket of the project: identifier (e.g. BAKERS-15) or UUID.'),
+      required: FALSE,
     ),
     'limit' => new InputDefinition(
       data_type: 'integer',
@@ -130,6 +136,10 @@ final class ThreadList extends ToolBase {
     $query = $storage->getQuery()->accessCheck(TRUE)
       ->condition('project_id', $this->readableProject($values['project'])->id())
       ->sort('id', 'DESC');
+    $ticket = (string) ($values['ticket'] ?? '');
+    if ($ticket !== '') {
+      $query->condition('ticket_id', $this->readableTicket($ticket)->id());
+    }
     [$ids, $next] = $this->page($query, $values);
     $threads = [];
     foreach ($storage->loadMultiple($ids) as $thread) {

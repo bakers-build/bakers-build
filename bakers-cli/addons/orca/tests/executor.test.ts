@@ -572,6 +572,21 @@ describe('OrcaExecutor for threads', () => {
     await expect(threads(orca).hasTerminal(THREAD)).rejects.toThrow();
   });
 
+  it.each([
+    ['no list', {}],
+    ['an unreadable row', { terminals: [7] }],
+    [
+      'a tab without a title',
+      { terminals: [{ handle: 'a', tabId: 'tab-1', title: 'claude' }] },
+    ],
+  ])('does not take %s for a closed terminal, unlike a ticket run', async (_name, listed) => {
+    const { orca } = fakeOrca({ 'terminal list': () => listed });
+    await expect(threads(orca).cleanupRun(THREAD, 7)).rejects.toThrow();
+    await expect(
+      new OrcaExecutor({}, orca).cleanupRun('feat/x', 7),
+    ).resolves.toBeUndefined();
+  });
+
   it('is what the addon hands out for threads', async () => {
     const executor = await orcaExecutor({
       root: '/repo',

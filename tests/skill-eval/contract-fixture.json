@@ -4025,7 +4025,7 @@
     {
       "name": "tool_api__bakers_thread_list",
       "title": "List threads",
-      "description": "Lists the threads (agent conversations) of one readable project, newest first, with runner and state. bakers.build stores no messages.",
+      "description": "Lists the threads (agent conversations) of one readable project or ticket, newest first, with runner and state. bakers.build stores no messages.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4034,6 +4034,18 @@
             "minLength": 1,
             "description": "Project identifier prefix (e.g. BAKERS) or UUID.",
             "title": "Project"
+          },
+          "ticket": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only the threads about this ticket of the project: identifier (e.g. BAKERS-15) or UUID.",
+            "title": "Ticket"
           },
           "limit": {
             "oneOf": [

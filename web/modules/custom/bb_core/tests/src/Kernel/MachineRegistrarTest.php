@@ -9,6 +9,7 @@ use Drupal\bb_core\Conductor\ConductorRegistrar;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\UserInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -127,6 +128,54 @@ final class MachineRegistrarTest extends KernelTestBase {
     $this->assertSame('https://host/path', $registrar->heartbeat($owner, $attrs)->getMachine()->get('connection_url')->value);
     $this->assertNull($registrar->heartbeat($owner, $attrs + ['connection_url' => NULL])->getMachine()->get('connection_url')->value);
     $this->assertNull($registrar->heartbeat($owner, $attrs)->getMachine()->get('connection_url')->value);
+  }
+
+  /**
+   * What a registration does to the two stored parts of the address.
+   *
+   * @param array<string, mixed> $attrs
+   *   The address attributes of the registration.
+   * @param string|null $direct
+   *   The direct address afterwards.
+   * @param bool $joined
+   *   Whether the machine is in the private network afterwards.
+   */
+  #[DataProvider('addressReports')]
+  public function testAddressReport(array $attrs, ?string $direct, bool $joined): void {
+    $this->seedProjectChain('address-project');
+    $owner = $this->createUser('address-owner');
+    $base = ['conductor_id' => 'address-runner', 'host_key' => 'Box-1', 'project' => 'address-project'];
+    $registrar = $this->registrar();
+    $registrar->heartbeat($owner, $base + ['connection_url' => 'https://old.example', 'vpn_joined' => TRUE]);
+    $machine = $registrar->heartbeat($owner, $base + $attrs)->getMachine();
+    $this->assertInstanceOf(BbMachineInterface::class, $machine);
+    $machine = $this->container->get('entity_type.manager')->getStorage('bb_machine')->loadUnchanged($machine->id());
+    $this->assertInstanceOf(BbMachineInterface::class, $machine);
+    $this->assertSame($direct, $machine->get('direct_url')->value);
+    $this->assertSame($joined, (bool) $machine->get('vpn_joined')->value);
+  }
+
+  /**
+   * Reports to a machine with a direct address that is in the network.
+   *
+   * @return array<string, array{array<string, mixed>, string|null, bool}>
+   *   The attributes, the direct address and the network state afterwards.
+   */
+  public static function addressReports(): array {
+    $old = 'https://old.example';
+    return [
+      'nothing' => [[], $old, TRUE],
+      'left' => [['vpn_joined' => FALSE], $old, FALSE],
+      'joined' => [['vpn_joined' => TRUE], $old, TRUE],
+      'no boolean' => [['vpn_joined' => 'no'], $old, TRUE],
+      'own address' => [['connection_url' => 'ssh://coder@BB-box-1:22'], NULL, TRUE],
+      'own address, but left' => [['connection_url' => 'ssh://coder@bb-box-1', 'vpn_joined' => FALSE], NULL, FALSE],
+      'other address' => [['connection_url' => 'ssh://u@host'], 'ssh://u@host', TRUE],
+      'other address and left' => [['connection_url' => 'ssh://u@host', 'vpn_joined' => FALSE], 'ssh://u@host', FALSE],
+      'own host, other port' => [['connection_url' => 'ssh://u@bb-box-1:2222'], 'ssh://u@bb-box-1:2222', TRUE],
+      'null' => [['connection_url' => NULL], NULL, FALSE],
+      'null, but joined' => [['connection_url' => NULL, 'vpn_joined' => TRUE], NULL, TRUE],
+    ];
   }
 
   /**

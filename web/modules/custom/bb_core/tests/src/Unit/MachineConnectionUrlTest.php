@@ -51,4 +51,63 @@ final class MachineConnectionUrlTest extends UnitTestCase {
     ];
   }
 
+  /**
+   * The machine's own private address: SSH, port 22, its exact host, any user.
+   */
+  #[DataProvider('privateAddresses')]
+  public function testIsPrivateAddress(string $url, string $host_key, bool $own): void {
+    self::assertSame($own, MachineConnectionUrl::isPrivateAddress($url, $host_key));
+  }
+
+  /**
+   * Addresses, host keys and whether the address is the machine's own.
+   *
+   * @return array<string, array{string, string, bool}>
+   *   The cases.
+   */
+  public static function privateAddresses(): array {
+    return [
+      'own' => ['ssh://bakers@bb-box-1', 'box-1', TRUE],
+      'any user' => ['ssh://coder@bb-box-1', 'box-1', TRUE],
+      'no user' => ['ssh://bb-box-1', 'box-1', TRUE],
+      'any case' => ['SSH://bakers@BB-Box-1/', 'bOX-1', TRUE],
+      'port 22' => ['ssh://bakers@bb-box-1:22', 'box-1', TRUE],
+      'other port' => ['ssh://bakers@bb-box-1:2222', 'box-1', FALSE],
+      'HTTPS' => ['https://bb-box-1', 'box-1', FALSE],
+      'other machine' => ['ssh://bakers@bb-box-2', 'box-1', FALSE],
+      'longer name' => ['ssh://bakers@bb-box-1.example.org', 'box-1', FALSE],
+      'host as user' => ['ssh://bb-box-1@host', 'box-1', FALSE],
+      'invalid host key' => ['ssh://bakers@bb-box.1', 'box.1', FALSE],
+    ];
+  }
+
+  /**
+   * A host key that is no host label gives no name.
+   */
+  #[DataProvider('hostKeys')]
+  public function testPrivateHost(string $host_key, ?string $host): void {
+    self::assertSame($host, MachineConnectionUrl::privateHost($host_key));
+  }
+
+  /**
+   * Host keys and their host on the private network.
+   *
+   * @return array<string, array{string, string|null}>
+   *   The cases.
+   */
+  public static function hostKeys(): array {
+    return [
+      'lowercased' => ['Box-1', 'bb-box-1'],
+      'UUID' => ['645ab895-b76a-5ada-8177-739c5b8ac740', 'bb-645ab895-b76a-5ada-8177-739c5b8ac740'],
+      'longest' => [str_repeat('a', 59), 'bb-' . str_repeat('a', 59)],
+      'too long' => [str_repeat('a', 60), NULL],
+      'empty' => ['', NULL],
+      'dot' => ['box.1', NULL],
+      'underscore' => ['my_box', NULL],
+      'space' => ['my box', NULL],
+      'trailing hyphen' => ['box-', NULL],
+      'trailing newline' => ["box\n", NULL],
+    ];
+  }
+
 }

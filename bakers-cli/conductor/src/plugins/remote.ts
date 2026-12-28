@@ -23,6 +23,8 @@ export interface ConductorRegistration {
   /** The local user this process runs as; a newly created bb_machine starts with it. */
   ssh_user?: string;
   connection_url?: string | null;
+  /** Whether this machine is in the private network; absent leaves the stored state. */
+  vpn_joined?: boolean;
   project: string;
   /** Empty = serve all claimable states in the project (BB-207). */
   states: string[];
@@ -113,8 +115,17 @@ export interface Thread
   branchName?: string;
   /** The project's default branch. */
   defaultBranch?: string;
-  /** The ticket it is about. */
-  ticket?: Pick<Ticket, 'identifier' | 'branchName' | 'baseBranch'>;
+  /** The ticket it is about, with the direct children its runner can read. */
+  ticket?: Pick<
+    Ticket,
+    | 'uuid'
+    | 'identifier'
+    | 'title'
+    | 'type'
+    | 'state'
+    | 'branchName'
+    | 'baseBranch'
+  > & { children: Pick<Ticket, 'identifier' | 'title' | 'state'>[] };
 }
 
 /** A thread's run the runner still has to look after. */
@@ -138,21 +149,18 @@ export interface KeptWorktree {
 /** What a runner reads and writes for threads. */
 export interface ThreadRemote
   extends Pick<BbRemote, 'markRunning' | 'saveWorktree'> {
-  /** Ends and closes the run, so what stays of its worktree is written with it. */
-  markFailed(
-    runUuid: string,
-    errorLog: string,
-    kept?: KeptWorktree,
-  ): Promise<void>;
+  /** Ends the run with its reason; it stays open until {@link closeRun}. */
+  markFailed(runUuid: string, errorLog: string): Promise<void>;
   get(threadUuid: string): Promise<Thread>;
   /** The thread's branch alone, also when its ticket cannot be read. */
   branchOf(threadUuid: string): Promise<string | undefined>;
   /** This conductor's thread runs that are not closed; none on a server without threads. */
   openRuns(conductorId: string): Promise<OpenThreadRun[]>;
-  /** Records where the thread's worktree stays on this machine, and why. */
-  keepWorktree(runUuid: string, kept: KeptWorktree): Promise<void>;
-  /** Closes an ended run; its state stays, and nothing of the conversation is sent. */
-  closeRun(runUuid: string): Promise<void>;
+  /**
+   * Closes an ended run; its state stays, and nothing of the conversation is
+   * sent. `kept` is written with it: where its worktree stays, and why.
+   */
+  closeRun(runUuid: string, kept?: KeptWorktree): Promise<void>;
 }
 
 export interface Ticket {

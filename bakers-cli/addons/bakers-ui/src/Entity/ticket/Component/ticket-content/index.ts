@@ -48,6 +48,7 @@ export interface TicketContentProps {
   readonly select: (key: string) => void;
   readonly toggle: (key: string) => void;
   readonly activateProperty?: (item: TicketProperty) => void;
+  readonly openThread?: (id: string) => void;
   /** Terminal width — the side-by-side breakpoint reads it. */
   readonly terminalColumns: number;
   /** The Documents tab last chosen in this visit. */
@@ -543,6 +544,8 @@ const zone = (
                     value: entry.title,
                     ticketId: entry.ticketId,
                   });
+                if (entry.threadId !== undefined)
+                  props.openThread?.(entry.threadId);
               },
             }),
           ),

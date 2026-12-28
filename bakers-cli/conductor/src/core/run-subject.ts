@@ -30,8 +30,6 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
   /** Hosts this run's terminal. */
   abstract get executor(): BbExecutor;
   abstract get runs(): RunWrites;
-  /** Whether it can be claimed again after a failed run, so a blocked dispatch holds it. */
-  readonly retried: boolean = true;
 
   /** Whether an agent set to bypass approvals follows its harness's own settings instead. */
   get asksApprovals(): boolean {
@@ -113,7 +111,7 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
   /** The agent runs; never throws. */
   async afterStart(_runtime: SlotChoice, _isolates: boolean): Promise<void> {}
 
-  /** The dispatch failed once a workspace existed; its session is stopped. */
+  /** The dispatch failed once a workspace existed; its session is stopped. Not called for a thread. */
   async afterFailure(
     _ws: EnsuredWorkspace,
     _env: Record<string, string>,

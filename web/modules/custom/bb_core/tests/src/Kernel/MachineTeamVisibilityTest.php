@@ -407,8 +407,8 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
   public function testTeamRowShowsStatusCapacityAndSshCommand(): void {
     $this->installTeamTab();
     $twin = $this->machine('bot-box', $this->accounts['bot'], 'host-twin');
-    $this->botMachine->set('max_parallel', 4)->set('connection_url', 'ssh://coder@100.64.0.10:2222')->save();
-    $twin->set('connection_url', 'https://example.com/connect')->save();
+    $this->botMachine->set('max_parallel', 4)->set('direct_url', 'ssh://coder@100.64.0.10:2222')->set('vpn_joined', TRUE)->save();
+    $twin->set('direct_url', 'https://example.com/connect')->save();
     $project = $this->create('bb_project', [
       'name' => 'Shop',
       'workspace_id' => $this->workspace->id(),
@@ -446,7 +446,11 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
     self::assertStringContainsString('host-bot-box', $machine->filter('[data-cell="host_key"]')->text());
     self::assertSame('4 places', $machine->filter('[data-cell="max_parallel"] [title]')->attr('title'));
     self::assertSame('1 ticket taken', $machine->filter('[data-cell="tickets_taken"] [title]')->attr('title'));
-    self::assertSame('ssh -p 2222 coder@100.64.0.10', $machine->filter('[data-cell="ssh_command"] code')->text());
+    self::assertSame(
+      ['ssh -p 2222 coder@100.64.0.10', 'ssh bakers@bb-host-bot-box'],
+      $machine->filter('[data-cell="ssh_command"] code')->each(static fn (Crawler $code): string => $code->text()),
+    );
+    self::assertStringContainsString('Only in the private network.', $machine->filter('[data-cell="ssh_command"]')->text());
     self::assertStringEndsWith(
       '/machine/' . $this->botMachine->id(),
       (string) $machine->filter('[data-list-region="headline"] a')->attr('href'),

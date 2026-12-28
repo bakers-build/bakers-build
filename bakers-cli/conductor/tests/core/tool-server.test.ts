@@ -493,18 +493,25 @@ describe('conductor tool server across a restart', () => {
 const PROJECT_A = 'aaaaaaaa-0000-4000-8000-000000000001';
 const PROJECT_B = 'bbbbbbbb-0000-4000-8000-000000000002';
 const WORKSPACE_A = 'cccccccc-0000-4000-8000-000000000003';
+/** The UUID of BB-1. */
+const EPIC = 'eeeeeeee-0000-4000-8000-000000000005';
 
 /** A stand-in for the site's `/mcp`: three tickets in two projects. */
 function fakeSite(failLists = 0) {
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const projectOf: Record<string, string> = {
     'BB-1': PROJECT_A,
+    'bb-1': PROJECT_A,
+    [EPIC]: PROJECT_A,
     'BB-2': PROJECT_A,
     'XX-9': PROJECT_B,
     // what a run creates in project XX, see bakers_ticket_create
     'XX-10': PROJECT_B,
     'uuid-new': PROJECT_B,
   };
+  // One ticket by its identifier in any case and by its UUID.
+  const idOf = (ref: unknown) =>
+    ['BB-1', 'bb-1', EPIC].includes(String(ref)) ? EPIC : `uuid-of-${ref}`;
   const keyOf: Record<string, string> = { BB: PROJECT_A, XX: PROJECT_B };
   const schema = (prop: string) => ({
     type: 'object',
@@ -563,7 +570,11 @@ function fakeSite(failLists = 0) {
       if (name === 'tool_api__bakers_ticket_read') {
         const project = projectOf[String(args.ticket)];
         if (!project) throw new Error(`Ticket ${args.ticket} does not exist.`);
-        return json({ identifier: args.ticket, project });
+        return json({
+          id: idOf(args.ticket),
+          identifier: args.ticket,
+          project,
+        });
       }
       if (name === 'tool_api__bakers_project_read') {
         const uuid = keyOf[String(args.project)] ?? args.project;
@@ -998,7 +1009,11 @@ describe('site tools on the bakers server', () => {
     expect(read.content).toEqual([
       {
         type: 'text',
-        text: JSON.stringify({ identifier: 'BB-1', project: PROJECT_A }),
+        text: JSON.stringify({
+          id: EPIC,
+          identifier: 'BB-1',
+          project: PROJECT_A,
+        }),
       },
     ]);
     await client.callTool({
@@ -1170,7 +1185,13 @@ describe('a thread on the bakers server', () => {
     worktreePath: '/checkout',
     project: { id: PROJECT_A, workspaceId: WORKSPACE_A },
   };
-  const open = async (site = fakeSite()) => {
+  const open = async (
+    site = fakeSite(),
+    ticket?: { uuid: string; epic: boolean },
+  ) => {
+    const bound = ticket
+      ? { ...binding, project: { ...binding.project, ticket } }
+      : binding;
     server = await startToolServer({
       registry: await registry(),
       siteTools: {
@@ -1183,9 +1204,84 @@ describe('a thread on the bakers server', () => {
     });
     return {
       site,
-      client: await connect(server.url, server.issueRunToken('run-1', binding)),
+      client: await connect(server.url, server.issueRunToken('run-1', bound)),
+      sent: (tool: string) =>
+        site.calls
+          .filter((c) => c.name === `tool_api__${tool}`)
+          .map((c) => c.args),
     };
   };
+
+  it('files a new ticket below its epic unless the call names a parent or none', async () => {
+    const { client, sent } = await open(fakeSite(), { uuid: EPIC, epic: true });
+    for (const parent of [undefined, null, 'BB-2', ''])
+      await client.callTool({
+        name: 'bakers_ticket_create',
+        arguments: {
+          title: 'New',
+          ...(parent === undefined ? {} : { parent }),
+        },
+      });
+    expect(sent('bakers_ticket_create').map((a) => a.parent)).toEqual([
+      EPIC,
+      EPIC,
+      'BB-2',
+      '',
+    ]);
+    await client.close();
+  });
+
+  it('fills in no parent at another ticket', async () => {
+    const { client, sent } = await open(fakeSite(), {
+      uuid: EPIC,
+      epic: false,
+    });
+    await client.callTool({
+      name: 'bakers_ticket_create',
+      arguments: { title: 'New' },
+    });
+    expect(sent('bakers_ticket_create')).toEqual([
+      { title: 'New', project: PROJECT_A },
+    ]);
+    await client.close();
+  });
+
+  it("refuses to change its own ticket's state, however the call names it", async () => {
+    const { client, sent } = await open(fakeSite(), {
+      uuid: EPIC,
+      epic: false,
+    });
+    const move = (args: Record<string, unknown>) =>
+      client.callTool({ name: 'bakers_ticket_transition', arguments: args });
+    for (const ticket of ['BB-1', 'bb-1', EPIC])
+      expect(await move({ ticket, state: 'done' }), ticket).toMatchObject({
+        isError: true,
+        content: [{ text: expect.stringMatching(/thread.*state/) }],
+      });
+    // Not readable, so nobody knows which ticket it is.
+    expect(await move({ ticket: 'BB-404', state: 'done' })).toMatchObject({
+      isError: true,
+    });
+    expect(sent('bakers_ticket_transition')).toEqual([]);
+
+    const allowed = [
+      { ticket: 'BB-1', links: [{ uri: 'https://example.com' }] },
+      { ticket: 'BB-2', state: 'done' },
+    ];
+    for (const args of allowed) expect((await move(args)).isError).toBeFalsy();
+    expect(sent('bakers_ticket_transition')).toEqual(allowed);
+    await client.close();
+  });
+
+  it('may change the state of any ticket of its project when it is about none', async () => {
+    const { client, sent } = await open();
+    await client.callTool({
+      name: 'bakers_ticket_transition',
+      arguments: { ticket: 'BB-1', state: 'done' },
+    });
+    expect(sent('bakers_ticket_transition')).toHaveLength(1);
+    await client.close();
+  });
 
   it('gets the site tools and no addon tool', async () => {
     const { client } = await open();

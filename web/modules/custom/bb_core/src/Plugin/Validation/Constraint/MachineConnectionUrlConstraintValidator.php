@@ -20,11 +20,11 @@ final class MachineConnectionUrlConstraintValidator extends ConstraintValidator 
   public function validate(mixed $value, Constraint $constraint): void {
     assert($constraint instanceof MachineConnectionUrlConstraint);
     assert($value instanceof BbMachineInterface);
-    foreach ($value->get('connection_url') as $delta => $item) {
+    foreach ($value->get('direct_url') as $delta => $item) {
       $url = $item->get('value')->getValue();
       if ($url !== NULL && !MachineConnectionUrl::isValid($url)) {
         $this->context->buildViolation($constraint->message)
-          ->atPath('connection_url.' . $delta . '.value')
+          ->atPath('direct_url.' . $delta . '.value')
           ->addViolation();
       }
     }
