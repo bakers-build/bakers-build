@@ -1,0 +1,111 @@
+component: bb_theme:table
+name: Stacked numbers
+props:
+  stack: true
+  columns:
+    - key: account
+      label: Billing account
+      row_header: true
+    - key: recorded
+      label: Recorded
+      num: true
+    - key: use
+      label: ""
+    - key: remaining
+      label: Remaining
+      num: true
+    - key: ready
+      label: Ready to bill
+      num: true
+  rows:
+    - group: Harbour Institute
+    - cells:
+        account:
+          kind: stack
+          lines:
+            - - kind: text
+                value: Harbour Portal
+                emphasis: strong
+            - - kind: badge
+                label: Time & materials
+                outlined: true
+              - kind: text
+                value: €110/h
+        recorded:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €13,552
+                emphasis: strong
+            - - kind: text
+                value: 123 h
+        use:
+          kind: meter
+          label: 24% over the budget
+          limit_share: 81
+          bare: true
+        remaining:
+          kind: stack
+          lines:
+            - - kind: text
+                value: −€2,632
+                emphasis: critical
+            - - kind: text
+                value: 24% over
+                emphasis: critical
+        ready:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €908
+                emphasis: strong
+            - - kind: link
+                value: Create sheet
+                aria_label: Create sheet for Harbour Portal
+                url: "#"
+                hx:
+                  get: "#"
+                  target: "#bakers-overlay"
+                  select: dialog
+                  swap: innerHTML
+    - cells:
+        account:
+          kind: stack
+          lines:
+            - - kind: text
+                value: Harbour Extensions
+                emphasis: strong
+            - - kind: badge
+                label: Fixed fee · Single
+                outlined: true
+              - kind: text
+                value: €4,400
+        recorded:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €2,735
+                emphasis: strong
+            - - kind: text
+                value: 24.9 h
+        use:
+          kind: meter
+          label: 62% of the budget used
+          share: 62
+          bare: true
+        remaining:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €1,665
+                emphasis: strong
+            - - kind: text
+                value: 38% left
+        ready:
+          kind: stack
+          lines:
+            - - kind: text
+                value: —
+                emphasis: faint
+            - - kind: text
+                value: Not released
