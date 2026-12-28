@@ -47,7 +47,7 @@ With a runtime that isolates ([Bubblewrap](/addons/runtime-bwrap), [Docker](/add
 
 - It has the agent's login and the bakers.build tools, but no uncommitted or ignored files and no ticket data.
 - Changes there, commits too, are lost: ending the thread removes the sandbox and the clone. The checkout and the sandboxes of tickets stay as they are.
-- microsandbox and sbx take the agent's login from the runner's environment, as for tickets. Their sandbox uses memory beside those of the machine's tickets.
+- microsandbox and sbx take the agent's login from the runner's environment, as for tickets; Docker needs that for [some agents](/addons/runtime-docker#before-the-first-run). A microsandbox or sbx sandbox uses memory beside those of the machine's tickets.
 - A repository with submodules cannot be cloned this way; the thread ends with that reason.
 
 ## Unsandboxed runs
