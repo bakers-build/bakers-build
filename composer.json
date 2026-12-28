@@ -55,7 +55,8 @@
         "drupal/views_filters_summary": "^3.4",
         "drush/drush": "~13.8.1",
         "e0ipso/simple_oauth_21": "^1.13",
-        "justinrainbow/json-schema": "^6.9"
+        "justinrainbow/json-schema": "^6.9",
+        "masterminds/html5": "2.15.1 as 2.12.0"
     },
     "conflict": {
         "drupal/drupal": "*"
@@ -137,6 +138,10 @@
                 "      composer remove drupal/core-project-message"
             ]
         },
+        "_comment-masterminds-html5": [
+            "drupal/core-recommended allows only ~2.12.0, which has no release with the security fixes.",
+            "Remove this alias once core-recommended allows 2.15.1 or later."
+        ],
         "composer-exit-on-patch-failure": true,
         "patches": {
             "drupal/display_builder": {

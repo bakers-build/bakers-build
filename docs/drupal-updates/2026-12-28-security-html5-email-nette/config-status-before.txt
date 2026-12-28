@@ -1,0 +1,854 @@
+ ------------------------------------------------- ------------- 
+  Name                                              State        
+ ------------------------------------------------- ------------- 
+  bb_browser_test.import                            Onl          
+                                                    y in DB      
+  bb_connector.connector.api_gitlab                 Onl          
+                                                    y in DB      
+  bb_core.bb_comment_type.bb_comment                Only         
+                                                    in sync dir  
+  bb_core.bb_comment_type.review                    Only         
+                                                    in sync dir  
+  bb_core.bb_figure.project_flow                    Only         
+                                                    in sync dir  
+  bb_core.bb_figure.project_overview                Only         
+                                                    in sync dir  
+  bb_core.bb_figure.project_people                  Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_members                    Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_members_tickets_trend      Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_models                     Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_models_trend               Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_projects                   Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_runs_trend                 Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_tickets_trend              Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_tokens_trend               Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_user_overview              Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_user_projects              Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_user_runs_trend            Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_user_tickets_trend         Only         
+                                                    in sync dir  
+  bb_core.bb_figure.team_user_tokens_trend          Only         
+                                                    in sync dir  
+  bb_core.bb_figure.user_flow                       Only         
+                                                    in sync dir  
+  bb_core.bb_figure.user_overview                   Only         
+                                                    in sync dir  
+  bb_core.bb_figure.user_projects                   Only         
+                                                    in sync dir  
+  bb_core.bb_figure.user_tickets                    Only         
+                                                    in sync dir  
+  bb_core.bb_figure.workspace_flow                  Only         
+                                                    in sync dir  
+  bb_core.bb_figure.workspace_models                Only         
+                                                    in sync dir  
+  bb_core.bb_figure.workspace_overview              Only         
+                                                    in sync dir  
+  bb_core.bb_figure.workspace_people                Only         
+                                                    in sync dir  
+  bb_core.bb_figure.workspace_projects              Only         
+                                                    in sync dir  
+  bb_core.bb_figure.workspace_projects_tokens       Only         
+                                                    in sync dir  
+  bb_core.bb_figure_group.breakdown                 Only         
+                                                    in sync dir  
+  bb_core.bb_figure_group.insights                  Only         
+                                                    in sync dir  
+  bb_core.bb_figure_group.my_work                   Only         
+                                                    in sync dir  
+  bb_core.bb_figure_group.overview                  Only         
+                                                    in sync dir  
+  bb_core.bb_figure_group.runs                      Only         
+                                                    in sync dir  
+  bb_core.bb_figure_group.tickets                   Only         
+                                                    in sync dir  
+  bb_core.bb_figure_group.tokens                    Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.closed_tickets             Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.closed_tickets_many_runs   Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.created_tickets            Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.job_rating                 Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.open_tickets               Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.rated_tickets              Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.run_tokens                 Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.run_tokens_claimed         Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.run_tokens_done            Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.run_tokens_expired         Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.run_tokens_failed          Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.run_tokens_running         Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.runs                       Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.runs_per_ticket            Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.tickets_per_run            Only         
+                                                    in sync dir  
+  bb_core.bb_measurement.tokens_per_ticket          Only         
+                                                    in sync dir  
+  bb_core.bb_vocabulary.label                       Only         
+                                                    in sync dir  
+  bb_core.bb_vocabulary.recipe                      Only         
+                                                    in sync dir  
+  bb_core.bb_vocabulary.type                        Only         
+                                                    in sync dir  
+  bb_core.settings                                  Di           
+                                                    fferent      
+  bb_theme.settings                                 Di           
+                                                    fferent      
+  core.date_format.fallback                         Only         
+                                                    in sync dir  
+  core.date_format.html_date                        Only         
+                                                    in sync dir  
+  core.date_format.html_datetime                    Only         
+                                                    in sync dir  
+  core.date_format.html_month                       Only         
+                                                    in sync dir  
+  core.date_format.html_time                        Only         
+                                                    in sync dir  
+  core.date_format.html_week                        Only         
+                                                    in sync dir  
+  core.date_format.html_year                        Only         
+                                                    in sync dir  
+  core.date_format.html_yearless_date               Only         
+                                                    in sync dir  
+  core.date_format.long                             Only         
+                                                    in sync dir  
+  core.date_format.medium                           Only         
+                                                    in sync dir  
+  core.date_format.normal                           Only         
+                                                    in sync dir  
+  core.date_format.short                            Only         
+                                                    in sync dir  
+  core.entity_form_display.bb_conductor.bb_conduc   Only         
+  tor.settings                                      in sync dir  
+  core.entity_form_display.bb_environment.bb_envi   Only         
+  ronment.default                                   in sync dir  
+  core.entity_form_display.bb_group.bb_group.crea   Only         
+  te                                                in sync dir  
+  core.entity_form_display.bb_group.bb_group.sett   Only         
+  ings                                              in sync dir  
+  core.entity_form_display.bb_machine.bb_machine.   Only         
+  settings                                          in sync dir  
+  core.entity_form_display.bb_project.bb_project.   Only         
+  settings                                          in sync dir  
+  core.entity_form_display.bb_team.bb_team.settin   Only         
+  gs                                                in sync dir  
+  core.entity_form_display.bb_term.label.default    Only         
+                                                    in sync dir  
+  core.entity_form_display.bb_term.recipe.default   Only         
+                                                    in sync dir  
+  core.entity_form_display.bb_term.type.default     Only         
+                                                    in sync dir  
+  core.entity_form_display.bb_ticket.bb_ticket.cr   Only         
+  eate                                              in sync dir  
+  core.entity_form_display.bb_ticket.bb_ticket.in   Only         
+  line                                              in sync dir  
+  core.entity_form_display.bb_ticket.bb_ticket.pr   Only         
+  operty                                            in sync dir  
+  core.entity_form_display.bb_ticket.bb_ticket.se   Only         
+  ttings                                            in sync dir  
+  core.entity_form_display.bb_ticket_template.bb_   Only         
+  ticket_template.default                           in sync dir  
+  core.entity_form_display.bb_webhook.bb_webhook.   Only         
+  default                                           in sync dir  
+  core.entity_form_display.bb_workspace.bb_worksp   Only         
+  ace.settings                                      in sync dir  
+  core.entity_form_display.og_membership.default.   Only         
+  default                                           in sync dir  
+  core.entity_form_display.user.user.default        Only         
+                                                    in sync dir  
+  core.entity_form_mode.bb_conductor.settings       Only         
+                                                    in sync dir  
+  core.entity_form_mode.bb_group.create             Only         
+                                                    in sync dir  
+  core.entity_form_mode.bb_group.settings           Only         
+                                                    in sync dir  
+  core.entity_form_mode.bb_machine.settings         Only         
+                                                    in sync dir  
+  core.entity_form_mode.bb_project.settings         Only         
+                                                    in sync dir  
+  core.entity_form_mode.bb_team.settings            Only         
+                                                    in sync dir  
+  core.entity_form_mode.bb_ticket.create            Only         
+                                                    in sync dir  
+  core.entity_form_mode.bb_ticket.inline            Only         
+                                                    in sync dir  
+  core.entity_form_mode.bb_ticket.property          Only         
+                                                    in sync dir  
+  core.entity_form_mode.bb_ticket.settings          Only         
+                                                    in sync dir  
+  core.entity_form_mode.bb_workspace.settings       Only         
+                                                    in sync dir  
+  core.entity_form_mode.user.register               Only         
+                                                    in sync dir  
+  core.entity_view_display.bb_activity.bb_activit   Only         
+  y.compact                                         in sync dir  
+  core.entity_view_display.bb_activity.bb_activit   Only         
+  y.full                                            in sync dir  
+  core.entity_view_display.bb_activity.bb_activit   Only         
+  y.in_ticket                                       in sync dir  
+  core.entity_view_display.bb_addon.bb_addon.list   Only         
+  _item                                             in sync dir  
+  core.entity_view_display.bb_comment.bb_comment.   Only         
+  acceptance                                        in sync dir  
+  core.entity_view_display.bb_comment.bb_comment.   Only         
+  context_next                                      in sync dir  
+  core.entity_view_display.bb_comment.bb_comment.   Only         
+  context_previous                                  in sync dir  
+  core.entity_view_display.bb_comment.bb_comment.   Only         
+  document                                          in sync dir  
+  core.entity_view_display.bb_comment.bb_comment.   Only         
+  full                                              in sync dir  
+  core.entity_view_display.bb_comment.bb_comment.   Only         
+  summary_band                                      in sync dir  
+  core.entity_view_display.bb_comment.bb_comment.   Only         
+  teaser                                            in sync dir  
+  core.entity_view_display.bb_comment.review.cont   Only         
+  ext_next                                          in sync dir  
+  core.entity_view_display.bb_comment.review.cont   Only         
+  ext_previous                                      in sync dir  
+  core.entity_view_display.bb_comment.review.full   Only         
+                                                    in sync dir  
+  core.entity_view_display.bb_comment.review.revi   Only         
+  ew_entry                                          in sync dir  
+  core.entity_view_display.bb_comment.review.teas   Only         
+  er                                                in sync dir  
+  core.entity_view_display.bb_conductor.bb_conduc   Only         
+  tor.full                                          in sync dir  
+  core.entity_view_display.bb_conductor.bb_conduc   Only         
+  tor.list_item                                     in sync dir  
+  core.entity_view_display.bb_conductor.bb_conduc   Only         
+  tor.list_item_board                               in sync dir  
+  core.entity_view_display.bb_conductor.bb_conduc   Only         
+  tor.list_item_machine                             in sync dir  
+  core.entity_view_display.bb_group.bb_group.full   Only         
+                                                    in sync dir  
+  core.entity_view_display.bb_group.bb_group.list   Only         
+  _item                                             in sync dir  
+  core.entity_view_display.bb_machine.bb_machine.   Only         
+  full                                              in sync dir  
+  core.entity_view_display.bb_machine.bb_machine.   Only         
+  list_item                                         in sync dir  
+  core.entity_view_display.bb_machine.bb_machine.   Only         
+  list_item_team                                    in sync dir  
+  core.entity_view_display.bb_project.bb_project.   Only         
+  epics                                             in sync dir  
+  core.entity_view_display.bb_project.bb_project.   Only         
+  full                                              in sync dir  
+  core.entity_view_display.bb_project.bb_project.   Only         
+  list_item                                         in sync dir  
+  core.entity_view_display.bb_run.ticket.full       Only         
+                                                    in sync dir  
+  core.entity_view_display.bb_run.ticket.list_ite   Only         
+  m                                                 in sync dir  
+  core.entity_view_display.bb_run.ticket.overlay    Only         
+                                                    in sync dir  
+  core.entity_view_display.bb_run.ticket.teaser     Only         
+                                                    in sync dir  
+  core.entity_view_display.bb_team.bb_team.full     Only         
+                                                    in sync dir  
+  core.entity_view_display.bb_term.label.default    Only         
+                                                    in sync dir  
+  core.entity_view_display.bb_term.recipe.default   Only         
+                                                    in sync dir  
+  core.entity_view_display.bb_term.type.default     Only         
+                                                    in sync dir  
+  core.entity_view_display.bb_ticket.bb_ticket.at   Only         
+  tention_item                                      in sync dir  
+  core.entity_view_display.bb_ticket.bb_ticket.ch   Only         
+  ip                                                in sync dir  
+  core.entity_view_display.bb_ticket.bb_ticket.ep   Only         
+  ic_progress                                       in sync dir  
+  core.entity_view_display.bb_ticket.bb_ticket.fu   Only         
+  ll                                                in sync dir  
+  core.entity_view_display.bb_ticket.bb_ticket.in   Only         
+  spector                                           in sync dir  
+  core.entity_view_display.bb_ticket.bb_ticket.li   Only         
+  st_item_compact                                   in sync dir  
+  core.entity_view_display.bb_ticket.bb_ticket.sh   Only         
+  ipment_item                                       in sync dir  
+  core.entity_view_display.bb_ticket.bb_ticket.te   Only         
+  sting_sidebar                                     in sync dir  
+  core.entity_view_display.bb_ticket_template.bb_   Only         
+  ticket_template.default                           in sync dir  
+  core.entity_view_display.og_membership.default.   Only         
+  default                                           in sync dir  
+  core.entity_view_display.user.user.compact        Only         
+                                                    in sync dir  
+  core.entity_view_display.user.user.full           Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_activity.compact         Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_activity.full            Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_activity.in_ticket       Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_addon.list_item          Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_comment.acceptance       Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_comment.context_next     Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_comment.context_previo   Only         
+  us                                                in sync dir  
+  core.entity_view_mode.bb_comment.document         Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_comment.full             Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_comment.review_entry     Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_comment.summary_band     Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_comment.teaser           Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_conductor.full           Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_conductor.list_item      Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_conductor.list_item_bo   Only         
+  ard                                               in sync dir  
+  core.entity_view_mode.bb_conductor.list_item_ma   Only         
+  chine                                             in sync dir  
+  core.entity_view_mode.bb_group.full               Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_group.list_item          Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_machine.full             Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_machine.list_item        Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_machine.list_item_team   Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_project.epics            Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_project.full             Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_project.list_item        Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_run.full                 Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_run.list_item            Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_run.overlay              Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_run.teaser               Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_team.full                Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_ticket.attention_item    Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_ticket.chip              Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_ticket.epic_progress     Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_ticket.full              Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_ticket.inspector         Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_ticket.list_item_compa   Only         
+  ct                                                in sync dir  
+  core.entity_view_mode.bb_ticket.shipment_item     Only         
+                                                    in sync dir  
+  core.entity_view_mode.bb_ticket.testing_sidebar   Only         
+                                                    in sync dir  
+  core.entity_view_mode.user.compact                Only         
+                                                    in sync dir  
+  core.entity_view_mode.user.full                   Only         
+                                                    in sync dir  
+  core.extension                                    Di           
+                                                    fferent      
+  crop.settings                                     Di           
+                                                    fferent      
+  crop.type.bb_avatar                               Only         
+                                                    in sync dir  
+  dblog.settings                                    Only         
+                                                    in sync dir  
+  display_builder.profile.default                   Only         
+                                                    in sync dir  
+  editor.editor.bb_rich                             Only         
+                                                    in sync dir  
+  field.field.og_membership.default.og_membership   Only         
+  _request                                          in sync dir  
+  field.field.user.user.field_full_name             Only         
+                                                    in sync dir  
+  field.field.user.user.field_onboarding_complete   Only         
+  d                                                 in sync dir  
+  field.field.user.user.user_picture                Only         
+                                                    in sync dir  
+  field.storage.og_membership.og_membership_reque   Only         
+  st                                                in sync dir  
+  field.storage.user.field_full_name                Only         
+                                                    in sync dir  
+  field.storage.user.field_onboarding_completed     Only         
+                                                    in sync dir  
+  field.storage.user.user_picture                   Only         
+                                                    in sync dir  
+  field_ui.settings                                 Di           
+                                                    fferent      
+  file.settings                                     Di           
+                                                    fferent      
+  filter.format.bb_rich                             Only         
+                                                    in sync dir  
+  filter.settings                                   Di           
+                                                    fferent      
+  image.settings                                    Di           
+                                                    fferent      
+  image.style.avatar                                Only         
+                                                    in sync dir  
+  island.app.bakers                                 Only         
+                                                    in sync dir  
+  island.app.browser_test                           Onl          
+                                                    y in DB      
+  island.profile.bb_error                           Only         
+                                                    in sync dir  
+  island.profile.bb_gate                            Only         
+                                                    in sync dir  
+  island.profile.bb_onboarding                      Only         
+                                                    in sync dir  
+  island.profile.bb_shell                           Only         
+                                                    in sync dir  
+  island.profile.bb_shell_account                   Only         
+                                                    in sync dir  
+  island.profile.browser_conditional                Onl          
+                                                    y in DB      
+  island.profile.browser_mapping                    Onl          
+                                                    y in DB      
+  island.profile.browser_menu                       Onl          
+                                                    y in DB      
+  island.profile.browser_test                       Onl          
+                                                    y in DB      
+  island.settings                                   Di           
+                                                    fferent      
+  jsonapi.settings                                  Di           
+                                                    fferent      
+  markdown_easy.settings                            Only         
+                                                    in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_a   Only         
+  ctivity_list                                      in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_b   Only         
+  illing_account_read                               in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_b   Only         
+  illing_account_release                            in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_b   Only         
+  illing_account_update                             in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_b   Only         
+  illing_hours                                      in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_b   Only         
+  illing_sheet_bill                                 in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_b   Only         
+  illing_sheet_create                               in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_b   Only         
+  illing_sheet_list                                 in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_b   Only         
+  illing_sheet_read                                 in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_b   Only         
+  illing_sheet_update                               in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_b   Only         
+  illing_sheet_void                                 in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_c   Only         
+  omment_create                                     in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_c   Only         
+  omment_read                                       in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_c   Only         
+  onductor_list                                     in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_c   Only         
+  onductor_update                                   in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_e   Only         
+  nvironment_create                                 in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_e   Only         
+  nvironment_delete                                 in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_e   Only         
+  nvironment_update                                 in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_g   Only         
+  roup_create                                       in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_g   Only         
+  roup_list                                         in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_i   Only         
+  nbox_read                                         in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_i   Only         
+  nbox_send                                         in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_l   Only         
+  abel_list                                         in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_m   Only         
+  achine_list                                       in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_m   Only         
+  etric_write                                       in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_m   Only         
+  ilestone_create                                   in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_m   Only         
+  ilestone_delete                                   in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_m   Only         
+  ilestone_list                                     in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_m   Only         
+  ilestone_update                                   in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_p   Only         
+  roject_create                                     in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_p   Only         
+  roject_list                                       in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_p   Only         
+  roject_read                                       in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_p   Only         
+  roject_update                                     in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_r   Only         
+  eference_options                                  in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_r   Only         
+  un_cancel                                         in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_r   Only         
+  un_list                                           in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_s   Only         
+  ervice_account_create                             in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_s   Only         
+  ervice_account_delete                             in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_s   Only         
+  ervice_account_key_issue                          in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_s   Only         
+  ervice_account_key_revoke                         in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_s   Only         
+  ervice_account_list                               in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  eam_create                                        in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  eam_list                                          in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  eam_member_add                                    in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  eam_members                                       in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  eam_time_status                                   in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  hread_create                                      in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  hread_end                                         in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  hread_list                                        in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  hread_read                                        in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  hread_start                                       in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  icket_classify                                    in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  icket_create                                      in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  icket_import                                      in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  icket_list                                        in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  icket_read                                        in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  icket_restart                                     in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  icket_search                                      in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  icket_template_run                                in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  icket_transition                                  in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_t   Only         
+  icket_update                                      in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_u   Only         
+  ser_read                                          in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_u   Only         
+  ser_search                                        in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_w   Only         
+  orklog_billing_list                               in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_w   Only         
+  orklog_delete                                     in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_w   Only         
+  orklog_list                                       in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_w   Only         
+  orklog_propose                                    in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_w   Only         
+  orklog_report                                     in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_w   Only         
+  orklog_update                                     in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_w   Only         
+  orkspace_info                                     in sync dir  
+  mcp_server_tool_bridge.mcp_tool_config.bakers_w   Only         
+  orkspace_list                                     in sync dir  
+  og.og_membership_type.default                     Only         
+                                                    in sync dir  
+  og.og_role.bb_team-bb_team-lead                   Only         
+                                                    in sync dir  
+  og.og_role.bb_team-bb_team-member                 Only         
+                                                    in sync dir  
+  og.og_role.bb_team-bb_team-non-member             Only         
+                                                    in sync dir  
+  og.og_role.bb_team-bb_team-owner                  Only         
+                                                    in sync dir  
+  og.og_role.bb_team-bb_team-reporter               Only         
+                                                    in sync dir  
+  og.og_role.bb_workspace-bb_workspace-contributo   Only         
+  r                                                 in sync dir  
+  og.og_role.bb_workspace-bb_workspace-guest        Only         
+                                                    in sync dir  
+  og.og_role.bb_workspace-bb_workspace-lead         Only         
+                                                    in sync dir  
+  og.og_role.bb_workspace-bb_workspace-member       Only         
+                                                    in sync dir  
+  og.og_role.bb_workspace-bb_workspace-non-member   Only         
+                                                    in sync dir  
+  og.settings                                       Di           
+                                                    fferent      
+  r4032login.settings                               Di           
+                                                    fferent      
+  search_api.index.bb_runs                          Only         
+                                                    in sync dir  
+  search_api.index.bb_tickets                       Only         
+                                                    in sync dir  
+  search_api.server.bb_db                           Only         
+                                                    in sync dir  
+  search_api.settings                               Di           
+                                                    fferent      
+  search_api_db.settings                            Di           
+                                                    fferent      
+  simple_oauth.oauth2_scope.bb_session              Only         
+                                                    in sync dir  
+  simple_oauth.oauth2_scope.bb_session_access_con   Only         
+  tent                                              in sync dir  
+  simple_oauth.oauth2_scope.bb_session_access_mcp   Only         
+  _server                                           in sync dir  
+  simple_oauth.oauth2_scope.bb_session_claim_bake   Only         
+  rs_tickets                                        in sync dir  
+  simple_oauth.oauth2_scope.bb_session_create_bb_   Only         
+  comment                                           in sync dir  
+  simple_oauth.oauth2_scope.bb_session_create_bb_   Only         
+  environment                                       in sync dir  
+  simple_oauth.oauth2_scope.bb_session_create_bb_   Only         
+  group                                             in sync dir  
+  simple_oauth.oauth2_scope.bb_session_create_bb_   Only         
+  project                                           in sync dir  
+  simple_oauth.oauth2_scope.bb_session_create_bb_   Only         
+  team                                              in sync dir  
+  simple_oauth.oauth2_scope.bb_session_create_bb_   Only         
+  term                                              in sync dir  
+  simple_oauth.oauth2_scope.bb_session_create_bb_   Only         
+  ticket                                            in sync dir  
+  simple_oauth.oauth2_scope.bb_session_create_bb_   Only         
+  webhook                                           in sync dir  
+  simple_oauth.oauth2_scope.bb_session_delete_bb_   Only         
+  webhook                                           in sync dir  
+  simple_oauth.oauth2_scope.bb_session_edit_bb_pr   Only         
+  oject                                             in sync dir  
+  simple_oauth.oauth2_scope.bb_session_record_own   Only         
+  _worklog                                          in sync dir  
+  simple_oauth.oauth2_scope.bb_session_register_b   Only         
+  akers_conductor                                   in sync dir  
+  simple_oauth.oauth2_scope.bb_session_update_any   Only         
+  _bb_group                                         in sync dir  
+  simple_oauth.oauth2_scope.bb_session_update_any   Only         
+  _bb_term                                          in sync dir  
+  simple_oauth.oauth2_scope.bb_session_update_any   Only         
+  _bb_ticket                                        in sync dir  
+  simple_oauth.oauth2_scope.bb_session_update_any   Only         
+  _bb_workspace                                     in sync dir  
+  simple_oauth.oauth2_scope.bb_session_update_bb_   Only         
+  webhook                                           in sync dir  
+  simple_oauth.oauth2_scope.bb_session_update_own   Only         
+  _bb_machine                                       in sync dir  
+  simple_oauth.oauth2_scope.bb_session_update_own   Only         
+  _bb_project                                       in sync dir  
+  simple_oauth.oauth2_scope.bb_session_use_text_f   Only         
+  ormat_bb_rich                                     in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_baker   Only         
+  s_memberships                                     in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_co   Only         
+  mment                                             in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_co   Only         
+  nductor                                           in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_en   Only         
+  vironment                                         in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_gr   Only         
+  oup                                               in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_ma   Only         
+  chine                                             in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_pr   Only         
+  oject                                             in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_ru   Only         
+  n                                                 in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_te   Only         
+  am                                                in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_te   Only         
+  rm                                                in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_ti   Only         
+  cket                                              in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_we   Only         
+  bhook                                             in sync dir  
+  simple_oauth.oauth2_scope.bb_session_view_bb_wo   Only         
+  rkspace                                           in sync dir  
+  simple_oauth.oauth2_scope.bb_session_write_bake   Only         
+  rs_via_session_scope                              in sync dir  
+  simple_oauth.settings                             Di           
+                                                    fferent      
+  simple_oauth_client_registration.settings         Di           
+                                                    fferent      
+  simple_oauth_pkce.settings                        Di           
+                                                    fferent      
+  simple_oauth_server_metadata.settings             Di           
+                                                    fferent      
+  social_auth.settings                              Di           
+                                                    fferent      
+  system.action.og_membership_add_multiple_roles_   Only         
+  action                                            in sync dir  
+  system.action.og_membership_add_single_role_act   Onl          
+  ion.contributor                                   y in DB      
+  system.action.og_membership_add_single_role_act   Onl          
+  ion.guest                                         y in DB      
+  system.action.og_membership_add_single_role_act   Onl          
+  ion.lead                                          y in DB      
+  system.action.og_membership_add_single_role_act   Onl          
+  ion.owner                                         y in DB      
+  system.action.og_membership_add_single_role_act   Onl          
+  ion.reporter                                      y in DB      
+  system.action.og_membership_approve_pending_act   Only         
+  ion                                               in sync dir  
+  system.action.og_membership_block_action          Only         
+                                                    in sync dir  
+  system.action.og_membership_delete_action         Only         
+                                                    in sync dir  
+  system.action.og_membership_remove_multiple_rol   Only         
+  es_action                                         in sync dir  
+  system.action.og_membership_remove_single_role_   Onl          
+  action.contributor                                y in DB      
+  system.action.og_membership_remove_single_role_   Onl          
+  action.guest                                      y in DB      
+  system.action.og_membership_remove_single_role_   Onl          
+  action.lead                                       y in DB      
+  system.action.og_membership_remove_single_role_   Onl          
+  action.owner                                      y in DB      
+  system.action.og_membership_remove_single_role_   Onl          
+  action.reporter                                   y in DB      
+  system.action.og_membership_unblock_action        Only         
+                                                    in sync dir  
+  system.action.user_block_user_action              Only         
+                                                    in sync dir  
+  system.action.user_cancel_user_action             Only         
+                                                    in sync dir  
+  system.action.user_unblock_user_action            Only         
+                                                    in sync dir  
+  system.date                                       Di           
+                                                    fferent      
+  system.menu.account                               Only         
+                                                    in sync dir  
+  system.menu.admin                                 Only         
+                                                    in sync dir  
+  system.menu.bakers-account                        Only         
+                                                    in sync dir  
+  system.menu.bakers-rail                           Only         
+                                                    in sync dir  
+  system.menu.browser-test                          Onl          
+                                                    y in DB      
+  system.menu.footer                                Only         
+                                                    in sync dir  
+  system.menu.main                                  Only         
+                                                    in sync dir  
+  system.menu.tools                                 Only         
+                                                    in sync dir  
+  system.performance                                Di           
+                                                    fferent      
+  system.site                                       Only         
+                                                    in sync dir  
+  text.settings                                     Di           
+                                                    fferent      
+  update.settings                                   Onl          
+                                                    y in DB      
+  user.flood                                        Di           
+                                                    fferent      
+  user.role.anonymous                               Only         
+                                                    in sync dir  
+  user.role.api_machine                             Onl          
+                                                    y in DB      
+  user.role.api_machine_view                        Onl          
+                                                    y in DB      
+  user.role.api_manager                             Onl          
+                                                    y in DB      
+  user.role.api_roster                              Onl          
+                                                    y in DB      
+  user.role.api_session                             Onl          
+                                                    y in DB      
+  user.role.api_statistics_outsider                 Onl          
+                                                    y in DB      
+  user.role.authenticated                           Only         
+                                                    in sync dir  
+  user.role.login_administrator                     Onl          
+                                                    y in DB      
+  views.settings                                    Di           
+                                                    fferent      
+  views.view.activities                             Only         
+                                                    in sync dir  
+  views.view.addons                                 Only         
+                                                    in sync dir  
+  views.view.bb_api_keys                            Only         
+                                                    in sync dir  
+  views.view.bb_environments                        Only         
+                                                    in sync dir  
+  views.view.bb_service_accounts                    Only         
+                                                    in sync dir  
+  views.view.bb_terms                               Only         
+                                                    in sync dir  
+  views.view.bb_ticket_templates                    Only         
+                                                    in sync dir  
+  views.view.bb_ticket_triggers                     Only         
+                                                    in sync dir  
+  views.view.bb_webhooks                            Only         
+                                                    in sync dir  
+  views.view.conductor_tickets                      Only         
+                                                    in sync dir  
+  views.view.conductors                             Only         
+                                                    in sync dir  
+  views.view.files                                  Only         
+                                                    in sync dir  
+  views.view.groups                                 Only         
+                                                    in sync dir  
+  views.view.machines                               Only         
+                                                    in sync dir  
+  views.view.project_board                          Only         
+                                                    in sync dir  
+  views.view.project_overview                       Only         
+                                                    in sync dir  
+  views.view.projects                               Only         
+                                                    in sync dir  
+  views.view.runs                                   Only         
+                                                    in sync dir  
+  views.view.ticket_comments                        Only         
+                                                    in sync dir  
+  views.view.ticket_relations                       Only         
+                                                    in sync dir  
+  views.view.ticket_runs                            Only         
+                                                    in sync dir  
+  views.view.ticket_testing                         Only         
+                                                    in sync dir  
+  views.view.tickets                                Only         
+                                                    in sync dir  
+  views.view.user_admin_people                      Only         
+                                                    in sync dir  
+  views.view.watchdog                               Only         
+                                                    in sync dir  
+  views.view.who_s_new                              Only         
+                                                    in sync dir  
+  views.view.who_s_online                           Only         
+                                                    in sync dir  
+  views.view.worklog                                Only         
+                                                    in sync dir  
+ ------------------------------------------------- ------------- 
