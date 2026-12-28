@@ -56,7 +56,10 @@ final class ThreadListToolTest extends ThreadToolTestBase {
     $page = $this->outputs($this->runTool('bakers_thread_list', $input + ['ticket' => $ticket->getIdentifier()]));
     self::assertSame([$second->uuid()], array_column($page['threads'], 'uuid'));
     self::assertSame($ticket->getIdentifier(), $page['threads'][0]['ticket']);
-    $next = $this->outputs($this->runTool('bakers_thread_list', $input + ['ticket' => $ticket->uuid(), 'offset' => $page['next_offset']]));
+    $next = $this->outputs($this->runTool('bakers_thread_list', $input + [
+      'ticket' => $ticket->uuid(),
+      'offset' => $page['next_offset'],
+    ]));
     self::assertSame([$first->uuid()], array_column($next['threads'], 'uuid'));
     self::assertNull($next['next_offset']);
   }

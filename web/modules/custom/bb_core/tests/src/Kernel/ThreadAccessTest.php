@@ -178,7 +178,7 @@ final class ThreadAccessTest extends KernelTestBase {
   }
 
   /**
-   * A deleted ticket leaves its thread, which JSON:API then reports without one.
+   * A deleted ticket leaves its thread, which JSON:API reports without one.
    */
   public function testDeletedTicketLeavesItsThread(): void {
     $ticket = $this->fixture('a', 'bb_ticket');
