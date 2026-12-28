@@ -63,7 +63,7 @@ The header box keeps the identifier, title, labels, state, its links (**Code**, 
 
 The ticket's **labels** and its **state** are full-width rows of the header box, in that order under the title (`Labels: agent:claude`, `State: working`). Each is its own row rather than appended to the title, because a too-narrow terminal truncates a shared row and they would appear or vanish by terminal width.
 
-A piped render has no header box, so it opens with a State section, then prints the zones and the Details groups in order.
+A piped render has no header box, so it opens with a State section, then prints the zones, except Threads, and the Details groups in order.
 
 ### Markdown bodies render as Markdown
 

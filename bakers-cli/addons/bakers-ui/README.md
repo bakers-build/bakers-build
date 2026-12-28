@@ -62,10 +62,10 @@ session-scoped, memory-only store: a tab loads only missing relationships;
 refresh invalidates the active ticket data, and writes update the store.
 
 Piped full-ticket output follows the same weighted tab order: one title, then
-Overview (State, the page's zones in order, then its Details groups), Runs,
-Threads and enabled addon reports. Each screen contributes its own block, including fields it
-shares with another screen. Compact ticket views continue to print only their own
-fields.
+Overview (State, the page's zones in order without Threads, then its Details
+groups), Runs, Threads and enabled addon reports. Each screen contributes its own
+block, including fields it shares with another screen. Compact ticket views
+continue to print only their own fields.
 
 Each bar is clickable where it is drawn, and only ever at its own level: on root
 Projects a click at the column where the project bar's `Runs` would sit is inert,
