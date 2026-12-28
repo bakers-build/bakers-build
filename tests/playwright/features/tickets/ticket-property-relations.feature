@@ -41,3 +41,13 @@ Feature: Parent and Blocked by are edited inline within the ticket's project
     When I remove the inline "Parent" chip "BB-100"
     And I reload the page
     Then the inline "Parent" chips are ""
+
+  Scenario: A ticket with its own base branch takes no parent
+    Given a disposable "bb_work" ticket in state "qualification"
+    And the disposable ticket has the base branch "develop"
+    And I visit the disposable ticket
+    And I remember the inline properties for cleanup
+    When I select inline "Parent" option "BB-100 · Designbook coverage for core bakers.build entities"
+    Then the inline "Parent" says "A ticket with a parent is based on the parent's branch, feat/bb-100-designbook-coverag, and cannot have its own. Leave base_branch empty."
+    When I reload the page
+    Then the inline "Parent" chips are ""

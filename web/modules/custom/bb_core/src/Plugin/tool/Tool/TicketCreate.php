@@ -66,7 +66,7 @@ use Drupal\tool\TypedData\ListInputDefinition;
     'parent' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Parent'),
-      description: new TranslatableMarkup('Parent ticket identifier or UUID, in the same project.'),
+      description: new TranslatableMarkup('Parent ticket identifier or UUID, in the same project. The ticket is then based on the parent’s branch and takes no base_branch.'),
       required: FALSE,
     ),
     'branch_name' => new InputDefinition(
@@ -78,7 +78,7 @@ use Drupal\tool\TypedData\ListInputDefinition;
     'base_branch' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Base branch'),
-      description: new TranslatableMarkup('Branch the work is based on and merges into, e.g. develop; a valid git branch name, else nothing is created. Omitted, the base branch is the parent’s branch, else the project’s default branch, else main.'),
+      description: new TranslatableMarkup('Leave it empty; set it only when the requester asked for it. Branch the work is based on and merges into, e.g. develop; a valid git branch name, else nothing is created. Refused together with parent. Omitted, the base branch is the parent’s branch, else the project’s default branch, else main.'),
       required: FALSE,
     ),
     'assignee' => new InputDefinition(

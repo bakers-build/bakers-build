@@ -696,6 +696,11 @@ Given('the disposable ticket has the estimate {int} seconds and the origin {stri
     expect(out).toBe(String(seconds));
 });
 
+Given('the disposable ticket has the base branch {string}', async ({ page }, branch: string) => {
+    const out = lastLine(`$t = \\Drupal::service("entity.repository")->loadEntityByUuid("bb_ticket", "${subject(page).ticket}"); $t->set("base_branch_override", "${branch}")->save(); print $t->get("base_branch_override")->value;`);
+    expect(out).toBe(branch);
+});
+
 Then('the Properties offer no picker', async ({ page }) => {
     await expect(propertyForm(page).locator('[data-option-picker-name]')).toHaveCount(0);
 });
