@@ -9,10 +9,11 @@ import type { AddonSlot } from './addon-slots.js';
 /** Region → its items, in display order. */
 export type Placement = Readonly<Record<string, readonly string[]>>;
 
-/** The main area: the web canvas zones, in order. */
+/** The main area: the web canvas zones, in order, with the TUI-only Threads. */
 export const TICKET_CANVAS = [
   'Description',
   'Sub-tickets',
+  'Threads',
   'Acceptance criteria',
   'Runs',
   'Documents',
@@ -106,7 +107,7 @@ const listPlacement = (
 /** Everything above as regions, keyed like the web side of the contract test. */
 export const TICKET_PLACEMENT: Placement = {
   // The ticket's own tabs beside its single page; the web page has none.
-  tabs: ['Runs', 'Addons'],
+  tabs: ['Runs', 'Threads', 'Addons'],
   canvas: TICKET_CANVAS,
   documents: TICKET_DOCUMENTS.map((document) => document.label),
   inspector: TICKET_INSPECTOR,

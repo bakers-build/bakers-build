@@ -287,6 +287,9 @@ describe('ticket tab behaviour before the screen-per-tab migration', () => {
       #501 — coding — — just now
       #502 — review — — just now
 
+      Threads
+      Threads are not available: the ticket's project is not readable
+
       Checks
       vitest: passed
 

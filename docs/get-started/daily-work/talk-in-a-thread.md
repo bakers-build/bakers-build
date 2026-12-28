@@ -1,6 +1,6 @@
 # Talk to an agent in a thread
 
-**Ask an agent about the project without creating a ticket.** A thread runs on your own runner and reads the project checkout. To let it change something, [give it a worktree](/get-started/daily-work/give-a-thread-a-worktree) or [a throwaway sandbox](#choose-the-agent-and-the-runtime).
+**Ask an agent about the project, or [about a ticket](/get-started/daily-work/talk-about-a-ticket).** A thread runs on your own runner and reads the project checkout. To let it change something, [give it a worktree](/get-started/daily-work/give-a-thread-a-worktree) or [a throwaway sandbox](#choose-the-agent-and-the-runtime).
 
 **You need:** a running runner of your own with [herdr](/addons/herdr#threads), [herdr-core](/addons/herdr-core#threads), [Orca](/addons/orca#threads) or [Rex](/addons/rex#threads), and a default agent that can [hold a conversation](/addons/agents#good-to-know).
 

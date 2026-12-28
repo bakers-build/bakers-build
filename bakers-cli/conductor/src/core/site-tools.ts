@@ -2,7 +2,8 @@
 // conductor's own credentials. Only the allowlist is served, under the plain
 // name. Reads go to any project; writes stay in the run ticket's project, except
 // a create in another project and updates of the tickets the run created there.
-// A thread's writes stay in its project without exception.
+// A thread's writes stay in its project without exception, and it never changes
+// the state of the ticket it is about.
 
 import type { ConductorLogger } from '@bakers-build/core';
 import type { SiteToolClient } from '../plugins/remote.js';
@@ -152,6 +153,11 @@ export function siteToolProxy(
       if (name === 'bakers_label_list' && workspace && blank(scoped.workspace))
         scoped.workspace = workspace;
 
+      const about = binding.project?.ticket;
+      // An empty parent is an answer: a ticket without one.
+      if (name === 'bakers_ticket_create' && about?.epic)
+        scoped.parent ??= about.uuid;
+
       const refs: Array<['ticket' | 'project', string, unknown]> = [
         ['ticket', 'ticket', scoped.ticket],
         ['ticket', 'parent', scoped.parent],
@@ -186,6 +192,21 @@ export function siteToolProxy(
         if (owner !== home)
           throw new Error(
             `${name}: ${arg} ${String(value)} belongs to project ${owner}, this run may only touch project ${home}`,
+          );
+      }
+
+      if (
+        name === 'bakers_ticket_transition' &&
+        about &&
+        !blank(scoped.state)
+      ) {
+        // Only the site knows every spelling that names a ticket.
+        const read = await client.call(`${WIRE}bakers_ticket_read`, {
+          ticket: scoped.ticket,
+        });
+        if (resultJson(read).id === about.uuid)
+          throw new Error(
+            `${name}: a thread may not change the state of the ticket it is about; leave that to the person`,
           );
       }
 

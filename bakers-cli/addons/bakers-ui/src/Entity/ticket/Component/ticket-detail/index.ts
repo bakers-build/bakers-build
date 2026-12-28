@@ -731,7 +731,7 @@ export function isReadyToTest(document: TicketDetailDocument): boolean {
  * A single-valued `bb_term` relationship's name (BAKERS-17 `ticket_type` /
  * `recipe`), resolved include → uuid like the labels; `''` when unset.
  */
-function termName(
+export function termName(
   document: TicketDetailDocument,
   name: string,
   type: string,
