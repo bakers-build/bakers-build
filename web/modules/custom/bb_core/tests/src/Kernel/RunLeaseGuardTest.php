@@ -55,7 +55,7 @@ final class RunLeaseGuardTest extends KernelTestBase {
     parent::setUp();
     $entity_types = [
       'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor',
-      'bb_ticket', 'bb_run', 'file',
+      'bb_ticket', 'bb_thread', 'bb_run', 'file',
     ];
     foreach ($entity_types as $type) {
       $this->installEntitySchema($type);

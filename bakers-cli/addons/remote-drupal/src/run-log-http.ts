@@ -120,7 +120,7 @@ function isRunWriteUrl(
   const prefix = jsonapiPrefix.startsWith('/')
     ? jsonapiPrefix
     : `/${jsonapiPrefix}`;
-  const collection = `${base.pathname.replace(/\/+$/, '')}${prefix.replace(/\/+$/, '')}/bb_run/bb_run`;
+  const collection = `${base.pathname.replace(/\/+$/, '')}${prefix.replace(/\/+$/, '')}/bb_run/ticket`;
   const path = parsed.pathname.replace(/\/+$/, '') || '/';
   if (method === 'POST') {
     return path === collection;

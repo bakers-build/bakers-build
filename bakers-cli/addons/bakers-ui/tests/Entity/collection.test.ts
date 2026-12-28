@@ -68,7 +68,7 @@ it('a SHORT page still offers next when links.next is present', async () => {
   // it is not evidence of more: `links.next` is the only thing that says.
   const page = await loadPage(
     client({ data: [{ id: 'a' }], links: { next: 'http://x' } }),
-    'bb_run/bb_run',
+    'bb_run/ticket',
     {},
     rowsFrom,
     0,
@@ -215,11 +215,11 @@ it('reading the total costs exactly one read', async () => {
 
 it('passes the path and params through to the client verbatim', async () => {
   const c = client({ data: [] });
-  await loadPage(c, 'bb_run/bb_run', { 'page[limit]': 20 }, rowsFrom, 0, {
+  await loadPage(c, 'bb_run/ticket', { 'page[limit]': 20 }, rowsFrom, 0, {
     offset: 0,
     limit: 20,
   });
-  expect(c.get).toHaveBeenCalledWith('bb_run/bb_run', {
+  expect(c.get).toHaveBeenCalledWith('bb_run/ticket', {
     'page[limit]': 20,
   });
 });

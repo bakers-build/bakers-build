@@ -90,7 +90,7 @@ export async function openMachines(owner = OWNER) {
           included: machines,
         };
       }
-      if (path === 'bb_run/bb_run') return { data: [], included: [] };
+      if (path === 'bb_run/ticket') return { data: [], included: [] };
       return { data: [] };
     },
     update: async (...args: unknown[]) => {

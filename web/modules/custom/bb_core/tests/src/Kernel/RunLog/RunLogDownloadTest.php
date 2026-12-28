@@ -13,8 +13,8 @@ use Drupal\Tests\bb_core\Kernel\WorkspaceFixtureTrait;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\file\FileInterface;
 use Drupal\bb_core\Access\WorkspaceResolverInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
@@ -77,7 +77,7 @@ final class RunLogDownloadTest extends KernelTestBase {
     $this->setSetting('file_private_path', $this->siteDirectory . '/private');
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_run', 'file',
+      'bb_project', 'bb_ticket', 'bb_thread', 'bb_run', 'file',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -495,7 +495,7 @@ final class RunLogDownloadTest extends KernelTestBase {
     $run->set('log', 'transcript body');
     $run->save();
     $membership = $this->memberOfTheWorkspace($run);
-    $url = Url::fromRoute('jsonapi.bb_run--bb_run.individual', [
+    $url = Url::fromRoute('jsonapi.bb_run--ticket.individual', [
       'entity' => $run->uuid(),
     ])->toString() . '?include=log_file';
     $response = $this->requestAs($membership['member'], $url);
@@ -544,7 +544,7 @@ final class RunLogDownloadTest extends KernelTestBase {
    * @return array{workspace: \Drupal\bb_core\Entity\BbWorkspaceInterface, member: \Drupal\user\UserInterface}
    *   The workspace and the saved account.
    */
-  private function memberOfTheWorkspace(BbRunInterface $run): array {
+  private function memberOfTheWorkspace(TicketRun $run): array {
     $workspace = $this->container->get(WorkspaceResolverInterface::class)->resolve($run);
     self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
     $member = $this->createAccount('member', []);
@@ -611,7 +611,7 @@ final class RunLogDownloadTest extends KernelTestBase {
    * arbitrary placeholder here would 404 before the route's own access check
    * ever runs.
    */
-  private function downloadUrl(BbRunInterface $run, BbWorkspaceInterface $workspace, string $kind): string {
+  private function downloadUrl(TicketRun $run, BbWorkspaceInterface $workspace, string $kind): string {
     return Url::fromRoute('bb_core.run_log_download', [
       'bb_workspace' => $workspace->getSlug(),
       'bb_run' => $run->uuid(),
@@ -687,7 +687,7 @@ final class RunLogDownloadTest extends KernelTestBase {
   /**
    * Plants a leftover plaintext `.log` and points the run at it.
    */
-  private function plantLegacyPlaintextLog(BbRunInterface $run, string $payload): FileInterface {
+  private function plantLegacyPlaintextLog(TicketRun $run, string $payload): FileInterface {
     $workspace = $this->container->get(WorkspaceResolverInterface::class)->resolve($run);
     self::assertInstanceOf(BbWorkspaceInterface::class, $workspace);
     $directory = sprintf('private://bakers-run-logs/%s/%s', $workspace->uuid(), $run->uuid());

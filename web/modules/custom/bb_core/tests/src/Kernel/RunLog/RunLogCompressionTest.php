@@ -70,7 +70,7 @@ final class RunLogCompressionTest extends KernelTestBase {
     $this->setSetting('file_private_path', $this->siteDirectory . '/private');
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_project',
-      'bb_ticket', 'bb_run', 'file',
+      'bb_ticket', 'bb_thread', 'bb_conductor', 'bb_run', 'file',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -81,7 +81,7 @@ final class RunLogCompressionTest extends KernelTestBase {
     $this->container->get('router.builder')->rebuild();
     // Uid 1 bypasses access; consume it so later accounts are ordinary.
     $this->createAccount('root', []);
-    $this->writer = $this->createAccount('writer', ['administer bakers']);
+    $this->writer = $this->createAccount('writer', ['administer bakers', 'register bakers conductor']);
   }
 
   /**
@@ -148,6 +148,44 @@ final class RunLogCompressionTest extends KernelTestBase {
   }
 
   /**
+   * A thread's run takes gzip too, and each kind shows only its own fields.
+   */
+  public function testThreadRunHasItsOwnResource(): void {
+    $ticket_run = $this->createRunInWorkspace();
+    $ticket = $ticket_run->get('ticket_id')->entity;
+    self::assertInstanceOf(BbTicketInterface::class, $ticket);
+    $types = $this->container->get('entity_type.manager');
+    $conductor = $types->getStorage('bb_conductor')->create([
+      'conductor_id' => 'c', 'label' => 'c', 'owner_user_id' => $this->writer->id(), 'project_id' => $ticket->getProjectId(),
+    ]);
+    $conductor->save();
+    $thread = $types->getStorage('bb_thread')->create([
+      'title' => 'T', 'state' => 'running', 'project_id' => $ticket->getProjectId(), 'conductor_id' => $conductor->id(),
+    ]);
+    $thread->save();
+    $run = $types->getStorage('bb_run')->create([
+      'type' => 'thread', 'thread_id' => $thread->id(), 'conductor_id' => $conductor->id(), 'state' => 'running',
+    ]);
+    $run->save();
+    $document = static fn (string $type, ?string $uuid): string => json_encode([
+      'data' => ['type' => $type, 'id' => $uuid, 'attributes' => ['worktree_path' => '/tmp/t']],
+    ], JSON_THROW_ON_ERROR);
+
+    $response = $this->requestGzip('PATCH', '/jsonapi/bb_run/thread/' . $run->uuid(), $document('bb_run--thread', $run->uuid()), $this->writer);
+    self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+    $data = json_decode((string) $response->getContent(), TRUE)['data'];
+    self::assertSame('/tmp/t', $data['attributes']['worktree_path']);
+    self::assertArrayHasKey('thread_id', $data['relationships']);
+    self::assertArrayNotHasKey('ticket_id', $data['relationships']);
+
+    $response = $this->requestGzip('PATCH', $this->runUrl($ticket_run), $document('bb_run--ticket', $ticket_run->uuid()), $this->writer);
+    $data = json_decode((string) $response->getContent(), TRUE)['data'];
+    self::assertArrayHasKey('ticket_id', $data['relationships']);
+    self::assertArrayNotHasKey('thread_id', $data['relationships']);
+    self::assertArrayNotHasKey('type', $data['attributes'] + $data['relationships']);
+  }
+
+  /**
    * Content-Encoding tokens are case-insensitive (RFC 9110).
    */
   public function testGzipContentEncodingIsCaseInsensitive(): void {
@@ -195,11 +233,11 @@ final class RunLogCompressionTest extends KernelTestBase {
   public function testGzipPostReachesJsonApiValidation(): void {
     $json = json_encode([
       'data' => [
-        'type' => 'bb_run--bb_run',
+        'type' => 'bb_run--ticket',
         'attributes' => ['log' => 'from create'],
       ],
     ], JSON_THROW_ON_ERROR);
-    $response = $this->requestGzip('POST', '/jsonapi/bb_run/bb_run', $json, $this->writer);
+    $response = $this->requestGzip('POST', '/jsonapi/bb_run/ticket', $json, $this->writer);
     self::assertSame(422, $response->getStatusCode(), (string) $response->getContent());
   }
 
@@ -519,7 +557,7 @@ final class RunLogCompressionTest extends KernelTestBase {
   private function runDocument(BbRunInterface $run, array $attributes): string {
     return json_encode([
       'data' => [
-        'type' => 'bb_run--bb_run',
+        'type' => 'bb_run--ticket',
         'id' => $run->uuid(),
         'attributes' => $attributes,
       ],
@@ -533,7 +571,7 @@ final class RunLogCompressionTest extends KernelTestBase {
    *   Run whose uuid is placed in the path.
    */
   private function runUrl(BbRunInterface $run): string {
-    return '/jsonapi/bb_run/bb_run/' . $run->uuid();
+    return '/jsonapi/bb_run/ticket/' . $run->uuid();
   }
 
   /**

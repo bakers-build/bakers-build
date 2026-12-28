@@ -1622,7 +1622,7 @@ describe('Conductor', () => {
     // after the ~300s lease (the old silent stall). This is NOT the BB-41
     // runaway: `failed` is a terminal sibling of `expired` and does not reopen
     // the ticket the way a fabricated `done` did (no finalizeRun client-side).
-    // The circuit breaker (server-side, TicketClaimService) then parks a
+    // The circuit breaker (server-side, FailedRunCircuitBreaker) then parks a
     // hot-looping ticket after the retry cap.
     const seed: FakeRemoteSeed = {
       tickets: {

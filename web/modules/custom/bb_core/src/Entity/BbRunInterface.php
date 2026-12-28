@@ -7,7 +7,7 @@ namespace Drupal\bb_core\Entity;
 /**
  * Defines the interface for bakers.build run entities.
  *
- * A run represents a single execution attempt of a ticket by a conductor.  It
+ * A run is a single execution attempt of a ticket or thread by a conductor.  It
  * records the lifecycle state of that attempt (claimed → running → done), the
  * identity of the processing conductor, and the claim lease
  * expiry timestamp that prevents stale runs from blocking the dispatch queue.
@@ -32,22 +32,6 @@ interface BbRunInterface extends BbContentEntityInterface {
    * Returns what this run works on, or NULL if absent.
    */
   public function getSubject(): ?RunSubjectInterface;
-
-  /**
-   * Returns the entity ID of the ticket this run is processing, or NULL.
-   *
-   * @return int|null
-   *   The ticket entity ID, or NULL if not set.
-   */
-  public function getTicketId(): ?int;
-
-  /**
-   * Returns the loaded ticket entity for this run, or NULL if absent.
-   *
-   * @return \Drupal\bb_core\Entity\BbTicketInterface|null
-   *   The ticket entity, or NULL.
-   */
-  public function getTicket(): ?BbTicketInterface;
 
   /**
    * Returns the current lifecycle state of this run.

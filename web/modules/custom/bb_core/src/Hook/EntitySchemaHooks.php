@@ -12,6 +12,8 @@ use Drupal\Core\Field\TypedData\FieldItemDataDefinition;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_core\Access\BbOgMembershipAccessControlHandler;
+use Drupal\bb_core\Entity\ThreadRun;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Field\AssigneeColorItemList;
 use Drupal\bb_core\Field\AssigneeInitialsItemList;
 use Drupal\bb_core\Field\AssigneeNameItemList;
@@ -114,9 +116,10 @@ final class EntitySchemaHooks {
    * Implements hook_entity_bundle_info().
    *
    * Kernel tests that only install the content schema still need both
-   * comment bundles; config entities cover the same ids on a full site.
+   * comment bundles; config entities cover the same ids on a full site. The
+   * kinds of run exist only here: each needs its own class and claim rules.
    *
-   * @return array<string, array<string, array{label: \Drupal\Core\StringTranslation\TranslatableMarkup}>>
+   * @return array<string, array<string, array{label: \Drupal\Core\StringTranslation\TranslatableMarkup, class?: class-string}>>
    *   Bundle info keyed by entity type then bundle.
    */
   #[Hook('entity_bundle_info')]
@@ -128,6 +131,16 @@ final class EntitySchemaHooks {
         ],
         'review' => [
           'label' => new TranslatableMarkup('Review'),
+        ],
+      ],
+      'bb_run' => [
+        'ticket' => [
+          'label' => new TranslatableMarkup('Ticket run'),
+          'class' => TicketRun::class,
+        ],
+        'thread' => [
+          'label' => new TranslatableMarkup('Thread run'),
+          'class' => ThreadRun::class,
         ],
       ],
     ];

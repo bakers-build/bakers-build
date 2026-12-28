@@ -25,7 +25,7 @@ function fakeClient(doc: unknown): {
 }
 
 const RUN: JsonApiResource = {
-  type: 'bb_run--bb_run',
+  type: 'bb_run--ticket',
   id: 'r1',
   attributes: {
     drupal_internal__id: 844,
@@ -51,7 +51,7 @@ it('queries bb_run scoped to the project, sorted/paged/included', async () => {
   // A PAGE since BB-292: rows plus `hasNext` off the document's `links.next`.
   const page = await loadProjectRuns(client, 'proj-1', { closed: false });
 
-  expect(captured.path).toBe('bb_run/bb_run');
+  expect(captured.path).toBe('bb_run/ticket');
   const qs = decodeURIComponent(
     (captured.params as DrupalJsonApiParams).getQueryString(),
   );
@@ -158,7 +158,7 @@ const run = (
   attributes: Record<string, unknown>,
 ): JsonApiResource => ({
   id,
-  type: 'bb_run--bb_run',
+  type: 'bb_run--ticket',
   attributes,
   relationships: { ticket_id: { data: { id: 't1' } } },
 });

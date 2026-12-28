@@ -60,7 +60,7 @@ async function collect(
       .initializeWithQueryObject(params.getQueryObject())
       .addPageLimit(PAGE)
       .addPageOffset(offset);
-    const raw = await client.get(`${type}/${type}`, query);
+    const raw = await client.get(type.replace('--', '/'), query);
     if (!raw || typeof raw !== 'object' || !('data' in raw) || !rows(raw.data))
       throw new Error(`Invalid ${type} collection response.`);
     const page = raw as Page;
@@ -72,8 +72,7 @@ async function collect(
   const take = (page: Page, offset: number): number | null => {
     if (page.meta?.omitted) complete = false;
     for (const row of page.data) {
-      if (row.type !== `${type}--${type}`)
-        throw new Error(`Unexpected resource in ${type}.`);
+      if (row.type !== type) throw new Error(`Unexpected resource in ${type}.`);
       data.set(row.id, row);
     }
     for (const row of page.included ?? [])
@@ -256,7 +255,7 @@ async function collectRuns(
   for (const run of runs.values()) {
     data.push({
       id: run.uuid,
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: {
         started_at: instant(run.started_at),
         closed_date: instant(run.closed_date),
@@ -336,7 +335,7 @@ export async function loadEvidence(
     .addGroup('end', 'OR')
     .addFilter('closed_date', String(historyStart / 1000), '>=', 'end')
     .addFilter('closed_date', null, 'IS NULL', 'end')
-    .addFields('bb_run--bb_run', [
+    .addFields('bb_run--ticket', [
       'owner_user_id',
       'started_at',
       'closed_date',
@@ -353,7 +352,7 @@ export async function loadEvidence(
     .addFilter('actor.id', owner, '=', 'personal')
     .addFilter('run_id.owner_user_id.id', owner, '=', 'personal')
     .addInclude(['ticket_id.project_id', 'comment_id', 'run_id'])
-    .addFields('bb_run--bb_run', ['owner_user_id'])
+    .addFields('bb_run--ticket', ['owner_user_id'])
     .addFields('bb_activity--bb_activity', [
       'created',
       'kind',
@@ -370,9 +369,9 @@ export async function loadEvidence(
   const [runPage, activityPage, worklogPage] = await Promise.all([
     // A server without the run tool keeps the slower JSON:API read.
     collectRuns(tools, owner, historyStart, end).then(
-      (page) => page ?? collect(client, 'bb_run', runParams),
+      (page) => page ?? collect(client, 'bb_run--ticket', runParams),
     ),
-    collect(client, 'bb_activity', activityParams),
+    collect(client, 'bb_activity--bb_activity', activityParams),
     collectWorklogs(tools, weekStart, weekEnd),
   ]);
   for (const [name, page] of [
@@ -462,7 +461,7 @@ export async function loadEvidence(
     ...activityPage.included
       .filter(
         (row) =>
-          row.type === 'bb_run--bb_run' &&
+          row.type === 'bb_run--ticket' &&
           relation(row, 'owner_user_id') === owner,
       )
       .map((row) => row.id),

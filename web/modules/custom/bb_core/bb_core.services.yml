@@ -202,6 +202,17 @@ services:
     arguments: ['@entity_type.manager', '@lock', '@database', '@bb_core.failed_run_circuit_breaker', '@event_dispatcher', '@bb_core.claim_project_guard']
     tags:
       - { name: bb_core.run_claim_rules }
+  bb_core.thread_claim_rules:
+    class: Drupal\bb_core\Claim\ThreadClaimRules
+    arguments: ['@entity_type.manager', '@bb_core.claim_project_guard']
+    tags:
+      # Before tickets: someone waits for the answer.
+      - { name: bb_core.run_claim_rules, priority: 10 }
+  bb_core.thread_lifecycle:
+    class: Drupal\bb_core\Thread\ThreadLifecycle
+    arguments: ['@entity_type.manager', '@lock', '@bb_core.conductor_owner_access']
+  Drupal\bb_core\Thread\ThreadLifecycle:
+    alias: bb_core.thread_lifecycle
   bb_core.claim_project_guard:
     class: Drupal\bb_core\Claim\ClaimProjectGuard
     arguments: ['@bb_core.conductor_owner_access']

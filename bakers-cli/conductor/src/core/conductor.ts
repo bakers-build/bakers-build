@@ -2288,7 +2288,7 @@ export class Conductor {
       // the way the BB-41-era fabricated `done` did, so there is no runaway.
       // Marking it now frees the ticket immediately and records *why* it
       // failed; a persistently-failing setup is then parked by the server-side
-      // circuit breaker (TicketClaimService::assertNotCircuitBroken) after the
+      // circuit breaker (FailedRunCircuitBreaker) after the
       // retry cap, not by a hot re-dispatch loop. Best-effort: a markFailed
       // that itself errors must not stop the claim loop, so it is swallowed
       // (the run then falls back to lease-expiry recovery).

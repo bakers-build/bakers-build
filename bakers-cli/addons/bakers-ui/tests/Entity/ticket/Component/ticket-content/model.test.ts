@@ -251,7 +251,7 @@ describe('the main area follows the web canvas', () => {
       started: string,
     ): JsonApiResource => ({
       id,
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: {
         state,
         state_at_start: 'working',

@@ -6,6 +6,10 @@ bb_run:
   label: bakers.build Run
   entity_type: bb_run
 
+bb_thread:
+  label: bakers.build Thread
+  entity_type: bb_thread
+
 bb_comment:
   label: bakers.build Comment
   entity_type: bb_comment

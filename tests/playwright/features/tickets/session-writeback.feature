@@ -54,9 +54,9 @@ Feature: Session-scoped writeback contracts
     Then the API response status is 403
 
   Scenario: An active session completes its own run
-    When the API client sends "PATCH" to "/jsonapi/bb_run/bb_run/{saved.session-run}":
+    When the API client sends "PATCH" to "/jsonapi/bb_run/ticket/{saved.session-run}":
       """
-      {"data":{"type":"bb_run--bb_run","id":"{saved.session-run}","attributes":{"state":"done"}}}
+      {"data":{"type":"bb_run--ticket","id":"{saved.session-run}","attributes":{"state":"done"}}}
       """
     Then the API response status is 200
     And the API document contains:

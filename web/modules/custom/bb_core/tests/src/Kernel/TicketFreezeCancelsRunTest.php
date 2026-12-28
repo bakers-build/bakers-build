@@ -78,7 +78,7 @@ final class TicketFreezeCancelsRunTest extends ClaimKernelTestBase {
 
     $claimed = $this->claimService->claimNext($this->conductor);
     self::assertNotNull($claimed);
-    self::assertSame((int) $ticket->id(), $claimed->getTicketId());
+    self::assertSame((int) $ticket->id(), (int) $claimed->get('ticket_id')->target_id);
     self::assertSame('working', $claimed->get('state_at_start')->value);
   }
 

@@ -22,7 +22,7 @@ const document = (state: string): TicketDetailDocument => ({
   included: [
     {
       id: 'run-1',
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: { state, drupal_internal__id: 42 },
     },
   ],

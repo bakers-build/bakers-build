@@ -53,7 +53,7 @@ use Symfony\Component\Yaml\Yaml;
  * nothing in the trace pointing at the form display. Measured then: adding the
  * create-project pair put `core.entity_form_display.bb_project.bb_project
  * .create` at index 5 and the vocabulary at 8, and `ddev init --provider
- * recipe-test` died at `core.entity_view_display.bb_run.bb_run.teaser`.
+ * recipe-test` died at `core.entity_view_display.bb_run.ticket.teaser`.
  * `dependencies.enforced.config` on both form displays fixed it.
  *
  * ALL OF THAT DESCRIBES THE SYMPTOM CORRECTLY AND NAMES THE WRONG LEVER. The
@@ -163,9 +163,9 @@ final class RecipeConfigInstallOrderTest extends UnitTestCase {
     'core.entity_view_display.bb_comment.bb_comment.summary_band',
     'core.entity_view_display.bb_comment.bb_comment.teaser',
     'core.entity_view_display.bb_comment.review.teaser',
-    'core.entity_view_display.bb_run.bb_run.full',
-    'core.entity_view_display.bb_run.bb_run.overlay',
-    'core.entity_view_display.bb_run.bb_run.teaser',
+    'core.entity_view_display.bb_run.ticket.full',
+    'core.entity_view_display.bb_run.ticket.overlay',
+    'core.entity_view_display.bb_run.ticket.teaser',
     'core.entity_view_display.bb_ticket.bb_ticket.full',
     'core.entity_view_display.bb_ticket.bb_ticket.inspector',
     // A template's term fields target the term bundles, as a ticket's do.

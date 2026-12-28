@@ -26,7 +26,7 @@ below, which is still the normal state rather than an oversight.
   - `core.entity_view_display.bb_ticket.bb_ticket.full.jsonata` — the body's
     three zones: About, Run history, and the handoff stream last and collapsed.
   - `core.entity_view_mode.bb_run.teaser.jsonata`
-  - `core.entity_view_display.bb_run.bb_run.teaser.jsonata` — the run ROW.
+  - `core.entity_view_display.bb_run.ticket.teaser.jsonata` — the run ROW.
   - `core.entity_view_mode.bb_comment.full.jsonata`
   - `core.entity_view_display.bb_comment.bb_comment.full.jsonata`
 - The **group detail's Overview body** (BB-587):
@@ -274,7 +274,7 @@ ddev drush en config config_inspector designbook_config_schema -y
 npx storybook-addon-designbook workflow create --workflow sync-to --params '{
   "filter": {
     "bb_ticket": ["bb_ticket"],
-    "bb_run": ["bb_run"],
+    "bb_run": ["ticket"],
     "bb_comment": ["bb_comment"],
     "view_modes": {
       "bb_ticket": ["full"],
@@ -292,7 +292,7 @@ because a display whose view-mode definition is absent cannot be imported:
 1. `core.entity_view_mode.bb_ticket.full`
 2. `core.entity_view_display.bb_ticket.bb_ticket.full`
 3. `core.entity_view_mode.bb_run.teaser`
-4. `core.entity_view_display.bb_run.bb_run.teaser`
+4. `core.entity_view_display.bb_run.ticket.teaser`
 5. `core.entity_view_mode.bb_comment.full`
 6. `core.entity_view_display.bb_comment.bb_comment.full`
 
@@ -378,7 +378,7 @@ bytes**, all of it SDC comment.
 `bb_core`'s **`BbRunRowSource`** (plugin id `bb_run_row`) is the missing
 source: `prop_types: ['unknown']`, a required `entity:bb_run` context, and one
 `list` item built cell for cell from
-`entity-mapping/bb_run.bb_run.teaser.jsonata` — glyph map, tones, the
+`entity-mapping/bb_run.ticket.teaser.jsonata` — glyph map, tones, the
 narrower item accent, the minute-precision start, the conditional `took` pair.
 The generator now binds `items: {source_id: bb_run_row, source: {}}`, and the
 same run in `teaser` renders **2913 bytes** with its state badge, its
@@ -394,7 +394,7 @@ conversion path from `unknown`, finds none, and the zone goes empty again with
 no error at all.
 
 The run itself was the ordinary config path — filter
-`{"bb_run": ["bb_run"], "view_modes": {"bb_run": ["teaser"]}}`, the
+`{"bb_run": ["ticket"], "view_modes": {"bb_run": ["teaser"]}}`, the
 existence filter kept the display and dropped the mode (the mode already
 existed; `ddev drush config:delete` on the display first, per the note below),
 one unit, one `uncovered_unit` — the same blueprint-precedence stage-4 hit

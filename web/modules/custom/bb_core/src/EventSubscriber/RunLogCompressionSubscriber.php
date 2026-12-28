@@ -19,14 +19,13 @@ use Symfony\Component\HttpKernel\KernelEvents;
 final class RunLogCompressionSubscriber implements EventSubscriberInterface {
 
   /**
-   * JSON:API collection create for bb_run.
+   * JSON:API create of a ticket's run and update of both kinds of run.
    */
-  private const POST_ROUTE = 'jsonapi.bb_run--bb_run.collection.post';
-
-  /**
-   * JSON:API individual update for bb_run.
-   */
-  private const PATCH_ROUTE = 'jsonapi.bb_run--bb_run.individual.patch';
+  private const array ROUTES = [
+    'jsonapi.bb_run--ticket.collection.post',
+    'jsonapi.bb_run--ticket.individual.patch',
+    'jsonapi.bb_run--thread.individual.patch',
+  ];
 
   /**
    * Expanded JSON ceiling passed to gzdecode().
@@ -77,8 +76,7 @@ final class RunLogCompressionSubscriber implements EventSubscriberInterface {
     if ($method !== 'POST' && $method !== 'PATCH') {
       return FALSE;
     }
-    $route = $request->attributes->get('_route');
-    return $route === self::POST_ROUTE || $route === self::PATCH_ROUTE;
+    return in_array($request->attributes->get('_route'), self::ROUTES, TRUE);
   }
 
   /**

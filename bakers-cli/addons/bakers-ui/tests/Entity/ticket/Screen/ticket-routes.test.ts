@@ -34,12 +34,12 @@ const document: TicketDetailDocument = {
   included: [
     {
       id: 'R1',
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: { status: 'running', created: '2026-01-02T00:00:00Z' },
     },
     {
       id: 'R2',
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: { status: 'done', created: '2026-01-01T00:00:00Z' },
     },
     {

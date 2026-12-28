@@ -735,6 +735,13 @@ final class BbTicket extends BbContentEntityBase implements BbTicketInterface, E
   /**
    * {@inheritdoc}
    */
+  public function getRunBundle(): string {
+    return 'ticket';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getRunStartState(): string {
     return (string) $this->get('state')->value;
   }

@@ -154,7 +154,7 @@ const ticketDetailDoc = {
     },
     {
       id: RUN,
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: {
         drupal_internal__id: 4599,
         state: 'running',

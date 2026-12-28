@@ -296,7 +296,7 @@ describe('resolveRoute — run (AC-3, Decision 2)', () => {
       get: async () => ({
         data: {
           id: RUN,
-          type: 'bb_run--bb_run',
+          type: 'bb_run--ticket',
           relationships: { ticket_id: { data: { id: TICKET } } },
         },
       }),

@@ -42,7 +42,7 @@ final class TicketWorkflowTest extends KernelTestBase {
     // bb_core presave hook, which queries bb_run to close the prior run.
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_project',
-      'bb_conductor', 'bb_ticket', 'bb_run', 'bb_comment',
+      'bb_conductor', 'bb_ticket', 'bb_thread', 'bb_run', 'bb_comment',
     ] as $type) {
       $this->installEntitySchema($type);
     }

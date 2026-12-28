@@ -1839,7 +1839,7 @@ content:
           bb_term extends ContentEntityBase directly and has no created/changed
           timestamps.
   bb_run:
-    bb_run:
+    ticket:
       title: bakers.build run
       view_modes:
         full:

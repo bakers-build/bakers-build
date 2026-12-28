@@ -6,7 +6,7 @@ namespace Drupal\bb_core\Access;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Run\ActiveRuns;
 
 /**
@@ -53,7 +53,7 @@ final class BbWriteScope {
 
     $allowed = [];
     foreach ($run_storage->loadMultiple($run_ids) as $run) {
-      if ($run instanceof BbRunInterface && $run->getTicketId() !== NULL) {
+      if ($run instanceof TicketRun && $run->getTicketId() !== NULL) {
         $allowed[$run->getTicketId()] = TRUE;
       }
     }

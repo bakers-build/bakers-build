@@ -11,9 +11,9 @@ use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Plugin\UiPatterns\Source\BbRunBreadcrumbSource;
 use Drupal\bb_core\Plugin\UiPatterns\Source\BbRunRowSource;
 use Drupal\bb_core\Routing\BbRunRouteProvider;
@@ -65,7 +65,7 @@ final class RunCanonicalViewTest extends KernelTestBase {
   /**
    * The run under test.
    */
-  private BbRunInterface $run;
+  private TicketRun $run;
 
   /**
    * {@inheritdoc}
@@ -86,7 +86,7 @@ final class RunCanonicalViewTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_comment', 'bb_run',
+      'bb_project', 'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run',
       'bb_conductor', 'bb_term', 'file',
     ] as $type) {
       $this->installEntitySchema($type);
@@ -151,7 +151,7 @@ final class RunCanonicalViewTest extends KernelTestBase {
       'state_at_start' => 'coding',
     ]);
     $run->save();
-    self::assertInstanceOf(BbRunInterface::class, $run);
+    self::assertInstanceOf(TicketRun::class, $run);
     $this->run = $run;
   }
 
@@ -208,7 +208,7 @@ final class RunCanonicalViewTest extends KernelTestBase {
     $etm->getStorage('bb_ticket')->resetCache([$this->ticket->id()]);
     $etm->getStorage('bb_run')->resetCache([$this->run->id()]);
     $reloaded = $etm->getStorage('bb_run')->load($this->run->id());
-    self::assertInstanceOf(BbRunInterface::class, $reloaded);
+    self::assertInstanceOf(TicketRun::class, $reloaded);
     $this->run = $reloaded;
 
     $html = $this->renderMode('full');
@@ -722,8 +722,8 @@ final class RunCanonicalViewTest extends KernelTestBase {
     foreach ([
       'core.entity_view_mode.bb_run.full' => $module . '/config/optional',
       'core.entity_view_mode.bb_run.overlay' => $module . '/config/optional',
-      'core.entity_view_display.bb_run.bb_run.full' => $recipe,
-      'core.entity_view_display.bb_run.bb_run.overlay' => $recipe,
+      'core.entity_view_display.bb_run.ticket.full' => $recipe,
+      'core.entity_view_display.bb_run.ticket.overlay' => $recipe,
       'core.entity_view_mode.bb_comment.full' => $module . '/config/optional',
       'core.entity_view_display.bb_comment.bb_comment.full' => $recipe,
       'core.entity_view_mode.bb_comment.teaser' => $module . '/config/optional',

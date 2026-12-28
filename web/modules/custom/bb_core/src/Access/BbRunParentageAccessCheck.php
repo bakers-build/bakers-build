@@ -10,8 +10,8 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Routing\Access\AccessInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 
 /**
  * Contradicts a nested run URL that names the wrong ticket.
@@ -43,7 +43,7 @@ final class BbRunParentageAccessCheck implements AccessInterface {
   public function access(RouteMatchInterface $route_match, AccountInterface $account): AccessResultInterface {
     $run = $route_match->getParameter('bb_run');
     $ticket = $route_match->getParameter('bb_ticket');
-    if (!$run instanceof BbRunInterface || !$ticket instanceof BbTicketInterface) {
+    if (!$run instanceof TicketRun || !$ticket instanceof BbTicketInterface) {
       return $this->notFound();
     }
 

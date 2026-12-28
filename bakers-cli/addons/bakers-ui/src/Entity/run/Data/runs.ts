@@ -174,7 +174,7 @@ type RunColumnField = (typeof RUN_COLUMNS)[number]['fields'][number];
  *
  * Membership is owned by the columns and proved exhaustive below; only the ORDER
  * is declared, because `tests/Entity/run/Data/query.test.ts` pins the emitted
- * `fields[bb_run--bb_run]=…` sequence and column order would hoist
+ * `fields[bb_run--ticket]=…` sequence and column order would hoist
  * `heartbeat`/`claim_expires_at` to third and fourth (BB-294, behaviour-neutral
  * to the bytes on the wire).
  */
@@ -199,7 +199,7 @@ type _RunRequestCoversEveryColumn = AssertExhaustive<
     : false
 >;
 
-/** What `addFields('bb_run--bb_run', …)` takes. */
+/** What `addFields('bb_run--ticket', …)` takes. */
 export const RUN_LIST_FIELDS: string[] = [
   ...RUN_LIST_ATTRIBUTES,
   ...RUN_LIST_RELATIONSHIPS,
@@ -337,7 +337,7 @@ export async function loadProjectRuns(
   });
   return loadPage(
     client,
-    'bb_run/bb_run',
+    'bb_run/ticket',
     params,
     (data, included) => {
       const ticketsById = new Map<string, JsonApiResource>();
@@ -366,7 +366,7 @@ export async function loadUserRuns(
   });
   return loadPage(
     client,
-    'bb_run/bb_run',
+    'bb_run/ticket',
     params,
     (data, included) => {
       const ticketsById = new Map<string, JsonApiResource>();
@@ -445,7 +445,7 @@ export function ticketRunRows(document: {
   // is right here — so the TICKET column resolves with no lookup table.
   if (document.data?.id) ticketsById.set(document.data.id, document.data);
   return (document.included ?? [])
-    .filter((r) => r.type === 'bb_run--bb_run')
+    .filter((r) => r.type === 'bb_run--ticket')
     .sort(compareRunsNewestFirst)
     .map((item) => mapRunData(item, ticketsById));
 }

@@ -10,7 +10,7 @@ function row(
   relations: Record<string, string> = {},
 ) {
   return {
-    type: `${type}--${type}`,
+    type: type === 'bb_run' ? 'bb_run--ticket' : `${type}--${type}`,
     id,
     attributes,
     relationships: Object.fromEntries(
@@ -152,7 +152,7 @@ async function fixture(
         },
       },
     },
-    '/jsonapi/bb_run/bb_run': {
+    '/jsonapi/bb_run/ticket': {
       data: [
         run('r1', '2026-10-11T21:00:00Z', '2026-10-12T07:00:00Z'),
         run('r2', '2026-10-12T06:00:00Z', '2026-10-12T08:00:00Z'),
@@ -174,11 +174,11 @@ async function fixture(
       ],
       links: {
         next: {
-          href: 'https://example.invalid/jsonapi/bb_run/bb_run?page[offset]=50',
+          href: 'https://example.invalid/jsonapi/bb_run/ticket?page[offset]=50',
         },
       },
     },
-    '/jsonapi/bb_run/bb_run:50': {
+    '/jsonapi/bb_run/ticket:50': {
       data: [
         run('r2', '2026-10-12T06:00:00Z', '2026-10-12T08:00:00Z'),
         run('r3', '2026-10-12T11:01:00Z', '2026-10-12T16:02:00Z'),
@@ -276,10 +276,10 @@ async function fixture(
           throw new Error('from: This input is not defined for the tool.');
         // The server knows every run's ticket, whichever page carries it.
         const known = Object.entries(documents)
-          .filter(([key]) => key.startsWith('/jsonapi/bb_run/bb_run'))
+          .filter(([key]) => key.startsWith('/jsonapi/bb_run/ticket'))
           .flatMap(([, doc]) => (doc as Doc).included ?? []);
         const body = runToolPage(
-          documents[`/jsonapi/bb_run/bb_run${offset ? `:${offset}` : ''}`] ?? {
+          documents[`/jsonapi/bb_run/ticket${offset ? `:${offset}` : ''}`] ?? {
             data: [],
           },
           known,
@@ -337,7 +337,9 @@ describe('personal track evidence', () => {
     expect(report.days[1].run_count).toBe(0);
     expect(report.tickets['ticket-a'].title).toBe('Example');
     expect(report.days[0].activities).toHaveLength(1);
-    expect(urls.some((url) => url.pathname.endsWith('/bb_run'))).toBe(false);
+    expect(urls.some((url) => url.pathname.endsWith('/bb_run/ticket'))).toBe(
+      false,
+    );
     expect(calls.filter((call) => call.name === runTool)).toEqual(
       [0, 50].map((offset) => ({
         name: runTool,
@@ -368,7 +370,7 @@ describe('personal track evidence', () => {
     ).toEqual(report);
     expect(legacy.calls.some((call) => call.name === runTool)).toBe(false);
     const runUrls = legacy.urls.filter((url) =>
-      url.pathname.endsWith('/bb_run'),
+      url.pathname.endsWith('/bb_run/ticket'),
     );
     // The first page, then one parallel wave of four.
     expect(runUrls).toHaveLength(5);
@@ -383,7 +385,7 @@ describe('personal track evidence', () => {
 
   it('discloses runs the run tool omitted', async () => {
     const { client, worklogClient } = await fixture({
-      '/jsonapi/bb_run/bb_run': {
+      '/jsonapi/bb_run/ticket': {
         data: [run('r1', '2026-10-12T06:00:00Z', '2026-10-12T07:00:00Z')],
         meta: { omitted: true },
       },
@@ -445,7 +447,7 @@ describe('personal track evidence', () => {
 
   it('uses 25-hour civil days and keeps open endpoints unknown', async () => {
     const { client, worklogClient } = await fixture({
-      '/jsonapi/bb_run/bb_run': {
+      '/jsonapi/bb_run/ticket': {
         data: [
           run('dst', '2026-10-24T22:00:00Z', '2026-10-25T23:00:00Z'),
           run('open', '2026-10-25T12:00:00Z', null),
@@ -470,7 +472,7 @@ describe('personal track evidence', () => {
 
   it('never reports omitted or unplaceable run evidence as verified zero', async () => {
     const { client, worklogClient } = await fixture({
-      '/jsonapi/bb_run/bb_run': {
+      '/jsonapi/bb_run/ticket': {
         data: [run('bad', null, null)],
         meta: { omitted: { detail: 'Not all resources are available' } },
       },
@@ -485,7 +487,7 @@ describe('personal track evidence', () => {
 
   it('fails a later page without returning a partial success', async () => {
     const { client, worklogClient } = await fixture({
-      '/jsonapi/bb_run/bb_run:50': new Error('page unavailable'),
+      '/jsonapi/bb_run/ticket:50': new Error('page unavailable'),
     });
     await expect(
       loadEvidence(client, selection, worklogClient),
@@ -506,10 +508,10 @@ describe('personal track evidence', () => {
 it('does not silently turn malformed or non-advancing pages into an empty day', async () => {
   for (const page of [
     { links: {} },
-    { data: [], links: { next: '/jsonapi/bb_run/bb_run?page[offset]=0' } },
+    { data: [], links: { next: '/jsonapi/bb_run/ticket?page[offset]=0' } },
   ]) {
     const { client, worklogClient } = await fixture({
-      '/jsonapi/bb_run/bb_run': page,
+      '/jsonapi/bb_run/ticket': page,
     });
     await expect(
       loadEvidence(client, selection, worklogClient),
@@ -519,9 +521,9 @@ it('does not silently turn malformed or non-advancing pages into an empty day', 
 
 it('keeps pagination after an empty access-filtered page and discloses omitted worklogs independently', async () => {
   const { client, worklogClient } = await fixture({
-    '/jsonapi/bb_run/bb_run': {
+    '/jsonapi/bb_run/ticket': {
       data: [],
-      links: { next: '/jsonapi/bb_run/bb_run?page[offset]=50' },
+      links: { next: '/jsonapi/bb_run/ticket?page[offset]=50' },
     },
     worklogs: page([], { omitted: true }),
   });
@@ -570,7 +572,7 @@ it('discloses an invalid worklog state instead of reporting verified zero bookin
 
 it('does not claim a completed gap or a known count on later dates after an unknown endpoint', async () => {
   const { client, worklogClient } = await fixture({
-    '/jsonapi/bb_run/bb_run': {
+    '/jsonapi/bb_run/ticket': {
       data: [run('open', '2026-10-12T08:00:00Z', null)],
     },
   });
@@ -586,7 +588,7 @@ it('does not claim a completed gap or a known count on later dates after an unkn
 
 it('uses a 23-hour spring day and excludes runs ending exactly at its start', async () => {
   const { client, worklogClient } = await fixture({
-    '/jsonapi/bb_run/bb_run': {
+    '/jsonapi/bb_run/ticket': {
       data: [
         run('spring', '2026-03-28T23:00:00Z', '2026-03-29T22:00:00Z'),
         run('before', '2026-03-28T20:00:00Z', '2026-03-28T23:00:00Z'),
@@ -609,7 +611,7 @@ it('uses a 23-hour spring day and excludes runs ending exactly at its start', as
 it('retains a zero-duration run at the earliest historical midnight', async () => {
   const instant = '2026-09-13T22:00:00Z';
   const { client, worklogClient, urls } = await fixture(
-    { '/jsonapi/bb_run/bb_run': { data: [run('instant', instant, instant)] } },
+    { '/jsonapi/bb_run/ticket': { data: [run('instant', instant, instant)] } },
     { legacy: true },
   );
   const report = await loadEvidence(client, selection, worklogClient);
@@ -619,7 +621,7 @@ it('retains a zero-duration run at the earliest historical midnight', async () =
     known_duration_seconds: 0,
   });
   const query = urls.find((url) =>
-    url.pathname.endsWith('/bb_run'),
+    url.pathname.endsWith('/bb_run/ticket'),
   )?.searchParams;
   const operators = [...(query?.entries() ?? [])]
     .filter(([, value]) => value === 'closed_date')
@@ -648,7 +650,7 @@ it.each([
 ])('discloses missing %s context while retaining independent counts and totals', async (missing) => {
   const overrides: Record<string, unknown> = {};
   if (missing === 'ticket-project')
-    overrides['/jsonapi/bb_run/bb_run'] = {
+    overrides['/jsonapi/bb_run/ticket'] = {
       data: [run('r1', '2026-10-12T06:00:00Z', '2026-10-12T07:00:00Z')],
       included: [
         row(
@@ -689,7 +691,7 @@ it('filters Drupal timestamp fields with Unix seconds so real runs and activitie
   const { client, worklogClient, urls } = await fixture({}, { legacy: true });
   await loadEvidence(client, selection, worklogClient);
   const runQuery = urls.find((url) =>
-    url.pathname.endsWith('/bb_run'),
+    url.pathname.endsWith('/bb_run/ticket'),
   )!.searchParams;
   expect(runQuery.get('filter[started_at][condition][value]')).toBe(
     '1791928800',
