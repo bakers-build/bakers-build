@@ -88,14 +88,9 @@ function bb_core_post_update_valid_branch_names(): string {
 }
 
 /**
- * Installs the optional connection address without changing existing machines.
+ * Does nothing: connection_url is computed since bb_core_update_11018().
  */
 function bb_core_post_update_machine_connection_url(): void {
-  $manager = \Drupal::entityDefinitionUpdateManager();
-  if ($manager->getFieldStorageDefinition('connection_url', 'bb_machine') === NULL) {
-    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_machine')['connection_url'];
-    $manager->installFieldStorageDefinition('connection_url', 'bb_machine', 'bb_core', $definition);
-  }
 }
 
 /**

@@ -73,4 +73,14 @@ interface BbMachineInterface extends BbContentEntityInterface {
    */
   public function getSshUser(): string;
 
+  /**
+   * The address that works without the private network, NULL without one.
+   */
+  public function getDirectUrl(): ?string;
+
+  /**
+   * The SSH address in the private network, NULL while it is not in there.
+   */
+  public function getPrivateUrl(): ?string;
+
 }

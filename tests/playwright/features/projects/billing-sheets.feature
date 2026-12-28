@@ -19,6 +19,14 @@ Feature: Leads bill the open time of a billing account in billing sheets
     And the billing sheet page shows the state "Billed"
     And the billing sheet page offers no "Bill" action
 
+  Scenario: A lead creates a sheet from the Budgets tab
+    Given I am logged in as the account "north-lead"
+    When I create a sheet for "Billing sheets world" in the Budgets tab
+    Then the billing sheet row "No ticket" reads "2.0 h" under "Hours"
+    And the billing sheet page shows the state "Draft"
+    When I open the Budgets tab
+    Then the billing account "Billing sheets world" offers no sheet
+
   Scenario: A lead voids a billed sheet
     Given I am logged in as the account "north-lead"
     And the lead drafts a billing sheet of project "Billing sheets world" for "2026-12-08"

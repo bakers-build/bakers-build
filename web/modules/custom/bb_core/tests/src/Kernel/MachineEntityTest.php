@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\UserInterface;
@@ -76,22 +77,83 @@ final class MachineEntityTest extends KernelTestBase {
   }
 
   /**
-   * The field update is repeatable and keeps existing machines unchanged.
+   * The address follows the direct one, then the private network's, then none.
    */
-  public function testConnectionUrlUpdatePreservesExistingMachines(): void {
+  public function testConnectionUrlIsComputed(): void {
     $storage = $this->container->get('entity_type.manager')->getStorage('bb_machine');
-    $machine = $storage->create(['name' => 'existing', 'host_key' => 'existing']);
+    $machine = $storage->create(['name' => 'box', 'host_key' => 'Box-1']);
+    $this->assertInstanceOf(BbMachineInterface::class, $machine);
+    $url = static fn (): ?string => $machine->get('connection_url')->value;
+    $this->assertNull($url());
+    $this->assertTrue($machine->get('connection_url')->isEmpty());
+
+    $machine->set('vpn_joined', TRUE);
+    $this->assertSame('ssh://bakers@bb-box-1', $url());
+    // The registrar changes loaded entities, so no value is kept.
+    $machine->set('ssh_user', 'coder');
+    $this->assertSame('ssh://coder@bb-box-1', $url());
+    $machine->set('direct_url', 'https://example.com/box');
+    $this->assertSame('https://example.com/box', $url());
+    $this->assertSame([['value' => 'https://example.com/box']], $machine->get('connection_url')->getValue());
     $machine->save();
-    $manager = $this->container->get('entity.definition_update_manager');
-    $manager->uninstallFieldStorageDefinition($manager->getFieldStorageDefinition('connection_url', 'bb_machine'));
-    require_once DRUPAL_ROOT . '/modules/custom/bb_core/bb_core.post_update.php';
-    bb_core_post_update_machine_connection_url();
-    bb_core_post_update_machine_connection_url();
     $loaded = $storage->loadUnchanged($machine->id());
     $this->assertInstanceOf(BbMachineInterface::class, $loaded);
-    $this->assertSame('existing', $loaded->label());
-    $this->assertNull($loaded->get('connection_url')->value);
-    $this->assertNotNull($manager->getFieldStorageDefinition('connection_url', 'bb_machine'));
+    $this->assertSame('https://example.com/box', $loaded->get('connection_url')->value);
+
+    $machine->set('direct_url', NULL)->set('vpn_joined', FALSE);
+    $this->assertNull($url());
+    $machine->set('vpn_joined', TRUE)->set('host_key', 'my box');
+    $this->assertNull($url(), 'No valid host name, no address.');
+  }
+
+  /**
+   * The update sorts every stored address and is repeatable.
+   */
+  public function testMachineAddressUpdate(): void {
+    $manager = $this->container->get('entity.definition_update_manager');
+    $manager->installFieldStorageDefinition('connection_url', 'bb_machine', 'bb_core',
+      BaseFieldDefinition::create('string')->setSetting('max_length', 2048));
+    $addresses = [
+      'Own-1' => 'ssh://coder@bb-own-1:22',
+      'direct-1' => 'ssh://user@100.64.0.10:22',
+      'port-1' => 'ssh://bakers@bb-port-1:2222',
+      'bad_1' => 'ssh://bakers@bb-bad-1',
+      'https-1' => 'https://host/path',
+      'none-1' => NULL,
+    ];
+    foreach ($addresses as $host_key => $url) {
+      $this->saveMachine($host_key);
+      $this->container->get('database')->update('bb_machine')
+        ->fields(['connection_url' => $url])->condition('host_key', $host_key)->execute();
+    }
+    $this->uninstallAddressFields();
+
+    $this->runAddressUpdates();
+    $this->runAddressUpdates();
+
+    foreach ($addresses as $host_key => $url) {
+      $machine = $this->loadMachine($host_key);
+      $own = $host_key === 'Own-1';
+      $this->assertSame($own, (bool) $machine->get('vpn_joined')->value, $host_key);
+      $this->assertSame($own ? NULL : $url, $machine->get('direct_url')->value, $host_key);
+      $this->assertSame($own ? 'ssh://bakers@bb-own-1' : $url, $machine->get('connection_url')->value, $host_key);
+    }
+    $this->assertNull($manager->getFieldStorageDefinition('connection_url', 'bb_machine'));
+    $this->assertFalse($this->container->get('database')->schema()->fieldExists('bb_machine', 'connection_url'));
+    $this->assertArrayNotHasKey('bb_machine', $manager->getChangeList());
+  }
+
+  /**
+   * The update also runs before the older one ever added the address column.
+   */
+  public function testMachineAddressUpdateWithoutTheOldColumn(): void {
+    $this->saveMachine('existing');
+    $this->uninstallAddressFields();
+    $this->runAddressUpdates();
+    $machine = $this->loadMachine('existing');
+    $this->assertNull($machine->get('connection_url')->value);
+    $this->assertSame('0', $machine->get('vpn_joined')->value);
+    $this->assertArrayNotHasKey('bb_machine', $this->container->get('entity.definition_update_manager')->getChangeList());
   }
 
   /**
@@ -108,8 +170,8 @@ final class MachineEntityTest extends KernelTestBase {
       'ssh://host',
       'https://example.com/path?q=value#section',
     ] as $value) {
-      $machine->set('connection_url', $value);
-      $this->assertCount(0, $machine->validate()->getByField('connection_url'));
+      $machine->set('direct_url', $value);
+      $this->assertCount(0, $machine->validate()->getByField('direct_url'));
       $machine->save();
       $loaded = $storage->loadUnchanged($machine->id());
       $this->assertInstanceOf(BbMachineInterface::class, $loaded);
@@ -147,8 +209,8 @@ final class MachineEntityTest extends KernelTestBase {
       'https://host/' . str_repeat('a',
       2048),
     ] as $value) {
-      $machine->set('connection_url', $value);
-      $this->assertGreaterThan(0, count($machine->validate()->getByField('connection_url')), $value);
+      $machine->set('direct_url', $value);
+      $this->assertGreaterThan(0, count($machine->validate()->getByField('direct_url')), $value);
     }
   }
 
@@ -204,6 +266,44 @@ final class MachineEntityTest extends KernelTestBase {
     $this->assertInstanceOf(UserInterface::class, $user);
     $user->save();
     return $user;
+  }
+
+  /**
+   * Saves a machine with the given host key.
+   */
+  private function saveMachine(string $host_key): void {
+    $this->container->get('entity_type.manager')->getStorage('bb_machine')
+      ->create(['name' => $host_key, 'host_key' => $host_key])->save();
+  }
+
+  /**
+   * Loads the machine with the given host key.
+   */
+  private function loadMachine(string $host_key): BbMachineInterface {
+    $machines = $this->container->get('entity_type.manager')->getStorage('bb_machine')->loadByProperties(['host_key' => $host_key]);
+    $machine = reset($machines);
+    $this->assertInstanceOf(BbMachineInterface::class, $machine);
+    return $machine;
+  }
+
+  /**
+   * Takes the schema back to before the machine address update.
+   */
+  private function uninstallAddressFields(): void {
+    $manager = $this->container->get('entity.definition_update_manager');
+    foreach (['direct_url', 'vpn_joined'] as $field) {
+      $manager->uninstallFieldStorageDefinition($manager->getFieldStorageDefinition($field, 'bb_machine'));
+    }
+  }
+
+  /**
+   * Runs the machine address update, then the older one it replaces.
+   */
+  private function runAddressUpdates(): void {
+    require_once DRUPAL_ROOT . '/modules/custom/bb_core/bb_core.install';
+    require_once DRUPAL_ROOT . '/modules/custom/bb_core/bb_core.post_update.php';
+    bb_core_update_11018();
+    bb_core_post_update_machine_connection_url();
   }
 
 }

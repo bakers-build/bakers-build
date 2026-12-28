@@ -62,6 +62,22 @@ Then('the billing sheet list shows only that sheet', async ({ page }) => {
   await expect(page.locator(`table a[href$="/billing-sheets/${sheetUuid}"]`)).toBeVisible();
 });
 
+When('I open the Budgets tab', async ({ page }) => {
+  await page.goto('/bakers/insights/budgets');
+});
+
+When('I create a sheet for {string} in the Budgets tab', async ({ page }, account: string) => {
+  await page.goto('/bakers/insights/budgets');
+  await openInDialog(page, page.getByRole('link', { name: `Create sheet for ${account}`, exact: true }));
+  await page.locator('dialog[data-dialog][open]').getByRole('button', { name: 'Create sheet', exact: true }).click();
+  await page.waitForURL(/\/billing-sheets\/[0-9a-f-]{36}$/);
+});
+
+Then('the billing account {string} offers no sheet', async ({ page }, account: string) => {
+  await expect(page.getByRole('rowheader').filter({ hasText: account })).toBeVisible();
+  await expect(page.getByRole('link', { name: `Create sheet for ${account}`, exact: true })).toHaveCount(0);
+});
+
 async function confirmAction(page: import('@playwright/test').Page, action: string, reference?: string) {
   await openInDialog(page, page.getByRole('link', { name: action, exact: true }));
   const dialog = page.locator('dialog[data-dialog][open]');

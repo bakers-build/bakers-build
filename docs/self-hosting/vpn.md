@@ -153,7 +153,7 @@ at once, including access to the runners' tokens. The account's token can
 delete a machine and register it again, or a new one, with any user but `root`.
 :::
 
-A change applies to new sign-ins within a minute, and to the published address at the next runner start.
+The shown command changes at once, new sign-ins follow within a minute.
 A new owner starts with `bakers`. An older sync opens `bakers` everywhere: update it first.
 
 ## Share the network with another workspace
