@@ -186,7 +186,7 @@ bb_track.workspace.insights_billing:
   defaults:
     _controller: '\Drupal\bb_track\Controller\BillingReportController::page'
     _title: 'Insights'
-    _description: 'The billing report of this workspace.'
+    _description: 'Hours per billing account, project and ticket. Amounts are on the billing sheets.'
   requirements:
     _bb_workspace_permission: 'view bakers figure workspace_overview'
 

@@ -9,9 +9,12 @@
 } %}
 {% set detail_ink = tone == 'critical' ? 'text-state-unassigned-ink' : 'text-text-light' %}
 {% set kpi = size|default('default') == 'kpi' %}
+{#- PLAIN: label, value and detail of a report header, without a surface. -#}
+{% set plain = size|default('default') == 'plain' %}
 {% set tile_classes = kpi
   ? ['stat-tile', 'flex', 'flex-col', 'gap-1.5', 'p-group', 'bg-surface', 'border', 'border-border-2', 'rounded-sm', 'min-w-0']
   : ['stat-tile', 'flex', 'flex-col', 'gap-inline-xs', 'px-stack', 'py-stack', 'bg-surface-2', 'border', 'border-border-2', 'rounded-sm', 'min-w-[120px]'] %}
+{% if plain %}{% set tile_classes = ['stat-tile', 'flex', 'flex-col', 'min-w-0'] %}{% endif %}
 {#- GROUPED (BAKERS-520): one tile of a band that draws the border and the dividers. -#}
 {% if grouped|default(false) %}
   {% set tile_classes = tile_classes|filter(c => c not in ['border', 'border-border-2', 'rounded-sm', 'bg-surface', 'bg-surface-2']) %}
@@ -32,7 +35,7 @@
 {% endif %}
 <div{{ (attributes ?: create_attribute()).addClass(tile_classes).setAttribute('role', 'group').setAttribute('aria-label', tile_name) }}>
   {% if url|default('') is not empty %}<a href="{{ url }}" class="absolute inset-0 z-10 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" aria-label="{{ tile_name }}"></a>{% endif %}
-  {% if kpi %}
+  {% if kpi or plain %}
     <span class="flex items-center gap-1.5 text-label text-text-light">
       <span class="stat-tile__label">{{ label }}</span>
       {% if info %}
@@ -81,7 +84,7 @@
     {% elseif detail %}
       <span class="text-meta {{ detail_ink }}">{{ detail }}</span>
     {% endif %}
-    {% if not info %}
+    {% if not info and not plain %}
       <span class="stat-tile__source text-data text-text-faint font-mono break-words">{{ source }}</span>
     {% endif %}
   {% else %}

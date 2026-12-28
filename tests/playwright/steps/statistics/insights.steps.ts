@@ -10,9 +10,12 @@ import type { Page } from '@playwright/test';
 import { RAIL_ISLAND } from '../../support/shell';
 import { lastLine } from '../../support/disposable-ticket';
 
-/** The block a statistics table sits in, found by its heading. */
+/** A statistics table, found by its own name or by the heading of its block. */
 const tableBlock = (page: Page, table: string) =>
-  page.locator('section').filter({ has: page.getByRole('heading', { name: table, exact: true }) }).last();
+  page
+    .getByRole('table', { name: table, exact: true })
+    .or(page.locator('section').filter({ has: page.getByRole('heading', { name: table, exact: true }) }))
+    .last();
 
 /** Resolves once the page has navigated away from its current address. */
 const navigated = (page: Page) => {
