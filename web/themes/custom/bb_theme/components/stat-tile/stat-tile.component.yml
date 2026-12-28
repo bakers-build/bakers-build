@@ -16,7 +16,11 @@ description: >-
   branch. The kpi size lays the same figure out as the Insights answer strip
   (Figma 84:226): label and info on top, value and unit, comparison chip and
   previous value, detail line; abbreviated values carry their exact value on
-  hover and focus (Figma 90:1104).
+  hover and focus (Figma 90:1104). BAKERS-697 delta: size `plain` renders label
+  (text-label, text-text-light), value (text-stat-value) and detail (text-meta)
+  one under the other, with no surface, border, radius or padding, and does not
+  print the source; provenance stays reachable through `exact`, which works as
+  in kpi (hover, focus, Escape). default and kpi render unchanged.
 provider: bb_theme
 props:
   type: object
@@ -66,12 +70,14 @@ props:
       enum:
         - default
         - kpi
+        - plain
       title: Size
       description: >-
         `default` is the dashboard tile. `kpi` is the Insights answer-strip
         tile: the label with its info trigger on top, the value with its unit,
         the comparison chip with the previous value, and the detail line; the
-        source moves into the info disclosure.
+        source moves into the info disclosure. `plain` is the figure of a report
+        header without a surface: label, value, detail.
       default: default
     comparison:
       type: object

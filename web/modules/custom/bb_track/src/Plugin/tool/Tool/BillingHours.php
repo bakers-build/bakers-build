@@ -28,7 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'bakers_billing_hours',
   label: new TranslatableMarkup('Read billing hours'),
-  description: new TranslatableMarkup('Returns the hours of one workspace between two civil dates per billing account and project, in seconds: open (on no billing sheet), draft (on a draft sheet) and billed (on a billed sheet). Hours are recorded and approved, non-voided worklogs by work date, as in the billing report. The caller must manage billing in the workspace.'),
+  description: new TranslatableMarkup('Returns the hours of one workspace between two civil dates per billing account and project, in seconds: open (billable and on no billing sheet; time on a non-billable account is never open), draft (on a draft sheet) and billed (on a billed sheet). Hours are recorded and approved, non-voided worklogs by work date, as in the billing report. The caller must manage billing in the workspace.'),
   operation: ToolOperation::Read,
   input_definitions: [
     'workspace' => new InputDefinition('string', new TranslatableMarkup('Workspace'), new TranslatableMarkup('Workspace UUID.')),
