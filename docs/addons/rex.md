@@ -64,7 +64,7 @@ Rex has no workspace of its own and opens no layout. Remote Rex servers (`rex -S
 
 ## Threads
 
-A [thread](/runner/node#threads) is a Rex session in the project checkout, labelled `Thread: <title> · <id>`. Select it in a Rex client connected to the machine's Rex server, also from another computer. After `ssh <host>`, `rex ls` lists it, but Rex has no command of its own that opens a session in a plain terminal.
+A [thread](/get-started/daily-work/talk-in-a-thread) is a Rex session in the project checkout, labelled `Thread: <title> · <id>`. Select it in a Rex client connected to the machine's Rex server, also from another computer. After `ssh <host>`, `rex ls` lists it, but Rex has no command of its own that opens a session in a plain terminal.
 
 ## Verify
 

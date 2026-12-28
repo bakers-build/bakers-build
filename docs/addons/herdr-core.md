@@ -63,7 +63,7 @@ herdr-core has no workspace of its own and opens no layout. Remote machines (`hc
 
 ## Threads
 
-A [thread](/runner/node#threads) is a terminal named `thread-…`. Open it in herdr-app or a shell, also over SSH:
+A [thread](/get-started/daily-work/talk-in-a-thread) is a terminal named `thread-…`. Open it in herdr-app or a shell, also over SSH:
 
 ```sh
 hc ls

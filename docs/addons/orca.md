@@ -49,7 +49,7 @@ Git creates the exact ticket branch; Orca adopts the worktree after the addon re
 
 ## Threads
 
-A [thread](/runner/node#threads) is a terminal of the project checkout in Orca, titled `Thread: <title> · <id>`. Open the checkout in the Orca app and select it. From another computer, connect an Orca client to the machine; Orca describes this under [SSH and remote servers](https://www.onorca.dev/docs/ssh). Orca has no command that opens the terminal in a plain SSH session.
+A [thread](/get-started/daily-work/talk-in-a-thread) is a terminal of the project checkout in Orca, titled `Thread: <title> · <id>`. Open the checkout in the Orca app and select it. From another computer, connect an Orca client to the machine; Orca describes this under [SSH and remote servers](https://www.onorca.dev/docs/ssh). Orca has no command that opens the terminal in a plain SSH session.
 
 ## Verify
 

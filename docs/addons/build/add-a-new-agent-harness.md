@@ -24,7 +24,7 @@ The public interfaces are exported from `@bakers-build/conductor/contract`. Java
 | Preset `agents(acc)` | Return the previous candidates plus your candidate. |
 | Candidate `{ alias, agent }` | Give the integration a selectable name and its plugin. |
 | `AgentPlugin.createAgent(config)` | Construct a `BbAgent`. |
-| `launchCommand(prompt, run?, workspacePath?, tools?, env?, …, askApprovals?)` | Return the shell command; the executor starts it in the worktree. `askApprovals`, the eighth argument, is `true` for a [thread](/runner/node#threads) on the host whose agent must ask although its permissions are `yolo`. |
+| `launchCommand(prompt, run?, workspacePath?, tools?, env?, …, askApprovals?)` | Return the shell command; the executor starts it in the worktree. `askApprovals`, the eighth argument, is `true` for a [thread](/get-started/daily-work/talk-in-a-thread) on the host whose agent must ask although its permissions are `yolo`. |
 | `holdsConversation` (optional) | `true` when the command stays open for more messages after the first answer. Only such an agent runs threads. |
 | `getRunLog(worktreePath, run?)` | Return only the named run's transcript; return `''` when unavailable. |
 | `parseFootprint(log)` | Return usage metrics without throwing on missing or partial logs. |
