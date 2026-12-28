@@ -2770,34 +2770,12 @@ scenes:
   - name: project-detail-billing
     group: Screens
     section: projects
-    docs: >-
-      THE BILLING FACE (BB-666). The page header says what it holds — "Who
-      recorded time on this project is billed to" — and carries New billing
-      account top right; the content is the list alone, with no heading of its
-      own. A project owns several billing accounts and exactly one of them is
-      the project default: every ticket that links no account, and has no
-      ancestor that links one, is booked to it.
-
-
-      THE ACCOUNTS ARE A `list` OF PATTERNED ROWS, NOT A TABLE: `headline:
-      [name]`, `meta: [type, tickets]`, `right: [default, make_default, edit,
-      archive]`. An account is read one at a time, not compared down a column.
-
-
-      THE DEFAULT AND TICKET LINKS EXCLUDE EACH OTHER. The default row carries
-      the Default badge and no Archive — make another account the default first,
-      so a project always has one. An account with linked tickets offers no Make
-      default. Only an unlinked, non-default account offers both.
-
-
-      TICKETS ARE LINKED ON THE TICKET, NEVER HERE (the inspector's Billing
-      row). This face only names them in the meta line.
-
-
-      ARCHIVED ACCOUNTS STAY READABLE, collapsed below, because existing
-      bookings keep their reference. Make default, Edit and Archive are drawn
-      as `action` cells; on the server they arrive as named submit triggers of
-      the face's form.
+    docs: "The project's billing accounts as a table: terms, recorded time and
+      budget left of each, in the order of the approved screen; the server lists
+      the default first, then by name. A monthly fee shows the current month and
+      says so; red marks only an exceeded budget. A row opens the account's page
+      through one link; Make default, Archive and Edit are there. Archived
+      accounts stay in the collapsed section below."
     items:
       - scene: design-system:shell
         with:
@@ -2809,7 +2787,7 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: Billing
-                      description: Who recorded time on this project is billed to
+                      description: The billing accounts of this project, one of them the default.
                     slots:
                       tabs:
                         component: bb_theme:tabs
@@ -2817,46 +2795,37 @@ scenes:
                           label: Project sections
                           items:
                             - label: Overview
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
                               active: false
                             - label: Board
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-board
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-board
                               active: false
                             - label: Tickets
-                              url: >-
-                                /?path=/story/designbook-sections-tickets-scenes--ticket-list
+                              url: /?path=/story/designbook-sections-tickets-scenes--ticket-list
                               active: false
                             - label: Time
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-time
+                              url: /?path=/story/designbook-sections-projects-scenes--project-time
                               active: false
                             - label: Insights
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-stats
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-stats
                               active: false
                             - label: Runs
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-runs
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-runs
                               active: false
                             - label: Members
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-members
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-members
                               active: false
                             - label: Billing
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
                               active: true
                             - label: Settings
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-settings
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-settings
                               active: false
                       actions:
                         component: bb_theme:button
                         props:
                           variant: primary
-                          label: New billing account
+                          label: Add account
                           icon_only: true
                         slots:
                           icon:
@@ -2870,92 +2839,228 @@ scenes:
                       gap: lg
                     slots:
                       content:
-                        - component: bb_theme:list
+                        - component: bb_theme:zone
                           props:
-                            layout: cards
-                            spacing: comfortable
-                            pattern:
-                              headline:
-                                - name
-                              meta:
-                                - type
-                                - tickets
-                              right:
-                                - default
-                                - make_default
-                                - edit
-                                - archive
-                            items:
-                              - cells:
-                                  name:
-                                    kind: text
-                                    value: bakers.build Platform internal
-                                    emphasis: strong
-                                  type:
-                                    kind: text
-                                    value: Internal
-                                    emphasis: faint
-                                  tickets:
-                                    kind: text
-                                    value: >-
-                                      Booked for every ticket without its own
-                                      account
-                                    emphasis: faint
-                                  default:
-                                    kind: badge
-                                    label: Default
-                                    tone: running
-                                    dot: true
-                                  edit:
-                                    kind: action
-                                    label: Edit
-                                    variant: ghost
-                              - cells:
-                                  name:
-                                    kind: text
-                                    value: Kunde X maintenance
-                                    emphasis: strong
-                                  type:
-                                    kind: text
-                                    value: Time & Material
-                                    emphasis: faint
-                                  tickets:
-                                    kind: text
-                                    value: Linked to BB-12, BB-40
-                                    emphasis: faint
-                                  edit:
-                                    kind: action
-                                    label: Edit
-                                    variant: ghost
-                                  archive:
-                                    kind: action
-                                    label: Archive
-                                    variant: ghost
-                              - cells:
-                                  name:
-                                    kind: text
-                                    value: Relaunch fixed price
-                                    emphasis: strong
-                                  type:
-                                    kind: text
-                                    value: Fixed Price
-                                    emphasis: faint
-                                  tickets:
-                                    kind: text
-                                    value: No linked tickets
-                                    emphasis: faint
-                                  make_default:
-                                    kind: action
-                                    label: Make default
-                                    variant: ghost
-                                  edit:
-                                    kind: action
-                                    label: Edit
-                                    variant: ghost
-                                  archive:
-                                    kind: action
-                                    label: Archive
-                                    variant: ghost
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Billing accounts
+                            content:
+                              - component: bb_theme:table
+                                props:
+                                  variant: report
+                                  stack: true
+                                  row_links: true
+                                  columns:
+                                    - key: account
+                                      label: Account
+                                      row_header: true
+                                    - key: type
+                                      label: Type
+                                    - key: terms
+                                      label: Terms
+                                      num: true
+                                    - key: recorded
+                                      label: Recorded
+                                      num: true
+                                    - key: left
+                                      label: Budget left
+                                      num: true
+                                    - key: mark
+                                      label: ''
+                                      num: true
+                                  rows:
+                                    - cells:
+                                        account:
+                                          kind: stack
+                                          lines:
+                                            - - kind: link
+                                                value: Media Library – Changes
+                                                url: /?path=/story/designbook-sections-projects-scenes--billing-account-time-and-materials
+                                            - - kind: text
+                                                value: Since 1 Feb 2026 · 21 tickets
+                                                emphasis: faint
+                                        type:
+                                          kind: badge
+                                          label: Time & materials
+                                          tone: neutral
+                                          appearance: outline
+                                        terms:
+                                          kind: text
+                                          value: €110 / h
+                                          emphasis: strong
+                                        recorded:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €13,640
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 124.0 h
+                                                emphasis: faint
+                                        left:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €6,360
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 32% left
+                                                emphasis: faint
+                                        mark:
+                                          kind: badge
+                                          label: Default
+                                          tone: neutral
+                                    - cells:
+                                        account:
+                                          kind: stack
+                                          lines:
+                                            - - kind: link
+                                                value: Media Library – Maintenance
+                                                url: /?path=/story/designbook-sections-projects-scenes--billing-account-fixed-monthly
+                                            - - kind: text
+                                                value: Aug 2026 – Jul 2027 · 12 tickets
+                                                emphasis: faint
+                                        type:
+                                          kind: badge
+                                          label: Fixed fee · Monthly
+                                          tone: neutral
+                                          appearance: outline
+                                        terms:
+                                          kind: text
+                                          value: €4,500 / month
+                                          emphasis: strong
+                                        recorded:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €3,960
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 36.0 h this month
+                                                emphasis: faint
+                                        left:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €540
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 12% left this month
+                                                emphasis: faint
+                                    - cells:
+                                        account:
+                                          kind: stack
+                                          lines:
+                                            - - kind: link
+                                                value: Media Library – Search (WP 3)
+                                                url: /?path=/story/designbook-sections-projects-scenes--billing-account-fixed-milestones
+                                            - - kind: text
+                                                value: 3 milestones, 1 released · 9 tickets
+                                                emphasis: faint
+                                        type:
+                                          kind: badge
+                                          label: Fixed fee · Milestones
+                                          tone: neutral
+                                          appearance: outline
+                                        terms:
+                                          kind: text
+                                          value: €18,400
+                                          emphasis: strong
+                                        recorded:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €9,020
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 82.0 h
+                                                emphasis: faint
+                                        left:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €9,380
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 51% left
+                                                emphasis: faint
+                                    - cells:
+                                        account:
+                                          kind: stack
+                                          lines:
+                                            - - kind: link
+                                                value: Media Library – Accessibility audit
+                                                url: /?path=/story/designbook-sections-projects-scenes--billing-account-fixed-single
+                                            - - kind: text
+                                                value: Not released · 4 tickets
+                                                emphasis: faint
+                                        type:
+                                          kind: badge
+                                          label: Fixed fee · Single
+                                          tone: neutral
+                                          appearance: outline
+                                        terms:
+                                          kind: text
+                                          value: €8,000
+                                          emphasis: strong
+                                        recorded:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €8,580
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 78.0 h
+                                                emphasis: faint
+                                        left:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: −€580
+                                                emphasis: critical
+                                            - - kind: text
+                                                value: 7% over
+                                                emphasis: critical
+                                    - cells:
+                                        account:
+                                          kind: stack
+                                          lines:
+                                            - - kind: link
+                                                value: Media Library – Internal alignment
+                                                url: /?path=/story/designbook-sections-projects-scenes--billing-account-non-billable
+                                            - - kind: text
+                                                value: Never billed · 6 tickets
+                                                emphasis: faint
+                                        type:
+                                          kind: badge
+                                          label: Non-billable
+                                          tone: neutral
+                                          appearance: outline
+                                        terms:
+                                          kind: text
+                                          value: 40 h
+                                          emphasis: strong
+                                        recorded:
+                                          kind: text
+                                          value: 31.5 h
+                                          emphasis: strong
+                                        left:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: 8.5 h
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 21% left
+                                                emphasis: faint
+                              - component: bb_theme:text
+                                props:
+                                  text: "Each row opens the account's detail page: its budget, milestones or
+                                    months, people and billing."
+                                  size: meta
+                                  tone: light
                         - component: bb_theme:collapsible
                           props:
                             open: false
@@ -2976,11 +3081,12 @@ scenes:
                                   items:
                                     - cells:
                                         name:
-                                          kind: text
-                                          value: Pilot phase
+                                          kind: link
+                                          value: Media Library – Pilot
+                                          url: /?path=/story/designbook-sections-projects-scenes--billing-account-fixed-single
                                         type:
                                           kind: text
-                                          value: Fixed Price
+                                          value: Fixed fee · Single
                                           emphasis: faint
                                         state:
                                           kind: badge
@@ -3008,7 +3114,7 @@ scenes:
                   - component: bb_theme:page_header
                     props:
                       title: Billing
-                      description: Who recorded time on this project is billed to
+                      description: The billing accounts of this project, one of them the default.
                     slots:
                       tabs:
                         component: bb_theme:tabs
@@ -3016,46 +3122,37 @@ scenes:
                           label: Project sections
                           items:
                             - label: Overview
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-overview
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-overview
                               active: false
                             - label: Board
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-board
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-board
                               active: false
                             - label: Tickets
-                              url: >-
-                                /?path=/story/designbook-sections-tickets-scenes--ticket-list
+                              url: /?path=/story/designbook-sections-tickets-scenes--ticket-list
                               active: false
                             - label: Time
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-time
+                              url: /?path=/story/designbook-sections-projects-scenes--project-time
                               active: false
                             - label: Insights
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-stats
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-stats
                               active: false
                             - label: Runs
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-runs
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-runs
                               active: false
                             - label: Members
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-members
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-members
                               active: false
                             - label: Billing
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-billing
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-billing
                               active: true
                             - label: Settings
-                              url: >-
-                                /?path=/story/designbook-sections-projects-scenes--project-detail-settings
+                              url: /?path=/story/designbook-sections-projects-scenes--project-detail-settings
                               active: false
                       actions:
                         component: bb_theme:button
                         props:
                           variant: primary
-                          label: New billing account
+                          label: Add account
                           icon_only: true
                         slots:
                           icon:
@@ -3069,92 +3166,228 @@ scenes:
                       gap: lg
                     slots:
                       content:
-                        - component: bb_theme:list
+                        - component: bb_theme:zone
                           props:
-                            layout: cards
-                            spacing: comfortable
-                            pattern:
-                              headline:
-                                - name
-                              meta:
-                                - type
-                                - tickets
-                              right:
-                                - default
-                                - make_default
-                                - edit
-                                - archive
-                            items:
-                              - cells:
-                                  name:
-                                    kind: text
-                                    value: bakers.build Platform internal
-                                    emphasis: strong
-                                  type:
-                                    kind: text
-                                    value: Internal
-                                    emphasis: faint
-                                  tickets:
-                                    kind: text
-                                    value: >-
-                                      Booked for every ticket without its own
-                                      account
-                                    emphasis: faint
-                                  default:
-                                    kind: badge
-                                    label: Default
-                                    tone: running
-                                    dot: true
-                                  edit:
-                                    kind: action
-                                    label: Edit
-                                    variant: ghost
-                              - cells:
-                                  name:
-                                    kind: text
-                                    value: Kunde X maintenance
-                                    emphasis: strong
-                                  type:
-                                    kind: text
-                                    value: Time & Material
-                                    emphasis: faint
-                                  tickets:
-                                    kind: text
-                                    value: Linked to BB-12, BB-40
-                                    emphasis: faint
-                                  edit:
-                                    kind: action
-                                    label: Edit
-                                    variant: ghost
-                                  archive:
-                                    kind: action
-                                    label: Archive
-                                    variant: ghost
-                              - cells:
-                                  name:
-                                    kind: text
-                                    value: Relaunch fixed price
-                                    emphasis: strong
-                                  type:
-                                    kind: text
-                                    value: Fixed Price
-                                    emphasis: faint
-                                  tickets:
-                                    kind: text
-                                    value: No linked tickets
-                                    emphasis: faint
-                                  make_default:
-                                    kind: action
-                                    label: Make default
-                                    variant: ghost
-                                  edit:
-                                    kind: action
-                                    label: Edit
-                                    variant: ghost
-                                  archive:
-                                    kind: action
-                                    label: Archive
-                                    variant: ghost
+                            inset: none
+                            gap: sm
+                            columns: 1
+                          slots:
+                            heading: Billing accounts
+                            content:
+                              - component: bb_theme:table
+                                props:
+                                  variant: report
+                                  stack: true
+                                  row_links: true
+                                  columns:
+                                    - key: account
+                                      label: Account
+                                      row_header: true
+                                    - key: type
+                                      label: Type
+                                    - key: terms
+                                      label: Terms
+                                      num: true
+                                    - key: recorded
+                                      label: Recorded
+                                      num: true
+                                    - key: left
+                                      label: Budget left
+                                      num: true
+                                    - key: mark
+                                      label: ''
+                                      num: true
+                                  rows:
+                                    - cells:
+                                        account:
+                                          kind: stack
+                                          lines:
+                                            - - kind: link
+                                                value: Media Library – Changes
+                                                url: /?path=/story/designbook-sections-projects-scenes--billing-account-time-and-materials
+                                            - - kind: text
+                                                value: Since 1 Feb 2026 · 21 tickets
+                                                emphasis: faint
+                                        type:
+                                          kind: badge
+                                          label: Time & materials
+                                          tone: neutral
+                                          appearance: outline
+                                        terms:
+                                          kind: text
+                                          value: €110 / h
+                                          emphasis: strong
+                                        recorded:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €13,640
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 124.0 h
+                                                emphasis: faint
+                                        left:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €6,360
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 32% left
+                                                emphasis: faint
+                                        mark:
+                                          kind: badge
+                                          label: Default
+                                          tone: neutral
+                                    - cells:
+                                        account:
+                                          kind: stack
+                                          lines:
+                                            - - kind: link
+                                                value: Media Library – Maintenance
+                                                url: /?path=/story/designbook-sections-projects-scenes--billing-account-fixed-monthly
+                                            - - kind: text
+                                                value: Aug 2026 – Jul 2027 · 12 tickets
+                                                emphasis: faint
+                                        type:
+                                          kind: badge
+                                          label: Fixed fee · Monthly
+                                          tone: neutral
+                                          appearance: outline
+                                        terms:
+                                          kind: text
+                                          value: €4,500 / month
+                                          emphasis: strong
+                                        recorded:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €3,960
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 36.0 h this month
+                                                emphasis: faint
+                                        left:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €540
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 12% left this month
+                                                emphasis: faint
+                                    - cells:
+                                        account:
+                                          kind: stack
+                                          lines:
+                                            - - kind: link
+                                                value: Media Library – Search (WP 3)
+                                                url: /?path=/story/designbook-sections-projects-scenes--billing-account-fixed-milestones
+                                            - - kind: text
+                                                value: 3 milestones, 1 released · 9 tickets
+                                                emphasis: faint
+                                        type:
+                                          kind: badge
+                                          label: Fixed fee · Milestones
+                                          tone: neutral
+                                          appearance: outline
+                                        terms:
+                                          kind: text
+                                          value: €18,400
+                                          emphasis: strong
+                                        recorded:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €9,020
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 82.0 h
+                                                emphasis: faint
+                                        left:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €9,380
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 51% left
+                                                emphasis: faint
+                                    - cells:
+                                        account:
+                                          kind: stack
+                                          lines:
+                                            - - kind: link
+                                                value: Media Library – Accessibility audit
+                                                url: /?path=/story/designbook-sections-projects-scenes--billing-account-fixed-single
+                                            - - kind: text
+                                                value: Not released · 4 tickets
+                                                emphasis: faint
+                                        type:
+                                          kind: badge
+                                          label: Fixed fee · Single
+                                          tone: neutral
+                                          appearance: outline
+                                        terms:
+                                          kind: text
+                                          value: €8,000
+                                          emphasis: strong
+                                        recorded:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: €8,580
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 78.0 h
+                                                emphasis: faint
+                                        left:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: −€580
+                                                emphasis: critical
+                                            - - kind: text
+                                                value: 7% over
+                                                emphasis: critical
+                                    - cells:
+                                        account:
+                                          kind: stack
+                                          lines:
+                                            - - kind: link
+                                                value: Media Library – Internal alignment
+                                                url: /?path=/story/designbook-sections-projects-scenes--billing-account-non-billable
+                                            - - kind: text
+                                                value: Never billed · 6 tickets
+                                                emphasis: faint
+                                        type:
+                                          kind: badge
+                                          label: Non-billable
+                                          tone: neutral
+                                          appearance: outline
+                                        terms:
+                                          kind: text
+                                          value: 40 h
+                                          emphasis: strong
+                                        recorded:
+                                          kind: text
+                                          value: 31.5 h
+                                          emphasis: strong
+                                        left:
+                                          kind: stack
+                                          lines:
+                                            - - kind: text
+                                                value: 8.5 h
+                                                emphasis: strong
+                                            - - kind: text
+                                                value: 21% left
+                                                emphasis: faint
+                              - component: bb_theme:text
+                                props:
+                                  text: "Each row opens the account's detail page: its budget, milestones or
+                                    months, people and billing."
+                                  size: meta
+                                  tone: light
                         - component: bb_theme:collapsible
                           props:
                             open: false
@@ -3175,11 +3408,12 @@ scenes:
                                   items:
                                     - cells:
                                         name:
-                                          kind: text
-                                          value: Pilot phase
+                                          kind: link
+                                          value: Media Library – Pilot
+                                          url: /?path=/story/designbook-sections-projects-scenes--billing-account-fixed-single
                                         type:
                                           kind: text
-                                          value: Fixed Price
+                                          value: Fixed fee · Single
                                           emphasis: faint
                                         state:
                                           kind: badge
@@ -4227,12 +4461,12 @@ scenes:
   - name: billing-account-fixed-milestones
     group: Screens
     section: projects
-    docs: "Milestones in their order: billed, released and three to release, with
-      their total."
+    docs: 'Milestones in their order: billed, released and three to release, with
+      their total.'
     items:
       - scene: design-system:shell
         with:
-          overlay: ""
+          overlay: ''
           content:
             - component: bb_theme:canvas
               props:
@@ -4268,9 +4502,19 @@ scenes:
                       actions:
                         - component: bb_theme:button
                           props:
+                            variant: ghost
+                            label: Make default
+                            type: submit
+                        - component: bb_theme:button
+                          props:
+                            variant: ghost
+                            label: Archive
+                            type: submit
+                        - component: bb_theme:button
+                          props:
                             variant: neutral
                             label: Edit
-                            href: "#"
+                            href: '#'
                           slots:
                             icon:
                               - component: bb_theme:icon
@@ -5382,12 +5626,12 @@ scenes:
   - name: billing-account-non-billable
     group: Screens
     section: projects
-    docs: "A non-billable account: hours only, without money, Ready to bill or a
-      Billing panel."
+    docs: 'A non-billable account: hours only, without money, Ready to bill or a
+      Billing panel.'
     items:
       - scene: design-system:shell
         with:
-          overlay: ""
+          overlay: ''
           content:
             - component: bb_theme:canvas
               props:
@@ -5423,9 +5667,19 @@ scenes:
                       actions:
                         - component: bb_theme:button
                           props:
+                            variant: ghost
+                            label: Make default
+                            type: submit
+                        - component: bb_theme:button
+                          props:
+                            variant: ghost
+                            label: Archive
+                            type: submit
+                        - component: bb_theme:button
+                          props:
                             variant: neutral
                             label: Edit
-                            href: "#"
+                            href: '#'
                           slots:
                             icon:
                               - component: bb_theme:icon
@@ -5576,8 +5830,9 @@ scenes:
                                           emphasis: strong
                         - component: bb_theme:text
                           props:
-                            text: Time on a non-billable account is never billed and has no rate. The budget
-                              is in hours; red marks only an exceeded budget.
+                            text: Time on a non-billable account is never billed and has no rate. The
+                              budget is in hours; red marks only an exceeded
+                              budget.
                             size: meta
                             tone: light
                   - component: bb_theme:zone

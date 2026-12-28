@@ -599,6 +599,10 @@
 {% set lead_fit = listing and (columns|first).fit|default(false) %}
 {% set lead_pad = lead_fit ? { 1: 'w-11 pl-1 pr-0', 2: 'pl-2 pr-stack' } : (variant|default('') == 'report' ? { 1: 'pl-0 pr-stack' } : {}) %}
 {% set title_index = listing ? (lead_fit ? 2 : 1) : 0 %}
+{#- `row_links`: the link in the row header covers its row, which is therefore the
+    link's containing block: neither its cell nor the row header is positioned. #}
+{% set linked = row_links|default(false) %}
+{% set row_link = "text-left font-normal [&_a]:after:absolute [&_a]:after:inset-0 [&_a]:after:content-[''] " %}
 {% set listing_width = lead_fit ? { (title_index + 1): 'w-55', (title_index + 2): 'w-70', (columns|length): 'w-30' } : {} %}
 {% set title_cell = 'whitespace-normal min-w-0 [&_[data-table-stack]>span:first-child_a]:line-clamp-2' %}
 {#- `run_detail`: a run history under a ticket, its header row neutral like a
@@ -664,7 +668,7 @@
     {% set sort_aria = { 'asc': 'ascending', 'desc': 'descending', 'none': 'none' } %}
     <tr>
       {% for column in columns %}
-        <th class="text-left {{ neutral_head ? 'text-body' : 'text-label' }} {{ sort_hint|default(false) and column.sort|default('none') != 'none' ? 'text-text' : 'text-text-light' }} {{ quiet_head ? 'border-border' : 'bg-app border-border-2' }} {{ listing_width[loop.index]|default('') }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }}{{ tall_head ? ' align-top' : '' }}"
+        <th class="text-left {{ neutral_head ? 'text-body' : 'text-label' }} {{ sort_hint|default(false) and column.sort|default('none') != 'none' ? 'text-text' : 'text-text-light' }} {{ quiet_head ? 'border-border' : 'bg-app border-border-2' }} {{ listing_width[loop.index]|default('') }} {{ linked and column.key == (columns|last).key ? 'pl-stack pr-0' : lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }}{{ tall_head ? ' align-top' : '' }}"
           {%- if column.sort %} aria-sort="{{ sort_aria[column.sort]|default('none') }}"{% endif %}>
           {#- `relative` keeps the hidden word inside the table's own scroll area. #}
           {%- if column.current %}<span class="relative inline-flex items-center gap-inline-xs"><span class="w-2 h-2 shrink-0 rounded-full bg-title" aria-hidden="true"></span>{% endif -%}
@@ -705,6 +709,11 @@
       {% set row_classes = ['group', 'transition-colors', 'duration-fast', 'hover:bg-app'] %}
       {% if row.accent in ['wait', 'critical'] %}{% set row_classes = row_classes|merge(['bg-state-unassigned-tint']) %}{% endif %}
       {% if row.total %}{% set row_classes = row_classes|merge(['bg-app']) %}{% endif %}
+      {%- if linked -%}
+        {%- set row_classes = row_classes|merge(['relative']) -%}
+        {%- set head = row.cells[(columns|filter(col => col.row_header)|first).key]|default({}) -%}
+        {%- set opens = (head.kind|default('') == 'stack' ? head.lines[0][0].kind|default('') : head.kind|default('')) == 'link' -%}
+      {%- endif %}
       {% if stack %}{% set row_classes = row_classes|merge(['max-lg:flex', 'max-lg:flex-wrap', 'max-lg:items-baseline', 'max-lg:py-inline-xs']|merge(row.errors ? [] : ['max-lg:border-b', 'max-lg:border-border-2'])) %}{% endif %}
       <tr data-table-row class="{{ row_classes|join(' ') }}"{% if row.url %} data-row-url="{{ row.url }}"{% endif %}>
         {% for column in columns %}
@@ -714,7 +723,7 @@
           {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
           {#- A refused value that is no input (a link, a badge) is marked on its cell. #}
           {%- set refused = c and c.look|default('') == 'error' and c.kind not in ['input', 'entries'] -%}
-          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %}{% if refused %} data-table-refused{% if c.kind != 'link' and c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% endif %} class="{{ refused ? 'outline-1 -outline-offset-1 outline-state-unassigned ' }}{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle {{ loop.index == title_index ? title_cell : 'whitespace-nowrap' ~ (listing ? ' md:[&_[data-table-stack]>span]:flex-nowrap md:[&_span]:whitespace-nowrap' : '') }} {{ column.row_header and c and c.kind == 'stack' and not listing and not stack ? narrow_header }} {{ row.detail or row.errors ? '' : 'border-b border-border-2' }} {{ loop.first ? (listing ? 'relative' : (report ? 'relative' : 'relative pl-stack')) : '' }} {{ column.num ? 'text-right tabular-nums [&_[data-table-stack]>span]:justify-end' : '' }} {{ column.row_header ? (listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 ' ~ (row.total ? 'bg-app' : 'bg-surface') ~ ' text-left font-normal ' ~ (report ? 'max-md:static ' : '') ~ stack_row_header) : stack_value }} {{ stack_cell }}">
+          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %}{% if refused %} data-table-refused{% if c.kind != 'link' and c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% endif %} class="{{ refused ? 'outline-1 -outline-offset-1 outline-state-unassigned ' }}{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ linked and column.key == (columns|last).key ? 'pl-stack pr-0' : lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle {{ loop.index == title_index ? title_cell : 'whitespace-nowrap' ~ (listing ? ' md:[&_[data-table-stack]>span]:flex-nowrap md:[&_span]:whitespace-nowrap' : '') }} {{ column.row_header and c and c.kind == 'stack' and not listing and not stack ? narrow_header }} {{ row.detail or row.errors ? '' : 'border-b border-border-2' }} {{ loop.first and not linked ? (listing ? 'relative' : (report ? 'relative' : 'relative pl-stack')) : '' }} {{ column.num ? 'text-right tabular-nums [&_[data-table-stack]>span]:justify-end' : '' }} {{ column.row_header ? (linked ? row_link ~ (stack ? 'max-lg:basis-full max-lg:whitespace-normal' : '') : listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 ' ~ (row.total ? 'bg-app' : 'bg-surface') ~ ' text-left font-normal ' ~ (report ? 'max-md:static ' : '') ~ stack_row_header) : stack_value }} {{ stack_cell }}{{ linked and stack ? ' max-lg:pl-0' ~ (column.key == (columns|last).key ? ' max-lg:ml-auto' : '') }}">
             {%- if loop.first and not listing %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
             {%- if column.row_header and row.depth is defined -%}
               {#- A TREE ROW: indented one step per level, its disclosure a plain
@@ -735,6 +744,7 @@
                 {%- endfor -%}
               </span>
             {%- elseif c %}{% if stack and not column.row_header %}<span class="lg:hidden text-label text-text-light" aria-hidden="true">{{ column.label }}</span>{% endif %}{{ cells.cell(c) }}{% endif -%}
+          {%- if linked and column.key == (columns|last).key and opens %}<span data-table-row-arrow class="inline-flex align-middle ml-stack text-text-light" aria-hidden="true">{{ include('bb_theme:icon', { name: 'arrow-right', size: 'sm' }, with_context = false) }}</span>{% endif -%}
           </{{ cell_tag }}>
         {% endfor %}
       </tr>

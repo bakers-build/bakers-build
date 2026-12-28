@@ -85,7 +85,7 @@ bb_track.schedule:
 bb_track.account:
   path: '/_workspace/{bb_workspace}/project/{bb_project}/accounts'
   defaults:
-    _form: '\Drupal\bb_track\Form\AccountForm'
+    _controller: '\Drupal\bb_track\Controller\AccountListController::page'
     _title: 'Billing'
     _description: 'The billing accounts of this project, one of them the default.'
   requirements:
