@@ -297,26 +297,22 @@ final class TicketWriterCreateTest extends BakersToolTestBase {
   }
 
   /**
-   * A given base branch is stored and read back; an invalid one creates none.
+   * A base branch is stored whatever the type; an invalid one creates none.
    */
   public function testBaseBranchIsStoredAndReadBack(): void {
-    $parent = $this->create([
-      'title' => 'Epic',
-      'workflow' => 'bb_work',
-      'project' => $this->project->uuid(),
-    ]);
-    $created = $this->create([
-      'title' => 'Follow-up',
-      'workflow' => 'bb_work',
-      'project' => $this->project->uuid(),
-      'parent' => $parent['identifier'],
-      'base_branch' => 'develop',
-    ]);
-    self::assertSame('develop', $created['base_branch']);
-    self::assertSame($parent['identifier'], $created['parent']['identifier']);
-    $stored = $this->container->get('entity.repository')->loadEntityByUuid('bb_ticket', $created['id']);
-    self::assertInstanceOf(BbTicketInterface::class, $stored);
-    self::assertSame('develop', $this->reload($stored)->get('base_branch')->value);
+    foreach (['feature', 'ship'] as $type) {
+      $created = $this->create([
+        'title' => 'Follow-up',
+        'workflow' => 'bb_work',
+        'project' => $this->project->uuid(),
+        'type' => $type,
+        'base_branch' => 'develop',
+      ]);
+      self::assertSame('develop', $created['base_branch'], $type);
+      $stored = $this->container->get('entity.repository')->loadEntityByUuid('bb_ticket', $created['id']);
+      self::assertInstanceOf(BbTicketInterface::class, $stored);
+      self::assertSame('develop', $this->reload($stored)->get('base_branch')->value, $type);
+    }
     $before = $this->ticketCount();
     $this->assertRefused([
       'title' => 'Never',
@@ -324,6 +320,29 @@ final class TicketWriterCreateTest extends BakersToolTestBase {
       'project' => $this->project->uuid(),
       'base_branch' => 'bad..branch',
     ], 'base_branch_override');
+    self::assertSame($before, $this->ticketCount());
+  }
+
+  /**
+   * A sub-ticket takes no base branch of its own, whatever its type.
+   */
+  public function testBaseBranchWithParentCreatesNothing(): void {
+    $parent = $this->create([
+      'title' => 'Epic',
+      'workflow' => 'bb_work',
+      'project' => $this->project->uuid(),
+    ]);
+    $before = $this->ticketCount();
+    foreach (['feature', 'ship'] as $type) {
+      $this->assertRefused([
+        'title' => 'Child',
+        'workflow' => 'bb_work',
+        'project' => $this->project->uuid(),
+        'type' => $type,
+        'parent' => $parent['identifier'],
+        'base_branch' => 'next',
+      ], $parent['branch_name'] . ', and cannot have its own. Leave base_branch empty.');
+    }
     self::assertSame($before, $this->ticketCount());
   }
 

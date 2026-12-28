@@ -92,6 +92,7 @@ use Drupal\user\EntityOwnerTrait;
   ],
   admin_permission: 'administer bakers',
   base_table: 'bb_ticket',
+  constraints: ['BbParentBaseBranch' => []],
 )]
 final class BbTicket extends BbContentEntityBase implements BbTicketInterface, EntityOwnerInterface {
 
