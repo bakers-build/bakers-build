@@ -8,7 +8,7 @@ Feature: A provisioner places projects in a team a person made
 
   Background:
     Given a person leads a disposable workspace with a provisioner key
-    And the provisioner speaks as the bakers CLI "0.14.0"
+    And the provisioner speaks as the bakers CLI "0.35.0"
 
   Scenario: The provisioner places two projects in the team it adopted
     When the provisioner adds a bot to the person's team
