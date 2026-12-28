@@ -270,9 +270,25 @@ export class OrcaExecutor implements BbExecutor {
     const listed = await this.listTerminals();
     const { terminals, visualLayouts } = isRecord(listed) ? listed : {};
     const tabTitles = visualTabTitles(visualLayouts);
-    return requireRows(terminals, 'handle').some((t) =>
-      hasTitle(t, tabTitles, (title) => isThreadName(title, thread)),
-    );
+    const rows = requireRows(terminals, 'handle');
+    if (
+      rows.some((t) =>
+        hasTitle(t, tabTitles, (title) => isThreadName(title, thread)),
+      )
+    )
+      return true;
+    // A terminal no tab shows has the id `pty:…` and carries its own name. Any
+    // other keeps the name on its tab: without that one it may be the thread's.
+    if (
+      rows.some(
+        ({ tabId }) =>
+          typeof tabId === 'string' &&
+          !tabId.startsWith('pty:') &&
+          tabTitles.get(tabId) === undefined,
+      )
+    )
+      throw new Error('orca listed a terminal without the title of its tab');
+    return false;
   }
 
   /** Close every terminal of this run; best-effort unless the names say {@link TerminalNames.retried}. */

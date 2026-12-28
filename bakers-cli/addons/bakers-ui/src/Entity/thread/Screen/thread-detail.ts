@@ -50,12 +50,12 @@ function threadRows(thread: ShownThread, startError: string): string[] {
     `Owner: ${thread.owner}`,
     `Created: ${thread.created}`,
     ...(reason ? [`Reason: ${reason}`] : []),
-    // The name every executor gives a thread's terminal; the id tells equal titles apart.
+    // Clients differ in which names they allow, but every executor ends the name with this id.
     ...(state === 'running'
       ? [
           '',
           `Terminal: Thread: ${title} · ${thread.id.slice(0, 8)}`,
-          'Look for this name in your terminal client. A client may shorten the title, never the id at its end.',
+          `Look for the id ${thread.id.slice(0, 8)} at the end of the name in your terminal client. The rest may look different there.`,
         ]
       : []),
   ].flatMap((row) => row.split('\n'));

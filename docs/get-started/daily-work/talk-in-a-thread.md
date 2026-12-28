@@ -53,4 +53,5 @@ With a runtime that isolates, the agent works in a copy of the current commit, w
 - On the host the agent is told to change no code and to propose a ticket instead.
 - It has the bakers.build tools and writes only in the thread's project. Addon tools such as `ddev` need a ticket.
 - No hook, worktree or workflow step runs, and no transcript is stored.
+- End your running threads before you change the runner's executor or herdr session: the runner does not find their terminals there and ends them.
 - After a restart of the runner the agent keeps running. A restart of the machine ends the agent, but [not always the thread](/addons/bakers-ui/usage#threads).

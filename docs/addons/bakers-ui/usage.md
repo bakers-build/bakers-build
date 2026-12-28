@@ -58,12 +58,13 @@ The *current runner* is your own runner of the checkout you opened `bakers ui` i
 | `n` | Threads | Asks for a title, up to 255 characters, then creates and starts the thread on the current runner and opens it. Without a running one the form says why and saves nothing. |
 | `x` | Thread that has not ended, on your runner of this checkout | Ends it after a confirmation, also while that runner is offline. |
 
-- **Running** shows the name to look for in your terminal client. `bakers ui` opens no terminal itself. While the runner is offline, the state is marked *not checked*.
+- **Running** shows the name of its terminal. Look for the id at the end in your terminal client; herdr-core writes the rest differently. `bakers ui` opens no terminal itself. While the runner is offline, the state is marked *not checked*.
 - **New** means created but not started. The refusal is shown once, right after creating; end the thread and create another.
 - Threads on any other runner are listed without actions, your own ones included.
 
 A running thread whose terminal is gone, for example because you closed it, ends by itself with the reason *its terminal is gone*.
 
-- The runner finds the terminal by its name. Do not rename it: the thread would end, and lose a sandbox copy, while its agent goes on.
+- The runner finds the terminal by its name, in herdr-core by a label. Do not rename it: the thread would end and lose a sandbox copy. On Linux its agent ends too; on macOS it goes on without its bakers.build tools.
 - After a restart of the machine or of the terminal client the agent is gone. If the client restores the terminal with an empty shell, as herdr can, the thread stays *running* until you end it.
+- End your running threads before you change the runner's executor or herdr session. The runner looks only in the new place, so it would end them.
 - If the terminal client cannot be asked, the thread stays *running*. So does one whose agent quit in a terminal that is still open.

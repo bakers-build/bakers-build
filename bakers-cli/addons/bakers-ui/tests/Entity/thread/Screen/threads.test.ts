@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { formatActionLadder } from '../../../../src/Component/footer-actions/index.js';
 import { ThreadCreateScreen } from '../../../../src/Entity/thread/Screen/thread-create.js';
 import { ThreadDetailScreen } from '../../../../src/Entity/thread/Screen/thread-detail.js';
@@ -31,6 +31,7 @@ function checkout(): string {
   return root;
 }
 const ROOT = checkout();
+afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
 
 const served = (over: Record<string, unknown> = {}) => ({
   uuid: '1a2b3c4d-0000-4000-8000-000000000001',
@@ -369,6 +370,8 @@ describe('the thread detail', () => {
     expect(text()).toContain('Owner: cw');
     expect(text()).toContain('Created: 2026-12-28T10:00:00+01:00');
     expect(text()).toContain('Thread: Why is the build slow? · 1a2b3c4d');
+    // The rest of the name differs between clients; the id is the same everywhere.
+    expect(text()).toContain('Look for the id 1a2b3c4d');
     expect(text()).not.toContain('Reason');
   });
 

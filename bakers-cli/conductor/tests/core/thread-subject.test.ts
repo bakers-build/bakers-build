@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -506,6 +507,14 @@ describe('a running thread whose terminal is gone', () => {
     expect(s.threads.ended).toEqual([]);
   });
 
+  it('counts from the start again after a check that failed', async () => {
+    const s = await withAnswers(false, new Error('no server'), false);
+    for (let i = 0; i < 3; i++) await s.conductor.tick();
+    expect(s.hasTerminal).toHaveBeenCalledTimes(3);
+    expect(s.remote.threadRuns).toMatchObject(untouched);
+    expect(s.threads.ended).toEqual([]);
+  });
+
   it('stays running while the client cannot be asked', async () => {
     const down = new Error('no server');
     const s = await withAnswers(down, down, down);
@@ -539,14 +548,26 @@ describe('a running thread whose terminal is gone', () => {
     ]);
   });
 
-  it('stays running when its client fails before the end', async () => {
+  it('stays running with its agent when its client fails before the end', async () => {
     const s = await withAnswers(false, false, true);
+    const [run] = s.remote.threadRuns;
+    const runUuid = randomUUID();
+    if (run) run.runUuid = runUuid;
     s.threads.executor.cleanupRun = async () => {
       throw new Error('no server');
     };
-    await s.conductor.tick();
-    await s.conductor.tick();
-    expect(s.remote.threadRuns).toMatchObject(untouched);
+    const agent = spawn('sleep', ['60'], {
+      env: { ...process.env, BAKERS_RUN_UUID: runUuid },
+      stdio: 'ignore',
+    });
+    try {
+      await s.conductor.tick();
+      await s.conductor.tick();
+      expect(s.remote.threadRuns).toMatchObject(untouched);
+      expect(agent.signalCode).toBeNull();
+    } finally {
+      agent.kill('SIGKILL');
+    }
   });
 });
 

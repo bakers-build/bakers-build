@@ -1141,6 +1141,7 @@ export class Conductor {
     try {
       found = await this.threadExecutor?.hasTerminal?.(threadUuid);
     } catch (err) {
+      this.terminalMissing.delete(runUuid);
       this.logger.warn(
         { run: runUuid, thread: threadUuid, err: String(err) },
         'thread terminal check failed; the thread stays running',
@@ -1155,12 +1156,12 @@ export class Conductor {
 
   /**
    * Ends what the thread left on this machine, then closes its run; a failure is
-   * retried next tick. `gone` is why a thread that still runs has to end.
+   * retried next tick. `reason` is why a thread that still runs has to end.
    */
   private async finalizeThread(
     threads: ThreadRemote,
     { runUuid, runId, threadUuid, state }: OpenThreadRun,
-    gone?: string,
+    reason?: string,
   ): Promise<void> {
     // Known without this process having started it: no other runtime has to be asked.
     const { path } = threadCopy(threadUuid);
@@ -1174,25 +1175,26 @@ export class Conductor {
         threadUuid,
         runUuid,
         runId,
+        reason !== undefined,
       );
       // A client that fails now may still hold the agent, which then keeps its tools.
-      if (closed || !gone) this.revokeRunTools(runUuid);
+      if (closed || !reason) this.revokeRunTools(runUuid);
       // No worktree reap follows for a thread: only its open run brings the next try.
       if (!closed) return;
       await this.removeCopy({ runUuid, runId, threadUuid });
       // Read again: its owner may have ended it meanwhile, which is no failure.
       const stillRuns =
-        gone !== undefined &&
+        reason !== undefined &&
         (await threads.openRuns(this.id)).some(
           (r) => r.runUuid === runUuid && r.state === 'running',
         );
-      if (stillRuns) await threads.markFailed(runUuid, gone);
+      if (stillRuns) await threads.markFailed(runUuid, reason);
       else await threads.closeRun(runUuid);
       this.terminalMissing.delete(runUuid);
       this.runRuntimes.delete(runUuid);
       this.signalUi();
       this.logger.info(
-        { run: runUuid, thread: threadUuid, state, ...(gone ? { gone } : {}) },
+        { run: runUuid, thread: threadUuid, state, ...(reason ? { reason } : {}) },
         'thread ended',
       );
     } catch (err) {
@@ -1444,13 +1446,14 @@ export class Conductor {
    * Close one run's tab. Run-scoped (BB-183): only the `#<runId>` tab, never
    * a sibling run's. Best-effort: a close failure never mislabels the run as
    * "finalise failed" or replaces a dispatch error; it is logged and returned
-   * as `false`.
+   * as `false`. With `keepOnFailure` it also leaves the run's processes alive.
    */
   private async closeRunTab(
     executor: BbExecutor | undefined,
     key: string,
     runUuid: string,
     runId: number,
+    keepOnFailure = false,
   ): Promise<boolean> {
     let closed = true;
     try {
@@ -1461,6 +1464,7 @@ export class Conductor {
         { run: runUuid, err: String(err) },
         'run tab cleanup failed',
       );
+      if (keepOnFailure) return false;
     }
     await this.cleanupRuntime(runUuid, runId);
     // Background commands and their sandboxes outlive the closed PTY.
