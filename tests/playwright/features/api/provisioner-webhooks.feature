@@ -8,7 +8,7 @@ Feature: A provisioner connects a webhook to any group of its workspace
 
   Background:
     Given a person leads a disposable workspace with a provisioner key
-    And the provisioner speaks as the bakers CLI "0.14.0"
+    And the provisioner speaks as the bakers CLI "0.35.0"
     And the provisioner creates a group
 
   Scenario: The provisioner creates the webhook of its own group
