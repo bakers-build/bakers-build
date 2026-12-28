@@ -16,7 +16,7 @@
 
 3. **End it.** Ask your agent to end the thread. The runner closes the terminal shortly after. Closing the terminal yourself does not end the thread.
 
-**Done when:** the thread is *ended*. An ended thread cannot start again. If it ended by itself, `bakers_thread_read` returns the `reason`.
+**Done when:** the thread is *ended*. An ended thread cannot start again. `bakers_thread_read` returns the `reason` if the runner ended it.
 
 ## Choose the agent and the runtime
 
