@@ -350,16 +350,23 @@ final class BillingSheetsReadTest extends WorkTimeTestBase {
   }
 
   /**
-   * The figures leave out what the account filter does not offer.
+   * Draft and Billed count what the list shows, private projects included.
    */
-  public function testFiguresLeaveOutPrivateProjects(): void {
+  public function testFiguresCountTheListedSheetsOfPrivateProjects(): void {
     $this->worklog('2026-08-04');
     $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
-    $this->billedAt('2026-08-10 12:00:00', '2026-08-05', 3600);
-    $figures = fn(): array => array_column($this->sheets()->figures((int) $this->fixtureWorkspace()->id(), 2026, NULL, NULL), 'amount');
-    self::assertSame([8000, 8000, 8000], $figures());
+    $this->billedAt('2026-08-10 12:00:00', '2026-08-05', 7200);
+    // No team and another owner: somebody else's private project.
     $this->project->set('teams', [])->set('owner_user_id', $this->peer->id())->save();
-    self::assertSame([0, 0, 0], $figures());
+    $workspace = (int) $this->fixtureWorkspace()->id();
+    $figures = $this->sheets()->figures($workspace, 2026, NULL, NULL);
+    foreach (['draft' => 8000, 'billed' => 16000] as $state => $amount) {
+      $listed = $this->sheets()->list(['workspace' => $workspace, 'state' => $state], 10, 0);
+      self::assertSame([$amount], array_column($listed['rows'], 'amount'));
+      self::assertSame([$amount, 1], [$figures[$state]['amount'], $figures[$state]['count']], $state);
+    }
+    // As in Budgets, which does not list the account.
+    self::assertSame(0, $figures['ready']['amount']);
   }
 
   /**

@@ -30,9 +30,12 @@ final class BillingSheetProperties extends InspectorRows {
     $rate = $read['totals']['rate'];
     $heading = (string) $this->t('Properties');
     $rows = [
-      'account' => $this->chipsRow((string) $this->t('Account'), [
-        $this->text((string) $read['account']['name']),
-        $this->badge(BillingSheetFormat::type($read), 'neutral', ['outlined' => TRUE]),
+      'account' => $this->row((string) $this->t('Account'), [
+        'kind' => 'stack',
+        'lines' => [
+          [$this->text((string) $read['account']['name'])],
+          [$this->badge(BillingSheetFormat::type($read), 'neutral', ['outlined' => TRUE])],
+        ],
       ]),
       'external_id' => $this->row((string) $this->t('Account ID'), $this->text((string) $read['account']['external_id'])),
       'project' => $this->row((string) $this->t('Project'), $this->text((string) ($read['project']['name'] ?? ''))),

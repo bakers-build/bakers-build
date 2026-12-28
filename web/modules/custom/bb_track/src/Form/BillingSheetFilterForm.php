@@ -47,11 +47,13 @@ final class BillingSheetFilterForm extends FormBase {
    *   The chosen value of each.
    * @param string|null $state
    *   The state on show, kept across picks.
+   * @param array<string, list<string>> $active
+   *   The filters that differ from their default.
    *
    * @return array<string, mixed>
    *   The form.
    */
-  public function buildForm(array $form, FormStateInterface $form_state, ?Url $url = NULL, array $entries = [], array $selected = [], ?string $state = NULL): array {
+  public function buildForm(array $form, FormStateInterface $form_state, ?Url $url = NULL, array $entries = [], array $selected = [], ?string $state = NULL, array $active = []): array {
     $form['#method'] = 'get';
     $form['#action'] = $url?->toString() ?? '';
     $form['#token'] = FALSE;
@@ -76,6 +78,8 @@ final class BillingSheetFilterForm extends FormBase {
     $pickers = [];
     foreach ($entries as $key => $list) {
       $pickers[$key] = InsightsFilterForm::picker($key, (string) $labels[$key], $list, array_filter([$selected[$key]]), TRUE);
+      // A year is always selected; only another than the current one filters.
+      $pickers[$key]['#props']['prominent'] = isset($active[$key]);
     }
     $form['filters'] = [
       '#type' => 'component',

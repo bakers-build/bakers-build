@@ -50,8 +50,16 @@ final class BillingSheetDetailPage {
               '#props' => ['size' => 'lg'] + BillingSheetFormat::state($read['state']),
             ],
           ] + $this->actions($sheet, $workspace, $read['state'], $request) + [
-            'effect' => $this->zone([], ['inset' => 'none', 'description' => $this->effect($read['state'], $worklogs)]),
-          ], ['inset' => 'none', 'direction' => 'row', 'gap' => 'sm']),
+            'effect' => [
+              '#type' => 'component',
+              '#component' => 'bb_theme:text',
+              '#props' => [
+                'text' => $this->effect($read['state'], $worklogs, $read['fees'] !== []),
+                'size' => 'meta',
+                'tone' => 'faint',
+              ],
+            ],
+          ], ['inset' => 'none', 'direction' => 'row', 'gap' => 'sm', 'align' => 'middle']),
           'figures' => $this->zone(
             $this->figures($read, $worklogs),
             ['inset' => 'none', 'direction' => 'row', 'gap' => 'section'],
@@ -128,11 +136,12 @@ final class BillingSheetDetailPage {
   }
 
   /**
-   * What billing or voiding does to the sheet's worklogs.
+   * What billing or voiding does to the sheet's worklogs or fees.
    */
-  private function effect(string $state, int $worklogs): string {
+  private function effect(string $state, int $worklogs, bool $fees): string {
     return (string) match (TRUE) {
       $state === 'voided' => $this->t('This sheet is voided. What it held can be billed again.'),
+      $worklogs === 0 && !$fees => $this->t('This sheet holds no worklogs and no fees, so it cannot be billed.'),
       $worklogs === 0 && $state === 'draft' => $this->t('Billing locks the fees of this sheet. Voiding frees them again.'),
       $worklogs === 0 => $this->t('Voiding frees the fees of this sheet.'),
       $state === 'draft' => $this->formatPlural($worklogs, 'Billing locks the 1 worklog of this sheet. Voiding frees it again.', 'Billing locks the @count worklogs of this sheet. Voiding frees them again.'),

@@ -252,6 +252,22 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     foreach (['voided', 'Project work', date('Y')] as $part) {
       self::assertStringContainsString($part, $message);
     }
+    self::assertStringContainsString('created from an account in Budgets', $this->texts($page));
+  }
+
+  /**
+   * A filter looks active only when it differs from the default.
+   */
+  public function testListMarksOnlyChosenFilters(): void {
+    $this->draft()->set('number', 'BS-2020-0001')->save();
+    $active = function (array $filter): array {
+      $props = array_column($this->components($this->listPage(['filter' => $filter]), 'bb_theme:option_picker'), '#props');
+      return array_column($props, 'prominent', 'label');
+    };
+    self::assertSame(['Account' => FALSE, 'Year' => FALSE], $active([]));
+    self::assertSame(['Account' => FALSE, 'Year' => FALSE], $active(['year' => [date('Y')]]));
+    self::assertSame(['Account' => FALSE, 'Year' => TRUE], $active(['year' => ['2020']]));
+    self::assertSame(['Account' => TRUE, 'Year' => FALSE], $active(['account' => [$this->account()->uuid()]]));
   }
 
   /**
@@ -344,6 +360,18 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
   }
 
   /**
+   * A draft that lost its worklogs and has no fees claims neither.
+   */
+  public function testDetailOfAnEmptiedDraft(): void {
+    $worklog = $this->worklog('2026-08-04');
+    $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', NULL, NULL);
+    $this->sheets()->update($sheet, [], [$worklog->uuid()], NULL);
+    $texts = $this->texts($this->detail($sheet));
+    self::assertStringContainsString('This sheet holds no worklogs and no fees, so it cannot be billed.', $texts);
+    self::assertStringNotContainsString('the fees of this sheet', $texts);
+  }
+
+  /**
    * Ticket amounts add up to the sheet's amount to the cent.
    */
   public function testTicketAmountsAddUp(): void {
@@ -391,6 +419,10 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     $page = $this->detail($sheet);
     self::assertSame($expected, $this->rows($page));
     self::assertSame(['Amount', '€900', 'Fixed fee'], $this->figures($page)[3]);
+    // The account's type shares the value's cell, so it never wraps under the
+    // label.
+    $account = $this->components($page, 'bb_theme:list')[0]['#props']['items'][0]['cells'];
+    self::assertSame(['label', 'value'], array_keys($account));
 
     $this->sheets()->bill($sheet, 'INV-1');
     self::assertSame($expected, $this->rows($this->detail($sheet)));
@@ -577,18 +609,27 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
    */
   private function rows(array $page): array {
     $table = $this->components($page, 'bb_theme:table')[0]['#props'] ?? ['columns' => [], 'rows' => []];
-    $text = static fn(array $cell): string => implode(', ', array_map(
-      static fn(array $part): string => (string) ($part['value'] ?? $part['label'] ?? ''),
-      ($cell['kind'] ?? '') === 'stack' ? array_merge(...$cell['lines']) : [$cell],
-    ));
     $rows = [];
     foreach ($table['rows'] as $row) {
       $rows[] = array_map(
-        static fn(string $key): string => $text($row['cells'][$key] ?? []),
+        static fn(string $key): string => self::cellText($row['cells'][$key] ?? []),
         array_values(array_column($table['columns'], 'key')),
       );
     }
     return $rows;
+  }
+
+  /**
+   * A cell as text, a stack's parts joined.
+   *
+   * @param array<string, mixed> $cell
+   *   The cell.
+   */
+  private static function cellText(array $cell): string {
+    return implode(', ', array_map(
+      static fn(array $part): string => (string) ($part['value'] ?? $part['label'] ?? ''),
+      ($cell['kind'] ?? '') === 'stack' ? array_merge(...$cell['lines']) : [$cell],
+    ));
   }
 
   /**
@@ -624,7 +665,7 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
       $cells = $item['cells'];
       $label = $cells['label']['value'];
       unset($cells['label']);
-      $properties[$label] = implode(', ', array_map(static fn(array $cell): string => (string) ($cell['value'] ?? $cell['label']), $cells));
+      $properties[$label] = implode(', ', array_map(self::cellText(...), $cells));
     }
     return $properties;
   }

@@ -424,8 +424,9 @@ final class BillingSheets {
    * What is in draft, was billed in the year and is ready to bill.
    *
    * Drafts count whatever their year, billed sheets by their billing day in
-   * the site time zone, voided sheets never. Ready to bill is what
-   * AccountFigures says, drafts included.
+   * the site time zone, voided sheets never: all that page() lists, also of
+   * other people's private projects. Ready to bill is what AccountFigures says
+   * of accounts(), drafts included.
    *
    * Callers check mayManage() first; this method checks no permission.
    *
@@ -438,23 +439,18 @@ final class BillingSheets {
     $timezone = $this->siteTimezone();
     $start = (new \DateTimeImmutable($year . '-01-01', $timezone))->getTimestamp();
     $end = (new \DateTimeImmutable(($year + 1) . '-01-01', $timezone))->getTimestamp();
-    $accounts = $this->accounts($workspace, $project);
-    // Not the sheets of other people's private projects.
-    $offered = array_keys($accounts) ?: [0];
-    $drafts = $this->scoped($workspace, $project, $account)->condition('state', 'draft')
-      ->condition('account_id', $offered, 'IN');
+    $drafts = $this->scoped($workspace, $project, $account)->condition('state', 'draft');
     $billed = $this->scoped($workspace, $project, $account)->condition('state', 'billed')
-      ->condition('account_id', $offered, 'IN')
       ->condition('billed', $start, '>=')->condition('billed', $end, '<');
     $ready = [];
-    foreach ($accounts as $id => $entity) {
+    foreach ($this->accounts($workspace, $project) as $id => $entity) {
       if ($account === NULL || $account === $id) {
         $total = $this->figures->read($entity)['total'];
         $ready[] = [
           'name' => (string) $entity->label(),
           // Without a rate only open time is unknown; no open time is 0.
           'amount' => $total['ready_amount'] ?? ($total['ready_seconds'] === 0 ? 0 : NULL),
-          'rated' => FALSE,
+          'needs_rate' => TRUE,
         ];
       }
     }
@@ -462,7 +458,7 @@ final class BillingSheets {
       'name' => (string) $read['account']['name'],
       'amount' => $read['totals']['amount'],
       // A fixed fee lacks no rate: without a fee the sheet has no amount yet.
-      'rated' => $read['billing_type'] === 'fixed_fee',
+      'needs_rate' => $read['billing_type'] !== 'fixed_fee',
     ], $this->readAll((array) $query->execute()));
     return [
       'draft' => self::summed($sheets($drafts), TRUE),
@@ -561,8 +557,8 @@ final class BillingSheets {
   /**
    * The sum of the known amounts and the names behind the unknown ones.
    *
-   * @param list<array{name: string, amount: ?int, rated: bool}> $rows
-   *   The rows; rated says a missing amount is not for lack of a rate.
+   * @param list<array{name: string, amount: ?int, needs_rate: bool}> $rows
+   *   The rows; needs_rate says a missing amount is for lack of a rate.
    * @param bool $counted
    *   Whether to add the count and the account names.
    *
@@ -572,7 +568,7 @@ final class BillingSheets {
   private static function summed(array $rows, bool $counted): array {
     $names = static fn(array $rows): array => array_values(array_unique(array_column($rows, 'name')));
     $known = array_filter(array_column($rows, 'amount'), is_int(...));
-    $unknown = $names(array_filter($rows, static fn(array $row): bool => $row['amount'] === NULL && !$row['rated']));
+    $unknown = $names(array_filter($rows, static fn(array $row): bool => $row['amount'] === NULL && $row['needs_rate']));
     return ['amount' => $known === [] && $unknown !== [] ? NULL : array_sum($known)]
       + ($counted ? ['count' => count($rows), 'accounts' => $names($rows)] : [])
       + ['unknown' => $unknown];

@@ -90,10 +90,10 @@ final class BillingSheetListPage {
           'sheets' => $result['sheets'] === [] ? $this->empty($chosen) : $this->zone([
             'table' => $this->table($result['sheets'], $workspace),
             'pager' => $this->pager($url, $query + array_filter(['state' => $state]), $page, count($result['sheets']), $result['total']),
-            'note' => $this->zone([], [
-              'description' => (string) $this->t('A sheet is created from an account in Budgets ("Create sheet"). Reference is the invoice number in the billing system; a voided sheet frees its worklogs again.'),
-            ]),
           ], ['gap' => 'sm']),
+          'note' => $this->zone([], [
+            'description' => (string) $this->t('A sheet is created from an account in Budgets ("Create sheet"). Reference is the invoice number in the billing system; a voided sheet frees its worklogs again.'),
+          ]),
         ], ['gap' => 'lg']),
       ],
     ], ['gap' => 'lg']) + ['#cache' => ['max-age' => 0]];
@@ -169,8 +169,8 @@ final class BillingSheetListPage {
           '#props' => ['label' => (string) $this->t('State'), 'items' => $items],
         ],
       ],
-      'filters' => $this->formBuilder->getForm(BillingSheetFilterForm::class, $url, $entries, $selected, $chosen['state']),
-    ], ['direction' => 'row', 'gap' => 'sm']);
+      'filters' => $this->formBuilder->getForm(BillingSheetFilterForm::class, $url, $entries, $selected, $chosen['state'], $query['filter']),
+    ], ['direction' => 'row', 'gap' => 'sm', 'align' => 'middle']);
   }
 
   /**
