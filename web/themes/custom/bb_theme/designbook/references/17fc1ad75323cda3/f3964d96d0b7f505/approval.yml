@@ -1,0 +1,18 @@
+decided_at: '2026-12-28T14:33:17.630Z'
+fingerprint: ba39494322b44e821f3b740cd175336762cc33b8f2b0fba488754b5f54e74e27
+scope:
+  states:
+    - billing-report
+    - billing-sheet-draft
+    - billing-sheets
+    - budgets
+    - overview
+  subjects:
+    - insights-billing-report
+    - insights-billing-sheet
+    - insights-billing-sheets
+    - insights-budgets
+    - insights-overview
+  views:
+    - desktop
+status: approved
