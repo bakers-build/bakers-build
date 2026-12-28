@@ -205,6 +205,35 @@ final class ProposalsTest extends WorkTimeTestBase {
   }
 
   /**
+   * The same holds when recorded time left the discarded proposal a draft.
+   */
+  public function testUndoRefusedAfterTheRemainingDaysWereDiscarded(): void {
+    [$proposal, $monday] = $this->twoDays();
+    $this->manualRow(['submission_id' => $proposal->id(), 'state' => 'proposed', 'work_date' => '2026-08-05'])->save();
+    $this->saveDay('2026-08-03');
+    $undo = $this->discardDay('2026-08-04');
+    $this->discardAll($proposal);
+    $this->assertRefused(fn () => $this->proposals()->restore($undo));
+    self::assertSame([(int) $monday->id()], $this->liveIds());
+    self::assertSame('draft', $this->state($proposal));
+  }
+
+  /**
+   * Saving or clearing the other days is no discard: Undo still works.
+   */
+  public function testUndoAfterTheOtherDaysWereSettled(): void {
+    foreach (['save', 'clear'] as $how) {
+      [$proposal, , $tuesday] = $this->twoDays($how);
+      $undo = $this->discardDay('2026-08-03');
+      $how === 'save' ? $this->saveDay('2026-08-04') : $this->fresh($tuesday)?->delete();
+      self::assertSame($how === 'save' ? 'draft' : 'discarded', $this->state($proposal));
+      $this->proposals()->restore($undo);
+      self::assertSame('proposed', $this->state($proposal));
+      array_map(fn (int $id) => Worklog::load($id)?->delete(), $this->liveIds());
+    }
+  }
+
+  /**
    * Another employee can neither discard nor restore a day.
    */
   public function testForeignUndoIsRefused(): void {
@@ -231,16 +260,19 @@ final class ProposalsTest extends WorkTimeTestBase {
   /**
    * A proposal with one entry on Monday and one on Tuesday.
    *
+   * @param string $prefix
+   *   Sets the source keys apart from those of an earlier proposal.
+   *
    * @return array{0: \Drupal\bb_track\Entity\Submission, 1: \Drupal\bb_track\Entity\Worklog, 2: \Drupal\bb_track\Entity\Worklog}
    *   The proposal and its entries.
    */
-  private function twoDays(): array {
+  private function twoDays(string $prefix = ''): array {
     $proposal = Submission::create(['state' => 'proposed']);
     $proposal->save();
     $rows = [];
     foreach (['monday' => '2026-08-03', 'tuesday' => '2026-08-04'] as $key => $date) {
       $rows[] = $this->container->get('bb_track.activity_input')
-        ->input(['work_date' => $date, 'submission_id' => (int) $proposal->id()] + $this->activity($key));
+        ->input(['work_date' => $date, 'submission_id' => (int) $proposal->id()] + $this->activity($prefix . $key));
     }
     return [$proposal, ...$rows];
   }
@@ -269,7 +301,7 @@ final class ProposalsTest extends WorkTimeTestBase {
   /**
    * Discards a day as the week view does.
    *
-   * @return array{ids: list<int>, kept: list<int>, closed: bool, seconds: int}
+   * @return array{ids: list<int>, kept: list<int>, seconds: int}
    *   What Undo needs.
    */
   private function discardDay(string $date): array {

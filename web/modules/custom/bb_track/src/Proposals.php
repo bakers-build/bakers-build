@@ -69,6 +69,10 @@ final class Proposals {
       if (self::digest($entries) !== $seen) {
         throw new \DomainException('This proposal has changed since you opened it. Nothing was discarded; check the week and try again.');
       }
+      // Days discarded before leave the proposal, so no old Undo reopens it.
+      foreach ($this->entries($ids, 'proposed', 1) as $entry) {
+        $this->persist($entry->set('submission_id', NULL));
+      }
       // Sourced rows become voided tombstones, so a retry cannot revive them.
       $this->entities->getStorage('bb_track_worklog')->delete($entries);
       array_walk($ids, $this->close(...));
@@ -81,22 +85,20 @@ final class Proposals {
    *
    * @param list<\Drupal\bb_track\Entity\Worklog> $entries
    *   Proposed entries, read under the owner's lock.
-   *
-   * @return bool
-   *   TRUE when this closed a proposal as discarded.
    */
-  public function void(array $entries): bool {
+  public function void(array $entries): void {
     foreach ($entries as $entry) {
       $this->persist($entry->set('voided', TRUE));
     }
-    $discarded = array_filter(self::submissionIds($entries), fn (int $id): bool => $this->close($id) === 'discarded');
-    return $discarded !== [];
+    foreach (self::submissionIds($entries) as $id) {
+      $this->close($id);
+    }
   }
 
   /**
    * Restores the entries of a discarded day, or nothing.
    *
-   * @param array{ids: list<int>, kept: list<int>, closed: bool} $undo
+   * @param array{ids: list<int>, kept: list<int>} $undo
    *   What WeekSheet::discardDay() returned.
    */
   public function restore(array $undo): void {
@@ -107,14 +109,15 @@ final class Proposals {
       foreach ($undo['ids'] as $id) {
         $entry = $storage->loadUnchanged($id);
         if (!$entry instanceof Worklog || (int) $entry->getOwnerId() !== $owner
-          || !$entry->get('voided')->value || $entry->get('state')->value !== 'proposed') {
+          || !$entry->get('voided')->value || $entry->get('state')->value !== 'proposed'
+          || $entry->get('submission_id')->isEmpty()) {
           throw new \DomainException('These entries can no longer be restored. Nothing was changed.');
         }
         $this->requireFreeCell($entry, $undo['kept']);
         $entries[] = $entry;
       }
       foreach (self::submissionIds($entries) as $id) {
-        $this->reopen($this->loadOwn($id), $undo['closed']);
+        $this->reopen($this->loadOwn($id));
       }
       foreach ($entries as $entry) {
         $this->persist($entry->set('voided', FALSE));
@@ -162,18 +165,11 @@ final class Proposals {
 
   /**
    * Makes a closed proposal open again for its restored entries.
-   *
-   * @param \Drupal\bb_track\Entity\Submission $submission
-   *   The stored submission.
-   * @param bool $closed
-   *   Whether discarding the day itself closed it as discarded.
-   *
-   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function reopen(Submission $submission, bool $closed): void {
+  private function reopen(Submission $submission): void {
     $state = $submission->get('state')->value;
-    if ($state === 'submitted' || ($state === 'discarded' && !$closed)) {
-      throw new \DomainException('This week was submitted or its proposal discarded in the meantime. Nothing was changed.');
+    if ($state === 'submitted') {
+      throw new \DomainException('This week was submitted in the meantime. Nothing was changed.');
     }
     if ($state !== 'proposed') {
       $submission->serviceTransition = TRUE;
@@ -182,17 +178,19 @@ final class Proposals {
   }
 
   /**
-   * Live entries of the owned submissions in one state.
+   * Entries of the owned submissions in one state, live ones by default.
    *
    * @param list<int> $ids
    *   Submission ids.
    * @param string $state
    *   Entry state.
+   * @param int $voided
+   *   Pass 1 for the voided entries.
    *
    * @return list<\Drupal\bb_track\Entity\Worklog>
    *   Entries in chronological order.
    */
-  private function entries(array $ids, string $state): array {
+  private function entries(array $ids, string $state, int $voided = 0): array {
     if ($ids === []) {
       return [];
     }
@@ -201,7 +199,7 @@ final class Proposals {
       ->condition('submission_id', $ids, 'IN')
       ->condition('owner_user_id', $this->records->owner())
       ->condition('state', $state)
-      ->condition('voided', 0)->sort('work_date')->sort('id')->execute();
+      ->condition('voided', $voided)->sort('work_date')->sort('id')->execute();
     $storage->resetCache($found);
     /** @var list<\Drupal\bb_track\Entity\Worklog> $entries */
     $entries = array_values($storage->loadMultiple($found));

@@ -214,9 +214,9 @@ final class WeekSheet {
    * @param string $seen
    *   Digest of the entries shown in them.
    *
-   * @return array{ids: list<int>, kept: list<int>, closed: bool, seconds: int}
-   *   The discarded entries, the entries left beside them and whether that
-   *   closed the proposal, as Proposals::restore() needs them; their seconds.
+   * @return array{ids: list<int>, kept: list<int>, seconds: int}
+   *   The discarded entries and the entries left beside them, as
+   *   Proposals::restore() needs them; the discarded seconds.
    */
   public function discardDay(array $shown, string $seen): array {
     $owner = $this->records->owner();
@@ -224,10 +224,10 @@ final class WeekSheet {
       $entries = $this->shownEntries($owner, $shown, $seen);
       $proposed = array_values(array_filter($entries, static fn (Worklog $entry): bool => $entry->get('state')->value === 'proposed'));
       $ids = array_map(static fn (Worklog $entry): int => (int) $entry->id(), $proposed);
+      $this->proposals->void($proposed);
       return [
         'ids' => $ids,
         'kept' => array_values(array_diff(array_map(static fn (Worklog $entry): int => (int) $entry->id(), $entries), $ids)),
-        'closed' => $this->proposals->void($proposed),
         'seconds' => array_sum(array_map(static fn (Worklog $entry): int => (int) $entry->get('duration_seconds')->value, $proposed)),
       ];
     });

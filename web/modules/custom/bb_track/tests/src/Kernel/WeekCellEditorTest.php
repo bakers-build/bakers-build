@@ -215,6 +215,23 @@ final class WeekCellEditorTest extends WorkTimeTestBase {
   }
 
   /**
+   * Replacing the last proposed entry keeps the proposal open.
+   */
+  public function testReplacingTheLastProposedEntryStaysProposed(): void {
+    $proposed = $this->proposed('p1');
+    $submission = (int) $proposed->get('submission_id')->target_id;
+    $post = [
+      $proposed->id() => ['removed' => TRUE] + $this->posted($proposed),
+      self::UUID => $this->fresh('0:20', 'Instead'),
+    ];
+    self::assertSame([], $this->editor()->apply($this->cell(), $post, $submission));
+    $rows = $this->editor()->entries($this->cell());
+    self::assertCount(1, $rows);
+    self::assertSame('proposed', $rows[0]->get('state')->value);
+    self::assertSame('proposed', Submission::load($submission)?->get('state')->value);
+  }
+
+  /**
    * A removed proposed entry is not proposed again from the same source.
    */
   public function testRemovedProposedEntryKeepsItsSource(): void {

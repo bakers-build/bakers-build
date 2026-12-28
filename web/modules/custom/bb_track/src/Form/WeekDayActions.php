@@ -165,8 +165,8 @@ final class WeekDayActions {
       };
     }
     catch (\DomainException $error) {
+      // Refused as outdated: the day falls through to show what is stored.
       $this->messenger->addError($error->getMessage());
-      return;
     }
     catch (\Throwable $error) {
       $this->loggers->get('bb_track')->error('Day action failed: @message', ['@message' => $error->getMessage()]);

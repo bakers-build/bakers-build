@@ -931,10 +931,13 @@ final class WorklogOverviewTest extends KernelTestBase {
       $row = $this->proposedRow($this->employee, $date, 5400);
       $page = $this->week();
       Worklog::load($row->id())->set('duration_seconds', 60)->save();
-      $this->pressDay($page, $action, $date);
+      $answer = $this->pressDay($page, $action, $date);
       self::assertStringContainsString('has changed since you opened it', $this->errors());
       self::assertSame('proposed', $this->stored($row)->get('state')->value);
       self::assertFalse((bool) $this->stored($row)->get('voided')->value);
+      // The day shows what is stored, so a second click acts on what is seen.
+      $key = $date . ':' . $this->projectP->id() . ':0';
+      self::assertSame('0:01', $answer->filter("input[name=\"cells[$key][duration]\"]")->attr('value'));
     }
     // An Undo the page never offered.
     $this->pressDay($this->week(), 'undo_day', '2026-10-05');
@@ -1027,6 +1030,33 @@ final class WorklogOverviewTest extends KernelTestBase {
     $submission->set('state', 'submitted')->save();
     $this->container->get('entity_type.manager')->getStorage('bb_track_worklog')->resetCache();
     self::assertStringNotContainsString('notice-card-', $this->renderView($this->overview($this->employee, $query)));
+  }
+
+  /**
+   * An older page's "Submit week" is refused with a reason.
+   */
+  public function testOutdatedSubmitWeekSaysSo(): void {
+    $row = $this->proposedRow($this->employee, '2026-10-05', 5400);
+    $page = $this->pressDay($this->week(), 'save_day', '2026-10-05');
+    $pairs = $page->filter('section[aria-labelledby^="notice-card-"] form')->filter('input, button')
+      ->each(static fn (Crawler $input): string => rawurlencode((string) $input->attr('name')) . '=' . rawurlencode((string) $input->attr('value')));
+    self::assertStringContainsString('submit_', implode('&', $pairs));
+    $submission = Submission::load($row->get('submission_id')->target_id);
+    self::assertInstanceOf(Submission::class, $submission);
+
+    // The week holds an open proposal by now.
+    $proposed = $this->proposedRow($this->employee, '2026-10-08', 1800);
+    $this->post($pairs);
+    self::assertSame(1, substr_count($this->errors(), 'This week has changed since you opened it.'));
+    $this->container->get('entity_type.manager')->getStorage('bb_track_submission')->resetCache();
+    self::assertSame('draft', Submission::load($submission->id())?->get('state')->value);
+    self::assertSame('proposed', $this->stored($proposed)->get('state')->value);
+
+    // The week was submitted by now: there is no card at all.
+    $this->stored($proposed)->delete();
+    $submission->set('state', 'submitted')->save();
+    $this->post($pairs);
+    self::assertSame(1, substr_count($this->errors(), 'This week has changed since you opened it.'));
   }
 
   /**
@@ -1680,6 +1710,21 @@ final class WorklogOverviewTest extends KernelTestBase {
       $key = preg_match('/^cells\[(.+)\]\[duration\]$/', $name, $match) === 1 ? $match[1] : '';
       $pairs[] = rawurlencode($name) . '=' . rawurlencode($typed[$key] ?? (string) $input->attr('value'));
     });
+    return $this->post($pairs, $filters);
+  }
+
+  /**
+   * Posts form values to the own week of 2026-10-05.
+   *
+   * @param list<string> $pairs
+   *   Encoded "name=value" pairs.
+   * @param array<string, string> $filters
+   *   Extra calendar query.
+   *
+   * @return \Symfony\Component\DomCrawler\Crawler
+   *   The answering page.
+   */
+  private function post(array $pairs, array $filters = []): Crawler {
     parse_str(implode('&', $pairs), $post);
     $query = ['mode' => 'week', 'date' => '2026-10-05'] + $filters;
     $view = $this->overview($this->employee, $query);

@@ -274,19 +274,21 @@ final class WorklogCalendar extends StylePluginBase {
     $reviewed = $selection->submission['id'] ?? NULL;
     $ids = array_unique(array_filter([...Proposals::submissionIds($proposed), ...$touched, $reviewed]));
     $entries = $this->proposals->proposed(array_values($ids));
+    $drafts = $entries === [] ? array_values(array_filter($shown, self::isDraft(...))) : [];
+    $submissions = [];
+    foreach ($drafts as $entry) {
+      $submissions[(int) $entry->get('submission_id')->target_id] = $entry->get('submission_id')->entity;
+    }
+    // Built without drafts too: it answers a "Submit week" of an older page.
+    $actions = $this->formBuilder->getForm(SubmissionActionForm::class, array_values($submissions));
     if ($entries !== []) {
       return [
         $this->facts->card($entries, array_map(static fn (Worklog $entry): int => (int) $entry->id(), $proposed), $selection, $this->view->getRequest(), $filter->calendarUrl(...)),
         $this->facts->saveHint($entries, count($proposed), $selection->weekStart),
       ];
     }
-    $drafts = array_values(array_filter($shown, self::isDraft(...)));
     if ($drafts === []) {
       return [NULL, ''];
-    }
-    $submissions = [];
-    foreach ($drafts as $entry) {
-      $submissions[(int) $entry->get('submission_id')->target_id] = $entry->get('submission_id')->entity;
     }
     $total = array_sum(array_map(array_sum(...), $this->sheet->totals($selection->weekStart, $rows)));
     return [
@@ -296,7 +298,7 @@ final class WorklogCalendar extends StylePluginBase {
         'text' => (string) $this->formatPlural(count($drafts), '1 entry recorded · @total h this week · submit when the week is complete', '@count entries recorded · @total h this week · submit when the week is complete', [
           '@total' => WorklogFormLayout::formatDuration($total),
         ]),
-        'actions' => $this->formBuilder->getForm(SubmissionActionForm::class, array_values($submissions)),
+        'actions' => $actions,
       ],
       (string) $this->t('Corrections stay possible until the week is submitted.'),
     ];

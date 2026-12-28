@@ -70,6 +70,10 @@ final class SubmissionActionForm extends FormBase {
         '#theme_wrappers' => ['input__submit__bb_button'],
       ];
     }
+    elseif (($form_state->getUserInput()['form_id'] ?? NULL) === $this->getFormId()) {
+      // Drupal never submits a form without buttons: answer the click here.
+      $this->refuseOutdated();
+    }
     $form['#cache']['max-age'] = 0;
     return $form;
   }
@@ -82,7 +86,7 @@ final class SubmissionActionForm extends FormBase {
     $input = $form_state->getUserInput();
     // Drupal takes the first button for a posted one that is gone by now.
     if ($name === '' || (!isset($input[$name]) && ($input['_triggering_element_name'] ?? NULL) !== $name)) {
-      $this->messenger()->addError($this->t('This week has changed since you opened it. Nothing was submitted; check the week and try again.'));
+      $this->refuseOutdated();
       return;
     }
     $ids = array_slice(explode('_', $name), 1);
@@ -97,6 +101,13 @@ final class SubmissionActionForm extends FormBase {
     catch (\RuntimeException | \DomainException $error) {
       $this->messenger()->addError($error->getMessage());
     }
+  }
+
+  /**
+   * Says that the week no longer offers what was clicked.
+   */
+  private function refuseOutdated(): void {
+    $this->messenger()->addError($this->t('This week has changed since you opened it. Nothing was submitted; check the week and try again.'));
   }
 
 }
