@@ -86,8 +86,11 @@ final class AccountGuard {
 
   /**
    * Refuses to make an account non-billable while a draft holds its time.
+   *
+   * @throws \DomainException
+   *   When refused.
    */
-  private function checkDrafts(Account $billing_account, Account $original): void {
+  public function checkDrafts(Account $billing_account, Account $original): void {
     if ($billing_account->get('billing_type')->value !== 'non_billable' || $original->get('billing_type')->value === 'non_billable') {
       return;
     }
