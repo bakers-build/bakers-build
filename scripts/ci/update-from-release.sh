@@ -36,7 +36,7 @@ if [ -z "${BRANCH_IMAGE_PHP:-}" ]; then
 fi
 echo "release $release_image -> branch $branch_image"
 
-export COMPOSE_PROJECT_NAME=update-from-release COMPOSE_FILE=docker-compose.yml COMPOSE_PROFILES=
+export COMPOSE_PROJECT_NAME="update-from-release-${GITHUB_RUN_ID:-$$}" COMPOSE_FILE=docker-compose.yml COMPOSE_PROFILES=
 export DOMAIN=nginx DB_NAME=db DB_USER=db DB_PASSWORD=db DB_ROOT_PASSWORD=root
 export DRUPAL_HASH_SALT=update-from-release-hash-salt-not-a-secret REGISTRY_IMAGE_NGINX=unused
 cleanup() {
