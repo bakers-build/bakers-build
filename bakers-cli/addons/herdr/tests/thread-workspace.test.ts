@@ -1,0 +1,115 @@
+import type { SpawnThreadInput } from '@bakers-build/conductor/contract';
+import { describe, expect, it } from 'vitest';
+import { HerdrExecutor } from '../src/index.js';
+import { ThreadWorkspaces } from '../src/thread-workspaces.js';
+import { INSTANT_WATCH, plantStarted } from './plant-started.js';
+
+const THREAD = '1a2b3c4d-0000-4000-8000-000000000001';
+const input: SpawnThreadInput = {
+  thread: { uuid: THREAD, title: 'Same' },
+  run: { uuid: 'run-uuid', id: 7, handler: 'claude' },
+  workspacePath: '/repo',
+  instructions: null,
+  command: 'claude',
+};
+
+interface Listed {
+  id: string;
+  label: string;
+  focused?: boolean;
+}
+
+/** A scripted herdr that lists `workspaces`, all of the checkout `/repo`. */
+function setup(workspaces: Listed[] = [], failOn?: string) {
+  const calls: string[][] = [];
+  const exec = async (args: string[]): Promise<string> => {
+    calls.push(args);
+    plantStarted(args);
+    const key = `${args[0]} ${args[1]}`;
+    if (key === failOn) throw new Error(`herdr ${key} failed`);
+    if (key === 'workspace create')
+      return JSON.stringify({
+        result: {
+          workspace: { workspace_id: 'w9' },
+          root_pane: { pane_id: 'p9', tab_id: 't9' },
+        },
+      });
+    if (key === 'workspace list')
+      return JSON.stringify({
+        result: {
+          workspaces: workspaces.map((w) => ({
+            workspace_id: w.id,
+            label: w.label,
+            focused: w.focused === true,
+            worktree: { repo_root: '/repo', checkout_path: '/repo' },
+          })),
+        },
+      });
+    return JSON.stringify({ result: {} });
+  };
+  const executor = new HerdrExecutor(
+    { root: '/repo', launch_watch: INSTANT_WATCH },
+    exec,
+    undefined,
+    new ThreadWorkspaces('/repo', exec),
+  );
+  return { calls, executor };
+}
+const closes = (calls: string[][]) =>
+  calls.filter((c) => c[0] === 'workspace' && c[1] === 'close');
+
+describe('HerdrExecutor for threads', () => {
+  it('opens a workspace of its own in the checkout and runs the agent in its first pane', async () => {
+    const { calls, executor } = setup();
+    await expect(executor.startRun(input)).resolves.toEqual({
+      sessionRef: THREAD,
+    });
+    expect(calls[0]).toEqual([
+      'workspace',
+      'create',
+      '--cwd',
+      '/repo',
+      '--label',
+      'Thread: Same · 1a2b3c4d',
+      '--no-focus',
+    ]);
+    expect(
+      calls.find((c) => c[0] === 'pane' && c[1] === 'run')?.slice(0, 3),
+    ).toEqual(['pane', 'run', 'p9']);
+    expect(calls.some((c) => c[0] === 'worktree' || c[0] === 'tab')).toBe(
+      false,
+    );
+  });
+
+  it('closes the new workspace when the agent does not launch', async () => {
+    const { calls, executor } = setup([], 'pane run');
+    await expect(executor.startRun(input)).rejects.toThrow('pane run failed');
+    expect(closes(calls)).toEqual([['workspace', 'close', 'w9']]);
+  });
+
+  it("closes only its own workspace: the checkout's and a same-titled thread's stay", async () => {
+    const { calls, executor } = setup([
+      { id: 'w1', label: 'repo' },
+      { id: 'w2', label: 'Thread: Same · 1a2b3c4d' },
+      { id: 'w3', label: 'Thread: Same · 9f9f9f9f' },
+    ]);
+    await executor.cleanupRun(THREAD, 7);
+    expect(closes(calls)).toEqual([['workspace', 'close', 'w2']]);
+  });
+
+  it('ends a thread somebody is looking at', async () => {
+    const { calls, executor } = setup([
+      { id: 'w1', label: 'repo' },
+      { id: 'w2', label: 'Thread: Same · 1a2b3c4d', focused: true },
+    ]);
+    await executor.cleanupRun(THREAD, 7);
+    expect(calls).toContainEqual(['workspace', 'focus', 'w1']);
+    expect(closes(calls)).toEqual([['workspace', 'close', 'w2']]);
+  });
+
+  it('takes a workspace that is already gone as ended', async () => {
+    const { calls, executor } = setup([{ id: 'w1', label: 'repo' }]);
+    await expect(executor.cleanupRun(THREAD, 7)).resolves.toBeUndefined();
+    expect(closes(calls)).toEqual([]);
+  });
+});

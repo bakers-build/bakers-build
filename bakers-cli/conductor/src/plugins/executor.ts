@@ -34,6 +34,11 @@ export interface SpawnRunInput extends SpawnRunInputBase {
   };
 }
 
+/** The launch of a run that holds a thread's conversation. */
+export interface SpawnThreadInput extends SpawnRunInputBase {
+  thread: { uuid: string; title: string };
+}
+
 /** The lifecycle-hook slots, keyed exactly like `config.hooks`. */
 export type HookName =
   | 'after_create'
@@ -256,7 +261,10 @@ export interface BbExecutor {
    * implementations log and swallow a failure so it never wedges dispatch.
    */
   openWorkspace?(path: string, ctx: OpenWorkspaceContext): Promise<void>;
-  /** A ticket's run always comes as {@link SpawnRunInput}. */
+  /**
+   * A ticket's run always comes as {@link SpawnRunInput}; an executor of
+   * `createThreadExecutor` only gets {@link SpawnThreadInput}.
+   */
   startRun(input: SpawnRunInputBase): Promise<SpawnedSession>;
   /**
    * Signal the run's agent to stop. Called by the conductor's run-finalise pass
@@ -267,7 +275,7 @@ export interface BbExecutor {
    * it). The seam exists for executors whose agent outlives its UI surface.
    * Best-effort; gated by the conductor on `capabilities().persistent`.
    */
-  stopRun(branch: string): Promise<void>;
+  stopRun(key: string): Promise<void>;
   /**
    * Tear down ONE run's hosted UI surface — for herdr, close only the tab whose
    * label carries the `#<runId>` token (`startRun` labels every tab
@@ -280,9 +288,10 @@ export interface BbExecutor {
    * tab → a quiet no-op. Does NOT touch the branch worktree (that is
    * {@link BbWorkspace.remove}). Best-effort: a failing tab-close is
    * swallowed and never aborts finalisation or dispatch. A no-op for
-   * non-persistent executors.
+   * non-persistent executors. `key` is the ticket's branch, for a thread's run
+   * the thread's UUID.
    */
-  cleanupRun(branch: string, runId: number): Promise<void>;
+  cleanupRun(key: string, runId: number): Promise<void>;
   /**
    * Close the branch's hosted workspace once the reaper has torn its worktree
    * down (`removed` or `already_absent`), whichever workspace addon did it.

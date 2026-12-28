@@ -26,7 +26,7 @@ import {
  * error envelope), so the caller can fall back to a list lookup or surface the
  * failure. This is the reliable success path — no branch match involved.
  */
-function parseWorkspaceOpen(output: string): string | null {
+export function parseWorkspaceOpen(output: string): string | null {
   const parsed = parseJson(output, 'worktree open');
   const result = isRecord(parsed)
     ? (parsed.result as

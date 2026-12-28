@@ -1,9 +1,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { SpawnRunInput } from '@bakers-build/conductor/contract';
+import type {
+  SpawnRunInput,
+  SpawnThreadInput,
+} from '@bakers-build/conductor/contract';
 import type { ConductorLogger } from '@bakers-build/core';
 import { describe, expect, it } from 'vitest';
-import orcaExecutor, { OrcaExecutor } from '../src/index.js';
+import orcaExecutor, { OrcaExecutor, threadTerminals } from '../src/index.js';
 import { fakeOrca } from './fakes.js';
 
 const INSTANT_WATCH = { timeout_ms: 0, poll_ms: 1 } as const;
@@ -358,5 +361,65 @@ describe('OrcaExecutor.openWorkspace', () => {
       ),
     ).resolves.toBeUndefined();
     expect(warnings).toHaveLength(1);
+  });
+});
+
+describe('OrcaExecutor for threads', () => {
+  const THREAD = '1a2b3c4d-0000-4000-8000-000000000001';
+  const threadInput: SpawnThreadInput = {
+    thread: { uuid: THREAD, title: 'Same' },
+    run: { uuid: 'run-uuid', id: 7, handler: 'claude' },
+    workspacePath: '/repo',
+    instructions: null,
+    command: 'claude',
+  };
+  const threads = (orca: ReturnType<typeof fakeOrca>['orca']) =>
+    new OrcaExecutor(
+      { launch_watch: INSTANT_WATCH, root: '/repo' },
+      orca,
+      undefined,
+      undefined,
+      threadTerminals,
+    );
+
+  it('starts the agent in a terminal of the main checkout named after the thread', async () => {
+    const create = terminalCreate('started');
+    const { orca, calls } = fakeOrca({ 'terminal create': create.handler });
+    await expect(threads(orca).startRun(threadInput)).resolves.toEqual({
+      sessionRef: THREAD,
+    });
+    expect(
+      calls.find((c) => c[0] === 'terminal' && c[1] === 'create')?.slice(2, 6),
+    ).toEqual([
+      '--worktree',
+      'path:/repo',
+      '--title',
+      'Thread: Same · 1a2b3c4d',
+    ]);
+  });
+
+  it('closes only its own terminal, whatever branch the checkout is on', async () => {
+    const { orca, calls } = fakeOrca({
+      'terminal list': () => ({
+        terminals: [
+          { handle: 'a', branch: 'main', title: 'Thread: Same · 1a2b3c4d' },
+          { handle: 'b', branch: 'main', title: 'Thread: Same · 9f9f9f9f' },
+          { handle: 'c', branch: 'main', title: 'zsh' },
+          { handle: 'd', branch: 'feat/x', title: 'BAKERS-1 · coding #7' },
+        ],
+      }),
+    });
+    await threads(orca).cleanupRun(THREAD, 7);
+    expect(calls.filter((c) => c[1] === 'close')).toEqual([
+      ['terminal', 'close', '--terminal', 'a'],
+    ]);
+  });
+
+  it('takes a terminal that is already gone as ended', async () => {
+    const { orca, calls } = fakeOrca({
+      'terminal list': () => ({ terminals: [] }),
+    });
+    await expect(threads(orca).cleanupRun(THREAD, 7)).resolves.toBeUndefined();
+    expect(calls.some((c) => c[1] === 'close')).toBe(false);
   });
 });

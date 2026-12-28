@@ -38,6 +38,15 @@ export interface ExecutorPlugin extends DropSHPlugin {
     config: ConductorFileConfig,
     deps: ExecutorDeps,
   ): Promise<BbExecutor>;
+  /**
+   * The executor of thread runs, which live in the project checkout and have
+   * no ticket. Without it tickets run as before and every thread ends with
+   * that reason.
+   */
+  createThreadExecutor?(
+    config: ConductorFileConfig,
+    deps: ExecutorDeps,
+  ): Promise<BbExecutor>;
 }
 
 export interface WorkspacePlugin extends DropSHPlugin {
@@ -82,6 +91,14 @@ export async function selectExecutor(
   logger: ConductorLogger,
 ): Promise<BbExecutor> {
   return config.executor.createExecutor(config, { logger });
+}
+
+/** The executor of thread runs; undefined when the addon has none. */
+export async function selectThreadExecutor(
+  config: ConductorFileConfig,
+  logger: ConductorLogger,
+): Promise<BbExecutor | undefined> {
+  return config.executor.createThreadExecutor?.(config, { logger });
 }
 
 /**

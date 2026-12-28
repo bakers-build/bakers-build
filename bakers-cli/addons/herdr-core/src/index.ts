@@ -3,16 +3,19 @@ import { fileURLToPath } from 'node:url';
 import {
   type LaunchScript,
   type LaunchWatchOptions,
+  threadToken,
   watchLaunch,
   writeLaunchScript,
 } from '@bakers-build/addon-herdr/shared';
 import type {
   BbExecutor,
   ExecutorCapabilities,
+  ExecutorDeps,
   ExecutorPlugin,
   SpawnedSession,
   SpawnRunInput,
   SpawnRunInputBase,
+  SpawnThreadInput,
 } from '@bakers-build/conductor/contract';
 import {
   type ConductorLogger,
@@ -96,11 +99,11 @@ export async function assertHcVersion(hc: HcExec): Promise<void> {
 }
 
 /**
- * The run's terminal name, `<identifier>-<runId>`: hc allows 1-32 of
- * `a-z0-9-_`, unique among live terminals. The run id suffix is never cut.
+ * The run's terminal name, `<identifier>-<id>`: hc allows 1-32 of
+ * `a-z0-9-_`, unique among live terminals. The id suffix is never cut.
  */
-export function terminalName(identifier: string, runId: number): string {
-  const suffix = `-${runId}`;
+export function terminalName(identifier: string, id: number | string): string {
+  const suffix = `-${id}`;
   const key = identifier.toLowerCase().replace(/[^a-z0-9_-]/g, '-');
   return `${key.slice(0, Math.max(1, 32 - suffix.length))}${suffix}`;
 }
@@ -125,6 +128,13 @@ const ticketTerminals: TerminalNames = {
     'bakers.branch': branch,
     'bakers.run': String(runId),
   }),
+};
+
+export const threadTerminals: TerminalNames = {
+  name: ({ thread }: SpawnThreadInput) =>
+    terminalName(`Thread: ${thread.title}`, threadToken(thread.uuid)),
+  labels: ({ thread }: SpawnThreadInput) => ({ 'bakers.thread': thread.uuid }),
+  find: (thread) => ({ 'bakers.thread': thread }),
 };
 
 /** A terminal of `hc ls --json`. */
@@ -282,17 +292,20 @@ export class HerdrCoreExecutor implements BbExecutor {
 export function herdrCoreExecutor(
   options: HerdrCoreExecutorOptions = {},
 ): ExecutorPlugin {
+  const create =
+    (names: TerminalNames) => async (_: unknown, deps: ExecutorDeps) =>
+      new HerdrCoreExecutor(
+        { ...options, command: options.command ?? 'claude' },
+        defaultHc,
+        deps.logger,
+        names,
+      );
   return {
     kind: 'executor',
     id: 'herdr-core',
     requiredModules: [],
-    async createExecutor(_config, deps) {
-      return new HerdrCoreExecutor(
-        { ...options, command: options.command ?? 'claude' },
-        defaultHc,
-        deps.logger,
-      );
-    },
+    createExecutor: create(ticketTerminals),
+    createThreadExecutor: create(threadTerminals),
   };
 }
 

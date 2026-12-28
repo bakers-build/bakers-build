@@ -1,19 +1,24 @@
 import { rmSync } from 'node:fs';
 import {
+  isThreadName,
   type LaunchScript,
   renderTemplate,
+  threadName,
   truncateOpenTabTitle,
   watchLaunch,
   writeLaunchScript,
 } from '@bakers-build/addon-herdr/shared';
 import type {
   BbExecutor,
+  ConductorFileConfig,
   ExecutorCapabilities,
+  ExecutorDeps,
   ExecutorPlugin,
   OpenWorkspaceContext,
   SpawnedSession,
   SpawnRunInput,
   SpawnRunInputBase,
+  SpawnThreadInput,
 } from '@bakers-build/conductor/contract';
 import type { ConductorLogger } from '@bakers-build/core';
 import { deriveCheckoutRoot, shellQuote, slugify } from '@bakers-build/core';
@@ -79,6 +84,13 @@ const ticketTerminals: TerminalNames = {
     typeof branch === 'string' &&
     branch.replace(/^refs\/heads\//, '') === key &&
     titleMatchesRun(title, runId),
+};
+
+/** A thread's terminal is one of the main checkout, whose branch may change meanwhile. */
+export const threadTerminals: TerminalNames = {
+  title: ({ thread }: SpawnThreadInput) => threadName(thread),
+  key: ({ thread }: SpawnThreadInput) => thread.uuid,
+  matches: (title, _terminal, thread) => isThreadName(title, thread),
 };
 
 /** Tab id → tab title from `terminal list --include-visual-layouts`. */
@@ -337,11 +349,9 @@ export class OrcaExecutor implements BbExecutor {
 export function orcaExecutor(
   options: OrcaExecutorOptions = {},
 ): ExecutorPlugin {
-  return {
-    kind: 'executor',
-    id: 'orca',
-    requiredModules: [],
-    async createExecutor(config, deps) {
+  const create =
+    (names: TerminalNames) =>
+    async (config: ConductorFileConfig, deps: ExecutorDeps) => {
       const root = await deriveCheckoutRoot(config.config_path, {
         ...(options.root !== undefined ? { override: options.root } : {}),
         ...(options.execGit ? { execGit: options.execGit } : {}),
@@ -354,8 +364,16 @@ export function orcaExecutor(
         },
         createOrcaExec(),
         deps.logger,
+        defaultSleep,
+        names,
       );
-    },
+    };
+  return {
+    kind: 'executor',
+    id: 'orca',
+    requiredModules: [],
+    createExecutor: create(ticketTerminals),
+    createThreadExecutor: create(threadTerminals),
   };
 }
 

@@ -87,6 +87,7 @@ export type {
   SpawnedSession,
   SpawnRunInput,
   SpawnRunInputBase,
+  SpawnThreadInput,
   VpnAccess,
   VpnSession,
   WorktreeTeardown,
@@ -123,6 +124,7 @@ export {
   selectAgents,
   selectExecutor,
   selectRemote,
+  selectThreadExecutor,
   selectWorkspace,
 } from './plugins/plugins.js';
 export {

@@ -28,6 +28,7 @@ import { AGENT_SHELL_ENV } from './panes.js';
 import { deriveHerdrRoot } from './root-anchor.js';
 import type { RunTerminals } from './run-terminals.js';
 import { herdrServerPreflight } from './server-preflight.js';
+import { ThreadWorkspaces } from './thread-workspaces.js';
 import { TicketTabs } from './ticket-tabs.js';
 import {
   closeBranchWorkspace,
@@ -253,11 +254,31 @@ export class HerdrExecutor implements BbExecutor {
 export function herdrExecutor(
   options: HerdrExecutorOptions = {},
 ): ExecutorPlugin {
+  const rootOf = (config: { config_path: string }) =>
+    deriveHerdrRoot(config.config_path, {
+      ...(options.root !== undefined ? { override: options.root } : {}),
+      ...(options.execGit ? { execGit: options.execGit } : {}),
+    });
   return {
     kind: 'executor',
     id: 'herdr',
     requiredModules: [],
     preflight: () => herdrServerPreflight(),
+    async createThreadExecutor(config, deps) {
+      const root = await rootOf(config);
+      return new HerdrExecutor(
+        {
+          command: options.command ?? 'claude',
+          root,
+          ...(options.launch_watch
+            ? { launch_watch: options.launch_watch }
+            : {}),
+        },
+        defaultExec,
+        deps.logger,
+        new ThreadWorkspaces(root, defaultExec),
+      );
+    },
     async createExecutor(config, deps) {
       // Hooks used to ride on this addon's options; now only the conductor runs
       // them, so a leftover would drop silently. Fail loudly instead.
@@ -269,10 +290,7 @@ export function herdrExecutor(
       // Derive the parent repo root via the single shared anchor (BB-177) so
       // worktree open reattaches from the main clone, not the linked worktree
       // — identical derivation to the sibling herdrWorkspace.
-      const root = await deriveHerdrRoot(config.config_path, {
-        ...(options.root !== undefined ? { override: options.root } : {}),
-        ...(options.execGit ? { execGit: options.execGit } : {}),
-      });
+      const root = await rootOf(config);
       return new HerdrExecutor(
         {
           command: options.command ?? 'claude',

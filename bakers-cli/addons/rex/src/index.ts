@@ -2,16 +2,20 @@ import { rmSync } from 'node:fs';
 import {
   type LaunchScript,
   type LaunchWatchOptions,
+  threadName,
+  threadToken,
   watchLaunch,
   writeLaunchScript,
 } from '@bakers-build/addon-herdr/shared';
 import type {
   BbExecutor,
   ExecutorCapabilities,
+  ExecutorDeps,
   ExecutorPlugin,
   SpawnedSession,
   SpawnRunInput,
   SpawnRunInputBase,
+  SpawnThreadInput,
 } from '@bakers-build/conductor/contract';
 import {
   type ConductorLogger,
@@ -120,6 +124,11 @@ const ticketSessions: SessionNames = {
   label: ({ ticket, run }: SpawnRunInput) =>
     sessionLabel(ticket.identifier, run.id, ticket.branchName),
   suffix: (branch, runId) => `-${runId} ${branch}`,
+};
+
+export const threadSessions: SessionNames = {
+  label: ({ thread }: SpawnThreadInput) => threadName(thread),
+  suffix: (thread) => ` · ${threadToken(thread)}`,
 };
 
 /** `rex ls --json` prints `{sessions: [{session_id, label}]}`. */
@@ -244,17 +253,20 @@ export class RexExecutor implements BbExecutor {
 }
 
 export function rexExecutor(options: RexExecutorOptions = {}): ExecutorPlugin {
+  const create =
+    (names: SessionNames) => async (_: unknown, deps: ExecutorDeps) =>
+      new RexExecutor(
+        { ...options, command: options.command ?? 'claude' },
+        defaultRex,
+        deps.logger,
+        names,
+      );
   return {
     kind: 'executor',
     id: 'rex',
     requiredModules: [],
-    async createExecutor(_config, deps) {
-      return new RexExecutor(
-        { ...options, command: options.command ?? 'claude' },
-        defaultRex,
-        deps.logger,
-      );
-    },
+    createExecutor: create(ticketSessions),
+    createThreadExecutor: create(threadSessions),
   };
 }
 
