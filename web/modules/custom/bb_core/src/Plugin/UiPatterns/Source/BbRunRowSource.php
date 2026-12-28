@@ -11,8 +11,8 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\bb_core\Claim\TicketStallReason;
 use Drupal\bb_core\Entity\BbRun;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Form\InterventionLinks;
 use Drupal\bb_core\Run\RunExplanation;
 use Drupal\bb_core\Run\RunInterventions;
@@ -196,7 +196,7 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
   /**
    * The run's nested canonical address, or NULL when the ticket is missing.
    */
-  private function canonicalUrl(BbRunInterface $run): ?string {
+  private function canonicalUrl(TicketRun $run): ?string {
     try {
       return $run->toUrl()->toString();
     }
@@ -213,7 +213,7 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
    * @return array<string, string>
    *   The item's `detail` and `detail_title`, or nothing.
    */
-  private function detail(BbRunInterface $run): array {
+  private function detail(TicketRun $run): array {
     $detail = $run->failureReason() ?? $this->explanation->forRun($run);
     if ($detail === NULL) {
       return [];
@@ -232,7 +232,7 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
    * @return array<string, array<string, mixed>>
    *   The cells keyed `stall`, `retry`, `redispatch`, `cancel` and `log`.
    */
-  private function actionCells(BbRunInterface $run): array {
+  private function actionCells(TicketRun $run): array {
     $ticket = $run->getTicket();
     $cells = [];
     if ($ticket instanceof BbTicketInterface) {
@@ -265,7 +265,7 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
    * @return array<string, mixed>
    *   The `action` cell.
    */
-  private function runAction(BbTicketInterface $ticket, BbRunInterface $run, string $action, string $label, string $variant, string $icon): array {
+  private function runAction(BbTicketInterface $ticket, TicketRun $run, string $action, string $label, string $variant, string $icon): array {
     return [
       'kind' => 'action',
       'label' => $label,
@@ -289,7 +289,7 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
    * @return array<string, mixed>|null
    *   An `action` cell, or NULL.
    */
-  private function logCell(BbRunInterface $run): ?array {
+  private function logCell(TicketRun $run): ?array {
     $kind = $run->hasLog('log') ? 'log' : ($run->hasLog('error_log') ? 'error_log' : NULL);
     // The row already varies per user, so the log gate needs no own context.
     if ($kind === NULL || !$run->access('view_log')) {
@@ -315,14 +315,14 @@ final class BbRunRowSource extends SourcePluginBase implements ContainerFactoryP
   /**
    * The run this display is rendering, or NULL off a run.
    */
-  private function run(): ?BbRunInterface {
+  private function run(): ?TicketRun {
     try {
       $entity = $this->getContextValue('entity');
     }
     catch (\Exception) {
       return NULL;
     }
-    return $entity instanceof BbRunInterface ? $entity : NULL;
+    return $entity instanceof TicketRun ? $entity : NULL;
   }
 
 }

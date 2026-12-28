@@ -76,9 +76,9 @@ Feature: Ticket activity JSON:API contract
       """
     Then the API response status is 201
     When the API resource is remembered as "run"
-    When the API client sends "PATCH" to "/jsonapi/bb_run/bb_run/{saved.run}":
+    When the API client sends "PATCH" to "/jsonapi/bb_run/ticket/{saved.run}":
       """
-      {"data":{"type":"bb_run--bb_run","id":"{saved.run}","attributes":{"state":"running"}}}
+      {"data":{"type":"bb_run--ticket","id":"{saved.run}","attributes":{"state":"running"}}}
       """
     Then the API response status is 200
     When the API client sends "POST" to "/jsonapi/bb_ticket/{saved.ticket}/claim":
@@ -121,9 +121,9 @@ Feature: Ticket activity JSON:API contract
       """
     Then the API response status is 201
     When the API resource is remembered as "first-run"
-    When the API client sends "PATCH" to "/jsonapi/bb_run/bb_run/{saved.first-run}":
+    When the API client sends "PATCH" to "/jsonapi/bb_run/ticket/{saved.first-run}":
       """
-      {"data":{"type":"bb_run--bb_run","id":"{saved.first-run}","attributes":{"state":"done"}}}
+      {"data":{"type":"bb_run--ticket","id":"{saved.first-run}","attributes":{"state":"done"}}}
       """
     Then the API response status is 200
     When the API client sends "POST" to "/jsonapi/bb_ticket/{saved.ticket}/claim":
@@ -161,9 +161,9 @@ Feature: Ticket activity JSON:API contract
       """
     Then the API response status is 201
     When the API resource is remembered as "run"
-    When the API client sends "PATCH" to "/jsonapi/bb_run/bb_run/{saved.run}":
+    When the API client sends "PATCH" to "/jsonapi/bb_run/ticket/{saved.run}":
       """
-      {"data":{"type":"bb_run--bb_run","id":"{saved.run}","attributes":{"state":"failed","error_log":"setup failed"}}}
+      {"data":{"type":"bb_run--ticket","id":"{saved.run}","attributes":{"state":"failed","error_log":"setup failed"}}}
       """
     Then the API response status is 200
     Given the API client is "site-admin"

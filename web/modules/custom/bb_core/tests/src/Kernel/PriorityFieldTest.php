@@ -40,7 +40,7 @@ final class PriorityFieldTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor',
-      'bb_ticket', 'bb_comment', 'bb_run',
+      'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run',
     ] as $type) {
       $this->installEntitySchema($type);
     }

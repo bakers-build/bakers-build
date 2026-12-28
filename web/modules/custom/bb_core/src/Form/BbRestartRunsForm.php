@@ -18,8 +18,8 @@ use Drupal\Core\Url;
 use Drupal\bb_core\Access\BbMachineOwnerAccessCheck;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Routing\BbConductorRouteProvider;
 use Drupal\bb_core\Routing\BbMachineRouteProvider;
 use Drupal\bb_core\Run\RunInterventions;
@@ -179,7 +179,7 @@ final class BbRestartRunsForm extends EntityForm {
    *
    * @param bool $available
    *   Whether the current account may restart the target.
-   * @param array<int, array<int|string, \Drupal\bb_core\Entity\BbRunInterface>> $groups
+   * @param array<int, array<int|string, \Drupal\bb_core\Entity\TicketRun>> $groups
    *   The covered runs by ticket.
    */
   private function question(bool $available, array $groups): string {
@@ -264,7 +264,7 @@ final class BbRestartRunsForm extends EntityForm {
   /**
    * The runs the target's Restart runs covers.
    *
-   * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
+   * @return array<int|string, \Drupal\bb_core\Entity\TicketRun>
    *   The runs keyed by id.
    */
   private function covered(BbMachineInterface|BbConductorInterface|BbTicketInterface $target): array {
@@ -276,7 +276,7 @@ final class BbRestartRunsForm extends EntityForm {
   /**
    * One ticket's line: identifier, title and its runs.
    *
-   * @param non-empty-array<int|string, \Drupal\bb_core\Entity\BbRunInterface> $runs
+   * @param non-empty-array<int|string, \Drupal\bb_core\Entity\TicketRun> $runs
    *   The ticket's covered runs.
    */
   private function ticketLine(array $runs): string {
@@ -288,11 +288,11 @@ final class BbRestartRunsForm extends EntityForm {
   /**
    * The runs as `run #12 (running), run #9 (failed)`.
    *
-   * @param array<int|string, \Drupal\bb_core\Entity\BbRunInterface> $runs
+   * @param array<int|string, \Drupal\bb_core\Entity\TicketRun> $runs
    *   The runs.
    */
   private function runList(array $runs): string {
-    return implode(', ', array_map(static fn (BbRunInterface $run): string => sprintf('run #%s (%s)', $run->id(), $run->getRunState()), $runs));
+    return implode(', ', array_map(static fn (TicketRun $run): string => sprintf('run #%s (%s)', $run->id(), $run->getRunState()), $runs));
   }
 
   /**

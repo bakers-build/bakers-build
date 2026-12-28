@@ -52,6 +52,7 @@ final class BbRunWorkflowTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->installEntitySchema('bb_thread');
     $this->installEntitySchema('bb_run');
     $this->installEntitySchema('og_membership');
     $this->installEntitySchema('user');

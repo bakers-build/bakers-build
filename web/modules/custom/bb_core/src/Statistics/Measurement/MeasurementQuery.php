@@ -356,6 +356,10 @@ final class MeasurementQuery {
     $source = $measurement->getSource();
     $end = $measurement->getOperation()['end_field'] ?? NULL;
     $open = ($measurement->getOperation()['type'] ?? '') === 'open' && is_string($end);
+    if ($source['entity_type'] === 'bb_run') {
+      // Figures are about tickets; a thread's run counts nowhere.
+      $query->condition('type', 'ticket');
+    }
     $query->condition($source['time_field'], $open ? $to : [$from, $to], $open ? '<=' : 'BETWEEN');
     if ($open) {
       // An open count is a point in time: started by $to and not ended by it.

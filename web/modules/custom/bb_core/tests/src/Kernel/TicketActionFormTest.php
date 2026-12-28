@@ -12,8 +12,8 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\bb_core\Entity\BbConductorInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Form\InterventionLinks;
 use Drupal\bb_core\Run\RunInterventions;
 use Drupal\bb_core\Ticket\TicketInterventions;
@@ -68,7 +68,7 @@ final class TicketActionFormTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_comment', 'bb_run',
+      'bb_project', 'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run',
       'bb_conductor', 'bb_term', 'bb_environment', 'bb_profile', 'file',
     ] as $type) {
       $this->installEntitySchema($type);
@@ -425,7 +425,7 @@ final class TicketActionFormTest extends KernelTestBase {
     self::assertArrayNotHasKey('bb_confirm', $this->buttonLabels($form));
     $this->submit('action', $ticket, $this->postedState('bb_confirm', NULL));
 
-    self::assertSame(['failed', 'failed', 'failed'], array_map(fn(BbRunInterface $run): string => $this->reloadRun($run)->getRunState(), $runs));
+    self::assertSame(['failed', 'failed', 'failed'], array_map(fn(TicketRun $run): string => $this->reloadRun($run)->getRunState(), $runs));
     self::assertTrue($this->container->get('bb_core.run_interventions')->mayRestartTicket($ticket), 'The ticket dialog restarts it instead.');
   }
 
@@ -591,7 +591,7 @@ final class TicketActionFormTest extends KernelTestBase {
   /**
    * A run of a ticket in a run state.
    */
-  private function createRun(BbTicketInterface $ticket, string $state): BbRunInterface {
+  private function createRun(BbTicketInterface $ticket, string $state): TicketRun {
     $etm = $this->container->get('entity_type.manager');
     $owner = $etm->getStorage('user')->create(['name' => $this->randomMachineName()]);
     $owner->save();
@@ -611,7 +611,7 @@ final class TicketActionFormTest extends KernelTestBase {
       'state_at_start' => (string) $ticket->getState()->getId(),
       'started_at' => 1770000000,
     ]);
-    assert($run instanceof BbRunInterface);
+    assert($run instanceof TicketRun);
     $run->save();
     return $run;
   }
@@ -636,7 +636,7 @@ final class TicketActionFormTest extends KernelTestBase {
   /**
    * A working ticket on a conductor, with its newest run failed.
    *
-   * @return array{0: \Drupal\bb_core\Entity\BbTicketInterface, 1: \Drupal\bb_core\Entity\BbRunInterface}
+   * @return array{0: \Drupal\bb_core\Entity\BbTicketInterface, 1: \Drupal\bb_core\Entity\TicketRun}
    *   The ticket and the failed run.
    */
   private function failedRunOnAssignedTicket(): array {
@@ -648,7 +648,7 @@ final class TicketActionFormTest extends KernelTestBase {
   /**
    * Puts a run and a run action on the request, as the dialog link does.
    */
-  private function askRunAction(BbRunInterface $run, string $action): void {
+  private function askRunAction(TicketRun $run, string $action): void {
     $query = $this->container->get('request_stack')->getCurrentRequest()->query;
     $query->set(InterventionLinks::RUN_PARAMETER, $run->uuid());
     $query->set(InterventionLinks::RUN_ACTION_PARAMETER, $action);
@@ -712,7 +712,7 @@ final class TicketActionFormTest extends KernelTestBase {
   /**
    * Puts a run on the current request, as a run row's confirmation link does.
    */
-  private function askAboutRun(BbRunInterface $run): void {
+  private function askAboutRun(TicketRun $run): void {
     $this->container->get('request_stack')->getCurrentRequest()->query->set(InterventionLinks::RUN_PARAMETER, $run->uuid());
   }
 
@@ -787,9 +787,9 @@ final class TicketActionFormTest extends KernelTestBase {
   /**
    * The stored run.
    */
-  private function reloadRun(BbRunInterface $run): BbRunInterface {
+  private function reloadRun(TicketRun $run): TicketRun {
     $fresh = $this->container->get('entity_type.manager')->getStorage('bb_run')->loadUnchanged($run->id());
-    assert($fresh instanceof BbRunInterface);
+    assert($fresh instanceof TicketRun);
     return $fresh;
   }
 

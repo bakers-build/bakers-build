@@ -25,7 +25,7 @@ final class ClaimExcludeTicketsTest extends ClaimKernelTestBase {
 
     $run = $this->claimService->claimNextResult($this->conductor, NULL, [(string) $held->uuid()])->run;
     $this->assertNotNull($run);
-    $this->assertSame((int) $other->id(), $run->getTicketId());
+    $this->assertSame((int) $other->id(), (int) $run->get('ticket_id')->target_id);
 
     $run->setRunState('done')->save();
     $this->assertNull($this->claimService->claimNextResult($this->conductor, NULL, [

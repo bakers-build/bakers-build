@@ -18,9 +18,9 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Controller\BbTicketDetailController;
 use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Plugin\Field\FieldWidget\PickerWidgetInterface;
 use Drupal\bb_core\Plugin\UiPatterns\Source\BbRunRowSource;
 use Drupal\bb_core\Plugin\UiPatterns\Source\EntityFormSource;
@@ -120,7 +120,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     // its schema every save here dies with a missing-table SQL error.
     $types = [
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
-      'bb_project', 'bb_ticket', 'bb_milestone', 'bb_comment', 'bb_run',
+      'bb_project', 'bb_ticket', 'bb_milestone', 'bb_comment', 'bb_thread', 'bb_run',
       'bb_conductor', 'bb_term', 'bb_environment', 'bb_addon',
       'bb_track_account', 'bb_track_worklog', 'bb_track_worklog_change',
     ];
@@ -1709,7 +1709,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   public function testFailedTicketOffersRestartRuns(): void {
     self::assertNotContains('Restart runs', $this->headerActionLabels($this->headerActions()), 'No run, nothing to restart.');
     $newest = $this->createRun('failed', 'working', 1770000000);
-    self::assertInstanceOf(BbRunInterface::class, $newest);
+    self::assertInstanceOf(TicketRun::class, $newest);
     $html = $this->headerActions();
     self::assertContains('Restart runs', $this->headerActionLabels($html));
     self::assertStringContainsString('/restart', $html, 'Restart runs opens the ticket\'s Restart runs dialog.');
@@ -2082,7 +2082,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
     $older = $this->createRun('failed', 'working', 1770000000);
     $newest = $this->createRun('failed', 'working', 1770003600);
     foreach ([$older, $newest] as $run) {
-      self::assertInstanceOf(BbRunInterface::class, $run);
+      self::assertInstanceOf(TicketRun::class, $run);
       $run->set('error_log_bytes', 42)->save();
     }
 
@@ -2125,7 +2125,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
   public function testClaimedRunRowExplainsTheClaim(): void {
     $now = $this->container->get('datetime.time')->getRequestTime();
     $claimed = $this->createRun('claimed', 'working', $now - 120);
-    self::assertInstanceOf(BbRunInterface::class, $claimed);
+    self::assertInstanceOf(TicketRun::class, $claimed);
     $claimed->set('created', $now - 120)->set('claim_expires_at', $now + 600)->save();
     // A label that HTML-escapes: the sentence must reach the page escaped once.
     $conductor = $claimed->get('conductor_id')->entity;
@@ -2504,7 +2504,7 @@ final class TicketDetailScreenTest extends KernelTestBase {
       'core.entity_form_display.bb_ticket.bb_ticket.property' => $recipe,
       'core.entity_view_display.bb_ticket.bb_ticket.full' => $recipe,
       'core.entity_view_mode.bb_run.teaser' => $module . '/config/optional',
-      'core.entity_view_display.bb_run.bb_run.teaser' => $recipe,
+      'core.entity_view_display.bb_run.ticket.teaser' => $recipe,
       'core.entity_view_mode.bb_comment.full' => $module . '/config/optional',
       'core.entity_view_display.bb_comment.bb_comment.full' => $recipe,
       'core.entity_view_display.bb_comment.review.full' => $recipe,

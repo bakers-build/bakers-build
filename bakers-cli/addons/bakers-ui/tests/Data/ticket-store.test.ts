@@ -61,7 +61,7 @@ it('retains header labels across a narrow response and loads only missing includ
     overview,
     {
       data: overview.data,
-      included: [{ id: 'r1', type: 'bb_run--bb_run' }],
+      included: [{ id: 'r1', type: 'bb_run--ticket' }],
     },
   ]);
   await loadTicketView(context, ['labels', 'comments']);

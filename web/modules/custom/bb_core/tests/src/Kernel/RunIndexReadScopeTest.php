@@ -114,6 +114,21 @@ final class RunIndexReadScopeTest extends KernelTestBase {
   }
 
   /**
+   * A thread's run is not indexed.
+   */
+  public function testThreadRunsAreNotIndexed(): void {
+    $this->buildTwoWorkspaceWorld();
+    $thread = $this->createEntity('bb_thread', [
+      'title' => 'Ask',
+      'project_id' => $this->fixture('a', 'bb_project')->id(),
+      'conductor_id' => $this->fixture('a', 'bb_conductor')->id(),
+    ]);
+    $this->createEntity('bb_run', ['type' => 'thread', 'thread_id' => $thread->id(), 'state' => 'running']);
+
+    self::assertSame(2, Index::load('bb_runs')?->indexItems(), 'Only the two ticket runs belong in the index.');
+  }
+
+  /**
    * The processor supports the runs index, or the fix above regressed.
    *
    * A behaviour check rather than a config-key check (criterion 25's own

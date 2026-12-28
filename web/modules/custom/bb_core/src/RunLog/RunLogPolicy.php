@@ -9,6 +9,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\bb_core\Access\WorkspaceResolverInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Entity\ThreadRun;
 
 /**
  * Decides whether a run's agent transcript may be stored.
@@ -17,7 +18,8 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
  * `$settings['feature_flags']['run_log_storage']` (set from the
  * FEATURE_FLAG_RUN_LOG_STORAGE environment variable, pinned off in SaaS) and
  * the opt-in of the run's own workspace. Anything else, including a run with
- * no resolvable workspace, is denied. Operational `error_log` is not gated.
+ * no resolvable workspace and a thread's run, is denied. Operational
+ * `error_log` is not gated.
  */
 final class RunLogPolicy {
 
@@ -44,7 +46,8 @@ final class RunLogPolicy {
    * Whether a transcript of this run may be stored right now.
    */
   public function allowsStorage(EntityInterface $run): bool {
-    if (!self::isAvailable()) {
+    // A thread is a private conversation on its owner's machine.
+    if (!self::isAvailable() || $run instanceof ThreadRun) {
       return FALSE;
     }
     $workspace = $this->workspaceResolver->resolve($run);

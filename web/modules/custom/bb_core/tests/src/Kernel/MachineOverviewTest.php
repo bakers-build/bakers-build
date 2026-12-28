@@ -75,7 +75,7 @@ final class MachineOverviewTest extends KernelTestBase {
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
       'bb_project', 'bb_machine', 'bb_conductor', 'bb_ticket',
-      'bb_run', 'path_alias',
+      'bb_thread', 'bb_run', 'path_alias',
     ] as $type) {
       $this->installEntitySchema($type);
     }

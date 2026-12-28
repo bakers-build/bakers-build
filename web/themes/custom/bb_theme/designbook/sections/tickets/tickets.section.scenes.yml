@@ -169,7 +169,7 @@ ui_requirements: >
   - `bb_comment.review` — private reviews in draft, submitted, accepted and
     rejected states. The current assignee's submitted queue is `pending_reviews`
     on the ticket, kept off the ordinary handoff stream.
-  - `bb_run.bb_run` — the run history in the main region. Reads `state`,
+  - `bb_run.ticket` — the run history in the main region. Reads `state`,
   `started_at`,
     `duration`, `agent`.
   - `bb_term.type`, `bb_term.recipe`, `bb_term.label` — the Type, Recipe and
@@ -12502,7 +12502,7 @@ scenes:
               slots:
                 context: BB-142
                 body:
-                  - entity: bb_run.bb_run
+                  - entity: bb_run.ticket
                     view_mode: overlay
                     select: $[state='failed'][0]
   - name: run-canonical
@@ -12511,7 +12511,7 @@ scenes:
     docs: >-
       The ticket-relative canonical run page. It is a SCREEN, not an overlay:
       the scene owns the canvas, the page_header (breadcrumb, title, Overview
-      tab) and the inspector. `bb_run.bb_run` `full` emits only the left-column
+      tab) and the inspector. `bb_run.ticket` `full` emits only the left-column
       body — latest ticket summary, then one newest run activity.
 
       Breadcrumb is Workspace → Ticket → current Run, inside the shared header,
@@ -12551,7 +12551,7 @@ scenes:
                                   /?path=/story/designbook-sections-my-work-scenes--run-canonical
                                 active: true
                 main:
-                  - entity: bb_run.bb_run
+                  - entity: bb_run.ticket
                     view_mode: full
                     select: $[id='3']
                 inspector:
@@ -12738,7 +12738,7 @@ scenes:
                                   /?path=/story/designbook-sections-my-work-scenes--run-canonical-finished
                                 active: true
                 main:
-                  - entity: bb_run.bb_run
+                  - entity: bb_run.ticket
                     view_mode: full
                     select: $[id='1']
                 inspector:
@@ -12985,7 +12985,7 @@ scenes:
                                   /?path=/story/designbook-sections-my-work-scenes--run-canonical-failed
                                 active: true
                 main:
-                  - entity: bb_run.bb_run
+                  - entity: bb_run.ticket
                     view_mode: full
                     select: $[id='2']
                 inspector:
@@ -13230,7 +13230,7 @@ scenes:
                                   /?path=/story/designbook-sections-my-work-scenes--run-canonical-missing-content
                                 active: true
                 main:
-                  - entity: bb_run.bb_run
+                  - entity: bb_run.ticket
                     view_mode: full
                     select: $[id='8']
                 inspector:

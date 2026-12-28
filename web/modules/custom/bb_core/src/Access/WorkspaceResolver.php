@@ -51,11 +51,13 @@ final class WorkspaceResolver implements WorkspaceResolverInterface {
   /**
    * The chain walked when the primary chain ends on an empty hop.
    *
-   * A ticket template belongs to exactly one project or one workspace.
+   * A ticket template belongs to exactly one project or one workspace, a run
+   * to exactly one ticket or one thread.
    *
    * @var array<string, array<string>>
    */
   public const ALTERNATE_CHAINS = [
+    'bb_run' => ['thread_id', 'project_id', 'group_id', 'workspace_id'],
     'bb_ticket_template' => ['workspace_id'],
   ];
 

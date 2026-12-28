@@ -10,6 +10,7 @@ declare(strict_types=1);
 use Drupal\bb_core\Account\UnknownUser;
 use Drupal\bb_core\Install\CliConsumer;
 use Drupal\bb_core\Install\DefaultWorkspace;
+use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Utility\UpdateException;
 
 /**
@@ -204,4 +205,27 @@ function bb_core_update_11014(): void {
     $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_ticket')['milestone_id'];
     $manager->installFieldStorageDefinition('milestone_id', 'bb_ticket', 'bb_core', $definition);
   }
+}
+
+/**
+ * Installs threads and the kind of a run; every existing run is a ticket's.
+ */
+function bb_core_update_11015(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $types = \Drupal::entityTypeManager();
+  if ($manager->getEntityType('bb_thread') === NULL) {
+    $manager->installEntityType($types->getDefinition('bb_thread'));
+  }
+  $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_run');
+  $type = $definitions['type'];
+  assert($type instanceof BaseFieldDefinition);
+  $type->setInitialValue('ticket');
+  foreach (['type', 'thread_id'] as $field) {
+    if ($manager->getFieldStorageDefinition($field, 'bb_run') === NULL) {
+      $manager->installFieldStorageDefinition($field, 'bb_run', 'bb_core', $definitions[$field]);
+    }
+  }
+  $manager->updateEntityType($types->getDefinition('bb_run'));
+  // Only as the bundle key does its column become required.
+  $manager->updateFieldStorageDefinition($manager->getFieldStorageDefinition('type', 'bb_run'));
 }

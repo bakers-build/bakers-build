@@ -99,7 +99,7 @@ final class TicketMyWorkDisplayTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_project',
-      'bb_ticket', 'bb_run', 'bb_comment', 'bb_term', 'bb_conductor',
+      'bb_ticket', 'bb_thread', 'bb_run', 'bb_comment', 'bb_term', 'bb_conductor',
       'search_api_task',
     ] as $entity_type_id) {
       $this->installEntitySchema($entity_type_id);

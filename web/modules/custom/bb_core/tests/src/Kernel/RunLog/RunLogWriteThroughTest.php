@@ -56,6 +56,7 @@ final class RunLogWriteThroughTest extends KernelTestBase {
     $this->installEntitySchema('bb_group');
     $this->installEntitySchema('bb_project');
     $this->installEntitySchema('bb_ticket');
+    $this->installEntitySchema('bb_thread');
     $this->installEntitySchema('bb_run');
     $this->installEntitySchema('file');
     $this->installEntitySchema('user');

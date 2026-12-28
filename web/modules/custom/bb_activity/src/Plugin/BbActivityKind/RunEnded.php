@@ -13,6 +13,7 @@ use Drupal\bb_activity\Attribute\BbActivityKind;
 use Drupal\bb_activity\Entity\BbActivity;
 use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\RunLog\RunLogException;
 
 /**
@@ -47,7 +48,11 @@ final class RunEnded extends ActivityKindBase {
   public function record(): ?BbActivity {
     $run = $this->getContextValue('entity');
     $original = $this->getContextValue('original');
-    assert($run instanceof BbRunInterface && $original instanceof BbRunInterface);
+    // The feed is the ticket's: a thread's run has no row.
+    if (!$run instanceof TicketRun) {
+      return NULL;
+    }
+    assert($original instanceof BbRunInterface);
     // Only the save that ends the run counts.
     if (!in_array($run->getRunState(), self::ENDED_STATES, TRUE)
       || in_array($original->getRunState(), BbRunInterface::TERMINAL_STATES, TRUE)) {

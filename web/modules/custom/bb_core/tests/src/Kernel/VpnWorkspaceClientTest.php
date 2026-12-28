@@ -60,7 +60,7 @@ final class VpnWorkspaceClientTest extends KernelTestBase {
     parent::setUp();
     $types = [
       'user', 'og_membership', 'consumer', 'oauth2_token', 'bb_workspace', 'bb_group',
-      'bb_team', 'bb_project', 'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_run',
+      'bb_team', 'bb_project', 'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_thread', 'bb_run',
     ];
     foreach ($types as $type) {
       $this->installEntitySchema($type);

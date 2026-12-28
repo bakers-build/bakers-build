@@ -168,14 +168,14 @@ describe('Conductor integration — claim → dispatch → running', () => {
     expect(runUuid).toBeTruthy();
 
     // Verify the run is in state 'running' on Drupal.
-    const runResource = await ctx.api.resource('bb_run', runUuid);
+    const runResource = await ctx.api.resource('bb_run/ticket', runUuid);
     expect(runResource.attr<string>('state')).toBe('running');
   });
 
   it('markRunning() keeps the run in state = running + refreshes heartbeat', async () => {
     await remote.markRunning(runUuid);
 
-    const run = await ctx.api.resource('bb_run', runUuid);
+    const run = await ctx.api.resource('bb_run/ticket', runUuid);
     expect(run.attr<string>('state')).toBe('running');
   });
 
@@ -206,7 +206,7 @@ describe('Conductor integration — claim → dispatch → running', () => {
     const gzipPatches = proxy.captured.filter(
       (row) =>
         row.method === 'PATCH' &&
-        row.url.includes('/jsonapi/bb_run/bb_run/') &&
+        row.url.includes('/jsonapi/bb_run/ticket/') &&
         row.requestHeaders['content-encoding'] === 'gzip',
     );
     expect(gzipPatches).toHaveLength(1);
@@ -224,7 +224,7 @@ describe('Conductor integration — claim → dispatch → running', () => {
     expect(gzipUploadBytes).toBeLessThanOrEqual(PROXY_INCOMING_CAP);
     expect(gzipUploadBytes).toBeLessThanOrEqual(identityJson.byteLength / 2);
 
-    const stored = await ctx.api.resource('bb_run', runUuid);
+    const stored = await ctx.api.resource('bb_run/ticket', runUuid);
     expect(stored.attr<string>('log_sha256')).toBe(
       createHash('sha256').update(fortyMibLog, 'utf8').digest('hex'),
     );
@@ -336,7 +336,7 @@ print $run->uuid();
     const runPatches = proxy!.captured.filter(
       (row) =>
         row.method === 'PATCH' &&
-        row.url.includes(`/jsonapi/bb_run/bb_run/${omissionRunUuid}`),
+        row.url.includes(`/jsonapi/bb_run/ticket/${omissionRunUuid}`),
     );
     const rejected = runPatches.filter((row) => row.rejected);
     const omissionCloses = runPatches.filter((row) => {
@@ -361,7 +361,7 @@ print $run->uuid();
     expect(omissionCloses[0]!.requestBytes).toBeLessThan(omissionCap);
     expect(omissionCloses[0]!.requestBytes).toBeGreaterThan(0);
 
-    const closed = await ctx.api.resource('bb_run', omissionRunUuid);
+    const closed = await ctx.api.resource('bb_run/ticket', omissionRunUuid);
     expect(Boolean(closed.attr('closed'))).toBe(true);
     expect(Boolean(closed.attr('log_upload_omitted'))).toBe(false);
 
@@ -386,7 +386,7 @@ print $run->uuid();
       .filter(
         (row) =>
           row.method === 'PATCH' &&
-          row.url.includes(`/jsonapi/bb_run/bb_run/${omissionRunUuid}`),
+          row.url.includes(`/jsonapi/bb_run/ticket/${omissionRunUuid}`),
       );
     expect(laterRunPatches).toHaveLength(0);
 

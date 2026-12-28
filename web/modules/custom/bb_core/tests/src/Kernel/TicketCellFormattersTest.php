@@ -76,7 +76,7 @@ final class TicketCellFormattersTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_project',
-      'bb_ticket', 'bb_run', 'bb_conductor',
+      'bb_ticket', 'bb_thread', 'bb_run', 'bb_conductor',
     ] as $entity_type_id) {
       $this->installEntitySchema($entity_type_id);
     }

@@ -136,7 +136,7 @@ final class ConductorOverviewTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team',
-      'bb_project', 'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_run',
+      'bb_project', 'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_thread', 'bb_run',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -684,6 +684,30 @@ final class ConductorOverviewTest extends KernelTestBase {
       self::assertStringNotContainsString($ticket->getIdentifier(), $html);
       self::assertStringContainsString('No running tickets.', $html);
     }
+  }
+
+  /**
+   * A thread takes no place, so its run leaves the page as it was.
+   */
+  public function testThreadRunIsNoOccupancy(): void {
+    $this->freezeTime();
+    $this->actAs($this->accounts['lead']);
+    $thread = $this->create('bb_thread', [
+      'title' => 'Ask',
+      'state' => 'running',
+      'project_id' => $this->homeProject->id(),
+      'conductor_id' => $this->labelled->id(),
+    ]);
+    $this->create('bb_run', [
+      'type' => 'thread',
+      'thread_id' => $thread->id(),
+      'conductor_id' => $this->labelled->id(),
+      'state' => 'running',
+    ]);
+
+    $html = $this->occupancyHtml($this->labelled);
+    self::assertStringContainsString('Live occupancy: 0', $html);
+    self::assertStringNotContainsString('visible to you', $html);
   }
 
   /**

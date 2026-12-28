@@ -78,7 +78,7 @@ check() {
 MARKS='claimed:lock:attention running:run:running done:check:idle expired:clock:stale failed:alert-triangle:critical cancelled:x-circle:stale'
 STATES="$(for m in $MARKS; do printf '%s ' "${m%%:*}"; done)"
 GLYPHS="$(for m in $MARKS; do printf '%s ' "$(echo "$m" | cut -d: -f2)"; done)"
-RUN_DATA="$DESIGNBOOK/data/bb_run.bb_run.yml"
+RUN_DATA="$DESIGNBOOK/data/bb_run.ticket.yml"
 
 # ONE component, not three. BB-336 shipped `run_state_badge`, `log_viewer` and `run_detail`;
 # BB-389 rejected two of them and they dissolved into the mapping the way the run row did —
@@ -248,8 +248,8 @@ check "the bb_run sample data enumerates records (got $(run_marks | wc -l | tr -
 for s in $STATES; do
   check "a sample run is $s" run_has_state "$s"
 done
-check "the teaser binds the design_only teaser_items" file_contains "$MAPPING/bb_run.bb_run.teaser.jsonata" '$fields.teaser_items'
-check "the overlay binds the design_only overlay_items" file_contains "$MAPPING/bb_run.bb_run.overlay.jsonata" '$fields.overlay_items'
+check "the teaser binds the design_only teaser_items" file_contains "$MAPPING/bb_run.ticket.teaser.jsonata" '$fields.teaser_items'
+check "the overlay binds the design_only overlay_items" file_contains "$MAPPING/bb_run.ticket.overlay.jsonata" '$fields.overlay_items'
 
 # --- 3. the glyph map is complete and resolves in the BUILT sprite -------------------------------
 echo '--- 3. glyph map + built sprite (C2, R2)'
@@ -268,19 +268,19 @@ done
 
 # --- 4. the view-mode split, in both directions --------------------------------------------------
 echo '--- 4. view-mode split (C4, D2)'
-check "bb_run teaser mapping exists" file_exists "$MAPPING/bb_run.bb_run.teaser.jsonata"
+check "bb_run teaser mapping exists" file_exists "$MAPPING/bb_run.ticket.teaser.jsonata"
 # The row is a `list` item since BB-389, not a `run_row`. The split itself is unchanged and is
 # still what C4 is about: one view mode cannot be both a listing's item and a dialog's body.
-check "bb_run teaser emits a list container" file_contains "$MAPPING/bb_run.bb_run.teaser.jsonata" ':list"'
+check "bb_run teaser emits a list container" file_contains "$MAPPING/bb_run.ticket.teaser.jsonata" ':list"'
 check "bb_run teaser items carry a state badge cell" file_contains "$RUN_DATA" 'kind: badge'
-check "bb_run full is the canonical body (summary zone)" file_contains "$MAPPING/bb_run.bb_run.full.jsonata" 'Latest ticket summary'
+check "bb_run full is the canonical body (summary zone)" file_contains "$MAPPING/bb_run.ticket.full.jsonata" 'Latest ticket summary'
 # The activity is a view since BAKERS-214; its run_latest display owns the empty text.
-check "bb_run full is the canonical body (activity view)" file_contains "$MAPPING/bb_run.bb_run.full.jsonata" '"view_mode": "run_latest"'
+check "bb_run full is the canonical body (activity view)" file_contains "$MAPPING/bb_run.ticket.full.jsonata" '"view_mode": "run_latest"'
 check "the run's activity view says when it is empty" file_contains "$MAPPING/view.activities.run_latest.jsonata" 'No activity for this run'
-check "bb_run full does not carry the log viewer" file_lacks "$MAPPING/bb_run.bb_run.full.jsonata" ':log-viewer"'
-check "bb_run overlay mapping exists" file_exists "$MAPPING/bb_run.bb_run.overlay.jsonata"
-check "bb_run overlay composes the detail from generic containers" file_contains "$MAPPING/bb_run.bb_run.overlay.jsonata" ':zone"'
-check "bb_run overlay carries the log" file_contains "$MAPPING/bb_run.bb_run.overlay.jsonata" ':log-viewer"'
+check "bb_run full does not carry the log viewer" file_lacks "$MAPPING/bb_run.ticket.full.jsonata" ':log-viewer"'
+check "bb_run overlay mapping exists" file_exists "$MAPPING/bb_run.ticket.overlay.jsonata"
+check "bb_run overlay composes the detail from generic containers" file_contains "$MAPPING/bb_run.ticket.overlay.jsonata" ':zone"'
+check "bb_run overlay carries the log" file_contains "$MAPPING/bb_run.ticket.overlay.jsonata" ':log-viewer"'
 check "data-model declares a teaser view mode ON bb_run" \
   test "$(bb_run_block | grep -c 'teaser:' || true)" -eq 1
 check "data-model declares an overlay view mode ON bb_run" \
@@ -312,7 +312,7 @@ check "the scene selects a failed run" scene_contains "state='failed'"
 # BB-378 deleted `page` and fixed that, so every scene in this file now REFERENCES the shell, and
 # the anchors it used to alias no longer exist.
 check "the scene references the shell rather than duplicating it" scene_contains 'design-system:shell'
-check "the overlay reaches log-viewer" file_contains "$MAPPING/bb_run.bb_run.overlay.jsonata" ':log-viewer"'
+check "the overlay reaches log-viewer" file_contains "$MAPPING/bb_run.ticket.overlay.jsonata" ':log-viewer"'
 check "the overlay scene selects the overlay view mode" scene_contains 'view_mode: overlay'
 for w in option_picker text_line property_row; do
   check "the run-detail scene carries no $w (C5)" scene_lacks "$w"

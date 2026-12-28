@@ -192,6 +192,7 @@ final class TicketHealthHooks {
       ->condition('health_reason', 'run_stalled');
     /** @var array<int, array<string, int|string>> $rows */
     $rows = $this->activeRuns->narrow($this->entityTypeManager->getStorage('bb_run')->getAggregateQuery()->accessCheck(FALSE)
+      ->condition('type', 'ticket')
       ->condition('changed', $now - TicketHealth::STALL_AFTER, '<'))->groupBy('ticket_id')->execute();
     if ($rows !== []) {
       $due->condition('id', array_column($rows, 'ticket_id'), 'IN');

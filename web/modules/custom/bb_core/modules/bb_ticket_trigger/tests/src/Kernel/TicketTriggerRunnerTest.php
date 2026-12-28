@@ -122,7 +122,7 @@ final class TicketTriggerRunnerTest extends KernelTestBase {
    * Deleting the service account stops its trigger; the trigger stays.
    */
   public function testDeletedServiceAccountStopsItsTrigger(): void {
-    foreach (['bb_machine', 'bb_run', 'bb_comment', 'bb_profile'] as $type) {
+    foreach (['bb_machine', 'bb_thread', 'bb_run', 'bb_comment', 'bb_profile'] as $type) {
       $this->installEntitySchema($type);
     }
     $trigger = $this->activeTrigger();

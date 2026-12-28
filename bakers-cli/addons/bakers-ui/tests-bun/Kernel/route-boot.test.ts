@@ -64,7 +64,7 @@ const ticketDoc = {
     },
     {
       id: 'r1',
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: {
         drupal_internal__id: 901,
         state: 'running',
@@ -291,7 +291,7 @@ const manyConductorsDoc = {
 const runListDoc = {
   data: [901, 902, 903].map((drupalId, i) => ({
     id: `run-${i}`,
-    type: 'bb_run--bb_run',
+    type: 'bb_run--ticket',
     attributes: {
       drupal_internal__id: drupalId,
       state: 'running',

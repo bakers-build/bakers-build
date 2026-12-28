@@ -6,8 +6,8 @@ namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Cache\Cache;
 use Drupal\bb_core\Claim\ClaimConflictException;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -24,7 +24,7 @@ final class ClaimCircuitBreakerTest extends ClaimKernelTestBase {
   /**
    * Seeds a failed run whose `changed` timestamp is set to $changed.
    */
-  private function seedFailedRun(BbTicketInterface $ticket, int $changed): BbRunInterface {
+  private function seedFailedRun(BbTicketInterface $ticket, int $changed): TicketRun {
     $run = $this->seedRun($ticket, 'plan', 'failed');
     // `changed` is set to request-time on save; override it directly so the
     // test controls the circuit-breaker window without touching the clock.
@@ -126,7 +126,7 @@ final class ClaimCircuitBreakerTest extends ClaimKernelTestBase {
     $this->assertFalse($breaker->isTripped($this->reloadTicket($ticket)));
     $run = $this->claimService->claimNext($this->conductor);
     $this->assertNotNull($run);
-    $this->assertSame((int) $ticket->id(), $run->getTicketId());
+    $this->assertSame((int) $ticket->id(), (int) $run->get('ticket_id')->target_id);
     $this->assertSame('claimed', $run->getRunState());
   }
 

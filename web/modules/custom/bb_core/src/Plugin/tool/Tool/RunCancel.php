@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
-use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Run\RunInterventions;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
@@ -148,11 +148,11 @@ final class RunCancel extends ToolBase {
    * @param list<string> $uuids
    *   The run UUIDs.
    *
-   * @return list<\Drupal\bb_core\Entity\BbRunInterface>
+   * @return list<\Drupal\bb_core\Entity\TicketRun>
    *   The runs.
    */
   private function namedRuns(array $uuids): array {
-    return array_map(fn (string $uuid): BbRunInterface => $this->interventions->runByUuid($uuid)
+    return array_map(fn (string $uuid): TicketRun => $this->interventions->runByUuid($uuid)
       ?? throw new \InvalidArgumentException(sprintf('You may not cancel run %s.', $uuid)), $uuids);
   }
 

@@ -67,7 +67,7 @@ final class EntitySchemaTest extends KernelTestBase {
       'bb_conductor',
       'bb_ticket',
       'bb_comment',
-      'bb_run',
+      'bb_thread', 'bb_run',
       'bb_term',
       'file',
       'bb_workspace',
@@ -268,7 +268,7 @@ final class EntitySchemaTest extends KernelTestBase {
 
     $loaded = $this->container->get('entity_type.manager')->getStorage('bb_comment')->load($comment->id());
     $this->assertInstanceOf(BbCommentInterface::class, $loaded);
-    $this->assertSame((int) $ticket->id(), $loaded->getTicketId());
+    $this->assertSame((int) $ticket->id(), (int) $loaded->get('ticket_id')->target_id);
     $this->assertSame('first', $loaded->get('body')->value);
   }
 
@@ -366,7 +366,7 @@ final class EntitySchemaTest extends KernelTestBase {
     $loaded = $etm->getStorage('bb_run')->load($run->id());
     $this->assertInstanceOf(BbRunInterface::class, $loaded);
     $this->assertSame('claimed', $loaded->getRunState());
-    $this->assertSame((int) $ticket->id(), $loaded->getTicketId());
+    $this->assertSame((int) $ticket->id(), (int) $loaded->get('ticket_id')->target_id);
     $this->assertSame(1767225900, $loaded->getClaimExpiresAt());
     $this->assertSame('/srv/ws/GL-200', $loaded->get('worktree_path')->value);
     $this->assertSame('initial log', $loaded->readLog());

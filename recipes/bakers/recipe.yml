@@ -509,7 +509,7 @@ config:
       # It aborted on BB-413, on the FIRST application, because that ticket
       # added three names to this storage (the two `search_api.*` below and
       # `views.view.tickets`) and the adjacency moved:
-      # `core.entity_view_display.bb_run.bb_run.teaser` sorted to 3 and the
+      # `core.entity_view_display.bb_run.ticket.teaser` sorted to 3 and the
       # vocabulary to 6. All three displays therefore now carry
       #
       #   dependencies:

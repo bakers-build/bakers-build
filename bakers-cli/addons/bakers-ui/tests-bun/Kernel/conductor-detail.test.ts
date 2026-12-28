@@ -57,7 +57,7 @@ describe('the conductor detail scope', () => {
 
   const runDoc = (attrs: Record<string, unknown> = {}) => ({
     id: attrs.id ?? 'r1',
-    type: 'bb_run--bb_run',
+    type: 'bb_run--ticket',
     attributes: {
       drupal_internal__id: 538,
       state: 'running',
@@ -138,7 +138,7 @@ describe('the conductor detail scope', () => {
         if (path === 'bb_conductor/bb_conductor') {
           return { data: docs, included: [machineDoc()] };
         }
-        if (path === 'bb_run/bb_run') {
+        if (path === 'bb_run/ticket') {
           return {
             data: runs,
             included: [

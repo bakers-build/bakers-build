@@ -59,7 +59,7 @@ const ticketDoc = (runState?: string, state = 'working') => ({
       ? [
           {
             id: 'r1',
-            type: 'bb_run--bb_run',
+            type: 'bb_run--ticket',
             attributes: { state: runState },
           },
         ]

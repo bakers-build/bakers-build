@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\views\field;
 
-use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Form\InterventionLinks;
 use Drupal\bb_core\Form\OverlayTrigger;
 use Drupal\bb_core\Run\RunInterventions;
@@ -41,7 +41,7 @@ final class BbRunAction extends EntityLink {
    */
   protected function getUrlInfo(ResultRow $row) {
     $run = $this->getEntity($row);
-    $ticket = $run instanceof BbRunInterface ? $run->getTicket() : NULL;
+    $ticket = $run instanceof TicketRun ? $run->getTicket() : NULL;
     if ($ticket !== NULL && $this->interventions->allowed(RunInterventions::CANCEL, $run)) {
       $url = InterventionLinks::confirmationUrl($ticket, $run, FALSE);
       return $url->setOption('attributes', OverlayTrigger::attributes($url));

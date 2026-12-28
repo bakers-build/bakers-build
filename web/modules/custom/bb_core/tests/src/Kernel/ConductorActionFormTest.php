@@ -48,7 +48,7 @@ final class ConductorActionFormTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_workspace', 'bb_team',
-      'bb_project', 'bb_machine', 'bb_ticket', 'bb_run', 'bb_conductor',
+      'bb_project', 'bb_machine', 'bb_ticket', 'bb_thread', 'bb_run', 'bb_conductor',
     ] as $type) {
       $this->installEntitySchema($type);
     }

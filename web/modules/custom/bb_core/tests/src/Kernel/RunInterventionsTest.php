@@ -10,8 +10,8 @@ use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\bb_core\Run\RunInterventions;
 use Drupal\filter\Entity\FilterFormat;
 use Drupal\user\Entity\Role;
@@ -606,7 +606,7 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
     self::assertSame([], $this->container->get('bb_core.active_runs')->openOnMachine($this->machine));
     $claimed = [];
     while ($run = $this->claimService->claimNext($this->conductor)) {
-      $claimed[] = $run->getTicketId();
+      $claimed[] = (int) $run->get('ticket_id')->target_id;
     }
     sort($claimed);
     self::assertSame([(int) $first->id(), (int) $second->id()], $claimed);
@@ -656,7 +656,7 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
   /**
    * Whether the stored run offers the action to the current user.
    */
-  private function allowed(string $action, BbRunInterface $run): bool {
+  private function allowed(string $action, TicketRun $run): bool {
     return $this->interventions->allowed($action, $this->reloadRun($run));
   }
 
@@ -677,7 +677,7 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
   /**
    * A working ticket with its newest run failed.
    *
-   * @return array{0: \Drupal\bb_core\Entity\BbTicketInterface, 1: \Drupal\bb_core\Entity\BbRunInterface}
+   * @return array{0: \Drupal\bb_core\Entity\BbTicketInterface, 1: \Drupal\bb_core\Entity\TicketRun}
    *   The ticket and the failed run.
    */
   private function failedRun(): array {
@@ -688,7 +688,7 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
   /**
    * A claim of the ticket whose lease is over.
    */
-  private function lapsedClaim(BbTicketInterface $ticket): BbRunInterface {
+  private function lapsedClaim(BbTicketInterface $ticket): TicketRun {
     return $this->seedRun($ticket, 'working', 'claimed', $this->container->get('datetime.time')->getRequestTime() - 60);
   }
 
@@ -718,7 +718,7 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
   /**
    * A run on the base machine for a project without a team.
    *
-   * @return array{0: \Drupal\bb_core\Entity\BbTicketInterface, 1: \Drupal\bb_core\Entity\BbRunInterface}
+   * @return array{0: \Drupal\bb_core\Entity\BbTicketInterface, 1: \Drupal\bb_core\Entity\TicketRun}
    *   The ticket and its running run.
    */
   private function runInOtherProject(): array {
@@ -791,7 +791,7 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
   /**
    * Seeds a run of the ticket on another conductor.
    */
-  private function seedRunOn(BbConductorInterface $conductor, BbTicketInterface $ticket, string $state): BbRunInterface {
+  private function seedRunOn(BbConductorInterface $conductor, BbTicketInterface $ticket, string $state): TicketRun {
     $run = $this->seedRun($ticket, $ticket->getState()->getId(), $state);
     $run->set('conductor_id', $conductor->id())->save();
     return $run;
@@ -800,14 +800,14 @@ final class RunInterventionsTest extends ClaimKernelTestBase {
   /**
    * The sorted ids of these runs.
    *
-   * @param array<\Drupal\bb_core\Entity\BbRunInterface> $runs
+   * @param array<\Drupal\bb_core\Entity\TicketRun> $runs
    *   The runs.
    *
    * @return list<int>
    *   Their ids.
    */
   private function ids(array $runs): array {
-    $ids = array_map(static fn (BbRunInterface $run): int => (int) $run->id(), array_values($runs));
+    $ids = array_map(static fn (TicketRun $run): int => (int) $run->id(), array_values($runs));
     sort($ids);
     return $ids;
   }

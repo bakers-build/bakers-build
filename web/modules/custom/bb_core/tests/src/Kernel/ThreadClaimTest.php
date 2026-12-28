@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\bb_core\Kernel;
+
+use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\bb_core\Claim\ClaimConflictException;
+use Drupal\bb_core\Entity\BbThread;
+use Drupal\bb_core\Entity\ThreadRun;
+use Drupal\bb_core\Entity\TicketRun;
+use Drupal\bb_core\Resource\ClaimNextResource;
+use Drupal\bb_core\RunLog\RunLogPolicy;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\HttpFoundation\Request;
+
+/**
+ * A runner claims its waiting threads through the one claim.
+ */
+#[Group('bb_core')]
+#[RunTestsInSeparateProcesses]
+final class ThreadClaimTest extends ClaimKernelTestBase {
+
+  use ThreadTestTrait;
+
+  /**
+   * {@inheritdoc}
+   *
+   * @var array<string>
+   */
+  protected static $modules = ['serialization', 'jsonapi', 'jsonapi_resources'];
+
+  /**
+   * {@inheritdoc}
+   */
+  public function register(ContainerBuilder $container): void {
+    parent::register($container);
+    // The endpoint is built by hand here, so its service must be reachable.
+    $container->getDefinition('jsonapi.entity_access_checker')->setPublic(TRUE);
+  }
+
+  /**
+   * Threads come before tickets, and each thread is claimed once.
+   */
+  public function testThreadsAreClaimedBeforeTickets(): void {
+    $ticket = $this->seedAssignedTicket();
+    $thread = $this->waitingThread();
+
+    $first = $this->claimService->claimNext($this->conductor);
+    $second = $this->claimService->claimNext($this->conductor);
+
+    self::assertInstanceOf(ThreadRun::class, $first);
+    self::assertSame($thread->id(), $first->getSubject()?->id());
+    self::assertSame('claimed', $first->getRunState());
+    self::assertSame($this->conductor->get('owner_user_id')->target_id, $first->get('owner_user_id')->target_id);
+    self::assertInstanceOf(TicketRun::class, $second);
+    self::assertSame($ticket->id(), $second->getSubject()?->id());
+    self::assertNull($this->claimService->claimNext($this->conductor));
+  }
+
+  /**
+   * Only a client that declares thread support gets one.
+   */
+  public function testEndpointGivesThreadsOnlyToAcceptingClients(): void {
+    $thread = $this->waitingThread();
+    $types = [];
+    foreach ([[], ['accepts_threads' => FALSE], ['accepts_threads' => 'yes'], ['accepts_threads' => TRUE]] as $attributes) {
+      $response = $this->claimResource()->process($this->claimRequest($attributes));
+      $types[] = $response->getStatusCode();
+    }
+    self::assertSame([204, 204, 204, 201], $types);
+    self::assertSame('running', $this->threadState($thread));
+  }
+
+  /**
+   * A thread held by the client is left out.
+   */
+  public function testExcludedThreadIsNotClaimed(): void {
+    $thread = $this->waitingThread();
+
+    self::assertNull($this->claimService->claimNextResult($this->conductor, NULL, [(string) $thread->uuid()])->run);
+    self::assertSame('waiting', $this->threadState($thread));
+  }
+
+  /**
+   * Another runner, also one of another project, gets nothing.
+   */
+  public function testOnlyItsOwnRunnerClaimsThreads(): void {
+    $thread = $this->waitingThread();
+    $sibling = $this->createConductor($this->runnerOwner(), 'node-sibling');
+    $projects = $this->container->get('entity_type.manager')->getStorage('bb_project');
+    $project = $projects->create(['name' => 'other', 'key' => 'OTHER']);
+    $project->save();
+    $foreign = $this->createConductor($this->runnerOwner(), 'node-foreign');
+    $foreign->set('project_id', $project->id())->save();
+
+    foreach ([$sibling, $foreign] as $conductor) {
+      self::assertNull($this->claimService->claimNext($conductor));
+      self::assertTrue($this->conflicts($thread, $conductor));
+    }
+    // A thread row that points at a runner of another project is refused too.
+    $thread->set('conductor_id', $foreign->id())->save();
+    self::assertTrue($this->conflicts($thread, $foreign));
+    self::assertSame('waiting', $this->threadState($thread));
+  }
+
+  /**
+   * The runner of an owner who lost the project claims nothing.
+   */
+  public function testOwnerWithoutAccessClaimsNoThread(): void {
+    $thread = $this->waitingThread();
+    $this->loseAccess();
+
+    self::assertNull($this->claimService->claimNext($this->conductor));
+    self::assertTrue($this->conflicts($thread, $this->conductor));
+  }
+
+  /**
+   * Only a waiting thread is claimable.
+   */
+  public function testOnlyWaitingThreadsAreClaimed(): void {
+    foreach (['new', 'running', 'ended'] as $state) {
+      $thread = $this->threads()->create($this->runnerOwner(), $this->conductor, $state);
+      $thread->set('state', $state)->save();
+      self::assertNull($this->claimService->claimNext($this->conductor), $state);
+      self::assertTrue($this->conflicts($thread, $this->conductor), $state);
+    }
+  }
+
+  /**
+   * A thread needs no place on its machine and takes none.
+   */
+  public function testThreadTakesNoPlaceOnTheMachine(): void {
+    $this->installEntitySchema('bb_machine');
+    $machine = $this->container->get('entity_type.manager')->getStorage('bb_machine')->create([
+      'name' => 'full', 'host_key' => 'full', 'owner_user_id' => $this->runnerOwner()->id(), 'max_parallel' => 1,
+    ]);
+    $machine->save();
+    $this->conductor->set('machine', $machine->id())->save();
+    $this->waitingThread();
+    self::assertSame('thread', $this->claimedKind());
+    $this->seedAssignedTicket();
+    self::assertSame('ticket', $this->claimedKind(), 'The thread left the place free.');
+    $this->seedAssignedTicket();
+    self::assertNotNull($this->claimService->claimNextResult($this->conductor)->capacity);
+
+    $this->waitingThread();
+    self::assertSame('thread', $this->claimedKind(), 'The full machine still takes a thread.');
+  }
+
+  /**
+   * A thread's run never keeps a transcript; its error log stays.
+   */
+  public function testThreadRunKeepsNoTranscript(): void {
+    $this->setSetting('feature_flags', [RunLogPolicy::FLAG => TRUE]);
+    $thread_run = $this->claimThread($this->waitingThread());
+    $ticket_run = $this->seedRun($this->seedAssignedTicket(), 'plan', 'running');
+    foreach ([$thread_run, $ticket_run] as $run) {
+      $run->set('log', 'the transcript')->set('error_log', 'it broke')->save();
+    }
+
+    self::assertTrue($this->reloadRun($ticket_run)->hasLog('log'), 'This workspace stores ticket transcripts.');
+    self::assertFalse($this->reloadRun($thread_run)->hasLog('log'));
+    self::assertSame('it broke', $this->reloadRun($thread_run)->readErrorLog());
+  }
+
+  /**
+   * Whether a direct claim is refused.
+   */
+  private function conflicts(BbThread $thread, mixed $conductor): bool {
+    try {
+      $this->claimService->claim($thread, $conductor);
+      return FALSE;
+    }
+    catch (ClaimConflictException) {
+      return TRUE;
+    }
+  }
+
+  /**
+   * The claim endpoint, called by the runner's owner.
+   */
+  private function claimResource(): ClaimNextResource {
+    $resource = new ClaimNextResource($this->container->get('entity_type.manager'), $this->runnerOwner(), $this->claimService, $this->container->get('bb_core.conductor_registrar'));
+    $resource->setResourceTypeRepository($this->container->get('jsonapi.resource_type.repository'));
+    $resource->setEntityAccessChecker($this->container->get('jsonapi.entity_access_checker'));
+    $resource->setResourceResponseFactory($this->container->get('jsonapi_resources.resource_response_factory'));
+    return $resource;
+  }
+
+  /**
+   * A claim request of the shared runner.
+   *
+   * @param array<string, mixed> $attributes
+   *   Attributes besides the runner id.
+   */
+  private function claimRequest(array $attributes): Request {
+    return Request::create('/jsonapi/bakers/claim-next', 'POST', [], [], [], [],
+      json_encode(['data' => ['attributes' => ['conductor_id' => 'node-base'] + $attributes]], JSON_THROW_ON_ERROR));
+  }
+
+  /**
+   * The kind of run the runner's next claim gives, or NULL for none.
+   */
+  private function claimedKind(): ?string {
+    return $this->claimService->claimNext($this->conductor)?->bundle();
+  }
+
+}

@@ -76,7 +76,7 @@ final class ActiveRuns {
   public function forTickets(array $ticketIds): array {
     $groups = [];
     foreach ($ticketIds === [] ? [] : $this->load($this->narrow($this->query()->condition('ticket_id', $ticketIds, 'IN'))) as $id => $run) {
-      $groups[(int) $run->getTicketId()][$id] = $run;
+      $groups[(int) $run->get('ticket_id')->target_id][$id] = $run;
     }
     return $groups;
   }
@@ -94,6 +94,8 @@ final class ActiveRuns {
    *
    * @return array<int|string, \Drupal\bb_core\Entity\BbRunInterface>
    *   The runs keyed by id.
+   *
+   * @phpstan-return ($subject is \Drupal\bb_core\Entity\BbTicketInterface ? array<int|string, \Drupal\bb_core\Entity\TicketRun> : array<int|string, \Drupal\bb_core\Entity\BbRunInterface>)
    */
   public function openRuns(RunSubjectInterface $subject, ?int $exceptConductor = NULL): array {
     $query = $this->open()->condition($subject->getRunField(), $subject->id());

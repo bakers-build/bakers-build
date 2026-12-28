@@ -126,6 +126,31 @@ final class RunListToolTest extends BakersToolTestBase {
   }
 
   /**
+   * The caller's own thread runs are not in the window.
+   */
+  public function testWindowLeavesThreadRunsOut(): void {
+    $run = $this->windowRun($this->ticket('RL-8'), '2026-10-01T08:00:00Z', NULL);
+    $etm = $this->container->get('entity_type.manager');
+    $thread = $etm->getStorage('bb_thread')->create([
+      'title' => 'Ask',
+      'project_id' => $this->project->id(),
+      'conductor_id' => $run->get('conductor_id')->target_id,
+    ]);
+    $thread->save();
+    $etm->getStorage('bb_run')->create([
+      'type' => 'thread',
+      'thread_id' => $thread->id(),
+      'owner_user_id' => $this->actor->id(),
+      'state' => 'running',
+      'started_at' => strtotime('2026-10-01T08:00:00Z'),
+    ])->save();
+
+    $out = $this->outputs($this->runTool('bakers_run_list', self::WINDOW));
+    self::assertSame([$run->uuid()], array_column($out['runs'], 'uuid'));
+    self::assertFalse($out['omitted']);
+  }
+
+  /**
    * A run whose ticket the caller cannot read lists without it, as omitted.
    */
   public function testWindowOmitsUnreadableTicket(): void {

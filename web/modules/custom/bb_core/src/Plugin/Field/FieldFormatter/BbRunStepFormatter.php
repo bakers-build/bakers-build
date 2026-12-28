@@ -9,7 +9,7 @@ use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface;
 
 /**
@@ -34,7 +34,7 @@ final class BbRunStepFormatter extends FormatterBase {
    */
   public function viewElements(FieldItemListInterface $items, $langcode): array {
     $run = $items->getEntity();
-    $state = $run instanceof BbRunInterface ? $run->getTicket()?->get('state')->first() : NULL;
+    $state = $run instanceof TicketRun ? $run->getTicket()?->get('state')->first() : NULL;
     $workflow = $state instanceof StateItemInterface ? ($state->getWorkflow() ?: NULL) : NULL;
     $elements = [];
     foreach ($items as $delta => $item) {

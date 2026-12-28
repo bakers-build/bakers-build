@@ -77,7 +77,7 @@ it('fakeClient records every update, get and collection call', async () => {
 // `toResource`'s: both exist so the double answers what the REAL client asks.
 
 it('resolveCollectionPath mirrors dropsh: shorthand, path and type all resolve', () => {
-  expect(resolveCollectionPath('bb_run')).toBe('bb_run/bb_run');
+  expect(resolveCollectionPath('bb_ticket')).toBe('bb_ticket/bb_ticket');
   expect(resolveCollectionPath('bb_term/label')).toBe('bb_term/label');
   expect(resolveCollectionPath('bb_term--label')).toBe('bb_term/label');
 });

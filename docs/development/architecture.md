@@ -6,13 +6,13 @@ bakers.build has three parts with fixed boundaries: a Drupal control plane that 
 
 The control plane is a Drupal application. Its code lives in `web/modules/custom/bb_core`, and it is the only authority for a ticket's state.
 
-- **Entities.** Workspaces, teams, projects, tickets, comments, runs, runners, machines, environments, measurements and the terms of the type, recipe and label vocabularies.
-- **State machines.** They are defined in code, in `bb_core.workflows.yml`: one ticket workflow, `bb_work`, which every ticket runs, one for runs and one for reviews. The kind of work is ticket data: a type, a recipe and labels; a shipment is a ticket of type `ship`, a verification one of type `verification`. A state marked `claimable` may be picked up by a runner. `done` and `cancelled` are never claimable. [Workflows and states](../skills-and-workflows/workflow-reference.md) lists them.
+- **Entities.** Workspaces, teams, projects, tickets, threads, comments, runs, runners, machines, environments, measurements and the terms of the type, recipe and label vocabularies.
+- **State machines.** They are defined in code, in `bb_core.workflows.yml`: one ticket workflow, `bb_work`, which every ticket runs, one for threads, one for runs and one for reviews. The kind of work is ticket data: a type, a recipe and labels; a shipment is a ticket of type `ship`, a verification one of type `verification`. A state marked `claimable` may be picked up by a runner. `done` and `cancelled` are never claimable. [Workflows and states](../skills-and-workflows/workflow-reference.md) lists them.
 - **Access.** Everything goes through the server's API, JSON:API and the named tools at `/mcp`, authenticated with OAuth. Agents, `bakers ui` and `bakers tools` all write through the server's API; nothing writes behind it.
 
 ### Claims
 
-Every claim is made by `RunClaimService`, which rechecks eligibility on the server and mints a run in one atomic step. What a kind of work adds, its candidates and eligibility, sits in its claim rules, a service tagged `bb_core.run_claim_rules`; tickets have `TicketClaimRules`. A ticket is eligible when:
+Every claim is made by `RunClaimService`, which rechecks eligibility on the server and mints a run in one atomic step. What a kind of work adds, its candidates and eligibility, sits in its claim rules, a service tagged `bb_core.run_claim_rules`; tickets have `TicketClaimRules`, threads `ThreadClaimRules`. A run belongs to exactly one ticket or one thread and is of that kind, `ticket` or `thread`. A ticket is eligible when:
 
 - the runner is active, its project matches the ticket's, and the ticket's state is claimable, inside the runner's optional list of served states;
 - the ticket is assigned to that runner. A ticket with no workflow yet is the exception: any runner of the project may claim it to qualify it;
@@ -20,7 +20,7 @@ Every claim is made by `RunClaimService`, which rechecks eligibility on the serv
 - it is not frozen;
 - it already holds a place on the runner's machine, or fewer than `max_parallel` tickets do. A place belongs to the ticket (`place_machine`), not to a run: the first claim takes it, and closing or freezing the ticket gives it back.
 
-A run is both one attempt at one ticket state and the lease on that ticket. The lease is 300 seconds by default and at most 3,600, and a run that was claimed but never started expires, which makes the ticket claimable again. Run states are `claimed`, `running`, `done`, `expired`, `failed` and `cancelled`.
+A ticket's run is both one attempt at one ticket state and the lease on that ticket. The lease is 300 seconds by default and at most 3,600, and a run that was claimed but never started expires, which makes the ticket claimable again. Run states are `claimed`, `running`, `done`, `expired`, `failed` and `cancelled`.
 
 A run ends on the server. When the ticket moves to its next state, the server closes the run that executed the previous state, and a ticket that enters `done` or `cancelled` closes its last run. No client command releases a run.
 
@@ -31,6 +31,15 @@ A run is cancelled in three ways, each setting the existing state `cancelled`; e
 - a change of the ticket's runner, including clearing it: every run still `claimed` or `running` on another runner is cancelled with `runner reassigned`, and the new runner claims the ticket on its next tick. A save that keeps the runner cancels nothing.
 
 Cancelled runs never count toward the failed-run circuit breaker.
+
+### Threads
+
+A thread is an agent conversation in a project, optionally about one of its tickets, on one person's runner. bakers.build stores its title, runner and state, but no messages and no transcript. Everyone who can read the project can read its threads and their runs.
+
+- **Moves.** A thread is `new`, `waiting`, `running` or `ended`. `ThreadLifecycle` creates, starts, continues and ends threads, and only for the runner's owner while they have access to the project; leads and administrators are refused too. The entity API refuses every write.
+- **Claims.** A waiting thread goes only to its own runner, before any ticket, and takes no place in `max_parallel`. A runner gets threads only when its claim request says `accepts_threads`.
+- **Runs.** A run that ends also ends its thread, and ending a thread cancels its open run. Only the runner's owner changes a thread's run, and it cannot move to another thread or runner. Thread runs stay out of run lists, ticket health, Insights and billing.
+- **Deletes.** Deleting the runner or its owner's account ends the thread, which stays listed. Deleting the project deletes its threads; deleting the ticket only detaches them.
 
 ## Runner
 

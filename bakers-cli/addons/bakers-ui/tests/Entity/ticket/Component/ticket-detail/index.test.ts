@@ -1458,7 +1458,7 @@ it('BAKERS-17: type and recipe names show beside labels, in the header and the p
 
 const RUN_A = {
   id: 'run-a',
-  type: 'bb_run--bb_run',
+  type: 'bb_run--ticket',
   attributes: {
     drupal_internal__id: 4592,
     state: 'done',
@@ -1470,7 +1470,7 @@ const RUN_A = {
 };
 const RUN_B = {
   id: 'run-b',
-  type: 'bb_run--bb_run',
+  type: 'bb_run--ticket',
   attributes: {
     drupal_internal__id: 4599,
     state: 'running',

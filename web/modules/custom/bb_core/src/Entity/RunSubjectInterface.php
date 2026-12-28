@@ -26,6 +26,11 @@ interface RunSubjectInterface extends BbContentEntityInterface {
   public function getRunField(): string;
 
   /**
+   * The bb_run bundle of this subject's runs.
+   */
+  public function getRunBundle(): string;
+
+  /**
    * The value a run started now stores as its `state_at_start`.
    *
    * A run ends once this value differs from the stored one.

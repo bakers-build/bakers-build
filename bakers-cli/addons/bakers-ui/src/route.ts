@@ -285,7 +285,7 @@ async function resolveRun(
 ): Promise<ResolvedRoute> {
   const found = await getOne(
     client,
-    `bb_run/bb_run/${route.value}?include=ticket_id`,
+    `bb_run/ticket/${route.value}?include=ticket_id`,
   );
   if (!found?.id) {
     throw new Error(`no run ${route.value}${on(ctx)}${via(route)}.`);

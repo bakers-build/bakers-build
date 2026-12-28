@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Entity\BbConductorInterface;
-use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
@@ -50,7 +50,7 @@ final class AssigneeFromConductorTest extends KernelTestBase {
     // BbTicket::preSave() reaches into runs, so bb_run must exist too.
     foreach ([
       'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor',
-      'bb_ticket', 'bb_comment', 'bb_run', 'bb_term',
+      'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -246,7 +246,7 @@ final class AssigneeFromConductorTest extends KernelTestBase {
     // in the service — so this is the whole claim decision, unmediated.
     $run = $this->container->get('bb_core.run_claim')->claimNext($conductor);
 
-    $this->assertInstanceOf(BbRunInterface::class, $run);
+    $this->assertInstanceOf(TicketRun::class, $run);
     $this->assertSame((string) $ticket->id(), (string) $run->getTicket()?->id());
   }
 

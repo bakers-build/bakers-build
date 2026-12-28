@@ -42,7 +42,7 @@ it('AC-8: activeRunInfo reports a running run and names the machine', () => {
   d.included = [
     {
       id: 'r1',
-      type: 'bb_run--bb_run',
+      type: 'bb_run--ticket',
       attributes: { state: 'running' },
     },
   ];
@@ -56,7 +56,7 @@ it('AC-8: activeRunInfo reports a running run and names the machine', () => {
 it('AC-8: a claimed run counts too', () => {
   const d = doc({ conductor: COND }, { runs: ['r1'] });
   d.included = [
-    { id: 'r1', type: 'bb_run--bb_run', attributes: { state: 'claimed' } },
+    { id: 'r1', type: 'bb_run--ticket', attributes: { state: 'claimed' } },
   ];
   expect(activeRunInfo(d)?.runState).toBe('claimed');
 });
@@ -64,7 +64,7 @@ it('AC-8: a claimed run counts too', () => {
 it('AC-8: no warning for terminal runs, no runs, or an idle ticket', () => {
   const terminal = doc({ conductor: COND }, { runs: ['r1'] });
   terminal.included = [
-    { id: 'r1', type: 'bb_run--bb_run', attributes: { state: 'done' } },
+    { id: 'r1', type: 'bb_run--ticket', attributes: { state: 'done' } },
   ];
   expect(activeRunInfo(terminal)).toBeNull();
   expect(activeRunInfo(doc({ conductor: COND }))).toBeNull();

@@ -11,7 +11,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
 use Drupal\bb_core\Access\BbRankEntityFence;
 use Drupal\bb_core\Access\BbWriteScope;
-use Drupal\bb_core\Entity\BbRunInterface;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\user\EntityOwnerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\Constraint;
@@ -141,7 +141,7 @@ final class SessionScopeConstraintValidator extends ConstraintValidator implemen
     $entity = $items->getEntity();
     if ($entity->hasField('run_id') && !$entity->get('run_id')->isEmpty()) {
       $run = $entity->get('run_id')->entity;
-      if ($run instanceof BbRunInterface && $run->getTicketId() !== NULL) {
+      if ($run instanceof TicketRun && $run->getTicketId() !== NULL) {
         if ($this->writeScope->isTicketInScope($this->currentUser, $run->getTicketId())) {
           return;
         }
