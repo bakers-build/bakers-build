@@ -74,6 +74,8 @@ export interface ClaimOptions {
   conductorId: string;
   /** Tickets the server must not claim: held after a dispatch that cannot heal by itself. */
   excludeTickets?: string[];
+  /** This runner can host threads; without it the server hands out tickets only. */
+  acceptsThreads?: boolean;
 }
 
 /** A claimed run, whatever it works on. */
@@ -87,6 +89,40 @@ export interface ClaimedRunBase {
 /** A claimed run of a ticket. */
 export interface ClaimedRun extends ClaimedRunBase {
   ticketUuid: string;
+}
+
+/** A claimed run of a thread. */
+export interface ClaimedThreadRun extends ClaimedRunBase {
+  threadUuid: string;
+}
+
+/** A thread as its run needs it. */
+export interface Thread
+  extends Pick<
+    Ticket,
+    'projectId' | 'projectName' | 'workspaceId' | 'workspaceName'
+  > {
+  uuid: string;
+  title: string;
+}
+
+/** A thread's run the runner still has to look after. */
+export interface OpenThreadRun {
+  runUuid: string;
+  runId: number;
+  threadUuid: string;
+  /** `claimed` or `running`; any other state means the thread has ended. */
+  state: string;
+}
+
+/** What a runner reads and writes for threads. */
+export interface ThreadRemote
+  extends Pick<BbRemote, 'markRunning' | 'markFailed'> {
+  get(threadUuid: string): Promise<Thread>;
+  /** This conductor's thread runs that are not closed; none on a server without threads. */
+  openRuns(conductorId: string): Promise<OpenThreadRun[]>;
+  /** Closes an ended run; its state stays, and nothing of the conversation is sent. */
+  closeRun(runUuid: string): Promise<void>;
 }
 
 export interface Ticket {
@@ -397,6 +433,8 @@ export interface SiteToolClient {
 }
 
 export interface BbRemote {
+  /** Threads; absent: this remote serves tickets only. */
+  threads?: ThreadRemote;
   /** The site's tools, served to agent runs on the `bakers` MCP server; absent: none. */
   siteTools?: SiteToolClient;
   /** The preview transport settings, and with `issue` a new token; absent: no previews. */
@@ -438,7 +476,10 @@ export interface BbRemote {
     hostKey: string,
   ): Promise<{ maxParallel: number; ticketsTaken: number } | null>;
   fetchActiveRuns(conductorId: string): Promise<ActiveRun[]>;
-  claimNext(claim: ClaimOptions): Promise<ClaimedRun | ClaimWithheld | null>;
+  /** A thread's run comes only with `acceptsThreads`. */
+  claimNext(
+    claim: ClaimOptions,
+  ): Promise<ClaimedRun | ClaimedThreadRun | ClaimWithheld | null>;
   getTicket(ticketUuid: string): Promise<Ticket>;
   /**
    * BB-495: every `bb_workspace` uuid the dispatching identity can reach —

@@ -80,10 +80,12 @@ The agent command is executed by non-interactive `/bin/sh`, so the harness binar
 
 Restart the runner after changing options, then dispatch a disposable ticket and confirm its tab, panes and worktree.
 
+## Threads
+
+A [thread](/get-started/daily-work/talk-in-a-thread) is a workspace named `Thread: <title> · <id>`; select it to talk. Over SSH: `herdr --remote <host>`. Ending the thread closes it.
+
 ## Verify
 
 Run `bakers runner check`, then [a first ticket](/get-started/run-the-first-ticket). Its agent must open in a herdr tab named after its identifier, within the ticket worktree. A frozen ticket shows a `bb_frozen` sidebar token; resuming clears it.
-
-Harness commands run through non-interactive `/bin/sh`, so binaries must resolve through `PATH`; shell aliases are not loaded.
 
 Package source in a checkout: `bakers-cli/addons/herdr`.

@@ -899,3 +899,31 @@ describe('herdr agent name', () => {
     expect(agent.herdrAgent).toBe('claude');
   });
 });
+
+describe('ClaudeAgent in a thread', () => {
+  const bypass = '--dangerously-skip-permissions';
+  const launch = (askApprovals?: boolean) =>
+    new ClaudeAgent({ permissions: 'yolo' }).launchCommand(
+      'x',
+      undefined,
+      '/repo',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      askApprovals,
+    );
+
+  it('can hold a conversation', () => {
+    expect(new ClaudeAgent().holdsConversation).toBe(true);
+  });
+
+  it('asks for approvals although it is set to yolo', () => {
+    expect(launch(true)).not.toContain(bypass);
+  });
+
+  it('keeps its bypass where nothing asks for approvals', () => {
+    expect(launch(false)).toContain(bypass);
+    expect(launch()).toContain(bypass);
+  });
+});

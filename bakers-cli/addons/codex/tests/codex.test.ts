@@ -911,3 +911,31 @@ describe('herdr agent name', () => {
     expect(agent.herdrAgent).toBe('codex');
   });
 });
+
+describe('CodexAgent in a thread', () => {
+  const bypass = '--dangerously-bypass';
+  const launch = (askApprovals?: boolean) =>
+    new CodexAgent({ permissions: 'yolo' }).launchCommand(
+      'x',
+      undefined,
+      '/repo',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      askApprovals,
+    );
+
+  it('can hold a conversation', () => {
+    expect(new CodexAgent().holdsConversation).toBe(true);
+  });
+
+  it('asks for approvals although it is set to yolo', () => {
+    expect(launch(true)).not.toContain(bypass);
+  });
+
+  it('keeps its bypass where nothing asks for approvals', () => {
+    expect(launch(false)).toContain(bypass);
+    expect(launch()).toContain(bypass);
+  });
+});

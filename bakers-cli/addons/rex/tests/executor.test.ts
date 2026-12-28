@@ -7,7 +7,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import type { SpawnRunInput } from '@bakers-build/conductor/contract';
+import type {
+  SpawnRunInput,
+  SpawnThreadInput,
+} from '@bakers-build/conductor/contract';
 import { type ConductorLogger, ExecError } from '@bakers-build/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import rexExecutor, {
@@ -16,6 +19,7 @@ import rexExecutor, {
   RexNotFound,
   RexServerUnreachable,
   sessionLabel,
+  threadSessions,
 } from '../src/index.js';
 import { addons, executors, scopes } from '../src/preset.js';
 
@@ -299,5 +303,77 @@ describe('rexExecutor factory and preset', () => {
     expect(executors?.([], {}).map((p) => p.id)).toEqual(['rex']);
     expect(scopes).toEqual(['machine', 'project']);
     expect(addons).toEqual(['@bakers-build/addon-workspace-git']);
+  });
+});
+
+describe('RexExecutor for threads', () => {
+  const THREAD = '1a2b3c4d-0000-4000-8000-000000000001';
+  const threadInput: SpawnThreadInput = {
+    thread: { uuid: THREAD, title: 'Why is the build slow?' },
+    run: { uuid: 'run-uuid', id: 7, handler: 'claude' },
+    workspacePath: '/repo',
+    instructions: null,
+    command: 'claude',
+  };
+
+  it('starts the agent in the checkout, in a session named after the thread', async () => {
+    const { rex, calls } = fakeRex();
+    await new RexExecutor(
+      { launch_watch: INSTANT_WATCH },
+      rex,
+      undefined,
+      threadSessions,
+    ).startRun(threadInput);
+    expect(calls.find((c) => c[0] === 'new')?.slice(0, 4)).toEqual([
+      'new',
+      'Thread: Why is the build slow? · 1a2b3c4d',
+      '--cwd',
+      '/repo',
+    ]);
+  });
+
+  it('ends only its own session, even beside a thread with the same title', async () => {
+    const { rex, calls } = fakeRex({
+      sessions: [
+        { session_id: 's-1', label: 'Thread: Same · 1a2b3c4d' },
+        { session_id: 's-2', label: 'Thread: Same · 9f9f9f9f' },
+        { session_id: 's-3', label: 'BAKERS-354-7 feat/x' },
+      ],
+    });
+    await new RexExecutor({}, rex, undefined, threadSessions).cleanupRun(
+      THREAD,
+      7,
+    );
+    expect(calls.filter((c) => c[1] === 'kill')).toEqual([
+      ['session', 'kill', 's-1'],
+    ]);
+  });
+
+  it('takes a session that is already gone as ended', async () => {
+    const { rex, calls } = fakeRex();
+    await expect(
+      new RexExecutor({}, rex, undefined, threadSessions).cleanupRun(THREAD, 7),
+    ).resolves.toBeUndefined();
+    expect(calls).toEqual([['ls', '--json']]);
+  });
+
+  it.each([
+    'ls',
+    'session kill',
+  ])('reports a failed %s, so the runner tries again', async (failOn) => {
+    const { rex } = fakeRex({
+      sessions: [{ session_id: 's-1', label: 'Thread: Same · 1a2b3c4d' }],
+      fail: { [failOn]: new Error('boom') },
+    });
+    await expect(
+      new RexExecutor({}, rex, undefined, threadSessions).cleanupRun(THREAD, 7),
+    ).rejects.toThrow('boom');
+  });
+
+  it('is what the addon hands out for threads', async () => {
+    const executor = await rexExecutor().createThreadExecutor?.({} as never, {
+      logger: spyLogger().logger,
+    });
+    expect(executor?.id).toBe('rex');
   });
 });

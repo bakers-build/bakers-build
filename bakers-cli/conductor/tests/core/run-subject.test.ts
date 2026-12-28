@@ -10,6 +10,8 @@ import {
 import type {
   BbAgent,
   BbExecutor,
+  BbRemote,
+  ClaimedRunBase,
   ConductorFileConfig,
   EnsuredWorkspace,
   ResolvedAgent,
@@ -41,6 +43,13 @@ const agent: ResolvedAgent = {
 
 /** Something to work on that has no ticket, branch or lifecycle hook. */
 class Question extends RunSubject {
+  constructor(
+    run: ClaimedRunBase,
+    readonly executor: BbExecutor,
+    readonly runs: BbRemote,
+  ) {
+    super(run);
+  }
   readonly kind = 'question';
   readonly key = 'q-1';
   readonly label = 'Q1';
@@ -121,12 +130,11 @@ function setup(startRun: (input: SpawnRunInputBase) => Promise<void>) {
       return { hook, ran: true, ok: true };
     },
   });
-  const subject = new Question({
-    runUuid: 'r-uuid',
-    runId: 7,
-    stateAtStart: 'open',
-    handler: 'code',
-  });
+  const subject = new Question(
+    { runUuid: 'r-uuid', runId: 7, stateAtStart: 'open', handler: 'code' },
+    executor,
+    remote,
+  );
   return { conductor, remote, getTicket, stopped, hooks, subject };
 }
 

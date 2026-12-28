@@ -301,6 +301,14 @@ export function resolveAgentCliOptions(
 export const SECURITY_MODES = ['sandbox', 'system', 'yolo', 'custom'] as const;
 export type SecurityMode = (typeof SECURITY_MODES)[number];
 
+/** `yolo` counts on an isolated run: a launch that is asked for approvals takes the harness's own settings instead. */
+export function approvalMode(
+  mode: SecurityMode,
+  askApprovals = false,
+): SecurityMode {
+  return askApprovals && mode === 'yolo' ? 'system' : mode;
+}
+
 /** The `sandbox` block of an agent addon's `with` (mode `sandbox` only). */
 export interface SandboxOptions {
   trusted_commands?: string[];
