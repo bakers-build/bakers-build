@@ -62,7 +62,8 @@ The *current runner* is your own runner of the checkout you opened `bakers ui` i
 - **New** means created but not started. The refusal is shown once, right after creating; end the thread and create another.
 - Threads on any other runner are listed without actions, your own ones included.
 
-A running thread whose terminal is gone, closed by you or by a restart of the machine, ends by itself with the reason *its terminal is gone*.
+A running thread whose terminal is gone, for example because you closed it, ends by itself with the reason *its terminal is gone*.
 
 - The runner finds the terminal by its name. Do not rename it: the thread would end, and lose a sandbox copy, while its agent goes on.
+- After a restart of the machine or of the terminal client the agent is gone. If the client restores the terminal with an empty shell, as herdr can, the thread stays *running* until you end it.
 - If the terminal client cannot be asked, the thread stays *running*. So does one whose agent quit in a terminal that is still open.
