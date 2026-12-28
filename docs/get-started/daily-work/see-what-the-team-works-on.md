@@ -11,6 +11,7 @@ Start with the ticket list for current work; use statistics to understand activi
 | Where | What you see |
 |---|---|
 | Workspace **Insights → Overview** | Closed tickets, runs and AI usage across projects, within the selected period. |
+| Workspace **Insights → Budgets** | For workspace leads: budget, recorded, remaining and ready to bill of every billing account. |
 | Project **Insights** | The project's figures, with epic and person filters. |
 | **My work → Insights** | Activity attributed to tickets currently assigned to you, across workspaces. |
 | A project's ticket list | State, assignee, runner and dispatch holds such as *frozen*, *blocked* or *failing*. |
