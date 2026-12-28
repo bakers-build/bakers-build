@@ -210,7 +210,7 @@ services:
       - { name: bb_core.run_claim_rules, priority: 10 }
   bb_core.thread_lifecycle:
     class: Drupal\bb_core\Thread\ThreadLifecycle
-    arguments: ['@entity_type.manager', '@lock', '@bb_core.conductor_owner_access']
+    arguments: ['@entity_type.manager', '@lock', '@bb_core.conductor_owner_access', '@bb_core.ticket_writer']
   Drupal\bb_core\Thread\ThreadLifecycle:
     alias: bb_core.thread_lifecycle
   bb_core.claim_project_guard:
@@ -709,7 +709,7 @@ services:
       - { name: bb_core.workspace_transfer_step, priority: 80 }
   bb_core.workspace_transfer.term:
     class: Drupal\bb_core\Workspace\Transfer\Step\TermStep
-    arguments: ['@database']
+    arguments: ['@database', '@Drupal\bb_core\Hook\ThreadHooks']
     tags:
       - { name: bb_core.workspace_transfer_step, priority: 70 }
   bb_core.workspace_transfer.invite:

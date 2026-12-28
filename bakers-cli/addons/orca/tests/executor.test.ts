@@ -1,9 +1,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { SpawnRunInput } from '@bakers-build/conductor/contract';
+import type {
+  SpawnRunInput,
+  SpawnThreadInput,
+} from '@bakers-build/conductor/contract';
 import type { ConductorLogger } from '@bakers-build/core';
 import { describe, expect, it } from 'vitest';
-import orcaExecutor, { OrcaExecutor } from '../src/index.js';
+import orcaExecutor, { OrcaExecutor, threadTerminals } from '../src/index.js';
 import { fakeOrca } from './fakes.js';
 
 const INSTANT_WATCH = { timeout_ms: 0, poll_ms: 1 } as const;
@@ -358,5 +361,103 @@ describe('OrcaExecutor.openWorkspace', () => {
       ),
     ).resolves.toBeUndefined();
     expect(warnings).toHaveLength(1);
+  });
+});
+
+describe('OrcaExecutor for threads', () => {
+  const THREAD = '1a2b3c4d-0000-4000-8000-000000000001';
+  const threadInput: SpawnThreadInput = {
+    thread: { uuid: THREAD, title: 'Same' },
+    run: { uuid: 'run-uuid', id: 7, handler: 'claude' },
+    workspacePath: '/repo',
+    instructions: null,
+    command: 'claude',
+  };
+  const threads = (orca: ReturnType<typeof fakeOrca>['orca']) =>
+    new OrcaExecutor(
+      { launch_watch: INSTANT_WATCH, root: '/repo' },
+      orca,
+      undefined,
+      undefined,
+      threadTerminals,
+    );
+
+  it('starts the agent in a terminal of the main checkout named after the thread', async () => {
+    const create = terminalCreate('started');
+    const { orca, calls } = fakeOrca({ 'terminal create': create.handler });
+    await expect(threads(orca).startRun(threadInput)).resolves.toEqual({
+      sessionRef: THREAD,
+    });
+    expect(
+      calls.find((c) => c[0] === 'terminal' && c[1] === 'create')?.slice(2, 6),
+    ).toEqual([
+      '--worktree',
+      'path:/repo',
+      '--title',
+      'Thread: Same · 1a2b3c4d',
+    ]);
+  });
+
+  it("opens it in the main checkout also when the thread works in a copy, which is no worktree of Orca's", async () => {
+    const create = terminalCreate('started');
+    const { orca, calls } = fakeOrca({ 'terminal create': create.handler });
+    await threads(orca).startRun({
+      ...threadInput,
+      workspacePath: '/cache/threads/thread-1a2b3c4d',
+    });
+    expect(calls.flat().filter((arg) => arg.startsWith('path:'))).toEqual(
+      expect.arrayContaining(['path:/repo']),
+    );
+    expect(calls.flat().join(' ')).not.toContain('/cache/threads');
+  });
+
+  it('closes only its own terminal, whatever branch the checkout is on', async () => {
+    const { orca, calls } = fakeOrca({
+      'terminal list': () => ({
+        terminals: [
+          { handle: 'a', branch: 'main', title: 'Thread: Same · 1a2b3c4d' },
+          { handle: 'b', branch: 'main', title: 'Thread: Same · 9f9f9f9f' },
+          { handle: 'c', branch: 'main', title: 'zsh' },
+          { handle: 'd', branch: 'feat/x', title: 'BAKERS-1 · coding #7' },
+        ],
+      }),
+    });
+    await threads(orca).cleanupRun(THREAD, 7);
+    expect(calls.filter((c) => c[1] === 'close')).toEqual([
+      ['terminal', 'close', '--terminal', 'a'],
+    ]);
+  });
+
+  it('takes a terminal that is already gone as ended', async () => {
+    const { orca, calls } = fakeOrca({
+      'terminal list': () => ({ terminals: [] }),
+    });
+    await expect(threads(orca).cleanupRun(THREAD, 7)).resolves.toBeUndefined();
+    expect(calls.some((c) => c[1] === 'close')).toBe(false);
+  });
+
+  it.each([
+    'terminal list',
+    'terminal close',
+  ])('reports a failed %s, so the runner tries again', async (failOn) => {
+    const { orca } = fakeOrca({
+      'terminal list': () => ({
+        terminals: [{ handle: 'a', title: 'Thread: Same · 1a2b3c4d' }],
+      }),
+      [failOn]: () => {
+        throw new Error('boom');
+      },
+    });
+    await expect(threads(orca).cleanupRun(THREAD, 7)).rejects.toThrow('boom');
+  });
+
+  it('is what the addon hands out for threads', async () => {
+    const executor = await orcaExecutor({
+      root: '/repo',
+    }).createThreadExecutor?.(
+      { config_path: '/repo/.bakers/project.config.js' } as never,
+      { logger: { debug() {}, info() {}, warn() {}, error() {} } },
+    );
+    expect(executor?.id).toBe('orca');
   });
 });

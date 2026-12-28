@@ -1,7 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { emptyAgentFootprint } from '@bakers-build/conductor/contract';
+import {
+  type BbAgent,
+  emptyAgentFootprint,
+} from '@bakers-build/conductor/contract';
 import { describe, expect, it } from 'vitest';
 
 const pluginRoot = new URL('..', import.meta.url);
@@ -148,5 +151,13 @@ describe('herdr agent name', () => {
   it('declares kimi so herdr identifies an isolated run', async () => {
     const agent = new (await loadKimiModule()).KimiAgent({});
     expect(agent.herdrAgent).toBe('kimi');
+  });
+});
+
+describe('KimiAgent in a thread', () => {
+  it('holds no conversation: it answers one prompt and exits', async () => {
+    const { KimiAgent } = await import('../src/index.js');
+    const agent: BbAgent = new KimiAgent();
+    expect(agent.holdsConversation).toBeUndefined();
   });
 });

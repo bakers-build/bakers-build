@@ -32,7 +32,7 @@ Declare two traits. `boundary` is the boundary between the agent and the host: `
 | `id` | Identify the runtime |
 | `prepareRun(run, agent)` (optional) | Allocate the run's private home; return `{ homePath, env? }` before agent preparation |
 | `wrap(launch)` | Establish the intended boundary and return `{ command, env }` for the executor; reject on failure |
-| `cleanup(run)` | Remove only that run's resources; tolerate absent resources and repeated cleanup |
+| `cleanup(run)` | Remove only that run's resources; tolerate absence and repeats; throw if something remains |
 | `toolsUrl(hostUrl)` (optional) | Translate the runner tool-server URL to one reachable inside your environment |
 | `toolServerHosts()` (optional) | Supply additional tool-server listening addresses; default is loopback only |
 

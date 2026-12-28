@@ -215,8 +215,8 @@ export async function startToolServer(
     );
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
       tools: [
-        ...registry.list(binding.worktreePath),
-        ...((await site?.list()) ?? []),
+        ...(binding.project ? [] : registry.list(binding.worktreePath)),
+        ...((await site?.list(binding)) ?? []),
       ].map((t) => ({
         name: t.name,
         description: t.description,
@@ -241,6 +241,10 @@ export async function startToolServer(
           }
           return result;
         }
+        if (binding.project)
+          throw new Error(
+            `${request.params.name} needs a ticket and its worktree; a thread has the bakers site tools only`,
+          );
         const result = await registry.call(
           request.params.name,
           request.params.arguments,

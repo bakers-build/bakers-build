@@ -61,8 +61,19 @@ The machine's executor wins for every project on that machine; the project keeps
 
 herdr-core has no workspace of its own and opens no layout. Remote machines (`hc run --on`) are not used.
 
+## Threads
+
+A [thread](/get-started/daily-work/talk-in-a-thread) is a terminal named `thread-…`. Open it in herdr-app or a shell, also over SSH:
+
+```sh
+hc ls
+hc attach <name>
+```
+
+`Ctrl+\` detaches.
+
 ## Verify
 
-Run `bakers runner check`, then [a first ticket](/get-started/run-the-first-ticket). The run appears in `hc ls`, named `<identifier>-<run id>` in lowercase, in the ticket worktree, with the labels `bakers.ticket`, `bakers.branch` and `bakers.run`. Quit herdr-app: the run keeps working, and `hc ls` still shows it. When the run is finalised, its terminal ends and disappears.
+Run `bakers runner check`, then [a first ticket](/get-started/run-the-first-ticket). The run appears in `hc ls`, named `<identifier>-<run id>` in lowercase, in the ticket worktree, with the labels `bakers.ticket`, `bakers.branch` and `bakers.run`.
 
 Package source in a checkout: `bakers-cli/addons/herdr-core`.

@@ -38,6 +38,7 @@ export {
   type RunEnvPolicy,
 } from './plugins/agent.js';
 export {
+  approvalMode,
   detectKnownOverrides,
   type KnownOptionSpec,
   type KnownOverrides,
@@ -87,6 +88,7 @@ export type {
   SpawnedSession,
   SpawnRunInput,
   SpawnRunInputBase,
+  SpawnThreadInput,
   VpnAccess,
   VpnSession,
   WorktreeTeardown,
@@ -123,6 +125,7 @@ export {
   selectAgents,
   selectExecutor,
   selectRemote,
+  selectThreadExecutor,
   selectWorkspace,
 } from './plugins/plugins.js';
 export {
@@ -139,6 +142,7 @@ export type {
   BbRemote,
   ClaimedRun,
   ClaimedRunBase,
+  ClaimedThreadRun,
   ClaimOptions,
   ClaimWithheld,
   ConductorRegistration,
@@ -148,9 +152,12 @@ export type {
   InboxMessage,
   InboxSnapshot,
   LeftoverTicket,
+  OpenThreadRun,
   RunMetrics,
   RunWriteAttributes,
   SiteToolClient,
+  Thread,
+  ThreadRemote,
   Ticket,
   TicketMetric,
   UncleanTicket,

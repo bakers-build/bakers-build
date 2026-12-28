@@ -9,12 +9,12 @@ import {
   type RunCloneOptions,
   registerRunCloneWorktree,
   removeRunClone,
+  restoreWritable,
   type SetAside,
   saveRunClone,
   setAsideChanges,
   transferIsolatedCommit,
 } from '@bakers-build/core';
-import { restoreWritable } from './fs.js';
 
 /**
  * {@link createRunClone}, once more after restoring owner-write when the first

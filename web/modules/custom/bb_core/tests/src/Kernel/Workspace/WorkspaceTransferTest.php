@@ -156,6 +156,13 @@ final class WorkspaceTransferTest extends KernelTestBase {
       'ticket_type' => $feature->id(),
       'labels' => [$urgent->id(), $targetUrgent->id()],
     ]);
+    $conductor = $this->make('bb_conductor', ['label' => 'C', 'project_id' => $shop->id()]);
+    $thread = $this->make('bb_thread', [
+      'title' => 'Ask',
+      'project_id' => $shop->id(),
+      'conductor_id' => $conductor->id(),
+      'labels' => [$urgent->id(), $backend->id()],
+    ]);
     $invite = $this->make('bb_invite', ['email' => 'new@example.com', 'workspace_id' => $source->id()]);
 
     $preview = $this->transfer()->preview($source, $target, $this->owner);
@@ -172,6 +179,7 @@ final class WorkspaceTransferTest extends KernelTestBase {
     $this->assertSame([(int) $matt->id()], $this->termIds($ticket, 'recipe'));
     $this->assertSame([(int) $targetUrgent->id(), (int) $backend->id()], $this->termIds($ticket, 'labels'));
     $this->assertSame([(int) $targetUrgent->id()], $this->termIds($other, 'labels'));
+    $this->assertSame([(int) $targetUrgent->id(), (int) $backend->id()], $this->termIds($thread, 'labels'));
     $this->assertSame([(int) $targetFeature->id()], $this->termIds($template, 'ticket_type'));
     $this->assertSame([(int) $targetUrgent->id()], $this->termIds($template, 'labels'), 'Label rows are not duplicated.');
     // Matched source terms stay behind, unused.
@@ -188,6 +196,43 @@ final class WorkspaceTransferTest extends KernelTestBase {
       ->fetchAll(FetchAs::List);
     $keys = array_map(fn($row) => implode(':', $row), $names);
     $this->assertCount(count($keys), array_unique($keys), 'No duplicate target terms.');
+  }
+
+  /**
+   * A started thread ends when its label would get another name in the target.
+   */
+  public function testLabelOfAnotherNameEndsStartedThreads(): void {
+    $source = $this->provision('Source');
+    $target = $this->provision('Target');
+    $sonnet = $this->term($source, 'label', 'agent:sonnet');
+    $box = $this->term($source, 'label', 'runtime:box');
+    // A rename keeps the key, so both workspaces' terms match by it.
+    $this->term($target, 'label', 'agent:sonnet')->set('name', 'agent:opus')->save();
+    $this->term($target, 'label', 'runtime:box');
+    $group = $this->make('bb_group', ['name' => 'Clients', 'workspace_id' => $source->id()]);
+    $shop = $this->make('bb_project', ['name' => 'Shop', 'group_id' => $group->id()]);
+    $conductor = $this->make('bb_conductor', ['label' => 'C', 'project_id' => $shop->id()]);
+    $thread = fn (string $state, ContentEntityInterface $label) => $this->make('bb_thread', [
+      'title' => $state,
+      'state' => $state,
+      'project_id' => $shop->id(),
+      'conductor_id' => $conductor->id(),
+      'labels' => [$label->id()],
+    ]);
+    $threads = [
+      'waiting' => $thread('waiting', $sonnet),
+      'claimed' => $thread('running', $sonnet),
+      'running' => $thread('running', $sonnet),
+      'same name' => $thread('waiting', $box),
+    ];
+    foreach (['claimed', 'running'] as $state) {
+      $this->make('bb_run', ['type' => 'thread', 'thread_id' => $threads[$state]->id(), 'state' => $state]);
+    }
+
+    $this->transfer()->transfer($source, $target, $this->owner);
+
+    $states = array_map(fn (ContentEntityInterface $thread): string => (string) $this->reload('bb_thread', $thread->id())->get('state')->value, $threads);
+    $this->assertSame(['waiting' => 'ended', 'claimed' => 'ended', 'running' => 'running', 'same name' => 'waiting'], $states);
   }
 
   /**

@@ -10,6 +10,7 @@ import {
   type AgentPlugin,
   type AgentRunContext,
   type AgentRunIdentity,
+  approvalMode,
   type BbAgent,
   CONDUCTOR_TOKEN_ENV,
   CONDUCTOR_TOOL_TIMEOUT_MS,
@@ -254,6 +255,7 @@ const CLAUDE_KNOWN: readonly KnownOptionSpec[] = [
 
 export class ClaudeAgent implements BbAgent {
   readonly id = 'claude';
+  readonly holdsConversation = true;
   readonly herdrAgent = 'claude';
   readonly secretEnv = CLAUDE_SECRET_ENV;
   readonly installCommand = claudeInstallCommand;
@@ -509,6 +511,7 @@ export class ClaudeAgent implements BbAgent {
     _env?: Readonly<Record<string, string>>,
     pluginArgs: readonly string[] = [],
     isolatedGit = false,
+    askApprovals = false,
   ): string {
     if (prompt === '') {
       return 'claude';
@@ -542,7 +545,10 @@ export class ClaudeAgent implements BbAgent {
     parts.push(
       ...[
         ...securityFlags(
-          this.security,
+          {
+            ...this.security,
+            mode: approvalMode(this.security.mode, askApprovals),
+          },
           workspacePath,
           this.pluginsOn,
           isolatedGit,

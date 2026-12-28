@@ -9,6 +9,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 
 /**
@@ -26,6 +27,17 @@ use Drupal\tool\TypedData\OutputDefinition;
       label: new TranslatableMarkup('Thread'),
       description: new TranslatableMarkup('Thread UUID, e.g. from bakers_thread_list.'),
       constraints: ['NotBlank' => []],
+    ),
+    'labels' => new ListInputDefinition(
+      label: new TranslatableMarkup('Labels'),
+      description: new TranslatableMarkup('Label names to add before it starts, as in bakers_thread_create. They are fixed from then on; to drop one, create a new thread.'),
+      required: FALSE,
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: new TranslatableMarkup('Label'),
+        description: new TranslatableMarkup('One label name.'),
+        constraints: ['NotBlank' => []],
+      ),
     ),
   ],
   output_definitions: [
@@ -46,8 +58,8 @@ final class ThreadStart extends ThreadMoveBase {
   /**
    * {@inheritdoc}
    */
-  protected function move(BbThread $thread): BbThread {
-    return $this->lifecycle()->start($thread, $this->currentUser);
+  protected function move(BbThread $thread, array $values): BbThread {
+    return $this->lifecycle()->start($thread, $this->currentUser, $values['labels'] ?? []);
   }
 
 }

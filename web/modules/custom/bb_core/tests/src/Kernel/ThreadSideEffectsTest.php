@@ -34,7 +34,7 @@ final class ThreadSideEffectsTest extends ClaimKernelTestBase {
     foreach ([$waiting, $running] as $thread) {
       self::assertSame('ended', $this->threadState($thread));
       self::assertNull($this->stored($thread)?->get('conductor_id')->entity);
-      $this->expectRefusal(fn () => $this->threads()->continue($thread, $owner));
+      $this->expectRefusal(fn () => $this->threads()->start($thread, $owner));
     }
     self::assertSame('cancelled', $this->runState($run));
   }

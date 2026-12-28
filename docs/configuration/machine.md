@@ -45,7 +45,7 @@ export default {
 | `runtime.catalog`, `runtime.catalog[].alias`, `runtime.catalog[].use`, `runtime.catalog[].with` | Entries `{ alias, use, with? }`. |
 | `runtime.routes` | Named routes, as for agents. |
 | `runtime.select` | Optional function `(candidates, ticket) => alias`. |
-| `runtime.allow_unsandboxed` | Boolean, default `false`. |
+| `runtime.allow_unsandboxed` | Boolean, [default `false`](/configuration/slot-catalogs#unsandboxed-runs). |
 | `runtime.placement` | Removed: ignored with a warning. |
 | `agents.args`, `agents.model`, `agents.effort`, `agents.permissions`, `agents.sandbox`, `agents.sandbox.trusted_commands`, `agents.sandbox.deny_read`, `agents.sandbox.allow_write`, `agents.sandbox.network`, `agents.sandbox.mcp_servers`, `agents.config`, `agents.env_deny`, `runtime.image`, `runtime.shared`, `runtime.prompt`, `runtime.network`, `runtime.network.allow`, `runtime.network.ignore` | [Slot keys](/configuration/slot-catalogs#slot-keys). |
 | `agents.allow`, `runtime.allow` | Keys a project may change. |

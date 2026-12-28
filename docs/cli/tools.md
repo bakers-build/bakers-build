@@ -64,16 +64,16 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_team_list` | `workspace` | A workspace's teams |
 | `bakers_team_create` | `workspace`, `name` | Create a team |
 | `bakers_team_members` | `team` | A team's members and roles |
-| `bakers_reference_options` | `ticket` or `project`, `field` | A ticket field's accepted values |
+| `bakers_reference_options` | `ticket` or `project`, `field` | Accepted field values |
 | `bakers_project_list` | optional `workspace`, `group`, `query` | Projects you can reach, with `key` and `uuid` |
 | `bakers_project_read` | `project` (prefix or UUID) | One project: group, teams, repository, coder configuration, environments |
 | `bakers_project_create` | `group`, `name`; optional `teams`, `description`, `repository`, `coder_config` | Create a project |
 | `bakers_project_update` | `project`; `repository` (`url`, `default_branch`, `branch_convention`) or `key` | Change repository or prefix (new tickets only); needs `edit bb_project` or `update own bb_project` |
 | `bakers_environment_create`, `_update`, `_delete` | `project`, `environment`, `name`, `branch`, `base_url` | Manage environments |
-| `bakers_conductor_list` | `project` | A project's runners with status, `machine` (machine_id), `owner`, `assignment` and `autostart` |
+| `bakers_conductor_list` | `project` | Project runners with status, `machine` (machine_id), `owner`, `assignment` and `autostart` |
 | `bakers_conductor_update` | `conductor`, `autostart` | Set [daemon](/addons/daemon) autostart; owner only |
 | `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid` | Machines you may view: `machine_id`, `label`, `connection_url`, `max_parallel`, `tickets_taken`, `current_load`, `assignment` and `daemon` state |
-| `bakers_thread_list`, `_read`, `_create`, `_start`, `_continue`, `_end` | `project`; `conductor`, `title`; or `thread` | Threads; only the runner's owner writes |
+| `bakers_thread_list`, `_read`, `_create`, `_start`, `_end` | `project`; `conductor`, `title`; or `thread`; `labels` (`_create`, `_start`) | Threads (failure `reason`); only the runner's owner writes |
 | `bakers_label_list` | `workspace`; optional `query` | A workspace's labels |
 | `bakers_ticket_read` | `ticket` (identifier or UUID); optional `newest` (default 2), `types` | A ticket with canonical absolute `url`, stored `origin`, `created`, `changed`, `import`, `priority`, `reviewers` and `assignee` (see below), its `newest` comments per `types`, oldest first; `comment_facets`: per comment `type` and `author`, the `count` and `newest` time of all readable comments; and `deployments`: each ship ticket that carries it, with its `identifier` and `environments` |
 | `bakers_comment_read` | `ticket`; optional `ids`, `type`, `author` (lists), `newest` (per type when `type` is given) | A ticket's readable comments matching every given filter, oldest first; no filter returns all |
@@ -106,11 +106,11 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 
 An added blocker (identifier or UUID) must be readable, open, in the same project and free of cycles, or the call stores nothing. Read returns readable `blocked_by`, `parent`, `children` and `blocks` (tickets waiting for it) as `{identifier, title, state}`; create and update return `parent` and `base_branch`.
 
-Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: {uuid, name, mail} | null`; `mail` is null without permission to view that user’s mail. Unreadable ticket fields are not disclosed. Update also returns saved `links: [{uri, title}]`. Read/list return the canonical absolute `url` and stored `origin` (null when absent or not readable); these tools never write origin.
+Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: {uuid, name, mail} | null`; `mail` is null without permission to view that user’s mail. Unreadable ticket fields are not disclosed. Update also returns saved `links: [{uri, title}]`. Read/list return the canonical absolute `url` and stored `origin` (null when absent or not readable).
 
-`bakers_ticket_transition` changes state; the server maps the target state to an allowed transition and refuses an invalid one. Rich-text values, a ticket's `description` and a comment's `body`, are GitHub-flavored Markdown: pipe tables render as tables, and the separator colons (`:---`, `:---:`, `---:`) align a column left, center or right. Raw HTML, `<table>` included, is removed, so write tables in Markdown. `branch_name` on `bakers_ticket_create` makes a carrier ticket on a long-lived integration branch that its sub-tickets base on. Omitted, the server derives `feat/<identifier>-<title>`; either way it is frozen.
+`bakers_ticket_transition` changes state; the server maps the target state to an allowed transition and refuses an invalid one. Rich-text values, a ticket's `description` and a comment's `body`, are GitHub-flavored Markdown, tables included. Raw HTML, `<table>` included, is removed. `branch_name` on `bakers_ticket_create` makes a carrier ticket on a long-lived integration branch that its sub-tickets base on. Omitted, the server derives `feat/<identifier>-<title>`; either way it is frozen.
 
-`base_branch` is a git branch name, unchecked against the repository; unset, it is the parent's `branch_name`, else the project's default branch, else `main`. Update refuses it and `parent` during a run, in `review` or closed.
+`base_branch` is a git branch name, unchecked against the repository; unset, it is the parent's `branch_name`, else the project's default branch, else `main`. Set it only when the requester asked for it. A ticket with a parent takes none: both together are refused, except pairs already stored. Update refuses `base_branch` and `parent` during a run, in `review` or closed.
 
 Conventional comment types and who writes them: [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments, such as submitted reviews that are not yet published.
 

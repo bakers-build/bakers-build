@@ -62,6 +62,10 @@ The executor calls `rex` from the runner, outside any agent sandbox.
 
 Rex has no workspace of its own and opens no layout. Remote Rex servers (`rex -S`) are not used.
 
+## Threads
+
+A [thread](/get-started/daily-work/talk-in-a-thread) is a Rex session in the project checkout, or in the thread's copy when its runtime isolates, labelled `Thread: <title> · <id>`. Select it in a Rex client connected to the machine's Rex server, also from another computer. After `ssh <host>`, `rex ls` lists it, but Rex has no command of its own that opens a session in a plain terminal.
+
 ## Verify
 
 Run `bakers runner check`, then [a first ticket](/get-started/run-the-first-ticket). The run appears in `rex ls` as `<identifier>-<run id> <branch>`; a Rex client shows its agent terminal. Close the client: the run keeps working. When the run is finalised, its session ends and disappears from `rex ls`.

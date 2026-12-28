@@ -6,6 +6,7 @@ import {
   type AgentPlugin,
   type AgentRunContext,
   type AgentRunIdentity,
+  approvalMode,
   type BbAgent,
   type KnownOptionSpec,
   type ResolvedSecurity,
@@ -87,6 +88,7 @@ export const opencodeInstallCommand = 'npm install -g opencode-ai@latest';
 
 export class OpencodeAgent implements BbAgent {
   readonly id = 'opencode';
+  readonly holdsConversation = true;
   readonly installCommand = opencodeInstallCommand;
   readonly herdrAgent = 'opencode';
   readonly secretEnv = OPENCODE_SECRET_ENV;
@@ -139,7 +141,16 @@ export class OpencodeAgent implements BbAgent {
     );
   }
 
-  launchCommand(prompt: string, _run?: AgentRunIdentity): string {
+  launchCommand(
+    prompt: string,
+    _run?: AgentRunIdentity,
+    _workspacePath?: string,
+    _tools?: { url: string },
+    _env?: Readonly<Record<string, string>>,
+    _args?: readonly string[],
+    _isolatedGit?: boolean,
+    askApprovals = false,
+  ): string {
     if (prompt === '') {
       return 'opencode';
     }
@@ -153,7 +164,7 @@ export class OpencodeAgent implements BbAgent {
       parts.push('--model', shellQuote(this.model));
     }
     // Auto-approval is not protection: only yolo gets it.
-    if (this.security.mode === 'yolo') {
+    if (approvalMode(this.security.mode, askApprovals) === 'yolo') {
       parts.push('--auto');
     }
     parts.push(...this.args.map(shellQuote));

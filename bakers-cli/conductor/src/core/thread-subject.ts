@@ -1,0 +1,228 @@
+import type { BbExecutor, SpawnThreadInput } from '../plugins/executor.js';
+import type { ResolvedAgent } from '../plugins/plugins.js';
+import type {
+  ClaimedThreadRun,
+  Thread,
+  ThreadRemote,
+} from '../plugins/remote.js';
+import {
+  hostRuntime,
+  type RuntimePlugin,
+  type RuntimeRun,
+} from '../plugins/runtime.js';
+import {
+  type SlotCatalog,
+  type SlotChoice,
+  selectSlot,
+} from '../plugins/slot-catalog.js';
+import type { ToolBinding } from '../plugins/tools.js';
+import type { EnsuredWorkspace } from '../plugins/workspace.js';
+import type { ConductorFileConfig } from '../types.js';
+import { RunSubject } from './run-subject.js';
+import { createThreadCopy, threadCopy } from './thread-copy.js';
+
+/** What the thread steps use of their conductor. */
+export interface ThreadHost {
+  config: ConductorFileConfig;
+  threads: ThreadRemote;
+  /** Absent: the executor addon has no place for threads. */
+  executor: BbExecutor | undefined;
+  agents: ResolvedAgent[];
+  runtimes: SlotCatalog<RuntimePlugin>;
+  checkoutRoot: string;
+  /** The core run env of a project, without anything of a ticket. */
+  projectEnv(project: Thread, runUuid: string): Promise<Record<string, string>>;
+  /** Removes the thread's copy and sandbox, now or on a later tick; never throws. */
+  removeCopy(run: ClaimedThreadRun): Promise<void>;
+}
+
+/**
+ * A run that holds a conversation: in the project checkout on the host, or in a
+ * throwaway copy of it where a `runtime:` label chooses a runtime that isolates.
+ * It has no worktree, branch, lifecycle hook or transcript.
+ */
+export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
+  readonly kind = 'thread';
+  readonly key: string;
+  // A failed run ends its thread, so there is nothing to hold for a retry.
+  override readonly retried = false;
+  private thread: Thread | undefined;
+  private copied = false;
+
+  constructor(
+    run: ClaimedThreadRun,
+    private readonly host: ThreadHost,
+  ) {
+    super(run);
+    this.key = run.threadUuid;
+  }
+
+  private get t(): Thread {
+    if (!this.thread) throw new Error('the thread is not loaded');
+    return this.thread;
+  }
+
+  get label(): string {
+    return this.t.title;
+  }
+
+  get sessionKey(): string {
+    return this.key;
+  }
+
+  get executor(): BbExecutor {
+    const { executor, config } = this.host;
+    if (!executor)
+      throw new Error(`executor ${config.executor.id} cannot host threads`);
+    return executor;
+  }
+
+  get runs(): ThreadRemote {
+    return this.host.threads;
+  }
+
+  async load(): Promise<void> {
+    // Throws before anything is started.
+    void this.executor;
+    this.thread = await this.host.threads.get(this.key);
+    // The server ends a claimed thread whose label is renamed or deleted.
+    if (this.thread.state !== 'running')
+      throw new Error(`the thread is ${this.thread.state}`);
+    if (!this.thread.projectId)
+      throw new Error('the project of the thread is not readable');
+  }
+
+  /**
+   * What the thread's label of this slot names; `undefined` without one. A label
+   * that cannot be followed throws, where a ticket warns and falls back: the
+   * person at the terminal asked for this one and would not see a warning.
+   */
+  private labelled<P>(
+    slot: 'agent' | 'runtime',
+    entries: Record<string, P>,
+    routes: SlotCatalog<P>['routes'],
+  ): SlotChoice | undefined {
+    const prefix = `${slot}:`;
+    const labels = this.t.labels.filter((label) =>
+      label.toLowerCase().startsWith(prefix),
+    );
+    const [label] = labels;
+    if (label === undefined) return undefined;
+    if (labels.length > 1)
+      throw new Error(
+        `a thread takes one ${slot} label, not '${labels.join("', '")}'`,
+      );
+    // `@<state>` is for tickets: a thread has no such state.
+    if (!label.startsWith(prefix) || label.includes('@'))
+      throw new Error(`malformed ${slot} label '${label}'`);
+    return selectSlot(
+      { slot, entries, default: '', routes },
+      { identifier: 'thread', labels, state: '' },
+      {
+        warn: () => {
+          throw new Error(
+            `${slot} label '${label}' names a route without an entry for '*'`,
+          );
+        },
+      },
+    );
+  }
+
+  /** The labelled agent, else the machine's default: states and `priority` need a ticket. */
+  chooseAgent(): { agent: ResolvedAgent; reason: SlotChoice['reason'] } {
+    const { config, agents } = this.host;
+    const entries = Object.fromEntries(agents.map((a) => [a.alias ?? a.id, a]));
+    const chosen = this.labelled('agent', entries, config.routes ?? {});
+    const byAlias = (alias: string | undefined) =>
+      alias === undefined ? undefined : agents.find((a) => a.alias === alias);
+    const routed = byAlias(config.routes?.default?.['*']);
+    const agent = chosen
+      ? entries[chosen.alias]
+      : (routed ?? byAlias(config.default_agent) ?? agents[0]);
+    if (!agent) throw new Error('no agent configured');
+    if (!agent.agent.holdsConversation)
+      throw new Error(
+        `agent ${agent.alias ?? agent.id} cannot hold a conversation, so it cannot run a thread`,
+      );
+    return {
+      agent,
+      reason: chosen?.reason ?? (routed ? 'default-route' : 'fallback'),
+    };
+  }
+
+  /** The labelled runtime, else the host, whatever the machine's default for tickets is. */
+  chooseRuntime(): SlotChoice {
+    const { entries, routes } = this.host.runtimes;
+    return (
+      this.labelled('runtime', entries, routes) ?? {
+        alias: 'system',
+        reason: 'fallback',
+      }
+    );
+  }
+
+  /** Where runs are isolated, `yolo` was chosen for the sandbox and not for this host. */
+  override get asksApprovals(): boolean {
+    const { config, runtimes } = this.host;
+    return (
+      !this.copied &&
+      config.allow_unsandboxed !== true &&
+      Object.values(runtimes.entries).some((r) => r.isolates)
+    );
+  }
+
+  env(): Promise<Record<string, string>> {
+    return this.host.projectEnv(this.t, this.run.runUuid);
+  }
+
+  async ensureWorkspace(runtime: RuntimePlugin): Promise<EnsuredWorkspace> {
+    const { checkoutRoot } = this.host;
+    if (!runtime.isolates)
+      return { path: checkoutRoot, instructions: null, created: false };
+    const clone = createThreadCopy(checkoutRoot, this.key);
+    this.copied = true;
+    return { path: clone.workspace, instructions: null, created: true, clone };
+  }
+
+  override runtimeFields(
+    worktreePath: string,
+  ): Omit<RuntimeRun, 'uuid' | 'id'> {
+    if (!this.copied) return {};
+    const { id: identifier } = threadCopy(this.key);
+    return { ticket: { uuid: this.key, identifier, worktreePath } };
+  }
+
+  override async afterFailure(): Promise<void> {
+    if (this.copied) await this.host.removeCopy(this.run);
+  }
+
+  prompt(): string {
+    const { title, projectName } = this.t;
+    return [
+      `This is a thread, a conversation with the person at this terminal. Its title is ${JSON.stringify(title)}, its project is ${JSON.stringify(projectName ?? this.host.config.project)}.`,
+      `${this.copied ? "You are in a throwaway copy of the current commit of the project's checkout, without uncommitted or ignored files." : "You are in the project's own checkout, which that person uses too."} No ticket and no workflow applies here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.`,
+      `${this.copied ? 'Read, explain and try things out, but everything you change here is lost when the thread ends, commits too: tell the person so before you change something.' : 'Read and explain, but change no code, branch or worktree.'} When something should change, propose a ticket for it and create it once the person agrees.`,
+      'Start by asking what they want to know, unless the title already asks it.',
+    ].join('\n\n');
+  }
+
+  /** The host's own text is about a worktree; one the machine configured stays. */
+  override runtimeNote({ prompt }: RuntimePlugin): string | undefined {
+    return prompt === hostRuntime.prompt ? undefined : prompt;
+  }
+
+  override toolBinding(): Omit<ToolBinding, 'worktreePath'> {
+    const { projectId, workspaceId } = this.t;
+    return {
+      project: {
+        id: projectId as string,
+        ...(workspaceId ? { workspaceId } : {}),
+      },
+    };
+  }
+
+  override launchFields(): Pick<SpawnThreadInput, 'thread'> {
+    const { uuid, title } = this.t;
+    return { thread: { uuid, title } };
+  }
+}

@@ -228,13 +228,13 @@ use Drupal\tool\TypedData\MapInputDefinition;
     'base_branch' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Base branch'),
-      description: new TranslatableMarkup('Branch the work is based on and merges into, e.g. develop; a valid git branch name, else nothing is saved. Empty clears it, so the base branch is the parent’s branch, else the project’s default branch, else main. Refused while a run is active (running, or claimed within its lease), in review, or when closed.'),
+      description: new TranslatableMarkup('Set it only when the requester asked for it. Branch the work is based on and merges into, e.g. develop; a valid git branch name, else nothing is saved. Refused on a ticket with a parent, unless the same call clears the parent. Empty clears it, so the base branch is the parent’s branch, else the project’s default branch, else main. Refused while a run is active (running, or claimed within its lease), in review, or when closed.'),
       required: FALSE,
     ),
     'parent' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Parent'),
-      description: new TranslatableMarkup('Identifier or UUID of a readable ticket of the same project that creates no cycle, else nothing is saved; empty clears it. Without a base_branch of its own, the ticket’s base branch follows the parent’s branch. Refused while a run is active (running, or claimed within its lease), in review, or when closed.'),
+      description: new TranslatableMarkup('Identifier or UUID of a readable ticket of the same project that creates no cycle, else nothing is saved; empty clears it. The ticket’s base branch follows the parent’s branch; refused on a ticket with a base_branch of its own, unless the same call clears it. Refused while a run is active (running, or claimed within its lease), in review, or when closed.'),
       required: FALSE,
     ),
     'milestone' => new InputDefinition(

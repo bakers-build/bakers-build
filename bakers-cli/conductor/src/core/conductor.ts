@@ -43,11 +43,16 @@ import type {
 import type { ResolvedAgent } from '../plugins/plugins.js';
 import type {
   BbRemote,
+  ClaimedRun,
+  ClaimedThreadRun,
   ConductorRegistration,
   FinalizableRun,
   FrozenTicket,
   LeftoverTicket,
+  OpenThreadRun,
   RunMetrics,
+  Thread,
+  ThreadRemote,
   Ticket,
   UncleanTicket,
 } from '../plugins/remote.js';
@@ -87,6 +92,8 @@ import { InboxRuntime, runInbox } from './inbox-runtime.js';
 import { measureMrChanges, mrChangesRows } from './mr-changes.js';
 import type { RunSubject } from './run-subject.js';
 import { runStartHooks } from './start-hooks.js';
+import { removeThreadCopy, threadCopy } from './thread-copy.js';
+import { ThreadSubject } from './thread-subject.js';
 import {
   bootstrapStateFileOf,
   recordAfterCreateOutcome,
@@ -320,6 +327,8 @@ interface BlockWatch {
 export interface ConductorDeps {
   remote: BbRemote;
   executor: BbExecutor;
+  /** Hosts threads; absent: every thread ends with that reason. */
+  threadExecutor?: BbExecutor;
   workspace: BbWorkspace;
   agents: ResolvedAgent[];
   logger: ConductorLogger;
@@ -388,6 +397,8 @@ export class Conductor {
 
   /** The runtime alias of each run this process dispatched. */
   private readonly runRuntimes = new Map<string, string>();
+  /** Failed thread runs whose copy or sandbox could not be removed yet, by run uuid. */
+  private readonly leftCopies = new Map<string, ClaimedThreadRun>();
   /** Started runs whose runtime reports blocked hosts, by run uuid. */
   private readonly blockWatch = new Map<string, BlockWatch>();
   /**
@@ -408,6 +419,7 @@ export class Conductor {
   private readonly config: ConductorFileConfig;
   private readonly remote: BbRemote;
   private readonly executor: BbExecutor;
+  private readonly threadExecutor: BbExecutor | undefined;
   private readonly workspace: BbWorkspace;
   private readonly agents: ResolvedAgent[];
   private readonly logger: ConductorLogger;
@@ -422,6 +434,7 @@ export class Conductor {
     config,
     remote,
     executor,
+    threadExecutor,
     workspace,
     agents,
     logger,
@@ -436,6 +449,7 @@ export class Conductor {
     this.config = config;
     this.remote = remote;
     this.executor = executor;
+    this.threadExecutor = threadExecutor;
     this.workspace = workspace;
     this.agents = agents;
     this.logger = logger;
@@ -551,8 +565,11 @@ export class Conductor {
     ];
     const registry = this.config.tools ?? (await loadTools([]));
     // Runs closed while no server ran (`runner once`, a crash) lose their grant here.
-    const openRuns = await this.remote.fetchActiveRuns(this.id).then(
-      (runs) => runs.map((r) => r.runUuid),
+    const openRuns = await Promise.all([
+      this.remote.fetchActiveRuns(this.id),
+      this.remote.threads?.openRuns(this.id) ?? [],
+    ]).then(
+      (runs) => runs.flat().map((r) => r.runUuid),
       (err: unknown) => {
         this.logger.warn(
           { err: String(err) },
@@ -591,7 +608,10 @@ export class Conductor {
   }
 
   private runtimeFor(alias: string): Promise<BbRuntime> {
-    const plugin = this.runtimes.entries[alias];
+    // Threads run on the host, also where tickets may not.
+    const plugin =
+      this.runtimes.entries[alias] ??
+      (alias === 'system' ? hostRuntime : undefined);
     if (!plugin)
       return Promise.reject(new Error(`runtime alias '${alias}' is unknown`));
     return this.slots.instance('runtime', alias, () =>
@@ -948,6 +968,7 @@ export class Conductor {
     this.queue.warnOverdue(this.config.lease_seconds * 1000);
     this.enqueueBlockedHostChecks();
     await this.step('finalize', () => this.enqueueFinalize());
+    await this.step('threads', () => this.enqueueEndedThreads());
     await this.step('reap', () => this.enqueueReap());
     await this.step('freeze', () => this.observeFreezes());
     await runInbox(
@@ -984,6 +1005,9 @@ export class Conductor {
           ...(this.heldTickets.size
             ? { excludeTickets: [...this.heldTickets.keys()] }
             : {}),
+          ...(this.remote.threads
+            ? { acceptsThreads: true, acceptsThreadLabels: true }
+            : {}),
         });
       } catch (err) {
         if (!(err instanceof HttpError) || err.status !== 426) throw err;
@@ -1005,18 +1029,23 @@ export class Conductor {
         );
         break;
       }
+      const subject = this.subjectOf(run);
       this.logger.info(
-        { conductorId: this.id, run: run.runUuid, ticket: run.ticketUuid },
+        {
+          conductorId: this.id,
+          run: run.runUuid,
+          [subject.kind]: subject.key,
+        },
         'claimed run',
       );
       this.signalUi();
-      const subject = new TicketSubject(run, this.ticketHost());
       this.queue.enqueue({
         key: `dispatch:${run.runUuid}`,
         lane: subject.key,
         run: () => this.dispatchOrFail(subject),
       });
-      count += 1;
+      // A thread takes no place, so it is no load either.
+      if ('ticketUuid' in run) count += 1;
       claimed += 1;
     }
     if (claimed > 0) {
@@ -1064,6 +1093,101 @@ export class Conductor {
         lane: r.ticketUuid || r.runUuid,
         run: () => this.finalizeOne(r),
       });
+    }
+  }
+
+  /** Threads that ended while their agent may still be open; no state of this process is needed. */
+  private async enqueueEndedThreads(): Promise<void> {
+    const { threads } = this.remote;
+    if (!threads) return;
+    for (const r of this.leftCopies.values())
+      this.queue.enqueue({
+        key: `finalize:${r.runUuid}`,
+        lane: r.threadUuid,
+        run: () => this.removeCopyOfFailed(r),
+      });
+    for (const r of await threads.openRuns(this.id)) {
+      if (['claimed', 'running'].includes(r.state)) continue;
+      this.queue.enqueue({
+        key: `finalize:${r.runUuid}`,
+        lane: r.threadUuid,
+        run: () => this.finalizeThread(threads, r),
+      });
+    }
+  }
+
+  /** Ends what the thread left on this machine, then closes its run; a failure is retried next tick. */
+  private async finalizeThread(
+    threads: ThreadRemote,
+    { runUuid, runId, threadUuid, state }: OpenThreadRun,
+  ): Promise<void> {
+    // Known without this process having started it: no other runtime has to be asked.
+    const { path } = threadCopy(threadUuid);
+    this.runRuntimes.set(
+      runUuid,
+      loadRunClone(path)?.runtime ?? this.runRuntimes.get(runUuid) ?? 'system',
+    );
+    try {
+      const closed = await this.closeRunTab(
+        this.threadExecutor,
+        threadUuid,
+        runUuid,
+        runId,
+      );
+      this.revokeRunTools(runUuid);
+      // No worktree reap follows for a thread: only its open run brings the next try.
+      if (!closed) return;
+      await this.removeCopy({ runUuid, runId, threadUuid });
+      await threads.closeRun(runUuid);
+      this.runRuntimes.delete(runUuid);
+      this.signalUi();
+      this.logger.info(
+        { run: runUuid, thread: threadUuid, state },
+        'thread ended',
+      );
+    } catch (err) {
+      this.logger.warn(
+        { run: runUuid, thread: threadUuid, err: String(err) },
+        'thread end failed',
+      );
+    }
+  }
+
+  /** Removes the sandbox and the copy of a thread that has them; throws while either is still there. */
+  private async removeCopy(
+    r: Pick<OpenThreadRun, 'runUuid' | 'runId' | 'threadUuid'>,
+  ): Promise<void> {
+    const { id, path } = threadCopy(r.threadUuid);
+    const alias = loadRunClone(path)?.runtime;
+    if (alias) {
+      const runtime = await this.runtimeFor(alias);
+      // Again, because closing the terminal only logs a failure of it.
+      await runtime.cleanup({ uuid: r.runUuid, id: r.runId });
+      await runtime.removeTicket?.({
+        uuid: r.threadUuid,
+        identifier: id,
+        worktreePath: path,
+      });
+    }
+    this.config.runtime_isolation?.delete(path);
+    this.config.runtime_env_command?.delete(path);
+    removeThreadCopy(r.threadUuid);
+  }
+
+  /**
+   * A failed start closes its run at once, so nothing on the server brings the next try.
+   * shortcut: a runner restart forgets a removal that failed; record it on disk if that ever leaves copies behind.
+   */
+  private async removeCopyOfFailed(r: ClaimedThreadRun): Promise<void> {
+    try {
+      await this.removeCopy(r);
+      this.leftCopies.delete(r.runUuid);
+    } catch (err) {
+      this.leftCopies.set(r.runUuid, r);
+      this.logger.warn(
+        { run: r.runUuid, thread: r.threadUuid, err: String(err) },
+        'copy of a failed thread not removed; the next tick tries again',
+      );
     }
   }
 
@@ -1133,7 +1257,8 @@ export class Conductor {
         captureError = err;
       }
       // The transcript is captured, so killing the PTY is safe (BB-171).
-      if (branch) await this.closeRunTab(branch, r.runUuid, r.runId);
+      if (branch)
+        await this.closeRunTab(this.executor, branch, r.runUuid, r.runId);
       await this.transferRunCommits(r.worktreePath, r.runUuid);
       // BB-599: `after_run` fires at run end — after the worker is gone,
       // before the durable close. A failed close write repeats it next tick,
@@ -1268,16 +1393,20 @@ export class Conductor {
   /**
    * Close one run's tab. Run-scoped (BB-183): only the `#<runId>` tab, never
    * a sibling run's. Best-effort: a close failure never mislabels the run as
-   * "finalise failed" or replaces a dispatch error.
+   * "finalise failed" or replaces a dispatch error; it is logged and returned
+   * as `false`.
    */
   private async closeRunTab(
-    branch: string,
+    executor: BbExecutor | undefined,
+    key: string,
     runUuid: string,
     runId: number,
-  ): Promise<void> {
+  ): Promise<boolean> {
+    let closed = true;
     try {
-      await this.executor.cleanupRun(branch, runId);
+      await executor?.cleanupRun(key, runId);
     } catch (err) {
+      closed = false;
       this.logger.warn(
         { run: runUuid, err: String(err) },
         'run tab cleanup failed',
@@ -1299,6 +1428,7 @@ export class Conductor {
         'run process cleanup failed',
       );
     }
+    return closed;
   }
 
   /**
@@ -2162,6 +2292,36 @@ export class Conductor {
     agent?: BbAgent,
     worktreePath?: string,
   ): Promise<Record<string, string>> {
+    const core: Record<string, string> = {
+      ...(await this.projectEnv(
+        t,
+        runUuid,
+        this.runTraits(runUuid, worktreePath),
+      )),
+      BAKERS_ID: t.uuid,
+      // BB-569: lets a launch wrapper key off the ticket and the run's
+      // start state without parsing the prompt (addon-claude `measure`).
+      ...(t.identifier ? { BAKERS_TICKET_IDENTIFIER: t.identifier } : {}),
+      ...(state ? { BAKERS_STATE: state } : {}),
+      // A host script names the worktree's DDEV project after it without asking Git.
+      ...(t.branchName ? { BAKERS_BRANCH_NAME: t.branchName } : {}),
+      ...(t.issueUrl ? { TICKET_URL: t.issueUrl } : {}),
+    };
+    return mergeTicketEnv(t.effectiveEnvVars, core, this.logger, {
+      ticket: t.identifier,
+      ...(agent?.runEnvPolicy ? { policy: agent.runEnvPolicy } : {}),
+    });
+  }
+
+  /** The core vars of any run in a project. */
+  private async projectEnv(
+    t: Pick<
+      Thread,
+      'uuid' | 'projectId' | 'projectName' | 'workspaceId' | 'workspaceName'
+    >,
+    runUuid: string | undefined,
+    traits: RuntimeTraits,
+  ): Promise<Record<string, string>> {
     // BB-495: the agent names the workspace on its own calls now (the
     // dropsh transport stamps none), so it has to know which one it is
     // standing in and the full radius it may reach. Reserved core keys
@@ -2175,39 +2335,27 @@ export class Conductor {
       if (ids.length) workspaceIds = ids.join(',');
     } catch (err) {
       this.logger.warn(
-        { ticket: t.identifier, err: String(err) },
+        { run: runUuid, err: String(err) },
         'could not resolve reachable workspaces for BAKERS_WORKSPACE_IDS',
       );
     }
-    const core: Record<string, string> = {
+    return {
       BAKERS_URL: this.config.site.base_url,
-      BAKERS_ID: t.uuid,
       // The agent finds its own conductor in bakers_user_read by this id.
       ...(this.config.conductor_id
         ? { BAKERS_CONDUCTOR_ID: this.config.conductor_id }
         : {}),
-      // BB-569: lets a launch wrapper key off the ticket and the run's
-      // start state without parsing the prompt (addon-claude `measure`).
-      ...(t.identifier ? { BAKERS_TICKET_IDENTIFIER: t.identifier } : {}),
-      ...(state ? { BAKERS_STATE: state } : {}),
       ...(runUuid ? { BAKERS_RUN_UUID: runUuid } : {}),
-      // A host script names the worktree's DDEV project after it without asking Git.
-      ...(t.branchName ? { BAKERS_BRANCH_NAME: t.branchName } : {}),
       BAKERS_TUNNEL: (await this.currentTunnel()) ? '1' : '0',
       // Host scripts skip what an isolated run does in its own container.
-      ...runtimeEnv(this.runTraits(runUuid, worktreePath)),
+      ...runtimeEnv(traits),
       WORKSPACE_ROOT: this.checkoutRoot,
-      ...(t.issueUrl ? { TICKET_URL: t.issueUrl } : {}),
       ...(t.projectName ? { BAKERS_PROJECT: t.projectName } : {}),
       ...(t.projectId ? { BAKERS_PROJECT_ID: t.projectId } : {}),
       ...(t.workspaceName ? { BAKERS_WORKSPACE: t.workspaceName } : {}),
       ...(t.workspaceId ? { BAKERS_WORKSPACE_ID: t.workspaceId } : {}),
       ...(workspaceIds ? { BAKERS_WORKSPACE_IDS: workspaceIds } : {}),
     };
-    return mergeTicketEnv(t.effectiveEnvVars, core, this.logger, {
-      ticket: t.identifier,
-      ...(agent?.runEnvPolicy ? { policy: agent.runEnvPolicy } : {}),
-    });
   }
 
   /**
@@ -2248,6 +2396,24 @@ export class Conductor {
       this.heldTickets.delete(ticket);
       this.logger.info({ ticket }, 'dispatch unblocked');
     }
+  }
+
+  private subjectOf(run: ClaimedRun | ClaimedThreadRun): RunSubject {
+    if ('ticketUuid' in run) return new TicketSubject(run, this.ticketHost());
+    const { threads } = this.remote;
+    if (!threads)
+      throw new Error('a thread was claimed without asking for one');
+    return new ThreadSubject(run, {
+      config: this.config,
+      threads,
+      executor: this.threadExecutor,
+      agents: this.agents,
+      runtimes: this.runtimes,
+      checkoutRoot: this.checkoutRoot,
+      projectEnv: (project, runUuid) =>
+        this.projectEnv(project, runUuid, this.runTraits(runUuid)),
+      removeCopy: (claimed) => this.removeCopyOfFailed(claimed),
+    });
   }
 
   /** What a {@link TicketSubject} uses of this conductor. */
@@ -2302,7 +2468,7 @@ export class Conductor {
         this.config.runtime_isolation?.delete(at.worktree);
         this.config.runtime_env_command?.delete(at.worktree);
       }
-      if (isDispatchBlocked(err)) {
+      if (subject.retried && isDispatchBlocked(err)) {
         this.heldTickets.set(subject.key, err);
         this.logger.warn(
           { run: run.runUuid, [subject.kind]: subject.key, err: err.message },
@@ -2310,7 +2476,7 @@ export class Conductor {
         );
       }
       try {
-        await this.remote.markFailed(run.runUuid, String(err));
+        await subject.runs.markFailed(run.runUuid, String(err));
         this.signalUi(at.worktree);
       } catch (markErr) {
         this.logger.warn(
@@ -2419,7 +2585,7 @@ export class Conductor {
     const env = await subject.env(chosen.agent);
     const ws = await subject.ensureWorkspace(this.runtimePlugin(run.runUuid));
     at.worktree = ws.path;
-    await this.remote.saveWorktree(run.runUuid, ws.path);
+    await subject.runs.saveWorktree?.(run.runUuid, ws.path);
     // The record is the host's alone.
     if (ws.clone) saveRunClone({ ...ws.clone, runtime: runtime.alias });
     if (ws.clone?.stash || ws.clone?.setAside)
@@ -2465,14 +2631,17 @@ export class Conductor {
     const runtime = await this.runtimeFor(runtimeChoice.alias);
     // Before the first hook, so this dispatch's hooks never run in an earlier runtime;
     // kept past the run: after_run, after_done and operator links still run there.
-    this.config.runtime_isolation?.set(
-      ws.path,
-      runtimeTraits(this.runtimePlugin(run.runUuid)),
-    );
-    this.config.runtime_env_command?.set(
-      ws.path,
-      runtime.envCommand?.bind(runtime) ?? null,
-    );
+    // The checkout itself is no run's own, so a run in it decides nothing for others.
+    if (ws.path !== this.checkoutRoot) {
+      this.config.runtime_isolation?.set(
+        ws.path,
+        runtimeTraits(this.runtimePlugin(run.runUuid)),
+      );
+      this.config.runtime_env_command?.set(
+        ws.path,
+        runtime.envCommand?.bind(runtime) ?? null,
+      );
+    }
     // Under a runtime with `envCommand` shell commands wait for `afterWrap`.
     const deferShell = runtime.envCommand !== undefined;
     await subject.beforeStart(ws, env, { deferShell });
@@ -2481,10 +2650,10 @@ export class Conductor {
     // never killed. A fresh dispatch has no matching tab yet → a quiet no-op;
     // a re-dispatch of the same run drops its stale duplicate before startRun
     // re-creates it. Sibling prior-state run tabs are left to the worktree reap.
-    await this.executor.cleanupRun(subject.sessionKey, run.runId);
+    await subject.executor.cleanupRun(subject.sessionKey, run.runId);
     await this.cleanupRuntime(run.runUuid, run.runId);
     let prompt = subject.prompt();
-    const runtimeText = this.runtimePlugin(run.runUuid).prompt;
+    const runtimeText = subject.runtimeNote(this.runtimePlugin(run.runUuid));
     if (prompt && runtimeText) prompt += `\n\n${runtimeText}`;
     if (prompt && ws.clone)
       prompt += subject.cloneNote(ws.clone, this.lockedOf(run.runUuid));
@@ -2607,6 +2776,7 @@ export class Conductor {
       env,
       plugins.args,
       isolates,
+      subject.asksApprovals,
     );
     // Read after launchCommand: a warning may depend on what this launch got.
     const warnings = chosen.agent.launchWarnings;
@@ -2675,7 +2845,7 @@ export class Conductor {
         ? { agent: chosen.agent.herdrAgent }
         : {}),
     };
-    await this.executor.startRun(input);
+    await subject.executor.startRun(input);
     launch.started = true;
     if (runtime.blockedHosts)
       this.blockWatch.set(run.runUuid, {
@@ -2714,7 +2884,7 @@ export class Conductor {
     // it persists `worktree_path` to bb_run here alongside the running state.
     // It also persists the chosen agent id (BB-144) for finalize footprint
     // routing.
-    await this.remote.markRunning(run.runUuid, {
+    await subject.runs.markRunning(run.runUuid, {
       worktree_path: ws.path,
       agent: chosen.id,
       startedAt: dispatchedAt,
@@ -2733,7 +2903,7 @@ export class Conductor {
       ? `runner owner ${subject.conductorOwner}`
       : 'runner owner unknown';
     try {
-      await this.remote.appendRunNote(
+      await subject.runs.appendRunNote?.(
         subject.run.runUuid,
         `agent ${agent} (${agentWhy}); runtime ${runtime.alias} (${runtime.reason}); ${owner}`,
       );
@@ -2759,16 +2929,21 @@ export class Conductor {
     const { runUuid, runId } = subject.run;
     this.revokeRunTools(runUuid);
     try {
-      if (launched && this.executor.capabilities().persistent) {
+      if (launched && subject.executor.capabilities().persistent) {
         try {
-          await this.executor.stopRun(subject.sessionKey);
+          await subject.executor.stopRun(subject.sessionKey);
         } catch (err) {
           this.logger.warn(
             { run: runUuid, err: String(err) },
             'agent stop failed',
           );
         }
-        await this.closeRunTab(subject.sessionKey, runUuid, runId);
+        await this.closeRunTab(
+          subject.executor,
+          subject.sessionKey,
+          runUuid,
+          runId,
+        );
       } else {
         await this.cleanupRuntime(runUuid, runId);
       }

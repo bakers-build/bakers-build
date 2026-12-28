@@ -1,10 +1,15 @@
 import type { BbAgent } from '../plugins/agent.js';
+import type { BbExecutor } from '../plugins/executor.js';
 import type { ResolvedAgent } from '../plugins/plugins.js';
-import type { ClaimedRunBase } from '../plugins/remote.js';
+import type { BbRemote, ClaimedRunBase } from '../plugins/remote.js';
 import type { RuntimePlugin, RuntimeRun } from '../plugins/runtime.js';
 import type { SlotChoice } from '../plugins/slot-catalog.js';
 import type { ToolBinding } from '../plugins/tools.js';
 import type { EnsuredWorkspace } from '../plugins/workspace.js';
+
+/** Where the run's record is written; what a kind has no use for is absent. */
+export type RunWrites = Pick<BbRemote, 'markRunning' | 'markFailed'> &
+  Partial<Pick<BbRemote, 'saveWorktree' | 'appendRunNote'>>;
 
 /**
  * What a claimed run works on. The conductor's dispatch knows it only by this
@@ -22,6 +27,16 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
   abstract get label(): string;
   /** What the executor finds its hosted sessions by; a ticket's branch. */
   abstract get sessionKey(): string;
+  /** Hosts this run's terminal. */
+  abstract get executor(): BbExecutor;
+  abstract get runs(): RunWrites;
+  /** Whether it can be claimed again after a failed run, so a blocked dispatch holds it. */
+  readonly retried: boolean = true;
+
+  /** Whether an agent set to bypass approvals follows its harness's own settings instead. */
+  get asksApprovals(): boolean {
+    return false;
+  }
 
   get state(): string {
     return this.run.stateAtStart;
@@ -58,6 +73,11 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
   ): Promise<void> {}
 
   abstract prompt(): string;
+
+  /** What the prompt says about the runtime. */
+  runtimeNote(runtime: RuntimePlugin): string | undefined {
+    return runtime.prompt;
+  }
 
   /** What the prompt says about a workspace that is a run clone. */
   cloneNote(
