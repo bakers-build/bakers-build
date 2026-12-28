@@ -45,10 +45,6 @@ A `sandbox` block therefore always fails loading too. `bakers runner check` repo
 
 What `system` and the bypass mode expose: [Run security › Risk of loosening](/provision/security/execution#risk-of-loosening).
 
-## Read-only threads
-
-A [thread](/get-started/daily-work/talk-in-a-thread) without its own worktree starts like this in every mode, also `yolo`: an agent `bakers-read-only`, passed in `OPENCODE_CONFIG_CONTENT`, denies every tool except those that read or ask and those of the `bakers` server; the agents `build` and `plan` are off. `--agent` in `args` ends the thread. OpenCode's plugins still load.
-
 ## Isolated runtimes
 
 [Bubblewrap](/addons/runtime-bwrap) and [Docker](/addons/runtime-docker) runs get a private home: copied OpenCode config files, its config folders read-only, writable `storage/` for the transcript, and the host's shared `auth.json`. A provider key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) from the [secrets file](/configuration/machine#secrets-file) or the runner's shell reaches the run beside that login; OpenCode chooses per provider. Docker installs `opencode-ai` in the run image unless `image` supplies one.

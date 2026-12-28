@@ -1,0 +1,28 @@
+# Give a thread its own worktree
+
+**Let an agent try something out before there is a ticket.** The [thread](/get-started/daily-work/talk-in-a-thread) then works on its own branch, and your checkout stays as it is.
+
+**You need:** a runner that can run threads.
+
+1. **Ask for the worktree when you create the thread.** You cannot add or remove it later.
+
+   ```text
+   Create a thread "Try a faster build" on my runner with its own worktree and start it.
+   ```
+
+   The runner creates a new branch `thread/…` and a worktree for it: from the ticket's branch when the thread is about a ticket, else from the project's default branch.
+
+2. **Talk it through.** The agent is told to change and commit only there, to push only this branch and never to merge.
+
+3. **Turn it into a ticket.** Once you agree, the agent pushes the branch and creates a ticket on it, below the thread's ticket if there is one.
+
+4. **End the thread.** Until then the ticket waits with *thread still open*. Then its run continues on the pushed commits and opens the pull request.
+
+**Done when:** the thread is *ended* and the ticket runs.
+
+## What happens to the worktree
+
+- **Removed,** with its local branch, when no file is uncommitted or untracked and every commit is on the remote. Files that Git ignores do not count.
+- **Kept** otherwise, or when the runner cannot check. `bakers_thread_read` shows the branch, the path and the reason. A later ticket on the branch works there and keeps its files.
+
+If the worktree cannot be created, or the runner is too old, the thread ends with the reason. It never runs in your checkout instead.

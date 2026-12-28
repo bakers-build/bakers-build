@@ -25,7 +25,7 @@ bakers agents
 ## Good to know
 
 - A [thread](/get-started/daily-work/talk-in-a-thread) needs an agent that can hold a conversation: claude, codex, grok, opencode and pi can, kimi cannot. Where the machine isolates ticket runs, a `yolo` agent runs a thread in `system` mode: your own settings of the harness decide what it asks. `runtime.allow_unsandboxed` keeps `yolo`.
-- A thread without its own worktree starts read-only in every mode. The agent gets no tool that writes ([Claude](/addons/claude#read-only-threads), [Grok](/addons/grok#read-only-threads), [OpenCode](/addons/opencode#read-only-threads), [pi](/addons/pi#read-only-threads)) or runs in the harness's read-only sandbox ([Codex](/addons/codex#read-only-threads)). An option in `args` that could give write access back ends the thread with its name.
+- A thread without its own worktree starts [read-only](/addons/agents/read-only-threads) in every mode.
 - It neither installs a harness nor checks its sign-in.
 
 More: [Choose agents and models](/agents/configure-and-select-agents).

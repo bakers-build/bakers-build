@@ -58,7 +58,7 @@ final class ThreadReadToolTest extends ThreadToolTestBase {
   /**
    * A worktree the runner kept is shown with its path and the reason.
    */
-  public function testMemberReadsWhereAKeptWorktreeIs(): void {
+  public function testMemberReadsWhereKeptWorktreeIs(): void {
     $thread = $this->thread('Build', 'running');
     $thread->set('branch_name', 'thread/0123456789ab')->save();
     $run = ThreadRun::create([
@@ -78,7 +78,11 @@ final class ThreadReadToolTest extends ThreadToolTestBase {
 
     $run->set('worktree_kept', 'It has uncommitted files.')->save();
 
-    self::assertSame(['branch' => 'thread/0123456789ab', 'worktree' => '/work/thread', 'worktree_reason' => 'It has uncommitted files.'], $read());
+    self::assertSame([
+      'branch' => 'thread/0123456789ab',
+      'worktree' => '/work/thread',
+      'worktree_reason' => 'It has uncommitted files.',
+    ], $read());
   }
 
   /**

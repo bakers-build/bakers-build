@@ -58,10 +58,6 @@ Reserved arguments: `--permission-mode`, `--session-id`/`-s`; in sandbox mode al
 
 `bakers runner check` checks Linux prerequisites. Storage, directory and version checks precede launch. Shell approval prompts remain possible; unattended container-runtime completion is unverified.
 
-## Read-only threads
-
-A [thread](/get-started/daily-work/talk-in-a-thread) without its own worktree starts like this in every mode, also `yolo`: `--tools` names only tools that read or ask, and `--permission-mode dontAsk` refuses every MCP tool except those of the `bakers` server, which an agent file in `~/.cache/bakers/agent-homes/grok/` adds. A rule in your own Grok configuration that allows another MCP server's tools still applies. The operating-system sandbox is not used.
-
 ## Isolated runtimes
 
 Under [Bubblewrap](/addons/runtime-bwrap) or [Docker](/addons/runtime-docker) the run gets a private `GROK_HOME` with copies of `config.toml`, `sandbox.toml` and `requirements.toml`; a managed profile is written into that copy. This worktree's transcript folder under `~/.grok/sessions/` stays writable on the host. The run shares the host's single `auth.json`; `XAI_API_KEY` in the run env, the [secrets file](/configuration/machine#secrets-file) or the runner's shell replaces it. Docker installs Grok in the run image with xAI's installer unless `image` supplies one.

@@ -64,10 +64,6 @@ Default: `system`. A [runtime](/addons/runtime-docker) preserves the configured 
 [Docker](/addons/runtime-docker) gives Claude a private home without its login; plugins are read-only, transcripts stay on the host. Set
 `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) or `ANTHROPIC_API_KEY` in the [secrets file](/configuration/machine#secrets-file); allowlist mode keeps it in the proxy. [Bubblewrap](/addons/runtime-bwrap) can share the host login instead. Its settings carry `skipDangerousModePermissionPrompt`, so [the bypass mode](/provision/security/execution#modes) skips its dialog.
 
-## Read-only threads
-
-A [thread](/get-started/daily-work/talk-in-a-thread) without its own worktree starts like this in every mode, also `yolo`: `--tools` names only tools that read, ask or load a skill, `--disallowedTools` denies the writing ones, and `--strict-mcp-config` leaves only the `bakers` server. `--tools`, `--allowedTools`, `--disallowedTools` and `--worktree` in `args` end the thread. Your own hooks still run.
-
 ## Deny unused tools
 
 Deny unused built-in tools in committed `.claude/settings.json`. [Project setup](/get-started/connect-a-project) writes your choices.

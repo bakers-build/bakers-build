@@ -17,9 +17,9 @@ use Drupal\bb_core\Workflow\TypeWorkflows;
  * Names why a ticket is standing still.
  *
  * Operator-facing labels, in priority order: frozen, blocked, thread open,
- * no conductor, conductor no access, failing. A closed or terminal ticket has none. A live
- * run short-circuits to no reason, except freeze which wins even while a run
- * is still finishing.
+ * no conductor, conductor no access, failing. A closed or terminal ticket has
+ * none. A live run short-circuits to no reason, except freeze which wins even
+ * while a run is still finishing.
  * `running` is live regardless of lease; `claimed` only with a live lease.
  */
 final class TicketStallReason {
@@ -95,9 +95,9 @@ final class TicketStallReason {
    * Cacheability of anything that shows a ticket's stall reason.
    *
    * "blocked" depends on other tickets and runs and "thread open" on threads,
-   * so the reason follows their list tags; "conductor no access" follows memberships; a freeze age and the
-   * next attempt of a failing one are relative to now, so both are
-   * uncacheable.
+   * so the reason follows their list tags; "conductor no access" follows
+   * memberships; a freeze age and the next attempt of a failing one are
+   * relative to now, so both are uncacheable.
    */
   public static function cacheability(BbTicketInterface $ticket): CacheableMetadata {
     $metadata = CacheableMetadata::createFromObject($ticket)
@@ -151,11 +151,9 @@ final class TicketStallReason {
     if ($this->runs->hasLiveRun($ticket)) {
       return '';
     }
-    if ($ticket->hasOpenBlockers()) {
-      return 'blocked';
-    }
-    if ($this->threadBranch->holds($ticket)) {
-      return 'thread open';
+    $reason = $this->heldReason($ticket);
+    if ($reason !== '') {
+      return $reason;
     }
     if ($workflow !== '') {
       $reason = $this->conductorReason($ticket);
@@ -167,6 +165,16 @@ final class TicketStallReason {
       return 'failing';
     }
     return '';
+  }
+
+  /**
+   * What the ticket waits for: a blocker or the thread on its branch, or empty.
+   */
+  private function heldReason(BbTicketInterface $ticket): string {
+    if ($ticket->hasOpenBlockers()) {
+      return 'blocked';
+    }
+    return $this->threadBranch->holds($ticket) ? 'thread open' : '';
   }
 
   /**

@@ -76,7 +76,7 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
   /**
    * A runner that is too old to make worktrees never opens such a thread.
    */
-  public function testTooOldRunnerEndsAWorktreeThreadWithTheReason(): void {
+  public function testTooOldRunnerEndsWorktreeThreadWithTheReason(): void {
     $thread = $this->waitingWorktreeThread();
 
     self::assertSame(204, $this->claimResource()->process($this->claimRequest(['accepts_threads' => TRUE]))->getStatusCode());
@@ -90,7 +90,7 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
   /**
    * A current runner gets the worktree thread, an old one still any other.
    */
-  public function testWorktreeThreadGoesToARunnerThatMakesWorktrees(): void {
+  public function testWorktreeThreadGoesToRunnerThatMakesWorktrees(): void {
     $accepts = ['accepts_threads' => TRUE];
     $this->waitingThread();
     self::assertSame(201, $this->claimResource()->process($this->claimRequest($accepts))->getStatusCode());
@@ -107,19 +107,20 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
     $ticket = $this->seedAssignedTicket();
     $ticket->set('branch_name', $thread->get('branch_name')->value)->save();
     $run = $this->claimThread($thread);
-    self::assertNull($this->claimService->claimNext($this->conductor), 'The thread runs.');
+    $claimed = fn (): mixed => $this->claimService->claimNext($this->conductor)?->getSubject()?->id();
+    self::assertNull($claimed(), 'The thread runs.');
 
     $this->threads()->end($this->reloadThread($thread), $this->runnerOwner());
-    self::assertNull($this->claimService->claimNext($this->conductor), 'Its runner did not close the run yet.');
+    self::assertNull($claimed(), 'Its runner did not close the run yet.');
 
     $this->reloadRun($run)->markClosed(1)->save();
-    self::assertSame($ticket->id(), $this->claimService->claimNext($this->conductor)?->getSubject()?->id());
+    self::assertSame($ticket->id(), $claimed());
   }
 
   /**
    * A thread on another branch, or one whose runner is gone, holds nothing.
    */
-  public function testOnlyTheThreadOfTheSameBranchHoldsATicket(): void {
+  public function testOnlyTheThreadOfTheSameBranchHoldsTheTicket(): void {
     $thread = $this->waitingWorktreeThread();
     $free = $this->seedAssignedTicket();
     $this->claimService->claim($free, $this->conductor);

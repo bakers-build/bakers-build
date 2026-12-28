@@ -36,7 +36,8 @@ final class ThreadCreateToolTest extends ThreadToolTestBase {
   public function testWorktreeIsAskedForAtCreation(): void {
     $branches = [];
     foreach ([[], ['worktree' => FALSE], ['worktree' => TRUE], ['worktree' => TRUE]] as $input) {
-      $out = $this->outputs($this->runTool('bakers_thread_create', $input + ['conductor' => $this->runner->uuid(), 'title' => 'Ask']));
+      $input += ['conductor' => $this->runner->uuid(), 'title' => 'Ask'];
+      $out = $this->outputs($this->runTool('bakers_thread_create', $input));
       $branches[] = $this->outputs($this->runTool('bakers_thread_read', ['thread' => $out['uuid']]))['branch'];
     }
     self::assertSame([NULL, NULL], [$branches[0], $branches[1]]);

@@ -17,9 +17,9 @@ use PHPUnit\Framework\Attributes\Group;
  * Covers the stall-reason resolver (BB-302, AC-8).
  *
  * The operator-facing labels plus the fixed priority between them: frozen >
- * blocked > thread open > no conductor > failing, with a live run short-circuiting to no
- * reason at all. `running` is live regardless of lease; `claimed` only with a
- * live lease.
+ * blocked > thread open > no conductor > failing, with a live run
+ * short-circuiting to no reason at all. `running` is live regardless of lease;
+ * `claimed` only with a live lease.
  */
 #[Group('bb_core')]
 final class TicketStallReasonTest extends ClaimKernelTestBase {

@@ -78,7 +78,7 @@ final class BbThread extends BbContentEntityBase implements RunSubjectInterface,
     // Empty: no worktree of its own, so the agent may only read.
     $fields['branch_name'] = BaseFieldDefinition::create('string')
       ->setLabel(new TranslatableMarkup('Branch'))
-      ->setDescription(new TranslatableMarkup('The branch of the thread\'s own worktree, set at creation.'))
+      ->setDescription(new TranslatableMarkup("The branch of the thread's own worktree, set at creation."))
       ->setSetting('max_length', 255);
     $fields['owner_user_id'] = static::anonymousOwnerBaseFieldDefinition(0);
     $fields['state'] = BaseFieldDefinition::create('state')
