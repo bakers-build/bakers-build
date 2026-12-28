@@ -1,0 +1,15 @@
+{
+  "score": 5,
+  "passed": false,
+  "issue_count": 5,
+  "checks": [
+    {
+      "id": null,
+      "passed": true
+    },
+    {
+      "id": null,
+      "passed": false
+    }
+  ]
+}
