@@ -64,7 +64,7 @@ The *current runner* is your own runner of the checkout you opened `bakers ui` i
 
 A running thread whose terminal is gone, for example because you closed it, ends by itself with the reason *its terminal is gone*.
 
-- The runner finds the terminal by its name, in herdr-core by a label. Do not rename it: the thread would end and lose a sandbox copy. On Linux its agent ends too; on macOS it goes on without its bakers.build tools.
+- The runner finds the terminal by its name, in herdr-core by a label. Do not rename it: the thread would end and lose its sandbox copy or [its own worktree](/get-started/daily-work/give-a-thread-a-worktree), which stays only when it holds unsaved work. On Linux its agent ends too; on macOS it goes on without its bakers.build tools.
 - After a restart of the machine or of the terminal client the agent is gone. If the client restores the terminal with an empty shell, as herdr can, the thread stays *running* until you end it.
 - End your running threads before you change the runner's executor or herdr session. The runner looks only in the new place, so it would end them.
 - If the terminal client cannot be asked, the thread stays *running*. So does one whose agent quit in a terminal that is still open.
