@@ -118,6 +118,7 @@ describe('TicketTestingScreen', () => {
       ['overview', 10],
       ['testing', 20],
       ['runs', 40],
+      ['threads', 45],
     ]);
   });
 

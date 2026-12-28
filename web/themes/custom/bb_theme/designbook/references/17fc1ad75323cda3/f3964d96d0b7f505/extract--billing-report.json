@@ -1,0 +1,145 @@
+{
+  "format": "designbook-observations",
+  "capture": {
+    "role": "reference",
+    "source": {
+      "kind": "figma",
+      "identity": "https://www.figma.com/design/sr31HfHNWbCeNsxvXbt4wv?node-id=1309-9240",
+      "revision": "d116fc2d15419924a8be5964074a3d859169fb89e5ac10f28c1045505fb38d39"
+    },
+    "scope": [
+      {
+        "subject": "insights-overview",
+        "view": "desktop",
+        "state": "overview",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:9241"
+        }
+      },
+      {
+        "subject": "insights-budgets",
+        "view": "desktop",
+        "state": "budgets",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:9825"
+        }
+      },
+      {
+        "subject": "insights-billing-report",
+        "view": "desktop",
+        "state": "billing-report",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:10233"
+        }
+      },
+      {
+        "subject": "insights-billing-sheets",
+        "view": "desktop",
+        "state": "billing-sheets",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:10705"
+        }
+      },
+      {
+        "subject": "insights-billing-sheet",
+        "view": "desktop",
+        "state": "billing-sheet-draft",
+        "session": "anonymous",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:11077"
+        }
+      }
+    ]
+  },
+  "state": "billing-report",
+  "captured_at": "2026-12-27T14:00:38.980992+00:00",
+  "extract": {
+    "subjects": [
+      {
+        "id": "insights-billing-report",
+        "locator": {
+          "kind": "figma-node",
+          "value": "1309:10233"
+        },
+        "samples": [
+          {
+            "view": "desktop",
+            "state": "billing-report",
+            "structure": {
+              "roots": [
+                "1309:10233"
+              ],
+              "nodes": [
+                {
+                  "id": "1309:10233",
+                  "kind": "frame",
+                  "locator": {
+                    "kind": "figma-node",
+                    "value": "1309:10233"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            "observations": {
+              "layout": {
+                "box_format": "[x, y, width, height] in px, relative to the parent node",
+                "boxes": {
+                  "1309:10233": [
+                    0,
+                    0,
+                    1440,
+                    1021
+                  ]
+                }
+              },
+              "typography": [],
+              "content": [
+                {
+                  "node": "1309:10233",
+                  "text": "Billing report"
+                }
+              ],
+              "interactions": [],
+              "properties": {}
+            },
+            "dependencies": {
+              "parent_ids": [],
+              "asset_ids": [],
+              "font_families": []
+            },
+            "unavailable": [
+              {
+                "property": "structure below the screen frame",
+                "reason": "Captured as an image only; layout, text and colours are visible in the screenshot",
+                "required": false
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "parents": [],
+    "images": [],
+    "fonts": [],
+    "captures": [
+      {
+        "subject": "insights-billing-report",
+        "view": "desktop",
+        "state": "billing-report",
+        "path": "desktop--insights-billing-report--billing-report.png",
+        "width": 1440,
+        "height": 1021
+      }
+    ]
+  }
+}

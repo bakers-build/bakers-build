@@ -22,7 +22,7 @@ import { type CurrentRunners, readCurrentRunners } from './current-runner.js';
 import type { ThreadCreatedResult } from './threads.js';
 
 /**
- * `n` on the Threads tab: a title creates and starts a thread on the current
+ * `n` beside a list of threads: a title creates and starts a thread on the current
  * runner. Without a running one the popup only says why.
  */
 export class ThreadCreateScreen extends AsyncModalScreen<
@@ -77,7 +77,12 @@ export class ThreadCreateScreen extends AsyncModalScreen<
     this.message = titleProblem(title) ?? '';
     if (this.message !== '') return;
     this.submitting = true;
-    void createThread(context.services, runnerId, title)
+    void createThread(
+      context.services,
+      runnerId,
+      title,
+      context.params?.ticketId,
+    )
       .then((created) => {
         if (!context.isActive()) return;
         const result: ThreadCreatedResult = {

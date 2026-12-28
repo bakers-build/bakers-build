@@ -288,7 +288,7 @@ it.each([
     ],
     [
       'Ticket',
-      '**Overview** · **Runs**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card',
+      '**Overview** · **Runs** · **Threads**, plus enabled tabs such as **Artifacts**; a message addon is an Overview card',
     ],
     ['Workspace member', '**Overview** · **Tickets** · **Runs**'],
     ['Machine', '**Overview** · **Runners**'],

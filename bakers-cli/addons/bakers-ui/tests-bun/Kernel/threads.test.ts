@@ -3,12 +3,31 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ConductorProcessHost } from '../../src/Entity/conductor/Data/process.js';
-import type { DropshClient } from '../../src/types.js';
+import type { DropshClient, ResolvedRoute } from '../../src/types.js';
 import { type BootedTui, bootTui, settle } from '../tui-harness.js';
 
 const ME = '7ec10a10-9703-4f6b-8ae1-7087315d2471';
 const PROJECT = 'pppppppp-0000-0000-0000-000000000001';
 const THREAD = '1a2b3c4d-0000-4000-8000-000000000001';
+const EPIC = {
+  data: {
+    id: 'epic-1',
+    type: 'bb_ticket--bb_ticket',
+    attributes: { identifier: 'BB-1', title: 'New checkout', state: 'plan' },
+    relationships: {
+      project_id: { data: { id: PROJECT } },
+      ticket_type: { data: { id: 'type-epic' } },
+    },
+  },
+  included: [
+    {
+      id: PROJECT,
+      type: 'bb_project--bb_project',
+      attributes: { name: 'bakers' },
+    },
+    { id: 'type-epic', type: 'bb_term--type', attributes: { name: 'epic' } },
+  ],
+};
 
 /** A site that keeps one project's threads, with one online runner of `root`. */
 function site(root: string) {
@@ -44,6 +63,7 @@ function site(root: string) {
       threads.unshift({
         uuid: THREAD,
         title: args.title,
+        ticket: args.ticket === 'epic-1' ? 'BB-1' : null,
         state: 'new',
         conductor: args.conductor,
         conductor_label: 'cw-framework',
@@ -73,6 +93,7 @@ function site(root: string) {
     get: async (path: string) => {
       if (path.startsWith('bb_conductor/bb_conductor/'))
         return { data: runner, included };
+      if (path.startsWith('bb_ticket/bb_ticket/')) return EPIC;
       if (path.startsWith('bb_conductor')) return { data: [runner], included };
       return { data: path.startsWith('user') ? [user] : [] };
     },
@@ -84,7 +105,8 @@ const draw = async (tui: BootedTui) => {
   await tui.renderOnce();
 };
 
-it('a thread is created, shown and ended from the Threads tab', async () => {
+/** `bakers ui` opened at a route, in a checkout with one online runner. */
+async function boot(route: ResolvedRoute) {
   const root = mkdtempSync(join(tmpdir(), 'threads-tui-'));
   mkdirSync(join(root, '.git'));
   const bakersDir = join(root, '.bakers');
@@ -102,11 +124,59 @@ it('a thread is created, shown and ended from the Threads tab', async () => {
     },
     columns: 140,
     tui: {
-      route: { screen: 'project', projectId: PROJECT, projectName: 'bakers' },
+      route,
       conductorProcess: {
         thisHostKey: async () => 'host-a',
       } as unknown as ConductorProcessHost,
     },
+  });
+  return {
+    tui,
+    stop: async () => {
+      await tui.stop();
+      rmSync(root, { recursive: true });
+    },
+  };
+}
+
+it("a thread is created from an epic's Overview and listed in its Threads tab", async () => {
+  const { tui, stop } = await boot({
+    screen: 'ticket',
+    ticketId: 'epic-1',
+    view: 'full',
+  });
+  try {
+    await draw(tui);
+    expect(tui.frame()).toContain('Threads · none yet');
+    expect(tui.frame()).toContain('n:New thread');
+    await tui.press('n');
+    await draw(tui);
+    expect(tui.frame()).toContain('Runs on cw-framework');
+    for (const key of 'Split it') await tui.press(key);
+    await tui.press('\r');
+    await draw(tui);
+    expect(tui.frame()).toContain('State: running');
+    expect(tui.frame()).toContain('Ticket: BB-1');
+
+    await tui.press('\x1b');
+    await draw(tui);
+    expect(tui.frame()).toContain('[Overview]');
+    expect(tui.frame()).toContain('Split it · cw-framework · running');
+    for (let i = 0; i < 2; i += 1) await tui.press('\t');
+    await draw(tui);
+    expect(tui.frame()).toContain('[Threads]');
+    expect(tui.frame()).toContain('BB-1 · New checkout');
+    expect(tui.frame()).toMatch(/Split it\s+cw-framework\s+running/);
+  } finally {
+    await stop();
+  }
+});
+
+it('a thread is created, shown and ended from the Threads tab', async () => {
+  const { tui, stop } = await boot({
+    screen: 'project',
+    projectId: PROJECT,
+    projectName: 'bakers',
   });
   try {
     // By click, found where the bar draws it, then away and back by key.
@@ -144,7 +214,6 @@ it('a thread is created, shown and ended from the Threads tab', async () => {
     expect(tui.frame()).toContain('[Threads]');
     expect(tui.frame()).toMatch(/Why slow\?\s+cw-framework\s+ended/);
   } finally {
-    await tui.stop();
-    rmSync(root, { recursive: true });
+    await stop();
   }
 });

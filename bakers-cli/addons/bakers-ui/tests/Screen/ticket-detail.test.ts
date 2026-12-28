@@ -560,7 +560,7 @@ describe('contributed screens join the ticket routes', () => {
       harness()
         .registry.tabs('ticket')
         .map((tab) => tab.id),
-    ).toEqual(['overview', 'testing', 'runs', 'example']);
+    ).toEqual(['overview', 'testing', 'runs', 'threads', 'example']);
   });
 
   it('opens the same registered instance without growing tab history', () => {
@@ -600,12 +600,12 @@ describe('contributed screens join the ticket routes', () => {
     ]);
   });
 
-  it('leaves the two built-in destinations when no addon is registered', () => {
+  it('leaves the built-in destinations when no addon is registered', () => {
     expect(
       buildRoutes()
         .tabs('ticket')
         .map((tab) => tab.id),
-    ).toEqual(['overview', 'testing', 'runs']);
+    ).toEqual(['overview', 'testing', 'runs', 'threads']);
     expect(buildRoutes().routeForTab('ticket', 'example')).toBeUndefined();
   });
 });

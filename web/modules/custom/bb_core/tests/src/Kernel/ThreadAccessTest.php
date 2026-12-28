@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Routing\RouteMatch;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbThread;
 use Drupal\bb_core\Entity\ThreadRun;
+use Drupal\bb_core\Entity\TicketRun;
 use Drupal\user\UserInterface;
 use Drupal\views\Entity\View;
 use Drupal\views\Views;
@@ -178,6 +180,23 @@ final class ThreadAccessTest extends KernelTestBase {
   }
 
   /**
+   * A deleted ticket leaves its thread, which JSON:API reports without one.
+   */
+  public function testDeletedTicketLeavesItsThread(): void {
+    $ticket = $this->fixture('a', 'bb_ticket');
+    $this->threads['a']->set('ticket_id', $ticket->id())->save();
+    $url = '/jsonapi/bb_thread/bb_thread/' . $this->threads['a']->uuid() . '?include=ticket_id';
+    $member = $this->seated('member', 'guest', ['access content']);
+    [, $document] = $this->jsonApi($member, 'GET', $url);
+    self::assertSame($ticket->uuid(), $document['data']['relationships']['ticket_id']['data']['id']);
+
+    $ticket->delete();
+    [$status, $document] = $this->jsonApi($member, 'GET', $url);
+    self::assertSame(200, $status);
+    self::assertNull($document['data']['relationships']['ticket_id']['data']);
+  }
+
+  /**
    * An owner who left the project finds its thread runs no more.
    */
   public function testOwnerWithoutProjectFindsNoThreadRuns(): void {
@@ -249,6 +268,22 @@ final class ThreadAccessTest extends KernelTestBase {
     ]);
     self::assertSame(200, $status);
     self::assertSame('/tmp/t', $document['data']['attributes']['worktree_path']);
+  }
+
+  /**
+   * The add page makes ticket runs, for an administrator only.
+   */
+  public function testRunAddPageMakesTicketRunsOnly(): void {
+    $access = $this->container->get('access_manager');
+    $this->fixture('a', 'bb_workspace')->set('slug', 'north')->save();
+    foreach ($this->everyone() as $name => $account) {
+      self::assertSame($name === 'admin', $access->checkNamedRoute('entity.bb_run.add_form', ['bb_workspace' => 'north'], $account), $name);
+    }
+
+    $route = $this->container->get('router.route_provider')->getRouteByName('entity.bb_run.add_form');
+    $run = $this->container->get('entity_type.manager')->getFormObject('bb_run', 'add')
+      ->getEntityFromRouteMatch(new RouteMatch('entity.bb_run.add_form', $route), 'bb_run');
+    self::assertInstanceOf(TicketRun::class, $run);
   }
 
   /**
