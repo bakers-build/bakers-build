@@ -78,6 +78,12 @@ services:
   bb_track.billing_report:
     class: Drupal\bb_track\Statistics\BillingReport
     arguments: ['@entity_type.manager', '@bb_track.assignments', '@bb_core.workspace_read_scope', '@current_user']
+  bb_track.budgets:
+    class: Drupal\bb_track\Statistics\Budgets
+    arguments: ['@entity_type.manager', '@bb_track.account_figures', '@bb_track.account_fees', '@bb_track.billing_sheets']
+  bb_track.budgets_page:
+    class: Drupal\bb_track\Statistics\BudgetsPage
+    arguments: ['@bb_track.budgets', '@bb_track.account_fees', '@form_builder']
   bb_track.billing_report_page:
     class: Drupal\bb_track\Statistics\BillingReportPage
     arguments: ['@bb_track.billing_report', '@bb_core.insights_filter_options', '@entity.repository', '@datetime.time', '@form_builder']

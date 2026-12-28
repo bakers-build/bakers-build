@@ -1,0 +1,6 @@
+component: bb_theme:meter
+name: Bar alone
+props:
+  label: 60% of the budget used
+  share: 60
+  bare: true
