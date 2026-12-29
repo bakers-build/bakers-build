@@ -52,6 +52,8 @@ export interface ConductorRegistration {
    */
   adopt?: string;
   create_new?: boolean;
+  /** The plugin id of this runner's executor; absent clears the stored one. */
+  executor?: string;
   /** The machine daemon's state, reported on each heartbeat; absent leaves the stored value. */
   daemon?: 'none' | 'installed' | 'running';
 }
@@ -80,6 +82,12 @@ export interface ClaimOptions {
   acceptsThreads?: boolean;
   /** This runner follows a thread's labels; without it the server keeps threads that have some. */
   acceptsThreadLabels?: boolean;
+}
+
+/** The plugin ids of where a run works; `host` is the runtime without isolation. */
+export interface RunPlugins {
+  executor: string;
+  runtime: string;
 }
 
 /** A claimed run, whatever it works on. */
@@ -148,7 +156,7 @@ export interface KeptWorktree {
 
 /** What a runner reads and writes for threads. */
 export interface ThreadRemote
-  extends Pick<BbRemote, 'markRunning' | 'saveWorktree'> {
+  extends Pick<BbRemote, 'markRunning' | 'saveWorktree' | 'savePlugins'> {
   /** Ends the run with its reason; it stays open until {@link closeRun}. */
   markFailed(runUuid: string, errorLog: string): Promise<void>;
   get(threadUuid: string): Promise<Thread>;
@@ -555,6 +563,11 @@ export interface BbRemote {
    * state change: a run cancelled meanwhile accepts it too.
    */
   saveWorktree(runUuid: string, worktreePath: string): Promise<void>;
+  /**
+   * Store where the run works, before its agent starts. A write of its own: a
+   * server without these fields refuses it whole, and the run goes on.
+   */
+  savePlugins?(runUuid: string, plugins: RunPlugins): Promise<void>;
   /**
    * Runs this conductor owns that are state in (done, cancelled) but not yet
    * closed — the conductor's one-shot finalisation work list. Cancelled runs
