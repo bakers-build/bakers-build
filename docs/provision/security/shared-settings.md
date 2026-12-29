@@ -133,7 +133,7 @@ Rewritten commits need `forge_push` with `force_with_lease: true`; the other che
 refuses remote commits the run lacks and a moved ticket branch; a failed push changes
 nothing.
 
-On a switch to a non-isolating runtime, they go to local branch
+On a switch to a non-isolating runtime, rewritten commits go to
 `backup/<identifier>-run`, named in the log; the ticket branch stays.
 
 With the runtime option `shared: true`, the clone borrows the parent's objects and the parent's
