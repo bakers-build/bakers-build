@@ -1,0 +1,15 @@
+component: bb_theme:segmented_control
+name: Locked form field
+props:
+  label: Type
+  name: billing_type
+  disabled: true
+  description: A fee is on a billing sheet. Void the sheet to change the type.
+  items:
+    - label: Time & materials
+      value: time_material
+    - label: Fixed fee
+      value: fixed_fee
+      active: true
+    - label: Non-billable
+      value: non_billable

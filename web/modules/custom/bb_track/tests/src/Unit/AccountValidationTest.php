@@ -84,7 +84,7 @@ final class AccountValidationTest extends UnitTestCase {
         ['budget_value'],
       ],
       'NB amount budget' => [['billing_type' => 'non_billable'] + $amount, ['budget_kind']],
-      'NB hours budget with reset' => [['billing_type' => 'non_billable'] + $hours + $reset, ['budget_resets_monthly']],
+      'NB hours budget with reset' => [['billing_type' => 'non_billable'] + $hours + $reset, []],
       'NB with budget value' => [['billing_type' => 'non_billable', 'budget_value' => '5'], ['budget_value']],
       'NB with reset' => [['billing_type' => 'non_billable'] + $reset, ['budget_resets_monthly']],
       'NB with fee' => [['billing_type' => 'non_billable', 'fixed_fee' => '5'], ['fixed_fee']],

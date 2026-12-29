@@ -6,6 +6,7 @@
  * Core sets type, name and description_display only when the element has
  * them, so they fall back to core's defaults for the strict schema.
  * An element with `#bb_inline_error` prints its own validation error.
+ * `#bb_width: narrow` is the column of a short value.
  *
  * @see web/themes/custom/bb_theme/components/form_field/form_field.twig
  */
@@ -30,4 +31,5 @@
   suffix: suffix,
   errors: errors ?: inline_error,
   description: description.content,
+  width: element['#bb_width']|default('full'),
 }, with_context = false) }}
