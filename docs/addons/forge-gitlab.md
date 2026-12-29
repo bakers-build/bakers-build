@@ -44,7 +44,7 @@ backend: {
 },
 ```
 
-The runner reads the token with `glab config get token --host <host>` and reads it again after five minutes. Runs still get only the forge tools, never the token. The login reaches all your projects, so only the tools' ownership rules limit it.
+The runner reads the token with `glab config get token --host <host>`, again after five minutes. Runs still get only the forge tools, never the token. The login reaches every project your account can, so only the tools' ownership rules limit it.
 
 ## Issue forks
 
