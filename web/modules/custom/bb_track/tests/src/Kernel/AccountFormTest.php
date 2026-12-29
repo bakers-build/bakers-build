@@ -12,18 +12,15 @@ use Drupal\Core\Form\FormState;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\Element;
-use Drupal\Core\Url;
-use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_track\Entity\Account;
 use Drupal\bb_track\Form\AccountEditForm;
-use Drupal\bb_track\Form\AccountForm;
 use Drupal\bb_track\WorkAssignments;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
- * The project's billing face and its New / Edit dialog.
+ * The New / Edit dialog of a billing account.
  */
 #[Group('bb_track')]
 #[RunTestsInSeparateProcesses]
@@ -49,113 +46,6 @@ final class AccountFormTest extends WorkTimeTestBase {
     // A rebuilt form is cached with the project.
     $this->installEntitySchema('bb_environment');
     $this->container->get('current_user')->setAccount($this->employee);
-  }
-
-  /**
-   * Rows offer exactly the actions the default/link rules allow.
-   */
-  public function testRowsOfferOnlyAllowedActions(): void {
-    $unlinked = $this->assignments()->saveAccount(
-      $this->projectId(),
-      ['name' => 'Unlinked', 'external_id' => 'HARV-1'],
-    );
-    $linked = $this->assignments()->saveAccount(
-      $this->projectId(),
-      ['name' => 'Linked'],
-    );
-    $ticket = $this->ticket('Linked ticket');
-    $this->assignments()->linkTicket((int) $ticket->id(), (int) $linked->id(), 0);
-
-    $form = $this->buildForm();
-    $controls = $form['controls'];
-    self::assertSame(['edit'], Element::children($controls[$this->accountId]));
-    self::assertSame(['edit', 'make_default', 'archive'], Element::children($controls[(int) $unlinked->id()]));
-    self::assertSame(['edit', 'archive'], Element::children($controls[(int) $linked->id()]));
-    // The default leads the list; a row names the tickets it links.
-    $items = $form['#bb_zone']['items'];
-    self::assertSame('Project work', $items[0]['cells']['name']['value']);
-    self::assertSame('Default', $items[0]['cells']['default']['label']);
-    self::assertSame('Linked', $items[1]['cells']['name']['value']);
-    self::assertStringStartsWith('Linked to ', $items[1]['cells']['tickets']['value']);
-    // An account has no page: the name opens nothing, Edit returns to the list.
-    self::assertArrayNotHasKey('url', $items[1]['cells']['name']);
-    self::assertFalse($this->container->get('entity_type.manager')->getDefinition('bb_track_account')->hasLinkTemplate('canonical'));
-    $list = Url::fromRoute('bb_track.account', ['bb_project' => $this->project->uuid()])->toString();
-    self::assertStringEndsWith('?destination=' . $list, $controls[(int) $linked->id()]['edit']['#props']['href']);
-  }
-
-  /**
-   * Make default moves the flag to the pressed row's account.
-   */
-  public function testMakeDefault(): void {
-    $next = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Next']);
-    $this->press('make_default', (int) $next->id(), 'Make default');
-    self::assertSame((int) $next->id(), (int) $this->assignments()->defaultAccount($this->projectId())->id());
-  }
-
-  /**
-   * Archive keeps the row readable among the archived accounts.
-   */
-  public function testArchiveKeepsTheRow(): void {
-    $other = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Pilot', 'external_id' => 'HARV-P']);
-    $this->press('archive', (int) $other->id(), 'Archive');
-    self::assertArrayNotHasKey((int) $other->id(), $this->assignments()->activeAccounts($this->projectId()));
-    $saved = $this->container->get('entity_type.manager')->getStorage('bb_track_account')->loadUnchanged($other->id());
-    assert($saved instanceof Account);
-    self::assertSame('HARV-P', $saved->get('external_id')->value);
-    $form = $this->buildForm();
-    self::assertSame('Pilot', $form['#bb_zone']['archived'][0]['cells']['name']['value']);
-    self::assertSame('HARV-P', $form['#bb_zone']['archived'][0]['cells']['type']['value']);
-    self::assertArrayNotHasKey((int) $other->id(), $form['controls']);
-  }
-
-  /**
-   * The default has no Archive.
-   *
-   * A forged one matches no control and writes nothing.
-   */
-  public function testArchivingTheDefaultIsRefused(): void {
-    $this->press('archive', $this->accountId, 'Archive', NULL);
-    $reloaded = $this->container->get('entity_type.manager')->getStorage('bb_track_account')->loadUnchanged($this->accountId);
-    assert($reloaded instanceof Account);
-    self::assertTrue((bool) $reloaded->get('active')->value);
-    $default = $this->assignments()->defaultAccount($this->projectId());
-    assert($default instanceof Account);
-    self::assertSame($this->accountId, (int) $default->id());
-  }
-
-  /**
-   * A row control that vanished since the page loaded acts on no account.
-   *
-   * Form API would otherwise take the first remaining button, another row's.
-   */
-  public function testStaleRowControlChangesNothing(): void {
-    $kept = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Kept']);
-    $gone = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Gone']);
-    // Another tab archived it after this page rendered its Archive.
-    $this->assignments()->saveAccount($this->projectId(), [
-      'name' => 'Gone',
-      'active' => FALSE,
-    ], (int) $gone->id());
-
-    $form_state = new FormState();
-    $form_state->addBuildInfo('args', [$this->project]);
-    $form_state->setRequestMethod('POST');
-    $form_state->setUserInput([
-      'form_id' => 'bb_track_account',
-      'form_token' => $this->container->get('csrf_token')->get('form_token_placeholder_' . Crypt::hashBase64('bb_track_account')),
-      'archive_' . $gone->id() => 'Archive',
-    ]);
-    try {
-      $this->container->get('form_builder')->buildForm(AccountForm::class, $form_state);
-    }
-    catch (EnforcedResponseException) {
-      // The redirect after a submit.
-    }
-    $default = $this->assignments()->defaultAccount($this->projectId());
-    assert($default instanceof Account);
-    self::assertSame($this->accountId, (int) $default->id());
-    self::assertArrayHasKey((int) $kept->id(), $this->assignments()->activeAccounts($this->projectId()));
   }
 
   /**
@@ -583,52 +473,6 @@ final class AccountFormTest extends WorkTimeTestBase {
    */
   private function projectId(): int {
     return (int) $this->project->id();
-  }
-
-  /**
-   * A ticket of the fixture project.
-   */
-  private function ticket(string $title): BbTicketInterface {
-    $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
-      'title' => $title,
-      'project_id' => $this->project->id(),
-      'workflow' => 'bb_work',
-    ]);
-    assert($ticket instanceof BbTicketInterface);
-    $ticket->save();
-    return $ticket;
-  }
-
-  /**
-   * Builds the billing face for the fixture project.
-   */
-  private function buildForm(): array {
-    return $this->container->get('form_builder')->getForm(AccountForm::class, $this->project);
-  }
-
-  /**
-   * Presses one row's submit, asserting the outcome message type.
-   *
-   * @param string $action
-   *   The control's action prefix.
-   * @param int $id
-   *   The row's account id.
-   * @param string $label
-   *   The control's label.
-   * @param string|null $expected
-   *   The expected message type, or NULL when nothing may happen.
-   */
-  private function press(string $action, int $id, string $label, ?string $expected = 'status'): void {
-    $form_state = new FormState();
-    $form_state->addBuildInfo('args', [$this->project]);
-    $form_state->setValues([$action . '_' . $id => $label]);
-    $this->container->get('form_builder')->submitForm(AccountForm::class, $form_state);
-    $messages = $this->container->get('messenger')->deleteAll();
-    if ($expected === NULL) {
-      self::assertSame([], $messages);
-      return;
-    }
-    self::assertArrayHasKey($expected, $messages, print_r($messages, TRUE));
   }
 
   /**

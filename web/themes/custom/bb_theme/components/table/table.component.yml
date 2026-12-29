@@ -78,6 +78,11 @@ description: >-
   row and its sticky cell), badge `size` and `outlined`, cell `identifier`
   (font-mono text-data text-text-light, a text space before the value). A caller
   that passes none of them renders byte-identical markup.
+
+  BAKERS-702 delta: new optional prop `row_links`: the row-header link covers its
+  row, so the row opens by mouse and keyboard through one link named after the
+  row; the last column ends with a decorative arrow. A caller that does not pass
+  it renders byte-identical markup.
 provider: bb_theme
 props:
   type: object
@@ -105,6 +110,14 @@ props:
         technology. For a sheet whose columns cannot fit a phone (Submission
         review). From `lg` up the table is unchanged. Not with column `actions`:
         the hidden header would hide them, so such a table scrolls.
+    row_links:
+      type: boolean
+      title: Row links
+      description: >-
+        Each row opens the page its row-header `link` cell names: that one link
+        covers the whole row, and the last column ends with a decorative arrow.
+        The row header is then not sticky. A row whose row-header cell is no
+        link shows no arrow. Not for rows that hold another control.
     columns:
       type: array
       title: Columns

@@ -62,6 +62,7 @@ final class AccountFigures {
    *   - recorded: seconds and amount of all time, also under a monthly reset.
    *   - other: seconds and amount of time that belongs to no listed fee.
    *   - started: the first recorded day, or NULL.
+   *   - tickets: how many tickets have recorded time.
    *   - months: newest first, for accounts without a fee.
    *   - people: seconds, amount and percent of the time, largest first.
    *   - course: unit, limit and points from 0 to today; NULL for a monthly fee
@@ -98,6 +99,7 @@ final class AccountFigures {
       'recorded' => $recorded,
       'other' => ['seconds' => $other, 'amount' => self::cost($other, $rate)],
       'started' => $rows[0]['date'] ?? NULL,
+      'tickets' => count(array_unique(array_filter(array_column($rows, 'ticket')))),
       'months' => $fixed ? [] : AccountHistory::months($rows, $sheets, $rate, $read['unit'] === 'hours' ? $read['total']['budget'] : NULL),
       'people' => AccountHistory::people($rows, $users, $rate),
       'course' => $monthly || $account->get('billing_type')->value === 'non_billable' ? NULL : $this->course($account, $rows, $read),

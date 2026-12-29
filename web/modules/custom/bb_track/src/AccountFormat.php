@@ -8,7 +8,9 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_track\Entity\Account;
 
 /**
- * How the billing account page writes money, hours, shares and days.
+ * How the billing account list and page write money, hours, shares and days.
+ *
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  */
 final class AccountFormat {
 
@@ -102,6 +104,24 @@ final class AccountFormat {
       'monthly' => (string) new TranslatableMarkup('Monthly'),
       default => NULL,
     };
+  }
+
+  /**
+   * The billing type with its fee kind: "Fixed fee · Monthly".
+   */
+  public static function fullType(Account $account): string {
+    return implode(' · ', array_filter([self::type($account), self::feeKind($account)]));
+  }
+
+  /**
+   * The months of a monthly fee: "Aug 2026 – Jul 2027" or "since Aug 2026".
+   */
+  public static function months(Account $account): string {
+    $first = self::day((string) $account->get('month_first')->value, 'M Y');
+    $last = $account->get('month_last')->value;
+    return $last
+      ? $first . ' – ' . self::day($last, 'M Y')
+      : (string) new TranslatableMarkup('since @month', ['@month' => $first]);
   }
 
 }
