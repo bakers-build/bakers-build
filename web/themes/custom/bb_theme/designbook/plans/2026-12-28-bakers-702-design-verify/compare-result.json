@@ -1,0 +1,86 @@
+{
+  "issues": [
+    {
+      "id": "issue-001",
+      "story_id": "designbook-sections-projects-scenes--project-detail-billing",
+      "checkKey": "account-list-header",
+      "severity": "minor",
+      "check": "content",
+      "file_hint": "ticket",
+      "description": "Planned differences: plus icon named \"Add account\" instead of a text button, today's description, sample shell sidebar, tabs and no breadcrumb.",
+      "details": "ACCEPTED: shell and header frame are out of scope; the spec keeps the icon button."
+    },
+    {
+      "id": "issue-002",
+      "story_id": "designbook-sections-projects-scenes--project-detail-billing",
+      "checkKey": "account-list-accounts",
+      "severity": "minor",
+      "check": "shape",
+      "file_hint": "components/badge",
+      "description": "Type chips are filled and Default has a 7px radius; the reference shows outlined and pill chips.",
+      "details": "ACCEPTED: house badge, as in the approved scene and on the account page."
+    },
+    {
+      "id": "issue-003",
+      "story_id": "designbook-sections-projects-scenes--project-detail-billing",
+      "checkKey": "account-list-accounts",
+      "severity": "minor",
+      "check": "typography",
+      "file_hint": "components/table",
+      "description": "Names and amounts are 13px and the second line 14px; the reference shows larger names and a smaller second line. An exceeded amount is weight 400; the reference shows it bold.",
+      "details": "ACCEPTED: house text styles of the table, shared with the account page."
+    },
+    {
+      "id": "issue-004",
+      "story_id": "designbook-sections-projects-scenes--project-detail-billing",
+      "checkKey": "account-list-accounts",
+      "severity": "minor",
+      "check": "content",
+      "file_hint": "ticket",
+      "description": "Adds the collapsed \"Archived accounts (1)\" below the table.",
+      "details": "ACCEPTED: required by the ticket."
+    },
+    {
+      "id": "issue-005",
+      "story_id": "designbook-sections-projects-scenes--project-detail-billing",
+      "checkKey": "account-list-accounts",
+      "severity": "minor",
+      "check": "visual",
+      "file_hint": "measurement",
+      "description": "Pixel diff 0.0219 is over the threshold 0.02; the tool rates it critical. The actual is one region at 1600px height, the reference the whole page at 900px.",
+      "details": "FRAMING: the number does not measure the region. Content and structure were compared by eye."
+    }
+  ],
+  "compare_artifacts": [
+    {
+      "story_id": "designbook-sections-projects-scenes--project-detail-billing",
+      "reference_subject": "billing-account-list",
+      "reference_view": "desktop",
+      "reference_state": "several-accounts",
+      "actual_subject": "account-list-header",
+      "actual_view": "desktop",
+      "actual_state": "several-accounts",
+      "passed": true,
+      "diff_percent": 0.0171,
+      "severity": "critical",
+      "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-702-billing-accoun/web/themes/custom/bb_theme/designbook/references/80b95f896b6ae27e/e68f98d08a0f5af6/desktop--billing-account-list--several-accounts.png",
+      "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-702-billing-accoun/web/themes/custom/bb_theme/designbook/references/e776dfd1e22e92b0/990fa3e563e5cf95/desktop--account-list-header--several-accounts.png",
+      "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-702-billing-accoun/web/themes/custom/bb_theme/designbook/plans/2026-12-28-bakers-702-design-verify/diff-account-list-header.png"
+    },
+    {
+      "story_id": "designbook-sections-projects-scenes--project-detail-billing",
+      "reference_subject": "billing-account-list",
+      "reference_view": "desktop",
+      "reference_state": "several-accounts",
+      "actual_subject": "account-list-accounts",
+      "actual_view": "desktop",
+      "actual_state": "several-accounts",
+      "passed": false,
+      "diff_percent": 0.0219,
+      "severity": "critical",
+      "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-702-billing-accoun/web/themes/custom/bb_theme/designbook/references/80b95f896b6ae27e/e68f98d08a0f5af6/desktop--billing-account-list--several-accounts.png",
+      "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-702-billing-accoun/web/themes/custom/bb_theme/designbook/references/e776dfd1e22e92b0/990fa3e563e5cf95/desktop--account-list-accounts--several-accounts.png",
+      "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-702-billing-accoun/web/themes/custom/bb_theme/designbook/plans/2026-12-28-bakers-702-design-verify/diff-account-list-accounts.png"
+    }
+  ]
+}
