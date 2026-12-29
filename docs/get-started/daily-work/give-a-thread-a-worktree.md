@@ -4,7 +4,7 @@
 
 **You need:** a runner that can run threads.
 
-1. **Ask for the worktree when you create the thread.** You cannot add or remove it later.
+1. **Ask for the worktree when you create the thread.** You cannot add or remove it later. In `bakers ui`, set **Worktree** to `yes` in the [**New thread** form](/addons/bakers-ui/usage#threads), or ask your agent:
 
    ```text
    Create a thread "Try a faster build" on my runner with its own worktree and start it.

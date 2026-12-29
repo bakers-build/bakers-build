@@ -4,7 +4,7 @@
 
 **You need:** a running runner of your own with [herdr](/addons/herdr#threads), [herdr-core](/addons/herdr-core#threads), [Orca](/addons/orca#threads) or [Rex](/addons/rex#threads), and a default agent that can [hold a conversation](/addons/agents#good-to-know).
 
-1. **Start it.** Press `n` on the project's [**Threads** tab](/addons/bakers-ui/usage#threads) in `bakers ui`, or ask your agent:
+1. **Start it.** Press `n` on the project's [**Threads** tab](/addons/bakers-ui/usage#threads) in `bakers ui`, enter a title and press `Enter`, or ask your agent:
 
    ```text
    Create a thread "Why is the build slow?" on my runner and start it.
@@ -20,7 +20,7 @@
 
 ## Choose the agent and the runtime
 
-Name them as labels when you create or start the thread:
+Select them under **Labels** in the **New thread** form of `bakers ui`, or name them as labels when you ask your agent to create or start the thread:
 
 ```text
 Start a thread "Try the new parser" on my runner with the labels agent:opus-high and runtime:box.
