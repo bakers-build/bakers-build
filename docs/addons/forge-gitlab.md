@@ -52,7 +52,7 @@ With `fork`, a run works in its origin issue's fork: [setup](/addons/forge-gitla
 
 ## Check it works
 
-Start the runner and let a run call `forge_checks` with `ref` set to the default branch: it lists the newest pipeline's jobs without writing anything. `run_id` is the pipeline, `forge_rerun_failed` retries it; `job_id` the job, `forge_job_log` reads its trace.
+Start the runner and let a run call `forge_checks` with `ref` set to the default branch: it lists the newest pipeline's jobs without writing anything. `run_id` is the pipeline, `forge_rerun_failed` retries it; `job_id` the job, `forge_job_log` reads its trace, also while the job runs. `job_status` is `queued`, `in_progress` or `completed` and `started_at` the job's own start, `null` while queued; `step` is always `null`, because GitLab jobs have no steps.
 
 ## Good to know
 

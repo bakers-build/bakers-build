@@ -62,7 +62,7 @@ export const FORGE_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
   },
   forge_checks: {
     description:
-      "Status of each check or pipeline job on the head of an owned branch's PR/MR, or on any `ref` (branch or SHA); read only, one shot. Each row: status, required, the forge's raw conclusion (cancelled, skipped, timed_out, ...), run_id, job_id (for forge_job_log), run_started_at. overall is success only when every required check (flagged, or named required) is green; else failure, pending or no_required_checks. A `rules` field appears only when the forge's plan has no branch rules: every check then counts as required, and a skipped one passes unless it is named required or all are skipped.",
+      "Status of each check or pipeline job on the head of an owned branch's PR/MR, or on any `ref` (branch or SHA); read only, one shot. Each row: status, required, the forge's raw conclusion (cancelled, skipped, timed_out, ...), run_id, job_id (for forge_job_log), run_started_at (the run's start), job_status (queued, in_progress or completed), started_at (the job's own start, null while queued), step (the running step's name, else null; always null on GitLab). A row that is no job has null in job_id, job_status, started_at and step. overall is success only when every required check (flagged, or named required) is green; else failure, pending or no_required_checks. A `rules` field appears only when the forge's plan has no branch rules: every check then counts as required, and a skipped one passes unless it is named required or all are skipped.",
     input: {
       type: 'object',
       properties: {
@@ -78,7 +78,7 @@ export const FORGE_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
   },
   forge_job_log: {
     description:
-      "The end of one job's log, by a job_id from forge_checks, read with the conductor's token; read only. Starts at a whole line; truncated says whether earlier lines were cut.",
+      "The end of one job's log, by a job_id from forge_checks, read with the conductor's token; read only. Starts at a whole line; truncated says whether earlier lines were cut. An unfinished job returns its log so far when the forge serves it, else an error saying it is still queued or running.",
     input: {
       type: 'object',
       properties: {

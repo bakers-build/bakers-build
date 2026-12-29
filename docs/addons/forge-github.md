@@ -57,6 +57,8 @@ Start the runner and let a run call `forge_checks` with `ref: 'main'`: it lists 
 ## Good to know
 
 - `run_id`, `job_id` and `run_started_at` come from the workflow runs of the commit (Actions: Read); a check outside GitHub Actions and a commit status carry `null`. `forge_job_log` reads a job's log the same way.
+- `job_status` is `queued`, `in_progress` or `completed`, `started_at` the job's own start (`null` while queued) and `step` the running step. The step costs one more API call per running workflow run.
+- When GitHub serves no log for a job that is still queued or running, `forge_job_log` says so; the log is available after the job finishes.
 - `forge_rerun_failed` reruns a workflow run's failed jobs, which needs Actions: Read and write. An App installed with Actions: Read keeps working for everything else; the rerun is refused with a message naming the missing permission until you raise it.
 - Required checks come from the base branch's rulesets and its branch protection; a required check that has not reported yet counts as `missing`, which blocks the merge.
 - Private repositories without GitHub Pro have no branch rules (403): [every check counts](/addons/forge#tools). Any other 403 fails.
