@@ -2658,19 +2658,21 @@ describe('DrupalBbRemote threads', () => {
     expect(await read(null)).not.toHaveProperty('ticket');
   });
 
-  it("reads a thread's branch without what the thread refers to", async () => {
-    const branchOf = (branch_name: unknown) => {
+  it("reads a thread's branch and ticket without what the thread refers to", async () => {
+    const placeOf = (branch_name: unknown, ticket: unknown) => {
       const get = vi.fn(async () => ({
         data: {
           id: 'thr-9',
           attributes: { branch_name },
-          relationships: { ticket_id: { data: { type: 't', id: 'tick' } } },
+          relationships: { ticket_id: { data: ticket } },
         },
       }));
-      return new DrupalBbRemote(fakeClient({ get })).threads.branchOf('thr-9');
+      return new DrupalBbRemote(fakeClient({ get })).threads.placeOf('thr-9');
     };
-    expect(await branchOf('thread/0123456789ab')).toBe('thread/0123456789ab');
-    expect(await branchOf(null)).toBeUndefined();
+    expect(
+      await placeOf('thread/0123456789ab', { type: 't', id: 'tick' }),
+    ).toEqual({ branchName: 'thread/0123456789ab', ticketUuid: 'tick' });
+    expect(await placeOf(null, null)).toEqual({});
   });
 
   it('writes a thread run to the thread resource', async () => {

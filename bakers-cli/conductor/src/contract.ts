@@ -159,6 +159,7 @@ export type {
   RunWriteAttributes,
   SiteToolClient,
   Thread,
+  ThreadPlace,
   ThreadRemote,
   Ticket,
   TicketMetric,

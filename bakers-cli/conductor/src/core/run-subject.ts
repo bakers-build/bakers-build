@@ -41,6 +41,11 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
     return false;
   }
 
+  /** Whether it works in a worktree of something else, whose runtime settings it leaves alone. */
+  get isGuest(): boolean {
+    return false;
+  }
+
   get state(): string {
     return this.run.stateAtStart;
   }
