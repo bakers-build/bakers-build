@@ -20,7 +20,7 @@
 
 ## Choose the agent and the runtime
 
-Name them as labels when you create or start the thread:
+Select them under **Labels** in `bakers ui`, or name them when creating or starting threads:
 
 ```text
 Start a thread "Try the new parser" on my runner with the labels agent:opus-high and runtime:box.
@@ -43,7 +43,7 @@ runtime: {
 },
 ```
 
-Labels are fixed once the thread starts. An unknown alias [ends it](/configuration/slot-catalogs#which-entry-runs-a-thread), and so does renaming or deleting one of its labels before the agent opens, also when a workspace transfer gives the label another name. If a labelled thread stays *waiting*, update the runner.
+Labels are fixed once the thread starts. An unknown alias [ends it](/configuration/slot-catalogs#which-entry-runs-a-thread), and so does renaming or deleting one of its labels before the agent opens, also when a workspace transfer renames it. If a labelled thread stays *waiting*, update the runner.
 
 With a runtime that isolates, the agent works in a copy of the current commit, without your uncommitted files. **Everything changed there is lost when the thread ends** ([what the sandbox holds](/configuration/slot-catalogs#a-thread-s-sandbox)).
 
@@ -54,4 +54,4 @@ With a runtime that isolates, the agent works in a copy of the current commit, w
 - It has the bakers.build tools and writes only in the thread's project. Addon tools such as `ddev` need a ticket.
 - No hook or workflow step runs, and no transcript is stored.
 - End your threads before changing the runner's executor or herdr session, which ends them.
-- The agent survives a restart of the runner, not of the machine; the thread [may stay *running*](/addons/bakers-ui/usage#threads).
+- The agent survives a restart of the runner, not the machine; the thread [may stay *running*](/addons/bakers-ui/usage#threads).

@@ -170,6 +170,10 @@ placements:
                 source_id: bb_page_header_description
                 source: {  }
               -
+                source_id: bb_track_billing_sheet_header
+                source:
+                  part: subline
+              -
                 source_id: bb_track_account_header
                 source:
                   part: subline
@@ -189,6 +193,10 @@ placements:
               -
                 source_id: bb_ticket_breadcrumb
                 source: {  }
+              -
+                source_id: bb_track_billing_sheet_header
+                source:
+                  part: breadcrumb
               -
                 source_id: bb_track_account_header
                 source:

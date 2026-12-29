@@ -160,14 +160,18 @@ final class InsightsFilterForm extends FormBase {
    *   `initials` and `color`.
    * @param list<string> $selected
    *   The selected values.
+   * @param bool $single
+   *   Whether one value is picked instead of several.
    *
    * @return array<string, mixed>
    *   The `bb_theme:option_picker` render array.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  public static function picker(string $key, string $label, array $entries, array $selected): array {
-    $single = $key === 'epic';
+  public static function picker(string $key, string $label, array $entries, array $selected, bool $single = FALSE): array {
+    $single = $single || $key === 'epic';
     [$options, $names] = self::options($entries, array_flip($selected));
-    $all = $single ? new TranslatableMarkup('All epics') : new TranslatableMarkup('All');
+    $all = $key === 'epic' ? new TranslatableMarkup('All epics') : new TranslatableMarkup('All');
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:option_picker',

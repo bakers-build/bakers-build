@@ -57,8 +57,16 @@ The *current runner* is your own runner of the checkout you opened `bakers ui` i
 
 | Key | Where | Effect |
 |---|---|---|
-| `n` | Threads; Overview of an epic or a ticket with children | Asks for a title, up to 255 characters, then creates and starts the thread on the current runner and opens it. Without a running one the form says why and saves nothing. |
+| `n` | Threads; Overview of an epic or a ticket with children | Opens the **New thread** form. `Enter` creates and starts the thread on the current runner and opens it. Without a running one the form says why and saves nothing. |
 | `x` | Thread that has not ended, on your runner of this checkout | Ends it after a confirmation, also while that runner is offline. |
+
+The **New thread** form has three fields; only the title is required:
+
+- **Title**: up to 255 characters.
+- **Worktree**: `no` or `yes`, `no` at first. `yes` gives the thread [its own worktree](/get-started/daily-work/give-a-thread-a-worktree).
+- **Labels**: the labels of the workspace, none selected at first. `agent:<alias>` and `runtime:<alias>` [choose the agent and the runtime](/get-started/daily-work/talk-in-a-thread#choose-the-agent-and-the-runtime).
+
+`Tab`, `↑` and `↓` change the field, `←` and `→` change the worktree or move among the labels, `Space` selects a label, and `Enter` creates from every field. If the labels cannot be read, the form says so, and a thread without labels can still be created. If the server refuses, the form shows the reason and keeps your entries. The form does not check aliases: an unknown one, or a worktree with a runtime that isolates, ends the thread, and its detail shows the reason.
 
 - **Running** shows the name of its terminal. Look for the id at the end in your terminal client, in herdr [in the place its work belongs](#where-herdr-opens-a-thread); herdr-core writes the rest differently. `bakers ui` opens no terminal itself. While the runner is offline, the state is marked *not checked*.
 - **New** means created but not started. The refusal is shown once, right after creating; end the thread and create another.

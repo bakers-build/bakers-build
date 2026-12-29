@@ -1,5 +1,6 @@
 # `plain` as an inspector's property rows: a single-value picker, a multi-value
-# picker (chips first, then the round plus that adds one), plain text and mono.
+# picker (chips first, then the round plus that adds one), plain text, mono and
+# a stack: a name over its type, both in the value column.
 component: bb_theme:list
 name: Plain properties
 props:
@@ -75,3 +76,16 @@ props:
         value:
           kind: mono
           value: bakers/bb-142-designbook
+    - cells:
+        label:
+          kind: text
+          value: Account
+          emphasis: faint
+        value:
+          kind: stack
+          lines:
+            - - kind: text
+                value: D11 Updates
+            - - kind: badge
+                label: Time & materials
+                outlined: true

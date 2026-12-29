@@ -6,6 +6,7 @@ import { AsyncModalScreen } from '../../../Screen/async-modal-screen.js';
 import type { ModalChrome } from '../../../Screen/modal-screen.js';
 import type { ScreenAction, ScreenContext } from '../../../Screen/screen.js';
 import { OwnerIdentity } from '../../conductor/Data/own-rows.js';
+import { listTerms } from '../../term/Data/terms.js';
 import { resolveWhoCandidate } from '../../user/Data/users.js';
 import {
   threadCreateFormTree,
@@ -15,19 +16,24 @@ import { createThread } from '../Data/threads.js';
 import {
   keyToIntent,
   THREAD_CREATE_FORM,
+  THREAD_CREATE_OPTIONS,
+  type ThreadCreateOptions,
   type ThreadCreateState,
   titleProblem,
 } from '../Form/create.js';
 import { type CurrentRunners, readCurrentRunners } from './current-runner.js';
 import type { ThreadCreatedResult } from './threads.js';
 
+interface ThreadCreateData {
+  target: CurrentRunners['target'];
+  options: ThreadCreateOptions;
+}
+
 /**
- * `n` beside a list of threads: a title creates and starts a thread on the current
- * runner. Without a running one the popup only says why.
+ * `n` beside a list of threads: a title, and optionally a worktree and labels,
+ * creates and starts a thread on the current runner. Without a running one the popup only says why.
  */
-export class ThreadCreateScreen extends AsyncModalScreen<
-  CurrentRunners['target']
-> {
+export class ThreadCreateScreen extends AsyncModalScreen<ThreadCreateData> {
   static readonly route = {
     id: 'thread.create',
     path: '/projects/:projectId/threads/new',
@@ -36,34 +42,50 @@ export class ThreadCreateScreen extends AsyncModalScreen<
   } satisfies RouteMetadata;
   readonly id = ThreadCreateScreen.route.id;
   private readonly identity = new OwnerIdentity(resolveWhoCandidate);
-  private form: ThreadCreateState = THREAD_CREATE_FORM.initial({});
+  private form: ThreadCreateState = THREAD_CREATE_FORM.initial(
+    THREAD_CREATE_OPTIONS,
+  );
   private action: ScreenAction | undefined;
   private message = '';
   private submitting = false;
 
-  protected async load(
-    context: ScreenContext,
-  ): Promise<CurrentRunners['target']> {
-    return (await readCurrentRunners(context, this.identity)).target;
+  protected async load(context: ScreenContext): Promise<ThreadCreateData> {
+    const [{ target }, labels] = await Promise.all([
+      readCurrentRunners(context, this.identity),
+      context.services && listTerms(context.services.client, 'label'),
+    ]);
+    return {
+      target,
+      options: {
+        ...THREAD_CREATE_OPTIONS,
+        labels: (labels?.rows ?? []).map(({ label }) => ({ id: label, label })),
+        labelError: labels?.error,
+      },
+    };
   }
 
   protected renderLoading(): string[] {
-    return ['Loading runner…'];
+    return ['Loading runner and labels…'];
   }
 
-  protected renderReady(target: CurrentRunners['target']): VNode {
+  protected renderReady({ target, options }: ThreadCreateData): VNode {
     return 'reason' in target
       ? threadCreateReasonTree(target.reason)
       : threadCreateFormTree(
           this.form,
+          options,
           target.label,
           this.submitting ? 'Creating…' : this.message,
         );
   }
 
   private get runner(): { id: string } | undefined {
-    const target = this.readyValue;
+    const target = this.readyValue?.target;
     return target && 'id' in target ? target : undefined;
+  }
+
+  private get options(): ThreadCreateOptions {
+    return this.readyValue?.options ?? THREAD_CREATE_OPTIONS;
   }
 
   takeAction(): ScreenAction | undefined {
@@ -73,14 +95,14 @@ export class ThreadCreateScreen extends AsyncModalScreen<
   }
 
   private submit(context: ScreenContext, runnerId: string): void {
-    const { title } = THREAD_CREATE_FORM.toObject(this.form, {});
-    this.message = titleProblem(title) ?? '';
+    const values = THREAD_CREATE_FORM.toObject(this.form, this.options);
+    this.message = titleProblem(values.title) ?? '';
     if (this.message !== '') return;
     this.submitting = true;
     void createThread(
       context.services,
       runnerId,
-      title,
+      values,
       context.params?.ticketId,
     )
       .then((created) => {
@@ -116,7 +138,8 @@ export class ThreadCreateScreen extends AsyncModalScreen<
         input,
         THREAD_CREATE_FORM.activeField(this.form),
       );
-      if (intent) this.form = THREAD_CREATE_FORM.apply(this.form, {}, intent);
+      if (intent)
+        this.form = THREAD_CREATE_FORM.apply(this.form, this.options, intent);
     }
     context.requestDraw();
     return true;
@@ -124,16 +147,15 @@ export class ThreadCreateScreen extends AsyncModalScreen<
 
   handlePaste(text: string, context: ScreenContext): boolean {
     if (this.submitting || !this.runner) return false;
-    this.form = THREAD_CREATE_FORM.apply(
-      this.form,
-      {},
-      { kind: 'insert', text },
-    );
+    this.form = THREAD_CREATE_FORM.apply(this.form, this.options, {
+      kind: 'insert',
+      text,
+    });
     context.requestDraw();
     return true;
   }
 
-  /** Closing drops the title and the runner, so the next open reads again. */
+  /** Closing drops the entries and the runner, so the next open reads again. */
   override leave(): void {
     this.reset();
     super.leave();
@@ -141,7 +163,7 @@ export class ThreadCreateScreen extends AsyncModalScreen<
 
   override reset(): void {
     this.identity.reset();
-    this.form = THREAD_CREATE_FORM.initial({});
+    this.form = THREAD_CREATE_FORM.initial(THREAD_CREATE_OPTIONS);
     this.action = undefined;
     this.message = '';
     this.submitting = false;
@@ -154,7 +176,14 @@ export class ThreadCreateScreen extends AsyncModalScreen<
 
   protected override actions() {
     return [
-      ...(this.runner ? [actionItem('thread-save', 'Enter', 'create')] : []),
+      ...(this.runner
+        ? [
+            actionItem('thread-field', '↑↓', 'field'),
+            actionItem('thread-change', '←→', 'change'),
+            actionItem('thread-select', 'Space', 'select'),
+            actionItem('thread-save', 'Enter', 'create'),
+          ]
+        : []),
       actionItem('thread-esc', 'Esc', 'close'),
     ];
   }
