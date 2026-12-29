@@ -1,7 +1,7 @@
 # Create dialogs rendered by bb_create_action (see bb_core.links.action.yml).
 bb_track.create.account:
   route_name: bb_track.account_add
-  title: 'New billing account'
+  title: 'Add account'
   appears_on: [bb_track.account]
   dialog: {}
 
