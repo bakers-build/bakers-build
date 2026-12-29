@@ -35,7 +35,7 @@ A [worktree](/get-started/daily-work/give-a-thread-a-worktree) that was kept is 
 
 - the branch is gone from the remote, or your local branch lacks commits that are there;
 - another worktree has the branch, or something else is at the path;
-- the `worktree_dir` setting changed, and the worktree was removed or is on another branch. The runner removes a new one it made elsewhere, or names its folder;
+- the `worktree_dir` setting changed, and the worktree was removed or is not on its branch. The runner removes a new one it made elsewhere, or names its folder;
 - a ticket has the branch: go on in the ticket.
 
 ## Good to know
