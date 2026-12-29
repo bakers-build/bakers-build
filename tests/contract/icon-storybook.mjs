@@ -1,7 +1,7 @@
 // node tests/contract/icon-storybook.mjs
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { readFileSync, realpathSync } from 'node:fs'
+import { globSync, readFileSync, realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import twing from '../../web/themes/custom/bb_theme/node_modules/twing/index.cjs'
 import { initEnvironment } from '../../web/themes/custom/bb_theme/.storybook/twing-hooks.js'
@@ -37,4 +37,20 @@ assert.ok(escaped.includes('&lt;script&gt;'))
 const brandHtml = env.render('brand', { attributes })
 assert.ok(brandHtml.includes('src="/themes/custom/bb_theme/logo-wordmark.svg"'), 'brand renders logo-wordmark.svg')
 assert.ok(brandHtml.includes('alt="bakers.build"'), 'brand names bakers.build')
-console.log('PASS: Storybook icon rendering, size, attributes and escaping.')
+
+// Storybook runs without network: its preview page loads nothing from another host.
+const iframe = readFileSync(new URL('../../web/themes/custom/bb_theme/storybook-static/iframe.html', import.meta.url), 'utf8')
+const tags = iframe.match(/<(?:script|link)\b[^>]*>/gi) ?? []
+assert.ok(tags.some((tag) => /src="[^"]*once\.min\.js"/.test(tag)), 'iframe.html loads once')
+const external = tags.filter((tag) => /\b(?:src|href)=["']?(?:https?:)?\/\//i.test(tag) && !/\brel="alternate"/i.test(tag))
+assert.deepEqual(external, [], 'iframe.html loads no script or stylesheet from another host')
+// Stories name placeholder pictures by URL; main.js inlines them.
+const assets = fileURLToPath(new URL('../../web/themes/custom/bb_theme/storybook-static/assets/', import.meta.url))
+const remote = globSync('*.js', { cwd: assets }).filter((file) => /https:\/\/(?:placehold\.co|picsum\.photos)\/\w/.test(readFileSync(assets + file, 'utf8')))
+assert.deepEqual(remote, [], 'no built story requests a picture from a placeholder service')
+// storybook-addon-designbook skips its Google Fonts request only when a link matches this selector.
+const interHref = 'fonts.googleapis.com/css2?family=Inter'
+const designbookPreview = readFileSync(new URL('../../web/themes/custom/bb_theme/node_modules/storybook-addon-designbook/dist/preview.js', import.meta.url), 'utf8')
+assert.ok(designbookPreview.includes(`link[href*="${interHref}"]`), 'the Designbook addon still looks for the Inter link')
+assert.ok(tags.some((tag) => /\brel="alternate"/.test(tag) && tag.includes(interHref)), 'iframe.html carries the inert Inter link')
+console.log('PASS: Storybook icon rendering, size, attributes, escaping and no external host.')

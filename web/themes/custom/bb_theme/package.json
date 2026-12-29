@@ -12,6 +12,7 @@
     "node": ">=20"
   },
   "devDependencies": {
+    "@drupal/once": "1.0.1",
     "@spiriit/vite-plugin-svg-spritemap": "^7.0.0",
     "@storybook/addon-docs": "^10",
     "@storybook/addon-themes": "^10",
