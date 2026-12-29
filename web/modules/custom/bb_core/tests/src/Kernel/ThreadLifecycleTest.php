@@ -21,7 +21,7 @@ final class ThreadLifecycleTest extends ClaimKernelTestBase {
   use ThreadTestTrait;
 
   /**
-   * A thread runs once and stays ended.
+   * A thread starts once; ended, it does not start again.
    */
   public function testThreadGoesThroughItsStates(): void {
     $owner = $this->runnerOwner();
@@ -74,6 +74,63 @@ final class ThreadLifecycleTest extends ClaimKernelTestBase {
   }
 
   /**
+   * An ended thread is resumed as often as its owner likes.
+   */
+  public function testOwnerResumesAnEndedThread(): void {
+    $thread = $this->waitingThread();
+    foreach ([1, 2] as $time) {
+      $this->endAndClose($this->claimThread($thread));
+      self::assertSame('ended', $this->threadState($thread), "end $time");
+      $this->threads()->resume($thread, $this->runnerOwner());
+      self::assertSame('waiting', $this->threadState($thread), "resume $time");
+    }
+  }
+
+  /**
+   * Without a run of its own the runner could not tell a resume from a start.
+   */
+  public function testThreadThatNeverRanIsNotResumed(): void {
+    $thread = $this->waitingThread();
+    $this->threads()->end($thread, $this->runnerOwner());
+
+    self::assertTrue($this->refuses(fn () => $this->threads()->resume($thread, $this->runnerOwner())));
+    self::assertSame('ended', $this->threadState($thread));
+  }
+
+  /**
+   * Until its runner closed every run, the old agent may still be open.
+   */
+  public function testThreadWithAnUnclosedRunIsNotResumed(): void {
+    $thread = $this->waitingThread();
+    $run = $this->claimThread($thread);
+    $this->threads()->end($thread, $this->runnerOwner());
+
+    self::assertTrue($this->refuses(fn () => $this->threads()->resume($thread, $this->runnerOwner())));
+    self::assertSame('ended', $this->threadState($thread));
+
+    $this->reloadRun($run)->markClosed(1)->save();
+    $this->threads()->resume($thread, $this->runnerOwner());
+    self::assertSame('waiting', $this->threadState($thread));
+  }
+
+  /**
+   * A ticket that took over the branch keeps it, also once it is closed.
+   */
+  public function testThreadWhoseBranchTicketTookIsNotResumed(): void {
+    $thread = $this->waitingWorktreeThread();
+    $this->endAndClose($this->claimThread($thread));
+    $ticket = $this->seedAssignedTicket();
+    $ticket->set('branch_name', $thread->getBranchName())->save();
+
+    self::assertTrue($this->refuses(fn () => $this->threads()->resume($thread, $this->runnerOwner())));
+    self::assertSame('ended', $this->threadState($thread));
+
+    $ticket->set('branch_name', 'feat/other')->save();
+    $this->threads()->resume($thread, $this->runnerOwner());
+    self::assertSame('waiting', $this->threadState($thread));
+  }
+
+  /**
    * Each state admits only its own moves; end works from all but ended.
    */
   public function testOtherMovesAreRefused(): void {
@@ -81,11 +138,13 @@ final class ThreadLifecycleTest extends ClaimKernelTestBase {
       'new' => ['start', 'end'],
       'waiting' => ['end'],
       'running' => ['end'],
-      'ended' => [],
+      'ended' => ['resume'],
     ];
     foreach ($allowed as $state => $moves) {
-      foreach (['start', 'end'] as $move) {
-        $thread = $this->threads()->create($this->runnerOwner(), $this->conductor, "$state $move");
+      foreach (['start', 'end', 'resume'] as $move) {
+        $thread = $this->waitingThread();
+        $this->endAndClose($this->claimThread($thread));
+        $thread = $this->reloadThread($thread);
         $thread->set('state', $state)->save();
         $refused = $this->refuses(fn () => $this->threads()->{$move}($thread, $this->runnerOwner()));
         self::assertSame(!in_array($move, $moves, TRUE), $refused, "$move from $state");
@@ -101,12 +160,14 @@ final class ThreadLifecycleTest extends ClaimKernelTestBase {
    */
   public function testOnlyTheRunnersOwnerMovesThreads(): void {
     self::assertSame('allow', $this->conductor->getEffectiveAssignment()['value']);
-    $thread = $this->threads()->create($this->runnerOwner(), $this->conductor, 'mine');
+    $thread = $this->waitingThread();
+    $this->endAndClose($this->claimThread($thread));
+    $thread = $this->reloadThread($thread);
     $admin = User::load(1);
     self::assertInstanceOf(UserInterface::class, $admin);
     foreach (['lead' => $this->lead(), 'admin' => $admin] as $name => $account) {
       self::assertTrue($this->refuses(fn () => $this->threads()->create($account, $this->conductor, 'theirs')), "$name create");
-      foreach (['new' => 'start', 'running' => 'end'] as $state => $move) {
+      foreach (['new' => 'start', 'running' => 'end', 'ended' => 'resume'] as $state => $move) {
         $thread->set('state', $state)->save();
         self::assertTrue($this->refuses(fn () => $this->threads()->{$move}($thread, $account)), "$name $move");
         self::assertSame($state, $this->threadState($thread), "$name $move");
@@ -119,8 +180,10 @@ final class ThreadLifecycleTest extends ClaimKernelTestBase {
    */
   public function testOwnerWithoutProjectAccessIsRefused(): void {
     $threads = [];
-    foreach (['start' => 'new', 'end' => 'running'] as $move => $state) {
-      $threads[$move] = $this->threads()->create($this->runnerOwner(), $this->conductor, $move);
+    foreach (['start' => 'new', 'end' => 'running', 'resume' => 'ended'] as $move => $state) {
+      $thread = $this->waitingThread();
+      $this->endAndClose($this->claimThread($thread));
+      $threads[$move] = $this->reloadThread($thread);
       $threads[$move]->set('state', $state)->save();
     }
     $this->loseAccess();

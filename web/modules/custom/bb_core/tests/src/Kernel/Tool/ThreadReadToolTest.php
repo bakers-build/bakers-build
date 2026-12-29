@@ -84,6 +84,19 @@ final class ThreadReadToolTest extends ThreadToolTestBase {
       'worktree' => '/work/thread',
       'worktree_reason' => 'It has uncommitted files.',
     ], $read());
+
+    // A resume that was refused before it had a worktree.
+    $refused = ThreadRun::create([
+      'type' => 'thread',
+      'thread_id' => $thread->id(),
+      'conductor_id' => $this->runner->id(),
+      'state' => 'failed',
+    ]);
+    $refused->save();
+    self::assertSame('/work/thread', $read()['worktree']);
+
+    $refused->set('worktree_path', '/work/thread')->save();
+    self::assertNull($read()['worktree'], 'The newer run let go of it.');
   }
 
   /**

@@ -4348,6 +4348,41 @@
       }
     },
     {
+      "name": "tool_api__bakers_thread_resume",
+      "title": "Resume a thread",
+      "description": "Resumes an ended thread: it then waits for its runner to open the same agent with the thread’s own conversation. If that is not possible, the thread ends again and bakers_thread_read gives the reason. Only the runner’s owner may do this.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Thread UUID, e.g. from bakers_thread_list.",
+            "title": "Thread"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "thread"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "The thread UUID.",
+            "title": "UUID"
+          },
+          "state": {
+            "type": "string",
+            "description": "The state after the call.",
+            "title": "State"
+          }
+        }
+      }
+    },
+    {
       "name": "tool_api__bakers_thread_start",
       "title": "Start a thread",
       "description": "Starts a new thread: it then waits for its runner to open the agent. Only the runner’s owner may do this.",

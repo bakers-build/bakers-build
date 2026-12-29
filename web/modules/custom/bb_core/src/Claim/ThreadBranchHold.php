@@ -44,7 +44,7 @@ final class ThreadBranchHold {
   /**
    * Whether the runner has yet to close a run of the thread.
    */
-  private function hasUnclosedRun(BbThread $thread): bool {
+  public function hasUnclosedRun(BbThread $thread): bool {
     return $this->entityTypeManager->getStorage('bb_run')->getQuery()
       ->accessCheck(FALSE)
       ->condition('thread_id', $thread->id())
