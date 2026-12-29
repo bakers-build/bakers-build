@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   ensureRunClone,
@@ -16,6 +16,7 @@ import type {
   WorkspacePlugin,
   WorktreeTeardown,
 } from '@bakers-build/conductor/contract';
+import { THREAD_BRANCH_PREFIX } from '@bakers-build/conductor/contract';
 import type { ConductorLogger } from '@bakers-build/core';
 import { exec, loadRunClone } from '@bakers-build/core';
 import { isRecord, parseJson } from './pane-layout.js';
@@ -23,8 +24,10 @@ import { deriveHerdrRoot, type RootGitExec } from './root-anchor.js';
 import { resolveBaseRef } from './shared.js';
 import {
   closeCloneWorkspace,
+  normPath,
   openCloneWorkspace,
   removeHerdrWorktree,
+  type WorktreeEntry,
 } from './worktrees.js';
 
 export type HerdrExec = (args: string[]) => Promise<string>;
@@ -75,12 +78,6 @@ const noopLogger: ConductorLogger = {
   error() {},
 };
 
-interface WorktreeEntry {
-  branch: string;
-  path: string;
-  open_workspace_id?: string;
-}
-
 /** Parse `herdr worktree list --json` → array of on-disk worktrees. */
 function parseWorktreeList(output: string): WorktreeEntry[] {
   const parsed = parseJson(output, 'worktree list');
@@ -92,15 +89,19 @@ function parseWorktreeList(output: string): WorktreeEntry[] {
   }
   return worktrees
     .filter(isRecord)
-    .filter((w) => typeof w.branch === 'string' && typeof w.path === 'string')
+    .filter((w) => typeof w.path === 'string')
     .map((w) => ({
-      branch: w.branch as string,
+      branch: typeof w.branch === 'string' ? w.branch : null,
       path: w.path as string,
       ...(typeof w.open_workspace_id === 'string'
         ? { open_workspace_id: w.open_workspace_id }
         : {}),
     }));
 }
+
+/** Git lists real paths, the configured root may be a symlink. */
+const realPath = (path: string) =>
+  existsSync(path) ? realpathSync(path) : normPath(path);
 
 /** Parse `worktree create`/`worktree open` → the created/opened worktree path. */
 function parseWorktreePath(output: string, command: string): string {
@@ -166,7 +167,13 @@ export class HerdrWorkspace implements BbWorkspace {
     const worktrees = parseWorktreeList(
       await this.execHerdr(['worktree', 'list', '--cwd', this.root, '--json']),
     );
-    const existing = worktrees.find((w) => w.branch === branch);
+    const own = realPath(resolve(this.root, this.worktreeDir, branch));
+    // A thread may leave its worktree on no branch, as in a paused rebase.
+    const existing =
+      worktrees.find((w) => w.branch === branch) ??
+      (branch.startsWith(THREAD_BRANCH_PREFIX)
+        ? worktrees.find((w) => !w.branch && realPath(w.path) === own)
+        : undefined);
 
     if (existing) {
       // Reuse: an existing worktree is never re-created, so created=false — the
@@ -181,8 +188,9 @@ export class HerdrWorkspace implements BbWorkspace {
             'open',
             '--cwd',
             this.root,
-            '--branch',
-            branch,
+            ...(existing.branch
+              ? ['--branch', branch]
+              : ['--path', existing.path]),
             '--no-focus',
             '--json',
           ]),
