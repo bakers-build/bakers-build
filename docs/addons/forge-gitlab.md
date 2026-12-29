@@ -44,7 +44,7 @@ backend: {
 },
 ```
 
-The runner reads the token with `glab config get token --host <host>` and reads it again after five minutes. Runs still get only the forge tools, never the token. The login reaches every project your account can, so the tools' ownership rules are the only limit.
+The runner reads the token with `glab config get token --host <host>`, again after five minutes. Runs still get only the forge tools, never the token. The login reaches every project your account can, so only the tools' ownership rules limit it.
 
 ## Issue forks
 
@@ -52,14 +52,14 @@ With `fork`, a run works in its origin issue's fork: [setup](/addons/forge-gitla
 
 ## Check it works
 
-Start the runner and let a run call `forge_checks` with `ref` set to the default branch: it lists the newest pipeline's jobs without writing anything. `run_id` is the pipeline, `forge_rerun_failed` retries it; `job_id` the job, `forge_job_log` reads its trace.
+Start the runner and let a run call `forge_checks` with `ref` set to the default branch: it lists the newest pipeline's jobs, read only. `run_id` is the pipeline, `forge_rerun_failed` retries it; `job_id` the job, `forge_job_log` reads its trace, also while it runs. `job_status` and `started_at` are the job's own, `step` always `null`.
 
 ## Good to know
 
 - Required means the head pipeline and every job without `allow_failure`; a manual job that may not fail stays `pending` until it is played.
 - Every merge sends `squash` and `should_remove_source_branch`, so nothing stored on the MR decides them. A stored `force_remove_source_branch: true` on a source that must be kept blocks the merge until the branch owner clears it.
 - bakers.build does not watch the token's expiry date.
-- `request_reviewers` finds a reviewer by their public e-mail; an admin token also finds private e-mails. A reviewer it cannot find is skipped and named.
-- `forge_issue_update` acts on the ticket's origin issue, which may sit in another project on the same host. A Project Access Token reaches only its own project: for an origin elsewhere use a Group Access Token or `auth: 'glab'`; otherwise GitLab answers 403 or 404.
+- `request_reviewers` finds a reviewer by their public e-mail; an admin token also finds private e-mails. Others are skipped and named.
+- `forge_issue_update` acts on the ticket's origin issue, maybe in another project on the same host. A Project Access Token reaches only its own project; elsewhere use a Group Access Token or `auth: 'glab'`; otherwise GitLab answers 403 or 404.
 
 Package source in a checkout: `bakers-cli/addons/forge-gitlab`.
