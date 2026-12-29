@@ -103,6 +103,9 @@ props:
             - - kind: text
                 value: 12% left this month
                 emphasis: faint
+        mark:
+          kind: text
+          value: ''
     - cells:
         account:
           kind: stack
@@ -141,6 +144,9 @@ props:
             - - kind: text
                 value: 51% left
                 emphasis: faint
+        mark:
+          kind: text
+          value: ''
     - cells:
         account:
           kind: stack
@@ -179,6 +185,9 @@ props:
             - - kind: text
                 value: 7% over
                 emphasis: critical
+        mark:
+          kind: text
+          value: ''
     - cells:
         account:
           kind: stack
@@ -212,3 +221,6 @@ props:
             - - kind: text
                 value: 21% left
                 emphasis: faint
+        mark:
+          kind: text
+          value: ''

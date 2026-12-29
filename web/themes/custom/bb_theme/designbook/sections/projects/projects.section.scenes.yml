@@ -2949,6 +2949,9 @@ scenes:
                                             - - kind: text
                                                 value: 12% left this month
                                                 emphasis: faint
+                                        mark:
+                                          kind: text
+                                          value: ''
                                     - cells:
                                         account:
                                           kind: stack
@@ -2986,6 +2989,9 @@ scenes:
                                             - - kind: text
                                                 value: 51% left
                                                 emphasis: faint
+                                        mark:
+                                          kind: text
+                                          value: ''
                                     - cells:
                                         account:
                                           kind: stack
@@ -3023,6 +3029,9 @@ scenes:
                                             - - kind: text
                                                 value: 7% over
                                                 emphasis: critical
+                                        mark:
+                                          kind: text
+                                          value: ''
                                     - cells:
                                         account:
                                           kind: stack
@@ -3055,6 +3064,9 @@ scenes:
                                             - - kind: text
                                                 value: 21% left
                                                 emphasis: faint
+                                        mark:
+                                          kind: text
+                                          value: ''
                               - component: bb_theme:text
                                 props:
                                   text: "Each row opens the account's detail page: its budget, milestones or
@@ -3276,6 +3288,9 @@ scenes:
                                             - - kind: text
                                                 value: 12% left this month
                                                 emphasis: faint
+                                        mark:
+                                          kind: text
+                                          value: ''
                                     - cells:
                                         account:
                                           kind: stack
@@ -3313,6 +3328,9 @@ scenes:
                                             - - kind: text
                                                 value: 51% left
                                                 emphasis: faint
+                                        mark:
+                                          kind: text
+                                          value: ''
                                     - cells:
                                         account:
                                           kind: stack
@@ -3350,6 +3368,9 @@ scenes:
                                             - - kind: text
                                                 value: 7% over
                                                 emphasis: critical
+                                        mark:
+                                          kind: text
+                                          value: ''
                                     - cells:
                                         account:
                                           kind: stack
@@ -3382,6 +3403,9 @@ scenes:
                                             - - kind: text
                                                 value: 21% left
                                                 emphasis: faint
+                                        mark:
+                                          kind: text
+                                          value: ''
                               - component: bb_theme:text
                                 props:
                                   text: "Each row opens the account's detail page: its budget, milestones or
