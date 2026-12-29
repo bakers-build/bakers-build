@@ -127,13 +127,10 @@ the parent repository:
 - submodules are refused, and the run's Git config and hooks never execute on the host.
 
 `forge_fetch` fetches into the parent repository and refreshes the run's `origin/*` refs.
-`forge_push` transfers, then pushes. It also delivers the ticket's `<branch_name>-<suffix>` branches:
-their commits pass the same object checks and go to the remote, and no branch in the parent moves.
-Run end transfers only the ticket branch.
+`forge_push` transfers and pushes; `<branch_name>-<suffix>` branches too, after the same checks.
 
 Rewritten commits need `forge_push` with `force_with_lease: true`; the other checks still apply. For
-the ticket branch it refuses remote commits the run lacks and a moved branch; a failed push changes
-nothing.
+the ticket branch it refuses unknown remote commits and moves; a failed push changes nothing.
 
 On a switch to a non-isolating runtime, rewritten commits go to
 `backup/<identifier>-run`, named in the log; the ticket branch stays.
