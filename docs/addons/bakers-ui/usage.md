@@ -39,7 +39,7 @@ Open the `bakers ui` cockpit, find a ticket, read it, edit it, and keep the scre
 
 4. **Read a ticket.** Overview is the web ticket page: description, runs, the documents (summary, acceptance, spec, plan, test plan) as tabs, with a Details card beside them. Runs lists the runs; `Enter` opens one, and `x` there cancels it. `Enter` or `Space` expands the selected entry.
 
-5. **Act on the detail, not the list.** A list only opens: `Enter` (or a click) on a row opens its own detail, and the actions live there. On a ticket press `e`: assignee, runner, estimate and spent, parent and labels. `Ctrl+S` saves. `y` and `Y` copy its identifier and link. `x` cancels the ticket, and on a run detail the run; `r` restarts the ticket's active run. On **Machines**, `Enter` opens a machine; `r` on its Overview restarts the runs of a machine you own, and `r` on a runner's Overview those of a runner whose machine you own. Cancel and restart ask first in a confirmation dialog with the buttons **Confirm** and **Close**; `Esc` writes nothing. A runner's Overview also offers `s` start and `x` stop for a runner of this machine. On the **Threads** tab of a project or ticket, `n` starts a [thread](#threads) and `x` on its detail ends it.
+5. **Act on the detail, not the list.** A list only opens: `Enter` (or a click) on a row opens its own detail, and the actions live there. On a ticket press `e`: assignee, runner, estimate and spent, parent and labels. `Ctrl+S` saves. `y` and `Y` copy its identifier and link. `x` cancels the ticket, and on a run detail the run; `r` restarts the ticket's active run. On **Machines**, `Enter` opens a machine; `r` on its Overview restarts the runs of a machine you own, and `r` on a runner's Overview those of a runner whose machine you own. Cancel and restart ask first in a confirmation dialog with the buttons **Confirm** and **Close**; `Esc` writes nothing. A runner's Overview also offers `s` start and `x` stop for a runner of this machine. On the **Threads** tab of a project or ticket, `n` starts a [thread](#threads) `x` on its detail ends it and `r` resumes an ended one.
 
 6. **Reload** with `R`. Anything that can write a file can do the same with `touch .bakers/ui-refresh` inside the project.
 
@@ -59,6 +59,7 @@ The *current runner* is your own runner of the checkout you opened `bakers ui` i
 |---|---|---|
 | `n` | Threads; Overview of an epic or a ticket with children | Opens the **New thread** form. `Enter` creates and starts the thread on the current runner and opens it. Without a running one the form says why and saves nothing. |
 | `x` | Thread that has not ended, on your runner of this checkout | Ends it after a confirmation, also while that runner is offline. |
+| `r` | Ended thread on your runner of this checkout | [Resumes its conversation](/get-started/daily-work/resume-a-thread) after a confirmation. A refusal shows its reason. |
 
 The **New thread** form has three fields; only the title is required:
 
@@ -75,7 +76,7 @@ The **New thread** form has three fields; only the title is required:
 A running thread whose terminal is gone, for example because you closed it, ends by itself with the reason *its terminal is gone*.
 
 - The runner finds the terminal by its name, in herdr-core by a label. Do not rename it: the thread would end and lose its sandbox copy or [its own worktree](/get-started/daily-work/give-a-thread-a-worktree), which stays only when it holds unsaved work. On Linux its agent ends too; on macOS it goes on without its bakers.build tools.
-- After a restart of the machine or of the terminal client the agent is gone. If the client restores the terminal with an empty shell, as herdr can, the thread stays *running* until you end it.
+- After a restart of the machine or of the terminal client the agent is gone. If the client restores the terminal with an empty shell, as herdr can, the thread stays *running* until you end it. Then you can resume it.
 - End your running threads before you change the runner's executor or herdr session. The runner looks only in the new place, so it would end them.
 - If the terminal client cannot be asked, the thread stays *running*. So does one whose agent quit in a terminal that is still open.
 

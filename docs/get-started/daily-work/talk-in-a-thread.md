@@ -16,7 +16,7 @@
 
 3. **End it.** Press `x` on it in `bakers ui`, ask your agent, or close its terminal.
 
-**Done when:** the thread is *ended*. An ended thread cannot start again. If the runner ended it, its detail and `bakers_thread_read` show the reason.
+**Done when:** the thread is *ended*. If the runner ended it, its detail and `bakers_thread_read` show the reason. You can [resume it](/get-started/daily-work/resume-a-thread).
 
 ## Choose the agent and the runtime
 
