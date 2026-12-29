@@ -177,6 +177,7 @@ export { hostExecutes, lockedPaths } from './core/host-executes.js';
 export {
   type AllowRewrite,
   backupRunClone,
+  importRunBranch,
   RewrittenCommitsError,
   refreshRunTarget,
   runCloneTip,

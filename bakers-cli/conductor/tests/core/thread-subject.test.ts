@@ -566,7 +566,11 @@ describe('a thread with its own worktree', () => {
     expect(repo.git('rev-parse', 'HEAD')).toBe(repo.own);
     expect(repo.git('status', '--porcelain')).toBe('');
     expect(s.remote.threadRuns).toMatchObject([
-      { state: 'running', worktreePath: repo.worktree },
+      {
+        state: 'running',
+        worktreePath: repo.worktree,
+        plugins: { executor: 'fake', runtime: 'host' },
+      },
     ]);
     expect(s.hooks).toEqual([]);
   });

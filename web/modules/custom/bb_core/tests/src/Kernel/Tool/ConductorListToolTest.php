@@ -50,6 +50,7 @@ final class ConductorListToolTest extends BakersToolTestBase {
       'assignment_setting' => 'machine',
       'assignment' => 'forbid',
       'autostart' => FALSE,
+      'executor' => NULL,
     ];
     self::assertSame([
       'conductors' => [$row($offline, FALSE, 'offline'), $row($online, TRUE, 'online')],
@@ -99,6 +100,16 @@ final class ConductorListToolTest extends BakersToolTestBase {
     $this->conductor('b-off', (int) $this->project->id(), 'online');
     $rows = $this->outputs($this->runTool('bakers_conductor_list', ['project' => 'TOOLPROJEC']))['conductors'];
     self::assertSame([TRUE, FALSE], array_column($rows, 'autostart'));
+  }
+
+  /**
+   * The executor a runner reported is listed, null when it is unknown.
+   */
+  public function testReturnsExecutor(): void {
+    $this->conductor('a-reports', (int) $this->project->id(), 'online')->set('executor', 'herdr-core')->save();
+    $this->conductor('b-older', (int) $this->project->id(), 'online');
+    $rows = $this->outputs($this->runTool('bakers_conductor_list', ['project' => 'TOOLPROJEC']))['conductors'];
+    self::assertSame(['herdr-core', NULL], array_column($rows, 'executor'));
   }
 
   /**

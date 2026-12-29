@@ -193,6 +193,14 @@ class BbRun extends BbContentEntityBase implements BbRunInterface, EntityOwnerIn
       ->setSetting('max_length', 255)
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 8]);
+    $fields['executor'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Executor'))
+      ->setDescription(new TranslatableMarkup('Plugin id of the executor the runner started this run with. Empty: unknown.'))
+      ->setSetting('max_length', 255);
+    $fields['runtime'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Runtime'))
+      ->setDescription(new TranslatableMarkup('Plugin id of the runtime the runner chose for this run; host: not isolated. Empty: unknown.'))
+      ->setSetting('max_length', 255);
 
     // Runtime provenance: which harness, which configured model, and the model
     // the transcript records for the turn that actually ran. Written by the

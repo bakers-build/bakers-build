@@ -356,7 +356,8 @@ record by the cache, and a shared record let a playground remove the host's sbx 
 - bakers checks only the entry point of a host command: not what that script calls, and of a
   chained command only its first.
 - `runtime-host`, including sandbox mode, gets none of this protection.
-- Only the ticket branch is transferred; other branches created in a run clone are not.
+- Run end transfers only the ticket branch; `forge_push` also delivers the ticket's
+  `<branch_name>-<suffix>` branches. Other branches created in a run clone are not transferred.
 
 ### Follow-up
 

@@ -23,6 +23,7 @@ import type {
   OpenThreadRun,
   RemotePlugin,
   RunMetrics,
+  RunPlugins,
   RunWriteAttributes,
   SiteToolClient,
   Thread,
@@ -111,6 +112,7 @@ interface RunRecord {
   closed?: boolean;
   startedAt?: string;
   runLogStorageAllowed?: boolean;
+  plugins?: RunPlugins;
 }
 
 export interface MarkRunningCall {
@@ -409,6 +411,7 @@ export class FakeBbRemote implements BbRemote {
     closed: boolean;
     errorLog?: string;
     worktreeKept?: string;
+    plugins?: RunPlugins;
   })[] = [];
 
   private threadRun(runUuid: string) {
@@ -446,6 +449,9 @@ export class FakeBbRemote implements BbRemote {
     },
     saveWorktree: async (uuid, worktreePath) => {
       this.threadRun(uuid).worktreePath = worktreePath;
+    },
+    savePlugins: async (uuid, plugins) => {
+      this.threadRun(uuid).plugins = plugins;
     },
     closeRun: async (uuid, kept) => {
       Object.assign(this.threadRun(uuid), {
@@ -559,6 +565,11 @@ export class FakeBbRemote implements BbRemote {
   async saveWorktree(runUuid: string, worktreePath: string): Promise<void> {
     const run = this.runs.get(runUuid);
     if (run) run.worktreePath = worktreePath;
+  }
+
+  async savePlugins(runUuid: string, plugins: RunPlugins): Promise<void> {
+    const run = this.runs.get(runUuid);
+    if (run) run.plugins = plugins;
   }
 
   async markFailed(runUuid: string, errorLog: string): Promise<void> {

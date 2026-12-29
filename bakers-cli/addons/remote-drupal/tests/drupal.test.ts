@@ -1155,6 +1155,17 @@ describe('DrupalBbRemote', () => {
     expect(body.data.attributes.ssh_user).toBe(ssh_user);
   });
 
+  it('sends the executor with each registration and heartbeat', async () => {
+    const post = vi.fn(async () => ({ data: { id: 'uuid' } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    const reg = { ...takeoverReg, executor: 'herdr-core' };
+    await remote.registerConductor(reg);
+    await remote.heartbeat(reg, 0);
+    expect(post.mock.calls.map(([, body]) => body)).toMatchObject(
+      Array(2).fill({ data: { attributes: { executor: 'herdr-core' } } }),
+    );
+  });
+
   it('registerConductor turns a takeover 409 into the offered conductors', async () => {
     const detail = 'Take over "cw-framework", or start a new conductor.';
     const post = vi.fn(async () => {
@@ -1413,6 +1424,18 @@ describe('DrupalBbRemote', () => {
     await remote.saveWorktree('run-1', '/wt/bb-1');
     expect(update.mock.calls).toEqual([
       ['bb_run/ticket', 'run-1', { attributes: { worktree_path: '/wt/bb-1' } }],
+    ]);
+  });
+
+  it('savePlugins patches executor and runtime alone, so an older server refuses nothing else', async () => {
+    const update = vi.fn(async () => fakeResource('x'));
+    const remote = new DrupalBbRemote(fakeClient({ update }));
+    const plugins = { executor: 'herdr-core', runtime: 'sbx' };
+    await remote.savePlugins('run-1', plugins);
+    await remote.threads.savePlugins?.('run-2', plugins);
+    expect(update.mock.calls).toEqual([
+      ['bb_run/ticket', 'run-1', { attributes: plugins }],
+      ['bb_run/thread', 'run-2', { attributes: plugins }],
     ]);
   });
 

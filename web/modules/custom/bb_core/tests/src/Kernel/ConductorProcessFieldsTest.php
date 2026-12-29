@@ -198,6 +198,51 @@ final class ConductorProcessFieldsTest extends KernelTestBase {
   }
 
   /**
+   * Each registration replaces the executor, whatever addon it names.
+   */
+  public function testHeartbeatStoresAndReplacesTheExecutor(): void {
+    $owner = $this->createUser('owner-executor');
+    foreach (['herdr-core', 'acme-term'] as $executor) {
+      $id = $this->registrar()->heartbeat($owner, $this->registration(['executor' => $executor]))->id();
+      $this->assertSame($executor, $this->reload($id)->get('executor')->value);
+    }
+  }
+
+  /**
+   * A runner that reports no usable executor has none, and stays online.
+   *
+   * Unlike the pid: an older CLI after a newer one never names its executor,
+   * so the stored value would be a guess.
+   */
+  public function testHeartbeatWithoutUsableExecutorClearsIt(): void {
+    $owner = $this->createUser('owner-older-cli');
+    $unusable = [['executor' => ['herdr']], ['executor' => 7], ['executor' => ''], ['executor' => str_repeat('x', 256)]];
+    foreach ([[], ...$unusable] as $reported) {
+      $this->registrar()->heartbeat($owner, $this->registration(['executor' => 'herdr-core']));
+      $conductor = $this->reload($this->registrar()->heartbeat($owner, $this->registration($reported))->id());
+      $this->assertNull($conductor->get('executor')->value, (string) json_encode($reported));
+      $this->assertSame('online', $conductor->get('status')->value);
+    }
+  }
+
+  /**
+   * A registration with the given attributes added.
+   *
+   * @param array<string, mixed> $attrs
+   *   The added attributes.
+   *
+   * @return array<string, mixed>
+   *   The registration.
+   */
+  private function registration(array $attrs): array {
+    return $attrs + [
+      'conductor_id' => 'mid-executor',
+      'host_key' => '63655f9e-904a-5f43-92cc-c48a75ae7eae',
+      'project' => 'default-project',
+    ];
+  }
+
+  /**
    * Reloads a conductor from storage, bypassing the entity static cache.
    */
   private function reload(int|string|null $id): BbConductorInterface {
