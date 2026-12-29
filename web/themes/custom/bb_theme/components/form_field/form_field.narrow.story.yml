@@ -1,0 +1,24 @@
+component: bb_theme:form_field
+name: Narrow
+props:
+  type: number
+  name: hourly_rate
+  title_display: before
+  label_display: before
+  description_display: after
+  width: narrow
+slots:
+  label:
+    - type: component
+      component: bb_theme:form_label
+      props:
+        title: Hourly rate in €
+        for: edit-hourly-rate
+  children:
+    - type: component
+      component: bb_theme:form_input
+      props:
+        type: number
+        id: edit-hourly-rate
+        name: hourly_rate
+        value: '110'
