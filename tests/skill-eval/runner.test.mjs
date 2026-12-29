@@ -57,6 +57,7 @@ describe('RunnerTests', () => {
     assert.throws(() => grade(good.slice(0, 1)), /exactly once/);
     assert.throws(() => grade([good[0], good[0]]), /exactly once/);
     assert.throws(() => grade([{ ...good[0], met: 'true' }, good[1]]), /Malformed/);
+    assert.throws(() => grade([{ ...good[0], reason: [] }, good[1]]), /Malformed/);
     assert.throws(() => grade([{ ...good[0], quote: 'invented' }, good[1]]), /exact excerpt/);
   });
 

@@ -795,10 +795,10 @@ component_and_vocabulary_enumerations_are_non_vacuous() {
   file_exists "$COMPONENTS/table/table.component.yml" || rc=1
   file_exists "$DATA_MODEL" || rc=1
   if ! node --input-type=module - "$DATA_MODEL" <<'JS'; then
-const { entries, fail, load, names } = await import(process.env.THEME_CHECKS)
+const { bundlesOf, fail, load, mapping, names } = await import(process.env.THEME_CHECKS)
 // The same extraction B10 uses, asserted here for non-emptiness only. Two independent copies would
 // drift, so B10's block below is the one that documents the rule; this is a smoke test of the source.
-const machines = Object.entries(load(process.argv[2]).content ?? {}).flatMap(([type, bundles]) => entries(bundles).flatMap(bundle => [type, bundle]))
+const machines = Object.entries(mapping(load(process.argv[2]).content, 'data-model.yml: content')).flatMap(([type, bundles]) => bundlesOf(type, bundles).flatMap(bundle => [type, bundle]))
 const nouns = new Set(machines.flatMap(machine => [machine, machine.replace(/^bb_/, '')]))
 if (nouns.size < 10) fail(`data-model.yml yielded only ${nouns.size} entity/bundle noun(s): ${names(nouns)}`)
 else if (!nouns.has('bb_ticket') || !nouns.has('ticket')) fail(`the extraction lost the ticket noun; it read: ${names(nouns)}`)
@@ -806,6 +806,35 @@ JS
     rc=1
   fi
   return "$rc"
+}
+
+# A malformed file must stop a check, never read as "nothing declared": a list, a scalar or an unknown
+# tag where a mapping belongs would hide what it holds from every check below.
+malformed_yaml_stops_a_check() {
+  node --input-type=module - <<'JS'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+const { bundlesOf, load, mapping } = await import(process.env.THEME_CHECKS)
+
+assert.deepEqual(mapping({ a: 1 }, 'slots'), { a: 1 })
+for (const empty of [undefined, null, [], '']) assert.deepEqual(mapping(empty, 'slots'), {})
+for (const wrong of [['a'], 'a', 5]) assert.throws(() => mapping(wrong, 'slots'), /slots is not a mapping/)
+assert.deepEqual([bundlesOf('bb_a', { b: null }), bundlesOf('bb_a', ['b'])], [['b'], ['b']])
+for (const missing of [null, 5]) assert.throws(() => bundlesOf('bb_a', missing), /bb_a declares no bundles/)
+
+const directory = mkdtempSync(`${tmpdir()}/bakers-theme-checks-`)
+try {
+  const parse = content => {
+    writeFileSync(`${directory}/a.yml`, content)
+    return load(`${directory}/a.yml`)
+  }
+  assert.deepEqual([parse(''), parse('a: yes')], [{}, { a: true }])
+  for (const malformed of ['- a', 'a: !unknown b', 'a: [', Buffer.from([0x61, 0x3a, 0x20, 0xff])]) assert.throws(() => parse(malformed), String(malformed))
+} finally {
+  rmSync(directory, { recursive: true })
+}
+JS
 }
 
 # The scene parser must actually see scenes: B4 and B5 are per-scene "no hit" assertions, so a scenes
@@ -835,6 +864,7 @@ check "the repo-wide live enumeration is non-vacuous and reaches both install pa
   live_enumeration_is_non_vacuous
 check "the component enumeration and B10's data-model vocabulary are non-vacuous" \
   component_and_vocabulary_enumerations_are_non_vacuous
+check "malformed YAML stops a check instead of reading as empty" malformed_yaml_stops_a_check
 check "the scene parser reaches the scenes of all three section files" \
   scene_enumeration_is_non_vacuous
 
@@ -966,7 +996,7 @@ check "B2 the theme ships exactly the target inventory of components" b2_the_com
 b3_the_container_contracts() {
   node --input-type=module - "$COMPONENTS" <<'JS'
 import { existsSync } from 'node:fs'
-const { fail, load } = await import(process.env.THEME_CHECKS)
+const { fail, load, mapping } = await import(process.env.THEME_CHECKS)
 
 const comps = process.argv[2]
 function contract(name) {
@@ -976,7 +1006,7 @@ function contract(name) {
     return
   }
   const meta = load(path)
-  return { prop: meta.props?.properties ?? {}, slot: meta.slots ?? {},
+  return { prop: mapping(mapping(meta.props, `${name} props`).properties, `${name} props.properties`), slot: mapping(meta.slots, `${name} slots`),
     want(kind, ...keys) {
       for (const key of keys) if (!(key in this[kind])) fail(`${name} declares no \`${key}\` ${kind} (D2)`)
     },
@@ -1035,7 +1065,7 @@ JS
 b3_nothing_else_is_a_container() {
   node --input-type=module - "$COMPONENTS" "$CONTAINER_COMPONENTS" "$DISPLAY_GROUPS" <<'JS'
 import { existsSync } from 'node:fs'
-const { fail, list, load, names } = await import(process.env.THEME_CHECKS)
+const { fail, list, load, mapping, names } = await import(process.env.THEME_CHECKS)
 
 const [comps, ...lists] = process.argv.slice(2)
 const containers = lists[0].split(' ')
@@ -1044,7 +1074,7 @@ for (const name of list(comps)) {
   const path = `${comps}/${name}/${name}.component.yml`
   if (!existsSync(path)) continue
   const meta = load(path)
-  const props = meta.props?.properties ?? {}
+  const props = mapping(mapping(meta.props, `${name} props`).properties, `${name} props.properties`)
   if (containers.includes(name)) continue
   if ('cells' in props) fail(`${name} declares a \`cells\` prop — only ${names(containers)} may (D2)`)
   if (!displayGroups.includes(meta.group)) continue
@@ -1072,7 +1102,7 @@ check "B3 no other component declares a cells/rows/items/lines prop" b3_nothing_
 # of the one that happened to be under test.
 b3_no_scene_puts_two_things_in_the_lead() {
   node --input-type=module - "$THEME" $SECTION_SCENE_FILES <<'JS'
-const { fail, load, walk } = await import(process.env.THEME_CHECKS)
+const { fail, load, mapping, walk } = await import(process.env.THEME_CHECKS)
 
 const [theme, ...files] = process.argv.slice(2)
 let seen = 0
@@ -1080,7 +1110,7 @@ for (const rel of files) {
   walk(load(`${theme}/${rel}`), node => {
     if (node.component !== 'bb_theme:form') return
     seen += 1
-    const lead = [node.slots?.lead ?? []].flat()
+    const lead = [mapping(node.slots, `${rel}: slots of a form`).lead ?? []].flat()
     if (lead.length > 1) {
       fail(`${rel}: a \`bb_theme:form\` fills \`slots.lead\` with ${lead.length} nodes — a surface has at most one lead (grammar 3a)`)
     }
@@ -1105,7 +1135,7 @@ check "B3 no scene puts two things in form's lead slot (grammar 3a)" b3_no_scene
 # bash contract to assert "it emits columns and rows" is not a trade worth making.
 b4_row_cells_equal_the_column_keys() {
   node --input-type=module - "$THEME" $SECTION_SCENE_FILES <<'JS'
-const { fail, isFilled, isObject, list, load, names, read, walk } = await import(process.env.THEME_CHECKS)
+const { fail, isFilled, isObject, list, load, mapping, names, read, walk } = await import(process.env.THEME_CHECKS)
 
 const [theme, ...files] = process.argv.slice(2)
 let seen = 0
@@ -1123,7 +1153,7 @@ for (const rel of files) {
         if (cells !== keys) fail(`${where}: row ${index} cells ${cells} != columns ${keys}`)
       }
       for (const slot of ['body', 'head']) {
-        if (isFilled(node.slots?.[slot])) fail(`${where}: a table still fills the \`${slot}\` slot — a row is data, not markup (D2)`)
+        if (isFilled(mapping(node.slots, `${where}: slots of a table`)[slot])) fail(`${where}: a table still fills the \`${slot}\` slot — a row is data, not markup (D2)`)
       }
     })
   }
@@ -1173,7 +1203,7 @@ check "B4 every table node's row cells are exactly its column keys, and no table
 # component. Two hand-rolled entries in one slot are the signature.
 b5_every_listing_is_a_view_node() {
   node --input-type=module - "$THEME" $SECTION_SCENE_FILES <<'JS'
-const { fail, isObject, load, walk } = await import(process.env.THEME_CHECKS)
+const { fail, isObject, load, mapping, walk } = await import(process.env.THEME_CHECKS)
 
 const [theme, ...files] = process.argv.slice(2)
 let views = 0
@@ -1188,7 +1218,7 @@ for (const rel of files) {
           fail(`${where}: an entity node uses the \`records:\` demo shorthand — a real listing is a View (screen-scene-constraints.md)`)
         }
       }
-      for (const [slot, items] of Object.entries(node.slots ?? {})) {
+      for (const [slot, items] of Object.entries(mapping(node.slots, `${where}: slots`))) {
         const singles = Array.isArray(items) ? items.filter(item => isObject(item) && 'entity' in item && !isView(item)) : []
         if (singles.length > 1) {
           fail(`${where}: slot \`${slot}\` lists ${singles.length} single-entity nodes (${[...new Set(singles.map(item => item.entity))].sort().join(', ')}) — a listing is a View (D1/F9)`)
@@ -1446,13 +1476,13 @@ check "B9 the prose selectors appear in rich-text.twig and in no other template"
 b10_no_component_names_a_bb_concept() {
   node --input-type=module - "$COMPONENTS" "$DATA_MODEL" "$DISPLAY_GROUPS" <<'JS'
 import { existsSync } from 'node:fs'
-const { entries, fail, isObject, list, load, read, walk } = await import(process.env.THEME_CHECKS)
+const { bundlesOf, entries, fail, isObject, list, load, mapping, read, walk } = await import(process.env.THEME_CHECKS)
 
 const [comps, dataModel, displayGroups] = process.argv.slice(2)
 const model = load(dataModel)
 // Rule 8: term bundles (`type`, `recipe`, `label`) are vocabulary values, not concepts.
-const machines = Object.entries(model.content ?? {})
-  .flatMap(([type, bundles]) => entries(bundles).flatMap(bundle => type === 'bb_term' ? [type] : [type, bundle]))
+const machines = Object.entries(mapping(model.content, 'data-model.yml: content'))
+  .flatMap(([type, bundles]) => bundlesOf(type, bundles).flatMap(bundle => type === 'bb_term' ? [type] : [type, bundle]))
 // Rule 2: the allowed values of a `state`/`states`/`*_state` field are workflow states.
 const states = new Set()
 walk(model, node => {
@@ -1480,8 +1510,8 @@ for (const name of list(comps)) {
   const meta = load(path)
   if (!displayGroups.split('|').includes(meta.group)) continue
   const hits = leadingNoun(name) ? ['its directory name'] : []
-  for (const [kind, block] of [['prop', meta.props?.properties], ['slot', meta.slots]]) {
-    for (const [key, declared] of Object.entries(block ?? {})) {
+  for (const [kind, block] of [['prop', mapping(meta.props, `${name} props`).properties], ['slot', meta.slots]]) {
+    for (const [key, declared] of Object.entries(mapping(block, `${name} ${kind}s`))) {
       if (leadingNoun(key)) hits.push(`${kind} \`${key}\``)
       const title = declared?.title
       if (typeof title === 'string') {

@@ -6,9 +6,15 @@ import { createRequire } from 'node:module'
 const theme = createRequire(new URL('../../web/themes/custom/bb_theme/package.json', import.meta.url))
 const yaml = createRequire(theme.resolve('storybook-addon-designbook'))('yaml')
 
-export const read = path => readFileSync(path, 'utf8')
-/** A YAML 1.1 document, as Drupal reads it; an empty one is an empty object. */
-export const load = path => yaml.parse(read(path), { version: '1.1' }) ?? {}
+/** The text of a file; invalid UTF-8 throws. */
+export const read = path => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(path))
+/** The mapping a YAML 1.1 document holds, as Drupal reads it; an unknown tag throws, where `yaml` only warns. */
+export function load(path) {
+  const document = yaml.parseDocument(read(path), { version: '1.1' })
+  const [problem] = [...document.errors, ...document.warnings]
+  if (problem) throw new Error(`${path}: ${problem.message}`)
+  return mapping(document.toJS(), path)
+}
 
 /** Report one violation; the check fails and goes on to the next. */
 export function fail(message) {
@@ -19,6 +25,17 @@ export function fail(message) {
 /** Names as `['a', 'b']`, sorted. */
 export const names = values => `[${[...values].sort().map(name => `'${name}'`).join(', ')}]`
 export const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+/** A mapping, or an empty one for an empty value. Anything else throws: read as a mapping, it would hide what it holds. */
+export function mapping(value, name) {
+  if (isObject(value)) return value
+  if (isFilled(value)) throw new Error(`${name} is not a mapping`)
+  return {}
+}
+/** The bundle names of one entity type in the data model, which declares at least an empty list or mapping. */
+export function bundlesOf(type, bundles) {
+  if (typeof bundles !== 'object' || bundles === null) throw new Error(`data-model.yml: ${type} declares no bundles`)
+  return entries(bundles)
+}
 /** The entries of a list, or the keys of a mapping. */
 export const entries = value => Array.isArray(value) ? value : Object.keys(value ?? {})
 export const isFilled = value => typeof value === 'object' ? entries(value).length > 0 : Boolean(value)

@@ -245,10 +245,12 @@ export class Simulation {
     }
     const errors = validate(inputSchema, data);
     if (errors.length) throw new Fail('E_VALIDATION', `payload does not match schema for tool ${name}`, { errors });
+    // Each contract tool is the method below of the same name.
+    const method = name.slice('tool_api__bakers_'.length);
+    if (typeof this[method] !== 'function') throw new Error(`The simulator has no method '${method}' for ${name}`);
     let output;
     try {
-      // Each contract tool is the method below of the same name.
-      output = this[name.slice('tool_api__bakers_'.length)](data);
+      output = this[method](data);
     } catch (error) {
       if (error instanceof Fail && error.code === 'E_TOOL') error.details = { tool: name, ...error.details };
       throw error;

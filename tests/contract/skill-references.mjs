@@ -31,13 +31,20 @@ const STATE_HEADING = /^## (?:([a-z]+):)?bb-state-([a-z_]+)$/
 const PHASE_HEADING = /^#{2,3} bb-phase-([a-z_]+)$/
 const wholeName = names => new RegExp(`(?<![\\w-])(${names.join('|')})(?![\\w-])`, 'g')
 
-const read = path => readFileSync(path, 'utf8')
+/** The text of a file; invalid UTF-8 throws. */
+const read = path => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(path))
 const isFile = path => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false
 const isDirectory = path => statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false
 /** Every file below `directory` whose name ends in `suffix`, as absolute paths. */
 const walk = (directory, suffix = '') => existsSync(directory)
   ? readdirSync(directory, { recursive: true }).filter(name => name.endsWith(suffix)).map(name => join(directory, name)).filter(isFile)
   : []
+
+/** The file a relative link names, or undefined. Left unresolved: `./missing/../a.md` is broken. */
+function linkedFile(source, target) {
+  const local = ['./', '../', 'references/', 'outtake/'].some(prefix => target.startsWith(prefix)) || /^[\p{L}\p{N}_-]+\.md/u.test(target)
+  return local && !target.includes('<') ? `${dirname(source)}/${target.split('#')[0]}` : undefined
+}
 
 function headings(text, level) {
   return text.replace(/```.*?```/gs, '').split('\n')
@@ -87,9 +94,9 @@ function check(scan) {
       errors.push([rel, 'project-specific Drupal instructions belong in project docs'])
     }
     for (const [, target] of text.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
-      const local = ['./', '../', 'references/', 'outtake/'].some(prefix => target.startsWith(prefix)) || /^[\w-]+\.md/.test(target)
-      if (!local || target.includes('<')) continue
-      if (!isFile(join(dirname(source), target.split('#')[0]))) errors.push([rel, target])
+      const file = linkedFile(source, target)
+      if (!file) continue
+      if (!isFile(file)) errors.push([rel, target])
       count += 1
     }
     for (const [name] of text.matchAll(wholeName(UNPREFIXED))) errors.push([rel, name])
@@ -179,10 +186,10 @@ const CONSUMERS = () => [
 /** No mandatory private skill; every rule WORKFLOW.md links exists in the repository. */
 function dependencyErrors() {
   const errors = CONSUMERS().filter(path => basename(path) !== 'development-skills.md')
-    .flatMap(path => (read(path).match(PRIVATE) ?? []).map(name => [relative(repo, path), name]))
+    .flatMap(path => (readFileSync(path, 'utf8').match(PRIVATE) ?? []).map(name => [relative(repo, path), name]))
   const workflow = read(join(repo, 'WORKFLOW.md'))
   for (const [, target] of workflow.matchAll(/\]\(((?:docs|recipes)\/[^)#]+)/g)) {
-    if (!isFile(join(repo, target))) errors.push(['WORKFLOW.md', target])
+    if (!isFile(`${repo}${target}`)) errors.push(['WORKFLOW.md', target])
   }
   // An unprefixed skill in a hint row is a repository-owned project skill.
   for (const [, name] of workflow.matchAll(/^\|[^|\n]*\|\s*`([a-z][a-z-]*)`\s*\|$/gm)) {
@@ -191,6 +198,9 @@ function dependencyErrors() {
   return errors
 }
 
+assert.equal(linkedFile('skills/a.md', 'größe.md#maß'), 'skills/größe.md')
+assert.equal(linkedFile('skills/a.md', './missing/../b.md'), 'skills/./missing/../b.md')
+assert.equal(linkedFile('skills/a.md', 'https://example.test/b.md'), undefined)
 const directory = mkdtempSync(join(tmpdir(), 'bakers-skill-references-'))
 try {
   console.log(check(layout(directory)))

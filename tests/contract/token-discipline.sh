@@ -522,12 +522,12 @@ check "9 every text size is a typography role, tree-wide" check9_text_sizes_are_
 
 check10_roles_and_colors_are_disjoint() {
   node --input-type=module - "$TOKENS" <<'JS'
-const { fail, load } = await import(process.env.THEME_CHECKS)
+const { fail, load, mapping } = await import(process.env.THEME_CHECKS)
 
 const { semantic, themes } = load(process.argv[2])
 const roles = Object.keys(semantic.typography)
-const colors = new Set([semantic, ...Object.values(themes ?? {}).map(theme => theme.semantic)]
-  .flatMap(layer => Object.keys(layer?.color ?? {})))
+const colors = new Set([semantic, ...Object.values(mapping(themes, 'themes')).map(theme => mapping(theme.semantic, 'semantic of a theme'))]
+  .flatMap(layer => Object.keys(mapping(layer.color, 'semantic.color'))))
 if (roles.length < 12) fail(`only ${roles.length} typography roles declared`)
 else for (const name of roles.filter(role => colors.has(role)).sort()) fail(`\`${name}\` is both a typography role and a colour`)
 JS
@@ -547,14 +547,14 @@ SPACING_ROLE_COMPONENTS="shell canvas page_header zone filters inspector"
 check11_layout_spacing_uses_roles() {
   node --input-type=module - "$TOKENS" "$COMPONENTS" "$SPACING_ROLE_COMPONENTS" <<'JS'
 import { existsSync } from 'node:fs'
-const { fail, list, load, read, withoutTwigComments } = await import(process.env.THEME_CHECKS)
+const { fail, list, load, mapping, read, withoutTwigComments } = await import(process.env.THEME_CHECKS)
 
 const [tokens, comps, components] = process.argv.slice(2)
 const { semantic, component } = load(tokens)
 const roles = new Set([...Object.keys(semantic.spacing), '0', 'px', 'auto'])
 // Component spacing tokens compile to `--spacing-<component>-<key>` (component.zone.gap.md: zone-md).
-for (const [name, groups] of Object.entries(component ?? {})) {
-  for (const group of ['gap', 'padding', 'spacing']) for (const key of Object.keys(groups?.[group] ?? {})) roles.add(`${name}-${key}`)
+for (const [name, groups] of Object.entries(mapping(component, 'component'))) {
+  for (const group of ['gap', 'padding', 'spacing']) for (const key of Object.keys(mapping(mapping(groups, `component.${name}`)[group], `component.${name}.${group}`))) roles.add(`${name}-${key}`)
 }
 const utility = /(?<![\w$\[-])-?(p|px|py|pt|pr|pb|pl|ps|pe|m|mx|my|mt|mr|mb|ml|ms|me|gap|gap-x|gap-y|space-x|space-y)-(\[[^\]\s]*\]|[a-z0-9.][a-z0-9.-]*)(?![\w-])/g
 let seen = 0

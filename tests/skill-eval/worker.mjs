@@ -138,7 +138,7 @@ export function parseGrade(raw, criteria, artifact) {
     throw new Error('Judge must assess every criterion exactly once');
   }
   for (const check of checks) {
-    if (typeof check.met !== 'boolean' || !check.reason || typeof check.quote !== 'string') throw new Error('Malformed rubric verdict');
+    if (typeof check.met !== 'boolean' || typeof check.reason !== 'string' || !check.reason || typeof check.quote !== 'string') throw new Error('Malformed rubric verdict');
     if (!artifact.includes(check.quote)) throw new Error('Judge quote is not an exact excerpt from the artifact');
   }
   return checks;
