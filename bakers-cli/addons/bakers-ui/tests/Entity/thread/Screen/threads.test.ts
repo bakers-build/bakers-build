@@ -55,6 +55,8 @@ const THREAD = served().uuid;
 interface Site {
   /** The checkout's own runner; `null`: none registered. */
   runner?: { online?: boolean; owner?: string } | null;
+  /** The names of the workspace's labels, or why they cannot be read. */
+  labels?: string[] | Error;
   /** Open outside a checkout. */
   noCheckout?: boolean;
   tools?: Record<string, unknown>;
@@ -62,7 +64,13 @@ interface Site {
 }
 
 /** A screen context over a site with one runner of this checkout and the given tool answers. */
-function open({ runner = {}, noCheckout, tools = {}, ticket }: Site = {}) {
+function open({
+  runner = {},
+  labels = [],
+  noCheckout,
+  tools = {},
+  ticket,
+}: Site = {}) {
   const online = runner?.online !== false;
   const record = {
     id: 'c1',
@@ -106,14 +114,24 @@ function open({ runner = {}, noCheckout, tools = {}, ticket }: Site = {}) {
       if (path.startsWith('bb_ticket/')) return structuredClone(ticket);
       return { data: [user] };
     },
-    collection: () => {
+    collection: (path: string) => {
       const c = {
         where: () => c,
         whereIn: () => c,
         sort: () => c,
         page: () => c,
         first: async () => toResource(user),
-        list: async () => [toResource(user)],
+        list: async () => {
+          if (path !== 'bb_term/label') return [toResource(user)];
+          if (labels instanceof Error) throw labels;
+          return labels.map((name, i) =>
+            toResource({
+              id: `label-${i}`,
+              type: 'bb_term--label',
+              attributes: { name },
+            }),
+          );
+        },
       };
       return c;
     },
@@ -638,6 +656,101 @@ describe('the create form', () => {
     ]);
   });
 
+  const LABELS = ['agent:opus-high', 'docs', 'runtime:box'];
+  const press = (
+    screen: ThreadCreateScreen,
+    context: ScreenContext,
+    ...keys: string[]
+  ) => {
+    for (const key of keys) screen.handleInput(key, context);
+  };
+  const atTicketOf = (context: ScreenContext) => ({
+    ...context,
+    params: { ...context.params, ticketId: 'k1' },
+  });
+
+  it('starts without a worktree and with no label selected', async () => {
+    const { context } = open({ tools, labels: LABELS });
+    const { text, keys } = await show(new ThreadCreateScreen(), context);
+    expect(text()).toMatch(/Worktree:?\s+< no >/);
+    for (const label of LABELS) expect(text()).toContain(`[ ] ${label}`);
+    expect(text()).not.toContain('[x]');
+    for (const key of ['↑↓ field', '←→ change', 'Space select', 'Enter create'])
+      expect(keys()).toContain(key);
+  });
+
+  it.each([
+    ['in a project', (context: ScreenContext) => context, {}],
+    ['at a ticket', atTicketOf, { ticket: 'k1' }],
+  ])('creates the thread with the chosen labels and worktree %s', async (_name, where, extra) => {
+    const { context, calls } = open({ tools, labels: LABELS });
+    const at = where(context);
+    const { screen, text } = await show(new ThreadCreateScreen(), at);
+    type(screen, 'Why?', at);
+    press(screen, at, 'tab', 'right', 'down', ' ', 'right', 'right', ' ');
+    expect(text()).toMatch(/Worktree:?\s+< yes >/);
+    expect(text()).toContain('[x] agent:opus-high');
+    expect(text()).toContain('[ ] docs');
+    expect(text()).toContain('[x] runtime:box');
+    press(screen, at, 'enter');
+    await settle();
+    expect(calls('bakers_thread_create')).toEqual([
+      {
+        conductor: 'c1',
+        title: 'Why?',
+        labels: ['agent:opus-high', 'runtime:box'],
+        worktree: true,
+        ...extra,
+      },
+    ]);
+  });
+
+  it.each([
+    ['Title', []],
+    ['Worktree', ['tab']],
+    ['Labels', ['tab', 'tab']],
+  ])('creates with Enter from %s', async (_field, moves) => {
+    const { context, calls } = open({ tools, labels: LABELS });
+    const { screen } = await show(new ThreadCreateScreen(), context);
+    type(screen, 'Why?', context);
+    press(screen, context, ...moves, 'enter');
+    await settle();
+    expect(calls('bakers_thread_create')).toEqual([
+      { conductor: 'c1', title: 'Why?' },
+    ]);
+  });
+
+  it('is empty again when it is reopened', async () => {
+    const { context } = open({ tools, labels: LABELS });
+    const { screen, text } = await show(new ThreadCreateScreen(), context);
+    type(screen, 'Why?', context);
+    press(screen, context, 'tab', 'right', 'tab', ' ');
+    screen.leave();
+    screen.enter(context);
+    await settle();
+    expect(text()).not.toContain('Why?');
+    expect(text()).toMatch(/Worktree:?\s+< no >/);
+    expect(text()).toContain('[ ] agent:opus-high');
+    expect(text()).not.toContain('[x]');
+  });
+
+  it('says that the labels could not be read and still creates without', async () => {
+    const { context, calls } = open({
+      tools,
+      labels: new Error('403 Forbidden'),
+    });
+    const { screen, text } = await show(new ThreadCreateScreen(), context);
+    const shown = text().replace(/\s+/g, ' ');
+    expect(shown).toContain('Labels could not be loaded: 403 Forbidden');
+    expect(shown).toContain('A thread without labels can still be created.');
+    type(screen, 'Why?', context);
+    press(screen, context, 'enter');
+    await settle();
+    expect(calls('bakers_thread_create')).toEqual([
+      { conductor: 'c1', title: 'Why?' },
+    ]);
+  });
+
   it('takes a pasted title and refuses one that is too long', async () => {
     const { context, back, calls } = open({ tools });
     const { screen, text } = await show(new ThreadCreateScreen(), context);
@@ -661,21 +774,22 @@ describe('the create form', () => {
     expect(calls('bakers_thread_create')).toEqual([]);
   });
 
-  it("keeps the title beside the site's refusal", async () => {
+  it("keeps every entry beside the site's refusal", async () => {
     const { context, back, calls } = open({
+      labels: LABELS,
       tools: { bakers_thread_create: new Error('not your runner') },
     });
     const { screen, text } = await show(new ThreadCreateScreen(), context);
     type(screen, 'Why?', context);
-    screen.handleInput('enter', context);
+    press(screen, context, 'tab', 'right', 'tab', ' ', 'enter');
     await settle();
     expect(text()).toContain('not your runner');
     expect(back).not.toHaveBeenCalled();
     screen.handleInput('enter', context);
     await settle();
     expect(calls('bakers_thread_create')).toMatchObject([
-      { title: 'Why?' },
-      { title: 'Why?' },
+      { title: 'Why?', labels: ['agent:opus-high'], worktree: true },
+      { title: 'Why?', labels: ['agent:opus-high'], worktree: true },
     ]);
   });
 
