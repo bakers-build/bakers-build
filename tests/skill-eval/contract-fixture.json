@@ -4305,7 +4305,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why its newest run failed, or null.",
+            "description": "Why the newest run of an ended thread failed, or null.",
             "title": "Reason"
           },
           "branch": {

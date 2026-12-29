@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
+use Drupal\bb_core\Entity\BbThread;
 use Drupal\bb_core\Entity\ThreadRun;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use PHPUnit\Framework\Attributes\Group;
@@ -122,6 +123,13 @@ more"] as $log) {
     $this->actAs('colleague', TRUE);
     $out = $this->outputs($this->runTool('bakers_thread_read', ['thread' => $thread->uuid()]));
     self::assertSame(['ended', 'no terminal'], [$out['state'], $out['reason']]);
+
+    // Resumed: the old reason says nothing about the thread that waits now.
+    $thread = $this->container->get('entity_type.manager')->getStorage('bb_thread')->loadUnchanged($thread->id());
+    self::assertInstanceOf(BbThread::class, $thread);
+    $thread->set('state', 'waiting')->save();
+    $out = $this->outputs($this->runTool('bakers_thread_read', ['thread' => $thread->uuid()]));
+    self::assertSame(['waiting', NULL], [$out['state'], $out['reason']]);
 
     $this->actAs('outsider', FALSE);
     $this->assertUnreadable('bakers_thread_read', $thread);

@@ -112,7 +112,7 @@ final class ThreadMoveToolsTest extends ThreadToolTestBase {
    */
   #[TestWith(['start', 'new'])]
   #[TestWith(['resume', 'ended'])]
-  public function testLabelRenamedDuringStartEndsThread(string $move, string $state): void {
+  public function testLabelRenamedDuringMoveEndsThread(string $move, string $state): void {
     $label = $this->term('label', 'agent:sonnet');
     $thread = $this->thread('Ask', $state);
     $this->endedRun($thread)->markClosed(1)->save();

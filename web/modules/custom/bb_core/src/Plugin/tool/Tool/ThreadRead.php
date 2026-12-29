@@ -98,7 +98,7 @@ use Drupal\tool\TypedData\OutputDefinition;
     'reason' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Reason'),
-      description: new TranslatableMarkup('Why its newest run failed, or null.'),
+      description: new TranslatableMarkup('Why the newest run of an ended thread failed, or null.'),
       nullable: TRUE,
     ),
     'branch' => new OutputDefinition(
@@ -137,7 +137,7 @@ final class ThreadRead extends ToolBase {
     $kept = (string) $placed?->get('worktree_kept')->value;
     return ExecutableResult::success(new TranslatableMarkup('Thread read.'), $this->threadOutput($thread) + [
       'labels' => array_map(static fn (EntityInterface $label): string => (string) $label->label(), $thread->get('labels')->referencedEntities()),
-      'reason' => $run?->failureReason(),
+      'reason' => $thread->getThreadState() === 'ended' ? $run?->failureReason() : NULL,
       'branch' => $thread->getBranchName(),
       'worktree' => $kept === '' ? NULL : $placed?->get('worktree_path')->value,
       'worktree_reason' => $kept === '' ? NULL : $kept,
