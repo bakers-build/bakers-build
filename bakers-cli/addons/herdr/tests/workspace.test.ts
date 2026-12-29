@@ -362,6 +362,39 @@ describe('HerdrWorkspace', () => {
     // open is a reuse path → created=false, after_create must NOT run.
     expect(result.created).toBe(false);
   });
+
+  it.each([
+    ['closed', undefined],
+    ['open', 'ws-open'],
+  ])('keeps a worktree in the middle of a rebase, which has no branch, when it is %s', async (_name, open) => {
+    const herdrCalls: string[][] = [];
+    const path = '/repo/.bakers-worktrees/bakers/GL-4';
+    const ws = new HerdrWorkspace({
+      root: '/repo',
+      execHerdr: async (args) => {
+        herdrCalls.push(args);
+        return args.includes('list')
+          ? JSON.stringify({
+              result: {
+                worktrees: [
+                  { branch: 'main', path: '/repo' },
+                  { branch: null, path, open_workspace_id: open },
+                ],
+              },
+            })
+          : openResponse('bakers/GL-4', path);
+      },
+    });
+
+    expect(await ws.ensure('GL-4', 'bakers/GL-4')).toMatchObject({
+      path,
+      created: false,
+    });
+    expect(herdrCalls.map((c) => c[1])).toEqual(
+      open ? ['list'] : ['list', 'open'],
+    );
+    if (!open) expect(herdrCalls[1]).toEqual(expect.arrayContaining([path]));
+  });
 });
 
 describe('resolveBaseRef', () => {

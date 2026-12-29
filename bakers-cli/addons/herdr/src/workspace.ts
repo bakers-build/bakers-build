@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   ensureRunClone,
@@ -25,6 +25,7 @@ import {
   closeCloneWorkspace,
   openCloneWorkspace,
   removeHerdrWorktree,
+  type WorktreeEntry,
 } from './worktrees.js';
 
 export type HerdrExec = (args: string[]) => Promise<string>;
@@ -75,12 +76,6 @@ const noopLogger: ConductorLogger = {
   error() {},
 };
 
-interface WorktreeEntry {
-  branch: string;
-  path: string;
-  open_workspace_id?: string;
-}
-
 /** Parse `herdr worktree list --json` → array of on-disk worktrees. */
 function parseWorktreeList(output: string): WorktreeEntry[] {
   const parsed = parseJson(output, 'worktree list');
@@ -92,9 +87,9 @@ function parseWorktreeList(output: string): WorktreeEntry[] {
   }
   return worktrees
     .filter(isRecord)
-    .filter((w) => typeof w.branch === 'string' && typeof w.path === 'string')
+    .filter((w) => typeof w.path === 'string')
     .map((w) => ({
-      branch: w.branch as string,
+      branch: typeof w.branch === 'string' ? w.branch : null,
       path: w.path as string,
       ...(typeof w.open_workspace_id === 'string'
         ? { open_workspace_id: w.open_workspace_id }
@@ -166,7 +161,12 @@ export class HerdrWorkspace implements BbWorkspace {
     const worktrees = parseWorktreeList(
       await this.execHerdr(['worktree', 'list', '--cwd', this.root, '--json']),
     );
-    const existing = worktrees.find((w) => w.branch === branch);
+    // By its path too: during a rebase Git names no branch.
+    const own = resolve(this.root, this.worktreeDir, branch);
+    const ownPath = existsSync(own) ? realpathSync(own) : own;
+    const existing =
+      worktrees.find((w) => w.branch === branch) ??
+      worktrees.find((w) => w.path === ownPath);
 
     if (existing) {
       // Reuse: an existing worktree is never re-created, so created=false — the
@@ -181,8 +181,9 @@ export class HerdrWorkspace implements BbWorkspace {
             'open',
             '--cwd',
             this.root,
-            '--branch',
-            branch,
+            ...(existing.branch === branch
+              ? ['--branch', branch]
+              : ['--path', existing.path]),
             '--no-focus',
             '--json',
           ]),
@@ -225,7 +226,7 @@ export class HerdrWorkspace implements BbWorkspace {
       // killed every dispatch with an unattributable herdr exit 1. `resolve`
       // (not `join`) so an absolute `worktreeDir` override still wins.
       '--path',
-      resolve(this.root, this.worktreeDir, branch),
+      own,
       '--no-focus',
       '--json',
     ]);
