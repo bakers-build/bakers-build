@@ -400,3 +400,45 @@ it('the sweep goes on past a leftover whose close fails', async () => {
   expect(await executor.sweepWorkspaces()).toBe(true);
   expect(closes(herdr.calls)).toEqual(['a', 'b']);
 });
+
+it.each([
+  [
+    'beside the runs',
+    ['BB-1 · One', 'BB-1 · working #3', 'Thread: Ask · 1a2b3c4d'],
+  ],
+  ['alone', ['Thread: Ask · 1a2b3c4d']],
+])('waits, without a warning, while a thread is open in the workspace %s', async (_name, labels) => {
+  const path = await reapedWorktree();
+  const herdr = fakeHerdr([
+    ticketWorkspace(path, {
+      tabs: labels.map((label) => ({
+        label,
+        panes: label.startsWith('Thread: ') ? ['claude', null] : [null],
+      })),
+    }),
+  ]);
+  const { log, warnings } = spyLogger();
+  const executor = new HerdrExecutor({ root }, herdr.exec, log);
+
+  expect(await executor.closeWorkspace(BRANCH, path)).toBe(false);
+  expect(closes(herdr.calls)).toEqual([]);
+  expect(warnings).toEqual([]);
+});
+
+it('keeps and reports a workspace with a foreign tab beside a thread', async () => {
+  const path = await reapedWorktree();
+  const herdr = fakeHerdr([
+    ticketWorkspace(path, {
+      tabs: ['BB-1 · One', 'Thread: Ask · 1a2b3c4d', 'notes'].map((label) => ({
+        label,
+        panes: [null],
+      })),
+    }),
+  ]);
+  const { log, warnings } = spyLogger();
+  const executor = new HerdrExecutor({ root }, herdr.exec, log);
+
+  expect(await executor.closeWorkspace(BRANCH, path)).toBe(true);
+  expect(closes(herdr.calls)).toEqual([]);
+  expect(warnings[0]?.obj.reason).toContain('notes');
+});

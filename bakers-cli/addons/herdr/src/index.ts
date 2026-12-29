@@ -28,7 +28,7 @@ import { AGENT_SHELL_ENV } from './panes.js';
 import { deriveHerdrRoot } from './root-anchor.js';
 import type { RunTerminals } from './run-terminals.js';
 import { herdrServerPreflight } from './server-preflight.js';
-import { hasThreadWorkspace, ThreadWorkspaces } from './thread-workspaces.js';
+import { hasThreadTerminal, ThreadWorkspaces } from './thread-workspaces.js';
 import { TicketTabs } from './ticket-tabs.js';
 import {
   closeBranchWorkspace,
@@ -86,7 +86,12 @@ export class HerdrExecutor implements BbExecutor {
   ) {}
 
   capabilities(): ExecutorCapabilities {
-    return { persistent: true };
+    return {
+      persistent: true,
+      ...(this.terminals instanceof ThreadWorkspaces
+        ? { placesThreads: true }
+        : {}),
+    };
   }
 
   /** List worktrees anchored to the parent repo root (see {@link listWorktrees}). */
@@ -213,7 +218,7 @@ export class HerdrExecutor implements BbExecutor {
   }
 
   hasTerminal(thread: string): Promise<boolean> {
-    return hasThreadWorkspace(this.execHerdr, thread);
+    return hasThreadTerminal(this.execHerdr, thread);
   }
 
   /**
