@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_track\Kernel;
 
 use Drupal\Component\Utility\Crypt;
+use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Form\EnforcedResponseException;
 use Drupal\Core\Form\FormState;
@@ -28,6 +29,8 @@ use Symfony\Component\DependencyInjection\Reference;
 #[RunTestsInSeparateProcesses]
 final class AccountFormTest extends WorkTimeTestBase {
 
+  use FeeFixtureTrait;
+
   /**
    * {@inheritdoc}
    */
@@ -42,6 +45,9 @@ final class AccountFormTest extends WorkTimeTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->installFees();
+    // A rebuilt form is cached with the project.
+    $this->installEntitySchema('bb_environment');
     $this->container->get('current_user')->setAccount($this->employee);
   }
 
@@ -196,8 +202,8 @@ final class AccountFormTest extends WorkTimeTestBase {
    */
   public function testDialogActiveDefaultsOnAndDeactivates(): void {
     $form = $this->container->get('form_builder')->getForm(AccountEditForm::class, $this->project, NULL);
-    self::assertSame('checkbox', $form['active']['#type']);
-    self::assertTrue($form['active']['#default_value']);
+    self::assertSame('checkbox', $form['fields']['active']['#type']);
+    self::assertTrue($form['fields']['active']['#default_value']);
 
     $other = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Seasonal', 'external_id' => 'HARV-S']);
     // An unticked checkbox posts no value; FALSE would mean "not submitted".
@@ -207,43 +213,47 @@ final class AccountFormTest extends WorkTimeTestBase {
   }
 
   /**
-   * The dialog renders only the fields of the current type and budget.
+   * The dialog renders only the fields of the current variant, with a sentence.
    */
-  public function testDialogShowsOnlyTheTypesFields(): void {
+  public function testDialogShowsOnlyTheVariantsFields(): void {
     $form = $this->dialogForm(NULL, []);
-    foreach ([$form['billing_type'], $form['terms']['budget_kind']] as $select) {
-      self::assertSame('select', $select['#type']);
-      self::assertTrue($select['#required']);
-    }
-    self::assertSame(['none', 'hours', 'amount'], array_keys($form['terms']['budget_kind']['#options']));
-    self::assertSame('none', $form['terms']['budget_kind']['#default_value']);
-    self::assertSame(['time_material', 'fixed_fee', 'non_billable'], array_keys($form['billing_type']['#options']));
-    self::assertSame(['Time & Materials', 'Fixed Fee', 'Non-Billable'], array_map('strval', array_values($form['billing_type']['#options'])));
-    self::assertSame('time_material', $form['billing_type']['#default_value']);
-    self::assertSame(['budget_kind', 'hourly_rate'], $this->termFields($form));
-    self::assertSame('bakers-track-account-terms', $form['terms']['#attributes']['id']);
-    foreach (['billing_type', 'budget_kind'] as $trigger) {
-      $element = $trigger === 'billing_type' ? $form['billing_type'] : $form['terms']['budget_kind'];
-      self::assertSame('change', $element['#attributes']['data-hx-trigger'] ?? NULL, $trigger);
-      self::assertSame('#bakers-track-account-terms', $element['#attributes']['data-hx-target'] ?? NULL, $trigger);
-    }
-
-    self::assertSame(['fixed_fee', 'budget_kind', 'budget_value', 'hourly_rate'], $this->fieldsFor('fixed_fee', 'amount'));
-    self::assertSame(
-      ['fixed_fee', 'budget_kind', 'budget_value', 'budget_resets_monthly', 'hourly_rate'],
-      $this->fieldsFor('fixed_fee', 'hours'),
-    );
-    self::assertSame(['budget_kind', 'budget_value', 'budget_resets_monthly', 'hourly_rate'], $this->fieldsFor('time_material', 'amount'));
-    self::assertSame([], $this->fieldsFor('non_billable', 'hours'));
-
-    $fixed = $this->assignments()->saveAccount($this->projectId(), [
-      'name' => 'Fixed',
-      'billing_type' => 'fixed_fee',
-      'fixed_fee' => '900',
+    $fields = $form['fields'];
+    self::assertSame(['time_material', 'fixed_fee', 'non_billable'], array_keys($fields['billing_type']['#options']));
+    self::assertSame(['none', 'hours', 'amount'], array_keys($fields['kind']['budget_kind']['#options']));
+    self::assertSame(['time_material', 'none'], [
+      $fields['billing_type']['#default_value'],
+      $fields['kind']['budget_kind']['#default_value'],
     ]);
-    $edit = $this->dialogForm($fixed, []);
-    self::assertSame('fixed_fee', $edit['billing_type']['#default_value']);
-    self::assertEquals(900, $edit['terms']['fixed_fee']['#default_value']);
+    foreach ([$fields['billing_type'], $fields['kind']['budget_kind']] as $trigger) {
+      self::assertSame('radios', $trigger['#type']);
+      self::assertSame('change', $trigger['#attributes']['data-hx-trigger'] ?? NULL);
+      self::assertSame('#bakers-track-account-terms', $trigger['#attributes']['data-hx-target'] ?? NULL);
+    }
+
+    $budget = ['budget_value', 'budget_resets_monthly'];
+    $expected = [
+      'time_material none' => ['hourly_rate'],
+      'time_material hours' => ['hourly_rate', ...$budget],
+      'time_material amount' => ['hourly_rate', ...$budget],
+      'fixed_fee single' => ['fixed_fee', 'fee_planned', 'hourly_rate'],
+      'fixed_fee milestones' => ['milestones', 'hourly_rate'],
+      'fixed_fee monthly' => ['fixed_fee', 'month_first', 'month_last', 'hourly_rate'],
+      'non_billable none' => [],
+      'non_billable hours' => $budget,
+    ];
+    $sentences = [];
+    foreach ($expected as $variant => $shown) {
+      [$type, $kind] = explode(' ', $variant);
+      $name = $type === 'fixed_fee' ? 'fee_kind' : 'budget_kind';
+      $form = $this->dialogForm(NULL, ['billing_type' => $type, $name => $kind]);
+      self::assertSame([$name], Element::children($form['fields']['kind']), $variant);
+      self::assertEqualsCanonicalizing([...$shown, 'variant', 'note'], Element::children($form['fields']['terms']), $variant);
+      $sentences[$type === 'fixed_fee' ? $kind : $type] = $form['fields']['terms']['note']['#props']['text'];
+    }
+    self::assertCount(5, array_unique($sentences));
+    // A kind the new type does not have gives way to its first one.
+    $form = $this->dialogForm(NULL, ['billing_type' => 'non_billable', 'budget_kind' => 'amount']);
+    self::assertSame('none', $form['fields']['kind']['budget_kind']['#value']);
   }
 
   /**
@@ -254,7 +264,7 @@ final class AccountFormTest extends WorkTimeTestBase {
       'name' => 'Fee less',
       'active' => TRUE,
       'billing_type' => 'fixed_fee',
-      'budget_kind' => 'none',
+      'fee_kind' => 'single',
       'fixed_fee' => '',
     ];
     $state = $this->submitDialog(NULL, $values);
@@ -310,55 +320,192 @@ final class AccountFormTest extends WorkTimeTestBase {
   }
 
   /**
-   * What the dialog cannot show stays stored: it edits only the plain fields.
+   * Opening a variant and saving it unchanged changes no stored data.
    */
-  public function testDialogKeepsTermsItCannotShow(): void {
-    $monthly = $this->assignments()->saveAccount($this->projectId(), [
-      'name' => 'Monthly',
-      'billing_type' => 'fixed_fee',
-      'fee_kind' => 'monthly',
-      'fixed_fee' => '500',
-      'month_first' => '2027-01',
-    ]);
-    $internal = $this->assignments()->saveAccount($this->projectId(), [
-      'name' => 'Internal',
-      'billing_type' => 'non_billable',
-      'budget_kind' => 'hours',
-      'budget_value' => '20',
-    ]);
-    foreach ([$monthly, $internal] as $account) {
-      $stored = $this->terms($account);
-      $form = $this->dialogForm($account, []);
-      self::assertArrayNotHasKey('billing_type', $form);
-      self::assertArrayNotHasKey('terms', $form);
-      $state = $this->submitDialog($account, ['name' => 'Renamed', 'active' => TRUE, 'billing_type' => 'time_material']);
-      self::assertSame([], $state->getErrors());
-      self::assertSame($stored, $this->terms($account));
-      self::assertSame('Renamed', $this->named('Renamed')?->label());
+  public function testUnchangedSaveKeepsStoredData(): void {
+    $variants = [
+      'Time' => [
+        'billing_type' => 'time_material',
+        'hourly_rate' => '95.50',
+        'budget_kind' => 'amount',
+        'budget_value' => '900',
+        'budget_resets_monthly' => TRUE,
+      ],
+      'Single' => [
+        'billing_type' => 'fixed_fee',
+        'fixed_fee' => '500',
+        'fee_planned' => '2027-01-31',
+        'budget_kind' => 'hours',
+        'budget_value' => '10',
+      ],
+      'Monthly' => [
+        'billing_type' => 'fixed_fee',
+        'fee_kind' => 'monthly',
+        'fixed_fee' => '500',
+        'month_first' => '2027-01',
+        'month_last' => '2027-06',
+      ],
+      'Internal' => [
+        'billing_type' => 'non_billable',
+        'budget_kind' => 'hours',
+        'budget_value' => '20',
+        'budget_resets_monthly' => TRUE,
+      ],
+    ];
+    foreach ($variants as $name => $terms) {
+      $account = $this->assignments()->saveAccount($this->projectId(), ['name' => $name] + $terms);
+      $this->assertUnchangedSave($account);
     }
+    // Stored by JSON:API, which does not trim.
+    $account->set('name', ' Padded ')->save();
+    $this->assertUnchangedSave($account);
+    $this->milestoneFee($this->milestone(' Design ', '2027-01-31'), '700.50');
+    $this->assertUnchangedSave($this->account());
+  }
 
-    $single = $this->assignments()->saveAccount($this->projectId(), [
+  /**
+   * A fixed fee keeps a stored budget, which its dialog does not show.
+   */
+  public function testFixedFeeKeepsItsHiddenBudget(): void {
+    $account = $this->assignments()->saveAccount($this->projectId(), [
+      'name' => 'Fixed',
+      'billing_type' => 'fixed_fee',
+      'fixed_fee' => '500',
+      'budget_kind' => 'hours',
+      'budget_value' => '10',
+    ]);
+    self::assertSame([], $this->post($account, ['fixed_fee' => '600'])->getErrors());
+    self::assertSame(['hours', 600.0], [$this->terms($account)[1], (float) $this->terms($account)[4]]);
+  }
+
+  /**
+   * Locked controls are disabled with their reason; a forged value is refused.
+   */
+  public function testLockedFieldsSayWhyAndRefuseForgedValues(): void {
+    $account = $this->assignments()->saveAccount($this->projectId(), [
       'name' => 'Single',
       'billing_type' => 'fixed_fee',
       'fixed_fee' => '500',
-      'fee_planned' => '2027-01-31',
     ]);
-    $values = ['name' => 'Single', 'active' => TRUE, 'budget_kind' => 'none', 'fixed_fee' => '600'];
-    self::assertSame([], $this->submitDialog($single, ['billing_type' => 'fixed_fee'] + $values)->getErrors());
-    self::assertSame(['2027-01-31', 600.0], [
-      $this->named('Single')?->get('fee_planned')->value,
-      (float) $this->named('Single')?->get('fixed_fee')->value,
+    $this->container->get('bb_track.account_fees')->release($account, 'single');
+    $fields = $this->dialogForm($account, [])['fields'];
+    foreach ([
+      $fields['billing_type'],
+      $fields['kind']['fee_kind'],
+      $fields['terms']['fixed_fee'],
+      $fields['terms']['fee_planned'],
+    ] as $locked) {
+      self::assertTrue($locked['#disabled']);
+      self::assertStringContainsString('released', (string) $locked['#description']);
+    }
+    self::assertEmpty($fields['terms']['hourly_rate']['#disabled'] ?? FALSE);
+
+    $forged = $this->post($account, ['fixed_fee' => '1', 'hourly_rate' => '90']);
+    self::assertSame(['fixed_fee'], array_keys($forged->getErrors()));
+    self::assertNull($this->terms($account)[5]);
+    self::assertSame(['billing_type'], array_keys($this->post($account, [
+      'billing_type' => 'non_billable',
+      'budget_kind' => 'none',
+      'variant' => 'non_billable:none',
+    ])->getErrors()));
+    self::assertSame([], $this->post($account, ['hourly_rate' => '90'])->getErrors());
+    self::assertSame([500.0, 90.0], array_map(floatval(...), array_slice($this->terms($account), 4)));
+  }
+
+  /**
+   * Rows are added and removed in the form; only Save stores them.
+   */
+  public function testMilestoneRows(): void {
+    $design = $this->milestone('Design', '2027-01-31');
+    $this->milestoneFee($design, '700.50');
+    $account = $this->account();
+    $state = $this->post($account, [], 'add_milestone', 'Add milestone');
+    $rows = $state->getCompleteForm()['fields']['terms']['milestones'];
+    self::assertSame('2 milestones · €700.50', $rows['#summary']);
+    $added = array_values(array_diff(Element::children($rows), [$design->uuid(), 'add']))[0];
+    self::assertSame('autofocus', $rows[$added]['name']['#attributes']['autofocus'] ?? NULL);
+
+    $kept = ['removed' => '0', 'name' => 'Design', 'fee' => '700.50', 'date' => '2027-01-31'];
+    $new = ['removed' => '0', 'name' => 'Launch', 'fee' => '', 'date' => ''];
+    $state = $this->post($account, ['name' => 'Kept name', 'milestones' => [$design->uuid() => $kept, $added => $new]]);
+    self::assertSame(["milestones][$added][fee"], array_keys($state->getErrors()));
+    $form = $state->getCompleteForm()['fields'];
+    self::assertSame('Kept name', $form['name']['#value']);
+    self::assertSame('Launch', $form['terms']['milestones'][$added]['name']['#value']);
+    self::assertSame('autofocus', $form['terms']['milestones'][$added]['fee']['#attributes']['autofocus'] ?? NULL);
+    self::assertCount(1, $this->container->get('bb_track.account_fees')->fees($account));
+
+    $rows = [$design->uuid() => ['removed' => '1'] + $kept, $added => ['fee' => '300'] + $new];
+    $state = $this->post($account, ['milestones' => $rows]);
+    self::assertSame([], $state->getErrors());
+    self::assertSame(['Launch'], array_column($this->container->get('bb_track.account_fees')->fees($account), 'label'));
+    self::assertNotNull($design::load($design->id()));
+
+    // Nothing a browser posts, and no crash.
+    $state = $this->post($account, ['milestones' => ['x' => 'y', $added => ['name' => ['z']]]]);
+    self::assertNotSame([], $state->getErrors());
+    self::assertSame(['Launch'], array_column($this->container->get('bb_track.account_fees')->fees($account), 'label'));
+  }
+
+  /**
+   * A milestone locked on another account keeps name and date, not its own fee.
+   */
+  public function testMilestoneLockedOnAnotherAccount(): void {
+    $milestone = $this->milestone('R&D', '2027-01-31');
+    $this->milestoneFee($milestone, '500');
+    $other = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Other']);
+    $fees = $this->container->get('bb_track.account_fees');
+    $terms = ['billing_type' => 'fixed_fee', 'fee_kind' => 'milestones'];
+    $other = $fees->saveFees($other, $terms, [['milestone' => $milestone, 'fee' => '300']]);
+    $row = $this->dialogForm($other, [])['fields']['terms']['milestones'][$milestone->uuid()];
+    self::assertSame('Remove milestone R&D', $row['remove']['#attributes']['aria-label']);
+    self::assertFalse($row['name']['#disabled']);
+
+    $fees->release($this->account(), 'milestone:' . $milestone->uuid());
+    $row = $this->dialogForm($other, [])['fields']['terms']['milestones'][$milestone->uuid()];
+    self::assertTrue($row['name']['#disabled']);
+    self::assertFalse($row['fee']['#disabled']);
+    self::assertTrue($row['date']['#disabled']);
+    self::assertStringContainsString('released', (string) $row['name']['#description']);
+    self::assertArrayHasKey('remove', $row);
+    $this->assertUnchangedSave($other);
+  }
+
+  /**
+   * Save after a type change the browser never refreshed for stores nothing.
+   */
+  public function testSwitchedTypeShowsItsFieldsFirst(): void {
+    $account = $this->assignments()->saveAccount($this->projectId(), [
+      'name' => 'Time',
+      'billing_type' => 'time_material',
+      'hourly_rate' => '80',
     ]);
-    self::assertSame([], $this->submitDialog($single, ['billing_type' => 'time_material'] + $values)->getErrors());
-    self::assertNull($this->named('Single')?->get('fee_planned')->value);
+    $state = $this->post($account, ['name' => 'Typed', 'billing_type' => 'fixed_fee']);
+    self::assertSame([], $state->getErrors());
+    self::assertTrue($state->isRebuilding());
+    $fields = $state->getCompleteForm()['fields'];
+    self::assertArrayHasKey('fixed_fee', $fields['terms']);
+    self::assertSame(['Typed', '80'], [$fields['name']['#value'], $fields['terms']['hourly_rate']['#value']]);
+    self::assertSame('time_material', $this->terms($account)[0]);
+    self::assertNull($this->named('Typed'));
+
+    // The next post is checked against its own type, not the rebuilt form's.
+    $state = $this->post($account, [
+      'billing_type' => 'non_billable',
+      'variant' => 'fixed_fee:single',
+      'form_build_id' => $state->getCompleteForm()['#build_id'],
+    ]);
+    self::assertTrue($state->isRebuilding());
+    self::assertArrayHasKey('budget_kind', $state->getCompleteForm()['fields']['kind']);
+    self::assertSame('time_material', $this->terms($account)[0]);
   }
 
   /**
    * The dialog renames and archives an account whose fee is locked.
    */
   public function testDialogEditsAccountWithLockedFee(): void {
-    $values = ['active' => TRUE, 'billing_type' => 'fixed_fee', 'budget_kind' => 'none', 'fixed_fee' => '500'];
-    $account = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Single', 'fee_kind' => 'single'] + $values);
+    $values = ['active' => TRUE, 'billing_type' => 'fixed_fee', 'fee_kind' => 'single', 'fixed_fee' => '500'];
+    $account = $this->assignments()->saveAccount($this->projectId(), ['name' => 'Single'] + $values);
     $this->container->get('bb_track.account_fees')->release($account, 'single');
     self::assertSame(['status'], $this->submitForMessages($account, ['name' => 'Released'] + $values));
     $released = $this->named('Released');
@@ -390,7 +537,7 @@ final class AccountFormTest extends WorkTimeTestBase {
       'name' => 'Comma',
       'active' => TRUE,
       'billing_type' => 'fixed_fee',
-      'budget_kind' => 'none',
+      'fee_kind' => 'single',
       'fixed_fee' => '1,5',
     ]);
     self::assertSame(['fixed_fee'], array_keys($state->getErrors()));
@@ -413,6 +560,15 @@ final class AccountFormTest extends WorkTimeTestBase {
       self::assertTrue($access_manager->checkNamedRoute($route, $parameters + $extra, $this->employee), $route);
       self::assertFalse($access_manager->checkNamedRoute($route, $parameters + $extra, $this->peer), $route);
     }
+  }
+
+  /**
+   * The fixture account as stored.
+   */
+  private function account(): Account {
+    $account = $this->container->get('entity_type.manager')->getStorage('bb_track_account')->loadUnchanged($this->accountId);
+    assert($account instanceof Account);
+    return $account;
   }
 
   /**
@@ -485,30 +641,90 @@ final class AccountFormTest extends WorkTimeTestBase {
    */
   private function dialogForm(?Account $account, array $input): array {
     $form_state = new FormState();
-    $form_state->addBuildInfo('args', [$this->project, $account]);
+    $form_state->addBuildInfo('args', [$this->project, $this->reloaded($account)]);
     $form_state->setUserInput($input);
     return $this->container->get('form_builder')->buildForm(AccountEditForm::class, $form_state);
   }
 
   /**
-   * The billing-term fields the dialog renders, in order.
-   *
-   * @return list<string>
-   *   Element keys inside the terms wrapper.
+   * The account as the route loads it.
    */
-  private function termFields(array $form): array {
-    $terms = $form['terms'] ?? [];
-    return array_values(Element::children($terms, TRUE));
+  private function reloaded(?Account $account): ?Account {
+    $loaded = $account === NULL ? NULL : $this->container->get('entity_type.manager')->getStorage('bb_track_account')->loadUnchanged($account->id());
+    assert($loaded === NULL || $loaded instanceof Account);
+    return $loaded;
   }
 
   /**
-   * The term fields a new account's dialog renders for a posted type and kind.
-   *
-   * @return list<string>
-   *   Element keys inside the terms wrapper.
+   * Asserts that saving the dialog as it opens writes no stored value.
    */
-  private function fieldsFor(string $type, string $kind): array {
-    return $this->termFields($this->dialogForm(NULL, ['billing_type' => $type, 'budget_kind' => $kind]));
+  private function assertUnchangedSave(Account $account): void {
+    $tables = ['bb_track_account', 'bb_track_milestone_fee', 'bb_milestone'];
+    $read = fn (): array => array_map(
+      fn (string $table): array => array_map(
+        static fn (object $row): array => array_diff_key((array) $row, ['changed' => TRUE]),
+        $this->container->get('database')->select($table, 't')->fields('t')->orderBy('id')->execute()->fetchAll(),
+      ),
+      $tables,
+    );
+    $before = $read();
+    self::assertSame([], $this->post($account, [])->getErrors(), (string) $account->label());
+    self::assertSame(['status'], array_keys($this->container->get('messenger')->deleteAll()));
+    self::assertSame($before, $read(), (string) $account->label());
+  }
+
+  /**
+   * Posts the dialog as a browser does: what it shows, with these changes.
+   *
+   * @param \Drupal\bb_track\Entity\Account $account
+   *   The account to edit.
+   * @param array<string, mixed> $changes
+   *   Changed or forged input.
+   * @param string $button
+   *   The pressed button.
+   * @param string $label
+   *   Its label.
+   */
+  private function post(Account $account, array $changes, string $button = 'op', string $label = 'Save changes'): FormStateInterface {
+    $input = $changes + [$button => $label] + self::shownInput($this->dialogForm($account, [])) + [
+      'form_id' => 'bb_track_account_edit_form',
+      'form_token' => $this->container->get('csrf_token')->get('form_token_placeholder_' . Crypt::hashBase64('bb_track_account_edit_form')),
+    ];
+    $form_state = new FormState();
+    $form_state->addBuildInfo('args', [$this->project, $this->reloaded($account)]);
+    // Static in Form API: an earlier post's errors would stop this one.
+    $form_state->clearErrors();
+    $form_state->setRequestMethod('POST');
+    $form_state->setUserInput($input);
+    $request = $this->container->get('request_stack')->getCurrentRequest();
+    $request->setMethod('POST');
+    try {
+      $this->container->get('form_builder')->buildForm(AccountEditForm::class, $form_state);
+    }
+    catch (EnforcedResponseException) {
+      // The redirect after a submit.
+    }
+    $request->setMethod('GET');
+    return $form_state;
+  }
+
+  /**
+   * What a browser posts for the controls of a built form.
+   *
+   * @return array<string, mixed>
+   *   Input; a disabled control, a button or an unticked checkbox posts none.
+   */
+  private static function shownInput(array $element): array {
+    $input = [];
+    $type = $element['#type'] ?? '';
+    if (!empty($element['#input']) && !in_array($type, ['submit', 'radio', 'token'], TRUE)
+      && empty($element['#disabled']) && ($type !== 'checkbox' || $element['#checked'])) {
+      NestedArray::setValue($input, $element['#parents'], $element['#value']);
+    }
+    foreach (Element::children($element) as $key) {
+      $input = NestedArray::mergeDeep($input, self::shownInput($element[$key]));
+    }
+    return $input;
   }
 
   /**
@@ -564,8 +780,8 @@ final class AccountFormTest extends WorkTimeTestBase {
    */
   private function submitDialog(?Account $account, array $values): FormStateInterface {
     $form_state = new FormState();
-    $form_state->addBuildInfo('args', [$this->project, $account]);
-    $form_state->setValues($values + ['op' => $account ? 'Save' : 'Create billing account']);
+    $form_state->addBuildInfo('args', [$this->project, $this->reloaded($account)]);
+    $form_state->setValues($values + ['op' => $account ? 'Save changes' : 'Create billing account']);
     $this->container->get('form_builder')->submitForm(AccountEditForm::class, $form_state);
     return $form_state;
   }
