@@ -1754,6 +1754,97 @@ describe('forge tools for a run clone', () => {
     });
   });
 
+  const FIX = `${RUN.branchName}-fix`;
+  /** A run with one commit on the suffix branch, made from origin/next as a ship's fix is. */
+  function withFix() {
+    const c = cloned();
+    c.run('checkout', '-q', '-b', FIX, 'origin/next');
+    return { ...c, tip: c.commit('fix.txt') };
+  }
+
+  it.each([
+    'the suffix branch',
+    'the ticket branch',
+  ])('forge_push delivers a suffix branch of the run with HEAD on %s, moving no ticket branch', async (head) => {
+    const { f, workspace, record, run, plant, tip, tools } = withFix();
+    if (head === 'the ticket branch') run('checkout', '-q', RUN.branchName);
+    const before = positions(f, workspace);
+    plant();
+
+    const result = JSON.parse(
+      (await tools.forge_push!(request({ branch: FIX }, workspace))).text,
+    );
+
+    expect(result).toEqual({ branch: FIX, sha: tip });
+    expect(f.remoteSha(FIX)).toBe(tip);
+    expect(positions(f, workspace)).toEqual(before);
+    rmSync(join(record.gitDir, 'config'));
+    expect(run('rev-parse', `origin/${FIX}`)).toBe(tip);
+    expect(markerRan(f)).toBe(false);
+  });
+
+  it("forge_push pushes the run's suffix commit and leaves a parent branch of that name alone", async () => {
+    const { f, workspace, tip, tools } = withFix();
+    git(f.clone, 'branch', FIX, 'origin/next');
+    const stale = git(f.clone, 'rev-parse', FIX);
+
+    await tools.forge_push!(request({ branch: FIX }, workspace));
+
+    expect(f.remoteSha(FIX)).toBe(tip);
+    expect(git(f.clone, 'rev-parse', FIX)).toBe(stale);
+  });
+
+  it('forge_push refuses a suffix branch the run does not have, naming it', async () => {
+    const { f, workspace, tools } = cloned();
+    git(f.clone, 'branch', FIX, 'origin/next');
+
+    await expect(
+      tools.forge_push!(request({ branch: FIX }, workspace)),
+    ).rejects.toThrow(`the run has no branch '${FIX}'`);
+
+    expect(f.remoteSha(FIX)).toBeUndefined();
+  });
+
+  it('forge_push transfers and pushes nothing for a run branch the ticket does not own', async () => {
+    const { f, workspace, run, commit, tools } = cloned();
+    run('checkout', '-q', '-b', 'feat/other');
+    const tip = commit('other.txt');
+    const refs = [git(f.clone, 'show-ref'), git(f.remote, 'show-ref')];
+
+    await expect(
+      tools.forge_push!(request({ branch: 'feat/other' }, workspace)),
+    ).rejects.toThrow('may be used');
+
+    expect([git(f.clone, 'show-ref'), git(f.remote, 'show-ref')]).toEqual(refs);
+    expect(() => git(f.clone, 'cat-file', '-e', tip)).toThrow();
+  });
+
+  it('forge_push replaces a rewritten suffix branch only with a lease', async () => {
+    const { f, workspace, run, tip, tools } = withFix();
+    await tools.forge_push!(request({ branch: FIX }, workspace));
+    run(...ident, 'commit', '-q', '--amend', '-m', 'reworded');
+
+    await expect(
+      tools.forge_push!(request({ branch: FIX }, workspace)),
+    ).rejects.toThrow(/failed to push/);
+    expect(f.remoteSha(FIX)).toBe(tip);
+
+    await tools.forge_push!(request({ branch: FIX, ...LEASE }, workspace));
+    expect(f.remoteSha(FIX)).toBe(run('rev-parse', 'HEAD'));
+  });
+
+  it('forge_push refuses a suffix commit with a submodule and leaves the remote alone', async () => {
+    const { f, workspace, run, tip, tools } = withFix();
+    run('update-index', '--add', '--cacheinfo', `160000,${tip},nested`);
+    run(...ident, 'commit', '-qm', 'submodule');
+
+    await expect(
+      tools.forge_push!(request({ branch: FIX }, workspace)),
+    ).rejects.toThrow(/submodules/);
+
+    expect(f.remoteSha(FIX)).toBeUndefined();
+  });
+
   it('brings one branch into production, then into development once the environment changes', async () => {
     const { f, workspace, run, commit } = cloned();
     const { backend, calls } = fakeBackend({ remote: f.remote, checks: green });

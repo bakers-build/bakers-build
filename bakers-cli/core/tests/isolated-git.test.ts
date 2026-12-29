@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import {
   backupRunClone,
+  importRunBranch,
   RewrittenCommitsError,
   refreshRunTarget,
   runCloneTip,
@@ -381,6 +382,84 @@ it('refuses a run tip read through a redirected HEAD or a symlinked ref', () => 
   rmSync(join(record.gitDir, 'refs/heads/ticket'));
   symlinkSync(join(root, 'outside'), join(record.gitDir, 'refs/heads/ticket'));
   expect(() => runCloneTip(record)).toThrow();
+});
+
+it.each([
+  'loose',
+  'packed',
+])('imports a second branch of the run from a %s ref, moving no parent ref and running no run-owned config or hooks', (kind) => {
+  const { root, parent, record, run, commit, plantHostileConfig } = fixture();
+  run('checkout', '-q', '-b', 'ticket-fix', 'origin/next');
+  const tip = commit('fix');
+  if (kind === 'packed') run('pack-refs', '--all');
+  const refs = git(parent, 'show-ref');
+  plantHostileConfig();
+
+  expect(importRunBranch(record, 'ticket-fix')).toBe(tip);
+
+  expect(git(parent, 'show', `${tip}:fix`)).toBe('local');
+  expect(git(parent, 'show-ref')).toBe(refs);
+  expect(existsSync(join(root, 'executed'))).toBe(false);
+});
+
+it('refuses to import a branch the run does not have, naming it', () => {
+  const { record } = fixture();
+  expect(() => importRunBranch(record, 'ticket-fix')).toThrow(
+    "the run has no branch 'ticket-fix'",
+  );
+});
+
+it.each([
+  'symlinked ref',
+  'unreadable ref',
+  'symlinked object',
+  'corrupt object',
+  'non-commit',
+  'submodule',
+])('refuses to import a run branch with a %s and changes no parent ref', (kind) => {
+  const { root, parent, record, run, commit } = fixture();
+  run('checkout', '-q', '-b', 'ticket-fix');
+  const tip = commit('fix');
+  const ref = join(record.gitDir, 'refs/heads/ticket-fix');
+  const object = join(record.gitDir, 'objects', tip.slice(0, 2), tip.slice(2));
+  const outside = join(root, 'outside');
+  const refs = git(parent, 'show-ref');
+  const error = {
+    'symlinked ref': () => {
+      writeFileSync(outside, `${tip}\n`);
+      rmSync(ref);
+      symlinkSync(outside, ref);
+      return /ELOOP/;
+    },
+    'unreadable ref': () => {
+      writeFileSync(ref, 'ref: refs/heads/ticket\n');
+      return /no readable tip/;
+    },
+    'symlinked object': () => {
+      writeFileSync(outside, readFileSync(object));
+      rmSync(object);
+      symlinkSync(outside, object);
+      return /ELOOP/;
+    },
+    'corrupt object': () => {
+      rmSync(object);
+      writeFileSync(object, 'corrupt');
+      return /fsck/;
+    },
+    'non-commit': () => {
+      writeFileSync(ref, `${run('rev-parse', 'HEAD:fix')}\n`);
+      return /requires a commit/;
+    },
+    submodule: () => {
+      run('update-index', '--add', '--cacheinfo', `160000,${tip},nested`);
+      run(...ident, 'commit', '-qm', 'submodule');
+      return /submodules/;
+    },
+  }[kind]!();
+
+  expect(() => importRunBranch(record, 'ticket-fix')).toThrow(error);
+
+  expect(git(parent, 'show-ref')).toBe(refs);
 });
 
 it('refreshes the run target ref from the parent without running the run-owned config or hooks', () => {
