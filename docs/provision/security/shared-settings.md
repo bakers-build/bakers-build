@@ -122,13 +122,19 @@ At run end, and inside `forge_push`, the host transfers the run's commits to the
 the parent repository:
 
 - objects are copied without following links and checked with `git fsck`;
-- the commit must descend from the tip the run started from, and the branch moves only if it still
+- the commit must descend from the tip the run last synced, and the branch moves only if it still
   has that tip;
 - submodules are refused, and the run's Git config and hooks never execute on the host.
 
 `forge_fetch` fetches into the parent repository and refreshes the run's `origin/*` refs.
-`forge_push` transfers, then pushes. Only the ticket branch is transferred, not other branches
-in the clone.
+`forge_push` transfers, then pushes, only the ticket branch.
+
+Rewritten commits need `forge_push` with `force_with_lease: true`; the other checks still apply. It
+refuses remote commits the run lacks and a moved ticket branch; a failed push changes
+nothing.
+
+On a switch to a non-isolating runtime, rewritten commits go to
+`backup/<identifier>-run`, named in the log; the ticket branch stays.
 
 With the runtime option `shared: true`, the clone borrows the parent's objects and the parent's
 `objects` directory is mounted read-only in the run. While a run is open, do not prune the parent
