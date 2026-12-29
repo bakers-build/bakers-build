@@ -251,7 +251,7 @@ export async function fetchBranches(
 }
 
 /**
- * Push the clone's `refs/heads/<branch>` to the remote's `remoteBranch`
+ * Push `commit` (default: the clone's `refs/heads/<branch>`) to the remote's `remoteBranch`
  * (default: the same name). Without a lease only a fast-forward lands; with one, the remote must
  * still be at the expected SHA (absent remote-tracking ref: no branch).
  * Returns the pushed SHA and records it as refs/remotes/origin/<branch>.
@@ -262,9 +262,10 @@ export async function pushBranch(
   branch: string,
   lease: PushLease,
   remoteBranch = branch,
+  commit?: string,
 ): Promise<string> {
   return withScratch(worktree, auth, async ({ common, env, remote }) => {
-    const sha = await readRef(common, env, `refs/heads/${branch}`);
+    const sha = commit ?? (await readRef(common, env, `refs/heads/${branch}`));
     if (!sha) throw new Error(`no local branch '${branch}' to push`);
     const args = ['push', '--porcelain', '--no-verify'];
     if (lease.forceWithLease) {
