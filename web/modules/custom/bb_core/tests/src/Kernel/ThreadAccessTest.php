@@ -180,6 +180,53 @@ final class ThreadAccessTest extends KernelTestBase {
   }
 
   /**
+   * The runner's query for a thread's earlier runs, which tells a resume.
+   */
+  public function testOwnerReadsTheRunsOfOneThreadInOrder(): void {
+    $first = $this->runs['a'];
+    $first->set('agent', 'claude')->set('worktree_path', '/work/thread')->save();
+    $later = [];
+    // A run of another thread of the same runner lies between them.
+    $other = $this->threads['a']->createDuplicate();
+    $other->save();
+    foreach ([$this->threads['a'], $other, $this->threads['a']] as $thread) {
+      $run = ThreadRun::create([
+        'type' => 'thread',
+        'thread_id' => $thread->id(),
+        'conductor_id' => $first->get('conductor_id')->target_id,
+        'owner_user_id' => $this->owner->id(),
+        'state' => 'done',
+      ]);
+      $run->save();
+      if ($thread !== $other) {
+        $later[] = $run->uuid();
+      }
+    }
+    $read = function (int $after): array {
+      [$status, $document] = $this->jsonApi($this->owner, 'GET', '/jsonapi/bb_run/thread?' . http_build_query([
+        'filter' => [
+          'thread' => ['condition' => ['path' => 'thread_id.id', 'operator' => '=', 'value' => $this->threads['a']->uuid()]],
+          'after' => ['condition' => ['path' => 'drupal_internal__id', 'operator' => '>', 'value' => $after]],
+        ],
+        'fields' => ['bb_run--thread' => 'drupal_internal__id,agent,worktree_path'],
+        'sort' => 'drupal_internal__id',
+        'page' => ['limit' => 50],
+      ]));
+      self::assertSame(200, $status);
+      return $document['data'];
+    };
+
+    $rows = $read(0);
+    self::assertSame([$first->uuid(), ...$later], array_column($rows, 'id'));
+    self::assertSame([
+      'drupal_internal__id' => (int) $first->id(),
+      'worktree_path' => '/work/thread',
+      'agent' => 'claude',
+    ], $rows[0]['attributes']);
+    self::assertSame($later, array_column($read((int) $first->id()), 'id'));
+  }
+
+  /**
    * A deleted ticket leaves its thread, which JSON:API reports without one.
    */
   public function testDeletedTicketLeavesItsThread(): void {
