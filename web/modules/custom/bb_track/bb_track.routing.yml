@@ -88,6 +88,7 @@ bb_track.account:
     _controller: '\Drupal\bb_track\Controller\AccountListController::page'
     _title: 'Billing'
     _description: 'The billing accounts of this project, one of them the default.'
+  methods: [GET]
   requirements:
     _entity_access: 'bb_project.update'
   options:
