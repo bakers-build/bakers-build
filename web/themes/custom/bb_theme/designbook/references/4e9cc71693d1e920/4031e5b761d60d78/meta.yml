@@ -1,0 +1,32 @@
+{
+ "source": {
+  "kind": "storybook",
+  "identity": "http://localhost:6006/iframe.html?id=designbook-sections-projects-scenes--billing-account-dialog-fixed-monthly&viewMode=story",
+  "revision": "c4fa45c6"
+ },
+ "role": "actual",
+ "elements": [
+  {
+   "id": "billing-account-dialog-fixed-monthly",
+   "locator": {
+    "kind": "css",
+    "value": "body > div:nth-of-type(5) > div > div:nth-of-type(3) > dialog"
+   },
+   "states": [
+    {
+     "name": "dialog-fixed-monthly",
+     "session": "anonymous"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 800,
+     "height": 731
+    }
+   ]
+  }
+ ],
+ "prelude_digest": "4ff8feb0789f3c6d06e93089593564caed8e9032e7722793c9b1e82d9affed87",
+ "assets_dir": "assets"
+}
