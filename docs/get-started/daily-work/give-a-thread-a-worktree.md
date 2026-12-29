@@ -4,13 +4,13 @@
 
 **You need:** a runner that can run threads.
 
-1. **Ask for the worktree when you create the thread.** You cannot add or remove it later. In `bakers ui`, set **Worktree** to `yes` in the [**New thread** form](/addons/bakers-ui/usage#threads), or ask your agent:
+1. **Ask for the worktree when you create the thread.** It cannot change later. Set **Worktree** to `yes` in [`bakers ui`](/addons/bakers-ui/usage#threads), or ask your agent:
 
    ```text
    Create a thread "Try a faster build" on my runner with its own worktree and start it.
    ```
 
-   The runner creates a new branch `thread/…` and a worktree for it: from the ticket's branch when the thread is about a ticket, else from the project's default branch.
+   The runner creates a worktree on a new branch `thread/…`, from the ticket's branch if there is one, else from the project's default branch.
 
 2. **Talk it through.** The agent is told to change and commit only there, to push only this branch and never to merge.
 
