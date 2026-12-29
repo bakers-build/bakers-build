@@ -12,6 +12,9 @@ const config = {
     { from: '../logo.svg', to: '/themes/custom/bb_theme/logo.svg' },
     { from: '../logo-wordmark.svg', to: '/themes/custom/bb_theme/logo-wordmark.svg' },
     { from: '../logo-wordmark-steam.svg', to: '/themes/custom/bb_theme/logo-wordmark-steam.svg' },
+    { from: '../node_modules/@drupal/once/dist', to: '/vendor/drupal-once' },
+    // Sample picture for stories.
+    { from: './dummy.svg', to: '/dummy.svg' },
   ],
   addons: [
     '@storybook/addon-docs',
@@ -25,6 +28,14 @@ const config = {
           useBasicArgsForStories: false,
           twigLib: 'twing',
           namespace: 'bb_theme',
+          // Replaces the addon's CDN defaults: Storybook must run without network.
+          dependencyMap: {
+            'core/once': [{ type: 'js', url: '/vendor/drupal-once/once.min.js' }],
+            // preview-head.html defines Drupal and drupalSettings; preview.js imports drupal-hidden.css.
+            'core/drupal': [],
+            'core/drupalSettings': [],
+            'system/base/hidden': [],
+          },
         },
         vitePluginTwingDrupalOptions: {
           hooks: join(cwd(), '.storybook/twing-hooks.js'),
