@@ -48,7 +48,7 @@ Label each terminal with the branch and run id when you start it, so `cleanupRun
 
 ### Threads
 
-A [thread](/get-started/daily-work/talk-in-a-thread) runs in the project checkout, or at `workspacePath` in its own worktree or, when its label names a runtime that isolates, in a copy, and has no ticket. To host threads, add `createThreadExecutor(config, deps)` to the plugin. It returns a second `BbExecutor`, whose `startRun` gets `SpawnThreadInput`: `thread.uuid` and `thread.title` in place of `ticket`. The runner calls `cleanupRun(thread.uuid, runId)` to end it.
+A [thread](/get-started/daily-work/talk-in-a-thread) runs at `workspacePath`: the project checkout, its own worktree, the worktree of the ticket it is about, or, when its label names a runtime that isolates, a copy. It is no ticket run. To host threads, add `createThreadExecutor(config, deps)` to the plugin. It returns a second `BbExecutor`, whose `startRun` gets `SpawnThreadInput`: `thread.uuid` and `thread.title` in place of `ticket`. The runner calls `cleanupRun(thread.uuid, runId)` to end it.
 
 - Start the terminal's name with `Thread` and add the title. Two threads may share a title, so find a terminal by the UUID too.
 - **`capabilities().placesThreads`** is optional. With `true` you open the terminal at `input.worktree` (`path`, `branch` and whether it is the thread's `own`): beside the runs of the ticket the thread is about, or at its own worktree. Absent, the place is the main checkout. Start the agent in `workspacePath` all the same; it can be another directory. The runner then keeps a closed ticket's worktree until such a thread ends. Without the capability a thread about a ticket opens in the checkout.
