@@ -5,9 +5,7 @@
   "description": "The forge entry's with.backend.with: a Project Access Token, or the runner's glab login with auth 'glab'.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "project"
-  ],
+  "required": ["project"],
   "properties": {
     "url": {
       "type": "string",

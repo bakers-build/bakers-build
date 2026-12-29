@@ -209,6 +209,9 @@ const row = (
   run_id: null,
   job_id: null,
   run_started_at: null,
+  job_status: null,
+  started_at: null,
+  step: null,
   ...over,
 });
 
