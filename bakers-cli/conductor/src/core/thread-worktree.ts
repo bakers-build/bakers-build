@@ -39,12 +39,13 @@ export function threadBase(thread: Thread): string {
 /**
  * A new worktree on the thread's new branch. Unlike a ticket's, it is never
  * reused and never falls back to another base: whatever is in the way ends the thread.
- * `onCreate` runs right before anything of the thread's own can exist.
+ * `onMayExist` hears true right before anything of the thread's own can exist, and
+ * false when the workspace gave a worktree that was there already.
  */
 export async function createThreadWorktree(
   host: ThreadWorktreeHost,
   thread: Thread & { branchName: string },
-  onCreate: () => void,
+  onMayExist: (mayExist: boolean) => void,
 ): Promise<EnsuredWorkspace> {
   const { checkoutRoot, workspace, logger } = host;
   const { branchName: branch, ticket } = thread;
@@ -75,7 +76,7 @@ export async function createThreadWorktree(
     );
   });
   let ws: EnsuredWorkspace;
-  onCreate();
+  onMayExist(true);
   try {
     ws = await workspace.ensure(thread.uuid, branch, `origin/${base}`, {
       clone: false,
@@ -85,6 +86,7 @@ export async function createThreadWorktree(
       `the worktree could not be created: ${(err as Error).message}`,
     );
   }
+  if (!ws.created) onMayExist(false);
   if (!ws.created || ws.path === checkoutRoot)
     throw new Error(`the workspace gave no new worktree, but ${ws.path}`);
   return ws;
@@ -190,21 +192,36 @@ export async function assertClonable(
   branch: string,
 ): Promise<void> {
   // By path, where the clone is made: during a rebase Git lists no branch.
+  // shortcut: misses a symlinked `thread` folder, compare real paths if anyone sets one up.
   for (const { path } of await worktrees(root)) {
     if (!path.endsWith(`/${branch}`)) continue;
     // A clone has a directory there.
     if (!lstatSync(join(path, '.git'), { throwIfNoEntry: false })?.isFile())
       continue;
-    const reason =
-      (await hiddenWork(path)) ??
-      ((await reachable(root, await stoodOn(path), await kept(root, branch)))
-        ? undefined
-        : 'It has commits that are on no branch.');
+    const reason = await lostInClone(root, branch, path).catch(
+      (err: Error) => `It could not be checked: ${err.message}.`,
+    );
     if (reason)
       throw new Error(
         `the thread's worktree ${path} cannot move into a sandbox without losing work: ${reason} Save that work and remove the worktree, or run the ticket on the host.`,
       );
   }
+}
+
+/** What a run clone in place of the worktree at `path` would lose. */
+async function lostInClone(
+  root: string,
+  branch: string,
+  path: string,
+): Promise<string | undefined> {
+  const hidden = await hiddenWork(path);
+  if (hidden) return hidden;
+  // Staged, then edited or deleted: the clone copies files from disk only.
+  if (/^[MARCT][MDT] /m.test(await git(path, 'status', '--porcelain')))
+    return 'It has staged content that differs from the file on disk.';
+  return (await reachable(root, await stoodOn(path), await kept(root, branch)))
+    ? undefined
+    : 'It has commits that are on no branch.';
 }
 
 /** The commits that outlive a worktree on `branch`: every branch, and what `branch` once pointed to. */

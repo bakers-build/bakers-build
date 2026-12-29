@@ -16,6 +16,7 @@ import type {
   WorkspacePlugin,
   WorktreeTeardown,
 } from '@bakers-build/conductor/contract';
+import { THREAD_BRANCH_PREFIX } from '@bakers-build/conductor/contract';
 import type { ConductorLogger } from '@bakers-build/core';
 import { exec, loadRunClone } from '@bakers-build/core';
 import { isRecord, parseJson } from './pane-layout.js';
@@ -23,6 +24,7 @@ import { deriveHerdrRoot, type RootGitExec } from './root-anchor.js';
 import { resolveBaseRef } from './shared.js';
 import {
   closeCloneWorkspace,
+  normPath,
   openCloneWorkspace,
   removeHerdrWorktree,
 } from './worktrees.js';
@@ -76,6 +78,7 @@ const noopLogger: ConductorLogger = {
 };
 
 interface WorktreeEntry {
+  /** Empty when it is on no branch. */
   branch: string;
   path: string;
   open_workspace_id?: string;
@@ -92,9 +95,9 @@ function parseWorktreeList(output: string): WorktreeEntry[] {
   }
   return worktrees
     .filter(isRecord)
-    .filter((w) => typeof w.branch === 'string' && typeof w.path === 'string')
+    .filter((w) => typeof w.path === 'string')
     .map((w) => ({
-      branch: w.branch as string,
+      branch: typeof w.branch === 'string' ? w.branch : '',
       path: w.path as string,
       ...(typeof w.open_workspace_id === 'string'
         ? { open_workspace_id: w.open_workspace_id }
@@ -166,7 +169,13 @@ export class HerdrWorkspace implements BbWorkspace {
     const worktrees = parseWorktreeList(
       await this.execHerdr(['worktree', 'list', '--cwd', this.root, '--json']),
     );
-    const existing = worktrees.find((w) => w.branch === branch);
+    const own = resolve(this.root, this.worktreeDir, branch);
+    // A thread may leave its worktree on no branch, as in a paused rebase.
+    const existing =
+      worktrees.find((w) => w.branch === branch) ??
+      (branch.startsWith(THREAD_BRANCH_PREFIX)
+        ? worktrees.find((w) => !w.branch && normPath(w.path) === own)
+        : undefined);
 
     if (existing) {
       // Reuse: an existing worktree is never re-created, so created=false — the
@@ -181,8 +190,9 @@ export class HerdrWorkspace implements BbWorkspace {
             'open',
             '--cwd',
             this.root,
-            '--branch',
-            branch,
+            ...(existing.branch
+              ? ['--branch', branch]
+              : ['--path', existing.path]),
             '--no-focus',
             '--json',
           ]),

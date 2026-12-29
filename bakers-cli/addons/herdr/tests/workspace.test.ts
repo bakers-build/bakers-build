@@ -362,6 +362,36 @@ describe('HerdrWorkspace', () => {
     // open is a reuse path → created=false, after_create must NOT run.
     expect(result.created).toBe(false);
   });
+
+  it.each([
+    ["continues in a thread's worktree", 'thread/1a2b3c4d0000', false],
+    ["leaves a ticket's own worktree to herdr", 'feat/one', true],
+  ])('%s that is on no branch', async (_name, branch, creates) => {
+    const path = `/repo/.bakers-worktrees/${branch}`;
+    const calls: string[][] = [];
+    const ws = new HerdrWorkspace({
+      root: '/repo',
+      execGit: async () => '',
+      execHerdr: async (args) => {
+        calls.push(args);
+        if (args.includes('list'))
+          return JSON.stringify({
+            result: { worktrees: [{ branch: null, path }] },
+          });
+        if (args.includes('create')) throw new Error(`${path} already exists`);
+        return openResponse(branch, path);
+      },
+    });
+    const ensured = ws.ensure('GL-3', branch);
+    if (creates) {
+      await expect(ensured).rejects.toThrow(/already exists/);
+      return;
+    }
+    expect(await ensured).toMatchObject({ path, created: false });
+    expect(calls.at(-1)).toEqual(
+      expect.arrayContaining(['open', '--path', path]),
+    );
+  });
 });
 
 describe('resolveBaseRef', () => {

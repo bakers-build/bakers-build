@@ -1135,6 +1135,50 @@ describe('the worktree of an ended thread', () => {
     expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
   });
 
+  it("is someone else's also for a second cleanup that was queued meanwhile", async () => {
+    const repo = repository();
+    const other = join(root, 'other');
+    repo.git('worktree', 'add', '-q', '-b', BRANCH, other, 'origin/main');
+    mkdirSync(join(other, 'build'));
+    writeFileSync(join(other, 'build', 'out'), 'x');
+    const s = worktreeThread({}, repo);
+    const { cleanupRun } = s.threads.executor;
+    s.threads.executor.cleanupRun = async (...args) => {
+      s.threads.executor.cleanupRun = cleanupRun;
+      await cleanupRun?.(...args);
+      await s.conductor.produce();
+    };
+    await s.run();
+    await s.conductor.tick();
+    expect(s.threads.ended).toHaveLength(2);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', closed: true },
+    ]);
+    expect(existsSync(join(other, 'build', 'out'))).toBe(true);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  it("is someone else's also when the branch appeared during the fetch", async () => {
+    const repo = repository();
+    const other = join(root, 'other');
+    whileAsked(
+      repo,
+      `env -u GIT_DIR git -C '${repo.checkout}' worktree add -b ${BRANCH} '${other}' ${repo.main} >/dev/null 2>&1 && mkdir '${other}/build' && echo x >'${other}/build/out'`,
+    );
+    const s = worktreeThread({}, repo);
+    await s.run();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('gave no new worktree'),
+      },
+    ]);
+    expect(existsSync(join(other, 'build', 'out'))).toBe(true);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
   it('is not reported as kept when only closing the run failed, also without the remote', async () => {
     const s = worktreeThread();
     s.threads.executor.startRun = () => Promise.reject(new Error('no pane'));
@@ -1371,6 +1415,52 @@ describe("a ticket on a thread's branch", () => {
         expect(
           r.git('-C', r.worktree, 'log', '-1', '--format=%s', 'HEAD@{1}'),
         ).toBe('work.txt'),
+    ],
+    [
+      'a file that was staged and then deleted',
+      (r: ReturnType<typeof repository>) => {
+        writeFileSync(join(r.worktree, 'new.txt'), 'staged');
+        r.git('-C', r.worktree, 'add', 'new.txt');
+        rmSync(join(r.worktree, 'new.txt'));
+      },
+      /staged/,
+      (r: ReturnType<typeof repository>) =>
+        expect(r.git('-C', r.worktree, 'show', ':new.txt')).toBe('staged'),
+    ],
+    [
+      'the staged version of a file that was edited again',
+      (r: ReturnType<typeof repository>) => {
+        writeFileSync(join(r.worktree, 'main.txt'), 'staged');
+        r.git('-C', r.worktree, 'add', 'main.txt');
+        writeFileSync(join(r.worktree, 'main.txt'), 'edited');
+      },
+      /staged/,
+      (r: ReturnType<typeof repository>) =>
+        expect(r.git('-C', r.worktree, 'show', ':main.txt')).toBe('staged'),
+    ],
+    [
+      'what a worktree without a history of its commits may hold',
+      (r: ReturnType<typeof repository>) => {
+        // Without the first Git answers with the second.
+        for (const [cwd, log] of [
+          [r.worktree, 'logs/HEAD'],
+          [r.checkout, `logs/refs/heads/${BRANCH}`],
+        ] as const)
+          rmSync(
+            join(r.git('-C', cwd, 'rev-parse', '--absolute-git-dir'), log),
+          );
+      },
+      /keeps no history.*run the ticket on the host/,
+      (r: ReturnType<typeof repository>) =>
+        expect(existsSync(join(r.worktree, 'main.txt'))).toBe(true),
+    ],
+    [
+      'the files of a branch that was deleted',
+      (r: ReturnType<typeof repository>) =>
+        r.git('update-ref', '-d', `refs/heads/${BRANCH}`),
+      /could not be checked.*run the ticket on the host/,
+      (r: ReturnType<typeof repository>) =>
+        expect(existsSync(join(r.worktree, 'main.txt'))).toBe(true),
     ],
   ])('fails its isolated run, with path and reason, instead of losing %s', async (_name, change, reason, intact) => {
     const s = await isolatedAfter(change);

@@ -437,6 +437,7 @@ export class Conductor {
   private readonly terminalMissing = new Set<string>();
   /**
    * Thread runs that failed before a worktree could exist, so one on their branch is someone else's.
+   * Never cleared: another cleanup of the same run may be queued already.
    * shortcut: lost on a restart, record it on the server if a branch clash ever happens in practice.
    */
   private readonly threadsWithoutWorktree = new Set<string>();
@@ -1269,7 +1270,6 @@ export class Conductor {
       } else if (isActive({ state })) return;
       await threads.closeRun(runUuid, kept);
       this.terminalMissing.delete(runUuid);
-      this.threadsWithoutWorktree.delete(runUuid);
       this.runRuntimes.delete(runUuid);
       this.signalUi();
       this.logger.info(

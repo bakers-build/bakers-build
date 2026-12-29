@@ -18,6 +18,7 @@ export {
   resolveBbProjectContext,
 } from './bakers-project-context.js';
 export { callRunTool } from './commands/oven-tools.js';
+export { THREAD_BRANCH_PREFIX } from './core/base-branch.js';
 export {
   type AgentFootprint,
   type AgentModelApi,

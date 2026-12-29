@@ -43,13 +43,13 @@ addons: [
 
 The executor calls `hc` from the runner, outside any agent sandbox. A sandboxed agent that calls `hc` from its own shell needs it among the trusted commands, for example `trusted_commands: ['$inherit', 'hc']` in a [shared `permissions` block](/provision/security/shared-settings). A trusted `hc run` starts any program outside the sandbox, so grant it only on a machine where that is acceptable.
 
-To use it on your machine only, set it in `~/.bakers/machine.config.js`:
+To use it on your machine only, while the project keeps its own executor, set it in `~/.bakers/machine.config.js`:
 
 ```js
 executor: { use: '@bakers-build/addon-herdr-core' },
 ```
 
-The machine's executor wins for every project on that machine; the project keeps its workspace and hooks. [Runner slots](/addons/slots) explains the precedence. No `with` options are required; [Options](#options) lists them.
+It wins for every project on that machine; the project keeps its workspace and hooks. [Runner slots](/addons/slots) explains the precedence. All [`with` options](#options) are optional.
 
 ## Options
 
