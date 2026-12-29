@@ -120,6 +120,12 @@ use Drupal\user\UserInterface;
             label: new TranslatableMarkup('Autostart'),
             description: new TranslatableMarkup('Whether the machine daemon starts this conductor after a boot or login.'),
           ),
+          'executor' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Executor'),
+            description: new TranslatableMarkup('The plugin id of the executor the conductor opens its terminals with, e.g. herdr-core, or null when it has not reported one.'),
+            nullable: TRUE,
+          ),
         ],
       ),
     ),
@@ -166,6 +172,7 @@ final class ConductorList extends ToolBase {
         'assignment_setting' => $conductor->getAssignment(),
         'assignment' => $conductor->getEffectiveAssignment()['value'],
         'autostart' => (bool) $conductor->get('autostart')->value,
+        'executor' => $conductor->get('executor')->value,
       ];
     }
     return ExecutableResult::success(new TranslatableMarkup('@count conductors found.', ['@count' => count($conductors)]), [

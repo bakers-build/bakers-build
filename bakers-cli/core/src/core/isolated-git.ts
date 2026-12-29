@@ -140,17 +140,23 @@ function readRunFile(root: string, path: string): string | undefined {
 
 const HASH = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 
-/** The run's ticket branch tip, read as plain files: Git never runs under the run's config. */
-export function runCloneTip(record: RunClone): string {
-  const ref = `refs/heads/${record.branch}`;
-  if (readRunFile(record.gitDir, 'HEAD')?.trim() !== `ref: ${ref}`)
-    throw new Error('isolated Git: the run left its ticket branch');
-  const tip =
+/** What a ref of the run holds, read as plain files: Git never runs under the run's config. */
+function readRunRef(record: RunClone, ref: string): string | undefined {
+  return (
     readRunFile(record.gitDir, ref)?.trim() ??
     readRunFile(record.gitDir, 'packed-refs')
       ?.split('\n')
       .find((line) => line.endsWith(` ${ref}`))
-      ?.split(' ')[0];
+      ?.split(' ')[0]
+  );
+}
+
+/** The run's ticket branch tip; refused while HEAD is on another branch. */
+export function runCloneTip(record: RunClone): string {
+  const ref = `refs/heads/${record.branch}`;
+  if (readRunFile(record.gitDir, 'HEAD')?.trim() !== `ref: ${ref}`)
+    throw new Error('isolated Git: the run left its ticket branch');
+  const tip = readRunRef(record, ref);
   if (!tip || !HASH.test(tip))
     throw new Error('isolated Git: the run ticket branch has no readable tip');
   return tip;
@@ -306,6 +312,22 @@ function importCommit(
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+}
+
+/**
+ * Import the verified commit of another branch of the run, wherever its HEAD is,
+ * and return it. No parent ref moves; the caller checks that the ticket owns the branch.
+ */
+export function importRunBranch(record: RunClone, branch: string): string {
+  const tip = readRunRef(record, `refs/heads/${branch}`);
+  if (tip === undefined)
+    throw new Error(`isolated Git: the run has no branch '${branch}'`);
+  if (!HASH.test(tip))
+    throw new Error(
+      `isolated Git: the run branch '${branch}' has no readable tip`,
+    );
+  importCommit(record, tip);
+  return tip;
 }
 
 /** The run's tip does not continue the ticket branch, and no rewrite was allowed. */

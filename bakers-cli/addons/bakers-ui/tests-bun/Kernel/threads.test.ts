@@ -29,8 +29,20 @@ const EPIC = {
   ],
 };
 
+interface SiteOptions {
+  /** The names of the workspace's labels. */
+  labels?: string[];
+  /** Why the site refuses to create a thread. */
+  refusal?: string;
+  /** What each create call carried. */
+  created?: Record<string, unknown>[];
+}
+
 /** A site that keeps one project's threads, with one online runner of `root`. */
-function site(root: string) {
+function site(
+  root: string,
+  { labels = [], refusal, created = [] }: SiteOptions,
+) {
   const threads: Record<string, unknown>[] = [];
   const runner = {
     id: 'c1',
@@ -59,7 +71,9 @@ function site(root: string) {
   const callTool = async (name: string, args: Record<string, unknown>) => {
     const thread = threads[0] ?? {};
     if (name === 'bakers_thread_list') return { threads, next_offset: null };
-    if (name === 'bakers_thread_create')
+    if (name === 'bakers_thread_create') {
+      created.push(args);
+      if (refusal) throw new Error(refusal);
       threads.unshift({
         uuid: THREAD,
         title: args.title,
@@ -71,19 +85,26 @@ function site(root: string) {
         created: '2026-12-28T10:00:00+01:00',
         reason: null,
       });
+    }
     if (name === 'bakers_thread_start') thread.state = 'running';
     if (name === 'bakers_thread_end') thread.state = 'ended';
     return threads[0] ?? {};
   };
   const user = { id: ME, type: 'user--user', attributes: { name: 'cw' } };
-  const collection = () => {
+  const collection = (path: string) => {
     const c = {
       where: () => c,
       whereIn: () => c,
       sort: () => c,
       page: () => c,
       first: async () => null,
-      list: async () => [],
+      list: async () =>
+        path === 'bb_term/label'
+          ? labels.map((name) => ({
+              id: `id of ${name}`,
+              attr: (key: string) => (key === 'name' ? name : undefined),
+            }))
+          : [],
     };
     return c;
   };
@@ -106,7 +127,11 @@ const draw = async (tui: BootedTui) => {
 };
 
 /** `bakers ui` opened at a route, in a checkout with one online runner. */
-async function boot(route: ResolvedRoute) {
+async function boot(
+  route: ResolvedRoute,
+  options: SiteOptions = {},
+  rows?: number,
+) {
   const root = mkdtempSync(join(tmpdir(), 'threads-tui-'));
   mkdirSync(join(root, '.git'));
   const bakersDir = join(root, '.bakers');
@@ -117,12 +142,13 @@ async function boot(route: ResolvedRoute) {
   );
   const tui = await bootTui({
     services: {
-      client: site(root),
+      client: site(root, options),
       baseUrl: 'http://web',
       currentUser: ME,
       bakersDir,
     },
     columns: 140,
+    ...(rows ? { rows } : {}),
     tui: {
       route,
       conductorProcess: {
@@ -213,6 +239,74 @@ it('a thread is created, shown and ended from the Threads tab', async () => {
     await draw(tui);
     expect(tui.frame()).toContain('[Threads]');
     expect(tui.frame()).toMatch(/Why slow\?\s+cw-framework\s+ended/);
+  } finally {
+    await stop();
+  }
+});
+
+const EPIC_ROUTE: ResolvedRoute = {
+  screen: 'ticket',
+  ticketId: 'epic-1',
+  view: 'full',
+};
+
+it('a thread is created with labels and a worktree by keyboard', async () => {
+  const created: Record<string, unknown>[] = [];
+  const { tui, stop } = await boot(EPIC_ROUTE, {
+    labels: ['agent:opus-high', 'docs', 'runtime:box'],
+    created,
+  });
+  try {
+    await draw(tui);
+    await tui.press('n');
+    await draw(tui);
+    expect(tui.frame()).toContain('< no >');
+    expect(tui.frame()).toContain('[ ] agent:opus-high');
+    expect(tui.frame()).toContain('Space select');
+    for (const key of 'Try it') await tui.press(key);
+    // Tab to Worktree, → to yes, ↓ to Labels, → to the second, Space selects it.
+    for (const key of ['\t', '\x1b[C', '\x1b[B', '\x1b[C', ' '])
+      await tui.press(key);
+    expect(tui.frame()).toContain('< yes >');
+    expect(tui.frame()).toContain('[ ] agent:opus-high');
+    expect(tui.frame()).toContain('[x] docs');
+    await tui.press('\r');
+    await draw(tui);
+    expect(tui.frame()).toContain('State: running');
+    expect(created).toEqual([
+      {
+        conductor: 'c1',
+        title: 'Try it',
+        ticket: 'epic-1',
+        labels: ['docs'],
+        worktree: true,
+      },
+    ]);
+  } finally {
+    await stop();
+  }
+});
+
+it('a refusal stays visible above many labels on a short terminal', async () => {
+  const { tui, stop } = await boot(
+    EPIC_ROUTE,
+    {
+      labels: Array.from({ length: 19 }, (_, i) => `label-${i + 1}`),
+      refusal: 'not your runner',
+    },
+    24,
+  );
+  try {
+    await draw(tui);
+    await tui.press('n');
+    await draw(tui);
+    for (const key of 'Why?') await tui.press(key);
+    for (const key of ['\t', '\x1b[C', '\t', ' ', '\r']) await tui.press(key);
+    await draw(tui);
+    expect(tui.frame()).toContain('not your runner');
+    expect(tui.frame()).toContain('Why?');
+    expect(tui.frame()).toContain('< yes >');
+    expect(tui.frame()).toContain('[x] label-1');
   } finally {
     await stop();
   }

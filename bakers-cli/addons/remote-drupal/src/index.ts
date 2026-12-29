@@ -26,6 +26,7 @@ import type {
   PreviewSession,
   RemotePlugin,
   RunMetrics,
+  RunPlugins,
   RunWriteAttributes,
   SiteToolClient,
   Thread,
@@ -147,7 +148,8 @@ interface JsonApiTicketDoc {
  * Spread rather than assigned so an absent value sends no key at all: the
  * server treats a missing key as "leave the stored value alone", which is what
  * lets `poll` and `reap` heartbeat past a running conductor without wiping the
- * pid it needs to be stoppable.
+ * pid it needs to be stoppable. `executor` is the exception: a missing key
+ * clears it, so every registration carries it.
  */
 function processIdentity(
   reg: ConductorRegistration,
@@ -157,6 +159,7 @@ function processIdentity(
     ...(reg.conductor_name === undefined
       ? {}
       : { conductor_name: reg.conductor_name }),
+    ...(reg.executor === undefined ? {} : { executor: reg.executor }),
   };
 }
 
@@ -290,14 +293,16 @@ export class DrupalBbRemote implements BbRemote {
           : {}),
       };
     },
-    branchOf: async (uuid) => {
+    placeOf: async (uuid) => {
       const doc = (await this.api.get(
         `bb_thread/bb_thread/${uuid}`,
       )) as JsonApiTicketDoc;
       const branchName = doc.data?.attributes?.branch_name;
-      return typeof branchName === 'string' && branchName
-        ? branchName
-        : undefined;
+      const [ticket] = [doc.data?.relationships?.ticket_id?.data ?? []].flat();
+      return {
+        ...(typeof branchName === 'string' && branchName ? { branchName } : {}),
+        ...(ticket ? { ticketUuid: ticket.id } : {}),
+      };
     },
     openRuns: async (id) => {
       try {
@@ -339,6 +344,8 @@ export class DrupalBbRemote implements BbRemote {
         attributes: { worktree_path: worktreePath },
       });
     },
+    savePlugins: (uuid, plugins) =>
+      this.writePlugins(THREAD_RUN, uuid, plugins),
     closeRun: async (uuid, kept) => {
       await this.api.update(THREAD_RUN, uuid, {
         attributes: {
@@ -1010,6 +1017,18 @@ export class DrupalBbRemote implements BbRemote {
     await this.api.update('bb_run/ticket', uuid, {
       attributes: { worktree_path: worktreePath },
     });
+  }
+
+  savePlugins(uuid: string, plugins: RunPlugins): Promise<void> {
+    return this.writePlugins(TICKET_RUN, uuid, plugins);
+  }
+
+  private async writePlugins(
+    type: string,
+    uuid: string,
+    { executor, runtime }: RunPlugins,
+  ): Promise<void> {
+    await this.api.update(type, uuid, { attributes: { executor, runtime } });
   }
 
   async markFailed(uuid: string, errorLog: string): Promise<void> {

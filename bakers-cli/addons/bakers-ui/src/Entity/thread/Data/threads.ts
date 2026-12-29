@@ -116,11 +116,18 @@ export async function readThread(
   return { ...toRow(thread), reason: text(thread.reason, '') };
 }
 
+/** What a new thread is created with; labels by name, as the site takes them. */
+export interface ThreadCreateValues {
+  title: string;
+  labels: readonly string[];
+  worktree: boolean;
+}
+
 /** Creates and starts a thread; `startError` is why the created one did not start. */
 export async function createThread(
   services: Services,
   runnerId: string,
-  title: string,
+  { title, labels, worktree }: ThreadCreateValues,
   ticketId?: string,
 ): Promise<{ id: string; startError?: string }> {
   const call = siteTools(services);
@@ -128,6 +135,8 @@ export async function createThread(
     conductor: runnerId,
     title,
     ...(ticketId ? { ticket: ticketId } : {}),
+    ...(labels.length > 0 ? { labels } : {}),
+    ...(worktree ? { worktree } : {}),
   });
   const id = String(uuid);
   try {

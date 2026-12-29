@@ -10,6 +10,7 @@ import type {
 import {
   type AllowRewrite,
   homeBbDir,
+  importRunBranch,
   loadRunClone,
   type RunClone,
   refreshRunTarget,
@@ -371,6 +372,8 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const own = clone && branch === clone.branch ? clone : undefined;
       const forceWithLease = req.args.force_with_lease === true;
       if (own && !forceWithLease) saveRunClone(transferRun(own));
+      // A suffix branch is pushed by commit; the parent gets no branch of that name.
+      const commit = clone && !own ? importRunBranch(clone, branch) : undefined;
       const fork = await forkOf(req, b);
       const auth = fork?.auth ?? (await b.gitAuth());
       const dir = clone?.parentGitDir ?? req.worktreePath;
@@ -382,6 +385,7 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
           branch,
           lease,
           remoteName(branch, run, fork),
+          commit,
         ).catch((err: unknown) => {
           if (!fork) throw err;
           const why = errorText(err);

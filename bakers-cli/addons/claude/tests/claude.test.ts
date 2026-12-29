@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { THREAD_PROMPT_START } from '@bakers-build/conductor/contract';
 import { describe, expect, it, vi } from 'vitest';
 import claudeAgentDefault, {
   ClaudeAgent,
@@ -134,6 +135,22 @@ describe('ClaudeAgent.getRunLog', () => {
     await new Promise((r) => setTimeout(r, 10));
     await writeFile(join(dir, 'new.jsonl'), 'newest');
     expect(await new ClaudeAgent({}, home).getRunLog(cwd)).toBe('newest');
+  });
+  it("skips a thread's newer session in the same folder", async () => {
+    const home = await mkdtemp(join(tmpdir(), 'claude-home-'));
+    const cwd = '/srv/ws/PROJ-1';
+    const dir = join(home, '.claude', 'projects', encodeClaudeProjectDir(cwd));
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'run.jsonl'), 'the run');
+    await utimes(join(dir, 'run.jsonl'), new Date(1_000), new Date(1_000));
+    await writeFile(
+      join(dir, 'thread.jsonl'),
+      JSON.stringify({
+        type: 'user',
+        message: { role: 'user', content: `${THREAD_PROMPT_START} Its title.` },
+      }),
+    );
+    expect(await new ClaudeAgent({}, home).getRunLog(cwd)).toBe('the run');
   });
   it('returns empty string when no transcript dir exists', async () => {
     const home = await mkdtemp(join(tmpdir(), 'claude-home-'));
