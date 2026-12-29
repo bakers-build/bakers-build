@@ -20,6 +20,7 @@ import {
   homeKey,
   homePath,
   installCommand,
+  isThreadSession,
   type KnownOptionSpec,
   lastLine,
   lock,
@@ -736,7 +737,7 @@ export class ClaudeAgent implements BbAgent {
     } catch {
       return '';
     }
-    let latest: { path: string; mtimeMs: number } | null = null;
+    const candidates: { path: string; mtimeMs: number }[] = [];
     for (const name of entries) {
       if (!name.endsWith('.jsonl')) {
         continue;
@@ -751,21 +752,21 @@ export class ClaudeAgent implements BbAgent {
         ) {
           continue;
         }
-        if (!latest || s.mtimeMs > latest.mtimeMs) {
-          latest = { path: full, mtimeMs: s.mtimeMs };
-        }
+        candidates.push({ path: full, mtimeMs: s.mtimeMs });
       } catch {
         // entry vanished between readdir and stat — skip.
       }
     }
-    if (!latest) {
-      return '';
+    candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    for (const { path } of candidates) {
+      try {
+        const log = await readFile(path, 'utf8');
+        if (!isThreadSession(log)) return log;
+      } catch {
+        return '';
+      }
     }
-    try {
-      return await readFile(latest.path, 'utf8');
-    } catch {
-      return '';
-    }
+    return '';
   }
 
   parseFootprint(log: string): AgentFootprint {

@@ -19,6 +19,7 @@ import {
   ensureHome,
   homeKey,
   homePath,
+  isThreadSession,
   type KnownOptionSpec,
   lastLine,
   type MarketplaceDeclaration,
@@ -612,7 +613,11 @@ export class CodexAgent implements BbAgent {
         ) {
           continue;
         }
-        if (matches && (!latest || metadata.mtimeMs > latest.mtimeMs)) {
+        if (
+          matches &&
+          (!latest || metadata.mtimeMs > latest.mtimeMs) &&
+          !isThreadSession(log)
+        ) {
           latest = { log, mtimeMs: metadata.mtimeMs };
         }
       } catch {

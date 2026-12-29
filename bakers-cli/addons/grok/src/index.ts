@@ -14,6 +14,7 @@ import {
   CONDUCTOR_TOKEN_ENV,
   CONDUCTOR_TOOLS_SERVER,
   homePath,
+  isThreadSession,
   type KnownOptionSpec,
   type ResolvedSecurity,
   type RunEnvPolicy,
@@ -582,7 +583,10 @@ export class GrokAgent implements BbAgent {
       ) {
         continue;
       }
-      if (!latest || updated > latest.updated) {
+      if (
+        (!latest || updated > latest.updated) &&
+        !isThreadSession(await readText(join(dir, 'chat_history.jsonl')))
+      ) {
         latest = { dir, summary, updated };
       }
     }

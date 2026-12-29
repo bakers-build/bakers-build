@@ -76,6 +76,18 @@ props:
         Makes the control a form field that submits the chosen item's `value`;
         `label` is then shown above it and `active` marks the initial choice.
         Wins over `state`.
+    disabled:
+      type: boolean
+      title: Disabled
+      description: >-
+        Form field only: every position is shown, none can be changed; the
+        choice is not submitted.
+    description:
+      type: string
+      title: Description
+      description: >-
+        Form field only: one quiet line below the control, e.g. why it is
+        locked. It describes the group for screen readers.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

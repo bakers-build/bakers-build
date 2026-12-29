@@ -67,6 +67,19 @@ describe('conductor process identity', () => {
     expect(remote.lastRegistration?.conductor_name).toBe('conductor');
   });
 
+  it('reports its executor at start and on every heartbeat, also without the serve loop', async () => {
+    const remote = new RecordingRemote();
+    const conductor = makeConductor(remote, {
+      executor: { ...fakeExecutor(), id: 'acme-term' },
+    });
+
+    await conductor.start();
+    expect(remote.lastRegistration?.executor).toBe('acme-term');
+
+    await conductor.tick();
+    expect(remote.heartbeats.at(-1)?.executor).toBe('acme-term');
+  });
+
   it('derives the conductor name from the config file it was loaded from', async () => {
     const remote = new RecordingRemote();
     const conductor = makeConductor(remote, {

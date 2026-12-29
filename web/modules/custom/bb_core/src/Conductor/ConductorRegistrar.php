@@ -66,7 +66,7 @@ final class ConductorRegistrar {
    *   machine_label, ssh_user, project, states, label, workspace_root,
    *   current_load, lease_seconds, last_pid, conductor_name, daemon (none,
    *   installed or running; stored on the machine), connection_url and
-   *   vpn_joined (MachineAddressReport).
+   *   vpn_joined (MachineAddressReport), executor (cleared when missing).
    *
    * @return \Drupal\bb_core\Entity\BbConductorInterface
    *   The upserted conductor.
@@ -424,7 +424,10 @@ final class ConductorRegistrar {
    *   Values applied on every heartbeat.
    */
   private function refreshableValues(array $attrs): array {
-    $values = [];
+    // Set even when missing: an older CLI after a newer one never names it, so
+    // the stored value would be a guess. The field holds 255 characters.
+    $executor = $attrs['executor'] ?? NULL;
+    $values = ['executor' => is_string($executor) && mb_strlen($executor) <= 255 ? $executor : NULL];
     if (isset($attrs['workspace_root']) && is_string($attrs['workspace_root'])) {
       $values['workspace_root'] = $attrs['workspace_root'];
     }

@@ -72,10 +72,12 @@ $ticket = $types->getStorage("bb_ticket")->create(["identifier" => "UPD-1", "tit
 $ticket->save();
 // A failed run as the release stores it: a run has no kind yet.
 $types->getStorage("bb_run")->create(["ticket_id" => $ticket->id(), "state" => "failed", "tokens" => 4321])->setErrorLog("update error log")->save();
-// Machines as the release stores them: one text for the address, whichever network it is in.
-foreach (["update-own" => "ssh://coder@bb-update-own", "update-direct" => "ssh://user@100.64.0.10:22"] as $host_key => $url) {
-  $types->getStorage("bb_machine")->create(["name" => $host_key, "host_key" => $host_key, "owner_user_id" => $member->id(), "connection_url" => $url])->save();
+// Machines: one in the private network, one with a direct address.
+foreach (["update-own" => ["vpn_joined" => TRUE], "update-direct" => ["direct_url" => "ssh://user@100.64.0.10:22"]] as $host_key => $address) {
+  $types->getStorage("bb_machine")->create(["name" => $host_key, "host_key" => $host_key, "owner_user_id" => $member->id()] + $address)->save();
 }
+// A runner that never reported its executor.
+$types->getStorage("bb_conductor")->create(["conductor_id" => "update-runner", "label" => "Update runner", "project_id" => $project->id(), "owner_user_id" => $member->id()])->save();
 // Worklogs open, in a draft and in a billed sheet, where the release has billing sheets.
 $account = $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]);
 $account = reset($account);
@@ -94,11 +96,17 @@ if ($types->hasDefinition("bb_track_billing_sheet")) {
   $sheets = \Drupal::service("bb_track.billing_sheets");
   $sheets->bill($sheets->create($account, "2026-01-07", "2026-01-07", [$billed->uuid()], NULL), "UPD-INV");
   $sheets->create($account, "2026-01-06", "2026-01-06", [$draft->uuid()], NULL);
-  // Fixed-fee accounts as the release stores them: no kind of fee; one billed, one only on a draft.
+  // Fixed-fee accounts: one with its released fee on a billed sheet, one with only a worklog on a draft.
   foreach (["billed", "draft"] as $kind) {
-    $fixed = $types->getStorage("bb_track_account")->create(["name" => "Update fee $kind", "project_id" => $project->id(), "billing_type" => "fixed_fee", "fixed_fee" => "1500.00"]);
+    $fixed = $types->getStorage("bb_track_account")->create(["name" => "Update fee $kind", "project_id" => $project->id(), "billing_type" => "fixed_fee", "fee_kind" => "single", "fixed_fee" => "1500.00"]);
     $fixed->save();
-    $sheet = $sheets->create($fixed, "2026-01-08", "2026-01-08", [$log("2026-01-08", $kind, $fixed)->uuid()], NULL);
+    if ($kind === "billed") {
+      // Only a user who may bill releases a fee.
+      $switcher = \Drupal::service("account_switcher")->switchTo($types->getStorage("user")->load(1));
+      \Drupal::service("bb_track.account_fees")->release($fixed, "single");
+      $switcher->switchBack();
+    }
+    $sheet = $sheets->create($fixed, "2026-01-08", "2026-01-08", [$log("2026-01-08", $kind, $fixed)->uuid()], NULL, $kind === "billed" ? ["single"] : []);
     $kind === "billed" && $sheets->bill($sheet, "UPD-FEE");
   }
 }
@@ -130,7 +138,12 @@ $runs = $types->getStorage("bb_run")->loadByProperties(["ticket_id" => $ticket->
 $run = reset($runs) ?: throw new \RuntimeException("run lost");
 $kept = [$run->bundle(), $run->get("state")->value, (int) $run->get("tokens")->value, $run->getErrorLog()];
 $kept === ["ticket", "failed", 4321, "update error log"] ?: throw new \RuntimeException("run changed: " . json_encode($kept));
-// The private network address became a state, which bakers builds the address from; the direct one stayed.
+// Neither a released runner nor its runs have an executor or runtime: unknown, not a guess.
+$runners = $types->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "update-runner"]);
+$runner = reset($runners) ?: throw new \RuntimeException("runner lost");
+$unknown = [$runner->get("executor")->value, $run->get("executor")->value, $run->get("runtime")->value];
+$unknown === [NULL, NULL, NULL] ?: throw new \RuntimeException("executor or runtime not empty: " . json_encode($unknown));
+// bakers builds the private network address from the state; the direct one is stored.
 foreach (["update-own" => [NULL, TRUE, "ssh://bakers@bb-update-own"], "update-direct" => ["ssh://user@100.64.0.10:22", FALSE, "ssh://user@100.64.0.10:22"]] as $host_key => $expected) {
   $machines = $types->getStorage("bb_machine")->loadByProperties(["host_key" => $host_key]);
   $machine = reset($machines) ?: throw new \RuntimeException("machine lost: $host_key");
@@ -150,10 +163,10 @@ $open = $types->getStorage("bb_track_worklog")->loadByProperties(["description" 
 $open = reset($open);
 $open->setNonBillable(TRUE)->save();
 $types->getStorage("bb_track_worklog")->loadUnchanged($open->id())->isNonBillable() ?: throw new \RuntimeException("open worklog did not become non-billable");
-// A fixed fee becomes one single fee, not released; only the billed sheet holds it.
+// A fixed fee stays one single fee; only the billed one is released and on its sheet.
 foreach (["billed" => ["single"], "draft" => []] as $kind => $fees) {
   foreach ($types->getStorage("bb_track_account")->loadByProperties(["name" => "Update fee $kind"]) as $fixed) {
-    $fixed->get("fee_kind")->value === "single" && $fixed->get("fee_released")->isEmpty() && (float) $fixed->get("fixed_fee")->value === 1500.0
+    $fixed->get("fee_kind")->value === "single" && $fixed->get("fee_released")->isEmpty() === ($kind === "draft") && (float) $fixed->get("fixed_fee")->value === 1500.0
       ?: throw new \RuntimeException("fixed fee not kept as a single fee: $kind");
     foreach ($types->getStorage("bb_track_billing_sheet")->loadByProperties(["account_id" => $fixed->id()]) as $sheet) {
       array_column($sheet->get("fees")->getValue(), "value") === $fees ?: throw new \RuntimeException("wrong fees on the $kind sheet");
