@@ -229,6 +229,17 @@ async function stoodOn(path: string): Promise<string[]> {
   return [await git(path, 'rev-parse', 'HEAD'), ...history.split('\n')];
 }
 
+/** The worktree on this machine that has the ticket's branch checked out; the checkout itself is none. */
+export async function ticketWorktree(
+  root: string,
+  branch: string,
+): Promise<string | undefined> {
+  const path = await worktreeOf(root, branch);
+  return path && existsSync(path) && realpathSync(path) !== realpathSync(root)
+    ? path
+    : undefined;
+}
+
 /** Where `branch` is checked out, for a start that ended before its path was recorded. */
 async function worktreeOf(
   root: string,

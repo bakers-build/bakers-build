@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   emptyAgentFootprint,
   sandboxFailures,
+  THREAD_PROMPT_START,
 } from '@bakers-build/conductor/contract';
 import { describe, expect, it } from 'vitest';
 
@@ -268,6 +269,40 @@ describe('OpencodeAgent.getRunLog', () => {
     expect(bundle.session.directory).toBe('/tmp/bakers-wt-opencode-A');
     expect(bundle.messages).toHaveLength(3);
     expect(bundle.parts.length).toBeGreaterThan(0);
+  });
+
+  it("skips a thread's newer session in the same folder", async () => {
+    const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { OpencodeAgent } = await loadOpencodeModule();
+    const storage = await mkdtemp(join(tmpdir(), 'bakers-opencode-'));
+    try {
+      const write = async (path: string, record: object) => {
+        await mkdir(join(storage, path, '..'), { recursive: true });
+        await writeFile(join(storage, path), JSON.stringify(record));
+      };
+      for (const [name, created, text] of [
+        ['run', 1, 'Work.'],
+        ['thread', 2, `${THREAD_PROMPT_START} Its title.`],
+      ] as const) {
+        await write(`session/global/ses_${name}.json`, {
+          id: `ses_${name}`,
+          directory: '/tmp/worktree',
+          time: { created },
+        });
+        await write(`message/ses_${name}/msg_${name}.json`, {
+          id: `msg_${name}`,
+          role: 'user',
+        });
+        await write(`part/msg_${name}/prt_1.json`, { type: 'text', text });
+      }
+      const log = await new OpencodeAgent({}, storage).getRunLog(
+        '/tmp/worktree',
+      );
+      expect(JSON.parse(log).session.id).toBe('ses_run');
+    } finally {
+      await rm(storage, { recursive: true, force: true });
+    }
   });
 
   it("returns '' when no session's directory matches the worktree (AC-1)", async () => {

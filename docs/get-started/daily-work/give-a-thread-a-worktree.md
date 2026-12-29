@@ -1,6 +1,6 @@
 # Give a thread its own worktree
 
-**Let an agent try something out before there is a ticket.** The [thread](/get-started/daily-work/talk-in-a-thread) then works on its own branch, and your checkout stays as it is.
+**Let an agent try something before there is a ticket.** The [thread](/get-started/daily-work/talk-in-a-thread) then works on its own branch, and your checkout stays as it is.
 
 **You need:** a runner that can run threads.
 
@@ -10,7 +10,7 @@
    Create a thread "Try a faster build" on my runner with its own worktree and start it.
    ```
 
-   The runner creates a new branch `thread/…` and a worktree for it: from the ticket's branch when the thread is about a ticket, else from the project's default branch.
+   The runner creates a branch `thread/…` and a worktree for it, from the ticket's branch when the thread is about a ticket, else the project's default branch. herdr [lists it](/addons/bakers-ui/usage#where-herdr-opens-a-thread) below the checkout.
 
 2. **Talk it through.** The agent is told to change and commit only there, to push only this branch and never to merge.
 

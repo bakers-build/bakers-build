@@ -9,6 +9,8 @@ export interface SpawnedSession {
 
 export interface ExecutorCapabilities {
   persistent: boolean;
+  /** Opens a thread's terminal at {@link SpawnThreadInput.worktree}. Without it a thread about a ticket opens in the checkout. */
+  placesThreads?: boolean;
 }
 
 /** What every launch carries, whatever the run works on. */
@@ -37,6 +39,11 @@ export interface SpawnRunInput extends SpawnRunInputBase {
 /** The launch of a run that holds a thread's conversation. */
 export interface SpawnThreadInput extends SpawnRunInputBase {
   thread: { uuid: string; title: string };
+  /**
+   * Where its terminal belongs: its own worktree, else its ticket's. Absent:
+   * the main checkout. The agent may start elsewhere, in `workspacePath`.
+   */
+  worktree?: { path: string; branch: string; own: boolean };
 }
 
 /** The lifecycle-hook slots, keyed exactly like `config.hooks`. */

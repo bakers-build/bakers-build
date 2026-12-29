@@ -64,7 +64,14 @@ const PULL = {
   mergeable: true,
 };
 
-const NO_RUN = { run_id: null, job_id: null, run_started_at: null };
+const NO_RUN = {
+  run_id: null,
+  job_id: null,
+  run_started_at: null,
+  job_status: null,
+  started_at: null,
+  step: null,
+};
 
 /** A check run of suite `suite` on commit `abc`. */
 const cr = (
@@ -79,6 +86,8 @@ const cr = (
   name,
   status,
   conclusion,
+  // GitHub sends it on a queued check run too.
+  started_at: `2026-11-14T10:00:${id}Z`,
   head_sha: 'abc',
   check_suite: { id: suite },
   app: { slug: app },
@@ -321,6 +330,7 @@ describe('forge-github', () => {
       'GET /repos/acme/shop/actions/runs': () => ({
         workflow_runs: [run(900, 1, 100, '2026-11-14T10:00:00Z')],
       }),
+      'GET /repos/acme/shop/actions/runs/900/jobs': () => ({ jobs: [] }),
     });
     const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
     const checks = await b.checks('abc', 'next');
@@ -332,6 +342,9 @@ describe('forge-github', () => {
         required: true,
         conclusion: 'success',
         job_id: 11,
+        job_status: 'completed',
+        started_at: '2026-11-14T10:00:11Z',
+        step: null,
         ...inRun,
       },
       {
@@ -340,6 +353,9 @@ describe('forge-github', () => {
         required: true,
         conclusion: null,
         job_id: 12,
+        job_status: 'in_progress',
+        started_at: '2026-11-14T10:00:12Z',
+        step: null,
         ...inRun,
       },
       {
@@ -348,6 +364,9 @@ describe('forge-github', () => {
         required: false,
         conclusion: 'cancelled',
         job_id: 13,
+        job_status: 'completed',
+        started_at: '2026-11-14T10:00:13Z',
+        step: null,
         ...inRun,
       },
       {
@@ -479,6 +498,115 @@ describe('forge-github', () => {
     ]);
   });
 
+  /** The checks on `abc`, where workflow run 900 owns suite 100 and 901 suite 200. */
+  const progress = async (
+    checkRuns: ReturnType<typeof cr>[],
+    routes: Record<string, Route> = {},
+    opts?: { allRuns: boolean },
+  ) => {
+    const f = fakeFetch({
+      'GET /repos/acme/shop/commits/abc/check-runs': () => ({
+        check_runs: checkRuns,
+      }),
+      'GET /repos/acme/shop/commits/abc/status': () => ({ statuses: [] }),
+      'GET /repos/acme/shop/actions/runs': () => ({
+        workflow_runs: [
+          run(900, 1, 100, '2026-11-14T09:00:00Z'),
+          run(901, 2, 200, '2026-11-14T09:00:00Z'),
+        ],
+      }),
+      ...routes,
+    });
+    const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
+    return {
+      rows: await b.checks('abc', 'next', opts),
+      jobCalls: f.calls
+        .map((c) => c.path)
+        .filter((path) => /\/runs\/\d+\/jobs/.test(path)),
+    };
+  };
+  const jobsOf =
+    (...jobs: { id: number; steps?: { name: string; status: string }[] }[]) =>
+    () => ({ jobs });
+
+  it.each([
+    'queued',
+    'waiting',
+    'pending',
+    'requested',
+  ])('shows a %s job as queued, without the start time GitHub sends for it', async (status) => {
+    const { rows, jobCalls } = await progress([cr(11, 'build', status, null)]);
+    expect(rows).toMatchObject([
+      {
+        status: 'pending',
+        job_status: 'queued',
+        started_at: null,
+        step: null,
+        run_started_at: '2026-11-14T09:00:00Z',
+      },
+    ]);
+    expect(jobCalls).toEqual([]);
+  });
+
+  it.each([
+    undefined,
+    { allRuns: true },
+  ])('shows the start and step of running jobs with one call per running workflow run (%o)', async (opts) => {
+    const { rows, jobCalls } = await progress(
+      [
+        cr(11, 'build (1)', 'in_progress', null),
+        cr(12, 'build (2)', 'in_progress', null),
+        cr(13, 'lint', 'completed', 'success'),
+        cr(21, 'docs', 'completed', 'success', 200),
+        cr(31, 'external', 'in_progress', null, 999, 'other-ci'),
+      ],
+      {
+        'GET /repos/acme/shop/actions/runs/900/jobs': jobsOf(
+          {
+            id: 11,
+            steps: [
+              { name: 'Checkout', status: 'completed' },
+              { name: 'Build image', status: 'in_progress' },
+              { name: 'Push', status: 'queued' },
+            ],
+          },
+          // Finished between the two calls.
+          { id: 12, steps: [{ name: 'Checkout', status: 'completed' }] },
+        ),
+      },
+      opts,
+    );
+    const pick = rows.map((r) => [
+      r.name,
+      r.status,
+      r.job_status,
+      r.started_at,
+      r.step,
+    ]);
+    expect(pick).toEqual([
+      [
+        'build (1)',
+        'pending',
+        'in_progress',
+        '2026-11-14T10:00:11Z',
+        'Build image',
+      ],
+      ['build (2)', 'pending', 'in_progress', '2026-11-14T10:00:12Z', null],
+      ['lint', 'success', 'completed', '2026-11-14T10:00:13Z', null],
+      ['docs', 'success', 'completed', '2026-11-14T10:00:21Z', null],
+      ['external', 'pending', null, null, null],
+    ]);
+    expect(jobCalls).toEqual([
+      '/repos/acme/shop/actions/runs/900/jobs?per_page=100',
+    ]);
+  });
+
+  it('fails rather than show no step when the jobs of a running workflow run cannot be read', async () => {
+    await expect(
+      progress([cr(11, 'build', 'in_progress', null)]),
+    ).rejects.toThrow(/runs\/900\/jobs answered 404/);
+  });
+
   it('refuses a commit with more check runs than one page rather than judge a partial list', async () => {
     const f = fakeFetch({
       'GET /repos/acme/shop/commits/abc/check-runs': () => ({
@@ -504,6 +632,19 @@ describe('forge-github', () => {
     await expect(b.jobLog(8, 10)).rejects.toThrow(
       'job 8 is not a job of acme/shop',
     );
+  });
+
+  it.each([
+    ['queued', /is still queued; .*available after it finishes/],
+    ['waiting', /is still queued; .*available after it finishes/],
+    ['in_progress', /is still running; .*available after it finishes/],
+    ['completed', /has finished, but GitHub serves no log for it/],
+  ])('says why a %s job of the repository has no log', async (status, message) => {
+    const f = fakeFetch({
+      'GET /repos/acme/shop/actions/jobs/9': () => ({ id: 9, status }),
+    });
+    const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
+    await expect(b.jobLog(9, 10)).rejects.toThrow(message);
   });
 
   it('reruns the failed jobs of a workflow run and names the permission a 403 lacks', async () => {

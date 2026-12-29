@@ -106,12 +106,12 @@ export class GitWorkspace implements BbWorkspace {
   }
 
   /**
-   * Check out the ticket `branch` at `<worktreeDir>/<branch>`. `_identifier`
-   * is unused: the conductor passes the ticket's `branch_name`, which push and
-   * PR use, so the workspace never renders a branch of its own.
+   * Check out the ticket `branch` at `<worktreeDir>/<branch>`. `identifier` only
+   * names a backup branch: the conductor passes the ticket's `branch_name`, which
+   * push and PR use, so the workspace never renders a branch of its own.
    */
   async ensure(
-    _identifier: string,
+    identifier: string,
     branch?: string,
     baseRef?: string,
     options?: { clone?: boolean; shared?: boolean },
@@ -165,12 +165,7 @@ export class GitWorkspace implements BbWorkspace {
         ...extra,
       };
     }
-    const setAside = leaveRunClone(path);
-    if (setAside)
-      this.logger?.warn(
-        { path, setAside: setAside.dir, files: setAside.paths },
-        'run clone: uncommitted work set aside',
-      );
+    leaveRunClone(path, identifier, this.logger);
     // Reuse the branch's worktree wherever it lives: old `<root>-worktrees/`
     // checkouts keep working and are never moved.
     const listed = await this.runGit(

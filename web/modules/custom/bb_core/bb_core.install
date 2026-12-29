@@ -291,3 +291,16 @@ function bb_core_update_11018(): void {
   $manager->uninstallFieldStorageDefinition($old);
   \Drupal::entityTypeManager()->getStorage('bb_machine')->resetCache();
 }
+
+/**
+ * Adds the executor of runners and the executor and runtime of runs.
+ */
+function bb_core_update_11019(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  foreach ([['bb_conductor', 'executor'], ['bb_run', 'executor'], ['bb_run', 'runtime']] as [$type, $field]) {
+    if ($manager->getFieldStorageDefinition($field, $type) === NULL) {
+      $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions($type)[$field];
+      $manager->installFieldStorageDefinition($field, $type, 'bb_core', $definition);
+    }
+  }
+}

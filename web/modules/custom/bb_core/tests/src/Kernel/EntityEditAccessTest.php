@@ -362,7 +362,7 @@ final class EntityEditAccessTest extends KernelTestBase {
         [
           'conductor_id', 'owner_user_id', 'project_id', 'machine', 'status',
           'reported_load', 'last_seen', 'lease_expires_at', 'workspace_root',
-          'last_pid', 'conductor_name',
+          'last_pid', 'conductor_name', 'executor',
         ],
       ],
     ];

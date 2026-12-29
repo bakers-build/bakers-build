@@ -62,7 +62,10 @@ function labelMatchesRun(label: string, runId: number): boolean {
   return m !== null && Number(m[1]) === runId;
 }
 
-function parseTabCreate(output: string): { paneId: string; tabId: string } {
+export function parseTabCreate(output: string): {
+  paneId: string;
+  tabId: string;
+} {
   const parsed = parseJson(output, 'tab create');
   const result = isRecord(parsed)
     ? (parsed.result as
@@ -78,6 +81,64 @@ function parseTabCreate(output: string): { paneId: string; tabId: string } {
     throw new Error('herdr tab create returned invalid schema');
   }
   return { paneId, tabId };
+}
+
+/** The herdr workspace of a branch's worktree at `path`, opened below its repository when it is not open. */
+export async function openBranchWorkspace(
+  execHerdr: HerdrExec,
+  root: string | undefined,
+  branch: string,
+  path: string,
+): Promise<string> {
+  // 1. Already-open workspace for THIS worktree, keyed by the stable
+  //    identifier-derived PATH — never the branch (BB-114): the checked-out
+  //    branch is mutable (a coding agent may switch/rename it) and herdr
+  //    reports `null` for a detached HEAD, so a branch match is unreliable.
+  let workspaceId =
+    resolveWorktreeEntry(await listWorktrees(execHerdr, root), branch, path)
+      ?.open_workspace_id ?? null;
+  // A run clone is a worktree only the host registered: open it by path.
+  if (!workspaceId && loadRunClone(path))
+    workspaceId = await openCloneWorkspace(execHerdr, root, branch, path);
+
+  // 2. Open workspace if not already open. Reattach from the PARENT repo
+  //    root, never the linked worktree path: herdr rejects an open whose
+  //    --cwd is a linked worktree with `linked_worktree_source` ("New and
+  //    open actions start from the repo parent workspace"), so passing
+  //    `path` (the linked path) makes every first dispatch of a
+  //    closed-on-disk worktree fail — the run is released and re-claimed in a
+  //    loop. Mirrors the teardown's reattach. Fall back to the linked path
+  //    only when no root is configured (rootless test callers).
+  if (!workspaceId) {
+    const openOutput = await execHerdr([
+      'worktree',
+      'open',
+      '--cwd',
+      root ?? path,
+      '--branch',
+      branch,
+      '--no-focus',
+      '--json',
+    ]);
+    // Take the id from `open`'s OWN output — the reliable success path, with
+    // no branch match. Only if it carries none do we re-derive from the list
+    // (matched by the stable path, not the branch).
+    workspaceId = parseWorkspaceOpen(openOutput);
+    if (!workspaceId) {
+      const entries = await listWorktrees(execHerdr, root);
+      workspaceId =
+        resolveWorktreeEntry(entries, branch, path)?.open_workspace_id ?? null;
+      if (!workspaceId) {
+        // Surface the ACTUAL cause (AC #3): herdr's own open output and the
+        // worktree state it listed — not just the generic per-branch message.
+        throw new Error(
+          `herdr worktree open did not yield a workspace id for path ${path} (branch ${branch}). ` +
+            `open output: ${openOutput.trim()}; listed worktrees: ${JSON.stringify(entries)}`,
+        );
+      }
+    }
+  }
+  return workspaceId;
 }
 
 /** A ticket run's terminal: a tab of its branch's workspace, labelled `… #<runId>`. */
@@ -103,24 +164,6 @@ export class TicketTabs implements RunTerminals {
     return entries.find((e) => e.branch === branch) ?? null;
   }
 
-  /**
-   * Find the open_workspace_id for a worktree by its stable `worktreePath`
-   * (falling back to `branch`; see {@link resolveWorktreeEntry}). Unlike
-   * {@link findWorktreeByBranch}, this does not rely on the mutable branch —
-   * it is the `open` lookup the BB-114 fix hangs on. Returns null when the
-   * worktree is not listed as open.
-   */
-  private async findOpenWorkspace(
-    branch: string,
-    worktreePath?: string,
-  ): Promise<string | null> {
-    const entries = await this.listWorktrees();
-    return (
-      resolveWorktreeEntry(entries, branch, worktreePath)?.open_workspace_id ??
-      null
-    );
-  }
-
   async open(input: SpawnRunInput): Promise<RunTerminal> {
     const branchName = input.ticket.branchName;
     const workspacePath = input.workspacePath;
@@ -128,58 +171,12 @@ export class TicketTabs implements RunTerminals {
       this.options,
       input.ticket.state,
     );
-    // 1. Already-open workspace for THIS worktree, keyed by the stable
-    //    identifier-derived PATH — never the branch (BB-114): the checked-out
-    //    branch is mutable (a coding agent may switch/rename it) and herdr
-    //    reports `null` for a detached HEAD, so a branch match is unreliable.
-    let workspaceId = await this.findOpenWorkspace(branchName, workspacePath);
-    // A run clone is a worktree only the host registered: open it by path.
-    if (!workspaceId && loadRunClone(workspacePath))
-      workspaceId = await openCloneWorkspace(
-        this.execHerdr,
-        this.options.root,
-        branchName,
-        workspacePath,
-      );
-
-    // 2. Open workspace if not already open. Reattach from the PARENT repo
-    //    root, never the linked worktree path: herdr rejects an open whose
-    //    --cwd is a linked worktree with `linked_worktree_source` ("New and
-    //    open actions start from the repo parent workspace"), so passing
-    //    input.workspacePath (the linked path) makes every first dispatch of a
-    //    closed-on-disk worktree fail — the run is released and re-claimed in a
-    //    loop. Mirrors the teardown's reattach. Fall back to the linked path
-    //    only when no root is configured (rootless test callers).
-    if (!workspaceId) {
-      const openOutput = await this.execHerdr([
-        'worktree',
-        'open',
-        '--cwd',
-        this.options.root ?? workspacePath,
-        '--branch',
-        branchName,
-        '--no-focus',
-        '--json',
-      ]);
-      // Take the id from `open`'s OWN output — the reliable success path, with
-      // no branch match. Only if it carries none do we re-derive from the list
-      // (matched by the stable path, not the branch).
-      workspaceId = parseWorkspaceOpen(openOutput);
-      if (!workspaceId) {
-        const entries = await this.listWorktrees();
-        workspaceId =
-          resolveWorktreeEntry(entries, branchName, workspacePath)
-            ?.open_workspace_id ?? null;
-        if (!workspaceId) {
-          // Surface the ACTUAL cause (AC #3): herdr's own open output and the
-          // worktree state it listed — not just the generic per-branch message.
-          throw new Error(
-            `herdr worktree open did not yield a workspace id for path ${workspacePath} (branch ${branchName}). ` +
-              `open output: ${openOutput.trim()}; listed worktrees: ${JSON.stringify(entries)}`,
-          );
-        }
-      }
-    }
+    const workspaceId = await openBranchWorkspace(
+      this.execHerdr,
+      this.options.root,
+      branchName,
+      workspacePath,
+    );
 
     const vars: Record<string, string> = {
       identifier: input.ticket.identifier,
@@ -189,7 +186,7 @@ export class TicketTabs implements RunTerminals {
       workspace_path: input.workspacePath,
     };
 
-    // 3. Create tab — NO --json flag; label includes the run-id token. The tab's
+    // Create tab — NO --json flag; label includes the run-id token. The tab's
     // root pane IS the agent pane, so it is created carrying the agent-shell
     // marker: the interactive shell must see it at startup for the user's opt-in
     // history isolation to fire (BB-64). The run's own env (BB-99) stays out
