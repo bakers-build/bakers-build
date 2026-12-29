@@ -4,6 +4,7 @@ import {
   endThread,
   listThreads,
   readThread,
+  resumeThread,
 } from '../../../../src/Entity/thread/Data/threads.js';
 import { titleProblem } from '../../../../src/Entity/thread/Form/create.js';
 import type { RendererServices } from '../../../../src/types.js';
@@ -218,6 +219,16 @@ describe('one thread', () => {
     });
     await endThread(services, 't1');
     expect(callTool).toHaveBeenCalledWith('bakers_thread_end', {
+      thread: 't1',
+    });
+  });
+
+  it('is resumed', async () => {
+    const { callTool, services } = site({
+      bakers_thread_resume: { uuid: 't1', state: 'waiting' },
+    });
+    await resumeThread(services, 't1');
+    expect(callTool).toHaveBeenCalledWith('bakers_thread_resume', {
       thread: 't1',
     });
   });

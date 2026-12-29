@@ -150,3 +150,11 @@ export async function createThread(
 export async function endThread(services: Services, id: string): Promise<void> {
   await siteTools(services)('bakers_thread_end', { thread: id });
 }
+
+/** The thread waits for its runner again, which then opens its conversation. */
+export async function resumeThread(
+  services: Services,
+  id: string,
+): Promise<void> {
+  await siteTools(services)('bakers_thread_resume', { thread: id });
+}

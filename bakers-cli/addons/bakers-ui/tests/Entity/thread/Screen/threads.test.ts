@@ -831,6 +831,7 @@ describe('the thread detail', () => {
   const read = (over: Record<string, unknown> = {}) => ({
     bakers_thread_read: served(over),
     bakers_thread_end: { uuid: THREAD, state: 'ended' },
+    bakers_thread_resume: { uuid: THREAD, state: 'waiting' },
   });
 
   it('shows the facts and the name to look for, and no message', async () => {
@@ -886,11 +887,41 @@ describe('the thread detail', () => {
     ['another runner', {}, { conductor: 'c2' }],
     ['a deleted runner', {}, { conductor: null, conductor_label: null }],
     ['no checkout', { noCheckout: true }, {}],
-  ])('offers no end with %s', async (_name, site, over) => {
-    const { context } = open({ ...site, tools: read(over) });
+  ])('offers no end and no resume with %s', async (_name, site, over) => {
+    for (const state of ['running', 'ended']) {
+      const { context } = open({ ...site, tools: read({ ...over, state }) });
+      const { screen, keys } = await show(new ThreadDetailScreen(), context);
+      expect(keys()).not.toMatch(/(end|resume) thread/);
+      expect(screen.actionForInput('x')).toBeUndefined();
+      expect(screen.actionForInput('r')).toBeUndefined();
+    }
+  });
+
+  it('resumes an ended thread once it is confirmed, then shows the new state', async () => {
+    const { context, calls } = open({ tools: read({ state: 'ended' }) });
     const { screen, keys } = await show(new ThreadDetailScreen(), context);
-    expect(keys()).not.toContain('x end thread');
+    expect(keys()).toContain('r resume thread');
     expect(screen.actionForInput('x')).toBeUndefined();
+    const action = screen.actionForInput('r') as { result: ConfirmRequest };
+    const prompt = await action.result.prepare(context);
+    expect(prompt.message).toContain('Why is the build slow?');
+    expect(calls('bakers_thread_resume')).toEqual([]);
+    const result = await prompt.confirm?.(context, []);
+    expect(calls('bakers_thread_resume')).toEqual([{ thread: THREAD }]);
+    screen.receiveResult(result, context);
+    await settle();
+    expect(calls('bakers_thread_read')).toHaveLength(2);
+  });
+
+  it.each([
+    'new',
+    'waiting',
+    'running',
+  ])('offers no resume while the thread is %s', async (state) => {
+    const { context } = open({ tools: read({ state }) });
+    const { screen, keys } = await show(new ThreadDetailScreen(), context);
+    expect(keys()).not.toContain('resume thread');
+    expect(screen.actionForInput('r')).toBeUndefined();
   });
 
   it('ends the thread once it is confirmed, then shows the new state', async () => {
