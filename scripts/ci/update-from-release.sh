@@ -76,6 +76,8 @@ $types->getStorage("bb_run")->create(["ticket_id" => $ticket->id(), "state" => "
 foreach (["update-own" => ["vpn_joined" => TRUE], "update-direct" => ["direct_url" => "ssh://user@100.64.0.10:22"]] as $host_key => $address) {
   $types->getStorage("bb_machine")->create(["name" => $host_key, "host_key" => $host_key, "owner_user_id" => $member->id()] + $address)->save();
 }
+// A runner that never reported its executor.
+$types->getStorage("bb_conductor")->create(["conductor_id" => "update-runner", "label" => "Update runner", "project_id" => $project->id(), "owner_user_id" => $member->id()])->save();
 // Worklogs open, in a draft and in a billed sheet, where the release has billing sheets.
 $account = $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]);
 $account = reset($account);
@@ -136,6 +138,11 @@ $runs = $types->getStorage("bb_run")->loadByProperties(["ticket_id" => $ticket->
 $run = reset($runs) ?: throw new \RuntimeException("run lost");
 $kept = [$run->bundle(), $run->get("state")->value, (int) $run->get("tokens")->value, $run->getErrorLog()];
 $kept === ["ticket", "failed", 4321, "update error log"] ?: throw new \RuntimeException("run changed: " . json_encode($kept));
+// Neither a released runner nor its runs have an executor or runtime: unknown, not a guess.
+$runners = $types->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "update-runner"]);
+$runner = reset($runners) ?: throw new \RuntimeException("runner lost");
+$unknown = [$runner->get("executor")->value, $run->get("executor")->value, $run->get("runtime")->value];
+$unknown === [NULL, NULL, NULL] ?: throw new \RuntimeException("executor or runtime not empty: " . json_encode($unknown));
 // bakers builds the private network address from the state; the direct one is stored.
 foreach (["update-own" => [NULL, TRUE, "ssh://bakers@bb-update-own"], "update-direct" => ["ssh://user@100.64.0.10:22", FALSE, "ssh://user@100.64.0.10:22"]] as $host_key => $expected) {
   $machines = $types->getStorage("bb_machine")->loadByProperties(["host_key" => $host_key]);

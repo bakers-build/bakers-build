@@ -30,6 +30,9 @@ final class BbRunAccessControlHandler extends EntityAccessControlHandler {
     'worktree_kept',
     // Chosen agent id, persisted by the conductor at dispatch.
     'agent',
+    // Plugin ids of where the run works, written before its agent starts.
+    'executor',
+    'runtime',
     // `log` and `error_log` are the raw payload fields the conductor PATCHes;
     // preSave() writes each one through to a private file and clears it, so
     // the row never carries the payload. The six file/checksum/byte-count

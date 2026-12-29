@@ -12,7 +12,7 @@
 
    The agent calls `bakers_thread_create` and `bakers_thread_start` ([tools](/cli/tools)).
 
-2. **Open its terminal.** The name starts with `Thread` and carries the title. The executor pages above say how to open it, also over SSH.
+2. **Open its terminal.** Its name is `Thread` plus the title; in herdr [its place varies](/addons/bakers-ui/usage#where-herdr-opens-a-thread). The executor pages explain how, also over SSH.
 
 3. **End it.** Press `x` on it in `bakers ui`, ask your agent, or close its terminal.
 

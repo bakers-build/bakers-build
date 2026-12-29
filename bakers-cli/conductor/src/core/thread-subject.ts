@@ -1,3 +1,4 @@
+import { loadRunClone } from '@bakers-build/core';
 import type { BbExecutor, SpawnThreadInput } from '../plugins/executor.js';
 import type { ResolvedAgent } from '../plugins/plugins.js';
 import type {
@@ -15,6 +16,7 @@ import {
   type SlotChoice,
   selectSlot,
 } from '../plugins/slot-catalog.js';
+import { THREAD_PROMPT_START } from '../plugins/thread-prompt.js';
 import type { ToolBinding } from '../plugins/tools.js';
 import type { EnsuredWorkspace } from '../plugins/workspace.js';
 import type { ConductorFileConfig } from '../types.js';
@@ -34,6 +36,11 @@ export interface ThreadHost extends ThreadWorktreeHost {
   executor: BbExecutor | undefined;
   agents: ResolvedAgent[];
   runtimes: SlotCatalog<RuntimePlugin>;
+  /** The worktree a thread about this ticket opens at; none: the main checkout. */
+  ticketPlace(ticket: {
+    uuid: string;
+    branchName: string;
+  }): Promise<string | undefined>;
   /** Runs git work of the checkout one at a time. */
   serialGit<T>(fn: () => Promise<T>): Promise<T>;
   /** The core run env of a project, without anything of a ticket. */
@@ -51,6 +58,9 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   readonly key: string;
   private thread: Thread | undefined;
   private copied = false;
+  private worktree: SpawnThreadInput['worktree'];
+  /** The agent stands in its ticket's worktree. */
+  private atTicket = false;
   /** Whether a worktree and branch of its own may exist, also when their creation failed. */
   mayHaveWorktree = false;
 
@@ -190,22 +200,42 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     return !this.t.branchName && !entries[this.chooseRuntime().alias]?.isolates;
   }
 
+  override get isGuest(): boolean {
+    return this.atTicket;
+  }
+
   env(): Promise<Record<string, string>> {
     return this.host.projectEnv(this.t, this.run.runUuid);
   }
 
   async ensureWorkspace(runtime: RuntimePlugin): Promise<EnsuredWorkspace> {
     const { t, host } = this;
-    const { branchName } = t;
-    if (branchName)
-      return host.serialGit(() =>
+    const { branchName, ticket } = t;
+    if (branchName) {
+      const ws = await host.serialGit(() =>
         createThreadWorktree(host, { ...t, branchName }, () => {
           this.mayHaveWorktree = true;
         }),
       );
+      this.worktree = { path: ws.path, branch: branchName, own: true };
+      return ws;
+    }
+    if (ticket) {
+      // Under the lock, so a run of the ticket that changes its worktree comes before or after.
+      const path = await host.serialGit(() => host.ticketPlace(ticket));
+      if (path) this.worktree = { path, branch: ticket.branchName, own: false };
+    }
     const { checkoutRoot } = host;
-    if (!runtime.isolates)
-      return { path: checkoutRoot, instructions: null, created: false };
+    if (!runtime.isolates) {
+      // A sandboxed run can write harness settings there, whose hooks would run on this host.
+      this.atTicket = !!this.worktree && !loadRunClone(this.worktree.path);
+      return {
+        path:
+          this.atTicket && this.worktree ? this.worktree.path : checkoutRoot,
+        instructions: null,
+        created: false,
+      };
+    }
     const clone = createThreadCopy(checkoutRoot, this.key);
     this.copied = true;
     return { path: clone.workspace, instructions: null, created: true, clone };
@@ -250,7 +280,7 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
 
   prompt(): string {
     const { title, projectName, branchName, ticket } = this.t;
-    const intro = `This is a thread, a conversation with the person at this terminal. Its title is ${JSON.stringify(title)}, its project is ${JSON.stringify(projectName ?? this.host.config.project)}.`;
+    const intro = `${THREAD_PROMPT_START} Its title is ${JSON.stringify(title)}, its project is ${JSON.stringify(projectName ?? this.host.config.project)}.`;
     const start =
       'Start by asking what they want to know, unless the title already asks it.';
     if (branchName)
@@ -266,10 +296,23 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     return [
       intro,
       ...this.ticketNote(),
-      `${this.copied ? "You are in a throwaway copy of the current commit of the project's checkout, without uncommitted or ignored files." : "You are in the project's own checkout, which that person uses too."} ${ticket ? 'No workflow applies' : 'No ticket and no workflow applies'} here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.`,
+      `${this.whereabouts()} ${ticket ? 'No workflow applies' : 'No ticket and no workflow applies'} here: skip project instructions that are about working on a ticket, such as WORKFLOW.md.`,
       `${this.copied ? 'Read, explain and try things out, but everything you change here is lost when the thread ends, commits too: tell the person so before you change something.' : 'You were started without write access: read and explain, but change no code, branch or worktree.'} When something should change, propose a ticket for it and create it once the person agrees.`,
       start,
     ].join('\n\n');
+  }
+
+  /** Where an agent without its own worktree stands. */
+  private whereabouts(): string {
+    const identifier = this.t.ticket?.identifier;
+    if (this.atTicket)
+      return `You are in the worktree of the ticket ${identifier}, which its runs use too.`;
+    const here = this.copied
+      ? "You are in a throwaway copy of the current commit of the project's checkout, without uncommitted or ignored files."
+      : "You are in the project's own checkout, which that person uses too.";
+    return this.worktree && !this.copied
+      ? `${here} The work of ${identifier} is in its own worktree, ${this.worktree.path}: read it there.`
+      : here;
   }
 
   /** The host's own text is about a worktree, so it needs one; a text the machine configured stays. */
@@ -290,8 +333,9 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     };
   }
 
-  override launchFields(): Pick<SpawnThreadInput, 'thread'> {
+  override launchFields(): Pick<SpawnThreadInput, 'thread' | 'worktree'> {
     const { uuid, title } = this.t;
-    return { thread: { uuid, title } };
+    const { worktree } = this;
+    return { thread: { uuid, title }, ...(worktree ? { worktree } : {}) };
   }
 }

@@ -1155,6 +1155,17 @@ describe('DrupalBbRemote', () => {
     expect(body.data.attributes.ssh_user).toBe(ssh_user);
   });
 
+  it('sends the executor with each registration and heartbeat', async () => {
+    const post = vi.fn(async () => ({ data: { id: 'uuid' } }));
+    const remote = new DrupalBbRemote(fakeClient({ post }));
+    const reg = { ...takeoverReg, executor: 'herdr-core' };
+    await remote.registerConductor(reg);
+    await remote.heartbeat(reg, 0);
+    expect(post.mock.calls.map(([, body]) => body)).toMatchObject(
+      Array(2).fill({ data: { attributes: { executor: 'herdr-core' } } }),
+    );
+  });
+
   it('registerConductor turns a takeover 409 into the offered conductors', async () => {
     const detail = 'Take over "cw-framework", or start a new conductor.';
     const post = vi.fn(async () => {
@@ -1413,6 +1424,18 @@ describe('DrupalBbRemote', () => {
     await remote.saveWorktree('run-1', '/wt/bb-1');
     expect(update.mock.calls).toEqual([
       ['bb_run/ticket', 'run-1', { attributes: { worktree_path: '/wt/bb-1' } }],
+    ]);
+  });
+
+  it('savePlugins patches executor and runtime alone, so an older server refuses nothing else', async () => {
+    const update = vi.fn(async () => fakeResource('x'));
+    const remote = new DrupalBbRemote(fakeClient({ update }));
+    const plugins = { executor: 'herdr-core', runtime: 'sbx' };
+    await remote.savePlugins('run-1', plugins);
+    await remote.threads.savePlugins?.('run-2', plugins);
+    expect(update.mock.calls).toEqual([
+      ['bb_run/ticket', 'run-1', { attributes: plugins }],
+      ['bb_run/thread', 'run-2', { attributes: plugins }],
     ]);
   });
 
@@ -2658,19 +2681,21 @@ describe('DrupalBbRemote threads', () => {
     expect(await read(null)).not.toHaveProperty('ticket');
   });
 
-  it("reads a thread's branch without what the thread refers to", async () => {
-    const branchOf = (branch_name: unknown) => {
+  it("reads a thread's branch and ticket without what the thread refers to", async () => {
+    const placeOf = (branch_name: unknown, ticket: unknown) => {
       const get = vi.fn(async () => ({
         data: {
           id: 'thr-9',
           attributes: { branch_name },
-          relationships: { ticket_id: { data: { type: 't', id: 'tick' } } },
+          relationships: { ticket_id: { data: ticket } },
         },
       }));
-      return new DrupalBbRemote(fakeClient({ get })).threads.branchOf('thr-9');
+      return new DrupalBbRemote(fakeClient({ get })).threads.placeOf('thr-9');
     };
-    expect(await branchOf('thread/0123456789ab')).toBe('thread/0123456789ab');
-    expect(await branchOf(null)).toBeUndefined();
+    expect(
+      await placeOf('thread/0123456789ab', { type: 't', id: 'tick' }),
+    ).toEqual({ branchName: 'thread/0123456789ab', ticketUuid: 'tick' });
+    expect(await placeOf(null, null)).toEqual({});
   });
 
   it('writes a thread run to the thread resource', async () => {

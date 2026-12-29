@@ -156,9 +156,11 @@ export type {
   LeftoverTicket,
   OpenThreadRun,
   RunMetrics,
+  RunPlugins,
   RunWriteAttributes,
   SiteToolClient,
   Thread,
+  ThreadPlace,
   ThreadRemote,
   Ticket,
   TicketMetric,
@@ -186,6 +188,10 @@ export {
   sandboxFailures,
   systemSandboxHost,
 } from './plugins/sandbox-preflight.js';
+export {
+  isThreadSession,
+  THREAD_PROMPT_START,
+} from './plugins/thread-prompt.js';
 export type {
   AddonToolHost,
   AddonTools,

@@ -29,7 +29,7 @@ When the ticket is done, the reaper runs `after_done`, then `workspace.remove(br
 
 ## Write an executor
 
-Import `BbExecutor`, `ExecutorPlugin` and `SpawnRunInput` from `@bakers-build/conductor/contract`. A plugin has `kind: 'executor'`, an `id`, `requiredModules` and an async `createExecutor(config, deps)` factory. An optional `preflight()` returns `{ ok: true }` or `{ ok: false, cause, fix }`: the runner asks it before each claim and claims nothing while it fails, and `bakers runner check` prints it. The factory returns an executor implementing the methods below.
+Import `BbExecutor`, `ExecutorPlugin` and `SpawnRunInput` from `@bakers-build/conductor/contract`. A plugin has `kind: 'executor'`, an `id`, `requiredModules` and an async `createExecutor(config, deps)` factory. Clients read the `id` on runners and runs, so keep it stable. An optional `preflight()` returns `{ ok: true }` or `{ ok: false, cause, fix }`: the runner asks it before each claim and claims nothing while it fails, and `bakers runner check` prints it. The factory returns an executor implementing the methods below.
 
 The [new client tutorial](/addons/build/connect-a-new-client) implements an adapter with two client CLI commands: start and close. For a shipped implementation, inspect `bakers-cli/addons/herdr-core/src/index.ts`. A detached process with empty cleanup methods is not a complete executor: it would leave agents running and cannot recover its terminals after restart.
 
@@ -48,9 +48,10 @@ Label each terminal with the branch and run id when you start it, so `cleanupRun
 
 ### Threads
 
-A [thread](/get-started/daily-work/talk-in-a-thread) runs in the project checkout, or at `workspacePath` in its own worktree or, when its label names a runtime that isolates, in a copy, and has no ticket. To host threads, add `createThreadExecutor(config, deps)` to the plugin. It returns a second `BbExecutor`, whose `startRun` gets `SpawnThreadInput`: `thread.uuid` and `thread.title` in place of `ticket`. The runner calls `cleanupRun(thread.uuid, runId)` to end it.
+A [thread](/get-started/daily-work/talk-in-a-thread) runs at `workspacePath`: the project checkout, its own worktree, the worktree of the ticket it is about, or, when its label names a runtime that isolates, a copy. It is no ticket run. To host threads, add `createThreadExecutor(config, deps)` to the plugin. It returns a second `BbExecutor`, whose `startRun` gets `SpawnThreadInput`: `thread.uuid` and `thread.title` in place of `ticket`. The runner calls `cleanupRun(thread.uuid, runId)` to end it.
 
 - Start the terminal's name with `Thread` and add the title. Two threads may share a title, so find a terminal by the UUID too.
+- **`capabilities().placesThreads`** is optional. With `true` you open the terminal at `input.worktree` (`path`, `branch` and whether it is the thread's `own`): beside the runs of the ticket the thread is about, or at its own worktree. Absent, the place is the main checkout. Start the agent in `workspacePath` all the same; it can be another directory. The runner then keeps a closed ticket's worktree until such a thread ends. Without the capability a thread about a ticket opens in the checkout.
 - Close only this thread's terminal; the checkout is the user's own, and the runner removes the thread's worktree itself, through the workspace addon's `remove`.
 - Here `cleanupRun` throws when it could not look for the terminal, read the answer or close it. The runner keeps the run open and calls again on its next tick. A terminal that is already gone is still a quiet no-op.
 - **`hasTerminal(thread.uuid)`** is optional. It says whether the terminal of a running thread still exists; on the second `false` in a row the runner ends the thread with the reason *its terminal is gone*. Throw when the client cannot be asked or its answer cannot be read: the thread then stays *running*. Without the method a lost terminal goes unnoticed.

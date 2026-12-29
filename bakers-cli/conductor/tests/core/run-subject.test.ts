@@ -167,6 +167,51 @@ describe('dispatch of a subject that is not a ticket', () => {
     expect(s.hooks).toEqual([]);
   });
 
+  it('records executor and runtime in one write before the agent starts', async () => {
+    const order: string[] = [];
+    const s = setup(async () => {
+      order.push('start');
+    });
+    const save = vi
+      .spyOn(s.remote, 'savePlugins')
+      .mockImplementation(async () => {
+        order.push('save');
+      });
+
+    await s.conductor.dispatchOrFail(s.subject);
+
+    expect(save.mock.calls).toEqual([
+      ['r-uuid', { executor: 'fake', runtime: 'host' }],
+    ]);
+    expect(order).toEqual(['save', 'start']);
+  });
+
+  it('starts the agent although the server refuses executor and runtime', async () => {
+    const started: SpawnRunInputBase[] = [];
+    const s = setup(async (input) => {
+      started.push(input);
+    });
+    vi.spyOn(s.remote, 'savePlugins').mockRejectedValue(new Error('422'));
+
+    await s.conductor.dispatchOrFail(s.subject);
+
+    expect(started).toHaveLength(1);
+    expect(s.remote.calls.markFailed).toEqual([]);
+  });
+
+  it('records neither when no runtime could be chosen', async () => {
+    const s = setup(async () => {});
+    const save = vi.spyOn(s.remote, 'savePlugins');
+    s.subject.chooseRuntime = () => {
+      throw new Error('no such runtime');
+    };
+
+    await s.conductor.dispatchOrFail(s.subject);
+
+    expect(save).not.toHaveBeenCalled();
+    expect(s.remote.calls.markFailed).toHaveLength(1);
+  });
+
   it('marks the run failed when the start fails', async () => {
     const s = setup(async () => {
       throw new Error('no terminal');
