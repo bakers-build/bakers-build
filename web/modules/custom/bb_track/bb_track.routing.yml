@@ -115,6 +115,7 @@ bb_track.account_page:
   defaults:
     _controller: '\Drupal\bb_track\Controller\AccountPageController::page'
     _title_callback: '\Drupal\bb_track\Controller\AccountPageController::title'
+    _description: 'Budget, hours and people of this billing account.'
   requirements:
     _entity_access: 'bb_project.update'
     bb_track_account: '\d+'
@@ -202,7 +203,7 @@ bb_track.workspace.insights_billing:
   defaults:
     _controller: '\Drupal\bb_track\Controller\BillingReportController::page'
     _title: 'Insights'
-    _description: 'Hours per billing account, project and ticket. Amounts are on the billing sheets.'
+    _description: 'Hours per billing account, project and ticket; amounts are on the billing sheets.'
   requirements:
     _bb_workspace_permission: 'view bakers figure workspace_overview'
 
