@@ -29,7 +29,7 @@ The project's **Billing** tab lists the active accounts for those who may edit t
 
 ### Account page
 
-`/<workspace>/project/<project>/accounts/<id>` shows the same figures as the list and the tools, with the course over time and each person's total. "—" means no rate or budget is set; red marks an exceeded budget. With a monthly reset or a monthly fee, the key figures cover the current month. A month is as finished as its least finished time: Open, then Draft, then Billed. **Edit** opens the account's dialog, **Release** releases a fee and records you and the time. **Make default** books every ticket without its own account here; an account linked to tickets does not offer it. **Archive** ends new bookings and keeps the old ones; the default does not offer it. An archived account offers none of these.
+`/<workspace>/project/<project>/accounts/<id>` shows those who may edit the project the same figures as the list and the tools, with the course over time and each person's total. "—" means no rate or budget is set; red marks an exceeded budget. With a monthly reset or a monthly fee, the key figures cover the current month. A month is as finished as its least finished time: Open, then Draft, then Billed. **Edit** opens the account's dialog, **Release** releases a fee and records you and the time. **Make default** books every ticket without its own account here; an account linked to tickets does not offer it. **Archive** ends new bookings and keeps the old ones; the default does not offer it. An archived account offers none of these.
 
 ### Fees
 
