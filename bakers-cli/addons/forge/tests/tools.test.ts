@@ -1636,6 +1636,124 @@ describe('forge tools for a run clone', () => {
     expect(markerRan(f)).toBe(false);
   });
 
+  /** A run that pushed its commit, then amended it. */
+  async function rewritten() {
+    const c = cloned();
+    const pushed = c.commit('feature.txt');
+    await c.tools.forge_push!(request({}, c.workspace));
+    c.run(...ident, 'commit', '-q', '--amend', '-m', 'reworded');
+    return { ...c, pushed, tip: c.run('rev-parse', 'HEAD') };
+  }
+  /** Where the remote, the parent's ticket branch and the run clone record stand. */
+  const positions = (f: ReturnType<typeof gitFixture>, workspace: string) => ({
+    remote: f.remoteSha(RUN.branchName),
+    parent: git(f.clone, 'rev-parse', RUN.branchName),
+    record: loadRunClone(workspace)?.expected,
+  });
+  /** Someone else pushes a commit on top of the remote ticket branch. */
+  const foreignPush = (f: ReturnType<typeof gitFixture>) => {
+    const other = join(f.root, 'other');
+    git(
+      f.root,
+      'clone',
+      '-q',
+      '-b',
+      RUN.branchName,
+      `file://${f.remote}`,
+      other,
+    );
+    const sha = f.commit(other, 'foreign');
+    git(other, 'push', '-q', 'origin', RUN.branchName);
+    return sha;
+  };
+  const LEASE = { force_with_lease: true };
+
+  it('forge_push with a lease replaces the remote branch after the run rewrote pushed commits', async () => {
+    const { f, workspace, run, tip, tools } = await rewritten();
+
+    const result = JSON.parse(
+      (await tools.forge_push!(request(LEASE, workspace))).text,
+    );
+
+    expect(result).toEqual({ branch: RUN.branchName, sha: tip });
+    expect(positions(f, workspace)).toEqual({
+      remote: tip,
+      parent: tip,
+      record: tip,
+    });
+    expect(run('rev-parse', `origin/${RUN.branchName}`)).toBe(tip);
+  });
+
+  it('forge_push without a lease refuses rewritten commits, naming force_with_lease', async () => {
+    const { f, workspace, tools } = await rewritten();
+    const before = positions(f, workspace);
+
+    const err = await tools.forge_push!(request({}, workspace)).catch(
+      (e: Error) => e,
+    );
+
+    expect((err as Error).message).toContain('force_with_lease');
+    expect((err as Error).message).not.toContain('merge-base');
+    expect(positions(f, workspace)).toEqual(before);
+  });
+
+  it.each([
+    ['not fetched', false, false, false],
+    ['fetched', true, false, false],
+    ['named as expected_sha', true, true, false],
+    ['fetched, with nothing new in the run', true, false, true],
+  ])("forge_push with a lease keeps someone else's pushed commit: %s", async (_case, fetched, named, idle) => {
+    const { f, workspace, pushed, run, tools } = await rewritten();
+    if (idle) run('reset', '-q', '--hard', pushed);
+    const foreign = foreignPush(f);
+    if (fetched) await tools.forge_fetch!(request({}, workspace));
+    const before = positions(f, workspace);
+    expect(before.remote).toBe(foreign);
+
+    await expect(
+      tools.forge_push!(
+        request(
+          { ...LEASE, ...(named ? { expected_sha: foreign } : {}) },
+          workspace,
+        ),
+      ),
+    ).rejects.toThrow(fetched ? /merge or rebase onto it/ : /failed to push/);
+
+    expect(positions(f, workspace)).toEqual(before);
+  });
+
+  it.each([
+    ['rewritten', false],
+    ['unchanged', true],
+  ])('forge_push with a lease refuses a ticket branch someone else moved in the parent (run %s)', async (_case, idle) => {
+    const { f, workspace, pushed, run, tools } = await rewritten();
+    if (idle) run('reset', '-q', '--hard', pushed);
+    git(f.clone, 'checkout', '-q', RUN.branchName);
+    git(f.clone, 'reset', '-q', '--hard', pushed);
+    f.commit(f.clone, 'by-hand');
+    const before = positions(f, workspace);
+
+    await expect(tools.forge_push!(request(LEASE, workspace))).rejects.toThrow(
+      /moved/,
+    );
+
+    expect(positions(f, workspace)).toEqual(before);
+  });
+
+  it('forge_push with a lease finishes a push whose answer was lost, after forge_fetch', async () => {
+    const { f, workspace, run, tip, tools } = await rewritten();
+    run('push', '-q', '--force', `file://${f.remote}`, RUN.branchName);
+
+    await tools.forge_fetch!(request({}, workspace));
+    await tools.forge_push!(request(LEASE, workspace));
+
+    expect(positions(f, workspace)).toEqual({
+      remote: tip,
+      parent: tip,
+      record: tip,
+    });
+  });
+
   it('brings one branch into production, then into development once the environment changes', async () => {
     const { f, workspace, run, commit } = cloned();
     const { backend, calls } = fakeBackend({ remote: f.remote, checks: green });

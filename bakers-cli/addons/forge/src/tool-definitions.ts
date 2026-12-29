@@ -32,7 +32,7 @@ export const FORGE_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
   },
   forge_push: {
     description:
-      "Push an owned branch's local head. Fast-forward only, unless force_with_lease: then the remote must still be at expected_sha (default: refs/remotes/origin/<branch>). Bare force does not exist.",
+      "Push an owned branch's local head. Fast-forward only, unless force_with_lease: then the remote must still be at expected_sha (default: refs/remotes/origin/<branch>). After rewriting pushed commits in a run clone, force_with_lease is required; it refuses a remote commit the run does not have, and a refused push changes nothing. Bare force does not exist.",
     input: {
       type: 'object',
       properties: {
