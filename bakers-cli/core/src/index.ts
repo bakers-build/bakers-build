@@ -201,6 +201,7 @@ export {
   alive,
   defaultProcProbe,
   defaultRunProcessProbe,
+  findRunProcesses,
   killRunProcesses,
   type ProcessIdentity,
   type ProcessProbe,
