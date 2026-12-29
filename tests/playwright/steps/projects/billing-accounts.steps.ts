@@ -435,7 +435,7 @@ When('I edit the billing account on its page to external ID {string}', async ({ 
   await openInDialog(page, page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Edit', exact: true }));
   const dialog = page.locator(DIALOG);
   await dialog.getByRole('textbox', { name: 'External ID', exact: true }).fill(externalId);
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByText('Billing account saved.')).toBeVisible();
   await expect(page).toHaveURL(address);
 });
