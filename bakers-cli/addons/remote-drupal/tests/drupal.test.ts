@@ -2436,6 +2436,7 @@ describe('DrupalBbRemote threads', () => {
     await remote.claimNext({ ...claim, acceptsThreads: true });
     await remote.claimNext(claim);
     await remote.claimNext({ ...claim, acceptsThreadLabels: true });
+    await remote.claimNext({ ...claim, acceptsThreadResume: true });
     const sent = vi
       .mocked(api.post)
       .mock.calls.map(
@@ -2446,6 +2447,8 @@ describe('DrupalBbRemote threads', () => {
     expect(sent[0]).not.toHaveProperty('accepts_thread_labels');
     expect(sent[1]).not.toHaveProperty('accepts_threads');
     expect(sent[2]).toMatchObject({ accepts_thread_labels: true });
+    expect(sent[2]).not.toHaveProperty('accepts_thread_resume');
+    expect(sent[3]).toMatchObject({ accepts_thread_resume: true });
   });
 
   it('tells a claimed thread run from a ticket run', async () => {
@@ -2756,6 +2759,42 @@ describe('DrupalBbRemote threads', () => {
     ]);
     expect(api.collection).toHaveBeenCalledWith('bb_run/thread');
     expect(col.where).toHaveBeenCalledWith('closed', '=', '0');
+  });
+
+  it('reads the earlier runs of a thread over several pages, oldest first', async () => {
+    const rows = [
+      ['run-1', 4, { agent: 'claude', worktree_path: '/wt/thread' }],
+      ['run-2', 7, {}],
+      ['run-3', 9, { agent: 'claude' }],
+    ] as const;
+    const filters: string[][] = [];
+    const collection = vi.fn(() => {
+      const col = fakeCollection();
+      let after = 0;
+      vi.mocked(col.where).mockImplementation((path, op, value) => {
+        filters.push([path, op, String(value)]);
+        if (path === 'drupal_internal__id') after = Number(value);
+        return col;
+      });
+      vi.mocked(col.list).mockImplementation(async () =>
+        rows
+          .filter(([, id]) => id > after)
+          .slice(0, 2)
+          .map(([uuid, id, attrs]) =>
+            fakeResource(uuid, { drupal_internal__id: id, ...attrs }),
+          ),
+      );
+      return col;
+    });
+    const { threads } = new DrupalBbRemote(fakeClient({ collection }));
+    expect(await threads.earlierRuns('thr-1', 'run-3')).toEqual([
+      { runUuid: 'run-1', agent: 'claude', worktreePath: '/wt/thread' },
+      { runUuid: 'run-2' },
+    ]);
+    expect(collection).toHaveBeenCalledWith('bb_run/thread');
+    expect(filters.filter(([path]) => path === 'thread_id.id')).toEqual(
+      Array(3).fill(['thread_id.id', '=', 'thr-1']),
+    );
   });
 
   it('takes a server without thread runs as one that has none', async () => {

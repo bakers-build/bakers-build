@@ -19,6 +19,7 @@ import type {
   ConductorFileConfig,
   ConductorRegistration,
   ConductorStatus,
+  EarlierThreadRun,
   FinalizableRun,
   FrozenTicket,
   InboxSnapshot,
@@ -333,6 +334,33 @@ export class DrupalBbRemote implements BbRemote {
         throw err;
       }
     },
+    earlierRuns: async (uuid, runUuid) => {
+      const runs: EarlierThreadRun[] = [];
+      // JSON:API caps a page, and `list` reads one: go on after the last id.
+      for (let after = 0; ; ) {
+        const rows = await this.api
+          .collection(THREAD_RUN)
+          .where('thread_id.id', '=', uuid)
+          .where('drupal_internal__id', '>', String(after))
+          .fields(['drupal_internal__id', 'agent', 'worktree_path'])
+          .sort('drupal_internal__id')
+          .page(50)
+          .list();
+        const last = rows.at(-1);
+        if (!last) return runs;
+        after = Number(last.attr<number>('drupal_internal__id'));
+        for (const r of rows) {
+          if (r.id === runUuid) continue;
+          const agent = r.attr<string>('agent');
+          const worktreePath = r.attr<string>('worktree_path');
+          runs.push({
+            runUuid: r.id,
+            ...(agent ? { agent } : {}),
+            ...(worktreePath ? { worktreePath } : {}),
+          });
+        }
+      }
+    },
     markRunning: (uuid, attrs) => this.writeRunning(THREAD_RUN, uuid, attrs),
     markFailed: async (uuid, errorLog) => {
       await this.api.update(THREAD_RUN, uuid, {
@@ -456,6 +484,7 @@ export class DrupalBbRemote implements BbRemote {
             ? { accepts_threads: true, accepts_thread_worktrees: true }
             : {}),
           ...(c.acceptsThreadLabels ? { accepts_thread_labels: true } : {}),
+          ...(c.acceptsThreadResume ? { accepts_thread_resume: true } : {}),
           machine_id: c.conductorId,
         },
       },

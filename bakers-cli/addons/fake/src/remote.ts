@@ -409,6 +409,7 @@ export class FakeBbRemote implements BbRemote {
   /** Every claimed thread run as the server keeps it. */
   readonly threadRuns: (OpenThreadRun & {
     closed: boolean;
+    agent?: string;
     errorLog?: string;
     worktreeKept?: string;
     plugins?: RunPlugins;
@@ -434,11 +435,16 @@ export class FakeBbRemote implements BbRemote {
       };
     },
     openRuns: async () => this.threadRuns.filter((r) => !r.closed),
-    markRunning: async (uuid) => {
+    earlierRuns: async (uuid, runUuid) =>
+      this.threadRuns.filter(
+        (r) => r.threadUuid === uuid && r.runUuid !== runUuid,
+      ),
+    markRunning: async (uuid, attrs) => {
       const run = this.threadRun(uuid);
       // The server never revives an ended run.
       if (run.state !== 'claimed') throw new Error('the run has ended');
       run.state = 'running';
+      if (attrs?.agent) run.agent = attrs.agent;
     },
     markFailed: async (uuid, errorLog) => {
       const run = this.threadRun(uuid);
