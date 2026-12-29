@@ -64,7 +64,11 @@ final class WorkAssignments {
         throw new \DomainException('Billing account does not belong to this project.');
       }
       $name = AccountValidation::values($values);
-      $billing_account->set('name', $name)->set('active', (bool) ($values['active'] ?? TRUE));
+      // An unchanged name stays as stored, outer spaces included.
+      if ($values['name'] !== $billing_account->get('name')->value) {
+        $billing_account->set('name', $name);
+      }
+      $billing_account->set('active', (bool) ($values['active'] ?? TRUE));
       if (array_key_exists('external_id', $values)) {
         $billing_account->set('external_id', $values['external_id']);
       }

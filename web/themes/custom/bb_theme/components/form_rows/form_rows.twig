@@ -17,7 +17,7 @@
     </div>
     <div class="flex flex-wrap items-center justify-between gap-inline">
       <div>{{ add }}</div>
-      {% if summary %}<p class="m-0 text-body-strong tabular-nums text-text">{{ summary }}</p>{% endif %}
+      {% if summary %}<p data-form-rows-summary aria-live="polite" class="m-0 text-body-strong tabular-nums text-text">{{ summary }}</p>{% endif %}
     </div>
   {% else %}
     {{ entries }}

@@ -143,6 +143,15 @@ final class AccountFiguresTest extends WorkTimeTestBase {
     self::assertSame($this->figures(36000, 7200, NULL, 28800, 0, 0), $this->read()['total']);
     $this->terms(['billing_type' => 'non_billable']);
     self::assertSame($this->figures(NULL, 7200, NULL, NULL, 0, 0), $this->read()['total']);
+    // With a monthly reset only September counts.
+    $this->terms([
+      'billing_type' => 'non_billable',
+      'budget_kind' => 'hours',
+      'budget_value' => '10',
+      'budget_resets_monthly' => TRUE,
+    ]);
+    $this->worklog('2026-09-01', ['seconds' => 3600]);
+    self::assertSame($this->figures(36000, 3600, NULL, 32400, 0, 0), $this->read()['total']);
   }
 
   /**

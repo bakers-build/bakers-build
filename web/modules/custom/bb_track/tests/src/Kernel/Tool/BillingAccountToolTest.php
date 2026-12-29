@@ -137,6 +137,20 @@ final class BillingAccountToolTest extends TimeToolTestBase {
   }
 
   /**
+   * An hours budget of a non-billable account may start anew each month.
+   */
+  public function testNonBillableBudgetResetsMonthly(): void {
+    $written = $this->outputs($this->runTool(self::UPDATE, [
+      'account' => $this->account()->uuid(),
+      'billing_type' => 'non_billable',
+      'budget_kind' => 'hours',
+      'budget_value' => '20',
+      'budget_resets_monthly' => TRUE,
+    ]))['account'];
+    self::assertSame(['non_billable', TRUE], [$written['billing_type'], $written['budget_resets_monthly']]);
+  }
+
+  /**
    * Only editors and billing managers see prices; others find no account.
    */
   public function testOthersFindNothing(): void {
