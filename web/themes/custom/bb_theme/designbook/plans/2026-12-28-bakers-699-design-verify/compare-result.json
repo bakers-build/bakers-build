@@ -1,0 +1,291 @@
+{
+ "issues": [
+  {
+   "id": "DV-1",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-time-and-materials",
+   "checkKey": "billing-account-dialog-time-and-materials",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.12689999999999999 against the threshold 0.02; the tool rates it major.",
+   "details": "FRAMING: the dialog frame is 720 px wide with its own height, the reference 800 px, so every line is offset. Fields, order, texts and values were compared by eye side by side and match."
+  },
+  {
+   "id": "DV-2",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-time-and-materials",
+   "checkKey": "billing-account-dialog-time-and-materials",
+   "severity": "minor",
+   "check": "layout",
+   "file_hint": "components/dialog",
+   "description": "House dialog frame: smaller title, close button, footer with Cancel before Save changes on the right; External ID and Active follow the terms.",
+   "details": "ACCEPTED in the confirmed specification."
+  },
+  {
+   "id": "DV-3",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-time-and-materials",
+   "checkKey": "billing-account-dialog-time-and-materials",
+   "severity": "minor",
+   "check": "typography",
+   "file_hint": "components/segmented_control",
+   "description": "Labels in house style; numbers without thousands separator, dates in the browser format.",
+   "details": "ACCEPTED in the confirmed specification."
+  },
+  {
+   "id": "DV-4",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-time-and-materials",
+   "checkKey": "billing-account-dialog-time-and-materials",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/form_field",
+   "description": "Controls follow the house tokens (38 px instead of 42 px high, 24 px instead of 16 px or 32 px gaps).",
+   "details": "House tokens of every dialog. OPEN: waits for the confirming person."
+  },
+  {
+   "id": "DV-5",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-single",
+   "checkKey": "billing-account-dialog-fixed-single",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.113 against the threshold 0.02; the tool rates it major.",
+   "details": "FRAMING: the dialog frame is 720 px wide with its own height, the reference 800 px, so every line is offset. Fields, order, texts and values were compared by eye side by side and match."
+  },
+  {
+   "id": "DV-6",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-single",
+   "checkKey": "billing-account-dialog-fixed-single",
+   "severity": "minor",
+   "check": "layout",
+   "file_hint": "components/dialog",
+   "description": "House dialog frame: smaller title, close button, footer with Cancel before Save changes on the right; External ID and Active follow the terms.",
+   "details": "ACCEPTED in the confirmed specification."
+  },
+  {
+   "id": "DV-7",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-single",
+   "checkKey": "billing-account-dialog-fixed-single",
+   "severity": "minor",
+   "check": "typography",
+   "file_hint": "components/segmented_control",
+   "description": "Labels in house style; numbers without thousands separator, dates in the browser format.",
+   "details": "ACCEPTED in the confirmed specification."
+  },
+  {
+   "id": "DV-8",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-single",
+   "checkKey": "billing-account-dialog-fixed-single",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/form_field",
+   "description": "Controls follow the house tokens (38 px instead of 42 px high, 24 px instead of 16 px or 32 px gaps).",
+   "details": "House tokens of every dialog. OPEN: waits for the confirming person."
+  },
+  {
+   "id": "DV-9",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-milestones",
+   "checkKey": "billing-account-dialog-fixed-milestones",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.15380000000000002 against the threshold 0.02; the tool rates it major.",
+   "details": "FRAMING: the dialog frame is 720 px wide with its own height, the reference 800 px, so every line is offset. Fields, order, texts and values were compared by eye side by side and match."
+  },
+  {
+   "id": "DV-10",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-milestones",
+   "checkKey": "billing-account-dialog-fixed-milestones",
+   "severity": "minor",
+   "check": "layout",
+   "file_hint": "components/dialog",
+   "description": "House dialog frame: smaller title, close button, footer with Cancel before Save changes on the right; External ID and Active follow the terms.",
+   "details": "ACCEPTED in the confirmed specification."
+  },
+  {
+   "id": "DV-11",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-milestones",
+   "checkKey": "billing-account-dialog-fixed-milestones",
+   "severity": "minor",
+   "check": "typography",
+   "file_hint": "components/segmented_control",
+   "description": "Labels in house style; numbers without thousands separator, dates in the browser format.",
+   "details": "ACCEPTED in the confirmed specification."
+  },
+  {
+   "id": "DV-12",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-milestones",
+   "checkKey": "billing-account-dialog-fixed-milestones",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/form_field",
+   "description": "Controls follow the house tokens (38 px instead of 42 px high, 24 px instead of 16 px or 32 px gaps).",
+   "details": "House tokens of every dialog. OPEN: waits for the confirming person."
+  },
+  {
+   "id": "DV-13",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-milestones",
+   "checkKey": "billing-account-dialog-fixed-milestones",
+   "severity": "minor",
+   "check": "layout",
+   "file_hint": "components/form_rows",
+   "description": "Lines between the milestone rows, the fee head right-aligned over its right-aligned amounts; the reference has no lines and a left-aligned head.",
+   "details": "Shared rows component. OPEN: waits for the confirming person."
+  },
+  {
+   "id": "DV-14",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-monthly",
+   "checkKey": "billing-account-dialog-fixed-monthly",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.115 against the threshold 0.02; the tool rates it major.",
+   "details": "FRAMING: the dialog frame is 720 px wide with its own height, the reference 800 px, so every line is offset. Fields, order, texts and values were compared by eye side by side and match."
+  },
+  {
+   "id": "DV-15",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-monthly",
+   "checkKey": "billing-account-dialog-fixed-monthly",
+   "severity": "minor",
+   "check": "layout",
+   "file_hint": "components/dialog",
+   "description": "House dialog frame: smaller title, close button, footer with Cancel before Save changes on the right; External ID and Active follow the terms.",
+   "details": "ACCEPTED in the confirmed specification."
+  },
+  {
+   "id": "DV-16",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-monthly",
+   "checkKey": "billing-account-dialog-fixed-monthly",
+   "severity": "minor",
+   "check": "typography",
+   "file_hint": "components/segmented_control",
+   "description": "Labels in house style; numbers without thousands separator, dates in the browser format.",
+   "details": "ACCEPTED in the confirmed specification."
+  },
+  {
+   "id": "DV-17",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-monthly",
+   "checkKey": "billing-account-dialog-fixed-monthly",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/form_field",
+   "description": "Controls follow the house tokens (38 px instead of 42 px high, 24 px instead of 16 px or 32 px gaps).",
+   "details": "House tokens of every dialog. OPEN: waits for the confirming person."
+  },
+  {
+   "id": "DV-18",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-non-billable",
+   "checkKey": "billing-account-dialog-non-billable",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.1508 against the threshold 0.02; the tool rates it major.",
+   "details": "FRAMING: the dialog frame is 720 px wide with its own height, the reference 800 px, so every line is offset. Fields, order, texts and values were compared by eye side by side and match."
+  },
+  {
+   "id": "DV-19",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-non-billable",
+   "checkKey": "billing-account-dialog-non-billable",
+   "severity": "minor",
+   "check": "layout",
+   "file_hint": "components/dialog",
+   "description": "House dialog frame: smaller title, close button, footer with Cancel before Save changes on the right; External ID and Active follow the terms.",
+   "details": "ACCEPTED in the confirmed specification."
+  },
+  {
+   "id": "DV-20",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-non-billable",
+   "checkKey": "billing-account-dialog-non-billable",
+   "severity": "minor",
+   "check": "typography",
+   "file_hint": "components/segmented_control",
+   "description": "Labels in house style; numbers without thousands separator, dates in the browser format.",
+   "details": "ACCEPTED in the confirmed specification."
+  },
+  {
+   "id": "DV-21",
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-non-billable",
+   "checkKey": "billing-account-dialog-non-billable",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/form_field",
+   "description": "Controls follow the house tokens (38 px instead of 42 px high, 24 px instead of 16 px or 32 px gaps).",
+   "details": "House tokens of every dialog. OPEN: waits for the confirming person."
+  }
+ ],
+ "compare_artifacts": [
+  {
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-time-and-materials",
+   "reference_subject": "billing-account-dialog-time-and-materials",
+   "reference_view": "desktop",
+   "reference_state": "dialog-time-and-materials",
+   "actual_subject": "billing-account-dialog-time-and-materials",
+   "actual_view": "desktop",
+   "actual_state": "dialog-time-and-materials",
+   "passed": false,
+   "diff_percent": 0.12689999999999999,
+   "severity": "major",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/references/80b95f896b6ae27e/e68f98d08a0f5af6/desktop--billing-account-dialog-time-and-materials--dialog-time-and-materials.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/references/289057f9e2d6f7d2/6eff9bd82dfdf6d3/desktop--billing-account-dialog-time-and-materials--dialog-time-and-materials.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/plans/2026-12-28-bakers-699-design-verify/diff-billing-account-dialog-time-and-materials.png"
+  },
+  {
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-single",
+   "reference_subject": "billing-account-dialog-fixed-single",
+   "reference_view": "desktop",
+   "reference_state": "dialog-fixed-single",
+   "actual_subject": "billing-account-dialog-fixed-single",
+   "actual_view": "desktop",
+   "actual_state": "dialog-fixed-single",
+   "passed": false,
+   "diff_percent": 0.113,
+   "severity": "major",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/references/80b95f896b6ae27e/e68f98d08a0f5af6/desktop--billing-account-dialog-fixed-single--dialog-fixed-single.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/references/e0ce755b4f6b0673/02176a3b7f7af163/desktop--billing-account-dialog-fixed-single--dialog-fixed-single.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/plans/2026-12-28-bakers-699-design-verify/diff-billing-account-dialog-fixed-single.png"
+  },
+  {
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-milestones",
+   "reference_subject": "billing-account-dialog-fixed-milestones",
+   "reference_view": "desktop",
+   "reference_state": "dialog-fixed-milestones",
+   "actual_subject": "billing-account-dialog-fixed-milestones",
+   "actual_view": "desktop",
+   "actual_state": "dialog-fixed-milestones",
+   "passed": false,
+   "diff_percent": 0.15380000000000002,
+   "severity": "major",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/references/80b95f896b6ae27e/e68f98d08a0f5af6/desktop--billing-account-dialog-fixed-milestones--dialog-fixed-milestones.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/references/6ff6296b34d59997/d6e43a992c49b04c/desktop--billing-account-dialog-fixed-milestones--dialog-fixed-milestones.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/plans/2026-12-28-bakers-699-design-verify/diff-billing-account-dialog-fixed-milestones.png"
+  },
+  {
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-fixed-monthly",
+   "reference_subject": "billing-account-dialog-fixed-monthly",
+   "reference_view": "desktop",
+   "reference_state": "dialog-fixed-monthly",
+   "actual_subject": "billing-account-dialog-fixed-monthly",
+   "actual_view": "desktop",
+   "actual_state": "dialog-fixed-monthly",
+   "passed": false,
+   "diff_percent": 0.115,
+   "severity": "major",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/references/80b95f896b6ae27e/e68f98d08a0f5af6/desktop--billing-account-dialog-fixed-monthly--dialog-fixed-monthly.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/references/4e9cc71693d1e920/4031e5b761d60d78/desktop--billing-account-dialog-fixed-monthly--dialog-fixed-monthly.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/plans/2026-12-28-bakers-699-design-verify/diff-billing-account-dialog-fixed-monthly.png"
+  },
+  {
+   "story_id": "designbook-sections-projects-scenes--billing-account-dialog-non-billable",
+   "reference_subject": "billing-account-dialog-non-billable",
+   "reference_view": "desktop",
+   "reference_state": "dialog-non-billable",
+   "actual_subject": "billing-account-dialog-non-billable",
+   "actual_view": "desktop",
+   "actual_state": "dialog-non-billable",
+   "passed": false,
+   "diff_percent": 0.1508,
+   "severity": "major",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/references/80b95f896b6ae27e/e68f98d08a0f5af6/desktop--billing-account-dialog-non-billable--dialog-non-billable.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/references/74d478d071dbc7d7/408117063f9810fb/desktop--billing-account-dialog-non-billable--dialog-non-billable.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-699-billing-accoun/web/themes/custom/bb_theme/designbook/plans/2026-12-28-bakers-699-design-verify/diff-billing-account-dialog-non-billable.png"
+  }
+ ]
+}
