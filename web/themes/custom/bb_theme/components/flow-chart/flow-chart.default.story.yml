@@ -12,45 +12,59 @@ props:
       done: '78'
     open_at: null
     sections:
-      - label: Mon 12
+      - label: '12'
+        title: Mon 12 Oct
         new: 14
         done: 12
+        backlog: '+2'
         open: 50
         running: false
         cut: false
-      - label: Tue 13
+      - label: '13'
+        title: Tue 13 Oct
         new: 22
         done: 10
+        backlog: '+12'
         open: 62
         running: false
         cut: false
-      - label: Wed 14
+      - label: '14'
+        title: Wed 14 Oct
         new: 11
         done: 13
+        backlog: '-2'
         open: 60
         running: false
         cut: false
-      - label: Thu 15
+      - label: '15'
+        title: Thu 15 Oct
         new: 9
         done: 18
+        backlog: '-9'
         open: 51
         running: false
         cut: false
-      - label: Fri 16
+      - label: '16'
+        title: Fri 16 Oct
         new: 15
         done: 21
+        backlog: '-6'
         open: 45
         running: false
         cut: false
-      - label: Sat 17
+      - label: '17'
+        title: Sat 17 Oct
         new: 4
         done: 3
+        backlog: '+1'
         open: 46
         running: false
         cut: false
-      - label: Sun 18
+      - label: '18'
+        title: Sun 18 Oct
         new: 2
         done: 1
+        backlog: '+1'
         open: 47
         running: false
         cut: false

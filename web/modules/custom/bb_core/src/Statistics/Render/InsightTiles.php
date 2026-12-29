@@ -9,7 +9,8 @@ namespace Drupal\bb_core\Statistics\Render;
  *
  * Counts and sums compare in percent, ratios and means compare absolutely.
  * A ratio or mean resting on fewer than five tickets is withheld as "—" with
- * its sample size, and never compared.
+ * its sample size, and never compared. Only an improvement is coloured; AI
+ * usage is neither good nor bad.
  */
 final class InsightTiles {
 
@@ -42,13 +43,14 @@ final class InsightTiles {
       'source' => 'bb_measurement.closed_tickets',
       'info' => 'Tickets closed in the period (done or cancelled), by their closed date (UTC).',
       'detail' => self::backlog((int) ($current('created_tickets') ?? 0), $closed, $inflow),
-    ], $compared ? self::percent($current('closed_tickets'), $previous('closed_tickets'), (string) ($previous('closed_tickets') ?? '—')) : NULL);
+    ], $compared ? self::percent($current('closed_tickets'), $previous('closed_tickets'), (string) ($previous('closed_tickets') ?? '—')) : NULL, 'up');
 
     $tiles['runs_per_ticket'] = self::sampled(
       $closed,
       'closed tickets',
       self::ratio($current('runs'), $current('closed_tickets')),
       self::ratio($previousSampled('closed_tickets', 'runs'), $previous('closed_tickets')),
+      'down',
       [
         'unit' => 'closed tickets',
         'label' => 'Runs per ticket',
@@ -64,6 +66,7 @@ final class InsightTiles {
       'rated tickets',
       $current('job_rating'),
       $previousSampled('rated_tickets', 'job_rating'),
+      'up',
       [
         'unit' => 'of 5, job rating',
         'label' => 'Rating',
@@ -99,19 +102,21 @@ final class InsightTiles {
    *   The current value.
    * @param int|float|null $previous
    *   The comparison value, NULL for none.
+   * @param string $better
+   *   The direction that is an improvement, `up` or `down`.
    * @param array<string, mixed> $props
    *   The remaining tile props.
    *
    * @return array<string, mixed>
    *   The tile.
    */
-  private static function sampled(int $sample, string $noun, int|float|null $value, int|float|null $previous, array $props): array {
+  private static function sampled(int $sample, string $noun, int|float|null $value, int|float|null $previous, string $better, array $props): array {
     if ($sample < FigureFormat::MIN_SAMPLE || $value === NULL) {
       $detail = 'n = ' . $sample . ' ' . $noun . ' · needs ' . FigureFormat::MIN_SAMPLE;
       return self::tile(['value' => '—', 'tone' => 'muted', 'detail' => $detail] + $props, NULL);
     }
     $comparison = $previous === NULL ? NULL : ['value' => FigureFormat::decimal($previous), 'label' => 'vs'] + FigureFormat::absoluteChange((float) $value, (float) $previous);
-    return self::tile(['value' => FigureFormat::decimal($value)] + $props, $comparison);
+    return self::tile(['value' => FigureFormat::decimal($value)] + $props, $comparison, $better);
   }
 
   /**
@@ -138,8 +143,7 @@ final class InsightTiles {
    * The detail line "236 created · backlog +22": inflow and backlog change.
    */
   private static function backlog(int $created, int $closed, string $inflow): string {
-    $growth = $created - $closed;
-    return $created . ' ' . $inflow . ' · backlog ' . ($growth > 0 ? '+' . $growth : ($growth < 0 ? (string) $growth : '±0'));
+    return $created . ' ' . $inflow . ' · backlog ' . FigureFormat::signed($created - $closed);
   }
 
   /**
@@ -149,14 +153,16 @@ final class InsightTiles {
    *   The tile props; NULL entries are dropped.
    * @param array<string, string>|null $comparison
    *   The comparison, NULL for none.
+   * @param string|null $better
+   *   The direction that is an improvement, NULL for a neutral figure.
    *
    * @return array<string, mixed>
    *   The render array.
    */
-  private static function tile(array $props, ?array $comparison): array {
-    $props = array_filter($props + ['size' => 'kpi'], static fn($value): bool => $value !== NULL);
+  private static function tile(array $props, ?array $comparison, ?string $better = NULL): array {
+    $props = array_filter($props + ['size' => 'kpi', 'grouped' => TRUE], static fn($value): bool => $value !== NULL);
     if ($comparison !== NULL) {
-      $props['comparison'] = $comparison;
+      $props['comparison'] = $comparison + ($comparison['direction'] === $better ? ['tone' => 'good'] : []);
     }
     return ['#type' => 'component', '#component' => 'bb_theme:stat-tile', '#props' => $props];
   }

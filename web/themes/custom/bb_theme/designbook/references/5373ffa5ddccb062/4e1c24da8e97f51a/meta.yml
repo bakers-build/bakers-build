@@ -1,0 +1,31 @@
+{
+ "source": {
+  "kind": "website",
+  "identity": "http://bakers-feat-bakers-701-insights-billi-c89a26f9.ddev.site/bakers/insights/billing-sheets",
+  "revision": "3759195a"
+ },
+ "role": "actual",
+ "elements": [
+  {
+   "id": "drupal-billing-sheets",
+   "locator": {
+    "kind": "css",
+    "value": "main"
+   },
+   "states": [
+    {
+     "name": "billing-sheets",
+     "session": "north-lead"
+    }
+   ],
+   "views": [
+    {
+     "id": "desktop",
+     "width": 1440,
+     "height": 900
+    }
+   ]
+  }
+ ],
+ "assets_dir": "assets"
+}

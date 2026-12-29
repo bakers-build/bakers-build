@@ -4,7 +4,7 @@ props:
   chart:
     state: ready
     label: New vs. done
-    caption: Per day, UTC · 20 Oct is still running
+    caption: Per day, UTC
     ratio: '0.96'
     ratio_label: 'done : new'
     totals:
@@ -13,122 +13,162 @@ props:
     open_at: 13:42 UTC
     sections:
       - label: '1'
+        title: Thu 1 Oct
         new: 9
         done: 10
+        backlog: '-1'
         open: 48
         running: false
         cut: true
       - label: '2'
+        title: Fri 2 Oct
         new: 12
         done: 11
+        backlog: '+1'
         open: 49
         running: false
         cut: false
       - label: '3'
+        title: Sat 3 Oct
         new: 14
         done: 12
+        backlog: '+2'
         open: 51
         running: false
         cut: false
       - label: '4'
+        title: Sun 4 Oct
         new: 11
         done: 12
+        backlog: '-1'
         open: 50
         running: false
         cut: false
       - label: '5'
+        title: Mon 5 Oct
         new: 13
         done: 13
+        backlog: ±0
         open: 50
         running: false
         cut: false
       - label: '6'
+        title: Tue 6 Oct
         new: 6
         done: 5
+        backlog: '+1'
         open: 51
         running: false
         cut: false
       - label: '7'
+        title: Wed 7 Oct
         new: 4
         done: 3
+        backlog: '+1'
         open: 52
         running: false
         cut: false
       - label: '8'
+        title: Thu 8 Oct
         new: 22
         done: 10
+        backlog: '+12'
         open: 64
         running: false
         cut: false
       - label: '9'
+        title: Fri 9 Oct
         new: 24
         done: 11
+        backlog: '+13'
         open: 77
         running: false
         cut: false
       - label: '10'
+        title: Sat 10 Oct
         new: 19
         done: 12
+        backlog: '+7'
         open: 84
         running: false
         cut: false
       - label: '11'
+        title: Sun 11 Oct
         new: 11
         done: 12
+        backlog: '-1'
         open: 83
         running: false
         cut: false
       - label: '12'
+        title: Mon 12 Oct
         new: 14
         done: 13
+        backlog: '+1'
         open: 84
         running: false
         cut: false
       - label: '13'
+        title: Tue 13 Oct
         new: 5
         done: 4
+        backlog: '+1'
         open: 85
         running: false
         cut: false
       - label: '14'
+        title: Wed 14 Oct
         new: 3
         done: 2
+        backlog: '+1'
         open: 86
         running: false
         cut: false
       - label: '15'
+        title: Thu 15 Oct
         new: 8
         done: 19
+        backlog: '-11'
         open: 75
         running: false
         cut: false
       - label: '16'
+        title: Fri 16 Oct
         new: 9
         done: 21
+        backlog: '-12'
         open: 63
         running: false
         cut: false
       - label: '17'
+        title: Sat 17 Oct
         new: 10
         done: 18
+        backlog: '-8'
         open: 55
         running: false
         cut: false
       - label: '18'
+        title: Sun 18 Oct
         new: 12
         done: 11
+        backlog: '+1'
         open: 56
         running: false
         cut: false
       - label: '19'
+        title: Mon 19 Oct
         new: 13
         done: 12
+        backlog: '+1'
         open: 57
         running: false
         cut: false
       - label: '20'
+        title: Tue 20 Oct
         new: 8
         done: 4
+        backlog: '+4'
         open: 61
         running: true
         cut: false

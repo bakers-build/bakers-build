@@ -8,6 +8,8 @@ use Drupal\bb_track\Entity\Account;
 
 /**
  * Stateless content checks shared by every billing-account writer.
+ *
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 final class AccountValidation {
 
@@ -52,7 +54,7 @@ final class AccountValidation {
    */
   private const array SHAPES = [
     'time_material' => ['Time & Materials', ['budget_kind', 'budget_value', 'budget_resets_monthly', 'hourly_rate']],
-    'non_billable' => ['Non-Billable', ['budget_kind', 'budget_value']],
+    'non_billable' => ['Non-Billable', ['budget_kind', 'budget_value', 'budget_resets_monthly']],
     'single' => ['Single fee', [...self::FIXED, 'fixed_fee', 'fee_planned']],
     'milestones' => ['Milestones', self::FIXED],
     'monthly' => ['Monthly fee', [...self::FIXED, 'fixed_fee', 'month_first', 'month_last']],
@@ -188,6 +190,27 @@ final class AccountValidation {
       $terms[$name] = $empty[$name] ?? NULL;
     }
     return $terms;
+  }
+
+  /**
+   * The terms that differ from the stored ones; amounts compare as numbers.
+   *
+   * @param array<string, mixed> $terms
+   *   The new TERMS.
+   * @param array<string, mixed> $stored
+   *   All stored TERMS.
+   *
+   * @return list<string>
+   *   Names of the changed terms.
+   */
+  public static function changed(array $terms, array $stored): array {
+    return array_keys(array_filter(
+      $terms,
+      static fn (mixed $value, string $name): bool => is_numeric($value) && is_numeric($stored[$name])
+        ? (float) $value !== (float) $stored[$name]
+        : $value !== $stored[$name],
+      ARRAY_FILTER_USE_BOTH,
+    ));
   }
 
   /**

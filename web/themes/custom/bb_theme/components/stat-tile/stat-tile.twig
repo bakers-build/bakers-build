@@ -9,9 +9,12 @@
 } %}
 {% set detail_ink = tone == 'critical' ? 'text-state-unassigned-ink' : 'text-text-light' %}
 {% set kpi = size|default('default') == 'kpi' %}
+{#- PLAIN: label, value and detail of a report header, without a surface. -#}
+{% set plain = size|default('default') == 'plain' %}
 {% set tile_classes = kpi
   ? ['stat-tile', 'flex', 'flex-col', 'gap-1.5', 'p-group', 'bg-surface', 'border', 'border-border-2', 'rounded-sm', 'min-w-0']
   : ['stat-tile', 'flex', 'flex-col', 'gap-inline-xs', 'px-stack', 'py-stack', 'bg-surface-2', 'border', 'border-border-2', 'rounded-sm', 'min-w-[120px]'] %}
+{% if plain %}{% set tile_classes = ['stat-tile', 'flex', 'flex-col', 'min-w-0'] %}{% endif %}
 {#- GROUPED (BAKERS-520): one tile of a band that draws the border and the dividers. -#}
 {% if grouped|default(false) %}
   {% set tile_classes = tile_classes|filter(c => c not in ['border', 'border-border-2', 'rounded-sm', 'bg-surface', 'bg-surface-2']) %}
@@ -22,8 +25,11 @@
    Escape (WCAG 1.4.13) and shown again on the next hover or focus. #}
 {# Out of layout at rest, so a tooltip never widens a narrow page. `hidden` is applied only while
    NOT hovered or focused, never shown by a `block` variant: Drupal's unlayered hidden.module.css
-   defines `.hidden` and would beat a layered show variant. #}
-{% set tip_classes = 'absolute left-0 top-full z-10 mt-inline-xs w-max max-w-prose rounded-xs bg-text px-inline py-inline-xs text-meta text-surface pointer-events-none' %}
+   defines `.hidden` and would beat a layered show variant.
+   Positioned by its row, which spans the tile, so it wraps inside the tile and never leaves the page. #}
+{% set tip_classes = 'absolute left-0 top-full z-10 mt-inline-xs w-max max-w-full rounded-xs bg-text px-inline py-inline-xs text-meta text-surface pointer-events-none' %}
+{# The row in use rises above the rows its tooltip covers. #}
+{% set row_classes = 'relative z-20 hover:z-30 focus-within:z-30' %}
 {% set uid = 'stat-tile-' ~ random(1000000) %}
 {#- With a url the whole tile is the link target: a stretched anchor named
     after the figure, beneath the tooltips (z-20) so they stay reachable. -#}
@@ -32,11 +38,11 @@
 {% endif %}
 <div{{ (attributes ?: create_attribute()).addClass(tile_classes).setAttribute('role', 'group').setAttribute('aria-label', tile_name) }}>
   {% if url|default('') is not empty %}<a href="{{ url }}" class="absolute inset-0 z-10 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" aria-label="{{ tile_name }}"></a>{% endif %}
-  {% if kpi %}
-    <span class="flex items-center gap-1.5 text-label text-text-light">
+  {% if kpi or plain %}
+    <span class="{{ row_classes }} flex items-center gap-1.5 text-label text-text-light pointer-events-none">
       <span class="stat-tile__label">{{ label }}</span>
       {% if info %}
-        <span class="relative z-20 inline-flex group" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
+        <span class="inline-flex group pointer-events-auto" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
           <button type="button" class="inline-flex items-center justify-center max-md:min-h-touch max-md:min-w-touch rounded-xs text-text-faint hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" aria-label="About {{ label }}" aria-describedby="{{ uid }}-info">
             {{- include('bb_theme:icon', { name: 'info-circle', size: 'xs' }, with_context = false) -}}
           </button>
@@ -44,9 +50,9 @@
         </span>
       {% endif %}
     </span>
-    <span class="flex items-baseline gap-1.5">
+    <span class="{{ row_classes }} flex items-baseline gap-1.5 pointer-events-none">
       {% if exact %}
-        <span class="relative z-20 inline-flex group" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
+        <span class="inline-flex group pointer-events-auto" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
           <span tabindex="0" aria-describedby="{{ uid }}-exact" class="stat-tile__value text-stat-value rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring {{ tone_map[tone]|default('text-title') }}">{{ value }}</span>
           <span id="{{ uid }}-exact" role="tooltip" class="{{ tip_classes }} not-group-hover:not-group-focus-within:hidden" :class="{ '!hidden': dismissed }">{{ exact }}</span>
         </span>
@@ -56,14 +62,11 @@
       {% if unit %}<span class="text-meta text-text-light">{{ unit }}</span>{% endif %}
     </span>
     {% if comparison %}
-      {% set arrow = comparison.direction == 'up' ? '-rotate-90' : (comparison.direction == 'down' ? 'rotate-90' : '') %}
-      <span class="flex flex-wrap items-center gap-1.5">
-        <span class="inline-flex items-center gap-inline-xs px-1.5 rounded-xs bg-surface-3 text-badge text-text">
-          {{- include('bb_theme:icon', { name: 'arrow-right', size: 'xs', attributes: create_attribute({'aria-hidden': 'true'}).addClass([arrow]|filter(c => c)) }, with_context = false) -}}
-          {{ comparison.delta }}
-        </span>
+      {# The signed delta names the change; the tint only repeats that it is an improvement. #}
+      <span class="{{ row_classes }} flex flex-wrap items-center gap-1.5 pointer-events-none">
+        <span class="inline-flex items-center px-1.5 rounded-xs {{ comparison.tone == 'good' ? 'bg-chart-flow-shrinks' : 'bg-surface-3' }} text-badge text-text">{{ comparison.delta }}</span>
         {% if comparison.exact %}
-          <span class="relative z-20 inline-flex gap-inline-xs group text-meta text-text-light" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
+          <span class="inline-flex gap-inline-xs group pointer-events-auto text-meta text-text-light" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
             {{ comparison.label }}
             <span tabindex="0" aria-describedby="{{ uid }}-previous" class="rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">{{ comparison.value }}</span>
             <span id="{{ uid }}-previous" role="tooltip" class="{{ tip_classes }} not-group-hover:not-group-focus-within:hidden" :class="{ '!hidden': dismissed }">{{ comparison.exact }}</span>
@@ -74,14 +77,14 @@
       </span>
     {% endif %}
     {% if detail and detail_exact %}
-      <span class="relative z-20 inline-flex group" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
+      <span class="{{ row_classes }} flex group" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
         <span tabindex="0" aria-describedby="{{ uid }}-detail" class="text-meta {{ detail_ink }} rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">{{ detail }}</span>
         <span id="{{ uid }}-detail" role="tooltip" class="{{ tip_classes }} not-group-hover:not-group-focus-within:hidden" :class="{ '!hidden': dismissed }">{{ detail_exact }}</span>
       </span>
     {% elseif detail %}
       <span class="text-meta {{ detail_ink }}">{{ detail }}</span>
     {% endif %}
-    {% if not info %}
+    {% if not info and not plain %}
       <span class="stat-tile__source text-data text-text-faint font-mono break-words">{{ source }}</span>
     {% endif %}
   {% else %}

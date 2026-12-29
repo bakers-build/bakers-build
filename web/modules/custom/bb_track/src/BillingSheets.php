@@ -7,9 +7,11 @@ namespace Drupal\bb_track;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Access\BbGroupScopedAccount;
 use Drupal\bb_core\Access\BbRankCapabilityInterface;
+use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
@@ -25,11 +27,16 @@ use Drupal\bb_track\Entity\Worklog;
  * One class by design: all billing sheet locks and rules in one place.
  *
  * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
+ * @SuppressWarnings("PHPMD.TooManyMethods")
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
 final class BillingSheets {
 
   /**
    * Constructs the billing sheet service.
+   *
+   * @SuppressWarnings("PHPMD.ExcessiveParameterList")
    */
   public function __construct(
     private readonly BbRankCapabilityInterface $capability,
@@ -41,6 +48,7 @@ final class BillingSheets {
     private readonly ConfigFactoryInterface $configFactory,
     private readonly AccountFees $fees,
     private readonly AccountFigures $figures,
+    private readonly BbWorkspaceReadScopeInterface $readScope,
   ) {
   }
 
@@ -238,9 +246,10 @@ final class BillingSheets {
   /**
    * The sheet's header, totals, budget, people with rows, and tickets.
    *
-   * A draft reads live from its non-voided worklogs; a billed sheet, voided
-   * or not, reads its snapshot with the live state. Money in cents,
-   * durations in seconds.
+   * A draft reads live from its non-voided worklogs; a billed or voided sheet
+   * reads its snapshot with the live state. A draft voided before voiding
+   * took a snapshot has none and reads 0. Money in cents, durations in
+   * seconds.
    *
    * @return array<string, mixed>
    *   The payload; see the billing sheet task report for its keys.
@@ -305,7 +314,8 @@ final class BillingSheets {
   /**
    * Voids a draft or billed sheet; its worklogs and fees become open again.
    *
-   * The keys stay on the sheet: AccountFees ignores voided sheets.
+   * The keys stay on the sheet: AccountFees ignores voided sheets. A draft
+   * gets its snapshot here, so it keeps the hours and amount it had.
    *
    * Callers check mayManage() first; this method checks no permission.
    *
@@ -319,9 +329,21 @@ final class BillingSheets {
       if ($sheet->get('state')->value === 'voided') {
         throw new \InvalidArgumentException('The billing sheet is already voided.');
       }
-      $this->link($this->memberIds($sheet), NULL, fn(array $ids): bool => !array_diff($ids, $this->memberIds($sheet)));
-      $sheet->set('state', 'voided')->save();
-      return $sheet;
+      $ids = $this->memberIds($sheet);
+      return $this->underOwnerLocks($ids, function () use ($sheet, $ids): BillingSheet {
+        // A worklog edit holds only its owner lock; recheck now that we do.
+        if (array_diff($ids, $this->memberIds($sheet))) {
+          throw new LockContention();
+        }
+        $sheet->set('state', 'voided');
+        // A draft has none yet: keep what it held before its worklogs go.
+        if (!$sheet->get('snapshot')->value) {
+          $sheet->set('snapshot', json_encode($this->live($sheet), JSON_THROW_ON_ERROR));
+        }
+        $this->mark($ids, NULL, 'open');
+        $sheet->save();
+        return $sheet;
+      });
     });
   }
 
@@ -330,8 +352,9 @@ final class BillingSheets {
    *
    * Callers check mayManage() first; this method checks no permission.
    *
-   * @param array{workspace?: int, project?: int, account?: int, state?: string, from?: string, to?: string} $filters
-   *   Entity ids; state; from/to keep sheets whose period overlaps them.
+   * @param array{workspace?: int, project?: int, account?: int, state?: string, year?: int, from?: string, to?: string} $filters
+   *   Entity ids; state; the year in the number; from/to keep sheets whose
+   *   period overlaps them.
    * @param int $limit
    *   The page size.
    * @param int $offset
@@ -342,32 +365,10 @@ final class BillingSheets {
    *   period_to, seconds, amount and external_reference.
    */
   public function list(array $filters, int $limit, int $offset): array {
-    if (empty($filters['workspace'])) {
-      throw new \InvalidArgumentException('Billing sheets are listed per workspace.');
-    }
-    $storage = $this->entityTypeManager->getStorage('bb_track_billing_sheet');
-    $query = $storage->getQuery()->accessCheck(FALSE)->condition('workspace_id', $filters['workspace']);
-    if (isset($filters['project'])) {
-      $query->condition('account_id.entity:bb_track_account.project_id', $filters['project']);
-    }
-    foreach (['account' => 'account_id', 'state' => 'state'] as $filter => $field) {
-      if (isset($filters[$filter])) {
-        $query->condition($field, $filters[$filter]);
-      }
-    }
-    if (isset($filters['from'])) {
-      $query->condition('period_to', $filters['from'], '>=');
-    }
-    if (isset($filters['to'])) {
-      $query->condition('period_from', $filters['to'], '<=');
-    }
-    $total = (int) (clone $query)->count()->execute();
-    $ids = $query->sort('created', 'DESC')->sort('id', 'DESC')->range($offset, $limit)->execute();
-    $rows = [];
-    foreach ($storage->loadMultiple($ids) as $sheet) {
-      assert($sheet instanceof BillingSheet);
-      $read = $this->read($sheet);
-      $rows[] = [
+    $page = $this->page($filters, $limit, $offset);
+    return [
+      'total' => $page['total'],
+      'rows' => array_map(static fn(array $read): array => [
         'uuid' => $read['uuid'],
         'number' => $read['number'],
         'state' => $read['state'],
@@ -378,9 +379,206 @@ final class BillingSheets {
         'seconds' => $read['totals']['seconds'],
         'amount' => $read['totals']['amount'],
         'external_reference' => $read['external_reference'],
-      ];
+      ], $page['sheets']),
+    ];
+  }
+
+  /**
+   * The page of list(), each sheet as read() gives it.
+   *
+   * Callers check mayManage() first; this method checks no permission.
+   *
+   * @param array{workspace?: int, project?: int, account?: int, state?: string, year?: int, from?: string, to?: string} $filters
+   *   The filters of list().
+   * @param int $limit
+   *   The page size.
+   * @param int $offset
+   *   The first row.
+   *
+   * @return array{total: int, sheets: list<array<string, mixed>>}
+   *   The count of all matches and the sheets of this page.
+   */
+  public function page(array $filters, int $limit, int $offset): array {
+    if (empty($filters['workspace'])) {
+      throw new \InvalidArgumentException('Billing sheets are listed per workspace.');
     }
-    return ['total' => $total, 'rows' => $rows];
+    $query = $this->scoped($filters['workspace'], $filters['project'] ?? NULL, $filters['account'] ?? NULL);
+    if (isset($filters['state'])) {
+      $query->condition('state', $filters['state']);
+    }
+    if (isset($filters['year'])) {
+      $query->condition('number', sprintf('BS-%d-', $filters['year']), 'STARTS_WITH');
+    }
+    if (isset($filters['from'])) {
+      $query->condition('period_to', $filters['from'], '>=');
+    }
+    if (isset($filters['to'])) {
+      $query->condition('period_from', $filters['to'], '<=');
+    }
+    $total = (int) (clone $query)->count()->execute();
+    $ids = $query->sort('created', 'DESC')->sort('id', 'DESC')->range($offset, $limit)->execute();
+    return ['total' => $total, 'sheets' => $this->readAll((array) $ids)];
+  }
+
+  /**
+   * What is in draft, was billed in the year and is ready to bill.
+   *
+   * Drafts count whatever their year, billed sheets by their billing day in
+   * the site time zone, voided sheets never: all that page() lists, also of
+   * other people's private projects. Ready to bill is what AccountFigures says
+   * of accounts(), drafts included.
+   *
+   * Callers check mayManage() first; this method checks no permission.
+   *
+   * @return array{draft: array<string, mixed>, billed: array<string, mixed>, ready: array{amount: ?int, unknown: list<string>}}
+   *   Each with amount in cents and unknown, the accounts whose amount lacks
+   *   a rate; amount is NULL when no amount is known. draft and billed also
+   *   hold count and accounts, the names of the accounts.
+   */
+  public function figures(int $workspace, int $year, ?int $project, ?int $account): array {
+    $timezone = $this->siteTimezone();
+    $start = (new \DateTimeImmutable($year . '-01-01', $timezone))->getTimestamp();
+    $end = (new \DateTimeImmutable(($year + 1) . '-01-01', $timezone))->getTimestamp();
+    $drafts = $this->scoped($workspace, $project, $account)->condition('state', 'draft');
+    $billed = $this->scoped($workspace, $project, $account)->condition('state', 'billed')
+      ->condition('billed', $start, '>=')->condition('billed', $end, '<');
+    $ready = [];
+    foreach ($this->accounts($workspace, $project) as $id => $entity) {
+      if ($account === NULL || $account === $id) {
+        $total = $this->figures->read($entity)['total'];
+        $ready[] = [
+          'name' => (string) $entity->label(),
+          // Without a rate only open time is unknown; no open time is 0.
+          'amount' => $total['ready_amount'] ?? ($total['ready_seconds'] === 0 ? 0 : NULL),
+          'needs_rate' => TRUE,
+        ];
+      }
+    }
+    $sheets = fn(QueryInterface $query): array => array_map(static fn(array $read): array => [
+      'name' => (string) $read['account']['name'],
+      'amount' => $read['totals']['amount'],
+      // A fixed fee lacks no rate: without a fee the sheet has no amount yet.
+      'needs_rate' => $read['billing_type'] !== 'fixed_fee',
+    ], $this->readAll((array) $query->execute()));
+    return [
+      'draft' => self::summed($sheets($drafts), TRUE),
+      'billed' => self::summed($sheets($billed), TRUE),
+      'ready' => self::summed($ready, FALSE),
+    ];
+  }
+
+  /**
+   * The years in the sheets' numbers and the current one, newest first.
+   *
+   * @return list<int>
+   *   The years.
+   */
+  public function years(int $workspace, ?int $project): array {
+    $years = [$this->currentYear()];
+    /** @var list<array<string, string>> $numbers */
+    $numbers = $this->scoped($workspace, $project, NULL, TRUE)->groupBy('number')->execute();
+    foreach ($numbers as $row) {
+      if (preg_match('/^BS-(\d{4})-/', $row['number'], $match)) {
+        $years[] = (int) $match[1];
+      }
+    }
+    rsort($years);
+    return array_values(array_unique($years));
+  }
+
+  /**
+   * The year new sheets are numbered in: today's, in the site time zone.
+   */
+  public function currentYear(): int {
+    return (int) (new \DateTimeImmutable('@' . $this->time->getRequestTime()))->setTimezone($this->siteTimezone())->format('Y');
+  }
+
+  /**
+   * The billing accounts of the workspace or its project, by name.
+   *
+   * Without those of other people's private projects.
+   *
+   * @return array<int, \Drupal\bb_track\Entity\Account>
+   *   The accounts by id.
+   */
+  public function accounts(int $workspace, ?int $project): array {
+    $projects = $this->entityTypeManager->getStorage('bb_project')->getQuery()->accessCheck(FALSE)
+      ->condition('group_id.entity.workspace_id', $workspace);
+    if ($project !== NULL) {
+      $projects->condition('id', $project);
+    }
+    $this->readScope->excludeOthersPrivateProjects($projects, $this->currentUser);
+    $ids = $projects->execute();
+    /** @var array<int, \Drupal\bb_track\Entity\Account> $accounts */
+    $accounts = $ids === [] ? [] : $this->entityTypeManager->getStorage('bb_track_account')->loadByProperties(['project_id' => array_values($ids)]);
+    uasort($accounts, static fn(Account $left, Account $right): int => strnatcasecmp((string) $left->label(), (string) $right->label()));
+    return $accounts;
+  }
+
+  /**
+   * A query of the sheets in a workspace, project and account.
+   *
+   * @return ($aggregate is true ? \Drupal\Core\Entity\Query\QueryAggregateInterface : \Drupal\Core\Entity\Query\QueryInterface)
+   *   The query, without access check.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
+   */
+  private function scoped(int $workspace, ?int $project, ?int $account, bool $aggregate = FALSE): QueryInterface {
+    $storage = $this->entityTypeManager->getStorage('bb_track_billing_sheet');
+    $query = ($aggregate ? $storage->getAggregateQuery() : $storage->getQuery())->accessCheck(FALSE)
+      ->condition('workspace_id', $workspace);
+    if ($project !== NULL) {
+      $query->condition('account_id.entity:bb_track_account.project_id', $project);
+    }
+    if ($account !== NULL) {
+      $query->condition('account_id', $account);
+    }
+    return $query;
+  }
+
+  /**
+   * The read() of each of these sheets, a draft's without its budget.
+   *
+   * @param array<int|string> $ids
+   *   Sheet ids.
+   *
+   * @return list<array<string, mixed>>
+   *   The payloads.
+   */
+  private function readAll(array $ids): array {
+    $sheets = $this->entityTypeManager->getStorage('bb_track_billing_sheet')->loadMultiple($ids);
+    return array_values(array_map(function ($sheet): array {
+      assert($sheet instanceof BillingSheet);
+      // A draft's budget reads the account's other sheets; no list shows it.
+      return $sheet->get('snapshot')->value ? $this->read($sheet) : $this->live($sheet, FALSE);
+    }, $sheets));
+  }
+
+  /**
+   * The sum of the known amounts and the names behind the unknown ones.
+   *
+   * @param list<array{name: string, amount: ?int, needs_rate: bool}> $rows
+   *   The rows; needs_rate says a missing amount is for lack of a rate.
+   * @param bool $counted
+   *   Whether to add the count and the account names.
+   *
+   * @return array{amount: ?int, count?: int, accounts?: list<string>, unknown: list<string>}
+   *   The figure.
+   */
+  private static function summed(array $rows, bool $counted): array {
+    $names = static fn(array $rows): array => array_values(array_unique(array_column($rows, 'name')));
+    $known = array_filter(array_column($rows, 'amount'), is_int(...));
+    $unknown = $names(array_filter($rows, static fn(array $row): bool => $row['amount'] === NULL && $row['needs_rate']));
+    return ['amount' => $known === [] && $unknown !== [] ? NULL : array_sum($known)]
+      + ($counted ? ['count' => count($rows), 'accounts' => $names($rows)] : [])
+      + ['unknown' => $unknown];
+  }
+
+  /**
+   * The site time zone, which decides the year of a sheet.
+   */
+  private function siteTimezone(): \DateTimeZone {
+    return new \DateTimeZone($this->configFactory->get('system.date')->get('timezone.default') ?: 'UTC');
   }
 
   /**
@@ -388,8 +586,10 @@ final class BillingSheets {
    *
    * @return array<string, mixed>
    *   The payload.
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  private function live(BillingSheet $sheet): array {
+  private function live(BillingSheet $sheet, bool $with_budget = TRUE): array {
     // Through storage: a reference item keeps the account it loaded first.
     $account = $this->entityTypeManager->getStorage('bb_track_account')->load($sheet->get('account_id')->target_id);
     assert($account instanceof Account);
@@ -478,7 +678,7 @@ final class BillingSheets {
         'amount' => $amount,
         'billing_type' => $type,
       ],
-      'budget' => $this->budget($account, $sheet, $seconds, $amount),
+      'budget' => $with_budget ? $this->budget($account, $sheet, $seconds, $amount) : NULL,
       'fees' => $fees,
       'persons' => $persons,
       'tickets' => $tickets,
@@ -616,8 +816,7 @@ final class BillingSheets {
     }
     return $this->mutation->run('billing-number:' . $workspace->id(), function () use ($account, $workspace, $from, $to, $note, $fees): BillingSheet {
       $created = $this->time->getRequestTime();
-      $timezone = new \DateTimeZone($this->configFactory->get('system.date')->get('timezone.default') ?: 'UTC');
-      $year = (int) (new \DateTimeImmutable('@' . $created))->setTimezone($timezone)->format('Y');
+      $year = $this->currentYear();
       $storage = $this->entityTypeManager->getStorage('bb_track_billing_sheet');
       $max = $storage->getAggregateQuery()->accessCheck(FALSE)
         ->condition('workspace_id', $workspace->id())

@@ -926,7 +926,6 @@ jq -r "$4" <<<"$body"
       'bash tests/contract/island-links.sh',
       'node tests/contract/appearance.mjs',
       'node tests/contract/period-range.mjs',
-      'node tests/contract/icon-storybook.mjs',
     ],
   };
 

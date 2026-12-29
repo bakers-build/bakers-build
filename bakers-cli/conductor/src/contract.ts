@@ -18,6 +18,7 @@ export {
   resolveBbProjectContext,
 } from './bakers-project-context.js';
 export { callRunTool } from './commands/oven-tools.js';
+export { THREAD_BRANCH_PREFIX } from './core/base-branch.js';
 export {
   type AgentFootprint,
   type AgentModelApi,
@@ -156,9 +157,11 @@ export type {
   LeftoverTicket,
   OpenThreadRun,
   RunMetrics,
+  RunPlugins,
   RunWriteAttributes,
   SiteToolClient,
   Thread,
+  ThreadPlace,
   ThreadRemote,
   Ticket,
   TicketMetric,
@@ -186,6 +189,10 @@ export {
   sandboxFailures,
   systemSandboxHost,
 } from './plugins/sandbox-preflight.js';
+export {
+  isThreadSession,
+  THREAD_PROMPT_START,
+} from './plugins/thread-prompt.js';
 export type {
   AddonToolHost,
   AddonTools,

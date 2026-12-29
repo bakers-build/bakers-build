@@ -475,7 +475,7 @@ plugin's `open-overlay` action — bind it in `~/.config/herdr/config.toml` and 
 the overlay for `$SPICEEDIT_FILE`. Everything degrades gracefully: a missing
 `spiceedit` or an unset path prints a message and closes cleanly.
 
-**Requirements:** herdr **0.7+**; spiceedit needs **Go 1.22+**.
+**Requirements:** herdr **0.7.1+**; spiceedit needs **Go 1.22+**.
 
 ## Troubleshooting
 

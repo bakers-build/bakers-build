@@ -13,188 +13,250 @@ props:
     open_at: null
     sections:
       - label: '1'
+        title: Thu 1 Oct
         new: 9
         done: 10
+        backlog: '-1'
         open: 49
         running: false
         cut: false
       - label: '2'
+        title: Fri 2 Oct
         new: 12
         done: 11
+        backlog: '+1'
         open: 50
         running: false
         cut: false
       - label: '3'
+        title: Sat 3 Oct
         new: 14
         done: 12
+        backlog: '+2'
         open: 52
         running: false
         cut: false
       - label: '4'
+        title: Sun 4 Oct
         new: 11
         done: 12
+        backlog: '-1'
         open: 51
         running: false
         cut: false
       - label: '5'
+        title: Mon 5 Oct
         new: 13
         done: 13
+        backlog: ±0
         open: 51
         running: false
         cut: false
       - label: '6'
+        title: Tue 6 Oct
         new: 6
         done: 5
+        backlog: '+1'
         open: 52
         running: false
         cut: false
       - label: '7'
+        title: Wed 7 Oct
         new: 4
         done: 3
+        backlog: '+1'
         open: 53
         running: false
         cut: false
       - label: '8'
+        title: Thu 8 Oct
         new: 22
         done: 10
+        backlog: '+12'
         open: 65
         running: false
         cut: false
       - label: '9'
+        title: Fri 9 Oct
         new: 24
         done: 11
+        backlog: '+13'
         open: 78
         running: false
         cut: false
       - label: '10'
+        title: Sat 10 Oct
         new: 19
         done: 12
+        backlog: '+7'
         open: 85
         running: false
         cut: false
       - label: '11'
+        title: Sun 11 Oct
         new: 11
         done: 12
+        backlog: '-1'
         open: 84
         running: false
         cut: false
       - label: '12'
+        title: Mon 12 Oct
         new: 14
         done: 13
+        backlog: '+1'
         open: 85
         running: false
         cut: false
       - label: '13'
+        title: Tue 13 Oct
         new: 5
         done: 4
+        backlog: '+1'
         open: 86
         running: false
         cut: false
       - label: '14'
+        title: Wed 14 Oct
         new: 3
         done: 2
+        backlog: '+1'
         open: 87
         running: false
         cut: false
       - label: '15'
+        title: Thu 15 Oct
         new: 8
         done: 19
+        backlog: '-11'
         open: 76
         running: false
         cut: false
       - label: '16'
+        title: Fri 16 Oct
         new: 9
         done: 21
+        backlog: '-12'
         open: 64
         running: false
         cut: false
       - label: '17'
+        title: Sat 17 Oct
         new: 10
         done: 18
+        backlog: '-8'
         open: 56
         running: false
         cut: false
       - label: '18'
+        title: Sun 18 Oct
         new: 12
         done: 11
+        backlog: '+1'
         open: 57
         running: false
         cut: false
       - label: '19'
+        title: Mon 19 Oct
         new: 13
         done: 12
+        backlog: '+1'
         open: 58
         running: false
         cut: false
       - label: '20'
+        title: Tue 20 Oct
         new: 8
         done: 4
+        backlog: '+4'
         open: 62
         running: false
         cut: false
       - label: '21'
+        title: Wed 21 Oct
         new: 11
         done: 13
+        backlog: '-2'
         open: 60
         running: false
         cut: false
       - label: '22'
+        title: Thu 22 Oct
         new: 7
         done: 9
+        backlog: '-2'
         open: 58
         running: false
         cut: false
       - label: '23'
+        title: Fri 23 Oct
         new: 15
         done: 11
+        backlog: '+4'
         open: 62
         running: false
         cut: false
       - label: '24'
+        title: Sat 24 Oct
         new: 12
         done: 14
+        backlog: '-2'
         open: 60
         running: false
         cut: false
       - label: '25'
+        title: Sun 25 Oct
         new: 9
         done: 10
+        backlog: '-1'
         open: 59
         running: false
         cut: false
       - label: '26'
+        title: Mon 26 Oct
         new: 6
         done: 7
+        backlog: '-1'
         open: 58
         running: false
         cut: false
       - label: '27'
+        title: Tue 27 Oct
         new: 5
         done: 4
+        backlog: '+1'
         open: 59
         running: false
         cut: false
       - label: '28'
+        title: Wed 28 Oct
         new: 14
         done: 9
+        backlog: '+5'
         open: 64
         running: false
         cut: false
       - label: '29'
+        title: Thu 29 Oct
         new: 16
         done: 15
+        backlog: '+1'
         open: 65
         running: false
         cut: false
       - label: '30'
+        title: Fri 30 Oct
         new: 10
         done: 12
+        backlog: '-2'
         open: 63
         running: false
         cut: false
       - label: '31'
+        title: Sat 31 Oct
         new: 9
         done: 11
+        backlog: '-2'
         open: 61
         running: false
         cut: false

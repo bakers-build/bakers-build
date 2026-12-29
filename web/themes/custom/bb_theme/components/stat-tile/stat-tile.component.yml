@@ -16,7 +16,11 @@ description: >-
   branch. The kpi size lays the same figure out as the Insights answer strip
   (Figma 84:226): label and info on top, value and unit, comparison chip and
   previous value, detail line; abbreviated values carry their exact value on
-  hover and focus (Figma 90:1104).
+  hover and focus (Figma 90:1104). BAKERS-697 delta: size `plain` renders label
+  (text-label, text-text-light), value (text-stat-value) and detail (text-meta)
+  one under the other, with no surface, border, radius or padding, and does not
+  print the source; provenance stays reachable through `exact`, which works as
+  in kpi (hover, focus, Escape). default and kpi render unchanged.
 provider: bb_theme
 props:
   type: object
@@ -59,19 +63,21 @@ props:
         Optional accent on the value. Never the only carrier of meaning: the
         label and the value say the same thing in text, so the tile stays
         readable in greyscale (BB-333 C2). `muted` greys the value for a figure
-        withheld as a small sample (shown as —). `critical` colours the value and
-        the `detail` line of a figure that is past its limit.
+        withheld as a small sample (shown as —). `critical` colours the value
+        and the `detail` line of a figure that is past its limit.
     size:
       type: string
       enum:
         - default
         - kpi
+        - plain
       title: Size
       description: >-
         `default` is the dashboard tile. `kpi` is the Insights answer-strip
         tile: the label with its info trigger on top, the value with its unit,
         the comparison chip with the previous value, and the detail line; the
-        source moves into the info disclosure.
+        source moves into the info disclosure. `plain` is the figure of a report
+        header without a surface: label, value, detail.
       default: default
     comparison:
       type: object
@@ -79,8 +85,9 @@ props:
       description: >-
         The same figure for the comparison period, all strings preformatted by
         the caller (FigureRenderer::tiles()); the tile does no arithmetic.
-        direction picks the arrow; the delta text always names the change, so
-        direction is never colour-only.
+        direction picks the arrow of the default size; the kpi chip has none.
+        The delta text always names the change, so neither direction nor tone is
+        colour-only.
       properties:
         value:
           type: string
@@ -107,6 +114,14 @@ props:
             The unabbreviated previous value and its calculation. Shown when the
             value is hovered or focused, dismissed with Escape; the value
             becomes focusable when set.
+        tone:
+          type: string
+          enum:
+            - good
+          title: Tone
+          description: >-
+            `good` tints the kpi chip for a change the caller knows to be an
+            improvement. Absent for any other change, which stays neutral.
       required:
         - value
         - label

@@ -12,6 +12,7 @@ import {
   CONDUCTOR_TOKEN_ENV,
   CONDUCTOR_TOOL_TIMEOUT_MS,
   CONDUCTOR_TOOLS_SERVER,
+  isThreadSession,
   type KnownOptionSpec,
   type ResolvedSecurity,
   type RunEnvPolicy,
@@ -253,8 +254,8 @@ export class OpencodeAgent implements BbAgent {
     const startedAtMs =
       run?.startedAt !== undefined ? new Date(run.startedAt).getTime() : null;
 
-    let newest: { session: Record<string, unknown>; created: number } | null =
-      null;
+    const sessions: { session: Record<string, unknown>; created: number }[] =
+      [];
     for (const projectDir of projectDirs) {
       const dir = join(sessionRoot, projectDir);
       for (const name of await listJson(dir, 'ses_')) {
@@ -274,16 +275,20 @@ export class OpencodeAgent implements BbAgent {
         ) {
           continue;
         }
-        if (!newest || created > newest.created) {
-          newest = { session: record, created };
-        }
+        sessions.push({ session: record, created });
       }
     }
-    if (!newest) {
-      return '';
+    sessions.sort((a, b) => b.created - a.created);
+    for (const { session } of sessions) {
+      const log = await this.sessionLog(session);
+      if (!isThreadSession(log)) return log;
     }
+    return '';
+  }
 
-    const sessionId = newest.session.id;
+  /** The session with its messages and their parts. */
+  private async sessionLog(session: Record<string, unknown>): Promise<string> {
+    const sessionId = session.id;
     const messages: unknown[] = [];
     const parts: unknown[] = [];
     if (typeof sessionId === 'string') {
@@ -307,7 +312,7 @@ export class OpencodeAgent implements BbAgent {
       }
     }
 
-    return JSON.stringify({ session: newest.session, messages, parts });
+    return JSON.stringify({ session, messages, parts });
   }
 
   parseFootprint(log: string): AgentFootprint {

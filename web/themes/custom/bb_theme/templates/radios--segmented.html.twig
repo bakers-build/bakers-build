@@ -1,0 +1,27 @@
+{#
+/**
+ * @file
+ * An opt-in presenter: a radios element with
+ * `'#theme_wrappers' => ['radios__segmented']` renders as the form field of
+ * bb_theme:segmented_control. Set `#pre_render` to `[]` on it: core would wrap
+ * a second fieldset with the title around it.
+ *
+ * The component prints the radios itself from `#options`; the element's own
+ * attributes (id, htmx) go on its fieldset. An error replaces the description,
+ * and the component ties that line to the group.
+ *
+ * @see web/themes/custom/bb_theme/components/segmented_control/segmented_control.twig
+ */
+#}
+{% set items = [] %}
+{% for value, label in element['#options'] %}
+  {% set items = items|merge([{ label: label ~ '', value: value ~ '', active: element['#value'] ~ '' == value ~ '' }]) %}
+{% endfor %}
+{{ include('bb_theme:segmented_control', {
+  attributes: create_attribute((element['#attributes'] ?: {})|merge({ id: element['#id'] })).removeAttribute('aria-describedby'),
+  label: element['#title'] ~ '',
+  name: element['#name'],
+  items: items,
+  disabled: element['#disabled'] ? true : false,
+  description: (element['#errors'] ?: element['#description']) ~ '',
+}, with_context = false) }}

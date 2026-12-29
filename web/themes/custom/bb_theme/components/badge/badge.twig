@@ -125,7 +125,7 @@
   {#- The sizer and the label share one grid cell: the cell takes the wider. #}
   <span class="inline-grid"><span class="invisible col-start-1 row-start-1" aria-hidden="true">{{ sizer }}</span><span class="col-start-1 row-start-1" data-badge-label>{{ label }}</span></span>
   {%- else %}
-  <span data-badge-label>{{ label }}</span>
+  <span{% if struck %} class="line-through"{% endif %} data-badge-label>{{ label }}</span>
   {%- endif %}
   {#- Plain: the suffix continues the label's own line after a middot. #}
   {%- set suffix_classes = plain ? ['tabular-nums'] : ['tabular-nums', 'text-badge', 'text-text-faint'] %}

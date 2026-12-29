@@ -233,9 +233,9 @@ final class RunLeaseGuardTest extends KernelTestBase {
    * Verifies the run field edit allowlist for conductor owners.
    *
    * Checks that state, claim_expires_at, started_at, heartbeat, worktree_path,
-   * agent, log, log_upload_omitted, and the closure pair (closed, closed_date)
-   * are editable, and that immutable fields (ticket_id, conductor_id,
-   * state_at_start) are not.
+   * agent, executor, runtime, log, log_upload_omitted, and the closure pair
+   * (closed, closed_date) are editable, and that immutable fields (ticket_id,
+   * conductor_id, state_at_start) are not.
    */
   public function testRunFieldAccessAllowlist(): void {
     $owner = $this->createConductorUser('field-owner');
@@ -244,8 +244,8 @@ final class RunLeaseGuardTest extends KernelTestBase {
 
     $editable = [
       'state', 'claim_expires_at', 'started_at', 'heartbeat',
-      'worktree_path', 'worktree_kept', 'agent', 'log', 'log_upload_omitted',
-      'closed', 'closed_date',
+      'worktree_path', 'worktree_kept', 'agent', 'executor', 'runtime',
+      'log', 'log_upload_omitted', 'closed', 'closed_date',
     ];
     foreach ($editable as $field) {
       $this->assertTrue($run->get($field)->access('edit', $owner), "$field must be editable.");

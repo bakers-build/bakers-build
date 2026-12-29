@@ -175,10 +175,14 @@ export {
 } from './core/host-commands.js';
 export { hostExecutes, lockedPaths } from './core/host-executes.js';
 export {
+  type AllowRewrite,
   backupRunClone,
+  importRunBranch,
+  RewrittenCommitsError,
   refreshRunTarget,
   runCloneTip,
   transferIsolatedCommit,
+  undoTransfer,
 } from './core/isolated-git.js';
 export {
   type ConductorLiveness,

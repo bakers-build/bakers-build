@@ -4,7 +4,7 @@ props:
   chart:
     state: ready
     label: New vs. done
-    caption: Per day, UTC · 20 Oct is still running
+    caption: Per day, UTC
     ratio: '0.50'
     ratio_label: 'done : new'
     totals:
@@ -12,9 +12,11 @@ props:
       done: '4'
     open_at: 13:42 UTC
     sections:
-      - label: Tue 20
+      - label: '20'
+        title: Tue 20 Oct
         new: 8
         done: 4
+        backlog: '+4'
         open: 61
         running: true
         cut: false

@@ -53,9 +53,9 @@ final class FigureRenderer {
    * @param array{controls?: bool, layout?: string, subtitles?: array<string, string>} $options
    *   `controls` FALSE leaves out the period buttons, for a page that places
    *   its own period range. `layout` `insights` drops the group heading and
-   *   the figure descriptions (the tiles' info carries what is counted) and
-   *   lays the tiles out in one row. `subtitles` puts a line under a figure's
-   *   heading, keyed by figure id, in place of its description.
+   *   the figure descriptions (the tiles' info carries what is counted).
+   *   `subtitles` puts a line under a figure's heading, keyed by figure id, in
+   *   place of its description.
    *
    * @return array<string, mixed>
    *   The statistics render array.
@@ -75,6 +75,7 @@ final class FigureRenderer {
         $controls += $this->filters($figure);
         $figures[$figure['id']] = $this->figure($figure, $contexts, $insights ? 'insights' : '', $options['subtitles'][$figure['id']] ?? NULL);
       }
+      $figures = $this->pairBars($group['figures'], $figures);
       $content[$group['id']] = [
         '#type' => 'component',
         '#component' => 'bb_theme:zone',
@@ -108,6 +109,39 @@ final class FigureRenderer {
     }
     $metadata->applyTo($build);
     return $build;
+  }
+
+  /**
+   * Sets neighbouring `bars` figures side by side in one zone.
+   *
+   * @param array<int, array<string, mixed>> $figures
+   *   The evaluated figures of a group.
+   * @param array<string, array<string, mixed>> $built
+   *   Their render arrays keyed by figure id.
+   *
+   * @return array<string, array<string, mixed>>
+   *   The render arrays; a zone of bars is keyed by its first figure.
+   */
+  private function pairBars(array $figures, array $built): array {
+    $paired = [];
+    $first = NULL;
+    foreach ($figures as $figure) {
+      $id = $figure['id'];
+      if ($figure['widget'] !== 'bars') {
+        $first = NULL;
+        $paired[$id] = $built[$id];
+        continue;
+      }
+      $first ??= $id;
+      $bars = ($paired[$first]['#slots']['content'] ?? []) + [$id => $built[$id]];
+      $paired[$first] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:zone',
+        '#props' => ['inset' => 'none', 'gap' => 'lg', 'columns' => min(2, count($bars))],
+        '#slots' => ['content' => $bars],
+      ];
+    }
+    return $paired;
   }
 
   /**
@@ -161,7 +195,7 @@ final class FigureRenderer {
             // A chart spans the full content width; sharing a two-column
             // zone would halve the plot for the default seven-day period.
             'columns' => $figure['widget'] === 'tiles' ? 4 : ($this->isWindows($figure) ? 2 : 1),
-          ],
+          ] + ($figure['widget'] === 'tiles' ? ['direction' => 'band'] : []),
           '#slots' => ['content' => $widgets],
         ],
       ],
@@ -370,31 +404,37 @@ final class FigureRenderer {
   private function flowChart(array $figure): array {
     [$new, $done, $open] = $figure['measurements'] + [[], [], []];
     $sections = [];
-    $running = NULL;
     foreach ($figure['categories'] as $category) {
-      $key = $category['key'];
-      $sections[] = [
-        'label' => $category['label'],
-        'new' => $new['values'][$key] ?? 0,
-        'done' => $done['values'][$key] ?? 0,
+      $key = (string) $category['key'];
+      $created = (int) ($new['values'][$key] ?? 0);
+      $closed = (int) ($done['values'][$key] ?? 0);
+      // The axis has room for the day number only; the title names the date.
+      $day = preg_match('/^\d{4}-\d{2}-\d{2}$/', $key) === 1 ? (int) strtotime($key . ' UTC') : NULL;
+      $name = $day === NULL
+        ? ['label' => $category['label']]
+        : ['label' => gmdate('j', $day), 'title' => gmdate('D j M', $day)];
+      $sections[] = $name + [
+        'new' => $created,
+        'done' => $closed,
+        'backlog' => FigureFormat::signed($created - $closed),
         'open' => $open['values'][$key] ?? NULL,
         'running' => !empty($category['partial']),
         'cut' => !empty($category['cut']),
       ];
+      // Sections after the running one have not happened yet.
       if (!empty($category['partial'])) {
-        $running = $category['label'];
+        break;
       }
     }
-    // Buckets are keyed `Y-m` (month), `Y-m-d` (day) or `Y-m-dTH` (hour).
+    // Buckets are keyed `Y-m` (month), `o-\WW` (week), `Y-m-d` (day) or
+    // `Y-m-dTH` (hour).
     $first = (string) ($figure['categories'][0]['key'] ?? '');
     $caption = match (TRUE) {
       preg_match('/^\d{4}-\d{2}$/', $first) === 1 => (string) $this->t('Per month, UTC'),
+      preg_match('/^\d{4}-W\d{2}$/', $first) === 1 => (string) $this->t('Per week, UTC'),
       preg_match('/T\d{2}$/', $first) === 1 => (string) $this->t('Per hour, UTC'),
       default => (string) $this->t('Per day, UTC'),
     };
-    if ($running !== NULL) {
-      $caption .= ' · ' . $this->t('@section is still running', ['@section' => $running]);
-    }
     $ratio = $figure['ratio'] ?? NULL;
     return [
       '#type' => 'component',
@@ -407,7 +447,7 @@ final class FigureRenderer {
           'ratio' => $ratio === NULL ? NULL : (string) $ratio,
           'ratio_label' => (string) $this->t('done : new'),
           'totals' => ['new' => (string) ($new['total'] ?? 0), 'done' => (string) ($done['total'] ?? 0)],
-          'open_at' => $running === NULL ? NULL : gmdate('H:i', (int) strtotime($figure['generated'])) . ' UTC',
+          'open_at' => array_filter(array_column($sections, 'running')) === [] ? NULL : gmdate('H:i', (int) strtotime($figure['generated'])) . ' UTC',
           'sections' => $sections,
         ],
       ],
@@ -491,29 +531,39 @@ final class FigureRenderer {
   private function bars(array $figure): array {
     $measurement = $figure['measurements'][0] ?? ['id' => '', 'label' => '', 'values' => []];
     $total = array_sum(array_filter($measurement['values'], static fn($value): bool => $value !== NULL));
+    $period = ['@period' => $figure['period']['label'] ?? ''];
+    $models = str_ends_with((string) $figure['id'], '_models');
+    $coloured = 0;
     $entries = [];
     foreach ($figure['categories'] as $category) {
       $value = $measurement['values'][$category['key']] ?? 0;
       $share = $total > 0 ? round($value / $total * 100) : 0.0;
+      $style = [];
+      if ($models) {
+        // shortcut: colours repeat from the seventh model on, add series tokens
+        // when periods regularly show more.
+        $style['style'] = $category['key'] === 'unattributed'
+          ? 'neutral'
+          : self::SERIES_STYLES[$coloured++ % count(self::SERIES_STYLES)];
+      }
       $entries[] = [
         'label' => $category['label'],
         'value' => FigureFormat::abbreviate($value),
         'share' => (float) $share,
         'share_label' => (int) $share . ' %',
         'counts' => [$measurement['id'] => FigureFormat::abbreviate($value)],
-      ] + ($measurement['id'] === 'run_tokens' ? ['exact' => FigureFormat::exactTokens($value)] : []);
+      ] + ($measurement['id'] === 'run_tokens' ? ['exact' => FigureFormat::exactTokens($value)] : []) + $style;
     }
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:stat-breakdown',
       '#props' => [
         'label' => $figure['label'],
-        'caption' => (string) $this->t('Tokens, @period. Not a billable quantity.', ['@period' => $figure['period']['label'] ?? '']),
         'display' => 'bars',
         'columns' => [['key' => $measurement['id'], 'label' => $measurement['label']]],
         'entries' => $entries,
         'empty' => $figure['empty']['message'] ?? (string) $this->t('No data for this selection.'),
-      ],
+      ] + ($models ? ['caption' => (string) $this->t('Tokens, @period. Not a billable quantity.', $period)] : []),
     ];
   }
 
@@ -539,7 +589,7 @@ final class FigureRenderer {
       $widgets['pager'] = [
         '#type' => 'component',
         '#component' => 'bb_theme:zone',
-        '#props' => ['inset' => 'none', 'direction' => 'row', 'gap' => 'sm', 'align' => 'center'],
+        '#props' => ['inset' => 'none', 'direction' => 'split', 'gap' => 'sm'],
         '#slots' => [
           'content' => [
             [
@@ -547,8 +597,17 @@ final class FigureRenderer {
               '#component' => 'bb_theme:collection-position',
               '#props' => $built['pager']['position'],
             ],
-            $this->pagerButton((string) $this->t('Previous'), $built['pager']['previous']),
-            $this->pagerButton((string) $this->t('Next'), $built['pager']['next']),
+            [
+              '#type' => 'component',
+              '#component' => 'bb_theme:zone',
+              '#props' => ['inset' => 'none', 'direction' => 'row', 'gap' => 'sm'],
+              '#slots' => [
+                'content' => [
+                  $this->pagerButton((string) $this->t('Previous'), $built['pager']['previous']),
+                  $this->pagerButton((string) $this->t('Next'), $built['pager']['next']),
+                ],
+              ],
+            ],
           ],
         ],
       ];
@@ -558,8 +617,12 @@ final class FigureRenderer {
       $footnotes[] = (string) $this->t('Values belong to the current assignee.');
     }
     if ($footnotes !== []) {
-      $lead = implode(' ', array_map(static fn(string $note): string => rtrim($note, '.') . '.', $footnotes));
-      $widgets['footnotes'] = ['#type' => 'component', '#component' => 'bb_theme:note', '#props' => ['lead' => $lead]];
+      $body = implode(' ', array_map(static fn(string $note): string => rtrim($note, '.') . '.', $footnotes));
+      $widgets['footnotes'] = [
+        '#type' => 'component',
+        '#component' => 'bb_theme:note',
+        '#slots' => ['body' => ['#plain_text' => $body]],
+      ];
     }
     return $widgets;
   }
@@ -609,7 +672,7 @@ final class FigureRenderer {
     if ($figure['id'] === 'user_projects') {
       return FigureTable::build($figure, FigureTable::myProjectColumns(), $this->query(), NULL, 'projects');
     }
-    return FigureTable::build($figure, FigureTable::projectColumns(), $this->query(), (string) $this->t('All projects'), 'projects');
+    return FigureTable::build($figure, FigureTable::projectColumns(), $this->query(), (string) $this->t('All projects'), 'projects', [], 'closed', 'desc');
   }
 
   /**
@@ -619,6 +682,7 @@ final class FigureRenderer {
     return [
       '#type' => 'component',
       '#component' => 'bb_theme:button',
+      '#variant' => 'neutral',
       '#props' => $url === NULL ? ['label' => $label, 'disabled' => TRUE] : ['label' => $label, 'href' => $url],
     ];
   }

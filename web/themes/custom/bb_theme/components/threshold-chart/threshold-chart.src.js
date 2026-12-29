@@ -8,7 +8,7 @@
  * them when the mode changes, and a detach on `unload` that releases chart and
  * observer. Every word comes from the markup; this file holds none.
  */
-import { Chart, LineController, LineElement, LinearScale, PointElement } from 'chart.js';
+import { Chart, layouts, LineController, LineElement, LinearScale, PointElement } from 'chart.js';
 
 Chart.register(LinearScale, LineController, LineElement, PointElement);
 
@@ -40,6 +40,30 @@ export function splitAtLimit(points, limit) {
 }
 
 /**
+ * Places the label of the last amount, in canvas pixels.
+ *
+ * @param {object} at
+ *   The end of the recorded line `x` and `y`, the text's `width`, the plot's
+ *   `plotLeft`, the limit's height `limitY` (NaN without a limit) and the
+ *   right end of the limit's label `limitRight` (undefined without a label).
+ *
+ * @return {{left: number, bottom: number}}
+ *   The text's left and bottom edge.
+ */
+export function endLabelPosition({ x, y, width, plotLeft, limitY, limitRight }) {
+  const left = Math.max(x - width, plotLeft);
+  // The label's box, 6 to 20 above the line's end, would hide the limit's line, 1.5 wide.
+  const crosses = y - limitY > 5.25 && y - limitY < 20.75;
+  // Each label's box reaches 2 beyond its text.
+  if (left - 4 < limitRight && (crosses || Math.abs(y - limitY) < 16)) {
+    // The limit's label has the place above its line: go on top of that label.
+    return { left, bottom: limitY - 20 };
+  }
+  // shortcut: hides a recorded line that comes down from above the limit here, handle it when that shows up.
+  return { left, bottom: (crosses ? limitY : y) - 6 };
+}
+
+/**
  * Reads every colour and font the canvas paints with.
  *
  * @param {Element} host
@@ -57,6 +81,7 @@ function palette(host) {
     overText: token('color-state-unassigned-ink'),
     grid: token('color-border'),
     text: token('color-text-light'),
+    surface: token('color-surface'),
     family: style.fontFamily,
     medium: token('font-weight-medium'),
   };
@@ -116,35 +141,59 @@ Drupal.behaviors.bakersThresholdChart = {
         });
       }
 
+      const setFont = (ctx) => {
+        ctx.font = `${colours.medium} 12px ${colours.family}`;
+      };
+      const endLabelAt = ({ ctx, chartArea, scales }) => endLabelPosition({
+        x: scales.x.getPixelForValue(last.x),
+        y: scales.y.getPixelForValue(last.y),
+        width: ctx.measureText(model.end_label).width,
+        plotLeft: chartArea.left,
+        limitY: scales.y.getPixelForValue(limit),
+        limitRight: model.limit?.label ? chartArea.left + 4 + ctx.measureText(model.limit.label).width : undefined,
+      });
+
       // Names the limit at its left end and the amount at the last point.
       const labels = {
         id: 'thresholdChartLabels',
-        afterDatasetsDraw(chart) {
-          const { ctx, chartArea, scales } = chart;
+        beforeLayout(chart) {
+          // Room for a label above a line that ends at the top of the scale.
+          chart.options.layout.padding = { top: 24 };
+          if (!model.end_label) {
+            return;
+          }
+          // A trial layout tells whether the end label goes on top of the limit's and needs more.
+          layouts.update(chart, chart.width, chart.height);
+          Object.values(chart.scales).forEach((scale) => scale.configure());
+          const { ctx } = chart;
           ctx.save();
-          ctx.font = `${colours.medium} 12px ${colours.family}`;
+          setFont(ctx);
+          if (endLabelAt(chart).bottom < 14) {
+            chart.options.layout.padding = { top: 36 };
+          }
+          ctx.restore();
+        },
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart;
+          ctx.save();
+          setFont(ctx);
           ctx.textBaseline = 'bottom';
-          const limitY = scales.y.getPixelForValue(limit);
-          const limitLeft = chartArea.left + 4;
+          // On the surface colour, so a grid line stops at the text.
+          const write = (text, left, bottom) => {
+            const ink = ctx.fillStyle;
+            ctx.fillStyle = colours.surface;
+            ctx.fillRect(left - 2, bottom - 14, ctx.measureText(text).width + 4, 14);
+            ctx.fillStyle = ink;
+            ctx.fillText(text, left, bottom);
+          };
           if (model.limit?.label) {
             ctx.fillStyle = colours.line;
-            ctx.fillText(model.limit.label, limitLeft, limitY - 6);
+            write(model.limit.label, chart.chartArea.left + 4, chart.scales.y.getPixelForValue(limit) - 6);
           }
           if (model.end_label) {
-            const width = ctx.measureText(model.end_label).width;
-            const lastX = scales.x.getPixelForValue(last.x);
-            const left = Math.max(lastX - width, chartArea.left);
-            const lastY = scales.y.getPixelForValue(last.y);
-            const collides = model.limit?.label
-              && left < limitLeft + ctx.measureText(model.limit.label).width
-              && Math.abs(lastY - limitY) < 16;
+            const { left, bottom } = endLabelAt(chart);
             ctx.fillStyle = last.y > limit ? colours.overText : colours.line;
-            if (collides) {
-              // The limit's label has the place above: go below, right of the line.
-              ctx.fillText(model.end_label, Math.min(lastX + 8, chartArea.right - width), Math.max(lastY, limitY) + 20);
-            } else {
-              ctx.fillText(model.end_label, left, lastY - 6);
-            }
+            write(model.end_label, left, bottom);
           }
           ctx.restore();
         },
@@ -163,6 +212,26 @@ Drupal.behaviors.bakersThresholdChart = {
         },
       });
       const xAxis = axis(dates);
+      // On a narrow chart a date between the ends goes when it would touch its neighbour.
+      const datesThatFit = (scale) => {
+        const { ctx } = scale;
+        ctx.save();
+        ctx.font = `12px ${colours.family}`;
+        const width = ({ label }) => ctx.measureText(label).width + 8;
+        const position = ({ value }) => ((value - x.min) / (x.max - x.min)) * scale.maxWidth;
+        const end = dates.length > 1 ? position(dates.at(-1)) - width(dates.at(-1)) : 0;
+        let free = 0;
+        scale.ticks = dates.filter((date, index) => {
+          const isEnd = index === 0 || index === dates.length - 1;
+          const left = index === 0 ? position(date) : position(date) - width(date) / 2;
+          if (!isEnd && (left < free || left + width(date) > end)) {
+            return false;
+          }
+          free = left + width(date);
+          return true;
+        }).map(({ value }) => ({ value }));
+        ctx.restore();
+      };
       const yAxis = axis(ticks);
 
       const chart = new Chart(canvas, {
@@ -173,12 +242,17 @@ Drupal.behaviors.bakersThresholdChart = {
           maintainAspectRatio: false,
           animation: false,
           events: [],
-          // Room for a label above a line that ends at the top of the scale.
-          layout: { padding: { top: 24 } },
           // Other charts register these plugins on the shared Chart.
           plugins: { legend: { display: false }, tooltip: { enabled: false } },
           scales: {
-            x: { ...xAxis, type: 'linear', ...x, grid: { display: false }, ticks: { ...xAxis.ticks, align: 'inner' } },
+            x: {
+              ...xAxis,
+              type: 'linear',
+              ...x,
+              afterBuildTicks: datesThatFit,
+              grid: { display: false },
+              ticks: { ...xAxis.ticks, align: 'inner', autoSkip: false },
+            },
             y: {
               ...yAxis,
               min: 0,

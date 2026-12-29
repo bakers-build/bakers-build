@@ -107,14 +107,16 @@
     `actions` is a second group the row pushes to the right end
     (justify-between, no outer margin). `pinned` (the search) takes those
     240 px ahead of the controls, which then fill the row; with
-    `pinned_width: auto` it keeps its natural width (Insights' period control).
+    `pinned_width: auto` it keeps its natural width (Insights' period control),
+    and `controls_align: end` sets the controls at the row's right edge.
     With `sheet`, below `lg` the row keeps only `pinned` and a "Filters · N"
     opener; `controls` and `actions` sit in a native <dialog> sheet, the
     panel's, which is `display: contents` from `lg` up, so one DOM serves both
     and the fields exist once. "Show results" submits the enclosing form. -#}
 {% set controls_classes = ['flex', 'flex-wrap', 'items-center', 'gap-inline', 'min-w-0']
   |merge(has_pinned ? [sheet ? 'lg:flex-1' : 'grow'] : ['*:first:not-data-segmented-control:w-60', '*:first:shrink-0'])
-  |merge(sheet ? ['max-lg:flex-col', 'max-lg:items-stretch'] : []) %}
+  |merge(sheet ? ['max-lg:flex-col', 'max-lg:items-stretch'] : [])
+  |merge(controls_align|default('start') == 'end' ? ['lg:justify-end'] : []) %}
 {% set actions_classes = ['flex', 'flex-wrap', 'items-center', 'gap-inline']|merge(sheet ? ['max-lg:pt-stack'] : []) %}
 <div{{ (attributes ?: create_attribute()).addClass([
     'flex', 'flex-row', 'flex-wrap', 'items-center', 'justify-between', 'gap-inline', 'min-h-9', 'min-w-0',

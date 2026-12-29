@@ -92,8 +92,8 @@ props:
       description: >-
         The dot states a RUN's status rather than a ticket's: `running` draws in
         the `run-running` colour and `wait`/`critical` (failed) in
-        `run-attention`, the colours the run list uses. `appearance: outline`
-        (a run status chip) implies it. Off, the dot keeps the ticket-state
+        `run-attention`, the colours the run list uses. `appearance: outline` (a
+        run status chip) implies it. Off, the dot keeps the ticket-state
         colours.
       default: false
     icon:
@@ -204,6 +204,13 @@ props:
       description: >-
         The dot pulses like run-sign (running runs), drawn in the run-running
         colour; static under prefers-reduced-motion. Implies the dot.
+      default: false
+    struck:
+      type: boolean
+      title: Struck through
+      description: >-
+        Strikes the label through, for a state that took its record out of use,
+        such as a voided billing sheet. The label still names the state.
       default: false
     appearance:
       type: string

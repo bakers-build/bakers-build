@@ -19,6 +19,8 @@ import {
   fakeRemote,
   fakeWorkspace,
 } from '@bakers-build/addon-fake';
+import { HerdrWorkspace } from '@bakers-build/addon-herdr';
+import { OrcaWorkspace } from '@bakers-build/addon-orca';
 import { GitWorkspace } from '@bakers-build/addon-workspace-git';
 import type {
   BbAgent,
@@ -37,6 +39,7 @@ import {
   type ConductorLogger,
   DispatchBlocked,
   loadRunClone,
+  registerRunCloneWorktree,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Conductor } from '../../src/core/conductor.js';
@@ -565,7 +568,11 @@ describe('a thread with its own worktree', () => {
     expect(repo.git('rev-parse', 'HEAD')).toBe(repo.own);
     expect(repo.git('status', '--porcelain')).toBe('');
     expect(s.remote.threadRuns).toMatchObject([
-      { state: 'running', worktreePath: repo.worktree },
+      {
+        state: 'running',
+        worktreePath: repo.worktree,
+        plugins: { executor: 'fake', runtime: 'host' },
+      },
     ]);
     expect(s.hooks).toEqual([]);
   });
@@ -651,10 +658,10 @@ describe('a thread with its own worktree', () => {
       /could not be fetched from origin/,
     ],
     [
-      'its branch exists already',
+      'its branch already exists',
       {},
       (repo: ReturnType<typeof repository>) => repo.git('branch', BRANCH),
-      /exists already/,
+      /already exists/,
     ],
     [
       'the worktree cannot be added',
@@ -1123,11 +1130,176 @@ describe('the worktree of an ended thread', () => {
     await s.conductor.tick();
     expect(run).toMatchObject({
       closed: true,
-      errorLog: expect.stringContaining('exists already'),
+      errorLog: expect.stringContaining('already exists'),
     });
     expect(run).not.toHaveProperty('worktreeKept');
     expect(existsSync(other)).toBe(true);
     expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  it("is someone else's also for a second cleanup that was queued meanwhile", async () => {
+    const repo = repository();
+    const other = join(root, 'other');
+    repo.git('worktree', 'add', '-q', '-b', BRANCH, other, 'origin/main');
+    mkdirSync(join(other, 'build'));
+    writeFileSync(join(other, 'build', 'out'), 'x');
+    const s = worktreeThread({}, repo);
+    const { cleanupRun } = s.threads.executor;
+    s.threads.executor.cleanupRun = async (...args) => {
+      s.threads.executor.cleanupRun = cleanupRun;
+      await cleanupRun?.(...args);
+      await s.conductor.produce();
+    };
+    await s.run();
+    await s.conductor.tick();
+    expect(s.threads.ended).toHaveLength(2);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', closed: true },
+    ]);
+    expect(existsSync(join(other, 'build', 'out'))).toBe(true);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  /** herdr and Orca are simulated on the real repository; Git and origin are real. */
+  const workspaces: [
+    string,
+    (r: ReturnType<typeof repository>) => BbWorkspace,
+  ][] = [
+    ['git', (r) => r.workspace],
+    [
+      'herdr',
+      (r) =>
+        new HerdrWorkspace({
+          root: r.checkout,
+          execHerdr: async ([, command, ...args]) => {
+            const value = (flag: string) => args[args.indexOf(flag) + 1] ?? '';
+            const path = value('--path');
+            if (command === 'list')
+              return JSON.stringify({
+                result: {
+                  worktrees: r
+                    .git('worktree', 'list', '--porcelain')
+                    .split('\n\n')
+                    .map((entry) => ({
+                      path: entry.match(/^worktree (.+)$/m)?.[1],
+                      branch: entry.match(/^branch refs\/heads\/(.+)$/m)?.[1],
+                      open_workspace_id: entry.match(/^worktree (.+)$/m)?.[1],
+                    })),
+                },
+              });
+            if (command === 'remove')
+              return r.git(
+                'worktree',
+                'remove',
+                '--force',
+                value('--workspace'),
+              );
+            if (command !== 'create') throw new Error(`no ${command} here`);
+            const branch = value('--branch');
+            r.git(
+              ...['worktree', 'add', '-q', path],
+              ...(r.git('branch', '--list', branch)
+                ? [branch]
+                : ['-b', branch, value('--base')]),
+            );
+            return JSON.stringify({ result: { worktree: { path } } });
+          },
+        }),
+    ],
+    [
+      'Orca',
+      (r) =>
+        new OrcaWorkspace({
+          root: r.checkout,
+          execOrca: async (args) => {
+            if (args[1] === 'rm')
+              r.git(
+                'worktree',
+                'remove',
+                '--force',
+                `${args[3]}`.slice('path:'.length),
+              );
+            return args[0] === 'status' ? { runtime: { reachable: true } } : {};
+          },
+        }),
+    ],
+  ];
+
+  /** Someone else makes a worktree on the thread's branch when origin is asked for the nth time. */
+  function takenAtRequest(repo: ReturnType<typeof repository>, nth: number) {
+    const other = join(root, 'other');
+    const asked = join(root, 'asked');
+    whileAsked(
+      repo,
+      `echo >>'${asked}'; [ "$(wc -l <'${asked}')" -eq ${nth} ] && env -u GIT_DIR git -C '${repo.checkout}' worktree add -b ${BRANCH} '${other}' ${repo.main} >/dev/null 2>&1 && mkdir '${other}/build' && echo x >'${other}/build/out' && touch '${root}/taken'`,
+    );
+    return other;
+  }
+
+  it.each(
+    workspaces,
+  )("is someone else's also when the branch appeared during the runner's fetch, with %s", async (_name, workspaceOf) => {
+    const repo = repository();
+    const other = takenAtRequest(repo, 1);
+    const s = worktreeThread(
+      {},
+      { ...repo, workspace: workspaceOf(repo) as GitWorkspace },
+    );
+    await s.run();
+    await s.conductor.tick();
+    expect(existsSync(join(other, 'build', 'out'))).toBe(true);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('already exists'),
+      },
+    ]);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  it.each(
+    workspaces,
+  )('leaves nobody else the branch once the workspace makes it, with %s', async (_name, workspaceOf) => {
+    const repo = repository();
+    // The runner asks origin twice; from then on it is the workspace.
+    takenAtRequest(repo, 3);
+    const s = worktreeThread(
+      {},
+      { ...repo, workspace: workspaceOf(repo) as GitWorkspace },
+    );
+    await s.run();
+    await s.conductor.tick();
+    expect(existsSync(join(root, 'taken'))).toBe(false);
+    expect(s.remote.threadRuns).toMatchObject([{ state: 'running' }]);
+    expect(s.threads.started).toMatchObject([{ workspacePath: repo.worktree }]);
+    expect(repo.git('-C', repo.worktree, 'branch', '--show-current')).toBe(
+      BRANCH,
+    );
+  });
+
+  it("is someone else's also when the branch was checked out before the workspace came to it", async () => {
+    const repo = repository();
+    const { workspace } = repo;
+    const other = join(root, 'other');
+    repo.workspace = {
+      ensure: (...args: Parameters<GitWorkspace['ensure']>) => {
+        repo.git('worktree', 'add', '-q', other, BRANCH);
+        return workspace.ensure(...args);
+      },
+      remove: workspace.remove.bind(workspace),
+    } as unknown as GitWorkspace;
+    const s = worktreeThread({}, repo);
+    await s.run();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('gave no new worktree'),
+      },
+    ]);
+    expect(existsSync(other)).toBe(true);
   });
 
   it('is not reported as kept when only closing the run failed, also without the remote', async () => {
@@ -1367,6 +1539,67 @@ describe("a ticket on a thread's branch", () => {
           r.git('-C', r.worktree, 'log', '-1', '--format=%s', 'HEAD@{1}'),
         ).toBe('work.txt'),
     ],
+    [
+      'a file that was staged and then deleted',
+      (r: ReturnType<typeof repository>) => {
+        writeFileSync(join(r.worktree, 'new.txt'), 'staged');
+        r.git('-C', r.worktree, 'add', 'new.txt');
+        rmSync(join(r.worktree, 'new.txt'));
+      },
+      /staged/,
+      (r: ReturnType<typeof repository>) =>
+        expect(r.git('-C', r.worktree, 'show', ':new.txt')).toBe('staged'),
+    ],
+    [
+      'the staged version of a file that was edited again',
+      (r: ReturnType<typeof repository>) => {
+        writeFileSync(join(r.worktree, 'main.txt'), 'staged');
+        r.git('-C', r.worktree, 'add', 'main.txt');
+        writeFileSync(join(r.worktree, 'main.txt'), 'edited');
+      },
+      /staged/,
+      (r: ReturnType<typeof repository>) =>
+        expect(r.git('-C', r.worktree, 'show', ':main.txt')).toBe('staged'),
+    ],
+    ...['--skip-worktree', '--assume-unchanged'].map(
+      (flag) =>
+        [
+          `a staged file that was deleted and marked ${flag}`,
+          (r: ReturnType<typeof repository>) => {
+            writeFileSync(join(r.worktree, 'main.txt'), 'staged');
+            r.git('-C', r.worktree, 'add', 'main.txt');
+            r.git('-C', r.worktree, 'update-index', flag, 'main.txt');
+            rmSync(join(r.worktree, 'main.txt'));
+          },
+          /staged/,
+          (r: ReturnType<typeof repository>) =>
+            expect(r.git('-C', r.worktree, 'show', ':main.txt')).toBe('staged'),
+        ] as const,
+    ),
+    [
+      'what a worktree without a history of its commits may hold',
+      (r: ReturnType<typeof repository>) => {
+        // Without the first Git answers with the second.
+        for (const [cwd, log] of [
+          [r.worktree, 'logs/HEAD'],
+          [r.checkout, `logs/refs/heads/${BRANCH}`],
+        ] as const)
+          rmSync(
+            join(r.git('-C', cwd, 'rev-parse', '--absolute-git-dir'), log),
+          );
+      },
+      /keeps no history.*run the ticket on the host/,
+      (r: ReturnType<typeof repository>) =>
+        expect(existsSync(join(r.worktree, 'main.txt'))).toBe(true),
+    ],
+    [
+      'the files of a branch that was deleted',
+      (r: ReturnType<typeof repository>) =>
+        r.git('update-ref', '-d', `refs/heads/${BRANCH}`),
+      /could not be checked.*run the ticket on the host/,
+      (r: ReturnType<typeof repository>) =>
+        expect(existsSync(join(r.worktree, 'main.txt'))).toBe(true),
+    ],
   ])('fails its isolated run, with path and reason, instead of losing %s', async (_name, change, reason, intact) => {
     const s = await isolatedAfter(change);
     expect(s.tickets.started).toEqual([]);
@@ -1580,7 +1813,7 @@ describe('a thread whose start failed', () => {
     const s = setup();
     const unreadable = () => Promise.reject(new Error('not readable'));
     s.remote.threads.get = unreadable;
-    s.remote.threads.branchOf = unreadable;
+    s.remote.threads.placeOf = unreadable;
     await dispatch(s);
     expect(s.remote.threadRuns).toMatchObject([
       {
@@ -1957,7 +2190,7 @@ describe('a thread in an isolating runtime', () => {
     const box = recordingRuntime('box');
     const s = boxed(box);
     await dispatch(s);
-    s.remote.threads.branchOf = () => Promise.reject(new Error('403'));
+    s.remote.threads.placeOf = () => Promise.reject(new Error('403'));
     const [run] = s.remote.threadRuns;
     if (run) run.state = 'cancelled';
     await s.conductor.tick();
@@ -2130,5 +2363,307 @@ describe('ticket runs beside threads', () => {
     await s.conductor.start();
     await s.conductor.tick();
     expect(s.remote.claims).toHaveLength(1);
+  });
+});
+
+describe('the place of a thread', () => {
+  /** A thread about SHOP-1, whose branch may have a worktree, with an executor that places threads. */
+  function ticketThread(
+    opts: {
+      tree?: 'host' | 'clone' | 'none';
+      thread?: Record<string, unknown>;
+      config?: Record<string, unknown>;
+    } = {},
+  ) {
+    const repo = repository();
+    mkdirSync(join(repo.checkout, '.bakers'));
+    repo.commit(repo.checkout, '.bakers/config');
+    const tree = join(repo.checkout, '.bakers-worktrees', 'feat/one');
+    if ((opts.tree ?? 'host') === 'host')
+      repo.git('worktree', 'add', '-q', tree, 'feat/one');
+    const s = worktreeThread(
+      {
+        branchName: undefined,
+        ticket: ticketOf({ uuid: TICKET }),
+        ...opts.thread,
+      },
+      repo,
+      opts.config,
+    );
+    s.threads.executor.capabilities = () => ({
+      persistent: true,
+      placesThreads: true,
+    });
+    s.remote.tickets[TICKET] = {
+      identifier: 'SHOP-1',
+      title: 'New checkout',
+      state: 'working',
+      branchName: 'feat/one',
+      baseBranch: 'main',
+    };
+    const run = async () => {
+      if (opts.tree === 'clone') {
+        const { clone } = await repo.workspace.ensure(
+          'SHOP-1',
+          'feat/one',
+          'origin/main',
+          { clone: true },
+        );
+        if (!clone) throw new Error('no clone');
+        registerRunCloneWorktree(clone);
+      }
+      await s.run();
+    };
+    const started = () => s.threads.started[0] as SpawnThreadInput;
+    /** Closes the ticket, whose last run worked in the worktree. */
+    const close = () => {
+      Object.assign(s.remote.tickets[TICKET] ?? {}, {
+        state: 'cancelled',
+        closed: true,
+      });
+      const { remote } = s;
+      const unclean = remote.fetchUncleanedTickets.bind(remote);
+      remote.fetchUncleanedTickets = async (id) =>
+        (await unclean(id)).map((t) => ({ ...t, worktreePath: tree }));
+    };
+    return { ...s, run, tree, started, close };
+  }
+
+  it("is its ticket's worktree on the host, where the agent only reads", async () => {
+    const s = ticketThread();
+    await s.run();
+    expect(s.started()).toMatchObject({
+      workspacePath: s.tree,
+      worktree: { path: s.tree, branch: 'feat/one', own: false },
+    });
+    expect(readOnlyOf(s)).toBe(true);
+    expect(s.prompt()).toMatch(/worktree of the ticket SHOP-1/);
+    expect(s.prompt()).toMatch(/without write access/);
+    expect(s.prompt()).not.toMatch(/project's own checkout/);
+  });
+
+  it("is a sandboxed ticket's worktree, but the agent starts in the checkout", async () => {
+    const s = ticketThread({ tree: 'clone' });
+    await s.run();
+    expect(s.started()).toMatchObject({
+      workspacePath: s.repo.checkout,
+      worktree: { path: s.tree, own: false },
+    });
+    expect(readOnlyOf(s)).toBe(true);
+    expect(s.prompt()).toContain(s.tree);
+    expect(s.prompt()).toMatch(/project's own checkout/);
+  });
+
+  it("is its ticket's worktree also for a thread in a sandbox copy", async () => {
+    const s = ticketThread({
+      thread: { labels: ['runtime:box'] },
+      config: catalogOf({ box: recordingRuntime('box').plugin }),
+    });
+    await s.run();
+    expect(s.started()).toMatchObject({
+      workspacePath: join(root, 'cache/bakers/threads/thread-1a2b3c4d'),
+      worktree: { path: s.tree, own: false },
+    });
+  });
+
+  it('is its own worktree, also about a ticket', async () => {
+    const s = ticketThread({ thread: { branchName: BRANCH } });
+    await s.run();
+    expect(s.started()).toMatchObject({
+      workspacePath: s.repo.worktree,
+      worktree: { path: s.repo.worktree, branch: BRANCH, own: true },
+    });
+  });
+
+  it('is the checkout when its ticket has no worktree here, and none is created', async () => {
+    const s = ticketThread({ tree: 'none' });
+    await s.run();
+    expect(s.started().workspacePath).toBe(s.repo.checkout);
+    expect(s.started()).not.toHaveProperty('worktree');
+    expect(existsSync(s.tree)).toBe(false);
+  });
+
+  it("is the checkout when the ticket's branch is checked out there", async () => {
+    const s = ticketThread({ tree: 'none' });
+    s.repo.git('switch', '-q', 'feat/one');
+    await s.run();
+    expect(s.started()).not.toHaveProperty('worktree');
+  });
+
+  it('is the checkout with an executor that does not place threads', async () => {
+    const s = ticketThread();
+    s.threads.executor.capabilities = () => ({ persistent: true });
+    await s.run();
+    expect(s.started().workspacePath).toBe(s.repo.checkout);
+    expect(s.started()).not.toHaveProperty('worktree');
+  });
+
+  it('is never the worktree of another open thread, which goes when that one ends', async () => {
+    const s = ticketThread({ tree: 'none' });
+    const other = 'thread/ffffffffffff';
+    const tree = join(s.repo.checkout, '.bakers-worktrees', other);
+    s.repo.git('worktree', 'add', '-q', '-b', other, tree);
+    s.remote.threadSeeds.set('other', {
+      uuid: 'other',
+      title: 'Other',
+      labels: [],
+      state: 'running',
+      branchName: other,
+    });
+    s.remote.threadRuns.push({
+      runUuid: 'run-o',
+      runId: 8,
+      threadUuid: 'other',
+      state: 'running',
+      closed: false,
+    });
+    const seed = s.remote.threadSeeds.get(THREAD);
+    if (seed) seed.ticket = ticketOf({ uuid: TICKET, branchName: other });
+    await s.run();
+    expect(s.started()).not.toHaveProperty('worktree');
+  });
+
+  it("leaves the runtime of its ticket's worktree alone, at its start and end", async () => {
+    const traits = new Map<string, unknown>();
+    const commands = new Map<string, unknown>();
+    const s = ticketThread({
+      config: { runtime_isolation: traits, runtime_env_command: commands },
+    });
+    traits.set(s.tree, 'of the ticket');
+    commands.set(s.tree, 'of the ticket');
+    const untouched = () => {
+      expect(traits.get(s.tree)).toBe('of the ticket');
+      expect(commands.get(s.tree)).toBe('of the ticket');
+    };
+    await s.run();
+    untouched();
+    expect(await s.end()).toMatchObject({ closed: true });
+    untouched();
+    expect(existsSync(s.tree)).toBe(true);
+  });
+
+  it("keeps a closed ticket's worktree until the thread ends, then cleans up once", async () => {
+    const s = ticketThread();
+    await s.run();
+    s.close();
+    await s.conductor.reap();
+    await s.conductor.reap();
+    expect(existsSync(s.tree)).toBe(true);
+    expect(s.hooks).toEqual([]);
+    expect(s.remote.tickets[TICKET]?.cleanedUp).toBeFalsy();
+    await s.end();
+    await s.conductor.reap();
+    expect(existsSync(s.tree)).toBe(false);
+    expect(s.hooks).toEqual(['after_done']);
+    expect(s.remote.tickets[TICKET]?.cleanedUp).toBe(true);
+  });
+
+  it('keeps it while the open threads cannot be read', async () => {
+    const s = ticketThread();
+    s.remote.threadQueue.length = 0;
+    await s.conductor.start();
+    s.close();
+    const { openRuns } = s.remote.threads;
+    s.remote.threads.openRuns = () => Promise.reject(new Error('502'));
+    await s.conductor.reap();
+    expect(existsSync(s.tree)).toBe(true);
+    s.remote.threads.openRuns = openRuns;
+    await s.conductor.reap();
+    expect(existsSync(s.tree)).toBe(false);
+  });
+
+  it('keeps it for a thread that started after the list of closed tickets was read', async () => {
+    const s = ticketThread();
+    s.remote.threadQueue.length = 0;
+    await s.conductor.start();
+    s.close();
+    const { openRuns } = s.remote.threads;
+    s.remote.threads.openRuns = async () => {
+      s.remote.threads.openRuns = openRuns;
+      const before = await openRuns('');
+      s.remote.threadRuns.push({
+        runUuid: 'run-1',
+        runId: 7,
+        threadUuid: THREAD,
+        state: 'claimed',
+        closed: false,
+      });
+      return before;
+    };
+    await s.conductor.reap();
+    expect(existsSync(s.tree)).toBe(true);
+    expect(s.hooks).toEqual([]);
+  });
+
+  it('is the checkout for a thread that starts while the worktree is removed', async () => {
+    const s = ticketThread();
+    const claim = s.remote.threadQueue.splice(0);
+    await s.conductor.start();
+    s.close();
+    const { workspace } = s.repo;
+    const remove = workspace.remove.bind(workspace);
+    workspace.remove = async (...args) => {
+      s.remote.threadQueue.push(...claim.splice(0));
+      void s.conductor.tick();
+      // It cannot take the Git lock before this removal ends.
+      await vi.waitFor(() => expect(s.remote.threadRuns).toHaveLength(1));
+      return remove(...args);
+    };
+    await s.conductor.reap();
+    await vi.waitFor(() => expect(s.threads.started).toHaveLength(1));
+    expect(s.started()).not.toHaveProperty('worktree');
+    expect(existsSync(s.tree)).toBe(false);
+  });
+
+  it.each([
+    ['into a sandbox', 'host', 'vm', []],
+    [
+      'into a sandbox, its HEAD detached',
+      'host',
+      'vm',
+      ['switch', '-q', '--detach'],
+    ],
+    [
+      'into a sandbox, on another branch',
+      'host',
+      'vm',
+      ['switch', '-q', '-c', 'other'],
+    ],
+    ['out of a sandbox', 'clone', 'system', []],
+  ] as const)('holds a run that would move the worktree %s until the thread ends', async (_name, tree, runtime, change) => {
+    const { catalogs } = catalogOf({
+      vm: recordingRuntime('vm').plugin,
+      system: hostRuntime,
+    });
+    const s = ticketThread({
+      tree,
+      config: {
+        catalogs: { runtime: { ...catalogs.runtime, default: runtime } },
+      },
+    });
+    // The launch in a sandbox expects it, as every initialized project has it.
+    if (tree === 'host') mkdirSync(join(s.tree, '.bakers'));
+    await s.run();
+    if (change.length) s.repo.git('-C', s.tree, ...change);
+    const claim = () =>
+      s.remote.queue.push({
+        runUuid: 'run-t',
+        runId: 9,
+        ticketUuid: TICKET,
+        stateAtStart: 'working',
+        handler: 'working',
+      });
+    claim();
+    await s.conductor.tick();
+    expect(s.tickets.started).toEqual([]);
+    expect(JSON.stringify(s.remote.calls.markFailed)).toMatch(/End the thread/);
+    expect(Boolean(loadRunClone(s.tree))).toBe(tree === 'clone');
+    claim();
+    await s.conductor.tick();
+    expect(s.remote.claims.at(-1)).toMatchObject({ excludeTickets: [TICKET] });
+    await s.end();
+    await s.conductor.tick();
+    await s.conductor.tick();
+    expect(s.tickets.started).toHaveLength(1);
   });
 });

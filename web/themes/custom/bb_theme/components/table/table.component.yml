@@ -69,10 +69,30 @@ description: >-
   (stalled/offline/failed). `run_detail` variant: header row neutral
   (`bg-transparent`, bottom hairline, meta-coloured 13 px labels, no `bg-app`);
   the detail (failure) line is one line, `truncate`, full text in `title`.
+
+  BAKERS-697 delta: variant `report`: neutral header row like run_detail (no
+  bg-app, `border-border` rule), body rows `h-13 py-0`, first column without
+  left padding in header and body; below md its row-header cell is `static`, not
+  sticky, so the name column never covers the figures while the table scrolls in
+  its own container. New optional props `caption`, row `total` (bg-app on the
+  row and its sticky cell), badge `size` and `outlined`, cell `identifier`
+  (font-mono text-data text-text-light, a text space before the value). A caller
+  that passes none of them renders byte-identical markup.
+
+  BAKERS-702 delta: new optional prop `row_links`: the row-header link covers its
+  row, so the row opens by mouse and keyboard through one link named after the
+  row; the last column ends with a decorative arrow. A caller that does not pass
+  it renders byte-identical markup.
 provider: bb_theme
 props:
   type: object
   properties:
+    caption:
+      type: string
+      title: Caption
+      description: >-
+        Names the table for assistive technology when no visible heading does.
+        Rendered as a visually hidden `<caption>`.
     live_sums:
       type: boolean
       title: Live sums
@@ -90,6 +110,14 @@ props:
         technology. For a sheet whose columns cannot fit a phone (Submission
         review). From `lg` up the table is unchanged. Not with column `actions`:
         the hidden header would hide them, so such a table scrolls.
+    row_links:
+      type: boolean
+      title: Row links
+      description: >-
+        Each row opens the page its row-header `link` cell names: that one link
+        covers the whole row, and the last column ends with a decorative arrow.
+        The row header is then not sticky. A row whose row-header cell is no
+        link shows no arrow. Not for rows that hold another control.
     columns:
       type: array
       title: Columns
@@ -135,6 +163,12 @@ props:
               Where the header link points — the query the view re-sorts with. A
               Drupal view supplies it; in the designbook it is a rendered,
               reachable, inert href like every other action here.
+          id:
+            type: string
+            title: Sort link id
+            description: >-
+              A stable `id` for the sort link, so the keyboard focus returns to it
+              after the page is swapped for the re-sorted one. Unique in the page.
           num:
             type: boolean
             title: Numeric
@@ -225,6 +259,15 @@ props:
         `default`, so no existing table changes. `lg` is the 76 px listing row
         of the ticket list (BAKERS-466), with 32 px content margin; below `md`
         it shows only its first two columns and lets the row header wrap.
+    sort_hint:
+      type: boolean
+      title: Sort hint
+      description: >-
+        Marks every sortable column that is not the sort column with a faint
+        mark, and sets the sorted header in the text colour, so a reader sees
+        that any column sorts. Opt-in: without it only the sorted column is
+        marked.
+      default: false
     rows:
       type: array
       title: Rows
@@ -268,6 +311,14 @@ props:
               needs a person is the one state the deleted row components made
               loud, and the tint is what a `wait` or `critical` badge's `-ink`
               colour is legible against.
+          emphasis:
+            type: string
+            enum:
+              - muted
+            title: Row emphasis
+            description: >-
+              `muted` quiets the text of a row that no longer counts, such as a
+              voided sheet. A cell says the same in words.
           depth:
             type: integer
             minimum: 0
@@ -339,6 +390,24 @@ props:
                 tone:
                   type: string
                   title: Badge tone
+                size:
+                  type: string
+                  enum:
+                    - md
+                    - lg
+                  title: Badge size
+                  description: Forwarded to `badge`. Default `md`.
+                outlined:
+                  type: boolean
+                  title: Badge outlined
+                  description: >-
+                    Forwarded to `badge`; with `size: lg` a hairline pill.
+          total:
+            type: boolean
+            title: Total row
+            description: >-
+              Tints the row as the total over the rows above, sticky cell
+              included.
           cells:
             type: object
             title: Cells
@@ -405,6 +474,12 @@ props:
                   type: string
                   title: Value
                   description: The value of a `text`, `mono`, `link` or `masked` cell.
+                identifier:
+                  type: string
+                  title: Identifier
+                  description: >-
+                    A `text` cell: a machine name before the value in the mono
+                    face, such as the ticket key.
                 exact:
                   type: string
                   title: Exact value
@@ -502,9 +577,8 @@ props:
                     field name of a `picker`, or the name of an `action`. On an
                     icon-only `action` it is the accessible name and is expected
                     to be a SENTENCE naming the effect, because `button` moves
-                    it into `aria-label`.
-                    On an `entries` cell: the accessible name with day, row,
-                    sum, count and "edit".
+                    it into `aria-label`. On an `entries` cell: the accessible
+                    name with day, row, sum, count and "edit".
                 tone:
                   type: string
                   enum:
@@ -1027,6 +1101,10 @@ props:
                   description: >-
                     A `badge` cell: passes `outlined` to the badge, for the
                     frozen and blocked flag chips.
+                struck:
+                  type: boolean
+                  title: Struck through
+                  description: 'A `badge` cell: passes `struck` to the badge.'
                 appearance:
                   type: string
                   enum:
@@ -1067,6 +1145,11 @@ variants:
     description: >-
       Run history table with a neutral header row and one-line truncated failure
       text.
+  report:
+    title: Report
+    description: >-
+      Tree table of a report page: neutral header, 52 px rows, first column
+      flush with the page edge.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

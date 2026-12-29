@@ -53,7 +53,8 @@ final class AccountFees {
    */
   public function saveFees(Account $account, array $terms, ?array $milestoneFees): Account {
     return $this->locked($account, function (Account $account) use ($terms, $milestoneFees): Account {
-      $merged = AccountValidation::merge(AccountValidation::termsOf($account), $terms);
+      $stored = AccountValidation::termsOf($account);
+      $merged = AccountValidation::merge($stored, $terms);
       $errors = AccountValidation::terms($merged);
       if ($errors !== []) {
         throw new \InvalidArgumentException(reset($errors));
@@ -67,8 +68,8 @@ final class AccountFees {
       if ($list !== NULL) {
         $this->replaceMilestoneFees($account, $list);
       }
-      foreach ($merged as $name => $value) {
-        $account->set($name, $value);
+      foreach (AccountValidation::changed($merged, $stored) as $name) {
+        $account->set($name, $merged[$name]);
       }
       $account->save();
       return $account;
@@ -166,8 +167,15 @@ final class AccountFees {
    * The current month in the site time zone, YYYY-MM.
    */
   public function currentMonth(): string {
+    return substr($this->today(), 0, 7);
+  }
+
+  /**
+   * The current day in the site time zone, YYYY-MM-DD.
+   */
+  public function today(): string {
     $timezone = new \DateTimeZone($this->configFactory->get('system.date')->get('timezone.default') ?: 'UTC');
-    return (new \DateTimeImmutable('@' . $this->time->getRequestTime()))->setTimezone($timezone)->format('Y-m');
+    return (new \DateTimeImmutable('@' . $this->time->getRequestTime()))->setTimezone($timezone)->format('Y-m-d');
   }
 
   /**
@@ -205,7 +213,12 @@ final class AccountFees {
       if (!$account->get('active')->value) {
         throw new \DomainException('Archived billing accounts cannot be edited.');
       }
-      $this->entities->getStorage('bb_track_milestone_fee')->resetCache();
+      $storage = $this->entities->getStorage('bb_track_milestone_fee');
+      $fees = $storage->getQuery()->accessCheck(FALSE)->condition('account_id', $id)->execute();
+      // Without ids it clears the entity cache of the whole site.
+      if ($fees !== []) {
+        $storage->resetCache($fees);
+      }
       $account->checkedFees = TRUE;
       return $write($account);
     }));
@@ -348,6 +361,10 @@ final class AccountFees {
       ->condition('state', 'voided', '<>')
       ->exists('fees')
       ->sort('id')->execute();
+    // Without ids it clears the entity cache of the whole site.
+    if ($ids === []) {
+      return [];
+    }
     $storage->resetCache($ids);
     $sheets = [];
     foreach ($storage->loadMultiple($ids) as $sheet) {

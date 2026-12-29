@@ -25,9 +25,9 @@ scenes:
 
 
       Generic by construction. The component knows label and items — nothing
-      about tickets, runs, runners or the word "closed" — so this scene's
-      sample labels (Open / Closed / All) are one caller's choice of words, not
-      a fact the component encodes.
+      about tickets, runs, runners or the word "closed" — so this scene's sample
+      labels (Open / Closed / All) are one caller's choice of words, not a fact
+      the component encodes.
 
 
       Not a reuse of tabs. tabs is bound to page_header's tabs slot and switches
@@ -227,7 +227,7 @@ scenes:
           chart:
             state: ready
             label: New vs. done
-            caption: Per day, UTC · 20 Oct is still running
+            caption: Per day, UTC
             ratio: '0.96'
             ratio_label: 'done : new'
             totals:
@@ -236,122 +236,162 @@ scenes:
             open_at: 13:42 UTC
             sections:
               - label: '1'
+                title: Thu 1 Oct
                 new: 9
                 done: 10
+                backlog: '-1'
                 open: 48
                 running: false
                 cut: true
               - label: '2'
+                title: Fri 2 Oct
                 new: 12
                 done: 11
+                backlog: '+1'
                 open: 49
                 running: false
                 cut: false
               - label: '3'
+                title: Sat 3 Oct
                 new: 14
                 done: 12
+                backlog: '+2'
                 open: 51
                 running: false
                 cut: false
               - label: '4'
+                title: Sun 4 Oct
                 new: 11
                 done: 12
+                backlog: '-1'
                 open: 50
                 running: false
                 cut: false
               - label: '5'
+                title: Mon 5 Oct
                 new: 13
                 done: 13
+                backlog: ±0
                 open: 50
                 running: false
                 cut: false
               - label: '6'
+                title: Tue 6 Oct
                 new: 6
                 done: 5
+                backlog: '+1'
                 open: 51
                 running: false
                 cut: false
               - label: '7'
+                title: Wed 7 Oct
                 new: 4
                 done: 3
+                backlog: '+1'
                 open: 52
                 running: false
                 cut: false
               - label: '8'
+                title: Thu 8 Oct
                 new: 22
                 done: 10
+                backlog: '+12'
                 open: 64
                 running: false
                 cut: false
               - label: '9'
+                title: Fri 9 Oct
                 new: 24
                 done: 11
+                backlog: '+13'
                 open: 77
                 running: false
                 cut: false
               - label: '10'
+                title: Sat 10 Oct
                 new: 19
                 done: 12
+                backlog: '+7'
                 open: 84
                 running: false
                 cut: false
               - label: '11'
+                title: Sun 11 Oct
                 new: 11
                 done: 12
+                backlog: '-1'
                 open: 83
                 running: false
                 cut: false
               - label: '12'
+                title: Mon 12 Oct
                 new: 14
                 done: 13
+                backlog: '+1'
                 open: 84
                 running: false
                 cut: false
               - label: '13'
+                title: Tue 13 Oct
                 new: 5
                 done: 4
+                backlog: '+1'
                 open: 85
                 running: false
                 cut: false
               - label: '14'
+                title: Wed 14 Oct
                 new: 3
                 done: 2
+                backlog: '+1'
                 open: 86
                 running: false
                 cut: false
               - label: '15'
+                title: Thu 15 Oct
                 new: 8
                 done: 19
+                backlog: '-11'
                 open: 75
                 running: false
                 cut: false
               - label: '16'
+                title: Fri 16 Oct
                 new: 9
                 done: 21
+                backlog: '-12'
                 open: 63
                 running: false
                 cut: false
               - label: '17'
+                title: Sat 17 Oct
                 new: 10
                 done: 18
+                backlog: '-8'
                 open: 55
                 running: false
                 cut: false
               - label: '18'
+                title: Sun 18 Oct
                 new: 12
                 done: 11
+                backlog: '+1'
                 open: 56
                 running: false
                 cut: false
               - label: '19'
+                title: Mon 19 Oct
                 new: 13
                 done: 12
+                backlog: '+1'
                 open: 57
                 running: false
                 cut: false
               - label: '20'
+                title: Tue 20 Oct
                 new: 8
                 done: 4
+                backlog: '+4'
                 open: 61
                 running: true
                 cut: false
@@ -755,8 +795,8 @@ scenes:
       pager, the People table with its small-sample footnote, and the empty
       state. Not a screen and not the shell: the page itself is rendered by
       BbStatsController::insights() from these components. Reference: Figma
-      84:13, 95:2782, 90:1066 (designbook reference
-      3a2b0e29e246a9d7/66d6d40dd8d4913e).
+      1309:9241 (designbook reference 17fc1ad75323cda3/f3964d96d0b7f505), 84:13,
+      95:2782, 90:1066 (designbook reference 3a2b0e29e246a9d7/66d6d40dd8d4913e).
     items:
       - component: bb_theme:zone
         props:
@@ -811,7 +851,7 @@ scenes:
               props:
                 inset: none
                 columns: 4
-                gap: md
+                direction: band
               slots:
                 content:
                   - component: bb_theme:stat-tile
@@ -828,6 +868,8 @@ scenes:
                         label: vs
                         delta: +8 %
                         direction: up
+                        tone: good
+                      grouped: true
                   - component: bb_theme:stat-tile
                     props:
                       value: '4.9'
@@ -842,6 +884,8 @@ scenes:
                         label: vs
                         delta: '-0.7'
                         direction: down
+                        tone: good
+                      grouped: true
                   - component: bb_theme:stat-tile
                     props:
                       value: '4.1'
@@ -858,6 +902,8 @@ scenes:
                         label: vs
                         delta: '+0.2'
                         direction: up
+                        tone: good
+                      grouped: true
                   - component: bb_theme:stat-tile
                     props:
                       value: 28.4 B
@@ -875,6 +921,7 @@ scenes:
                       exact: >-
                         28,412,553,104 tokens — Sum of run tokens by run start,
                         UTC
+                      grouped: true
             - component: bb_theme:zone
               props:
                 inset: none
@@ -897,29 +944,32 @@ scenes:
                           share_label: 63 %
                           counts:
                             tokens: 17.9 B
+                          style: a
                         - label: Sonnet 5.5
                           value: 8.7 B
                           share: 31
                           share_label: 31 %
                           counts:
                             tokens: 8.7 B
+                          style: b
                         - label: Haiku 5.5
                           value: 1.4 B
                           share: 5
                           share_label: 5 %
                           counts:
                             tokens: 1.4 B
+                          style: c
                         - label: Unattributed
                           value: 0.4 B
                           share: 1
                           share_label: 1 %
                           counts:
                             tokens: 0.4 B
+                          style: neutral
                       source: bb_measurement.run_tokens
                   - component: bb_theme:stat-breakdown
                     props:
                       label: By project
-                      caption: Tokens, 1 – 19 Oct.
                       display: bars
                       columns:
                         - key: tokens
@@ -968,16 +1018,16 @@ scenes:
                       columns:
                         - key: label
                           label: Project
-                          sort: asc
+                          sort: none
                           url: >-
-                            ?sort[workspace_projects]=label&order[workspace_projects]=desc
+                            ?sort[workspace_projects]=label&order[workspace_projects]=asc
                           row_header: true
                         - key: closed
                           label: Closed
                           num: true
-                          sort: none
+                          sort: desc
                           url: >-
-                            ?sort[workspace_projects]=closed&order[workspace_projects]=desc
+                            ?sort[workspace_projects]=closed&order[workspace_projects]=asc
                         - key: created
                           label: Created
                           num: true
@@ -1012,26 +1062,47 @@ scenes:
                         - cells:
                             label:
                               kind: text
-                              value: cw-framework
+                              value: atlas
                             closed:
                               kind: text
-                              value: '19'
+                              value: '132'
                             created:
                               kind: text
-                              value: '21'
+                              value: '141'
                             open:
                               kind: text
-                              value: '4'
+                              value: '38'
                             runs:
                               kind: text
-                              value: '6.2'
+                              value: '5.3'
                             rating:
                               kind: text
-                              value: —
-                              emphasis: faint
+                              value: 4.2 · n 61
                             tokens:
                               kind: text
-                              value: 1.7 B
+                              value: 19.6 B
+                        - cells:
+                            label:
+                              kind: text
+                              value: pfiff
+                            closed:
+                              kind: text
+                              value: '34'
+                            created:
+                              kind: text
+                              value: '39'
+                            open:
+                              kind: text
+                              value: '11'
+                            runs:
+                              kind: text
+                              value: '4.1'
+                            rating:
+                              kind: text
+                              value: 3.9 · n 12
+                            tokens:
+                              kind: text
+                              value: 4.1 B
                         - cells:
                             label:
                               kind: text
@@ -1057,25 +1128,26 @@ scenes:
                         - cells:
                             label:
                               kind: text
-                              value: atlas
+                              value: cw-framework
                             closed:
                               kind: text
-                              value: '132'
+                              value: '19'
                             created:
                               kind: text
-                              value: '141'
+                              value: '21'
                             open:
                               kind: text
-                              value: '38'
+                              value: '4'
                             runs:
                               kind: text
-                              value: '5.3'
+                              value: '6.2'
                             rating:
                               kind: text
-                              value: 4.2 · n 61
+                              value: —
+                              emphasis: faint
                             tokens:
                               kind: text
-                              value: 19.6 B
+                              value: 1.7 B
                         - cells:
                             label:
                               kind: text
@@ -1099,28 +1171,6 @@ scenes:
                             tokens:
                               kind: text
                               value: 0.4 B
-                        - cells:
-                            label:
-                              kind: text
-                              value: pfiff
-                            closed:
-                              kind: text
-                              value: '34'
-                            created:
-                              kind: text
-                              value: '39'
-                            open:
-                              kind: text
-                              value: '11'
-                            runs:
-                              kind: text
-                              value: '4.1'
-                            rating:
-                              kind: text
-                              value: 3.9 · n 12
-                            tokens:
-                              kind: text
-                              value: 4.1 B
                         - cells:
                             label:
                               kind: text
@@ -1150,12 +1200,13 @@ scenes:
                               kind: text
                               value: 28.4 B
                               emphasis: strong
+                          total: true
+                      sort_hint: true
                   - component: bb_theme:zone
                     props:
                       inset: none
-                      direction: row
+                      direction: split
                       gap: sm
-                      align: center
                     slots:
                       content:
                         - component: bb_theme:collection-position
@@ -1164,20 +1215,27 @@ scenes:
                             to: 5
                             total: 24
                             noun: projects
-                        - component: bb_theme:button
+                        - component: bb_theme:zone
                           props:
-                            label: Previous
-                            disabled: true
-                        - component: bb_theme:button
-                          props:
-                            label: Next
-                            href: '?page[workspace_projects]=1'
+                            inset: none
+                            direction: row
+                            gap: sm
+                          slots:
+                            content:
+                              - component: bb_theme:button
+                                props:
+                                  label: Previous
+                                  disabled: true
+                              - component: bb_theme:button
+                                props:
+                                  label: Next
+                                  href: '?page[workspace_projects]=1'
             - component: bb_theme:zone
               props:
                 inset: none
                 description: >-
-                  Sorted by name; click a column to sort. n = closed tickets
-                  behind the value.
+                  Workspace leads only. Sorted by name; click a column to sort.
+                  n = closed tickets behind the value.
               slots:
                 heading: People
                 content:
@@ -1307,9 +1365,10 @@ scenes:
                             tokens:
                               kind: text
                               value: 5.3 B
+                      sort_hint: true
                   - component: bb_theme:note
-                    props:
-                      lead: >-
+                    slots:
+                      body: >-
                         Robert K.: 3 closed tickets — too few for runs per
                         ticket (n < 5), shown as —. Values belong to the current
                         assignee.
@@ -2122,3 +2181,235 @@ scenes:
               label: Nov
             - at: '2026-12-21'
               label: Today
+  - name: billing sheets
+    group: Data Display
+    docs: >-
+      The building blocks of Insights › Billing sheets and of a single sheet, as
+      a demonstration: plain figures above a table, a voided sheet as a muted
+      row with a struck state, and the tickets of one sheet closed by a total
+      row, with the sheet's state, actions and properties. Not a screen: the
+      pages are rendered by bb_track's
+      BillingSheetListPage and BillingSheetDetailPage from these components.
+      Reference: Figma 1309:9240 (designbook reference
+      17fc1ad75323cda3/f3964d96d0b7f505).
+    items:
+      - component: bb_theme:zone
+        props:
+          inset: lg
+        slots:
+          heading: Billing sheets
+          content:
+            - component: bb_theme:zone
+              props:
+                inset: none
+                direction: row
+                gap: section
+              slots:
+                content:
+                  - component: bb_theme:stat-tile
+                    props:
+                      value: €1,595
+                      label: Draft
+                      size: plain
+                      source: bb_track_billing_sheet.amount
+                      detail: 1 sheet · D11 Updates
+                  - component: bb_theme:stat-tile
+                    props:
+                      value: €62,780
+                      label: Billed in 2026
+                      size: plain
+                      source: bb_track_billing_sheet.amount
+                      detail: 5 sheets
+                  - component: bb_theme:stat-tile
+                    props:
+                      value: €123,047
+                      label: Ready to bill
+                      size: plain
+                      source: AccountFigures
+                      detail: see Budgets
+                      url: '#'
+            - component: bb_theme:table
+              props:
+                variant: run_detail
+                columns:
+                  - key: number
+                    label: Number
+                  - key: state
+                    label: State
+                  - key: account
+                    label: Account
+                  - key: period
+                    label: Period
+                  - key: hours
+                    label: Hours
+                    num: true
+                  - key: amount
+                    label: Amount
+                    num: true
+                  - key: reference
+                    label: Reference
+                rows:
+                  - cells:
+                      number:
+                        kind: link
+                        value: BS-2026-0014
+                        mono: true
+                        url: '#'
+                      state:
+                        kind: badge
+                        label: Draft
+                      account:
+                        kind: stack
+                        lines:
+                          - - kind: text
+                              value: D11 Updates
+                            - kind: badge
+                              label: Time & materials
+                              outlined: true
+                      period:
+                        value: 1 – 15 Dec 2026
+                      hours:
+                        value: "14.5\_h"
+                      amount:
+                        value: €1,595
+                      reference:
+                        value: —
+                  - emphasis: muted
+                    cells:
+                      number:
+                        kind: link
+                        value: BS-2026-0010
+                        mono: true
+                        url: '#'
+                      state:
+                        kind: badge
+                        label: Voided
+                        struck: true
+                      account:
+                        kind: stack
+                        lines:
+                          - - kind: text
+                              value: Media Library – Maintenance
+                            - kind: badge
+                              label: Fixed fee · Monthly
+                              outlined: true
+                      period:
+                        value: September 2026
+                      hours:
+                        value: "42.0\_h"
+                      amount:
+                        value: €4,500
+                      reference:
+                        value: —
+      - component: bb_theme:zone
+        props:
+          inset: lg
+          direction: row
+          gap: sm
+          align: middle
+        slots:
+          content:
+            - component: bb_theme:badge
+              props:
+                label: Draft
+                size: lg
+            - component: bb_theme:button
+              props:
+                label: Bill
+                variant: primary
+            - component: bb_theme:button
+              props:
+                label: Void
+                variant: danger
+            - component: bb_theme:text
+              props:
+                text: Billing locks the 23 worklogs of this sheet. Voiding frees them again.
+                size: meta
+                tone: faint
+      - component: bb_theme:inspector
+        props:
+          surface: true
+          label: Properties
+        slots:
+          rows:
+            - component: bb_theme:list
+              props:
+                layout: plain
+                items:
+                  - cells:
+                      label:
+                        kind: text
+                        value: Account
+                        emphasis: faint
+                      value:
+                        kind: stack
+                        lines:
+                          - - kind: text
+                              value: D11 Updates
+                          - - kind: badge
+                              label: Time & materials
+                              outlined: true
+                  - cells:
+                      label:
+                        kind: text
+                        value: Account ID
+                        emphasis: faint
+                      value:
+                        kind: text
+                        value: '40000105'
+      - component: bb_theme:zone
+        props:
+          inset: lg
+        slots:
+          heading: Tickets
+          content:
+            - component: bb_theme:table
+              props:
+                variant: report
+                columns:
+                  - key: ticket
+                    label: Ticket
+                  - key: people
+                    label: People
+                  - key: hours
+                    label: Hours
+                    num: true
+                  - key: amount
+                    label: Amount
+                    num: true
+                rows:
+                  - cells:
+                      ticket:
+                        kind: stack
+                        lines:
+                          - - kind: mono
+                              value: MIL-41
+                            - kind: text
+                              value: Update to Drupal 11.3
+                      people:
+                        value: TM
+                      hours:
+                        value: "13.5\_h"
+                      amount:
+                        value: €1,485
+                  - cells:
+                      ticket:
+                        value: No ticket
+                        emphasis: faint
+                      people:
+                        value: TM
+                      hours:
+                        value: "1.0\_h"
+                      amount:
+                        value: €110
+                  - total: true
+                    cells:
+                      ticket:
+                        value: Total
+                        emphasis: strong
+                      people:
+                        value: 2 people
+                      hours:
+                        value: "14.5\_h"
+                      amount:
+                        value: €1,595

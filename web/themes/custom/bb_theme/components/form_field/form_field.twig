@@ -37,6 +37,8 @@
   {#- A checkbox or radio and the label after it read as one row, spaced like inline text. #}
   {% if label_display == 'after' %}
     <span class="inline-flex items-center gap-inline">{{ control }}{{ label }}</span>
+  {% elseif width|default('full') == 'narrow' %}
+    <div class="w-40 max-md:w-full">{{ control }}</div>
   {% else %}
     {{ control }}
   {% endif %}

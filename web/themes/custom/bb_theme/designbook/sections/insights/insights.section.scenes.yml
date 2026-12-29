@@ -1,0 +1,598 @@
+id: insights
+title: Insights
+group: Designbook/Sections/Insights
+status: in-progress
+order: 4
+description: >-
+  **Product place: Insights** — the workspace figures for leads: Overview,
+  Billing report and Billing sheets. Every scene inherits the one shell and
+  fills its `content` with exactly one `canvas`. Reference: designbook reference
+  17fc1ad75323cda3/f3964d96d0b7f505.
+scenes:
+  - name: billing-report
+    group: Insights
+    section: insights
+    docs: >-
+      The Billing report tab: hours by billing account, project and ticket with
+      what is open, on draft sheets, billed and non-billable. Reference: the
+      `billing-report` screen of 17fc1ad75323cda3/f3964d96d0b7f505.
+    items:
+      - scene: design-system:shell
+        with:
+          overlay: ''
+          content:
+            - component: bb_theme:canvas
+              slots:
+                header:
+                  - component: bb_theme:page_header
+                    props:
+                      title: Insights
+                      description: >-
+                        Hours per billing account, project and ticket; amounts
+                        are on the billing sheets.
+                    slots:
+                      tabs:
+                        component: bb_theme:tabs
+                        props:
+                          label: Insights sections
+                          items:
+                            - label: Overview
+                              url: '#'
+                              active: false
+                            - label: Billing report
+                              url: >-
+                                /?path=/story/designbook-sections-insights-scenes--billing-report
+                              active: true
+                            - label: Billing sheets
+                              url: '#'
+                              active: false
+                main:
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      direction: split
+                      gap: sm
+                    slots:
+                      content:
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            direction: row
+                            gap: sm
+                          slots:
+                            content:
+                              - component: bb_theme:period-range
+                                props:
+                                  kind: month
+                                  date: '2026-12-28'
+                                  today: '2026-12-28'
+                              - component: bb_theme:segmented_control
+                                props:
+                                  label: Group
+                                  items:
+                                    - label: By account
+                                      url: >-
+                                        /?path=/story/designbook-sections-insights-scenes--billing-report
+                                      active: true
+                                    - label: By person
+                                      url: '?group=person'
+                                      active: false
+                        - component: bb_theme:zone
+                          props:
+                            inset: none
+                            direction: row
+                            gap: sm
+                          slots:
+                            content:
+                              - component: bb_theme:option_picker
+                                props:
+                                  variant: field
+                                  id: insights-filter-account
+                                  label: Account
+                                  value_label: All
+                                  multiple: true
+                                  searchable: true
+                                  open: false
+                                slots:
+                                  options:
+                                    component: bb_theme:option_list
+                                    props:
+                                      multiple: true
+                                      input_type: checkbox
+                                      input_name: filter[account]
+                                      options: []
+                              - component: bb_theme:option_picker
+                                props:
+                                  variant: field
+                                  id: insights-filter-project
+                                  label: Project
+                                  value_label: All
+                                  multiple: true
+                                  searchable: true
+                                  open: false
+                                slots:
+                                  options:
+                                    component: bb_theme:option_list
+                                    props:
+                                      multiple: true
+                                      input_type: checkbox
+                                      input_name: filter[project]
+                                      options: []
+                  - component: bb_theme:zone
+                    props:
+                      inset: none
+                      direction: row
+                      gap: section
+                    slots:
+                      content:
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Hours
+                            value: 313.4 h
+                            detail: 6 accounts · Dec 2026
+                            source: bb_track_worklog.duration_seconds
+                            exact: >-
+                              313.40 h — Recorded and approved worklogs by work
+                              date
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Open
+                            value: 243.9 h
+                            detail: billable, on no sheet
+                            source: bb_track_worklog.billing_status
+                            exact: >-
+                              243.90 h — Recorded and approved worklogs by work
+                              date
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: On draft sheets
+                            value: 14.5 h
+                            detail: 1 draft sheet
+                            source: bb_track_worklog.billing_status
+                            exact: >-
+                              14.50 h — Recorded and approved worklogs by work
+                              date
+                        - component: bb_theme:stat-tile
+                          props:
+                            size: plain
+                            label: Non-billable
+                            value: 55.0 h
+                            detail: never billed
+                            source: bb_track_worklog.billing_status
+                            exact: >-
+                              55.00 h — Recorded and approved worklogs by work
+                              date
+                  - component: bb_theme:table
+                    props:
+                      variant: report
+                      caption: Billing report
+                      columns:
+                        - key: label
+                          label: Account / project / ticket
+                          row_header: true
+                          sort: none
+                          url: '?sort%5Bbilling%5D=label&order%5Bbilling%5D=asc'
+                        - key: external_id
+                          label: External ID
+                        - key: tickets
+                          label: Tickets
+                          num: true
+                        - key: people
+                          label: People
+                          num: true
+                        - key: hours
+                          label: Hours
+                          num: true
+                          sort: none
+                          url: '?sort%5Bbilling%5D=hours&order%5Bbilling%5D=desc'
+                        - key: open
+                          label: Open
+                          num: true
+                        - key: draft
+                          label: Draft
+                          num: true
+                        - key: billed
+                          label: Billed
+                          num: true
+                        - key: tokens
+                          label: AI tokens
+                          num: true
+                          sort: none
+                          url: '?sort%5Bbilling%5D=tokens&order%5Bbilling%5D=desc'
+                      rows:
+                        - depth: 0
+                          disclosure:
+                            href: '?open%5B0%5D=a1'
+                            expanded: true
+                          badges:
+                            - label: Time & materials
+                              size: lg
+                              outlined: true
+                          cells:
+                            label:
+                              kind: text
+                              value: Harbour Portal (WP 5.1)
+                              emphasis: strong
+                            external_id:
+                              kind: text
+                              value: '40000101'
+                            tickets:
+                              kind: text
+                              value: '38'
+                            people:
+                              kind: text
+                              value: 4 people
+                            hours:
+                              kind: text
+                              value: 130.1 h
+                            open:
+                              kind: text
+                              value: 130.1 h
+                            draft:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            billed:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tokens:
+                              kind: text
+                              value: 2.4 B
+                        - depth: 1
+                          disclosure:
+                            href: '?open%5B0%5D=a1'
+                            expanded: true
+                          cells:
+                            label:
+                              kind: text
+                              value: portal
+                            external_id:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tickets:
+                              kind: text
+                              value: '38'
+                            people:
+                              kind: text
+                              value: 4 people
+                            hours:
+                              kind: text
+                              value: 130.1 h
+                            open:
+                              kind: text
+                              value: 130.1 h
+                            draft:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            billed:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tokens:
+                              kind: text
+                              value: 2.4 B
+                        - depth: 2
+                          cells:
+                            label:
+                              kind: text
+                              value: Export of the test protocols
+                              identifier: PRT-212
+                            external_id:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tickets:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            people:
+                              kind: text
+                              value: DS, TM
+                            hours:
+                              kind: text
+                              value: 14.5 h
+                            open:
+                              kind: text
+                              value: 14.5 h
+                            draft:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            billed:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tokens:
+                              kind: text
+                              value: 412 M
+                        - depth: 2
+                          cells:
+                            label:
+                              kind: text
+                              value: PDF import fails on umlauts
+                              identifier: PRT-219
+                            external_id:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tickets:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            people:
+                              kind: text
+                              value: RK
+                            hours:
+                              kind: text
+                              value: 9.0 h
+                            open:
+                              kind: text
+                              value: 9.0 h
+                            draft:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            billed:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tokens:
+                              kind: text
+                              value: 1.2 B
+                        - depth: 2
+                          cells:
+                            label:
+                              kind: link
+                              value: 36 more tickets
+                              url: >-
+                                ?open%5B0%5D=a1&open%5B1%5D=p1-1&open%5B2%5D=p1-1.more
+                        - depth: 0
+                          disclosure:
+                            href: '?open%5B0%5D=a2'
+                            expanded: false
+                          badges:
+                            - label: Fixed fee · Milestones
+                              size: lg
+                              outlined: true
+                          cells:
+                            label:
+                              kind: text
+                              value: Learning Hub (WP 1–5)
+                              emphasis: strong
+                            external_id:
+                              kind: text
+                              value: '40000102'
+                            tickets:
+                              kind: text
+                              value: '27'
+                            people:
+                              kind: text
+                              value: 6 people
+                            hours:
+                              kind: text
+                              value: 40.4 h
+                            open:
+                              kind: text
+                              value: 40.4 h
+                            draft:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            billed:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tokens:
+                              kind: text
+                              value: 1.1 B
+                        - depth: 0
+                          disclosure:
+                            href: '?open%5B0%5D=a3'
+                            expanded: false
+                          badges:
+                            - label: Fixed fee · Monthly
+                              size: lg
+                              outlined: true
+                          cells:
+                            label:
+                              kind: text
+                              value: Media Library – Maintenance
+                              emphasis: strong
+                            external_id:
+                              kind: text
+                              value: '40000104'
+                            tickets:
+                              kind: text
+                              value: '21'
+                            people:
+                              kind: text
+                              value: 3 people
+                            hours:
+                              kind: text
+                              value: 52.1 h
+                            open:
+                              kind: text
+                              value: 52.1 h
+                            draft:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            billed:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tokens:
+                              kind: text
+                              value: 0.9 B
+                        - depth: 0
+                          disclosure:
+                            href: '?open%5B0%5D=a4'
+                            expanded: false
+                          badges:
+                            - label: Time & materials
+                              size: lg
+                              outlined: true
+                          cells:
+                            label:
+                              kind: text
+                              value: D11 Updates
+                              emphasis: strong
+                            external_id:
+                              kind: text
+                              value: '40000105'
+                            tickets:
+                              kind: text
+                              value: '12'
+                            people:
+                              kind: text
+                              value: 2 people
+                            hours:
+                              kind: text
+                              value: 23.0 h
+                            open:
+                              kind: text
+                              value: 8.5 h
+                            draft:
+                              kind: text
+                              value: 14.5 h
+                            billed:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tokens:
+                              kind: text
+                              value: 0.5 B
+                        - depth: 0
+                          disclosure:
+                            href: '?open%5B0%5D=a5'
+                            expanded: false
+                          badges:
+                            - label: Time & materials
+                              size: lg
+                              outlined: true
+                          cells:
+                            label:
+                              kind: text
+                              value: Clinic Website – Care
+                              emphasis: strong
+                            external_id:
+                              kind: text
+                              value: missing
+                              emphasis: critical
+                            tickets:
+                              kind: text
+                              value: '9'
+                            people:
+                              kind: text
+                              value: 2 people
+                            hours:
+                              kind: text
+                              value: 12.8 h
+                            open:
+                              kind: text
+                              value: 12.8 h
+                            draft:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            billed:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tokens:
+                              kind: text
+                              value: 0.3 B
+                        - depth: 0
+                          disclosure:
+                            href: '?open%5B0%5D=a6'
+                            expanded: false
+                          badges:
+                            - label: Non-billable
+                              size: lg
+                              outlined: true
+                          cells:
+                            label:
+                              kind: text
+                              value: Bakers Build
+                              emphasis: strong
+                            external_id:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tickets:
+                              kind: text
+                              value: '25'
+                            people:
+                              kind: text
+                              value: 6 people
+                            hours:
+                              kind: text
+                              value: 55.0 h
+                            open:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            draft:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            billed:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tokens:
+                              kind: text
+                              value: 0.9 B
+                        - total: true
+                          cells:
+                            label:
+                              kind: text
+                              value: Total
+                              emphasis: strong
+                            external_id:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tickets:
+                              kind: text
+                              value: '132'
+                              emphasis: strong
+                            people:
+                              kind: text
+                              value: 9 people
+                              emphasis: strong
+                            hours:
+                              kind: text
+                              value: 313.4 h
+                              emphasis: strong
+                            open:
+                              kind: text
+                              value: 243.9 h
+                              emphasis: strong
+                            draft:
+                              kind: text
+                              value: 14.5 h
+                              emphasis: strong
+                            billed:
+                              kind: text
+                              value: —
+                              emphasis: faint
+                            tokens:
+                              kind: text
+                              value: 6.1 B
+                              emphasis: strong
+                  - component: bb_theme:text
+                    props:
+                      size: meta
+                      tone: light
+                      text: >-
+                        Recorded and approved worklogs; proposed time is
+                        excluded. Open means billable and on no sheet;
+                        non-billable hours are never open. AI tokens are
+                        context, never a billable quantity.

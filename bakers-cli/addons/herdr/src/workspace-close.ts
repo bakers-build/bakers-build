@@ -4,6 +4,7 @@ import { DEFAULT_WORKTREE_DIR } from '@bakers-build/addon-workspace-git';
 import type { ConductorLogger } from '@bakers-build/core';
 import type { OpenLayout } from './open-layout.js';
 import { type HerdrExec, isRecord, parseJson } from './pane-layout.js';
+import { isAnyThreadName } from './thread-name.js';
 import { parseWorkspaceList, type WorkspaceEntry } from './workspace-list.js';
 import { ensureFocusSafeToRemove, normPath } from './worktrees.js';
 
@@ -43,7 +44,8 @@ export interface WorkspaceCloseDeps {
  * Why the workspace holds more than bakers terminals, or null when it holds
  * only those: no pane reports an agent, every tab but the first is a run tab
  * (`#<runId>` label), and the first (open-layout) tab has at most the layout's
- * panes. An unreadable pane list counts as foreign.
+ * panes. An unreadable pane list counts as foreign, a thread's tab does not:
+ * `threads` says whether there is one.
  *
  * shortcut: reads a pane's agent from `pane list`'s `agent` field (non-empty =
  * live agent), not yet confirmed against a live herdr; upgrade when the live
@@ -52,12 +54,16 @@ export interface WorkspaceCloseDeps {
 async function foreignContent(
   deps: WorkspaceCloseDeps,
   workspaceId: string,
-): Promise<string | null> {
-  const tabs = parseTabList(
+): Promise<{ reason: string | null; threads: boolean }> {
+  const all = parseTabList(
     await deps.execHerdr(['tab', 'list', '--workspace', workspaceId]),
   );
   // A workspace always has a tab: none read means herdr's output changed.
-  if (tabs.length === 0) return 'tab list unreadable';
+  if (all.length === 0)
+    return { reason: 'tab list unreadable', threads: false };
+  const tabs = all.filter((tab) => !isAnyThreadName(tab.label));
+  const threads = tabs.length < all.length;
+  const because = (reason: string | null) => ({ reason, threads });
   let panes: unknown;
   try {
     const parsed = parseJson(
@@ -74,29 +80,35 @@ async function foreignContent(
     !Array.isArray(panes) ||
     !panes.every((p) => isRecord(p) && typeof p.tab_id === 'string')
   )
-    return 'pane list unreadable';
-  const list = panes as Array<{ tab_id: string; agent?: unknown }>;
+    return because('pane list unreadable');
+  const list = (panes as Array<{ tab_id: string; agent?: unknown }>).filter(
+    (p) => !all.some((t) => t.tabId === p.tab_id && !tabs.includes(t)),
+  );
   if (list.some((p) => typeof p.agent === 'string' && p.agent !== ''))
-    return 'a pane runs an agent';
+    return because('a pane runs an agent');
   const [first, ...rest] = tabs;
   const foreignTab = rest.find((tab) => !/#\d+$/.test(tab.label));
-  if (foreignTab) return `tab "${foreignTab.label}" is not a bakers run tab`;
+  if (foreignTab)
+    return because(`tab "${foreignTab.label}" is not a bakers run tab`);
   const firstPanes = list.filter((p) => p.tab_id === first?.tabId).length;
   if (firstPanes > 1 + (deps.open.panes?.length ?? 0))
-    return `tab "${first?.label}" holds more panes than the open layout`;
-  return null;
+    return because(
+      `tab "${first?.label}" holds more panes than the open layout`,
+    );
+  return because(null);
 }
 
 /**
  * Close `ws` when it holds only bakers terminals, after the BB-166 focus
- * guard. `false` only when it is focused and focus cannot move safely; a
+ * guard. `false` only when it is focused and focus cannot move safely, or when
+ * a thread is open in it, which would lose its terminal; a
  * workspace with anything else in it is kept, reported and counts as done.
  */
 async function closeIfBakersOnly(
   deps: WorkspaceCloseDeps,
   ws: WorkspaceEntry,
 ): Promise<boolean> {
-  const reason = await foreignContent(deps, ws.workspaceId);
+  const { reason, threads } = await foreignContent(deps, ws.workspaceId);
   if (reason) {
     deps.logger.warn(
       { workspace: ws.workspaceId, reason },
@@ -104,6 +116,7 @@ async function closeIfBakersOnly(
     );
     return true;
   }
+  if (threads) return false;
   if (!(await ensureFocusSafeToRemove(deps, ws.workspaceId))) return false;
   await deps.execHerdr(['workspace', 'close', ws.workspaceId]);
   return true;

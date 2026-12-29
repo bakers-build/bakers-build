@@ -9,7 +9,7 @@ import type { EnsuredWorkspace } from '../plugins/workspace.js';
 
 /** Where the run's record is written; what a kind has no use for is absent. */
 export type RunWrites = Pick<BbRemote, 'markRunning' | 'markFailed'> &
-  Partial<Pick<BbRemote, 'saveWorktree' | 'appendRunNote'>>;
+  Partial<Pick<BbRemote, 'saveWorktree' | 'savePlugins' | 'appendRunNote'>>;
 
 /**
  * What a claimed run works on. The conductor's dispatch knows it only by this
@@ -38,6 +38,11 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
 
   /** Whether the agent must start without write access. */
   get readOnly(): boolean {
+    return false;
+  }
+
+  /** Whether it works in a worktree of something else, whose runtime settings it leaves alone. */
+  get isGuest(): boolean {
     return false;
   }
 

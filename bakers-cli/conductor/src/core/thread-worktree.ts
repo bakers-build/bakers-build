@@ -39,18 +39,19 @@ export function threadBase(thread: Thread): string {
 /**
  * A new worktree on the thread's new branch. Unlike a ticket's, it is never
  * reused and never falls back to another base: whatever is in the way ends the thread.
- * `onCreate` runs right before anything of the thread's own can exist.
+ * `onMayExist` hears true once the branch is the thread's own, and
+ * false when the workspace gave a worktree that was there already.
  */
 export async function createThreadWorktree(
   host: ThreadWorktreeHost,
   thread: Thread & { branchName: string },
-  onCreate: () => void,
+  onMayExist: (mayExist: boolean) => void,
 ): Promise<EnsuredWorkspace> {
   const { checkoutRoot, workspace, logger } = host;
   const { branchName: branch, ticket } = thread;
   const base = threadBase(thread);
   if (await commitOf(checkoutRoot, `refs/heads/${branch}`))
-    throw new Error(`the branch ${branch} exists already`);
+    throw new Error(`the branch ${branch} already exists`);
   // A ticket that never ran has no branch on origin yet: it starts at the ticket's base.
   await ensureBaseBranch(
     checkoutRoot,
@@ -74,8 +75,11 @@ export async function createThreadWorktree(
       `the base branch ${base} could not be fetched from origin: ${err.message}`,
     );
   });
+  // Git refuses a branch that appeared meanwhile, and nobody else can make it while
+  // the workspace fetches again: what is on it from here on is the thread's own.
+  await git(checkoutRoot, 'branch', '--no-track', branch, `origin/${base}`);
   let ws: EnsuredWorkspace;
-  onCreate();
+  onMayExist(true);
   try {
     ws = await workspace.ensure(thread.uuid, branch, `origin/${base}`, {
       clone: false,
@@ -85,6 +89,7 @@ export async function createThreadWorktree(
       `the worktree could not be created: ${(err as Error).message}`,
     );
   }
+  if (!ws.created) onMayExist(false);
   if (!ws.created || ws.path === checkoutRoot)
     throw new Error(`the workspace gave no new worktree, but ${ws.path}`);
   return ws;
@@ -190,21 +195,49 @@ export async function assertClonable(
   branch: string,
 ): Promise<void> {
   // By path, where the clone is made: during a rebase Git lists no branch.
+  // shortcut: misses a symlinked `thread` folder, compare real paths if anyone sets one up.
   for (const { path } of await worktrees(root)) {
     if (!path.endsWith(`/${branch}`)) continue;
     // A clone has a directory there.
     if (!lstatSync(join(path, '.git'), { throwIfNoEntry: false })?.isFile())
       continue;
-    const reason =
-      (await hiddenWork(path)) ??
-      ((await reachable(root, await stoodOn(path), await kept(root, branch)))
-        ? undefined
-        : 'It has commits that are on no branch.');
+    const reason = await lostInClone(root, branch, path).catch(
+      (err: Error) => `It could not be checked: ${err.message}.`,
+    );
     if (reason)
       throw new Error(
         `the thread's worktree ${path} cannot move into a sandbox without losing work: ${reason} Save that work and remove the worktree, or run the ticket on the host.`,
       );
   }
+}
+
+const STAGED_ONLY = 'It has staged content that differs from the file on disk.';
+
+/** What a run clone in place of the worktree at `path` would lose. */
+async function lostInClone(
+  root: string,
+  branch: string,
+  path: string,
+): Promise<string | undefined> {
+  const hidden = await hiddenWork(path);
+  if (hidden) return hidden;
+  // Staged, then edited or deleted: the clone copies files from disk only.
+  if (/^[MARCT][MDT] /m.test(await git(path, 'status', '--porcelain')))
+    return STAGED_ONLY;
+  // `git status` does not show it for a file it was told not to check.
+  const staged = await git(
+    path,
+    ...['diff', '--cached', '--name-only', '--diff-filter=d', '-z'],
+  );
+  if (
+    staged
+      .split('\0')
+      .some((name) => !lstatSync(join(path, name), { throwIfNoEntry: false }))
+  )
+    return STAGED_ONLY;
+  return (await reachable(root, await stoodOn(path), await kept(root, branch)))
+    ? undefined
+    : 'It has commits that are on no branch.';
 }
 
 /** The commits that outlive a worktree on `branch`: every branch, and what `branch` once pointed to. */
@@ -227,6 +260,17 @@ async function stoodOn(path: string): Promise<string[]> {
   const history = await git(path, 'reflog', 'show', '--format=%H', 'HEAD');
   if (!history) throw new Error('Git keeps no history of its commits');
   return [await git(path, 'rev-parse', 'HEAD'), ...history.split('\n')];
+}
+
+/** The worktree on this machine that has the ticket's branch checked out; the checkout itself is none. */
+export async function ticketWorktree(
+  root: string,
+  branch: string,
+): Promise<string | undefined> {
+  const path = await worktreeOf(root, branch);
+  return path && existsSync(path) && realpathSync(path) !== realpathSync(root)
+    ? path
+    : undefined;
 }
 
 /** Where `branch` is checked out, for a start that ended before its path was recorded. */

@@ -125,7 +125,11 @@
    `hx`. #}
 {% import _self as cells %}
 
-{% macro cell(c) %}
+{% macro cell(c, covers) %}
+  {#- `covers`: this cell's link is the one link of its row (`row_links`). -#}
+  {#- The table's scroller clips a tooltip, so one that would leave it moves
+      back in; after a frame, once the focus has scrolled the cell into view. #}
+  {%- set tip_state %}x-data="{ dismissed: false, place() { requestAnimationFrame(() => { const tip = this.$root.querySelector('[role=tooltip]'); const scroller = this.$root.closest('.overflow-x-auto'); if (tip && scroller) { tip.style.translate = ''; const t = tip.getBoundingClientRect(); const s = scroller.getBoundingClientRect(); tip.style.translate = Math.max(s.left - t.left, Math.min(0, s.right - t.right)) + 'px'; } }) } }" @mouseenter="place()" @focusin="place()"{% endset -%}
   {#- ONE CELL, NINE KINDS, and the only place any of them is decided.
 
       `text` IS THE `else` BRANCH DELIBERATELY. An unknown `kind`, or a cell with
@@ -172,7 +176,7 @@
       <a class="text-body text-link underline underline-offset-2 max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring break-all" href="{{ c.url|default('#') }}" target="_blank" rel="noopener noreferrer">{{ c.value }}</a>
     {%- else -%}
     {#- With `hx` it opens a dialog; it is an action then, so it is underlined at rest. #}
-    <a class="{{ c.mono ? 'font-mono text-data' : 'text-body' }} text-text {{ c.hx ? 'underline underline-offset-2 hover:decoration-2' : 'no-underline hover:underline' }} max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"{% if c.full_load %} data-hx-boost="false"{% endif %}{% if c.aria_label %} aria-label="{{ c.aria_label }}"{% endif %}{% if c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% if c.autofocus %} autofocus{% endif %}{% for key in ['get', 'target', 'select', 'swap'] %}{% if c.hx[key] is defined and c.hx[key] is not empty %} data-hx-{{ key }}="{{ c.hx[key] }}"{% endif %}{% endfor %} href="{{ c.url|default('#') }}">{{ c.value }}</a>
+    <a class="{{ c.mono ? 'font-mono text-data' : 'text-body' }} text-text group-data-[emphasis=muted]:text-text-light {{ c.hx ? 'underline underline-offset-2 hover:decoration-2' : 'no-underline hover:underline' }} max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring{{ covers ? " after:absolute after:inset-0" }}"{% if c.full_load %} data-hx-boost="false"{% endif %}{% if c.aria_label %} aria-label="{{ c.aria_label }}"{% endif %}{% if c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% if c.autofocus %} autofocus{% endif %}{% for key in ['get', 'target', 'select', 'swap'] %}{% if c.hx[key] is defined and c.hx[key] is not empty %} data-hx-{{ key }}="{{ c.hx[key] }}"{% endif %}{% endfor %} href="{{ c.url|default('#') }}">{{ c.value }}</a>
     {%- endif -%}
   {%- elseif c.kind == 'badge' -%}
     {#- With `url` a badge is a linked chip; hover dims it, because underline
@@ -194,6 +198,7 @@
       outlined: c.outlined|default(false),
       appearance: c.appearance|default('soft'),
       pulse: c.pulse|default(false),
+      struck: c.struck|default(false),
     }|merge(c.outlined|default(false) ? { size: 'lg' } : {}), with_context = false) }}
     {%- if c.url is defined and c.url is not empty %}</a>{% endif -%}
   {%- elseif c.kind == 'person' -%}
@@ -492,11 +497,11 @@
         {%- set entries_attributes = entries_attributes.setAttribute('data-hx-' ~ key, c.hx[key]) -%}
       {%- endif -%}
     {%- endfor -%}
-    <span class="relative inline-flex group/entries" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
+    <span class="relative inline-flex group/entries" {{ tip_state }} @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
       <span class="absolute inset-0 translate-0.5 rounded-sm border border-control-border bg-surface" aria-hidden="true"></span>
       <a{{ entries_attributes }}>{{ c.value }}</a>
       {%- if c.count %}<span class="absolute -top-2 -right-2 grid place-items-center size-4.5 rounded-full bg-text text-surface text-meta leading-none pointer-events-none" aria-hidden="true">{{ c.count }}</span>{% endif -%}
-      {%- if c.exact %}<span id="{{ tip_id }}" role="tooltip" class="absolute right-0 bottom-full z-10 mb-inline-xs w-max max-w-prose whitespace-normal text-left rounded-xs bg-text px-inline py-inline-xs text-meta font-normal text-surface pointer-events-none not-group-hover/entries:not-group-focus-within/entries:hidden" :class="{ '!hidden': dismissed }">{{ c.exact }}</span>{% endif -%}
+      {%- if c.exact %}<span id="{{ tip_id }}" role="tooltip" class="absolute right-0 bottom-full z-10 mb-inline-xs w-max max-w-prose max-md:max-w-48 whitespace-normal text-left rounded-xs bg-text px-inline py-inline-xs text-meta font-normal text-surface pointer-events-none not-group-hover/entries:not-group-focus-within/entries:hidden" :class="{ '!hidden': dismissed }">{{ c.exact }}</span>{% endif -%}
     </span>
   {%- elseif c.kind == 'meter' -%}
     {#- A load against a capacity, drawn by `meter`. -#}
@@ -512,8 +517,9 @@
     {%- import _self as stack_cells -%}
     <span data-table-stack class="flex flex-col gap-inline-xs min-w-0">
       {%- for line in c.lines|default([]) -%}
+      {%- set lead = covers and loop.first -%}
       <span class="flex flex-wrap items-center gap-x-inline gap-y-inline-xs min-w-0{{ loop.first ? ' [&>a]:font-semibold' : ' text-meta text-text-light' }}">
-        {%- for part in line -%}{{ stack_cells.cell(part) }}{%- endfor -%}
+        {%- for part in line -%}{{ stack_cells.cell(part, lead and loop.first) }}{%- endfor -%}
       </span>
       {%- endfor -%}
     </span>
@@ -546,9 +552,9 @@
         tooltip opens upwards and right-aligned: the table scrolls sideways, so
         a tooltip below the last row would be clipped, and numbers sit right. -#}
     {%- set tip_id = 'table-exact-' ~ random(1000000) -%}
-    <span class="relative inline-flex group" x-data="{ dismissed: false }" @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
+    <span class="relative inline-flex group" {{ tip_state }} @keydown.escape="dismissed = true" @mouseleave="dismissed = false" @focusout="dismissed = false">
       <span tabindex="0" aria-describedby="{{ tip_id }}" class="{{ emphasis_map[c.emphasis]|default('text-text') }} rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">{{ c.value }}</span>
-      <span id="{{ tip_id }}" role="tooltip" class="absolute right-0 bottom-full z-10 mb-inline-xs w-max max-w-prose whitespace-normal text-left rounded-xs bg-text px-inline py-inline-xs text-meta font-normal text-surface pointer-events-none not-group-hover:not-group-focus-within:hidden" :class="{ '!hidden': dismissed }">{{ c.exact }}</span>
+      <span id="{{ tip_id }}" role="tooltip" class="absolute right-0 bottom-full z-10 mb-inline-xs w-max max-w-prose max-md:max-w-48 whitespace-normal text-left rounded-xs bg-text px-inline py-inline-xs text-meta font-normal text-surface pointer-events-none not-group-hover:not-group-focus-within:hidden" :class="{ '!hidden': dismissed }">{{ c.exact }}</span>
     </span>
   {%- else -%}
     {#- `sum` names a live total this value shows, `seconds` its stored base;
@@ -556,7 +562,7 @@
     {#- `mono` gives a machine name (a runner) its face; `tone: attention` is the
         run-attention status after it on a listing runner line (BAKERS-520). #}
     <span class="block max-w-full overflow-hidden text-ellipsis whitespace-pre-line {{ c.mono ? 'font-mono' : '' }} {{ c.tone == 'attention' ? 'text-run-attention' : emphasis_map[c.emphasis]|default('text-text') }}"
-      {%- if c.sum %} data-sheet-sum="{{ c.sum }}" data-sheet-seconds="{{ c.seconds|default(0) }}"{% if c.zero %} data-sheet-zero="{{ c.zero }}"{% endif %}{% endif %}>{{ c.value }}</span>
+      {%- if c.sum %} data-sheet-sum="{{ c.sum }}" data-sheet-seconds="{{ c.seconds|default(0) }}"{% if c.zero %} data-sheet-zero="{{ c.zero }}"{% endif %}{% endif %}>{% if c.identifier %}<span class="font-mono text-data text-text-light mr-inline-xs">{{ c.identifier }}</span> {% endif %}{{ c.value }}</span>
   {%- endif -%}
 {% endmacro %}
 
@@ -594,17 +600,24 @@
     44 px (the sign's own 40 px box, 4 px in) and starts the next column 8 px
     after it, as the ticket-list design draws it (BAKERS-466). Keyed by `loop.index`. #}
 {% set lead_fit = listing and (columns|first).fit|default(false) %}
-{% set lead_pad = lead_fit ? { 1: 'w-11 pl-1 pr-0', 2: 'pl-2 pr-stack' } : {} %}
+{% set lead_pad = lead_fit ? { 1: 'w-11 pl-1 pr-0', 2: 'pl-2 pr-stack' } : (variant|default('') == 'report' ? { 1: 'pl-0 pr-stack' } : {}) %}
 {% set title_index = listing ? (lead_fit ? 2 : 1) : 0 %}
+{#- `row_links`: the link in the row header covers its row, which is therefore the
+    link's containing block: neither its cell nor the row header is positioned. #}
+{% set linked = row_links|default(false) %}
 {% set listing_width = lead_fit ? { (title_index + 1): 'w-55', (title_index + 2): 'w-70', (columns|length): 'w-30' } : {} %}
 {% set title_cell = 'whitespace-normal min-w-0 [&_[data-table-stack]>span:first-child_a]:line-clamp-2' %}
 {#- `run_detail`: a run history under a ticket, its header row neutral like a
     listing's and its failure line one truncated line (BAKERS-520). #}
 {% set run_detail = variant|default('') == 'run_detail' %}
-{% set neutral_head = listing or run_detail %}
+{# `report`: the tree table of a report page (BAKERS-697): neutral header, 52px
+    rows, the first column flush with the page edge. On a phone its name column
+    scrolls away with the figures instead of covering them. #}
+{% set report = variant|default('') == 'report' %}
+{% set neutral_head = listing or run_detail or report %}
 {#- On a phone a listing keeps its sign and ticket; the columns after them are hidden and the title wraps. -#}
 {% set phone_hide = listing ? 'max-md:hidden' : '' %}
-{% set row_height_class = row_height_map[row_height|default('default')]|default('h-row py-stack') %}
+{% set row_height_class = report ? 'h-13 py-0' : row_height_map[row_height|default('default')]|default('h-row py-stack') %}
 {#- LIVE SUMS: a timesheet's totals follow what the reader types, before the
     save, and after a refused save already on render. Each input names its
     totals (`sums`) and the seconds it held; each total shows its base plus
@@ -632,6 +645,7 @@
 {% endif %}
 <div class="overflow-x-auto max-w-full">
 <table{{ table_attributes }}>
+  {%- if caption %}<caption class="sr-only">{{ caption }}</caption>{% endif %}
   <thead{% if stack %} class="max-lg:sr-only"{% endif %}>
     {#- A SORTABLE HEADER CELL, shaped like Drupal's own `views-view-table`: the cell
         carries `aria-sort` and the label IS the link that re-sorts, with the
@@ -651,19 +665,22 @@
         through the icon component, because `aria-sort` on the cell already says
         what it shows. #}
     {#- Day actions make headers of unequal height, so their first lines align. #}
+    {% set quiet_head = neutral_head or sort_hint|default(false) %}
     {% set tall_head = columns|filter(c => c.note or c.actions)|length > 0 %}
     {% set sort_aria = { 'asc': 'ascending', 'desc': 'descending', 'none': 'none' } %}
     <tr>
       {% for column in columns %}
-        <th class="text-left {{ neutral_head ? 'text-body' : 'text-label' }} text-text-light {{ neutral_head ? 'border-border' : 'bg-app border-border-2' }} {{ listing_width[loop.index]|default('') }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }}{{ tall_head ? ' align-top' : '' }}"
+        <th class="text-left {{ neutral_head ? 'text-body' : 'text-label' }} {{ sort_hint|default(false) and column.sort|default('none') != 'none' ? 'text-text' : 'text-text-light' }} {{ quiet_head ? 'border-border' : 'bg-app border-border-2' }} {{ listing_width[loop.index]|default('') }} {{ linked and column.key == (columns|last).key ? 'pl-stack pr-0' : lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} py-stack border-b whitespace-nowrap {{ column.num ? 'text-right tabular-nums' : '' }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }}{{ tall_head ? ' align-top' : '' }}"
           {%- if column.sort %} aria-sort="{{ sort_aria[column.sort]|default('none') }}"{% endif %}>
           {#- `relative` keeps the hidden word inside the table's own scroll area. #}
           {%- if column.current %}<span class="relative inline-flex items-center gap-inline-xs"><span class="w-2 h-2 shrink-0 rounded-full bg-title" aria-hidden="true"></span>{% endif -%}
           {%- if column.sort %}
-            <a data-table-sort class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
+            <a data-table-sort{% if column.id %} id="{{ column.id }}"{% endif %} class="inline-flex items-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch text-inherit no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ column.url|default('#') }}">
               {{- column.label -}}
               {%- if column.sort != 'none' %}
                 <span class="inline-flex {{ column.sort == 'asc' ? 'rotate-180' : '' }}">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'xs' }, with_context = false) }}</span>
+              {%- elseif sort_hint|default(false) %}
+                <span class="inline-flex opacity-50">{{ include('bb_theme:icon', { name: 'more-horizontal', size: 'xs' }, with_context = false) }}</span>
               {%- endif -%}
             </a>
           {%- else %}{{ column.label }}{% endif -%}
@@ -692,9 +709,17 @@
       </tr>
       {% else %}
       {% set row_classes = ['group', 'transition-colors', 'duration-fast', 'hover:bg-app'] %}
+      {#- Text colour is set on the cells' own spans, so the row reaches into them; a link reads data-emphasis. #}
+      {% if row.emphasis == 'muted' %}{% set row_classes = row_classes|merge(['[&_span]:text-text-light']) %}{% endif %}
       {% if row.accent in ['wait', 'critical'] %}{% set row_classes = row_classes|merge(['bg-state-unassigned-tint']) %}{% endif %}
+      {% if row.total %}{% set row_classes = row_classes|merge(['bg-app']) %}{% endif %}
+      {%- if linked -%}
+        {%- set row_classes = row_classes|merge(['relative']) -%}
+        {%- set head = row.cells[(columns|filter(col => col.row_header)|first).key]|default({}) -%}
+        {%- set opens = (head.kind|default('') == 'stack' ? head.lines[0][0].kind|default('') : head.kind|default('')) == 'link' -%}
+      {%- endif %}
       {% if stack %}{% set row_classes = row_classes|merge(['max-lg:flex', 'max-lg:flex-wrap', 'max-lg:items-baseline', 'max-lg:py-inline-xs']|merge(row.errors ? [] : ['max-lg:border-b', 'max-lg:border-border-2'])) %}{% endif %}
-      <tr data-table-row class="{{ row_classes|join(' ') }}"{% if row.url %} data-row-url="{{ row.url }}"{% endif %}>
+      <tr data-table-row{% if row.emphasis %} data-emphasis="{{ row.emphasis }}"{% endif %} class="{{ row_classes|join(' ') }}"{% if row.url %} data-row-url="{{ row.url }}"{% endif %}>
         {% for column in columns %}
           {%- set c = row.cells[column.key]|default(null) -%}
           {#- A row-header column names its row for assistive technology and
@@ -702,14 +727,14 @@
           {%- set cell_tag = column.row_header ? 'th' : 'td' -%}
           {#- A refused value that is no input (a link, a badge) is marked on its cell. #}
           {%- set refused = c and c.look|default('') == 'error' and c.kind not in ['input', 'entries'] -%}
-          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %}{% if refused %} data-table-refused{% if c.kind != 'link' and c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% endif %} class="{{ refused ? 'outline-1 -outline-offset-1 outline-state-unassigned ' }}{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle {{ loop.index == title_index ? title_cell : 'whitespace-nowrap' ~ (listing ? ' md:[&_[data-table-stack]>span]:flex-nowrap md:[&_span]:whitespace-nowrap' : '') }} {{ column.row_header and c and c.kind == 'stack' and not listing and not stack ? narrow_header }} {{ row.detail or row.errors ? '' : 'border-b border-border-2' }} {{ loop.first ? (listing ? 'relative' : 'relative pl-stack') : '' }} {{ column.num ? 'text-right tabular-nums [&_[data-table-stack]>span]:justify-end' : '' }} {{ column.row_header ? (listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 bg-surface text-left font-normal ' ~ stack_row_header) : stack_value }} {{ stack_cell }}">
+          <{{ cell_tag }}{% if column.row_header %} scope="row"{% endif %}{% if refused %} data-table-refused{% if c.kind != 'link' and c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% endif %} class="{{ refused ? 'outline-1 -outline-offset-1 outline-state-unassigned ' }}{{ row_height_class }} {{ listing ? '' : 'has-data-table-stack:py-inline' }} {{ linked and column.key == (columns|last).key ? 'pl-stack pr-0' : lead_pad[loop.index]|default(column.fit ? 'w-0' : 'px-stack') }} {{ listing and loop.first and not lead_fit ? 'pl-8' : '' }} {{ listing and column.key == (columns|last).key ? 'pr-8' : '' }} {{ loop.index > 2 ? phone_hide : '' }} {{ listing ? 'max-md:whitespace-normal' : '' }} align-middle {{ loop.index == title_index ? title_cell : 'whitespace-nowrap' ~ (listing ? ' md:[&_[data-table-stack]>span]:flex-nowrap md:[&_span]:whitespace-nowrap' : '') }} {{ column.row_header and c and c.kind == 'stack' and not listing and not stack ? narrow_header }} {{ row.detail or row.errors ? '' : 'border-b border-border-2' }} {{ loop.first and not linked ? (listing ? 'relative' : (report ? 'relative' : 'relative pl-stack')) : '' }} {{ column.num ? 'text-right tabular-nums [&_[data-table-stack]>span]:justify-end' : '' }} {{ column.row_header ? (linked ? 'text-left font-normal ' ~ (stack ? 'max-lg:basis-full max-lg:whitespace-normal' : '') : listing ? 'text-left font-normal' : 'sticky left-0 z-10 [&:has([data-option-picker-trigger][aria-expanded=true])]:z-20 ' ~ (row.total ? 'bg-app' : 'bg-surface') ~ ' text-left font-normal ' ~ (report ? 'max-md:static ' : '') ~ stack_row_header) : stack_value }} {{ stack_cell }}{{ linked and stack ? ' max-lg:pl-0' ~ (column.key == (columns|last).key ? ' max-lg:ml-auto' : '') }}">
             {%- if loop.first and not listing %}<span class="{{ (rail_classes|merge([accent_map[row.accent]|default('bg-transparent')]))|join(' ') }}" aria-hidden="true"></span>{% endif -%}
             {%- if column.row_header and row.depth is defined -%}
               {#- A TREE ROW: indented one step per level, its disclosure a plain
                   link that toggles the row (no script), and a slot of the same
                   width on a row without children so names stay aligned. #}
               {%- set indent_map = { 1: 'pl-gutter', 2: 'pl-12', 3: 'pl-18' } -%}
-              <span class="inline-flex items-center gap-inline {{ indent_map[row.depth]|default('') }}">
+              <span class="{{ report ? 'flex [&>*:not(:nth-child(2))]:shrink-0' : 'inline-flex' }} items-center gap-inline {{ indent_map[row.depth]|default('') }}">
                 {%- if row.disclosure -%}
                   <a data-table-disclosure class="inline-flex w-5 max-md:size-touch max-md:items-center justify-center text-text-light no-underline transition-colors duration-fast hover:text-text focus-visible:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ row.disclosure.href }}" aria-expanded="{{ row.disclosure.expanded ? 'true' : 'false' }}" aria-label="{{ row.disclosure.expanded ? 'Collapse' : 'Expand' }} {{ c.value|default('') }}">
                     <span class="inline-flex {{ row.disclosure.expanded ? '' : '-rotate-90' }}">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'xs' }, with_context = false) }}</span>
@@ -719,10 +744,11 @@
                 {%- endif -%}
                 {%- if c %}{{ cells.cell(c) }}{% endif -%}
                 {%- for badge in row.badges|default([]) -%}
-                  {{ include('bb_theme:badge', { label: badge.label, tone: badge.tone|default('neutral') }, with_context = false) }}
+                  {{ include('bb_theme:badge', { label: badge.label, tone: badge.tone|default('neutral'), size: badge.size|default('md'), outlined: badge.outlined|default(false) }, with_context = false) }}
                 {%- endfor -%}
               </span>
-            {%- elseif c %}{% if stack and not column.row_header %}<span class="lg:hidden text-label text-text-light" aria-hidden="true">{{ column.label }}</span>{% endif %}{{ cells.cell(c) }}{% endif -%}
+            {%- elseif c %}{% if stack and not column.row_header %}<span class="lg:hidden text-label text-text-light" aria-hidden="true">{{ column.label }}</span>{% endif %}{{ cells.cell(c, linked and column.row_header) }}{% endif -%}
+          {%- if linked and column.key == (columns|last).key and opens %}<span data-table-row-arrow class="inline-flex align-middle ml-stack text-text-light" aria-hidden="true">{{ include('bb_theme:icon', { name: 'arrow-right', size: 'sm' }, with_context = false) }}</span>{% endif -%}
           </{{ cell_tag }}>
         {% endfor %}
       </tr>

@@ -41,13 +41,13 @@ Under Account → **Schedule** you enter your usual hours per weekday; `0:00` me
 
 ## Billing sheets
 
-Leads group a billing account's time into a billing sheet under Insights → **Budgets** → **Create sheet**, billed under Insights or Project → Billing → **Billing sheets**.
+Project editors see budget, fees and people's totals on the account's [page](/cli/billing-sheet-tools#account-page); **Release** makes fees ready to bill.
 
-Billed entries are locked until the sheet is voided.
+Leads bill time and [fixed fees](/cli/billing-sheet-tools#fees) with a sheet from Insights → **Budgets** → **Create sheet**. Insights and Project → Billing list the sheets.
 
-[Fixed fees](/cli/billing-sheet-tools#fees) go on sheets too. Time counts for its ticket's **Milestone**.
+**Bill** takes the invoice number and locks entries; **Void** frees them. Time counts for its ticket's **Milestone**.
 
-All time views filter by [billing status](/cli/billing-sheet-tools#billing-status): Open (on no sheet), Draft or Billed.
+Time views filter by [billing status](/cli/billing-sheet-tools#billing-status): Open, Draft or Billed.
 
 ## Who sees what
 
@@ -57,7 +57,7 @@ All time views filter by [billing status](/cli/billing-sheet-tools#billing-statu
 | A lead of your team | Recorded entries in that team's workspace | Unbilled recorded entries, not their project; you see changes |
 | Anyone else | No | No |
 
-Approved entries are read-only. Managing billing accounts opens nobody else's hours.
+Approved entries are read-only.
 
 **Done when:** your saved entries match your work.
 

@@ -11,7 +11,7 @@ The billing tools are called like any other [bakers tool](/cli/tools#tools). `ba
 | `bakers_billing_sheet_bill` | `sheet`, `external_reference` | Marks the sheet billed and locks its worklogs |
 | `bakers_billing_sheet_void` | `sheet` | Voids the sheet and releases its worklogs and fees |
 | `bakers_worklog_billing_list` | `account`, `from`, `to` (inclusive); optional `status` (`open`, `draft`, `billed` or `all`; default `open`), `limit`, `offset` | The account's recorded and approved worklogs, each with its `state`, `billing_status` and sheet number |
-| `bakers_billing_hours` | `workspace`, `from`, `to` (inclusive); optional `project` | Hours per billing account and project in seconds: `hours`, `open`, `draft` and `billed`, as the billing report counts them |
+| `bakers_billing_hours` | `workspace`, `from`, `to` (inclusive); optional `project` | Hours per billing account and project in seconds: `hours`, `open`, `draft` and `billed`, as the billing report counts them. `hours` minus the other three is non-billable time |
 
 ## Billing accounts
 
@@ -22,6 +22,14 @@ The billing tools are called like any other [bakers tool](/cli/tools#tools). `ba
 | `bakers_billing_account_release` | `account`, `fee`; optional `take_back` | Releases a fee for billing, or takes the release back |
 
 `total` and each fee carry `budget`, `recorded_seconds`, `recorded_amount`, `remaining`, `ready_seconds` and `ready_amount`: money in cents, time in seconds. Without an hourly rate, amounts of time are `null`. Recorded are recorded and approved worklogs that are not voided. For Time & Materials, ready is what no billed sheet holds, drafts included; non-billable time is never ready and has no amount.
+
+### Account list
+
+The project's **Billing** tab lists the active accounts for those who may edit the project, the default first, then by name: type, terms, recorded amount and hours, and budget left. A row opens the account's page. The second line counts the tickets with recorded time. Archived accounts are in a collapsed section below, and **Add account** creates one.
+
+### Account page
+
+`/<workspace>/project/<project>/accounts/<id>` shows those who may edit the project the same figures as the list and the tools, with the course over time and each person's total. "—" means no rate or budget is set; red marks an exceeded budget. With a monthly reset or a monthly fee, the key figures cover the current month. A month is as finished as its least finished time: Open, then Draft, then Billed. **Edit** opens the account's dialog, **Release** releases a fee and records you and the time. **Make default** books every ticket without its own account here; an account linked to tickets does not offer it. **Archive** ends new bookings and keeps the old ones; the default does not offer it. An archived account offers none of these.
 
 ### Fees
 
@@ -61,7 +69,9 @@ Its billing sheet sets a worklog's billing status; only `non_billable` is chosen
 | `draft` | On a draft sheet |
 | `billed` | On a billed sheet |
 
-Billing hours are recorded and approved worklogs that are not voided; proposals never count. **Hours** in Insights → **Billing** is Open + Draft + Billed plus non-billable time, which counts in the hours and an hours budget but has no column of its own; `bakers_billing_hours` returns the same figures. The **Billing** filter of every time view and `bakers_worklog_list`'s `billing_status` (your own worklogs) use the same definition.
+Billing hours are recorded and approved worklogs that are not voided; proposals never count. **Hours** in Insights → **Billing report** is Open + Draft + Billed + Non-billable; the table has no column for non-billable time, only the figure above it. Open there means billable and on no sheet: all time on a **Non-billable** account counts as non-billable, whatever its worklogs say. `bakers_billing_hours` returns the same figures.
+
+The **Billing** filter of every time view, `bakers_worklog_billing_list` and `bakers_worklog_list`'s `billing_status` (your own worklogs) read the worklog's own status instead, so they list time on a non-billable account as `open` unless it is marked **Non-billable** itself.
 
 ## Booked time on your projects
 

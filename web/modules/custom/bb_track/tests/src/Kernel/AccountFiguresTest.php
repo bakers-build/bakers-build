@@ -64,6 +64,30 @@ final class AccountFiguresTest extends WorkTimeTestBase {
   }
 
   /**
+   * Tickets with recorded time count once; voided time and no ticket do not.
+   */
+  public function testTicketsWithRecordedTime(): void {
+    $tickets = [];
+    foreach (['One', 'Two', 'Voided'] as $title) {
+      $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
+        'title' => $title,
+        'project_id' => $this->project->id(),
+        'workflow' => 'bb_work',
+      ]);
+      $ticket->save();
+      $tickets[] = $ticket->id();
+    }
+    $figures = $this->container->get('bb_track.account_figures');
+    $this->worklog('2026-08-03');
+    self::assertSame(0, $figures->detail($this->account())['tickets']);
+    $this->worklog('2026-08-03', ['ticket_id' => $tickets[0]]);
+    $this->worklog('2026-08-04', ['ticket_id' => $tickets[0]]);
+    $this->worklog('2026-08-04', ['ticket_id' => $tickets[1]]);
+    $this->worklog('2026-08-04', ['ticket_id' => $tickets[2], 'voided' => TRUE]);
+    self::assertSame(2, $figures->detail($this->account())['tickets']);
+  }
+
+  /**
    * With a monthly reset the budget is this month's; ready stays all of it.
    */
   public function testMonthlyResetCountsTheCurrentMonth(): void {
@@ -119,6 +143,15 @@ final class AccountFiguresTest extends WorkTimeTestBase {
     self::assertSame($this->figures(36000, 7200, NULL, 28800, 0, 0), $this->read()['total']);
     $this->terms(['billing_type' => 'non_billable']);
     self::assertSame($this->figures(NULL, 7200, NULL, NULL, 0, 0), $this->read()['total']);
+    // With a monthly reset only September counts.
+    $this->terms([
+      'billing_type' => 'non_billable',
+      'budget_kind' => 'hours',
+      'budget_value' => '10',
+      'budget_resets_monthly' => TRUE,
+    ]);
+    $this->worklog('2026-09-01', ['seconds' => 3600]);
+    self::assertSame($this->figures(36000, 3600, NULL, 32400, 0, 0), $this->read()['total']);
   }
 
   /**
@@ -245,6 +278,192 @@ final class AccountFiguresTest extends WorkTimeTestBase {
     self::assertSame([10000, 15000, 15000], array_column($parts, 'budget'));
     self::assertSame([0, 15000, 0], array_column($parts, 'ready_amount'));
     self::assertSame('billed', $parts[0]['sheet']['state']);
+  }
+
+  /**
+   * Months, people, course and billed of a time and materials account.
+   */
+  public function testDetailOfTimeAndMaterials(): void {
+    $this->terms(['hourly_rate' => '100', 'budget_kind' => 'amount', 'budget_value' => '1000']);
+    $lead = (int) $this->employee->id();
+    $billed = $this->worklog('2026-06-10', ['seconds' => 7200]);
+    $drafted = $this->worklog('2026-07-01', ['seconds' => 3600, 'owner' => $lead]);
+    $paid = $this->worklog('2026-07-02', ['seconds' => 3600]);
+    $this->worklog('2026-08-03', ['seconds' => 18000, 'owner' => $lead]);
+    $also = $this->worklog('2026-08-04', ['seconds' => 3600]);
+    $this->makeNonBillable($this->worklog('2026-05-04', ['seconds' => 1800]));
+    $sheets = $this->sheets();
+    $first = $sheets->bill($sheets->create($this->account(), '2026-06-01', '2026-06-30', [$billed->uuid()], NULL), 'INV-1');
+    $sheets->bill($sheets->create($this->account(), '2026-07-02', '2026-07-02', [$paid->uuid()], NULL), 'INV-2');
+    $draft = $sheets->create($this->account(), '2026-07-01', '2026-07-01', [$drafted->uuid()], NULL);
+    $detail = $this->detail();
+
+    self::assertSame($this->read()['total'], array_intersect_key($detail['current'], $this->figures(0, 0, 0, 0, 0, 0)));
+    // A month shows its least finished status; non-billable time has none.
+    self::assertSame([
+      ['2026-08', 21600, 60000, 'open', []],
+      ['2026-07', 7200, 20000, 'draft', [$draft->get('number')->value]],
+      ['2026-06', 7200, 20000, 'billed', [$first->get('number')->value]],
+      ['2026-05', 1800, 0, 'non_billable', []],
+    ], array_map(static fn (array $month): array => [
+      $month['month'], $month['seconds'], $month['amount'], $month['status'], $month['sheets'],
+    ], $detail['months']));
+    self::assertSame(['seconds' => 37800, 'amount' => 100000], $detail['recorded']);
+    self::assertSame('2026-05-04', $detail['started']);
+
+    self::assertSame([[$lead, 21600, 60000], [(int) $this->peer->id(), 16200, 40000]], array_map(
+      static fn (array $person): array => [$person['uid'], $person['seconds'], $person['amount']],
+      $detail['people'],
+    ));
+    self::assertSame(37800, array_sum(array_column($detail['people'], 'seconds')));
+    self::assertEqualsWithDelta(100, array_sum(array_column($detail['people'], 'percent')), 0.001);
+
+    self::assertSame(30000, $detail['billed']);
+    self::assertSame([$draft->get('number')->value, '2026-07-01', '2026-07-01'], array_values($detail['last_sheet']));
+
+    // The line starts at 0, ends today at the recorded total.
+    self::assertSame(['amount', 100000], [$detail['course']['unit'], $detail['course']['limit']]);
+    $points = $detail['course']['points'];
+    self::assertSame(['date' => '2026-05-04', 'value' => 0], $points[0]);
+    self::assertSame(['date' => '2026-09-01', 'value' => 100000], end($points));
+    self::assertSame(36000, $detail['current']['budget_seconds']);
+    self::assertSame(0.0, $detail['current']['remaining_percent']);
+    // Two billed sheets in one month are both named.
+    $sheets->bill($draft, 'INV-3');
+    self::assertCount(2, $this->detail()['months'][1]['sheets']);
+    self::assertSame('open', $this->detail()['months'][0]['status']);
+    $sheets->create($this->account(), '2026-08-04', '2026-08-04', [$also->uuid()], NULL);
+    self::assertSame('open', $this->detail()['months'][0]['status']);
+  }
+
+  /**
+   * Without a rate the course counts hours, and a money budget draws no line.
+   */
+  public function testDetailWithoutRateOrBudget(): void {
+    $this->worklog('2026-08-03', ['seconds' => 7200]);
+    $this->terms(['budget_kind' => 'amount', 'budget_value' => '1000']);
+    $detail = $this->detail();
+    self::assertSame(['hours', NULL], [$detail['course']['unit'], $detail['course']['limit']]);
+    self::assertSame(7200, array_slice($detail['course']['points'], -1)[0]['value']);
+    self::assertSame([NULL, NULL], [$detail['months'][0]['amount'], $detail['people'][0]['amount']]);
+    self::assertSame([NULL, NULL], [$detail['current']['remaining'], $detail['current']['remaining_percent']]);
+    $this->terms(['hourly_rate' => '100']);
+    self::assertSame(['amount', NULL], [$this->detail()['course']['unit'], $this->detail()['course']['limit']]);
+    $this->terms(['hourly_rate' => '100', 'budget_kind' => 'hours', 'budget_value' => '1']);
+    $detail = $this->detail();
+    self::assertSame(['hours', 3600], [$detail['course']['unit'], $detail['course']['limit']]);
+    self::assertSame([-3600, -100.0, 10000], [
+      $detail['current']['remaining'],
+      $detail['current']['remaining_percent'],
+      $detail['current']['budget_amount'],
+    ]);
+  }
+
+  /**
+   * A monthly reset narrows figures and course, not months and people.
+   */
+  public function testDetailWithMonthlyReset(): void {
+    $this->terms(['budget_kind' => 'hours', 'budget_value' => '10', 'budget_resets_monthly' => TRUE]);
+    $this->worklog('2026-08-31', ['seconds' => 7200]);
+    $this->worklog('2026-09-01', ['seconds' => 3600]);
+    $detail = $this->detail();
+    self::assertSame(3600, $detail['current']['recorded_seconds']);
+    self::assertSame(['2026-09-01', '2026-09-01'], array_column($detail['course']['points'], 'date'));
+    self::assertSame([0, 3600], array_column($detail['course']['points'], 'value'));
+    self::assertSame(['2026-09', '2026-08'], array_column($detail['months'], 'month'));
+    self::assertSame(10800, $detail['people'][0]['seconds']);
+  }
+
+  /**
+   * Many recorded days draw one point per week and still end at the total.
+   */
+  public function testDetailCourseOfLongAccount(): void {
+    $this->terms(['hourly_rate' => '100']);
+    for ($day = 0; $day < 60; $day++) {
+      $this->worklog((new \DateTimeImmutable('2026-06-01'))->modify("+$day days")->format('Y-m-d'), ['seconds' => 360]);
+    }
+    $points = $this->detail()['course']['points'];
+    // The start, nine weeks and today.
+    self::assertCount(11, $points);
+    self::assertSame(['date' => '2026-06-07', 'value' => 7000], $points[1]);
+    self::assertSame(['date' => '2026-09-01', 'value' => 60000], $points[10]);
+  }
+
+  /**
+   * Non-billable months count against the hours budget and draw no course.
+   */
+  public function testDetailOfNonBillable(): void {
+    $this->worklog('2026-08-03', ['seconds' => 7200]);
+    $this->terms(['billing_type' => 'non_billable', 'budget_kind' => 'hours', 'budget_value' => '10']);
+    $detail = $this->detail();
+    self::assertNull($detail['course']);
+    self::assertSame([7200, NULL, 20.0], [
+      $detail['months'][0]['seconds'],
+      $detail['months'][0]['amount'],
+      $detail['months'][0]['budget_percent'],
+    ]);
+  }
+
+  /**
+   * A monthly fee's key figures are the current month's, if it has a fee.
+   */
+  public function testDetailOfFixedFees(): void {
+    $monthly = [
+      'billing_type' => 'fixed_fee',
+      'fee_kind' => 'monthly',
+      'fixed_fee' => '100',
+      'hourly_rate' => '100',
+      'month_first' => '2026-08',
+    ];
+    $this->worklog('2026-08-03', ['seconds' => 7200]);
+    $this->worklog('2026-09-01', ['seconds' => 1800]);
+    $this->terms($monthly);
+    $detail = $this->detail();
+    self::assertSame(['month:2026-08', 'month:2026-09'], array_column($detail['parts'], 'key'));
+    self::assertSame([-100.0, 50.0], array_column($detail['parts'], 'remaining_percent'));
+    self::assertSame([5000, 5000], [$detail['current']['recorded_amount'], $detail['current']['remaining']]);
+    self::assertSame([NULL, []], [$detail['course'], $detail['months']]);
+    $this->terms($monthly + ['month_last' => '2026-08']);
+    $detail = $this->detail();
+    self::assertNull($detail['current']);
+    // September's time belongs to no fee, but counts in the total.
+    self::assertSame(['seconds' => 1800, 'amount' => 5000], $detail['other']);
+    self::assertSame(['months' => 1, 'amount' => 10000], $detail['term']);
+
+    $this->terms(['billing_type' => 'fixed_fee', 'fixed_fee' => '1000', 'hourly_rate' => '100']);
+    $detail = $this->detail();
+    self::assertSame(['amount', 100000], [$detail['course']['unit'], $detail['course']['limit']]);
+    self::assertSame(['date' => '2026-09-01', 'value' => 25000], array_slice($detail['course']['points'], -1)[0]);
+    self::assertSame(0, $detail['billed']);
+    $this->container->get('bb_track.account_fees')->release($this->account(), 'single');
+    $sheet = $this->sheets()->create($this->account(), '2026-08-01', '2026-08-31', [], NULL, ['single']);
+    $this->sheets()->bill($sheet, 'INV-1');
+    self::assertSame(100000, $this->detail()['billed']);
+  }
+
+  /**
+   * An account without time has no start, course points, months or people.
+   */
+  public function testDetailWithoutTime(): void {
+    $this->terms(['hourly_rate' => '100']);
+    $detail = $this->detail();
+    self::assertSame([NULL, [], [], [], NULL], [
+      $detail['started'],
+      $detail['course']['points'],
+      $detail['months'],
+      $detail['people'],
+      $detail['last_sheet'],
+    ]);
+  }
+
+  /**
+   * The page figures of the fixture account.
+   *
+   * @return array<string, mixed>
+   *   The figures.
+   */
+  private function detail(): array {
+    return $this->container->get('bb_track.account_figures')->detail($this->account());
   }
 
   /**

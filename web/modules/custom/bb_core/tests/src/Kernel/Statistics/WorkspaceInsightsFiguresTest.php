@@ -187,7 +187,7 @@ final class WorkspaceInsightsFiguresTest extends KernelTestBase {
     self::assertSame('person', $byName['Alice Baker']['label']['kind']);
     self::assertSame('Design crew, Platform crew', $byName['Alice Baker']['team']['value']);
     self::assertSame('—', $byName['Unassigned tickets']['team']['value']);
-    self::assertStringContainsString('Values belong to the current assignee.', $widgets['footnotes']['#props']['lead']);
+    self::assertStringContainsString('Values belong to the current assignee.', $widgets['footnotes']['#slots']['body']['#plain_text']);
   }
 
   /**
@@ -212,7 +212,9 @@ final class WorkspaceInsightsFiguresTest extends KernelTestBase {
     $build = $renderer->build(['workspace' => $this->north], $lead, [], ['controls' => FALSE, 'layout' => 'insights']);
     self::assertSame('', $build['#slots']['content']['insights']['#slots']['heading']);
     $figures = $build['#slots']['content']['insights']['#slots']['content'];
-    foreach ($figures as $id => $figure) {
+    $bars = $figures['workspace_models']['#slots']['content'];
+    self::assertSame(['workspace_models', 'workspace_projects_tokens'], array_keys($bars));
+    foreach ($bars + array_diff_key($figures, $bars) as $id => $figure) {
       self::assertSame('', $figure['#props']['description'], "$id carries no description line.");
     }
     self::assertSame(4, $figures['workspace_overview']['#slots']['content']['#props']['columns']);

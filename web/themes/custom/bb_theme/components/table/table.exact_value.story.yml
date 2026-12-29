@@ -4,12 +4,18 @@ props:
   columns:
     - key: label
       label: Project
+      sort: none
+      url: '?sort=label'
     - key: closed
       label: Closed
       num: true
+      sort: desc
+      url: '?sort=closed'
     - key: tokens
       label: AI tokens
       num: true
+      sort: none
+      url: '?sort=tokens'
   rows:
     - cells:
         label:
@@ -47,3 +53,5 @@ props:
           value: 26.6 B
           emphasis: strong
           exact: 26,613,224,448 tokens — Sum of run tokens by run start, UTC
+      total: true
+  sort_hint: true

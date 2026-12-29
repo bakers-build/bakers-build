@@ -129,6 +129,9 @@ describe('the threads of a project', () => {
   });
 });
 
+/** What the form yields when only a title was entered. */
+const titleOnly = { title: 'Why?', labels: [], worktree: false };
+
 describe('one thread', () => {
   it('is read with the reason it failed', async () => {
     const { callTool, services } = site({
@@ -148,7 +151,7 @@ describe('one thread', () => {
       bakers_thread_create: { uuid: 't1', state: 'new' },
       bakers_thread_start: { uuid: 't1', state: 'waiting' },
     });
-    await expect(createThread(services, 'c1', 'Why?')).resolves.toEqual({
+    await expect(createThread(services, 'c1', titleOnly)).resolves.toEqual({
       id: 't1',
     });
     expect(callTool.mock.calls).toEqual([
@@ -162,11 +165,29 @@ describe('one thread', () => {
       bakers_thread_create: { uuid: 't1', state: 'new' },
       bakers_thread_start: { uuid: 't1', state: 'waiting' },
     });
-    await createThread(services, 'c1', 'Why?', 'k1');
+    await createThread(services, 'c1', titleOnly, 'k1');
     expect(callTool).toHaveBeenCalledWith('bakers_thread_create', {
       conductor: 'c1',
       title: 'Why?',
       ticket: 'k1',
+    });
+  });
+
+  it('is created with the chosen labels and a worktree', async () => {
+    const { callTool, services } = site({
+      bakers_thread_create: { uuid: 't1', state: 'new' },
+      bakers_thread_start: { uuid: 't1', state: 'waiting' },
+    });
+    await createThread(services, 'c1', {
+      title: 'Why?',
+      labels: ['agent:opus-high', 'runtime:box'],
+      worktree: true,
+    });
+    expect(callTool).toHaveBeenCalledWith('bakers_thread_create', {
+      conductor: 'c1',
+      title: 'Why?',
+      labels: ['agent:opus-high', 'runtime:box'],
+      worktree: true,
     });
   });
 
@@ -175,7 +196,7 @@ describe('one thread', () => {
       bakers_thread_create: { uuid: 't1', state: 'new' },
       bakers_thread_start: new Error('the runner is retired'),
     });
-    await expect(createThread(services, 'c1', 'Why?')).resolves.toEqual({
+    await expect(createThread(services, 'c1', titleOnly)).resolves.toEqual({
       id: 't1',
       startError: 'the runner is retired',
     });
@@ -185,7 +206,7 @@ describe('one thread', () => {
     const { callTool, services } = site({
       bakers_thread_create: new Error('not your runner'),
     });
-    await expect(createThread(services, 'c1', 'Why?')).rejects.toThrow(
+    await expect(createThread(services, 'c1', titleOnly)).rejects.toThrow(
       'not your runner',
     );
     expect(callTool).toHaveBeenCalledTimes(1);

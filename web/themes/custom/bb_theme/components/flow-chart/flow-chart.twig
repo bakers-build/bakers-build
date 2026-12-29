@@ -5,7 +5,7 @@
    behaviour holds no copy. The tooltip and live region are filled by the
    behaviour; the legend and the exact-value disclosure are plain markup. #}
 <section{{ (attributes ?: create_attribute()).addClass(['min-w-0', 'flex', 'flex-col', 'gap-group', 'py-group']).setAttribute('data-component-id', 'bb_theme:flow-chart') }}>
-  <div class="flex flex-wrap items-baseline gap-x-inline gap-y-inline-xs">
+  <div class="flex flex-col gap-inline-xs">
     <h2 class="m-0 text-section-title text-title">{{ chart.label }}</h2>
     {% if chart.caption %}
       <p class="m-0 text-meta text-text-light">{{ chart.caption }}</p>
@@ -24,23 +24,23 @@
         data-label-new="new"
         data-label-done="done"
         data-label-running="running"
-        data-running-suffix=" · still running"
-        data-open-running-label="Open at {{ chart.open_at }}">
+        data-running-suffix=" · still running">
         <canvas class="block w-full h-full rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" role="img" tabindex="0" aria-label="{{ chart.label }}"></canvas>
-        <div class="absolute top-0 left-0 z-10 min-w-40 flex flex-col gap-inline-xs rounded-sm bg-title px-stack py-inline text-surface pointer-events-none" data-flow-chart-tooltip hidden>
-          <p class="m-0 text-body-strong" data-flow-chart-title></p>
-          <dl class="m-0 flex flex-col gap-inline-xs">
-            <div class="flex items-baseline justify-between gap-gutter">
-              <dt class="text-label text-surface-3">Created</dt>
+        <div class="absolute top-0 left-0 z-10 flex flex-col gap-inline rounded-sm border border-border bg-surface px-stack py-stack text-text shadow-shadow-2 pointer-events-none" data-flow-chart-tooltip hidden>
+          <p class="m-0 text-body-strong whitespace-nowrap" data-flow-chart-title></p>
+          <dl class="m-0 flex gap-group">
+            <div class="flex flex-col gap-inline-xs">
+              <dt class="flex items-center gap-inline-xs text-meta text-text-light"><span class="inline-block w-2.5 h-0.5 rounded-xs bg-chart-flow-new" aria-hidden="true"></span>New</dt>
               <dd class="m-0 text-body-strong" data-flow-chart-value="new"></dd>
             </div>
-            <div class="flex items-baseline justify-between gap-gutter">
-              <dt class="text-label text-surface-3">Closed</dt>
+            <div class="flex flex-col gap-inline-xs">
+              <dt class="flex items-center gap-inline-xs text-meta text-text-light"><span class="inline-block w-2.5 h-0.5 rounded-xs bg-chart-flow-done" aria-hidden="true"></span>Done</dt>
               <dd class="m-0 text-body-strong" data-flow-chart-value="done"></dd>
             </div>
-            <div class="flex items-baseline justify-between gap-gutter" data-flow-chart-open-row>
-              <dt class="text-label text-surface-3" data-flow-chart-open-label>Open</dt>
-              <dd class="m-0 text-body-strong" data-flow-chart-value="open"></dd>
+            <div class="flex flex-col gap-inline-xs">
+              <dt class="text-meta text-text-light">Backlog</dt>
+              {# Tinted like the areas between the lines: the line colours are too pale for text. #}
+              <dd class="m-0 self-start px-1.5 rounded-xs text-body-strong data-[trend=grows]:bg-chart-flow-grows data-[trend=shrinks]:bg-chart-flow-shrinks" data-flow-chart-value="backlog"></dd>
             </div>
           </dl>
         </div>
@@ -69,7 +69,7 @@
       <summary class="w-fit max-md:inline-flex max-md:items-center max-md:min-h-touch cursor-pointer rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">Exact values</summary>
       <ul class="mt-inline p-0 m-0 list-none text-meta text-text">
         {% for section in chart.sections %}
-          <li>{{ section.label }}{% if section.running %} · still running{% endif %} · Created {{ section.new }} · Closed {{ section.done }}{% if section.open is not null %} · {% if section.running and chart.open_at %}Open at {{ chart.open_at }}{% else %}Open{% endif %} {{ section.open }}{% endif %}</li>
+          <li>{{ section.title|default(section.label) }}{% if section.running %} · still running{% endif %} · Created {{ section.new }} · Closed {{ section.done }}{% if section.open is not null %} · {% if section.running and chart.open_at %}Open at {{ chart.open_at }}{% else %}Open{% endif %} {{ section.open }}{% endif %}</li>
         {% endfor %}
       </ul>
     </details>

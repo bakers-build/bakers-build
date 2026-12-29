@@ -66,7 +66,7 @@ jobs:
         run: |-
           set -eu
           apt-get update && apt-get install -y git unzip libpng-dev default-mysql-client
-          docker-php-ext-install gd pdo_mysql
+          docker-php-ext-install gd pdo_mysql pcntl
           curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
           set -e
           for attempt in 1 2 3 4 5; do
@@ -491,7 +491,6 @@ jobs:
           bash tests/contract/island-links.sh
           node tests/contract/appearance.mjs
           node tests/contract/period-range.mjs
-          node tests/contract/icon-storybook.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -164,7 +164,7 @@ startup, so `.zshrc` can react to it. Which panes carry it:
 | Pane | Marker | Why |
 | --- | --- | --- |
 | Executor run tab, root pane (`tab create --env`) | yes | the agent itself |
-| Thread workspace, first pane (`workspace create --env`) | yes | the agent itself |
+| Thread tab, root pane (`tab create --env`) | yes | the agent itself |
 | Executor run tab, configured layout panes (`pane split --env`) | yes | part of the agent's run tab |
 | Workspace open-layout pane on a fresh worktree | **no** | that pane is yours, not an agent's |
 

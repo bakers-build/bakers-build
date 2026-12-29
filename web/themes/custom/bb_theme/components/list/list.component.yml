@@ -173,10 +173,12 @@ props:
       enum:
         - fixed
         - auto
+        - wide
       title: Plain label width
       description: >-
         Only `layout: plain` reads it. `fixed` is the 96px
-        `list.plain.label-width` track property rows align on. `auto` lets
+        `list.plain.label-width` track property rows align on. `wide` is a
+        108px track for longer labels such as "Next to release". `auto` lets
         the label take its own width, at least 40px, for an id column such as
         acceptance criteria or related tickets; an item with three cells then
         keeps its third as a trailing value at the right edge and cuts the
@@ -284,6 +286,7 @@ props:
                     - rendered
                     - status
                     - time
+                    - stack
                   title: Cell kind
 slots:
   rows:

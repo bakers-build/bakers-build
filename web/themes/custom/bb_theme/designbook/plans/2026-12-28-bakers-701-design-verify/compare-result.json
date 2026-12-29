@@ -1,0 +1,116 @@
+{
+ "issues": [
+  {
+   "id": "DV-1",
+   "story_id": "designbook-sections-component-demos-scenes--billing-sheets",
+   "checkKey": "billing-sheets",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.4647 is over the threshold 0.02; the tool rates it critical.",
+   "details": "FRAMING: the capture is 1601 px high against 900 and shows the test site's own data. The number does not measure the design; structure, order and alignment were compared by eye."
+  },
+  {
+   "id": "DV-2",
+   "story_id": "designbook-sections-component-demos-scenes--billing-sheets",
+   "checkKey": "billing-sheets",
+   "severity": "minor",
+   "check": "color",
+   "file_hint": "components/option_picker",
+   "description": "The Account and Year pills have a light fill and a dark border at their default; the design has no fill.",
+   "details": "House look of every Insights filter at its default. Both look alike, and neither has the active style."
+  },
+  {
+   "id": "DV-3",
+   "story_id": "designbook-sections-component-demos-scenes--billing-sheets",
+   "checkKey": "billing-sheets",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/table",
+   "description": "State badges have small corners and rows are 46 px instead of 52 px high.",
+   "details": "House badge and table tokens."
+  },
+  {
+   "id": "DV-4",
+   "story_id": "designbook-sections-component-demos-scenes--billing-sheets",
+   "checkKey": "billing-sheets",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/tabs",
+   "description": "Tabs are inset by 8 px and set in the house label size.",
+   "details": "House tabs, the same on every Insights tab."
+  },
+  {
+   "id": "DV-5",
+   "story_id": "designbook-sections-component-demos-scenes--billing-sheets",
+   "checkKey": "billing-sheet-draft",
+   "severity": "minor",
+   "check": "visual",
+   "file_hint": "measurement",
+   "description": "Pixel diff 0.4562 is over the threshold 0.02; the tool rates it critical.",
+   "details": "FRAMING: the capture is 1601 px high against 900 and shows the test site's own data. The number does not measure the design; structure, order and alignment were compared by eye."
+  },
+  {
+   "id": "DV-6",
+   "story_id": "designbook-sections-component-demos-scenes--billing-sheets",
+   "checkKey": "billing-sheet-draft",
+   "severity": "minor",
+   "check": "structure",
+   "file_hint": "components/breadcrumb",
+   "description": "The breadcrumb separates its items with a slash instead of a chevron.",
+   "details": "House breadcrumb, used on every page."
+  },
+  {
+   "id": "DV-7",
+   "story_id": "designbook-sections-component-demos-scenes--billing-sheets",
+   "checkKey": "billing-sheet-draft",
+   "severity": "minor",
+   "check": "dimension",
+   "file_hint": "components/button",
+   "description": "Bill and Void are 30 px instead of 36 px high.",
+   "details": "House button size."
+  },
+  {
+   "id": "DV-8",
+   "story_id": "designbook-sections-component-demos-scenes--billing-sheets",
+   "checkKey": "billing-sheet-draft",
+   "severity": "minor",
+   "check": "layout",
+   "file_hint": "components/canvas",
+   "description": "Properties start beside the actions, not beside the key figures.",
+   "details": "House canvas: the inspector column starts at the top of the page body."
+  }
+ ],
+ "compare_artifacts": [
+  {
+   "story_id": "designbook-sections-component-demos-scenes--billing-sheets",
+   "reference_subject": "insights-billing-sheets",
+   "reference_view": "desktop",
+   "reference_state": "billing-sheets",
+   "actual_subject": "drupal-billing-sheets",
+   "actual_view": "desktop",
+   "actual_state": "billing-sheets",
+   "passed": false,
+   "diff_percent": 0.4647,
+   "severity": "critical",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-701-insights-billi/web/themes/custom/bb_theme/designbook/references/17fc1ad75323cda3/f3964d96d0b7f505/desktop--insights-billing-sheets--billing-sheets.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-701-insights-billi/web/themes/custom/bb_theme/designbook/references/5373ffa5ddccb062/4e1c24da8e97f51a/desktop--drupal-billing-sheets--billing-sheets.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-701-insights-billi/web/themes/custom/bb_theme/designbook/plans/2026-12-28-bakers-701-design-verify/diff-billing-sheets.png"
+  },
+  {
+   "story_id": "designbook-sections-component-demos-scenes--billing-sheets",
+   "reference_subject": "insights-billing-sheet",
+   "reference_view": "desktop",
+   "reference_state": "billing-sheet-draft",
+   "actual_subject": "drupal-billing-sheet-draft",
+   "actual_view": "desktop",
+   "actual_state": "billing-sheet-draft",
+   "passed": false,
+   "diff_percent": 0.4562,
+   "severity": "critical",
+   "reference_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-701-insights-billi/web/themes/custom/bb_theme/designbook/references/17fc1ad75323cda3/f3964d96d0b7f505/desktop--insights-billing-sheet--billing-sheet-draft.png",
+   "screenshot_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-701-insights-billi/web/themes/custom/bb_theme/designbook/references/4fb48f60d17a4ec2/433c3d97d2902d91/desktop--drupal-billing-sheet-draft--billing-sheet-draft.png",
+   "diff_path": "/projects/bakers-build/.bakers-worktrees/feat/bakers-701-insights-billi/web/themes/custom/bb_theme/designbook/plans/2026-12-28-bakers-701-design-verify/diff-billing-sheet-draft.png"
+  }
+ ]
+}

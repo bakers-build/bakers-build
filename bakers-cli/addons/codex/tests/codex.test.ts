@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { THREAD_PROMPT_START } from '@bakers-build/conductor/contract';
 import { describe, expect, it, vi } from 'vitest';
 import codexAgentDefault, {
   CodexAgent,
@@ -609,6 +610,32 @@ describe('CodexAgent.getRunLog', () => {
     await expect(
       new CodexAgent({}, home).getRunLog('/tmp/worktree'),
     ).resolves.toContain('newest');
+  });
+
+  it("skips a thread's newer session in the same folder", async () => {
+    const home = await mkdtemp(join(tmpdir(), 'bakers-codex-'));
+    const dir = join(home, '.codex', 'sessions');
+    await mkdir(dir, { recursive: true });
+    const session = (message: string) =>
+      [
+        { type: 'session_meta', payload: { cwd: '/tmp/worktree' } },
+        { type: 'event_msg', payload: { type: 'user_message', message } },
+      ]
+        .map((line) => JSON.stringify(line))
+        .join('\n');
+    // Its run may read or write about threads.
+    await writeFile(
+      join(dir, 'run.jsonl'),
+      session(`Work. "${THREAD_PROMPT_START}"`),
+    );
+    await writeFile(
+      join(dir, 'thread.jsonl'),
+      session(`${THREAD_PROMPT_START} Its title is "Ask".`),
+    );
+    await utimes(join(dir, 'run.jsonl'), new Date(1_000), new Date(1_000));
+    await expect(
+      new CodexAgent({}, home).getRunLog('/tmp/worktree'),
+    ).resolves.toContain('Work.');
   });
 
   it('returns an empty string when no matching transcript exists', async () => {

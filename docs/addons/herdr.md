@@ -15,7 +15,7 @@ The reference below explains the commands and configuration changes.
 
 ## Setup
 
-Install herdr using its [installation guide](https://herdr.dev/docs/install/). bakers.build requires version 0.7 or later on the runner's `PATH`.
+Install herdr using its [installation guide](https://herdr.dev/docs/install/). bakers.build requires version 0.7.1 or later on the runner's `PATH`.
 
 ```sh
 herdr --version
@@ -82,7 +82,7 @@ Restart the runner after changing options, then dispatch a disposable ticket and
 
 ## Threads
 
-A [thread](/get-started/daily-work/talk-in-a-thread) is a workspace named `Thread: <title> · <id>`; select it to talk. Over SSH: `herdr --remote <host>`. Ending the thread closes it.
+A [thread](/get-started/daily-work/talk-in-a-thread), `Thread: <title> · <id>`, is a tab of the main checkout or its ticket's worktree, or its own entry ([places](/addons/bakers-ui/usage#where-herdr-opens-a-thread)). Over SSH: `herdr --remote <host>`.
 
 ## Verify
 
