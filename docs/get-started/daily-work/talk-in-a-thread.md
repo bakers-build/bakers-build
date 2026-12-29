@@ -20,7 +20,7 @@
 
 ## Choose the agent and the runtime
 
-Select them under **Labels** in `bakers ui`, or name them when creating or starting one:
+Select them under **Labels** in `bakers ui`, or name them when creating or starting threads:
 
 ```text
 Start a thread "Try the new parser" on my runner with the labels agent:opus-high and runtime:box.
