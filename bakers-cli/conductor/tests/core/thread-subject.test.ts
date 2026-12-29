@@ -19,6 +19,8 @@ import {
   fakeRemote,
   fakeWorkspace,
 } from '@bakers-build/addon-fake';
+import { HerdrWorkspace } from '@bakers-build/addon-herdr';
+import { OrcaWorkspace } from '@bakers-build/addon-orca';
 import { GitWorkspace } from '@bakers-build/addon-workspace-git';
 import type {
   BbAgent,
@@ -656,10 +658,10 @@ describe('a thread with its own worktree', () => {
       /could not be fetched from origin/,
     ],
     [
-      'its branch exists already',
+      'its branch already exists',
       {},
       (repo: ReturnType<typeof repository>) => repo.git('branch', BRANCH),
-      /exists already/,
+      /already exists/,
     ],
     [
       'the worktree cannot be added',
@@ -1128,7 +1130,7 @@ describe('the worktree of an ended thread', () => {
     await s.conductor.tick();
     expect(run).toMatchObject({
       closed: true,
-      errorLog: expect.stringContaining('exists already'),
+      errorLog: expect.stringContaining('already exists'),
     });
     expect(run).not.toHaveProperty('worktreeKept');
     expect(existsSync(other)).toBe(true);
@@ -1158,26 +1160,91 @@ describe('the worktree of an ended thread', () => {
     expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
   });
 
-  it.each([
-    ['reuses a worktree by its branch', undefined],
+  /** herdr and Orca are simulated on the real repository; Git and origin are real. */
+  const workspaces: [
+    string,
+    (r: ReturnType<typeof repository>) => BbWorkspace,
+  ][] = [
+    ['git', (r) => r.workspace],
     [
-      'knows a worktree by its path only',
-      () => Promise.reject(new Error(`a branch named '${BRANCH}' exists`)),
+      'herdr',
+      (r) =>
+        new HerdrWorkspace({
+          root: r.checkout,
+          execHerdr: async ([, command, ...args]) => {
+            const value = (flag: string) => args[args.indexOf(flag) + 1] ?? '';
+            const path = value('--path');
+            if (command === 'list')
+              return JSON.stringify({
+                result: {
+                  worktrees: r
+                    .git('worktree', 'list', '--porcelain')
+                    .split('\n\n')
+                    .map((entry) => ({
+                      path: entry.match(/^worktree (.+)$/m)?.[1],
+                      branch: entry.match(/^branch refs\/heads\/(.+)$/m)?.[1],
+                      open_workspace_id: entry.match(/^worktree (.+)$/m)?.[1],
+                    })),
+                },
+              });
+            if (command === 'remove')
+              return r.git(
+                'worktree',
+                'remove',
+                '--force',
+                value('--workspace'),
+              );
+            if (command !== 'create') throw new Error(`no ${command} here`);
+            const branch = value('--branch');
+            r.git(
+              ...['worktree', 'add', '-q', path],
+              ...(r.git('branch', '--list', branch)
+                ? [branch]
+                : ['-b', branch, value('--base')]),
+            );
+            return JSON.stringify({ result: { worktree: { path } } });
+          },
+        }),
     ],
-  ])("is someone else's also when the branch appeared during the fetch and the workspace %s", async (_name, ensure) => {
-    const repo = repository();
-    const { workspace } = repo;
-    if (ensure)
-      repo.workspace = {
-        ensure,
-        remove: workspace.remove.bind(workspace),
-      } as unknown as GitWorkspace;
+    [
+      'Orca',
+      (r) =>
+        new OrcaWorkspace({
+          root: r.checkout,
+          execOrca: async (args) => {
+            if (args[1] === 'rm')
+              r.git(
+                'worktree',
+                'remove',
+                '--force',
+                `${args[3]}`.slice('path:'.length),
+              );
+            return args[0] === 'status' ? { runtime: { reachable: true } } : {};
+          },
+        }),
+    ],
+  ];
+
+  /** Someone else makes a worktree on the thread's branch when origin is asked for the nth time. */
+  function takenAtRequest(repo: ReturnType<typeof repository>, nth: number) {
     const other = join(root, 'other');
+    const asked = join(root, 'asked');
     whileAsked(
       repo,
-      `env -u GIT_DIR git -C '${repo.checkout}' worktree add -b ${BRANCH} '${other}' ${repo.main} >/dev/null 2>&1 && mkdir '${other}/build' && echo x >'${other}/build/out'`,
+      `echo >>'${asked}'; [ "$(wc -l <'${asked}')" -eq ${nth} ] && env -u GIT_DIR git -C '${repo.checkout}' worktree add -b ${BRANCH} '${other}' ${repo.main} >/dev/null 2>&1 && mkdir '${other}/build' && echo x >'${other}/build/out' && touch '${root}/taken'`,
     );
-    const s = worktreeThread({}, repo);
+    return other;
+  }
+
+  it.each(
+    workspaces,
+  )("is someone else's also when the branch appeared during the runner's fetch, with %s", async (_name, workspaceOf) => {
+    const repo = repository();
+    const other = takenAtRequest(repo, 1);
+    const s = worktreeThread(
+      {},
+      { ...repo, workspace: workspaceOf(repo) as GitWorkspace },
+    );
     await s.run();
     await s.conductor.tick();
     expect(existsSync(join(other, 'build', 'out'))).toBe(true);
@@ -1185,19 +1252,39 @@ describe('the worktree of an ended thread', () => {
       {
         state: 'failed',
         closed: true,
-        errorLog: expect.stringContaining('exists already'),
+        errorLog: expect.stringContaining('already exists'),
       },
     ]);
     expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
   });
 
-  it("is someone else's also when the workspace gives it one that just appeared", async () => {
+  it.each(
+    workspaces,
+  )('leaves nobody else the branch once the workspace makes it, with %s', async (_name, workspaceOf) => {
+    const repo = repository();
+    // The runner asks origin twice; from then on it is the workspace.
+    takenAtRequest(repo, 3);
+    const s = worktreeThread(
+      {},
+      { ...repo, workspace: workspaceOf(repo) as GitWorkspace },
+    );
+    await s.run();
+    await s.conductor.tick();
+    expect(existsSync(join(root, 'taken'))).toBe(false);
+    expect(s.remote.threadRuns).toMatchObject([{ state: 'running' }]);
+    expect(s.threads.started).toMatchObject([{ workspacePath: repo.worktree }]);
+    expect(repo.git('-C', repo.worktree, 'branch', '--show-current')).toBe(
+      BRANCH,
+    );
+  });
+
+  it("is someone else's also when the branch was checked out before the workspace came to it", async () => {
     const repo = repository();
     const { workspace } = repo;
     const other = join(root, 'other');
     repo.workspace = {
       ensure: (...args: Parameters<GitWorkspace['ensure']>) => {
-        repo.git('worktree', 'add', '-q', '-b', BRANCH, other, repo.main);
+        repo.git('worktree', 'add', '-q', other, BRANCH);
         return workspace.ensure(...args);
       },
       remove: workspace.remove.bind(workspace),

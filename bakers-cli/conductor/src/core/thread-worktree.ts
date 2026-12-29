@@ -39,7 +39,7 @@ export function threadBase(thread: Thread): string {
 /**
  * A new worktree on the thread's new branch. Unlike a ticket's, it is never
  * reused and never falls back to another base: whatever is in the way ends the thread.
- * `onMayExist` hears true right before anything of the thread's own can exist, and
+ * `onMayExist` hears true once the branch is the thread's own, and
  * false when the workspace gave a worktree that was there already.
  */
 export async function createThreadWorktree(
@@ -50,11 +50,8 @@ export async function createThreadWorktree(
   const { checkoutRoot, workspace, logger } = host;
   const { branchName: branch, ticket } = thread;
   const base = threadBase(thread);
-  const assertNew = async () => {
-    if (await commitOf(checkoutRoot, `refs/heads/${branch}`))
-      throw new Error(`the branch ${branch} exists already`);
-  };
-  await assertNew();
+  if (await commitOf(checkoutRoot, `refs/heads/${branch}`))
+    throw new Error(`the branch ${branch} already exists`);
   // A ticket that never ran has no branch on origin yet: it starts at the ticket's base.
   await ensureBaseBranch(
     checkoutRoot,
@@ -78,8 +75,9 @@ export async function createThreadWorktree(
       `the base branch ${base} could not be fetched from origin: ${err.message}`,
     );
   });
-  // Again: the fetch takes long, and a workspace that fails on such a branch does not say so.
-  await assertNew();
+  // Git refuses a branch that appeared meanwhile, and nobody else can make it while
+  // the workspace fetches again: what is on it from here on is the thread's own.
+  await git(checkoutRoot, 'branch', '--no-track', branch, `origin/${base}`);
   let ws: EnsuredWorkspace;
   onMayExist(true);
   try {

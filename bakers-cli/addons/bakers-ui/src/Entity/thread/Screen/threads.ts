@@ -28,6 +28,9 @@ export interface ThreadScope {
   readonly ticket?: ThreadTicket;
 }
 
+/** A page of threads as this screen keeps it. */
+type ThreadsPage = Page<ThreadRow> & { creatable: boolean };
+
 /** One page of a scope's threads, and whether this checkout may get a new one. */
 export async function readThreads(
   context: ScreenContext,
@@ -103,7 +106,7 @@ export class ThreadsScreen extends ListScreen<ThreadRow> {
   protected async loadRows(
     context: ScreenContext,
     page: number,
-  ): Promise<Page<ThreadRow> & { creatable: boolean }> {
+  ): Promise<ThreadsPage> {
     const { threads, creatable } = await readThreads(
       context,
       this.identity,
@@ -139,8 +142,7 @@ export class ThreadsScreen extends ListScreen<ThreadRow> {
 
   private get creatable(): boolean {
     // `loadRows` answered it with the rows, so a late answer is dropped with them.
-    return !!(this.readyValue as { creatable?: boolean } | undefined)
-      ?.creatable;
+    return !!(this.readyValue as ThreadsPage | undefined)?.creatable;
   }
 
   protected actions() {
