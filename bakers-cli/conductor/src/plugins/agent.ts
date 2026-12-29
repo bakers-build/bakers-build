@@ -112,6 +112,11 @@ export function matchesEnvDeny(
  */
 export interface AgentRunIdentity {
   sessionId: string;
+  /**
+   * Open the existing conversation `sessionId` instead of beginning one; only
+   * with {@link BbAgent.resumesConversation}, and with an empty prompt.
+   */
+  resume?: boolean;
   startedAt?: string | number | Date;
   /**
    * The run's full deterministic attempt-id family (BB-473 review round 4,
@@ -226,6 +231,12 @@ export interface BbAgent extends AgentRuntimeInfo {
    * thread needs that; without it a thread ends with that reason.
    */
   readonly holdsConversation?: boolean;
+  /**
+   * True when `launchCommand` follows {@link AgentRunIdentity.resume} and
+   * `sessionExists` finds the conversation. An ended thread of any other agent
+   * cannot be resumed.
+   */
+  readonly resumesConversation?: boolean;
   /** Prepare configuration in a private run home without runtime-specific flags. */
   prepareRun?(
     context: AgentRunContext,
@@ -272,7 +283,8 @@ export interface BbAgent extends AgentRuntimeInfo {
   readonly transcriptDir?: string;
   /**
    * Build the full agent CLI invocation for a bakers.build prompt. With an empty
-   * prompt, returns the bare launch command (no prompt argument).
+   * prompt, returns the bare launch command (no prompt argument), except for a
+   * resume, which keeps every other argument.
    *
    * `run`, when given (BB-473), lets an agent that supports pinning its own
    * session/transcript id do so at launch (e.g. `claude --session-id

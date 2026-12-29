@@ -43,6 +43,7 @@ export const SIDEBAR = {
       ["Talk in a thread", "/get-started/daily-work/talk-in-a-thread"],
       ["Talk about a ticket", "/get-started/daily-work/talk-about-a-ticket"],
       ["Give a thread a worktree", "/get-started/daily-work/give-a-thread-a-worktree"],
+      ["Resume an ended thread", "/get-started/daily-work/resume-a-thread"],
       ["Record time", "/get-started/daily-work/record-time"],
       ["See what the team works on", "/get-started/daily-work/see-what-the-team-works-on"],
     ]),

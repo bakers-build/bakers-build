@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -114,6 +120,21 @@ describe('OrcaWorkspace.ensure', () => {
     ]);
   });
 
+  it('reuses a worktree below a symlinked folder, which Git lists by its real path', async () => {
+    const root = realpathSync(tmpRoot());
+    const real = join(root, 'real', 'feat/x');
+    mkdirSync(real, { recursive: true });
+    symlinkSync(join(root, 'real'), join(root, 'link'));
+    const { git, calls } = fakeGit({
+      porcelain: `worktree ${root}\nbranch refs/heads/develop\n\nworktree ${real}\nbranch refs/heads/feat/x\n`,
+    });
+    const result = await workspace(root, fakeOrca().orca, git, {
+      worktreeDir: 'link',
+    }).ensure('BAKERS-1', 'feat/x');
+    expect(result.created).toBe(false);
+    expect(worktreeAdds(calls)).toEqual([]);
+  });
+
   it('checks out an existing local branch without -b or -B', async () => {
     const root = tmpRoot();
     const { git, calls } = fakeGit({ refs: ['refs/heads/feat/x'] });
@@ -188,6 +209,35 @@ describe('OrcaWorkspace.ensure', () => {
     expect(result.created).toBe(false);
     expect(worktreeAdds(gitCalls)).toEqual([]);
     expect(calls.some((c) => c[0] === 'terminal')).toBe(false);
+  });
+
+  it('reuses the worktree of the branch where it is after worktreeDir changed', async () => {
+    const root = tmpRoot();
+    const path = join(root, '.bakers-worktrees', 'feat/x');
+    mkdirSync(path, { recursive: true });
+    const { git, calls } = fakeGit({
+      refs: ['refs/heads/feat/x'],
+      porcelain: `worktree ${root}\nbranch refs/heads/develop\n\nworktree ${path}\nbranch refs/heads/feat/x\n`,
+    });
+    const result = await workspace(root, fakeOrca().orca, git, {
+      worktreeDir: 'elsewhere',
+    }).ensure('BAKERS-1', 'feat/x');
+    expect(result).toMatchObject({ path, created: false });
+    expect(worktreeAdds(calls)).toEqual([]);
+  });
+
+  it.each([
+    ['is checked out in the checkout itself', (root: string) => root],
+    ['has a worktree that is gone', (root: string) => join(root, 'gone')],
+  ])('makes a worktree when the branch %s', async (_name, holder) => {
+    const root = tmpRoot();
+    const { git, calls } = fakeGit({
+      refs: ['refs/heads/feat/x'],
+      porcelain: `worktree ${root}\nbranch refs/heads/develop\n\nworktree ${holder(root)}\nbranch refs/heads/feat/x\n`,
+    });
+    await workspace(root, fakeOrca().orca, git).ensure('BAKERS-1', 'feat/x');
+    // Git refuses the first one, as before.
+    expect(worktreeAdds(calls)).toHaveLength(1);
   });
 
   it('waits until Orca adopts the new worktree', async () => {

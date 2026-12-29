@@ -98,7 +98,7 @@ use Drupal\tool\TypedData\OutputDefinition;
     'reason' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Reason'),
-      description: new TranslatableMarkup('Why its newest run failed, or null.'),
+      description: new TranslatableMarkup('Why the newest run of an ended thread failed, or null.'),
       nullable: TRUE,
     ),
     'branch' => new OutputDefinition(
@@ -132,22 +132,30 @@ final class ThreadRead extends ToolBase {
   protected function doExecute(array $values): ExecutableResult {
     $thread = $this->readableThread($values['thread']);
     $run = $this->newestRun($thread);
-    $kept = (string) $run?->get('worktree_kept')->value;
+    // A resume refused before it had a worktree says nothing about a kept one.
+    $placed = $this->newestRun($thread, 'worktree_path');
+    $kept = (string) $placed?->get('worktree_kept')->value;
     return ExecutableResult::success(new TranslatableMarkup('Thread read.'), $this->threadOutput($thread) + [
       'labels' => array_map(static fn (EntityInterface $label): string => (string) $label->label(), $thread->get('labels')->referencedEntities()),
-      'reason' => $run?->failureReason(),
+      'reason' => $thread->getThreadState() === 'ended' ? $run?->failureReason() : NULL,
       'branch' => $thread->getBranchName(),
-      'worktree' => $kept === '' ? NULL : $run?->get('worktree_path')->value,
+      'worktree' => $kept === '' ? NULL : $placed?->get('worktree_path')->value,
       'worktree_reason' => $kept === '' ? NULL : $kept,
     ]);
   }
 
   /**
-   * The newest run, or NULL; whoever reads the thread may know how it ended.
+   * The newest run, with a value in the field if given, or NULL.
+   *
+   * Whoever reads the thread may know how it ended.
    */
-  private function newestRun(BbThread $thread): ?BbRunInterface {
+  private function newestRun(BbThread $thread, ?string $field = NULL): ?BbRunInterface {
     $storage = $this->entities()->getStorage('bb_run');
-    $ids = $storage->getQuery()->accessCheck(FALSE)->condition('thread_id', $thread->id())->sort('id', 'DESC')->range(0, 1)->execute();
+    $query = $storage->getQuery()->accessCheck(FALSE)->condition('thread_id', $thread->id())->sort('id', 'DESC')->range(0, 1);
+    if ($field !== NULL) {
+      $query->exists($field);
+    }
+    $ids = $query->execute();
     $run = $ids ? $storage->load(reset($ids)) : NULL;
     return $run instanceof BbRunInterface ? $run : NULL;
   }

@@ -276,13 +276,14 @@ export function defaultProcProbe(
   };
 }
 
-/** What `killRunProcesses` needs from the platform, injected for tests. */
+/** What finding and ending a run's processes needs from the platform, injected for tests. */
 export interface RunProcessProbe {
   readonly supported: boolean;
   /** Every running pid. */
   pids(): number[];
   /** A process's environment entries, or `undefined` when gone or unreadable. */
   environOf(pid: number): string[] | undefined;
+  cmdlineOf(pid: number): string | undefined;
   uidOf(pid: number): number | undefined;
   send(pid: number, signal: NodeJS.Signals): void;
 }
@@ -308,17 +309,46 @@ export function defaultRunProcessProbe(
         return undefined;
       }
     },
+    cmdlineOf: (pid) => base.cmdlineOf(pid),
     uidOf: (pid) => base.uidOf(pid),
     send: (pid, signal) => base.send(pid, signal),
   };
 }
 
 /**
- * Ends every process of this OS user that carries `BAKERS_RUN_UUID=<runUuid>`:
- * the run's agent, its sandbox and background commands that outlive the
- * PTY. SIGTERM first, SIGKILL for survivors after `graceMs`. Best-effort.
+ * The processes of this OS user that carry `BAKERS_RUN_UUID` of one of the runs.
+ * One whose environment cannot be read counts when its command line names one of
+ * `ids`. Signals nothing.
  * shortcut: a process that clears its environment is not found; track
  * process groups or cgroups if that ever matters.
+ */
+export function findRunProcesses(
+  runUuids: string[],
+  ids: string[] = [],
+  probe: RunProcessProbe = defaultRunProcessProbe(),
+): { supported: boolean; pids: number[] } {
+  if (!probe.supported) return { supported: false, pids: [] };
+  const markers = runUuids.map((uuid) => `BAKERS_RUN_UUID=${uuid}`);
+  const uid = process.getuid?.();
+  const ofRun = (pid: number) => {
+    const env = probe.environOf(pid);
+    if (env) return markers.some((marker) => env.includes(marker));
+    const command = ids.length ? probe.cmdlineOf(pid) : undefined;
+    return command !== undefined && ids.some((id) => command.includes(id));
+  };
+  const pids = probe
+    .pids()
+    .filter(
+      (pid) => pid !== process.pid && probe.uidOf(pid) === uid && ofRun(pid),
+    );
+  return { supported: true, pids };
+}
+
+/**
+ * Ends every process of this OS user that carries `BAKERS_RUN_UUID=<runUuid>`:
+ * the run's agent, its sandbox and background commands that outlive the
+ * PTY. SIGTERM first, SIGKILL for survivors after `graceMs`. Best-effort, see
+ * {@link findRunProcesses}.
  */
 export async function killRunProcesses(
   runUuid: string,
@@ -328,15 +358,7 @@ export async function killRunProcesses(
   if (!probe.supported || runUuid === '') {
     return { supported: probe.supported, pids: [] };
   }
-  const marker = `BAKERS_RUN_UUID=${runUuid}`;
-  const uid = process.getuid?.();
-  const ofRun = (pid: number) =>
-    probe.environOf(pid)?.includes(marker) === true;
-  const pids = probe
-    .pids()
-    .filter(
-      (pid) => pid !== process.pid && probe.uidOf(pid) === uid && ofRun(pid),
-    );
+  const { pids } = findRunProcesses([runUuid], [], probe);
   const signal = (signal: NodeJS.Signals) => (pid: number) => {
     try {
       probe.send(pid, signal);
@@ -347,7 +369,8 @@ export async function killRunProcesses(
   if (pids.length === 0) return { supported: true, pids };
   pids.forEach(signal('SIGTERM'));
   if (graceMs > 0) await new Promise((r) => setTimeout(r, graceMs));
-  pids.filter(ofRun).forEach(signal('SIGKILL'));
+  const left = findRunProcesses([runUuid], [], probe).pids;
+  pids.filter((pid) => left.includes(pid)).forEach(signal('SIGKILL'));
   return { supported: true, pids };
 }
 

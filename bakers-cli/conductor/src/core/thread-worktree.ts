@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { exec } from '@bakers-build/core';
+import { exec, loadRunClone } from '@bakers-build/core';
 import type { KeptWorktree, Thread } from '../plugins/remote.js';
 import type { BbWorkspace, EnsuredWorkspace } from '../plugins/workspace.js';
 import { ensureBaseBranch } from './base-branch.js';
@@ -23,6 +23,12 @@ const commitOf = (root: string, ref: string) =>
   git(root, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`).catch(
     () => undefined,
   );
+
+/** `path` without symlinks, as Git lists it and an agent in it files its conversation; it may be gone. */
+export const realPath = (path: string): string =>
+  existsSync(path)
+    ? realpathSync(path)
+    : join(realPath(dirname(path)), basename(path));
 
 /** The branch a thread's worktree starts from. */
 export function threadBase(thread: Thread): string {
@@ -93,6 +99,74 @@ export async function createThreadWorktree(
   if (!ws.created || ws.path === checkoutRoot)
     throw new Error(`the workspace gave no new worktree, but ${ws.path}`);
   return ws;
+}
+
+/**
+ * The worktree of a resumed thread at the `path` it had: as it was kept, else a
+ * new one on the pushed branch. `path` is a real one. `onCreate` runs before a new
+ * one is made, and never for a kept one.
+ */
+export async function restoreThreadWorktree(
+  { checkoutRoot, workspace }: ThreadWorktreeHost,
+  thread: { uuid: string; branchName: string },
+  path: string,
+  onCreate: () => Promise<void>,
+): Promise<EnsuredWorkspace> {
+  const { uuid, branchName: branch } = thread;
+  const listed = await worktrees(checkoutRoot);
+  const holder = listed.find((w) => w.branch === branch && w.path !== path);
+  if (holder)
+    throw new Error(
+      `the branch ${branch} is checked out at ${holder.path}${existsSync(holder.path) ? '' : ', which is gone: if it was not moved, run `git worktree prune`'}`,
+    );
+  const registered = listed.some((w) => w.path === path);
+  const local = `refs/heads/${branch}`;
+  const hadBranch = await commitOf(checkoutRoot, local);
+  const kept = existsSync(path);
+  if (kept) {
+    if (!registered || path === checkoutRoot || loadRunClone(path))
+      throw new Error(`${path} is not the thread's worktree any more`);
+  } else {
+    if (registered)
+      throw new Error(
+        `the worktree ${path} is gone, but Git still knows it: if it was not moved, run \`git worktree prune\``,
+      );
+    const remote = `refs/remotes/origin/${branch}`;
+    await git(
+      checkoutRoot,
+      'fetch',
+      '--quiet',
+      'origin',
+      `+refs/heads/${branch}:${remote}`,
+    ).catch((err: Error) => {
+      throw new Error(
+        `the branch ${branch} of the removed worktree could not be fetched from origin: ${err.message}`,
+      );
+    });
+    if (
+      hadBranch &&
+      (await git(checkoutRoot, 'rev-list', '-1', remote, `^${local}`))
+    )
+      throw new Error(
+        `the branch ${branch} on this machine lacks commits that are on origin`,
+      );
+  }
+  if (!kept) await onCreate();
+  const ws = await workspace.ensure(uuid, branch, `origin/${branch}`, {
+    clone: false,
+  });
+  if (realPath(ws.path) !== path) {
+    // Made just now, so nothing is in it; left there, it would hold the branch.
+    if (ws.created) {
+      await workspace.remove(branch, ws.path).catch(() => undefined);
+      if (!hadBranch)
+        await git(checkoutRoot, 'branch', '-D', branch).catch(() => undefined);
+    }
+    throw new Error(
+      `the workspace gave ${ws.path} instead of ${path}${ws.created && existsSync(ws.path) ? ', and it could not be removed again' : ''}`,
+    );
+  }
+  return { ...ws, path };
 }
 
 /**

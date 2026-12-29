@@ -7,6 +7,7 @@ namespace Drupal\bb_core\Thread;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Claim\ThreadBranchHold;
 use Drupal\bb_core\Claim\ThreadClaimRules;
 use Drupal\bb_core\Conductor\ConductorOwnerAccess;
 use Drupal\bb_core\Entity\BbConductorInterface;
@@ -16,7 +17,7 @@ use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Ticket\TicketWriter;
 
 /**
- * Creates, starts and ends threads for the account that asks.
+ * Creates, starts, ends and resumes threads for the account that asks.
  *
  * A thread opens an agent on its runner, a person's own machine. So only the
  * runner's owner may do it, whatever the runner's assignment setting says;
@@ -30,6 +31,7 @@ final class ThreadLifecycle {
     private readonly LockBackendInterface $lock,
     private readonly ConductorOwnerAccess $ownerAccess,
     private readonly TicketWriter $ticketWriter,
+    private readonly ThreadBranchHold $branchHold,
   ) {
   }
 
@@ -101,6 +103,15 @@ final class ThreadLifecycle {
   }
 
   /**
+   * Lets the runner open an ended thread again, with its own conversation.
+   *
+   * Like a start, it comes back ended when a label was renamed meanwhile.
+   */
+  public function resume(BbThread $thread, AccountInterface $account): BbThread {
+    return $this->move($thread, $account, 'resume');
+  }
+
+  /**
    * Applies one transition to the stored thread, alone.
    *
    * @param \Drupal\bb_core\Entity\BbThread $thread
@@ -125,6 +136,10 @@ final class ThreadLifecycle {
         throw new \InvalidArgumentException('The thread has no runner any more.');
       }
       $this->assertMayRun($account, $conductor, (int) $stored->getProjectId());
+      // Before the move, which would stay on the cached thread when refused.
+      if ($transition === 'resume') {
+        $this->assertResumable($stored);
+      }
       $stored->applyMove($transition);
       $this->addLabels($stored, $labels, $account);
       $names = [];
@@ -133,7 +148,7 @@ final class ThreadLifecycle {
       }
       $stored->save();
       // ThreadHooks finds only started threads, so it missed an earlier rename.
-      if ($transition === 'start' && !$this->areNamed($names)) {
+      if ($transition !== 'end' && !$this->areNamed($names)) {
         $stored->applyMove('end');
         $stored->save();
       }
@@ -142,6 +157,46 @@ final class ThreadLifecycle {
     finally {
       $this->lock->release($lock_name);
     }
+  }
+
+  /**
+   * Refuses a thread whose earlier agent, conversation or branch is not free.
+   */
+  private function assertResumable(BbThread $thread): void {
+    if ($thread->getThreadState() !== 'ended') {
+      // The move itself says so.
+      return;
+    }
+    // The runner tells a resume from a start by the thread's earlier runs.
+    if (!$this->exists('bb_run', ['thread_id' => $thread->id()])) {
+      throw new \InvalidArgumentException('The thread never ran, so there is nothing to resume. Create a new thread.');
+    }
+    if ($this->branchHold->hasUnclosedRun($thread)) {
+      throw new \InvalidArgumentException('The runner did not close the thread\'s last run yet. Try again once it has.');
+    }
+    $branch = $thread->getBranchName();
+    if ($branch !== NULL && $this->exists('bb_ticket', [
+      'branch_name' => $branch,
+      'project_id' => $thread->getProjectId(),
+    ])) {
+      throw new \InvalidArgumentException(sprintf('A ticket has the thread\'s branch %s, so its work goes on there.', $branch));
+    }
+  }
+
+  /**
+   * Whether an entity has these values, whoever may read it.
+   *
+   * @param string $type
+   *   The entity type.
+   * @param array<string, int|string|null> $values
+   *   The values by field.
+   */
+  private function exists(string $type, array $values): bool {
+    $query = $this->entityTypeManager->getStorage($type)->getQuery()->accessCheck(FALSE)->range(0, 1);
+    foreach ($values as $field => $value) {
+      $query->condition($field, $value);
+    }
+    return $query->execute() !== [];
   }
 
   /**

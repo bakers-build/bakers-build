@@ -72,7 +72,8 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    * threads without labels only. One that does not send
    * accepts_thread_worktrees: true would open a thread with its own worktree in
    * the project checkout, so that thread ends instead, also when it has labels
-   * the client would ignore.
+   * the client would ignore. One that does not send accepts_thread_resume: true
+   * would open a resumed thread as a new conversation, so that ends too.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request carrying conductor attributes.
@@ -109,15 +110,42 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
       return new ResourceResponse(NULL, 204);
     }
     $subject = $result->run->getSubject();
-    if ($subject instanceof BbThread && $subject->getBranchName() !== NULL && !$this->opensWorktreeThread($subject, $attributes)) {
+    $missing = $subject instanceof BbThread ? $this->missingAbility($subject, $attributes) : NULL;
+    if ($missing !== NULL) {
       // Closed too: the runner never learns of this run.
-      $result->run->setErrorLog('Error: Update the runner: it is too old to give a thread its own worktree.')
+      $result->run->setErrorLog("Error: Update the runner: it is too old to $missing.")
         ->setRunState('failed')
         ->markClosed($request->server->getInt('REQUEST_TIME'))
         ->save();
       return new ResourceResponse(NULL, 204);
     }
     return $this->createJsonapiResponse($this->createIndividualDataFromEntity($result->run), $request, 201);
+  }
+
+  /**
+   * What the client cannot do for this claimed thread, or NULL.
+   *
+   * @param \Drupal\bb_core\Entity\BbThread $thread
+   *   The thread.
+   * @param array<string, mixed> $attributes
+   *   The request attributes.
+   */
+  private function missingAbility(BbThread $thread, array $attributes): ?string {
+    if ($thread->getBranchName() !== NULL && !$this->opensWorktreeThread($thread, $attributes)) {
+      return 'give a thread its own worktree';
+    }
+    return ($attributes['accepts_thread_resume'] ?? FALSE) !== TRUE && $this->isResumed($thread) ? 'resume a thread' : NULL;
+  }
+
+  /**
+   * Whether the claimed thread had a run before this one.
+   */
+  private function isResumed(BbThread $thread): bool {
+    return (int) $this->entityTypeManager->getStorage('bb_run')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('thread_id', $thread->id())
+      ->count()
+      ->execute() > 1;
   }
 
   /**

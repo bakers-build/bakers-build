@@ -1038,7 +1038,11 @@ export class Conductor {
             ? { excludeTickets: [...this.heldTickets.keys()] }
             : {}),
           ...(this.remote.threads
-            ? { acceptsThreads: true, acceptsThreadLabels: true }
+            ? {
+                acceptsThreads: true,
+                acceptsThreadLabels: true,
+                acceptsThreadResume: true,
+              }
             : {}),
         });
       } catch (err) {
@@ -1247,7 +1251,13 @@ export class Conductor {
       ) {
         const { branchName } = await threads.placeOf(threadUuid);
         // Without one it stood in its ticket's worktree, which stays as it is.
-        if (branchName) {
+        // A resume records the path before it makes a worktree, so without a path
+        // it is a kept one whose agent never ran, or one of someone else.
+        if (
+          branchName &&
+          (worktreePath ||
+            !(await threads.earlierRuns(threadUuid, runUuid)).length)
+        ) {
           kept = await this.serialGit(() =>
             removeThreadWorktree(
               this.threadWorktrees(),
@@ -2831,7 +2841,8 @@ export class Conductor {
     const env = await subject.env(chosen.agent);
     const ws = await subject.ensureWorkspace(this.runtimePlugin(run.runUuid));
     at.worktree = ws.path;
-    await subject.runs.saveWorktree?.(run.runUuid, ws.path);
+    if (subject.recordsPathEarly)
+      await subject.runs.saveWorktree?.(run.runUuid, ws.path);
     // The record is the host's alone.
     if (ws.clone) saveRunClone({ ...ws.clone, runtime: runtime.alias });
     if (ws.clone?.stash || ws.clone?.setAside)
@@ -2932,9 +2943,12 @@ export class Conductor {
         break;
       }
     }
-    const identity = pinnedSessionId
-      ? { sessionId: pinnedSessionId }
-      : undefined;
+    const { conversation } = subject;
+    const identity = conversation
+      ? { sessionId: conversation, resume: true }
+      : pinnedSessionId
+        ? { sessionId: pinnedSessionId }
+        : undefined;
     // BB-473 round 4 (review round 3, Critical 1): captured BEFORE
     // `startRun` so it precedes any transcript the agent is about to write —
     // re-stamped into `bb_run.started_at` on every dispatch, including a

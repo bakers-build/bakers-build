@@ -82,6 +82,8 @@ export interface ClaimOptions {
   acceptsThreads?: boolean;
   /** This runner follows a thread's labels; without it the server keeps threads that have some. */
   acceptsThreadLabels?: boolean;
+  /** This runner can resume an ended thread; without it the server ends a resumed one. */
+  acceptsThreadResume?: boolean;
 }
 
 /** The plugin ids of where a run works; `host` is the runtime without isolation. */
@@ -147,6 +149,15 @@ export interface OpenThreadRun {
   worktreePath?: string;
 }
 
+/** What a thread's earlier run left on record. */
+export interface EarlierThreadRun {
+  runUuid: string;
+  /** The agent's id; absent when none was opened. */
+  agent?: string;
+  /** Where that agent worked. */
+  worktreePath?: string;
+}
+
 /** A thread's worktree that stays on this machine. */
 export interface KeptWorktree {
   /** Where it was last known to be, so it may be gone; absent when that was never known. */
@@ -170,6 +181,11 @@ export interface ThreadRemote
   placeOf(threadUuid: string): Promise<ThreadPlace>;
   /** This conductor's thread runs that are not closed; none on a server without threads. */
   openRuns(conductorId: string): Promise<OpenThreadRun[]>;
+  /**
+   * Every other run of the thread, oldest first; a thread that has one is
+   * resumed, not started.
+   */
+  earlierRuns(threadUuid: string, runUuid: string): Promise<EarlierThreadRun[]>;
   /**
    * Closes an ended run; its state stays, and nothing of the conversation is
    * sent. `kept` is written with it: where its worktree stays, and why.

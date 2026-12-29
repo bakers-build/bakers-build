@@ -240,6 +240,7 @@ export const grokInstallCommand = [
 export class GrokAgent implements BbAgent {
   readonly id = 'grok';
   readonly holdsConversation = true;
+  readonly resumesConversation = true;
   readonly launchesReadOnly = true;
   readonly installCommand = grokInstallCommand;
   readonly herdrAgent = 'grok';
@@ -346,9 +347,9 @@ export class GrokAgent implements BbAgent {
     // cwd for the newest match — the scan is what let a foreign transcript
     // (resumed run, re-dispatch, reused worktree) get finalised.
     if (run?.sessionId) {
-      parts.push('--session-id', run.sessionId);
+      parts.push(run.resume ? '--resume' : '--session-id', run.sessionId);
     }
-    if (prompt !== '') {
+    if (prompt !== '' || run?.resume) {
       parts.push(...this.args.map(shellQuote));
     }
     if (this.security.sandbox.allow_write.length && !readOnly) {

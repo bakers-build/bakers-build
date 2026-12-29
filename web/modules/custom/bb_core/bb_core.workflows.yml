@@ -84,6 +84,7 @@ bb_thread:
     start: { label: Start, from: [new], to: waiting }
     claim: { label: Claim, from: [waiting], to: running }
     end: { label: End, from: [new, waiting, running], to: ended }
+    resume: { label: Resume, from: [ended], to: waiting }
 
 bb_review:
   id: bb_review

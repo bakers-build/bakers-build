@@ -213,7 +213,7 @@ services:
     arguments: ['@entity_type.manager']
   bb_core.thread_lifecycle:
     class: Drupal\bb_core\Thread\ThreadLifecycle
-    arguments: ['@entity_type.manager', '@lock', '@bb_core.conductor_owner_access', '@bb_core.ticket_writer']
+    arguments: ['@entity_type.manager', '@lock', '@bb_core.conductor_owner_access', '@bb_core.ticket_writer', '@bb_core.thread_branch_hold']
   Drupal\bb_core\Thread\ThreadLifecycle:
     alias: bb_core.thread_lifecycle
   bb_core.claim_project_guard:

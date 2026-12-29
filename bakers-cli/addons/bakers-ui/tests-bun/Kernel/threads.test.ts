@@ -34,6 +34,8 @@ interface SiteOptions {
   labels?: string[];
   /** Why the site refuses to create a thread. */
   refusal?: string;
+  /** Why the site refuses to resume a thread, one per try. */
+  resumeRefusals?: string[];
   /** What each create call carried. */
   created?: Record<string, unknown>[];
 }
@@ -41,7 +43,7 @@ interface SiteOptions {
 /** A site that keeps one project's threads, with one online runner of `root`. */
 function site(
   root: string,
-  { labels = [], refusal, created = [] }: SiteOptions,
+  { labels = [], refusal, resumeRefusals = [], created = [] }: SiteOptions,
 ) {
   const threads: Record<string, unknown>[] = [];
   const runner = {
@@ -88,6 +90,11 @@ function site(
     }
     if (name === 'bakers_thread_start') thread.state = 'running';
     if (name === 'bakers_thread_end') thread.state = 'ended';
+    if (name === 'bakers_thread_resume') {
+      const reason = resumeRefusals.shift();
+      if (reason) throw new Error(reason);
+      thread.state = 'waiting';
+    }
     return threads[0] ?? {};
   };
   const user = { id: ME, type: 'user--user', attributes: { name: 'cw' } };
@@ -198,12 +205,11 @@ it("a thread is created from an epic's Overview and listed in its Threads tab", 
   }
 });
 
-it('a thread is created, shown and ended from the Threads tab', async () => {
-  const { tui, stop } = await boot({
-    screen: 'project',
-    projectId: PROJECT,
-    projectName: 'bakers',
-  });
+it('a thread is created, shown, ended and resumed from the Threads tab', async () => {
+  const { tui, stop } = await boot(
+    { screen: 'project', projectId: PROJECT, projectName: 'bakers' },
+    { resumeRefusals: ['the last run is still open'] },
+  );
   try {
     // By click, found where the bar draws it, then away and back by key.
     const bar = tui.rows().findIndex((row) => row.includes('[Overview]'));
@@ -239,6 +245,25 @@ it('a thread is created, shown and ended from the Threads tab', async () => {
     await draw(tui);
     expect(tui.frame()).toContain('[Threads]');
     expect(tui.frame()).toMatch(/Why slow\?\s+cw-framework\s+ended/);
+    // Only the detail resumes.
+    expect(tui.frame()).not.toContain('resume thread');
+
+    await tui.press('\r');
+    await draw(tui);
+    await tui.press('r');
+    await draw(tui);
+    expect(tui.frame()).toContain('Resume the thread "Why slow?"?');
+    await tui.press('\r');
+    await draw(tui);
+    expect(tui.frame()).toContain('the last run is still open');
+    await tui.press('\x1b');
+    await draw(tui);
+    expect(tui.frame()).toContain('State: ended');
+    await tui.press('r');
+    await draw(tui);
+    await tui.press('\r');
+    await draw(tui);
+    expect(tui.frame()).toContain('State: waiting');
   } finally {
     await stop();
   }

@@ -1,8 +1,9 @@
-import { loadRunClone } from '@bakers-build/core';
+import { findRunProcesses, loadRunClone } from '@bakers-build/core';
 import type { BbExecutor, SpawnThreadInput } from '../plugins/executor.js';
 import type { ResolvedAgent } from '../plugins/plugins.js';
 import type {
   ClaimedThreadRun,
+  EarlierThreadRun,
   Thread,
   ThreadRemote,
 } from '../plugins/remote.js';
@@ -20,10 +21,13 @@ import { THREAD_PROMPT_START } from '../plugins/thread-prompt.js';
 import type { ToolBinding } from '../plugins/tools.js';
 import type { EnsuredWorkspace } from '../plugins/workspace.js';
 import type { ConductorFileConfig } from '../types.js';
+import { attemptFamily } from './attempt.js';
 import { RunSubject } from './run-subject.js';
 import { createThreadCopy, threadCopy } from './thread-copy.js';
 import {
   createThreadWorktree,
+  realPath,
+  restoreThreadWorktree,
   type ThreadWorktreeHost,
   threadBase,
 } from './thread-worktree.js';
@@ -52,6 +56,9 @@ export interface ThreadHost extends ThreadWorktreeHost {
  * a worktree of its own on the host, or in a throwaway copy of the checkout where
  * a `runtime:` label chooses a runtime that isolates. It has no lifecycle hook
  * and no transcript.
+ *
+ * With an earlier run it is a resume: only the first run can have begun the
+ * conversation, so that run says which agent, folder and conversation to open.
  */
 export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   readonly kind = 'thread';
@@ -61,6 +68,9 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   private worktree: SpawnThreadInput['worktree'];
   /** The agent stands in its ticket's worktree. */
   private atTicket = false;
+  private earlier: EarlierThreadRun[] = [];
+  private agent: ResolvedAgent | undefined;
+  private resumed: string | undefined;
   /** Whether a worktree and branch of its own may exist, also when their creation failed. */
   mayHaveWorktree = false;
 
@@ -85,6 +95,10 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     return this.key;
   }
 
+  override get conversation(): string | undefined {
+    return this.resumed;
+  }
+
   get executor(): BbExecutor {
     const { executor, config } = this.host;
     if (!executor)
@@ -105,6 +119,10 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       throw new Error(`the thread is ${this.thread.state}`);
     if (!this.thread.projectId)
       throw new Error('the project of the thread is not readable');
+    this.earlier = await this.host.threads.earlierRuns(
+      this.key,
+      this.run.runUuid,
+    );
   }
 
   /**
@@ -151,9 +169,12 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     const byAlias = (alias: string | undefined) =>
       alias === undefined ? undefined : agents.find((a) => a.alias === alias);
     const routed = byAlias(config.routes?.default?.['*']);
-    const agent = chosen
-      ? entries[chosen.alias]
-      : (routed ?? byAlias(config.default_agent) ?? agents[0]);
+    const agent = this.sameAgent(
+      chosen
+        ? entries[chosen.alias]
+        : (routed ?? byAlias(config.default_agent) ?? agents[0]),
+      chosen !== undefined,
+    );
     if (!agent) throw new Error('no agent configured');
     if (!agent.agent.holdsConversation)
       throw new Error(
@@ -163,10 +184,41 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       throw new Error(
         `agent ${agent.alias ?? agent.id} has no read-only mode, so it can run a thread only with its own worktree or in a runtime that isolates`,
       );
+    this.agent = agent;
     return {
       agent,
       reason: chosen?.reason ?? (routed ? 'default-route' : 'fallback'),
     };
+  }
+
+  /** For a resume the agent that has the conversation, which only a label rules out. */
+  private sameAgent(
+    agent: ResolvedAgent | undefined,
+    labelled: boolean,
+  ): ResolvedAgent | undefined {
+    const [first] = this.earlier;
+    if (!first) return agent;
+    if (!first.agent)
+      throw new Error(
+        'the thread never began a conversation, because its first start opened no agent',
+      );
+    const same =
+      agent?.id === first.agent || labelled
+        ? agent
+        : this.host.agents.find((a) => a.id === first.agent);
+    if (!same)
+      throw new Error(
+        `the agent ${first.agent}, which has the conversation, is not configured on this runner`,
+      );
+    if (same.id !== first.agent)
+      throw new Error(
+        `the label 'agent:${same.alias ?? same.id}' names another agent than ${first.agent}, which has the conversation`,
+      );
+    if (!same.agent.resumesConversation)
+      throw new Error(
+        `agent ${same.alias ?? same.id} cannot resume a conversation`,
+      );
+    return same;
   }
 
   /** The labelled runtime, else the host, whatever the machine's default for tickets is. */
@@ -180,6 +232,10 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     if (this.t.branchName && entries[chosen.alias]?.isolates)
       throw new Error(
         `runtime '${chosen.alias}' isolates, so it cannot run a thread with its own worktree`,
+      );
+    if (this.earlier.length && entries[chosen.alias]?.isolates)
+      throw new Error(
+        `runtime '${chosen.alias}' isolates, so the thread's copy and conversation were deleted at its end`,
       );
     return chosen;
   }
@@ -200,6 +256,11 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     return !this.t.branchName && !entries[this.chooseRuntime().alias]?.isolates;
   }
 
+  /** The end removes a recorded worktree, so a kept one is recorded only once its agent runs. */
+  override get recordsPathEarly(): boolean {
+    return !this.worktree?.own || this.mayHaveWorktree;
+  }
+
   override get isGuest(): boolean {
     return this.atTicket;
   }
@@ -211,6 +272,8 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   async ensureWorkspace(runtime: RuntimePlugin): Promise<EnsuredWorkspace> {
     const { t, host } = this;
     const { branchName, ticket } = t;
+    const [first] = this.earlier;
+    if (first) return this.reopen(first);
     if (branchName) {
       const ws = await host.serialGit(() =>
         createThreadWorktree(host, { ...t, branchName }, (mayExist) => {
@@ -239,6 +302,59 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     const clone = createThreadCopy(checkoutRoot, this.key);
     this.copied = true;
     return { path: clone.workspace, instructions: null, created: true, clone };
+  }
+
+  /** The folder of the conversation, once nothing speaks against going on there. */
+  private async reopen(first: EarlierThreadRun): Promise<EnsuredWorkspace> {
+    const { t, host } = this;
+    const sessions = attemptFamily(first.runUuid);
+    const uuids = this.earlier.map((r) => r.runUuid);
+    const { supported, pids } = findRunProcesses(uuids, [
+      ...uuids,
+      ...sessions,
+    ]);
+    if (!supported)
+      throw new Error(
+        'the runner cannot tell on this platform whether the old agent is gone',
+      );
+    if (pids.length)
+      throw new Error(
+        `the old agent or a process it started still runs: end ${pids.join(', ')}, then resume again`,
+      );
+    const { branchName, ticket } = t;
+    const recorded = first.worktreePath;
+    const path = branchName && recorded ? realPath(recorded) : recorded;
+    // The last attempt is the one its terminal showed.
+    for (const id of path ? sessions.reverse() : [])
+      if (await this.agent?.agent.sessionExists?.(path as string, id)) {
+        this.resumed = id;
+        break;
+      }
+    if (!path || !this.resumed)
+      throw new Error(
+        `the agent has no conversation of this thread${path ? ` for ${path}` : ''} any more`,
+      );
+    if (branchName) {
+      const ws = await host.serialGit(() =>
+        restoreThreadWorktree(host, { ...t, branchName }, path, async () => {
+          await host.threads.saveWorktree(this.run.runUuid, path);
+          this.mayHaveWorktree = true;
+        }),
+      );
+      this.worktree = { path, branch: branchName, own: true };
+      return ws;
+    }
+    if (path !== host.checkoutRoot) {
+      const place =
+        ticket && (await host.serialGit(() => host.ticketPlace(ticket)));
+      if (!ticket || place !== path || loadRunClone(path))
+        throw new Error(
+          `the folder of the conversation, ${path}, is no longer the worktree of the thread's ticket`,
+        );
+      this.atTicket = true;
+      this.worktree = { path, branch: ticket.branchName, own: false };
+    }
+    return { path, instructions: null, created: false };
   }
 
   override runtimeFields(
@@ -279,6 +395,8 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
   }
 
   prompt(): string {
+    // A resumed conversation gets no new message.
+    if (this.resumed) return '';
     const { title, projectName, branchName, ticket } = this.t;
     const intro = `${THREAD_PROMPT_START} Its title is ${JSON.stringify(title)}, its project is ${JSON.stringify(projectName ?? this.host.config.project)}.`;
     const start =

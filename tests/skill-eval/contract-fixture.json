@@ -4305,7 +4305,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why its newest run failed, or null.",
+            "description": "Why the newest run of an ended thread failed, or null.",
             "title": "Reason"
           },
           "branch": {
@@ -4343,6 +4343,41 @@
             ],
             "description": "Why the runner kept the worktree, or null.",
             "title": "Worktree reason"
+          }
+        }
+      }
+    },
+    {
+      "name": "tool_api__bakers_thread_resume",
+      "title": "Resume a thread",
+      "description": "Resumes an ended thread: it then waits for its runner to open the same agent with the thread’s own conversation. If that is not possible, the thread ends again and bakers_thread_read gives the reason. Only the runner’s owner may do this.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Thread UUID, e.g. from bakers_thread_list.",
+            "title": "Thread"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "thread"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "The thread UUID.",
+            "title": "UUID"
+          },
+          "state": {
+            "type": "string",
+            "description": "The state after the call.",
+            "title": "State"
           }
         }
       }

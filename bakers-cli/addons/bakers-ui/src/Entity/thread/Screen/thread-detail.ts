@@ -16,7 +16,12 @@ import {
 } from '../../conductor/Data/detail.js';
 import { OwnerIdentity } from '../../conductor/Data/own-rows.js';
 import { resolveWhoCandidate } from '../../user/Data/users.js';
-import { endThread, readThread, type ThreadDetail } from '../Data/threads.js';
+import {
+  endThread,
+  readThread,
+  resumeThread,
+  type ThreadDetail,
+} from '../Data/threads.js';
 import { readCurrentRunners } from './current-runner.js';
 
 type RunnerStatus = 'online' | 'offline' | 'unknown';
@@ -25,7 +30,7 @@ interface ShownThread extends ThreadDetail {
   /** Only an online runner keeps a running thread's state true. */
   readonly runnerStatus: RunnerStatus;
   /** Its runner is this checkout's own and the user's. */
-  readonly endable: boolean;
+  readonly own: boolean;
 }
 
 const UNCHECKED: Record<RunnerStatus, string> = {
@@ -66,16 +71,38 @@ const endRequest = (thread: ThreadDetail): ConfirmRequest => ({
   title: '✕ End thread',
   prepare: async () => ({
     message: `End the thread "${thread.title}"?`,
-    detail:
-      'Its runner closes the terminal. An ended thread cannot start again.',
+    detail: 'Its runner closes the terminal. You can resume the thread later.',
     confirm: async (context) => {
       await endThread(context.services, thread.id);
-      return { type: 'thread-ended' };
+      return { type: 'thread-moved' };
     },
   }),
 });
 
-/** One thread's facts; `x` ends it for the owner of this checkout's runner. */
+const resumeRequest = (thread: ThreadDetail): ConfirmRequest => ({
+  title: '↻ Resume thread',
+  prepare: async () => ({
+    message: `Resume the thread "${thread.title}"?`,
+    detail: 'Its runner opens the same conversation in a new terminal.',
+    confirm: async (context) => {
+      await resumeThread(context.services, thread.id);
+      return { type: 'thread-moved' };
+    },
+  }),
+});
+
+/** What the thread's owner can do with it in its state. */
+const moveOf = (thread: ThreadDetail) =>
+  thread.state === 'ended'
+    ? {
+        id: 'thread-resume',
+        key: 'r',
+        label: 'resume thread',
+        request: resumeRequest,
+      }
+    : { id: 'thread-end', key: 'x', label: 'end thread', request: endRequest };
+
+/** One thread's facts; `x` ends it and `r` resumes an ended one, for the owner of this checkout's runner. */
 export class ThreadDetailScreen extends AsyncScreen<ShownThread> {
   static readonly route = {
     id: 'thread.detail',
@@ -94,7 +121,7 @@ export class ThreadDetailScreen extends AsyncScreen<ShownThread> {
   protected async load(context: ScreenContext): Promise<ShownThread> {
     const [thread, ownIds] = await Promise.all([
       readThread(context.services, context.params?.threadId ?? ''),
-      // Without a readable runner the thread still shows, only without end.
+      // Without a readable runner the thread still shows, only without a move.
       readCurrentRunners(context, this.identity).then(
         (runners) => runners.ownIds,
         (): readonly string[] => [],
@@ -106,10 +133,7 @@ export class ThreadDetailScreen extends AsyncScreen<ShownThread> {
       runnerStatus: runnerId
         ? await runnerStatus(context, runnerId)
         : 'unknown',
-      endable:
-        thread.state !== 'ended' &&
-        runnerId !== null &&
-        ownIds.includes(runnerId),
+      own: runnerId !== null && ownIds.includes(runnerId),
     };
   }
 
@@ -144,20 +168,21 @@ export class ThreadDetailScreen extends AsyncScreen<ShownThread> {
   }
 
   protected actions() {
-    return this.readyValue?.endable
-      ? [actionItem('thread-end', 'x', 'end thread')]
-      : [];
+    const thread = this.readyValue;
+    if (!thread?.own) return [];
+    const { id, key, label } = moveOf(thread);
+    return [actionItem(id, key, label)];
   }
 
   actionForInput(input: string): ScreenAction | undefined {
     const thread = this.readyValue;
-    return input === 'x' && thread?.endable
-      ? confirmNavigation(endRequest(thread))
-      : undefined;
+    if (!thread?.own) return undefined;
+    const { key, request } = moveOf(thread);
+    return input === key ? confirmNavigation(request(thread)) : undefined;
   }
 
   receiveResult(result: unknown, context: ScreenContext): void {
-    if ((result as { type?: unknown } | undefined)?.type === 'thread-ended')
+    if ((result as { type?: unknown } | undefined)?.type === 'thread-moved')
       void this.reload(context);
   }
 

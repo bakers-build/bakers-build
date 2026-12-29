@@ -149,6 +149,7 @@ export type {
   ClaimWithheld,
   ConductorRegistration,
   ConductorStatus,
+  EarlierThreadRun,
   FinalizableRun,
   FrozenTicket,
   InboxMessage,
