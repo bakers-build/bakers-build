@@ -1,7 +1,8 @@
 // node tests/contract/threshold-chart.mjs
 // The recorded line changes colour exactly where it crosses the limit, so the
 // crossing has to be a point of its own. A value equal to the limit is not over.
-// The end label covers what is behind it, so it must not sit on the limit's line.
+// The end label covers what is behind it, so it must not sit on
+// the limit's line, the recorded line or the limit's label.
 import assert from 'node:assert/strict'
 
 globalThis.Drupal = { behaviors: {} }
@@ -23,14 +24,17 @@ assert.deepEqual(splitAtLimit(points(20), 10), plain(20), 'one point')
 assert.deepEqual(splitAtLimit([], 10), [], 'no points')
 
 // A plot from 40 to 640, the limit at height 100 and its label ending at 140.
-const label = (y, at = {}) => endLabelPosition({ x: 640, y, width: 110, plotLeft: 40, plotRight: 640, limitY: 100, limitRight: 140, ...at })
+const label = (y, at = {}) => endLabelPosition({ x: 640, y, width: 110, plotLeft: 40, limitY: 100, limitRight: 140, ...at })
 const early = { x: 200 }
 
 assert.deepEqual(label(109), { left: 530, bottom: 94 }, 'just below the limit: above its line')
 assert.deepEqual(label(109, { limitRight: undefined }), { left: 530, bottom: 94 }, 'just below a limit without a label')
-assert.deepEqual(label(118, early), { left: 208, bottom: 138 }, 'just below the limit, its label in the way: below')
-assert.deepEqual(label(109, early), { left: 208, bottom: 129 }, 'labels colliding below the limit')
-assert.deepEqual(label(90, early), { left: 208, bottom: 120 }, 'labels colliding above the limit')
+assert.deepEqual(label(118, early), { left: 90, bottom: 80 }, 'just below the limit, its label in the way: above that label')
+assert.deepEqual(label(118, { limitRight: 560 }), { left: 530, bottom: 80 }, 'the same at the right edge, with a wide limit label')
+assert.deepEqual(label(103, { limitRight: 560 }), { left: 530, bottom: 80 }, 'labels colliding at the right edge')
+assert.deepEqual(label(102, { limitRight: 528 }), { left: 530, bottom: 80 }, 'labels whose boxes touch, not their texts')
+assert.deepEqual(label(109, early), { left: 90, bottom: 80 }, 'labels colliding below the limit')
+assert.deepEqual(label(90, early), { left: 90, bottom: 80 }, 'labels colliding above the limit')
 assert.deepEqual(label(200), { left: 530, bottom: 194 }, 'well below the limit')
 assert.deepEqual(label(200, early), { left: 90, bottom: 194 }, 'well below the limit, under its label')
 assert.deepEqual(label(102), { left: 530, bottom: 96 }, 'almost at the limit: already above its line')
