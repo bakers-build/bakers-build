@@ -28,7 +28,7 @@ scenes:
                     props:
                       title: Insights
                       description: >-
-                        Hours per billing account, project and ticket. Amounts
+                        Hours per billing account, project and ticket; amounts
                         are on the billing sheets.
                     slots:
                       tabs:
