@@ -12,7 +12,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ensureRunClone } from '@bakers-build/addon-workspace-git';
 import type { ConductorFileConfig } from '@bakers-build/conductor/contract';
-import { loadRunClone } from '@bakers-build/core';
+import {
+  loadRunClone,
+  saveRunClone,
+  transferIsolatedCommit,
+} from '@bakers-build/core';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { HerdrExecutor } from '../src/index.js';
 import { HerdrWorkspace, herdrWorkspace } from '../src/workspace.js';
@@ -371,6 +375,42 @@ it('switches an isolating workspace to a host worktree for a host run, keeping t
   expect(loadRunClone(path)).toBeUndefined();
   expect(git(path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(BRANCH);
   expect(git(root, 'log', '--format=%s', BRANCH)).toContain('isolated.txt');
+  expect(herdr.open).toEqual([{ id: 'ws-created', label: BRANCH }]);
+});
+
+it('switches to a host worktree after the run rewrote transferred commits, keeping them on a backup branch', async () => {
+  const herdr = fakeHerdr();
+  const warnings: (string | undefined)[] = [];
+  const workspace = new HerdrWorkspace({
+    root,
+    clone: true,
+    execHerdr: herdr.exec,
+    logger: {
+      debug() {},
+      info() {},
+      warn: (_obj: object, msg?: string) => warnings.push(msg),
+      error() {},
+    },
+  });
+  const { path } = await workspace.ensure('BB-1', BRANCH, 'origin/next');
+  const record = loadRunClone(path)!;
+  const run = (...args: string[]) =>
+    git(path, `--git-dir=${record.gitDir}`, `--work-tree=${path}`, ...args);
+  const ident = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
+  writeFileSync(join(path, 'work'), 'work');
+  run('add', 'work');
+  run(...ident, 'commit', '-qm', 'work');
+  const old = transferIsolatedCommit(record);
+  saveRunClone({ ...record, expected: old });
+  run(...ident, 'commit', '-q', '--amend', '-m', 'rewritten');
+  const tip = run('rev-parse', 'HEAD');
+
+  await workspace.ensure('BB-1', BRANCH, 'origin/next', { clone: false });
+
+  expect(loadRunClone(path)).toBeUndefined();
+  expect(git(path, 'rev-parse', 'HEAD')).toBe(old);
+  expect(git(root, 'rev-parse', 'backup/BB-1-run')).toBe(tip);
+  expect(warnings).toEqual([expect.stringContaining('backup/BB-1-run')]);
   expect(herdr.open).toEqual([{ id: 'ws-created', label: BRANCH }]);
 });
 

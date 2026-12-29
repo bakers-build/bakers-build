@@ -37,7 +37,7 @@ Without a `forge` entry no tool is served; without `backend.use` the runner won'
 |---|---|---|
 | `forge_fetch` | Fetches `base_branch`, the ticket branch and parents named in `branches`. | Read only; no tags. |
 | `forge_update_branch` | Merges the current target into a run clone's ticket branch; `sync` says how the run follows. | Pushes nothing. |
-| `forge_push` | Pushes an owned branch. | Fast-forward, or `force_with_lease`; bare force does not exist. |
+| `forge_push` | Pushes an owned branch. | Fast-forward or `force_with_lease`; run-clone leases refuse unknown commits. |
 | `forge_pr_upsert` | Opens, updates or retargets the PR/MR into the derived base; `request_reviewers` only adds ticket reviewers, by public e-mail. | Refuses non-Conventional Commits titles first; names skipped reviewers. |
 | `forge_checks` | Lists checks with raw `conclusion`, `run_id`, `job_id` and `overall`. | Read only. |
 | `forge_job_log` | A job's log tail, 16 KiB by default. | Read only. |

@@ -16,6 +16,8 @@ import {
   type DispatchBlocked,
   isDispatchBlocked,
   loadRunClone,
+  saveRunClone,
+  transferIsolatedCommit,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { GitWorkspace, gitWorkspace } from '../src/index.js';
@@ -233,6 +235,78 @@ it('turns a run clone into a linked worktree when the next run does not isolate'
     'feat/gl-9',
   );
   expect(readFileSync(join(linked.path, 'work'), 'utf8')).toBe('done');
+});
+
+/** A clone whose transferred commit the run amended, with a draft left uncommitted. */
+async function rewrittenClone(workspace: GitWorkspace) {
+  const { path } = await workspace.ensure('GL-9', 'feat/gl-9', undefined, {
+    clone: true,
+  });
+  const record = loadRunClone(path)!;
+  const inClone = (...args: string[]) =>
+    git(path, `--git-dir=${record.gitDir}`, `--work-tree=${path}`, ...args);
+  writeFileSync(join(path, 'work'), 'first');
+  inClone('add', 'work');
+  inClone(...ident, 'commit', '-qm', 'run work');
+  const old = transferIsolatedCommit(record);
+  saveRunClone({ ...record, expected: old });
+  writeFileSync(join(path, 'work'), 'second');
+  inClone(...ident, 'commit', '-q', '-a', '--amend', '-m', 'rewritten');
+  const tip = inClone('rev-parse', 'HEAD');
+  writeFileSync(join(path, 'draft'), 'wip');
+  return { path, record, old, tip };
+}
+
+it('starts a host run after a rewrite, with the rewritten commits on a named backup branch', async () => {
+  const warnings: { obj: object; msg?: string }[] = [];
+  const logger = {
+    debug() {},
+    info() {},
+    error() {},
+    warn: (obj: object, msg?: string) => warnings.push({ obj, msg }),
+  };
+  const workspace = new GitWorkspace({ root, logger });
+  const { path, old, tip } = await rewrittenClone(workspace);
+
+  const linked = await workspace.ensure('GL-9', 'feat/gl-9', undefined, {
+    clone: false,
+  });
+
+  expect(linked.path).toBe(path);
+  expect(loadRunClone(path)).toBeUndefined();
+  expect(git(path, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('feat/gl-9');
+  expect(git(path, 'rev-parse', 'HEAD')).toBe(old);
+  expect(git(path, 'status', '--porcelain')).toBe('');
+  expect(git(root, 'rev-parse', 'backup/GL-9-run')).toBe(tip);
+  expect(warnings).toEqual([
+    {
+      obj: { path, branch: 'feat/gl-9', tip, backups: ['backup/GL-9-run'] },
+      msg: expect.stringContaining('backup/GL-9-run'),
+    },
+    // Only the draft: the rewritten commit's own files are no uncommitted work.
+    {
+      obj: { path, setAside: expect.any(String), files: ['draft'] },
+      msg: 'run clone: uncommitted work set aside',
+    },
+  ]);
+});
+
+it('keeps the run clone and says what to do when its commits cannot be transferred', async () => {
+  const workspace = new GitWorkspace({ root });
+  const { path, record } = await rewrittenClone(workspace);
+  writeFileSync(join(record.gitDir, 'HEAD'), 'ref: refs/heads/elsewhere\n');
+
+  const failure = await workspace
+    .ensure('GL-9', 'feat/gl-9', undefined, { clone: false })
+    .catch((err: unknown) => err);
+
+  const { message } = failure as Error;
+  expect(message).toContain('the run left its ticket branch');
+  expect(message).toContain(path);
+  expect(message).toContain(record.gitDir);
+  expect(message).toContain('dispatch again');
+  expect(loadRunClone(path)).toBeDefined();
+  expect(readFileSync(join(path, 'draft'), 'utf8')).toBe('wip');
 });
 
 /** Setup output and edits the run left: two untracked, one modified, one deleted. */

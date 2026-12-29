@@ -15,9 +15,11 @@ import { dirname, join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import {
   backupRunClone,
+  RewrittenCommitsError,
   refreshRunTarget,
   runCloneTip,
   transferIsolatedCommit,
+  undoTransfer,
 } from '../src/core/isolated-git.js';
 import { createRunClone } from '../src/core/run-clone.js';
 import { commitLargeTree } from './fixtures/large-tree.js';
@@ -287,6 +289,86 @@ it.each([
   const refs = git(parent, 'show-ref');
   expect(() => transferIsolatedCommit(record, tip)).toThrow();
   expect(git(parent, 'show-ref')).toBe(refs);
+});
+
+/** The run's commit, transferred, then replaced by an amended or rebased one. */
+function rewrite(kind: 'amend' | 'rebase') {
+  const f = fixture();
+  const old = f.commit();
+  transferIsolatedCommit(f.record);
+  const record = { ...f.record, expected: old };
+  if (kind === 'amend') f.run(...ident, 'commit', '-q', '--amend', '-m', 'new');
+  else f.run(...ident, 'rebase', '-q', 'origin/next');
+  return { ...f, record, old, tip: f.run('rev-parse', 'HEAD') };
+}
+
+it.each([
+  'amend',
+  'rebase',
+] as const)('moves the ticket branch to rewritten commits only when a rewrite is allowed (%s)', (kind) => {
+  const { parent, record, old, tip } = rewrite(kind);
+
+  expect(() => transferIsolatedCommit(record)).toThrow(RewrittenCommitsError);
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(old);
+
+  expect(transferIsolatedCommit(record, tip, { replaces: old })).toBe(tip);
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(tip);
+  // A crash before the record was saved: the retry finds the branch moved already.
+  expect(transferIsolatedCommit(record, tip, { replaces: old })).toBe(tip);
+
+  undoTransfer(record, tip);
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(old);
+});
+
+it('checks rewritten commits like any other', () => {
+  const { parent, workspace, record, run, tip } = rewrite('amend');
+  const refs = git(parent, 'show-ref');
+  const refused = (commit: string, why: RegExp, replaces = record.expected) => {
+    expect(() => transferIsolatedCommit(record, commit, { replaces })).toThrow(
+      why,
+    );
+    expect(git(parent, 'show-ref')).toBe(refs);
+  };
+
+  refused(
+    tip,
+    /merge or rebase onto it/,
+    git(parent, 'rev-parse', 'origin/next'),
+  );
+
+  run(
+    'update-index',
+    '--add',
+    '--cacheinfo',
+    `160000,${record.expected},nested`,
+  );
+  const nested = run(
+    ...ident,
+    'commit-tree',
+    run('write-tree'),
+    '-p',
+    `${tip}^`,
+    '-m',
+    'submodule',
+  );
+  refused(nested, /submodules/);
+  run('reset', '-q', '--hard', tip);
+
+  writeFileSync(join(workspace, 'file'), 'corrupt me');
+  run(...ident, 'commit', '-qam', 'x', '--amend');
+  const broken = run('rev-parse', 'HEAD');
+  const blob = run('rev-parse', 'HEAD:file');
+  rmSync(join(record.gitDir, 'objects', blob.slice(0, 2), blob.slice(2)));
+  refused(broken, /fsck/);
+
+  run('update-ref', 'HEAD', tip);
+  git(parent, 'update-ref', 'refs/heads/ticket', 'sibling');
+  expect(() =>
+    transferIsolatedCommit(record, tip, { replaces: record.expected }),
+  ).toThrow();
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(
+    git(parent, 'rev-parse', 'sibling'),
+  );
 });
 
 it('refuses a run tip read through a redirected HEAD or a symlinked ref', () => {
