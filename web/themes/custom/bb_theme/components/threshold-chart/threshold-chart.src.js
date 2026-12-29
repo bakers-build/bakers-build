@@ -40,6 +40,32 @@ export function splitAtLimit(points, limit) {
 }
 
 /**
+ * Places the label of the last amount, in canvas pixels.
+ *
+ * @param {object} at
+ *   The end of the recorded line `x` and `y`, the text's `width`, the plot's
+ *   `plotLeft` and `plotRight`, the limit's height `limitY` (NaN without a
+ *   limit) and the right end of the limit's label `limitRight` (undefined
+ *   without a label).
+ *
+ * @return {{left: number, bottom: number}}
+ *   The text's left and bottom edge.
+ */
+export function endLabelPosition({ x, y, width, plotLeft, plotRight, limitY, limitRight }) {
+  const left = Math.max(x - width, plotLeft);
+  // The label's box, 6 to 20 above the line's end, would hide the limit's line, 1.5 wide.
+  const crosses = y - limitY > 5.25 && y - limitY < 20.75;
+  const collides = left < limitRight && Math.abs(y - limitY) < 16;
+  // Each label's box reaches 2 beyond its text.
+  if (collides || (crosses && left - 4 < limitRight)) {
+    // The limit's label has the place above: go below, right of the line.
+    return { left: Math.min(x + 8, plotRight - width), bottom: Math.max(y, limitY) + 20 };
+  }
+  // shortcut: hides a recorded line that comes down from above the limit here, handle it when that shows up.
+  return { left, bottom: (crosses ? limitY : y) - 6 };
+}
+
+/**
  * Reads every colour and font the canvas paints with.
  *
  * @param {Element} host
@@ -140,20 +166,17 @@ Drupal.behaviors.bakersThresholdChart = {
             write(model.limit.label, limitLeft, limitY - 6);
           }
           if (model.end_label) {
-            const width = ctx.measureText(model.end_label).width;
-            const lastX = scales.x.getPixelForValue(last.x);
-            const left = Math.max(lastX - width, chartArea.left);
-            const lastY = scales.y.getPixelForValue(last.y);
-            const collides = model.limit?.label
-              && left < limitLeft + ctx.measureText(model.limit.label).width
-              && Math.abs(lastY - limitY) < 16;
+            const { left, bottom } = endLabelPosition({
+              x: scales.x.getPixelForValue(last.x),
+              y: scales.y.getPixelForValue(last.y),
+              width: ctx.measureText(model.end_label).width,
+              plotLeft: chartArea.left,
+              plotRight: chartArea.right,
+              limitY,
+              limitRight: model.limit?.label ? limitLeft + ctx.measureText(model.limit.label).width : undefined,
+            });
             ctx.fillStyle = last.y > limit ? colours.overText : colours.line;
-            if (collides) {
-              // The limit's label has the place above: go below, right of the line.
-              write(model.end_label, Math.min(lastX + 8, chartArea.right - width), Math.max(lastY, limitY) + 20);
-            } else {
-              write(model.end_label, left, lastY - 6);
-            }
+            write(model.end_label, left, bottom);
           }
           ctx.restore();
         },
