@@ -36,10 +36,12 @@ import type {
 import {
   type ConductorLogger,
   DispatchBlocked,
+  findRunProcesses,
   loadRunClone,
   registerRunCloneWorktree,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { attemptSessionId } from '../../src/core/attempt.js';
 import { Conductor } from '../../src/core/conductor.js';
 import { startToolServer } from '../../src/core/tool-server.js';
 import { hostRuntime } from '../../src/plugins/runtime.js';
@@ -51,6 +53,11 @@ vi.mock('../../src/core/tool-server.js', async (original) => ({
   ...(await original<typeof import('../../src/core/tool-server.js')>()),
   startToolServer: vi.fn(),
 }));
+
+vi.mock('@bakers-build/core', async (original) => {
+  const core = await original<typeof import('@bakers-build/core')>();
+  return { ...core, findRunProcesses: vi.fn(core.findRunProcesses) };
+});
 
 let root: string;
 beforeEach(() => {
@@ -2437,5 +2444,393 @@ describe('the place of a thread', () => {
     await s.conductor.tick();
     await s.conductor.tick();
     expect(s.tickets.started).toHaveLength(1);
+  });
+});
+
+describe('a resumed thread', () => {
+  /** A thread whose agent keeps conversations by folder, as Claude and Grok do. */
+  function resumable(
+    thread: Record<string, unknown> = {},
+    config: Record<string, unknown> = {},
+  ) {
+    const s = worktreeThread(thread, repository(), config);
+    const sessions = new Set<string>();
+    const talk = (alias: string) =>
+      ((
+        prompt: string,
+        run: { sessionId: string; resume?: boolean },
+        path: string,
+      ) => {
+        if (!run.resume) sessions.add(`${path} ${run.sessionId}`);
+        return `${alias} '${prompt}'`;
+      }) as never;
+    const harness = {
+      resumesConversation: true,
+      sessionExists: async (path: string, id: string) =>
+        sessions.has(`${path} ${id}`),
+    };
+    Object.assign(s.claude.agent.agent, harness);
+    s.claude.launchCommand.mockImplementation(talk('claude'));
+    s.threads.executor.capabilities = () => ({
+      persistent: true,
+      placesThreads: true,
+    });
+    let runs = 1;
+    const endLast = async () => {
+      const run = s.remote.threadRuns.at(-1);
+      if (run) run.state = 'cancelled';
+      await s.conductor.tick();
+      return run;
+    };
+    const resume = async () => {
+      runs += 1;
+      s.remote.threadQueue.push({
+        runUuid: `run-${runs}`,
+        runId: 6 + runs,
+        threadUuid: THREAD,
+        stateAtStart: 'thread',
+        handler: 'thread',
+      });
+      await s.conductor.tick();
+      return s.remote.threadRuns.at(-1);
+    };
+    /** What the last launch was given. */
+    const launched = () => {
+      const [prompt, run, path] = (s.claude.launchCommand.mock.lastCall ??
+        []) as unknown[];
+      return { prompt, run, path };
+    };
+    return { ...s, sessions, talk, harness, endLast, resume, launched };
+  }
+  const refused = (reason: RegExp) => ({
+    state: 'failed',
+    closed: true,
+    errorLog: expect.stringMatching(reason),
+  });
+  const inCheckout = { branchName: undefined };
+
+  it('is asked for by the claim', async () => {
+    const s = setup();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.remote.claims[0]).toMatchObject({ acceptsThreadResume: true });
+  });
+
+  it('opens its own conversation in the checkout, read-only and without a message, as often as asked', async () => {
+    const s = resumable(inCheckout);
+    await s.run();
+    const { checkout } = s.repo;
+    // Another conversation in the same folder, begun later.
+    s.sessions.add(`${checkout} someone-else`);
+    for (const _time of [1, 2]) {
+      await s.endLast();
+      expect(await s.resume()).toMatchObject({ state: 'running' });
+      expect(s.launched()).toEqual({
+        prompt: '',
+        run: { sessionId: 'run-1', resume: true },
+        path: checkout,
+      });
+      expect(s.claude.launchCommand.mock.lastCall?.at(8)).toBe(true);
+    }
+    expect(s.threads.started).toHaveLength(3);
+  });
+
+  it('finds the conversation whose first ID was taken at the start', async () => {
+    const s = resumable(inCheckout);
+    s.sessions.add(`${s.repo.checkout} run-1`);
+    await s.run();
+    await s.endLast();
+    await s.resume();
+    expect(s.launched().run).toEqual({
+      sessionId: attemptSessionId('run-1', 1),
+      resume: true,
+    });
+  });
+
+  it("stays in the checkout although its ticket has a worktree by now, and in the ticket's worktree while that is there", async () => {
+    const tree = (s: ReturnType<typeof resumable>) =>
+      join(s.repo.checkout, '.bakers-worktrees', 'feat/one');
+    const s = resumable({ ...inCheckout, ticket: ticketOf() });
+    await s.run();
+    await s.endLast();
+    s.repo.git('worktree', 'add', '-q', tree(s), 'feat/one');
+    await s.resume();
+    expect(s.launched().path).toBe(s.repo.checkout);
+    await s.endLast();
+
+    s.remote.threadRuns.length = 0;
+    s.claimThread();
+    await s.conductor.tick();
+    expect(s.launched()).toMatchObject({ path: tree(s) });
+    await s.endLast();
+    await s.resume();
+    expect(s.launched()).toMatchObject({
+      path: tree(s),
+      run: { sessionId: 'run-1', resume: true },
+    });
+    await s.endLast();
+    expect(existsSync(tree(s))).toBe(true);
+
+    s.repo.git('worktree', 'remove', tree(s));
+    expect(await s.resume()).toMatchObject(refused(/feat\/one.*no longer/));
+  });
+
+  it('opens the agent that has the conversation when the default changed', async () => {
+    const s = resumable(inCheckout, { default_agent: 'claude' });
+    await s.run();
+    await s.endLast();
+    const codex = agentOf('codex', true);
+    Object.assign(codex.agent.agent, s.harness);
+    (s.conductor as unknown as { agents: ResolvedAgent[] }).agents.unshift(
+      codex.agent,
+    );
+    (
+      s.conductor as unknown as { config: { default_agent: string } }
+    ).config.default_agent = 'codex';
+    expect(await s.resume()).toMatchObject({ state: 'running' });
+    expect(codex.launchCommand).not.toHaveBeenCalled();
+    expect(s.launched().run).toMatchObject({ sessionId: 'run-1' });
+  });
+
+  type Resumable = ReturnType<typeof resumable>;
+  const box = recordingRuntime('box').plugin;
+
+  it.each<[string, RegExp, (s: Resumable) => void]>([
+    [
+      'the platform cannot tell whether the old agent is gone',
+      /cannot tell/,
+      () =>
+        vi
+          .mocked(findRunProcesses)
+          .mockReturnValueOnce({ supported: false, pids: [] }),
+    ],
+    [
+      'the processes cannot be read',
+      /EACCES/,
+      () =>
+        vi.mocked(findRunProcesses).mockImplementationOnce(() => {
+          throw new Error('EACCES');
+        }),
+    ],
+    ['its conversation is gone', /conversation/, (s) => s.sessions.clear()],
+    [
+      'its first start never opened an agent',
+      /never began/,
+      (s) => delete s.remote.threadRuns[0]?.agent,
+    ],
+    [
+      'its agent is no longer configured',
+      /claude.*not configured/,
+      (s) => {
+        s.claude.agent.id = 'another';
+      },
+    ],
+    [
+      'its label names another agent now',
+      /'agent:codex'.*claude/,
+      (s) => {
+        const codex = agentOf('codex', true);
+        Object.assign(codex.agent.agent, s.harness);
+        (s.conductor as unknown as { agents: ResolvedAgent[] }).agents.push(
+          codex.agent,
+        );
+        Object.assign(s.remote.threadSeeds.get(THREAD) ?? {}, {
+          labels: ['agent:codex'],
+        });
+      },
+    ],
+    [
+      'its agent cannot resume',
+      /cannot resume/,
+      (s) =>
+        Object.assign(s.claude.agent.agent, { resumesConversation: false }),
+    ],
+    [
+      'its runtime isolates',
+      /'box' isolates/,
+      (s) =>
+        Object.assign(s.remote.threadSeeds.get(THREAD) ?? {}, {
+          labels: ['runtime:box'],
+        }),
+    ],
+    [
+      'its earlier runs cannot be read',
+      /502/,
+      (s) => {
+        s.remote.threads.earlierRuns = () => Promise.reject(new Error('502'));
+      },
+    ],
+  ])('opens no agent and gives the reason when %s', async (_name, reason, change) => {
+    const s = resumable(inCheckout, catalogOf({ system: hostRuntime, box }));
+    await s.run();
+    await s.endLast();
+    change(s);
+    expect(await s.resume()).toMatchObject(refused(reason));
+    expect(s.threads.started).toHaveLength(1);
+  });
+
+  it.runIf(process.platform === 'linux')(
+    'opens no agent while a process of any earlier run is left, and ends none',
+    async () => {
+      const s = resumable(inCheckout);
+      await s.run();
+      await s.endLast();
+      await s.resume();
+      await s.endLast();
+      const left = spawn('sleep', ['60'], {
+        stdio: 'ignore',
+        env: { ...process.env, BAKERS_RUN_UUID: 'run-1' },
+      });
+      try {
+        await vi.waitFor(() =>
+          expect(findRunProcesses(['run-1']).pids).toEqual([left.pid]),
+        );
+        expect(await s.resume()).toMatchObject(
+          refused(new RegExp(`\\b${left.pid}\\b`)),
+        );
+        expect(s.threads.started).toHaveLength(2);
+        expect(existsSync(`/proc/${left.pid}`)).toBe(true);
+      } finally {
+        left.kill('SIGKILL');
+      }
+    },
+  );
+
+  describe('with its own worktree', () => {
+    /** Ended once, after `change` in its worktree. */
+    const ended = async (
+      change: (r: ReturnType<typeof repository>) => void,
+    ) => {
+      const s = resumable();
+      await s.run();
+      change(s.repo);
+      await s.endLast();
+      return s;
+    };
+    const push = (r: ReturnType<typeof repository>) => {
+      const tip = r.commit(r.worktree, 'work.txt');
+      r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+      return tip;
+    };
+
+    it('gets a removed one back at its path and branch with the pushed commits', async () => {
+      const s = await ended(push);
+      const { repo } = s;
+      expect(existsSync(repo.worktree)).toBe(false);
+      for (const _time of [1, 2]) {
+        expect(await s.resume()).toMatchObject({
+          state: 'running',
+          worktreePath: repo.worktree,
+        });
+        expect(s.launched()).toMatchObject({
+          path: repo.worktree,
+          run: { sessionId: 'run-1', resume: true },
+        });
+        expect(repo.git('-C', repo.worktree, 'branch', '--show-current')).toBe(
+          BRANCH,
+        );
+        expect(repo.git('-C', repo.worktree, 'rev-parse', 'HEAD')).toBe(
+          repo.onOrigin(BRANCH),
+        );
+        await s.endLast();
+        expect(existsSync(repo.worktree)).toBe(false);
+      }
+    });
+
+    it('works on in a kept one with its uncommitted files', async () => {
+      const s = await ended((r) =>
+        writeFileSync(join(r.worktree, 'new.txt'), 'draft'),
+      );
+      expect(await s.resume()).toMatchObject({ state: 'running' });
+      expect(s.launched().path).toBe(s.repo.worktree);
+      expect(await s.endLast()).toMatchObject({
+        worktreePath: s.repo.worktree,
+        worktreeKept: expect.stringMatching(/uncommitted/),
+      });
+      expect(readFileSync(join(s.repo.worktree, 'new.txt'), 'utf8')).toBe(
+        'draft',
+      );
+    });
+
+    it('leaves a kept one alone when it is refused, also after a restart', async () => {
+      // Clean, so removing it would be allowed.
+      const s = await ended((r) => r.git('worktree', 'lock', r.worktree));
+      s.repo.git('worktree', 'unlock', s.repo.worktree);
+      s.sessions.clear();
+      const { cleanupRun } = s.threads.executor;
+      s.threads.executor.cleanupRun = () => Promise.reject(new Error('busy'));
+      const run = await s.resume();
+      expect(run).toMatchObject({ state: 'failed', closed: false });
+      expect(run).not.toHaveProperty('worktreePath');
+      // What a restarted runner does not know.
+      (
+        s.conductor as unknown as { threadsWithoutWorktree: Set<string> }
+      ).threadsWithoutWorktree.clear();
+      s.threads.executor.cleanupRun = cleanupRun;
+      await s.conductor.tick();
+      expect(run).toMatchObject({ closed: true });
+      expect(existsSync(s.repo.worktree)).toBe(true);
+    });
+
+    it.each<[string, RegExp, (r: ReturnType<typeof repository>) => string]>([
+      [
+        'its branch is gone from origin',
+        /could not be fetched/,
+        (r) => {
+          execFileSync('git', ['branch', '-qD', BRANCH], { cwd: r.origin });
+          return r.checkout;
+        },
+      ],
+      [
+        'its branch is checked out in another worktree',
+        /checked out at .*other/,
+        (r) => {
+          const other = join(root, 'other');
+          r.git('fetch', '-q', 'origin');
+          r.git(
+            'worktree',
+            'add',
+            '-q',
+            '-b',
+            BRANCH,
+            other,
+            `origin/${BRANCH}`,
+          );
+          return other;
+        },
+      ],
+      [
+        'something else is at its path',
+        /not the thread's worktree/,
+        (r) => {
+          mkdirSync(r.worktree, { recursive: true });
+          return r.worktree;
+        },
+      ],
+      [
+        'the branch here lacks pushed commits',
+        /lacks commits/,
+        (r) => {
+          r.git('branch', BRANCH, 'origin/main');
+          return r.checkout;
+        },
+      ],
+    ])('is refused when %s, and nothing is removed', async (_name, reason, change) => {
+      const s = await ended(push);
+      const stays = change(s.repo);
+      const branches = s.repo.git('branch', '--list');
+      expect(await s.resume()).toMatchObject(refused(reason));
+      expect(s.threads.started).toHaveLength(1);
+      expect(existsSync(stays)).toBe(true);
+      expect(s.repo.git('branch', '--list')).toBe(branches);
+    });
+
+    it('has a removed one back also when its agent then does not start, and lets go of it again', async () => {
+      const s = await ended(push);
+      s.threads.executor.startRun = () => Promise.reject(new Error('no pane'));
+      expect(await s.resume()).toMatchObject(refused(/no pane/));
+      expect(existsSync(s.repo.worktree)).toBe(false);
+      expect(s.repo.onOrigin(BRANCH)).not.toBe('');
+    });
   });
 });

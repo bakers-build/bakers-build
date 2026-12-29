@@ -1037,7 +1037,11 @@ export class Conductor {
             ? { excludeTickets: [...this.heldTickets.keys()] }
             : {}),
           ...(this.remote.threads
-            ? { acceptsThreads: true, acceptsThreadLabels: true }
+            ? {
+                acceptsThreads: true,
+                acceptsThreadLabels: true,
+                acceptsThreadResume: true,
+              }
             : {}),
         });
       } catch (err) {
@@ -1246,7 +1250,13 @@ export class Conductor {
       ) {
         const { branchName } = await threads.placeOf(threadUuid);
         // Without one it stood in its ticket's worktree, which stays as it is.
-        if (branchName) {
+        // A resume records the path before it touches anything there, so without
+        // a path the branch may be in a worktree of someone else.
+        if (
+          branchName &&
+          (worktreePath ||
+            !(await threads.earlierRuns(threadUuid, runUuid)).length)
+        ) {
           kept = await this.serialGit(() =>
             removeThreadWorktree(
               this.threadWorktrees(),
@@ -2932,9 +2942,12 @@ export class Conductor {
         break;
       }
     }
-    const identity = pinnedSessionId
-      ? { sessionId: pinnedSessionId }
-      : undefined;
+    const { conversation } = subject;
+    const identity = conversation
+      ? { sessionId: conversation, resume: true }
+      : pinnedSessionId
+        ? { sessionId: pinnedSessionId }
+        : undefined;
     // BB-473 round 4 (review round 3, Critical 1): captured BEFORE
     // `startRun` so it precedes any transcript the agent is about to write —
     // re-stamped into `bb_run.started_at` on every dispatch, including a

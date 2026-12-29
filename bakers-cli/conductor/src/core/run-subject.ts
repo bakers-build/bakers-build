@@ -46,6 +46,11 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
     return false;
   }
 
+  /** The agent's own ID of the conversation this run goes on with; none: it begins one. */
+  get conversation(): string | undefined {
+    return undefined;
+  }
+
   get state(): string {
     return this.run.stateAtStart;
   }

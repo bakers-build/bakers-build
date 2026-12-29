@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { exec } from '@bakers-build/core';
+import { exec, loadRunClone } from '@bakers-build/core';
 import type { KeptWorktree, Thread } from '../plugins/remote.js';
 import type { BbWorkspace, EnsuredWorkspace } from '../plugins/workspace.js';
 import { ensureBaseBranch } from './base-branch.js';
@@ -87,6 +87,63 @@ export async function createThreadWorktree(
   }
   if (!ws.created || ws.path === checkoutRoot)
     throw new Error(`the workspace gave no new worktree, but ${ws.path}`);
+  return ws;
+}
+
+/**
+ * The worktree of a resumed thread at the `path` it had: as it was kept, else a
+ * new one on the pushed branch. `onUse` runs after the checks, right before
+ * anything changes.
+ */
+export async function restoreThreadWorktree(
+  { checkoutRoot, workspace }: ThreadWorktreeHost,
+  thread: { uuid: string; branchName: string },
+  path: string,
+  onUse: () => Promise<void>,
+): Promise<EnsuredWorkspace> {
+  const { uuid, branchName: branch } = thread;
+  const listed = await worktrees(checkoutRoot);
+  const holder = listed.find((w) => w.branch === branch && w.path !== path);
+  if (holder)
+    throw new Error(
+      `the branch ${branch} is checked out at ${holder.path}${existsSync(holder.path) ? '' : ', which is gone: if it was not moved, run `git worktree prune`'}`,
+    );
+  const registered = listed.some((w) => w.path === path);
+  if (existsSync(path)) {
+    if (!registered || path === checkoutRoot || loadRunClone(path))
+      throw new Error(`${path} is not the thread's worktree any more`);
+  } else {
+    if (registered)
+      throw new Error(
+        `the worktree ${path} is gone, but Git still knows it: if it was not moved, run \`git worktree prune\``,
+      );
+    const remote = `refs/remotes/origin/${branch}`;
+    await git(
+      checkoutRoot,
+      'fetch',
+      '--quiet',
+      'origin',
+      `+refs/heads/${branch}:${remote}`,
+    ).catch((err: Error) => {
+      throw new Error(
+        `the branch ${branch} of the removed worktree could not be fetched from origin: ${err.message}`,
+      );
+    });
+    const local = `refs/heads/${branch}`;
+    if (
+      (await commitOf(checkoutRoot, local)) &&
+      (await git(checkoutRoot, 'rev-list', '-1', remote, `^${local}`))
+    )
+      throw new Error(
+        `the branch ${branch} on this machine lacks commits that are on origin`,
+      );
+  }
+  await onUse();
+  const ws = await workspace.ensure(uuid, branch, `origin/${branch}`, {
+    clone: false,
+  });
+  if (ws.path !== path)
+    throw new Error(`the workspace gave ${ws.path} instead of ${path}`);
   return ws;
 }
 
