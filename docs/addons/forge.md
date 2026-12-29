@@ -29,7 +29,7 @@ Without a `forge` entry no tool is served; without `backend.use` the runner won'
 
 <!-- @options @bakers-build/addon-forge -->
 
-`bakers config check` validates these options; the backend checks its own at runner start. Keep `token` and `private_key` in `~/.bakers/machine.config.js`, or use the `*_env` keys. The committed `.bakers/project.config.js` reaches every clone.
+`bakers config check` validates these options; the backend checks its own at runner start. Keep `token` and `private_key` in `~/.bakers/machine.config.js`, or use the `*_env` keys. `.bakers/project.config.js` reaches every clone.
 
 ## Tools
 
@@ -39,8 +39,8 @@ Without a `forge` entry no tool is served; without `backend.use` the runner won'
 | `forge_update_branch` | Merges the current target into a run clone's ticket branch; `sync` says how the run follows. | Pushes nothing. |
 | `forge_push` | Pushes an owned branch. | Fast-forward, or `force_with_lease`; bare force does not exist. |
 | `forge_pr_upsert` | Opens, updates or retargets the PR/MR into the derived base; `request_reviewers` only adds ticket reviewers, by public e-mail. | Refuses non-Conventional Commits titles first; names skipped reviewers. |
-| `forge_checks` | Lists checks with raw `conclusion`, `run_id`, `job_id`, a job's `job_status`, `started_at` and current `step`, and `overall`. | Read only. |
-| `forge_job_log` | A job's log tail, 16 KiB by default; an unfinished job's log so far, or an error saying it is still queued or running. | Read only. |
+| `forge_checks` | Lists checks with raw `conclusion`, `run_id`, `job_id`, `job_status`, `started_at`, `step`, `overall`. | Read only. |
+| `forge_job_log` | A job's log tail, 16 KiB by default; unfinished: so far, or why none. | Read only. |
 | `forge_rerun_failed` | Reruns failed jobs. | Owned branch's head only. |
 | `forge_issue_update` | Labels or comments on the origin issue. | [GitLab](/addons/forge-gitlab) only. |
 | `forge_merge` | Merges an owned branch's PR/MR. | Correct target, valid title, no conflict, `overall` is `success`. |
@@ -57,10 +57,10 @@ Tools act only for a run's ticket. A run owns `<branch_name>` and variants `<bra
 
 ## Isolation
 
-Network git runs in a throwaway repository against the configured URL, so planted config and hooks have no effect; a clone whose `objects/info/alternates` lists another object store is refused. The token is redacted from every result.
+Network git runs in a throwaway repository against the configured URL, so planted config and hooks have no effect; a clone with `objects/info/alternates` is refused. The token is redacted from every result.
 
 ## Good to know
 
-- Without these tools a run falls back to `git` and the service's client, in `sandbox` only as trusted commands.
+- Without these tools a run uses `git` and the service's client, in `sandbox` only as trusted commands.
 
 Package source in a checkout: `bakers-cli/addons/forge`.
