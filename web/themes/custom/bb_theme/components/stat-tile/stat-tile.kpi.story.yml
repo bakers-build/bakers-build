@@ -13,3 +13,4 @@ props:
     label: vs
     delta: +8 %
     direction: up
+    tone: good

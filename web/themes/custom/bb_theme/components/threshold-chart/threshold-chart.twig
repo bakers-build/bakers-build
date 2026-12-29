@@ -5,7 +5,7 @@
 {# A limit without a value is no limit. #}
 {% set limit = (limit.value ?? null) is null ? null : limit %}
 {% set model = { points: points, limit: limit, end_label: end_label|default(''), ticks: ticks, dates: dates|default([]) } %}
-<section{{ (attributes ?: create_attribute()).addClass(['min-w-0', 'flex', 'flex-col', 'gap-group', 'py-group']) }}>
+<section{{ (attributes ?: create_attribute()).addClass(['min-w-0', 'flex', 'flex-col', 'gap-group']) }}>
   <div class="flex flex-wrap items-baseline gap-x-inline gap-y-inline-xs">
     <h2 class="m-0 text-section-title text-title">{{ label }}</h2>
     {% if caption %}

@@ -82,7 +82,11 @@ final class InsightsPage {
     // A viewer without figures (a non-lead on a team tab) gets only the
     // renderer's notice: the filters' and period's counts are figures too.
     $disclosed = $this->discovery->discover($contexts, $account) !== [];
-    $options = ['controls' => FALSE, 'layout' => 'insights'];
+    $options = [
+      'controls' => FALSE,
+      'layout' => 'insights',
+      'subtitles' => $this->introLines($scope, $period, $filters),
+    ];
     // Controls are omitted, not empty: core refuses a slot with an empty child.
     return [
       '#type' => 'container',
@@ -102,6 +106,33 @@ final class InsightsPage {
           ? $this->renderer->build($contexts, $account, $disclosed ? $figureFilters : [], $options)
           : $this->empty($scope, $period),
       ],
+    ];
+  }
+
+  /**
+   * The lines under the workspace page's table headings; other pages have none.
+   *
+   * @param \Drupal\bb_core\Entity\BbWorkspaceInterface|\Drupal\bb_core\Entity\BbTeamInterface|\Drupal\bb_core\Entity\BbProjectInterface $scope
+   *   The page's scope.
+   * @param \Drupal\bb_core\Statistics\Period\PeriodRange $period
+   *   The selected period.
+   * @param array<string, string|list<string>> $filters
+   *   The accepted filters.
+   *
+   * @return array<string, string>
+   *   The lines keyed by figure id.
+   */
+  private function introLines(BbWorkspaceInterface|BbTeamInterface|BbProjectInterface $scope, PeriodRange $period, array $filters): array {
+    if (!$scope instanceof BbWorkspaceInterface) {
+      return [];
+    }
+    $arguments = ['@workspace' => $scope->label(), '@period' => $period->label];
+    return [
+      // Decoded: the zone escapes the line again.
+      'workspace_projects' => html_entity_decode((string) (array_intersect_key($filters, array_flip(self::ENTITY_FILTERS)) === []
+        ? $this->t('All projects of @workspace, @period. Sort by any column.', $arguments)
+        : $this->t('Projects of @workspace, @period. Sort by any column.', $arguments)), ENT_QUOTES),
+      'workspace_people' => (string) $this->t('Workspace leads only. Sorted by name; click a column to sort. n = closed tickets behind the value.'),
     ];
   }
 
@@ -225,6 +256,7 @@ final class InsightsPage {
               'active_count' => count($chosen),
               // The period control keeps its natural width on desktop.
               'pinned_width' => 'auto',
+              'controls_align' => 'end',
               // A tick refreshes the "Filters · N" opener out of band.
               'opener_id' => 'insights-filters-opener',
             ],

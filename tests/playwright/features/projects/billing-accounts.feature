@@ -202,6 +202,32 @@ Feature: Managing a project's billing accounts
     When I request the billing route for the project "Guarded ledger"
     Then the billing route answers 403
 
+  Scenario: An editor reads an account's page, edits the account there and releases a milestone
+    Given a fresh project "Ledger page" set up like "Time capture"
+    And the project "Ledger page" has the account "Page milestones" with the milestone fees "Backend: 900, Go-live: 100"
+    And I am logged in as the account "north-lead"
+    When I visit the page of the billing account "Page milestones"
+    Then the billing account page shows the key figure "Ready to bill" with "€0"
+    When I edit the billing account on its page to external ID "PO-77"
+    Then the billing account page shows the property "External ID" with "PO-77"
+    When I release the fee "Backend" on the billing account page
+    Then a toast confirms "Fee released."
+    And the fee "Backend" offers no release
+    And the billing account page shows the key figure "Ready to bill" with "€900"
+
+  Scenario Outline: <account> is denied an account's page and sees no price
+    Given a fresh project "Guarded page" set up like "Time capture"
+    And the project "Guarded page" has the account "Guarded milestones" with the milestone fees "Backend: 900"
+    And I am logged in as the account "<account>"
+    When I request the page of the billing account "Guarded milestones"
+    Then the billing route answers 403
+    And the answer shows no price
+
+    Examples:
+      | account     |
+      | north-guest |
+      | south-lead  |
+
   Scenario: An anonymous visitor is sent to sign in
     Given a fresh project "Guarded ledger" set up like "Time capture"
     And I am logged in as "Anonymous"

@@ -10,11 +10,11 @@ description: >-
   the `chart-flow-shrinks` tint where done exceeds new, split where the lines
   cross. A running section ends the lines dashed; running and cut sections get
   hollow points. Hover or keyboard focus on the canvas highlights one section
-  and shows its exact values in a tooltip and a polite live region. The
-  component computes nothing: totals, the done-to-new ratio and every value are
-  prepared by the caller. Heading, ratio, legend and the exact-value disclosure
-  are plain markup and stay readable without the canvas. Sample demonstrations
-  use illustrative values, never live tenant observations.
+  and shows its new, done and backlog values in a tooltip and a polite live
+  region. The component computes nothing: totals, the done-to-new ratio and
+  every value are prepared by the caller. Heading, ratio, legend and the
+  exact-value disclosure are plain markup and stay readable without the canvas.
+  Sample demonstrations use illustrative values, never live tenant observations.
 provider: bb_theme
 props:
   type: object
@@ -37,9 +37,7 @@ props:
         caption:
           type: string
           title: Caption
-          description: >-
-            Short context beside the heading, such as the grouping and time
-            zone.
+          description: Short context under the heading, such as the grouping and time zone.
         ratio:
           type:
             - string
@@ -73,10 +71,21 @@ props:
             properties:
               label:
                 type: string
+                description: Axis label, as short as the day number.
+              title:
+                type: string
+                description: >-
+                  The section named in full (`Fri 18 Sep`) for the tooltip, the
+                  live region and the exact values; the label serves without it.
               new:
                 type: number
               done:
                 type: number
+              backlog:
+                type: string
+                description: >-
+                  Prepared signed backlog change, new minus done: `+13`, `-4` or
+                  `±0`.
               open:
                 type:
                   - number

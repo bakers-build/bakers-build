@@ -1,0 +1,45 @@
+Scene "billing-report" (screen) sections/insights/insights.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (wiederverwendet)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (wiederverwendet)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     └─ slot tabs
+      │     │        └─ bb_theme:tabs (wiederverwendet)
+      │     └─ slot main
+      │        ├─ bb_theme:zone (wiederverwendet)
+      │        │  └─ slot content
+      │        │     ├─ bb_theme:zone (wiederverwendet)
+      │        │     │  └─ slot content
+      │        │     │     ├─ bb_theme:period-range (wiederverwendet)
+      │        │     │     └─ bb_theme:segmented_control (wiederverwendet)
+      │        │     └─ bb_theme:zone (wiederverwendet)
+      │        │        └─ slot content
+      │        │           ├─ bb_theme:option_picker (wiederverwendet)
+      │        │           │  └─ slot options
+      │        │           │     └─ bb_theme:option_list (wiederverwendet)
+      │        │           └─ bb_theme:option_picker (wiederverwendet)
+      │        │              └─ slot options
+      │        │                 └─ bb_theme:option_list (wiederverwendet)
+      │        ├─ bb_theme:zone (wiederverwendet)
+      │        │  └─ slot content
+      │        │     ├─ bb_theme:stat-tile (geändert)
+      │        │     ├─ bb_theme:stat-tile (geändert)
+      │        │     ├─ bb_theme:stat-tile (geändert)
+      │        │     └─ bb_theme:stat-tile (geändert)
+      │        ├─ bb_theme:table (geändert)
+      │        └─ bb_theme:text (wiederverwendet)
+      └─ slot overlay

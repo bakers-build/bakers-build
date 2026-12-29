@@ -43,7 +43,7 @@ final class BillingReportTest extends WorkTimeTestBase {
     $this->worklog(14400, ['state' => 'proposed']);
     $this->worklog(28800, ['state' => 'approved', 'voided' => TRUE]);
     $account = $this->find($this->report(), 'a' . $this->accountId);
-    self::assertSame([10800, 7200, 3600], [$account['hours'], $account['approved'], $account['recorded']]);
+    self::assertSame([10800, 10800], [$account['hours'], $account['open']]);
   }
 
   /**
@@ -67,7 +67,23 @@ final class BillingReportTest extends WorkTimeTestBase {
   }
 
   /**
-   * Non-billable time counts in the hours and in none of the billing columns.
+   * Every node names the draft sheets its time is on, each one once.
+   */
+  public function testNodesCollectTheirDraftSheets(): void {
+    $first = $this->worklog(1800, ['work_date' => '2026-08-11']);
+    $second = $this->worklog(1200, ['work_date' => '2026-08-12', 'ticket_id' => $this->ticket('Drafted')->id()]);
+    $billed = $this->worklog(7200, ['work_date' => '2026-08-13']);
+    $sheets = $this->container->get('bb_track.billing_sheets');
+    $account = $this->container->get('entity_type.manager')->getStorage('bb_track_account')->load($this->accountId);
+    assert($account instanceof Account);
+    $draft = $sheets->create($account, '2026-08-11', '2026-08-12', [$first->uuid(), $second->uuid()], NULL);
+    $sheets->bill($sheets->create($account, '2026-08-13', '2026-08-13', [$billed->uuid()], NULL), 'INV-1');
+    $node = $this->find($this->report(), 'a' . $this->accountId);
+    self::assertSame([3000, [(int) $draft->id()]], [$node['draft'], array_keys($node['sheets'])]);
+  }
+
+  /**
+   * Time marked non-billable is Non-billable, not open.
    */
   public function testNonBillableTimeIsNoOpenTime(): void {
     $this->worklog(3600);
@@ -75,7 +91,29 @@ final class BillingReportTest extends WorkTimeTestBase {
     assert($free instanceof Worklog);
     $free->setNonBillable(TRUE)->save();
     $node = $this->find($this->report(), 'a' . $this->accountId);
-    self::assertSame([5400, 3600, 0, 0], [$node['hours'], $node['open'], $node['draft'], $node['billed']]);
+    self::assertSame([5400, 3600, 1800], [$node['hours'], $node['open'], $node['non_billable']]);
+    self::assertSame([0, 0], [$node['draft'], $node['billed']]);
+  }
+
+  /**
+   * Time on a non-billable account is never open, whatever the worklog says.
+   */
+  public function testTimeOnNonBillableAccountIsNeverOpen(): void {
+    $internal = $this->assignments()->saveAccount((int) $this->project->id(), [
+      'name' => 'Internal',
+      'billing_type' => 'non_billable',
+    ]);
+    $this->worklog(3600);
+    $this->worklog(1800, ['account_id' => $internal->id()]);
+    foreach (['account', 'person'] as $group) {
+      $nodes = $this->report([], $group);
+      $this->assertSums($nodes);
+      self::assertSame(3600, array_sum(array_column($nodes, 'open')));
+      self::assertSame(1800, array_sum(array_column($nodes, 'non_billable')));
+    }
+    $node = $this->find($this->report(), 'a' . $internal->id());
+    self::assertSame([1800, 0, 1800], [$node['hours'], $node['open'], $node['non_billable']]);
+    self::assertSame('non_billable', $node['billing_type']);
   }
 
   /**
@@ -278,17 +316,18 @@ final class BillingReportTest extends WorkTimeTestBase {
   }
 
   /**
-   * Asserts every node's sums equal its children's, recursively.
+   * Asserts every node's split adds up and equals its children's sums.
    *
    * @param list<array<string, mixed>> $nodes
    *   Nodes.
    */
   private function assertSums(array $nodes): void {
     foreach ($nodes as $node) {
+      self::assertSame($node['hours'], $node['open'] + $node['draft'] + $node['billed'] + $node['non_billable'], $node['key'] . ' split');
       if ($node['children'] === []) {
         continue;
       }
-      foreach (['hours', 'approved', 'recorded', 'tokens'] as $sum) {
+      foreach (['hours', 'open', 'draft', 'billed', 'non_billable', 'tokens'] as $sum) {
         self::assertSame($node[$sum], array_sum(array_column($node['children'], $sum)), $node['key'] . ' ' . $sum);
       }
       $this->assertSums($node['children']);

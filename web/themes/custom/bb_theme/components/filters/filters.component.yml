@@ -179,6 +179,16 @@ props:
         `sheet`, `w-60` without). `auto` lets `pinned` keep its natural width
         from `lg` up, for a control wider than a search field (Insights' period
         control). `toolbar` only.
+    controls_align:
+      type: string
+      enum:
+        - start
+        - end
+      default: start
+      title: Controls alignment
+      description: >-
+        `end` sets the `controls` at the row's right edge from `lg` up, away
+        from `pinned` (Insights). `toolbar` only.
     opener_id:
       type: string
       title: Opener id

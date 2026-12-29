@@ -1,0 +1,7 @@
+ui_patterns_source.bb_track_account_header:
+  type: mapping
+  label: 'Source: Billing account header'
+  mapping:
+    part:
+      type: string
+      label: 'Header slot it fills: breadcrumb, subline or actions'

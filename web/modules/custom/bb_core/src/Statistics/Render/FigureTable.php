@@ -102,7 +102,7 @@ final class FigureTable {
    * @param string $defaultOrder
    *   The order when the query names none, `asc` or `desc`.
    *
-   * @return array{table: array{columns: array<int, array<string, mixed>>, rows: array<int, array<string, mixed>>}, pager: array<string, mixed>|null, footnotes: list<string>}
+   * @return array{table: array{columns: array<int, array<string, mixed>>, rows: array<int, array<string, mixed>>, sort_hint: bool}, pager: array<string, mixed>|null, footnotes: list<string>}
    *   The `bb_theme:table` props, the pager and the footnotes.
    */
   public static function build(array $figure, array $columns, array $query, ?string $totalLabel, string $noun, array $cells = [], string $defaultSort = 'label', string $defaultOrder = 'asc'): array {
@@ -115,7 +115,7 @@ final class FigureTable {
       $rows[] = self::row($key, (string) $category['label'], $values, $columns, $cells[$key] ?? [], $footnotes);
     }
     $sort = (string) ($query['sort'][$id] ?? $defaultSort);
-    $sort = in_array($sort, array_column($columns, 'key'), TRUE) ? $sort : 'label';
+    $sort = in_array($sort, array_column($columns, 'key'), TRUE) ? $sort : $defaultSort;
     $order = ($query['order'][$id] ?? $defaultOrder) === 'desc' ? 'desc' : 'asc';
     usort($rows, static fn(array $left, array $right): int => self::compare($left, $right, $sort, $order));
 
@@ -129,7 +129,8 @@ final class FigureTable {
     return [
       'table' => [
         'columns' => self::header($columns, $id, $sort, $order, $query),
-        'rows' => array_map(static fn(array $row): array => ['cells' => $row['cells']], $shown),
+        'rows' => array_map(static fn(array $row): array => array_intersect_key($row, ['cells' => TRUE, 'total' => TRUE]), $shown),
+        'sort_hint' => TRUE,
       ],
       'pager' => $count <= self::PAGE_SIZE ? NULL : [
         'position' => [
@@ -310,7 +311,7 @@ final class FigureTable {
         $cells[$column['key']]['exact'] = FigureFormat::exactTokens($sum((string) $column['measurement']));
       }
     }
-    return ['cells' => $cells];
+    return ['cells' => $cells, 'total' => TRUE];
   }
 
   /**
@@ -342,6 +343,7 @@ final class FigureTable {
       $header[] = ['key' => $key, 'label' => $column['label']]
         + (($column['sortable'] ?? TRUE) ? [
           'sort' => $current ? $order : 'none',
+          'id' => $id . '-sort-' . $key,
           'url' => self::url($query, ['sort' => [$id => $key], 'order' => [$id => $next], 'page' => [$id => 0]]),
         ] : [])
         + ($column['format'] === 'name' ? ['row_header' => TRUE] : []) + (in_array($column['format'], ['name', 'extra'], TRUE) ? [] : ['num' => TRUE]);

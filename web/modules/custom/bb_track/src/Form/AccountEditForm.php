@@ -89,17 +89,19 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
   /**
    * The trigger opening this dialog for a new or an existing account.
    *
+   * It returns to $page, by default the project's list of accounts.
+   *
    * @return array<string, mixed>
    *   A button component.
    */
-  public static function trigger(BbProjectInterface $project, ?Account $billing_account, string $label, string $variant, bool $icon_only): array {
+  public static function trigger(BbProjectInterface $project, ?Account $billing_account, string $label, string $variant, bool $icon_only, ?Url $page = NULL): array {
     $parameters = ['bb_project' => $project->uuid()];
     $route = 'bb_track.account_add';
     if ($billing_account instanceof Account) {
       $route = 'bb_track.account_edit';
       $parameters['bb_track_account'] = $billing_account->id();
     }
-    $destination = Url::fromRoute('bb_track.account', ['bb_project' => $project->uuid()])->toString();
+    $destination = ($page ?? Url::fromRoute('bb_track.account', ['bb_project' => $project->uuid()]))->toString();
     $url = static fn (array $query): Url => Url::fromRoute($route, $parameters, ['query' => $query]);
     $build = [
       '#type' => 'component',

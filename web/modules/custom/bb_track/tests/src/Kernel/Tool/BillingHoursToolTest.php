@@ -82,6 +82,20 @@ final class BillingHoursToolTest extends TimeToolTestBase {
   }
 
   /**
+   * Time on a non-billable account is in the hours and never open.
+   */
+  public function testNonBillableAccountHasNoOpenHours(): void {
+    $this->container->get('bb_track.assignments')->saveAccount((int) $this->project->id(), [
+      'name' => 'Project work',
+      'billing_type' => 'non_billable',
+    ], (int) $this->account()->id());
+    $this->worklog('2026-08-03', ['seconds' => 3600]);
+    $account = $this->hours()[0];
+    self::assertSame([3600, 0], [$account['hours'], $account['open']]);
+    self::assertSame([3600, 0], [$account['projects'][0]['hours'], $account['projects'][0]['open']]);
+  }
+
+  /**
    * A contributor, another workspace's lead and foreign projects get nothing.
    */
   public function testOthersAreRefused(): void {
