@@ -12,6 +12,7 @@ import {
   type ForgeBackendFactory,
   type ForgePr,
   type ForkTarget,
+  type JobStatus,
   requestJson,
   requestText,
   tail,
@@ -45,6 +46,21 @@ function statusOf(status: string): CheckStatus {
   if (status === 'failed' || status === 'canceled') return 'failure';
   return 'pending';
 }
+
+/** Every other status, `manual` included, has not started. */
+function jobStatus(status: string): JobStatus {
+  if (['running', 'canceling'].includes(status)) return 'in_progress';
+  return ['success', 'failed', 'canceled', 'skipped'].includes(status)
+    ? 'completed'
+    : 'queued';
+}
+
+const NO_JOB = {
+  job_id: null,
+  job_status: null,
+  started_at: null,
+  step: null,
+} as const;
 
 const factory: ForgeBackendFactory = async (raw, context) => {
   const s = (raw ?? {}) as Record<string, unknown>;
@@ -307,8 +323,8 @@ const factory: ForgeBackendFactory = async (raw, context) => {
             required: true,
             conclusion: null,
             run_id: null,
-            job_id: null,
             run_started_at: null,
+            ...NO_JOB,
           },
         ];
       const jobs = (await apiAt(
@@ -319,6 +335,7 @@ const factory: ForgeBackendFactory = async (raw, context) => {
         name: string;
         status: string;
         allow_failure: boolean;
+        started_at?: string | null;
       }[];
       const run = {
         run_id: pipeline.id,
@@ -330,7 +347,7 @@ const factory: ForgeBackendFactory = async (raw, context) => {
           status: statusOf(pipeline.status),
           required: true,
           conclusion: pipeline.status,
-          job_id: null,
+          ...NO_JOB,
           ...run,
         },
         ...jobs.map((j) => ({
@@ -339,6 +356,10 @@ const factory: ForgeBackendFactory = async (raw, context) => {
           required: !j.allow_failure,
           conclusion: j.status,
           job_id: j.id,
+          job_status: jobStatus(j.status),
+          started_at:
+            jobStatus(j.status) === 'queued' ? null : (j.started_at ?? null),
+          step: null,
           ...run,
         })),
       ];

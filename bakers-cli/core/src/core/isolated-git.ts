@@ -308,32 +308,86 @@ function importCommit(
   }
 }
 
+/** The run's tip does not continue the ticket branch, and no rewrite was allowed. */
+export class RewrittenCommitsError extends Error {
+  constructor({ branch, expected }: RunClone) {
+    super(
+      `isolated Git: the run's commits do not continue '${branch}' at ${expected}; after a rewrite (amend, rebase) call forge_push with force_with_lease: true, otherwise run git merge ${expected} first`,
+    );
+    this.name = 'RewrittenCommitsError';
+  }
+}
+
+/** Allows a transfer to replace commits the ticket branch already has. */
+export interface AllowRewrite {
+  /** The remote commit the push will replace; refused unless the run knows it. Absent: no remote branch. */
+  replaces?: string;
+}
+
 /**
- * Import verified objects through clean metadata and fast-forward the ticket
- * branch in the parent with compare-and-swap. Defaults to the run's branch tip.
+ * Import verified objects through clean metadata and move the ticket branch in
+ * the parent with compare-and-swap, fast-forward only unless `rewrite` is
+ * given. Defaults to the run's branch tip.
  */
 export function transferIsolatedCommit(
   record: RunClone,
   commit: string = runCloneTip(record),
+  rewrite?: AllowRewrite,
 ): string {
   if (!HASH.test(commit))
     throw new Error('isolated Git: transfer requires a full commit hash');
-  if (commit === record.expected) return commit;
+  const { branch, expected } = record;
+  if (!rewrite && commit === expected) return commit;
   const parent = (...args: string[]) =>
     git(record.parentGitDir, `--git-dir=${record.parentGitDir}`, ...args);
+  const isAncestor = (run: typeof parent, a: string, b: string) => {
+    try {
+      run('merge-base', '--is-ancestor', a, b);
+      return true;
+    } catch {
+      return false; // Not an ancestor, or not in this repository.
+    }
+  };
+  const current = rewrite && parent('rev-parse', `refs/heads/${branch}`);
+  if (current && current !== expected && current !== commit)
+    throw new Error(
+      `isolated Git: '${branch}' moved to ${current} since the run last synced at ${expected}; nothing changed`,
+    );
+  const replaces = rewrite?.replaces;
+  const known = !replaces || isAncestor(parent, replaces, expected);
+  const unknown = () =>
+    new Error(
+      `isolated Git: the remote '${branch}' is at ${replaces}, which the run does not have; merge or rebase onto it first, so no one's commits are lost`,
+    );
   // A run still at a tip the host moved its branch past (forge_update_branch) has nothing to bring.
-  try {
-    parent('merge-base', '--is-ancestor', commit, record.expected);
-    return record.expected;
-  } catch {
-    // Not an ancestor, or not in the parent yet: transfer it.
+  if (isAncestor(parent, commit, expected)) {
+    if (!known) throw unknown();
+    return expected;
   }
-  importCommit(record, commit, (scratch) =>
-    git(scratch, 'merge-base', '--is-ancestor', record.expected, commit),
-  );
-  parent('update-ref', `refs/heads/${record.branch}`, commit, record.expected);
+  importCommit(record, commit, (scratch) => {
+    const inScratch = (...args: string[]) => git(scratch, ...args);
+    if (!known && !isAncestor(inScratch, replaces, commit)) throw unknown();
+    if (!rewrite && !isAncestor(inScratch, expected, commit))
+      throw new RewrittenCommitsError(record);
+  });
+  // A crash before the record was saved leaves the branch at the tip already.
+  if (current !== commit)
+    parent('update-ref', `refs/heads/${branch}`, commit, expected);
   refreshRunCloneIndex(record);
   return commit;
+}
+
+/** Move the ticket branch back from `commit` to where the run last synced: its push failed. */
+export function undoTransfer(record: RunClone, commit: string): void {
+  git(
+    record.parentGitDir,
+    `--git-dir=${record.parentGitDir}`,
+    'update-ref',
+    `refs/heads/${record.branch}`,
+    record.expected,
+    commit,
+  );
+  refreshRunCloneIndex(record);
 }
 
 /** HEAD's and every branch's commit in the run's Git directory, HEAD first, read as plain files. */
