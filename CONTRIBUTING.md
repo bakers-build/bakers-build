@@ -24,7 +24,7 @@ git switch -c chore/my-change
 
 For CLI work install Git, Node **>=22.22.0** (the core-test minimum), npm and pnpm compatible with
 the committed lockfile. The published CLI alone requires Node >=20.19. Shell contracts also need
-Bash, jq, Python 3 with PyYAML and GNU coreutils. Use the exact versions recorded for the candidate.
+Bash, jq and GNU coreutils; `token-discipline.sh` and `data-display-components.sh` need the theme's packages. Use the exact versions recorded for the candidate.
 
 ```sh
 (cd bakers-cli && pnpm install --frozen-lockfile && pnpm -r run build)

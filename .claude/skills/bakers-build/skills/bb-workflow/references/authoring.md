@@ -1,7 +1,7 @@
 # Authoring recipes, runtime guides and hints
 
 Read when writing a recipe, a runtime guide or a project's `WORKFLOW.md`.
-`tests/contract/skill-references.py` checks every heading named below.
+`tests/contract/skill-references.mjs` checks every heading named below.
 
 ## The grid
 
@@ -64,4 +64,4 @@ lore belong in repository docs.
 
 Skills describe results and workflow decisions; use [tool discovery](tools.md#choose-an-operation). Tools describe themselves: omit copied catalogs, schemas and availability lists. Local credential-free worktree commands and repository-check rows are allowed; operator paths `bb-init`, `bb-init-project`, `bb-get-started`, `bb-prepare-time` and `read-ticket-troubleshooting.md` are exempt. Only `tools.md` documents the MCP CLI fallback after tool search/load fails.
 
-Each `SKILL.md` and frame reference stays within 500 words (`tests/contract/skill-size.py`).
+Each `SKILL.md` and frame reference stays within 500 words (`tests/contract/skill-size.mjs`).

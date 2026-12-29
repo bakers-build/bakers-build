@@ -185,7 +185,7 @@ jobs:
           bash tests/contract/test-project-guard.sh
           bash tests/contract/test-users.sh
           node tests/contract/runner-wording.mjs
-          python3 tests/contract/skill-references.py
+          node tests/contract/skill-references.mjs
     container: node:22
   config_sync:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
@@ -295,7 +295,7 @@ jobs:
         shell: sh
         run: |-
           set -eu
-          apt-get update && apt-get install -y --no-install-recommends jq python3
+          apt-get update && apt-get install -y --no-install-recommends jq
           npm ci --prefix tests/skill-eval --no-audit --no-fund
           corepack enable pnpm
           cd bakers-cli
@@ -476,7 +476,6 @@ jobs:
         shell: sh
         run: |-
           set -eu
-          apt-get update -qq && apt-get install -y --no-install-recommends python3-yaml
           corepack enable
           cd web/themes/custom/bb_theme
           pnpm install --frozen-lockfile
