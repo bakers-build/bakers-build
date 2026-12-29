@@ -264,6 +264,7 @@ export function registrationOf(
     ...(config.machine_label ? { machine_label: config.machine_label } : {}),
     ...(sshUser ? { ssh_user: sshUser } : {}),
     conductor_name: stem ?? config.variant,
+    executor: config.executor.id,
     daemon: readDaemonState(),
   };
 }
@@ -2722,6 +2723,18 @@ export class Conductor {
     const { agent: chosen, reason: agentWhy } = subject.chooseAgent();
     const runtime = subject.chooseRuntime();
     this.runRuntimes.set(run.runUuid, runtime.alias);
+    try {
+      await subject.runs.savePlugins?.(run.runUuid, {
+        executor: this.config.executor.id,
+        runtime: this.runtimePlugin(run.runUuid).id,
+      });
+    } catch (err) {
+      // Information only; a server without the fields refuses it.
+      this.logger.warn(
+        { run: run.runUuid, err: String(err) },
+        "the run's executor and runtime were not recorded",
+      );
+    }
     // The tick's gate may be stale by now; spawn nothing that cannot start.
     const [unavailable] = await sandboxFailures([chosen]);
     if (unavailable) throw new Error(unavailable);
