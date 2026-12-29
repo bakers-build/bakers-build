@@ -49,7 +49,7 @@ To use it on your machine only, while the project keeps its own executor, set it
 executor: { use: '@bakers-build/addon-herdr-core' },
 ```
 
-It wins for every project on that machine; the project keeps its workspace and hooks. [Runner slots](/addons/slots) explains the precedence. All [`with` options](#options) are optional.
+This executor wins for every project on that machine; the project keeps its workspace and hooks. [Runner slots](/addons/slots) explains the precedence. All [`with` options](#options) are optional.
 
 ## Options
 
