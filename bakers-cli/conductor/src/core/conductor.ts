@@ -1962,21 +1962,37 @@ export class Conductor {
   }
 
   /** What this runner's open threads are bound to. */
-  private async openPlaces(threads: ThreadRemote): Promise<ThreadPlace[]> {
+  private async openPlaces(
+    threads: ThreadRemote,
+  ): Promise<(ThreadPlace & { run: OpenThreadRun })[]> {
     const runs = await threads.openRuns(this.id);
-    return Promise.all(runs.map((r) => threads.placeOf(r.threadUuid)));
+    return Promise.all(
+      runs.map(async (run) => ({
+        ...(await threads.placeOf(run.threadUuid)),
+        run,
+      })),
+    );
   }
 
   /**
-   * Whether an open thread has its terminal at the ticket.
-   * shortcut: also true for one that opened in the checkout because the ticket had no worktree then; record the place on the run if that wait matters.
+   * See {@link TicketHost.threadsAt}.
+   * shortcut: also lists one that opened in the checkout because the ticket had no worktree then; record the place on the run if that wait matters.
    */
-  private async threadAt(ticketUuid: string): Promise<boolean> {
+  private async threadsAt(
+    ticketUuid: string,
+  ): Promise<{ worktree?: string }[]> {
     const { threads } = this.remote;
-    if (!threads || !this.placesThreads) return false;
-    return (await this.openPlaces(threads)).some(
-      (p) => !p.branchName && p.ticketUuid === ticketUuid,
-    );
+    if (!threads || !this.placesThreads) return [];
+    return (await this.openPlaces(threads))
+      .filter((p) => !p.branchName && p.ticketUuid === ticketUuid)
+      .map(({ run: { threadUuid, worktreePath: path } }) =>
+        path &&
+        path !== this.checkoutRoot &&
+        path !== threadCopy(threadUuid).path &&
+        existsSync(path)
+          ? { worktree: path }
+          : {},
+      );
   }
 
   /** See {@link ThreadHost.ticketPlace}. */
@@ -2644,7 +2660,7 @@ export class Conductor {
         forget: (uuid) => this.forgetFrozen(uuid),
       },
       ...(this.placesThreads
-        ? { threadAt: (uuid: string) => this.threadAt(uuid) }
+        ? { threadsAt: (uuid: string) => this.threadsAt(uuid) }
         : {}),
       serialGit: (fn) => this.serialGit(fn),
       runEnv: (...args) => this.runEnv(...args),

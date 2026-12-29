@@ -7,6 +7,7 @@ import { INSTANT_WATCH, plantStarted } from './plant-started.js';
 const THREAD = '1a2b3c4d-0000-4000-8000-000000000001';
 const NAME = 'Thread: Same · 1a2b3c4d';
 const OTHER = 'Thread: Same · 9f9f9f9f';
+const OTHER_THREAD = '9f9f9f9f-0000-4000-8000-000000000002';
 const TICKET_TREE = '/repo/.bakers-worktrees/feat/one';
 const OWN_TREE = '/repo/.bakers-worktrees/thread/1a2b3c4d0000';
 const input: SpawnThreadInput = {
@@ -125,9 +126,19 @@ function setup(workspaces: Workspace[] = [checkout()], failOn?: string) {
         };
       case 'workspace create':
         return open(arg('--cwd') as string, 'repo');
-      case 'worktree open':
+      case 'worktree open': {
         if (!workspaces.some((w) => w.path === '/repo')) open('/repo', 'repo');
-        return open(arg('--path') ?? TICKET_TREE, arg('--label') ?? 'feat/one');
+        const path = arg('--path') ?? TICKET_TREE;
+        const there = workspaces.find((w) => w.path === path);
+        if (!there) return open(path, arg('--label') ?? 'feat/one');
+        // An open one is kept, takes the label and answers with its active tab.
+        there.label = arg('--label') ?? there.label;
+        const [tab] = tabsOf(there);
+        return {
+          workspace: { workspace_id: there.id },
+          root_pane: { pane_id: `${tab}:p`, tab_id: tab },
+        };
+      }
       case 'workspace focus':
         for (const w of workspaces) w.focused = w === ws;
         return {};
@@ -279,6 +290,32 @@ describe('a thread opens', () => {
     expect(called('tab', 'create')[0]).toContain('BAKERS_AGENT_SHELL=1');
   });
 
+  it('as that entry also when its worktree is already open under its branch name', async () => {
+    const { executor, seen } = setup([
+      checkout(),
+      { id: 'w5', label: 'thread/1a2b3c4d0000', path: OWN_TREE, tabs: ['1'] },
+    ]);
+    await executor.startRun(inOwnTree);
+    expect(seen()).toEqual([
+      ['repo', ['shell']],
+      [NAME, [NAME]],
+    ]);
+    await executor.cleanupRun(THREAD, 7);
+    expect(seen()).toEqual([['repo', ['shell']]]);
+  });
+
+  it('in one workspace of the checkout when two threads start at once', async () => {
+    const { executor, seen } = setup([]);
+    await Promise.all([
+      executor.startRun(input),
+      executor.startRun({
+        ...input,
+        thread: { uuid: OTHER_THREAD, title: 'Same' },
+      }),
+    ]);
+    expect(seen()).toEqual([['repo', ['1', NAME, OTHER]]]);
+  });
+
   it.each([
     ['the checkout', input],
     ['its ticket', atTicket],
@@ -318,6 +355,15 @@ describe('ending a thread', () => {
     expect(called('tab', 'create')).toEqual([
       ['tab', 'create', '--workspace', ws.id, '--cwd', cwd, '--no-focus'],
     ]);
+  });
+
+  it('keeps the workspace when two threads, its only tabs, end at once', async () => {
+    const { executor, seen } = setup([checkout({ tabs: [NAME, OTHER] })]);
+    await Promise.all([
+      executor.cleanupRun(THREAD, 7),
+      executor.cleanupRun(OTHER_THREAD, 8),
+    ]);
+    expect(seen()).toEqual([['repo', ['1']]]);
   });
 
   it.each([

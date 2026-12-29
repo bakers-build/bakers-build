@@ -65,12 +65,30 @@ export async function hasThreadTerminal(
  * its ticket's workspace, or with its own worktree an entry below the checkout.
  */
 export class ThreadWorkspaces implements RunTerminals {
+  private last: Promise<unknown> = Promise.resolve();
+
   constructor(
     private readonly root: string,
     private readonly execHerdr: HerdrExec,
   ) {}
 
-  async open(input: SpawnThreadInput): Promise<RunTerminal> {
+  /** One at a time: opening and ending act on herdr's lists, which another thread would change. */
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const result = this.last.then(fn);
+    this.last = result.catch(() => {});
+    return result;
+  }
+
+  open(input: SpawnThreadInput): Promise<RunTerminal> {
+    return this.serial(() => this.openTerminal(input));
+  }
+
+  /** Throws when herdr cannot list or close: only then the runner tries again. */
+  cleanup(thread: string): Promise<void> {
+    return this.serial(() => this.closeTerminal(thread));
+  }
+
+  private async openTerminal(input: SpawnThreadInput): Promise<RunTerminal> {
     const { thread, worktree } = input;
     const workspaceId = worktree?.own
       ? undefined
@@ -173,8 +191,7 @@ export class ThreadWorkspaces implements RunTerminals {
     return id;
   }
 
-  /** Throws when herdr cannot list or close: only then the runner tries again. */
-  async cleanup(thread: string): Promise<void> {
+  private async closeTerminal(thread: string): Promise<void> {
     const { workspaces, tabs, allTabs } = await threadTerminals(
       this.execHerdr,
       thread,

@@ -2384,9 +2384,21 @@ describe('the place of a thread', () => {
   });
 
   it.each([
-    ['into a sandbox', 'host', 'vm'],
-    ['out of a sandbox', 'clone', 'system'],
-  ] as const)('holds a run that would move the worktree %s until the thread ends', async (_name, tree, runtime) => {
+    ['into a sandbox', 'host', 'vm', []],
+    [
+      'into a sandbox, its HEAD detached',
+      'host',
+      'vm',
+      ['switch', '-q', '--detach'],
+    ],
+    [
+      'into a sandbox, on another branch',
+      'host',
+      'vm',
+      ['switch', '-q', '-c', 'other'],
+    ],
+    ['out of a sandbox', 'clone', 'system', []],
+  ] as const)('holds a run that would move the worktree %s until the thread ends', async (_name, tree, runtime, change) => {
     const { catalogs } = catalogOf({
       vm: recordingRuntime('vm').plugin,
       system: hostRuntime,
@@ -2400,6 +2412,7 @@ describe('the place of a thread', () => {
     // The launch in a sandbox expects it, as every initialized project has it.
     if (tree === 'host') mkdirSync(join(s.tree, '.bakers'));
     await s.run();
+    if (change.length) s.repo.git('-C', s.tree, ...change);
     const claim = () =>
       s.remote.queue.push({
         runUuid: 'run-t',
