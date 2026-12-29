@@ -26,6 +26,7 @@ import { RunSubject } from './run-subject.js';
 import { createThreadCopy, threadCopy } from './thread-copy.js';
 import {
   createThreadWorktree,
+  realPath,
   restoreThreadWorktree,
   type ThreadWorktreeHost,
   threadBase,
@@ -315,7 +316,9 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       throw new Error(
         `the old agent or a process it started still runs: end ${pids.join(', ')}, then resume again`,
       );
-    const { worktreePath: path } = first;
+    const { branchName, ticket } = t;
+    const recorded = first.worktreePath;
+    const path = branchName && recorded ? realPath(recorded) : recorded;
     // The last attempt is the one its terminal showed.
     for (const id of path ? sessions.reverse() : [])
       if (await this.agent?.agent.sessionExists?.(path as string, id)) {
@@ -326,7 +329,6 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
       throw new Error(
         `the agent has no conversation of this thread${path ? ` for ${path}` : ''} any more`,
       );
-    const { branchName, ticket } = t;
     if (branchName) {
       const ws = await host.serialGit(() =>
         restoreThreadWorktree(host, { ...t, branchName }, path, async () => {

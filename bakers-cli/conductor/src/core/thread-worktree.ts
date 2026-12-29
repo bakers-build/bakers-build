@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { exec, loadRunClone } from '@bakers-build/core';
 import type { KeptWorktree, Thread } from '../plugins/remote.js';
@@ -23,6 +23,12 @@ const commitOf = (root: string, ref: string) =>
   git(root, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`).catch(
     () => undefined,
   );
+
+/** `path` without symlinks, as Git lists it and an agent in it files its conversation; it may be gone. */
+export const realPath = (path: string): string =>
+  existsSync(path)
+    ? realpathSync(path)
+    : join(realPath(dirname(path)), basename(path));
 
 /** The branch a thread's worktree starts from. */
 export function threadBase(thread: Thread): string {
@@ -92,7 +98,7 @@ export async function createThreadWorktree(
 
 /**
  * The worktree of a resumed thread at the `path` it had: as it was kept, else a
- * new one on the pushed branch. `onUse` runs after the checks, right before
+ * new one on the pushed branch. `path` is a real one. `onUse` runs after the checks, right before
  * anything changes.
  */
 export async function restoreThreadWorktree(
@@ -142,9 +148,9 @@ export async function restoreThreadWorktree(
   const ws = await workspace.ensure(uuid, branch, `origin/${branch}`, {
     clone: false,
   });
-  if (ws.path !== path)
+  if (realPath(ws.path) !== path)
     throw new Error(`the workspace gave ${ws.path} instead of ${path}`);
-  return ws;
+  return { ...ws, path };
 }
 
 /**

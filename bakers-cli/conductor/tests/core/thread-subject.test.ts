@@ -9,6 +9,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -2452,8 +2453,9 @@ describe('a resumed thread', () => {
   function resumable(
     thread: Record<string, unknown> = {},
     config: Record<string, unknown> = {},
+    repo = repository(),
   ) {
-    const s = worktreeThread(thread, repository(), config);
+    const s = worktreeThread(thread, repo, config);
     const sessions = new Set<string>();
     const talk = (alias: string) =>
       ((
@@ -2461,7 +2463,8 @@ describe('a resumed thread', () => {
         run: { sessionId: string; resume?: boolean },
         path: string,
       ) => {
-        if (!run.resume) sessions.add(`${path} ${run.sessionId}`);
+        // A process only knows the real path of its folder.
+        if (!run.resume) sessions.add(`${realpathSync(path)} ${run.sessionId}`);
         return `${alias} '${prompt}'`;
       }) as never;
     const harness = {
@@ -2750,6 +2753,32 @@ describe('a resumed thread', () => {
       expect(readFileSync(join(s.repo.worktree, 'new.txt'), 'utf8')).toBe(
         'draft',
       );
+    });
+
+    it('goes on in a kept and a removed one also where the folder of worktrees is a symlink', async () => {
+      const repo = repository();
+      mkdirSync(join(root, 'trees'));
+      symlinkSync(join(root, 'trees'), join(root, 'link'));
+      repo.workspace = new GitWorkspace({
+        root: repo.checkout,
+        worktreeDir: join(root, 'link'),
+      });
+      repo.worktree = join(root, 'trees', BRANCH);
+      const s = resumable({}, {}, repo);
+      await s.run();
+      const draft = join(repo.worktree, 'new.txt');
+      writeFileSync(draft, 'draft');
+      await s.endLast();
+      expect(await s.resume()).toMatchObject({ state: 'running' });
+      expect(s.launched().run).toEqual({ sessionId: 'run-1', resume: true });
+      expect(readFileSync(draft, 'utf8')).toBe('draft');
+
+      rmSync(draft);
+      push(repo);
+      await s.endLast();
+      expect(existsSync(repo.worktree)).toBe(false);
+      expect(await s.resume()).toMatchObject({ state: 'running' });
+      expect(existsSync(join(repo.worktree, 'work.txt'))).toBe(true);
     });
 
     it('leaves a kept one alone when it is refused, also after a restart', async () => {
