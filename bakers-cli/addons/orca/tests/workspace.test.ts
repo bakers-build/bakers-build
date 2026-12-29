@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -112,6 +118,21 @@ describe('OrcaWorkspace.ensure', () => {
       '--worktree',
       `path:${path}`,
     ]);
+  });
+
+  it('reuses a worktree below a symlinked folder, which Git lists by its real path', async () => {
+    const root = realpathSync(tmpRoot());
+    const real = join(root, 'real', 'feat/x');
+    mkdirSync(real, { recursive: true });
+    symlinkSync(join(root, 'real'), join(root, 'link'));
+    const { git, calls } = fakeGit({
+      porcelain: `worktree ${root}\nbranch refs/heads/develop\n\nworktree ${real}\nbranch refs/heads/feat/x\n`,
+    });
+    const result = await workspace(root, fakeOrca().orca, git, {
+      worktreeDir: 'link',
+    }).ensure('BAKERS-1', 'feat/x');
+    expect(result.created).toBe(false);
+    expect(worktreeAdds(calls)).toEqual([]);
   });
 
   it('checks out an existing local branch without -b or -B', async () => {

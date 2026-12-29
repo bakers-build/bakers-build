@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   resolveBaseRef,
@@ -212,6 +212,7 @@ export class OrcaWorkspace implements BbWorkspace {
   }
 
   private async isRegisteredWorktree(path: string): Promise<boolean> {
+    if (!existsSync(path)) return false;
     const output = await this.execGit([
       '-C',
       this.root,
@@ -219,8 +220,10 @@ export class OrcaWorkspace implements BbWorkspace {
       'list',
       '--porcelain',
     ]);
-    return (
-      porcelainEntries(output).some((e) => e.path === path) && existsSync(path)
+    // Git lists real paths, the configured folder may be a symlink.
+    const real = realpathSync(path);
+    return porcelainEntries(output).some(
+      (e) => e.path === path || e.path === real,
     );
   }
 

@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -715,6 +716,74 @@ describe('a thread with its own worktree', () => {
   });
 });
 
+/** herdr and Orca are simulated on the real repository; Git and origin are real. */
+const workspaces: [
+  string,
+  (r: ReturnType<typeof repository>, worktreeDir?: string) => BbWorkspace,
+][] = [
+  [
+    'git',
+    (r, worktreeDir) =>
+      worktreeDir
+        ? new GitWorkspace({ root: r.checkout, worktreeDir })
+        : r.workspace,
+  ],
+  [
+    'herdr',
+    (r, worktreeDir) =>
+      new HerdrWorkspace({
+        root: r.checkout,
+        ...(worktreeDir ? { worktreeDir } : {}),
+        execHerdr: async ([, command, ...args]) => {
+          const value = (flag: string) => args[args.indexOf(flag) + 1] ?? '';
+          const path = value('--path');
+          if (command === 'list')
+            return JSON.stringify({
+              result: {
+                worktrees: r
+                  .git('worktree', 'list', '--porcelain')
+                  .split('\n\n')
+                  .map((entry) => ({
+                    path: entry.match(/^worktree (.+)$/m)?.[1],
+                    branch: entry.match(/^branch refs\/heads\/(.+)$/m)?.[1],
+                    open_workspace_id: entry.match(/^worktree (.+)$/m)?.[1],
+                  })),
+              },
+            });
+          if (command === 'remove')
+            return r.git('worktree', 'remove', '--force', value('--workspace'));
+          if (command !== 'create') throw new Error(`no ${command} here`);
+          const branch = value('--branch');
+          r.git(
+            ...['worktree', 'add', '-q', path],
+            ...(r.git('branch', '--list', branch)
+              ? [branch]
+              : ['-b', branch, value('--base')]),
+          );
+          return JSON.stringify({ result: { worktree: { path } } });
+        },
+      }),
+  ],
+  [
+    'Orca',
+    (r, worktreeDir) =>
+      new OrcaWorkspace({
+        root: r.checkout,
+        ...(worktreeDir ? { worktreeDir } : {}),
+        execOrca: async (args) => {
+          if (args[1] === 'rm')
+            r.git(
+              'worktree',
+              'remove',
+              '--force',
+              `${args[3]}`.slice('path:'.length),
+            );
+          return args[0] === 'status' ? { runtime: { reachable: true } } : {};
+        },
+      }),
+  ],
+];
+
 describe('the worktree of an ended thread', () => {
   const gone = (s: ReturnType<typeof worktreeThread>) => {
     expect(existsSync(s.repo.worktree)).toBe(false);
@@ -1167,71 +1236,6 @@ describe('the worktree of an ended thread', () => {
     expect(existsSync(join(other, 'build', 'out'))).toBe(true);
     expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
   });
-
-  /** herdr and Orca are simulated on the real repository; Git and origin are real. */
-  const workspaces: [
-    string,
-    (r: ReturnType<typeof repository>) => BbWorkspace,
-  ][] = [
-    ['git', (r) => r.workspace],
-    [
-      'herdr',
-      (r) =>
-        new HerdrWorkspace({
-          root: r.checkout,
-          execHerdr: async ([, command, ...args]) => {
-            const value = (flag: string) => args[args.indexOf(flag) + 1] ?? '';
-            const path = value('--path');
-            if (command === 'list')
-              return JSON.stringify({
-                result: {
-                  worktrees: r
-                    .git('worktree', 'list', '--porcelain')
-                    .split('\n\n')
-                    .map((entry) => ({
-                      path: entry.match(/^worktree (.+)$/m)?.[1],
-                      branch: entry.match(/^branch refs\/heads\/(.+)$/m)?.[1],
-                      open_workspace_id: entry.match(/^worktree (.+)$/m)?.[1],
-                    })),
-                },
-              });
-            if (command === 'remove')
-              return r.git(
-                'worktree',
-                'remove',
-                '--force',
-                value('--workspace'),
-              );
-            if (command !== 'create') throw new Error(`no ${command} here`);
-            const branch = value('--branch');
-            r.git(
-              ...['worktree', 'add', '-q', path],
-              ...(r.git('branch', '--list', branch)
-                ? [branch]
-                : ['-b', branch, value('--base')]),
-            );
-            return JSON.stringify({ result: { worktree: { path } } });
-          },
-        }),
-    ],
-    [
-      'Orca',
-      (r) =>
-        new OrcaWorkspace({
-          root: r.checkout,
-          execOrca: async (args) => {
-            if (args[1] === 'rm')
-              r.git(
-                'worktree',
-                'remove',
-                '--force',
-                `${args[3]}`.slice('path:'.length),
-              );
-            return args[0] === 'status' ? { runtime: { reachable: true } } : {};
-          },
-        }),
-    ],
-  ];
 
   /** Someone else makes a worktree on the thread's branch when origin is asked for the nth time. */
   function takenAtRequest(repo: ReturnType<typeof repository>, nth: number) {
@@ -2983,14 +2987,13 @@ describe('a resumed thread', () => {
       );
     });
 
-    it('goes on in a kept and a removed one also where the folder of worktrees is a symlink', async () => {
+    it.each(
+      workspaces,
+    )('goes on in a kept and a removed one also where the folder of worktrees is a symlink, with %s', async (_name, workspaceOf) => {
       const repo = repository();
       mkdirSync(join(root, 'trees'));
       symlinkSync(join(root, 'trees'), join(root, 'link'));
-      repo.workspace = new GitWorkspace({
-        root: repo.checkout,
-        worktreeDir: join(root, 'link'),
-      });
+      repo.workspace = workspaceOf(repo, join(root, 'link')) as GitWorkspace;
       repo.worktree = join(root, 'trees', BRANCH);
       const s = resumable({}, {}, repo);
       await s.run();
@@ -3009,11 +3012,48 @@ describe('a resumed thread', () => {
       expect(existsSync(join(repo.worktree, 'work.txt'))).toBe(true);
     });
 
-    it('leaves a kept one alone when it is refused, also after a restart', async () => {
-      // Clean, so removing it would be allowed.
-      const s = await ended((r) => r.git('worktree', 'lock', r.worktree));
+    it.each(
+      workspaces,
+    )('works on in a kept one that is on another branch, with %s', async (_name, workspaceOf) => {
+      const repo = repository();
+      repo.workspace = workspaceOf(repo) as GitWorkspace;
+      const s = resumable({}, {}, repo);
+      await s.run();
+      repo.git('-C', repo.worktree, 'switch', '-q', '-c', 'other');
+      const draft = join(repo.worktree, 'new.txt');
+      writeFileSync(draft, 'draft');
+      await s.endLast();
+      expect(await s.resume()).toMatchObject({ state: 'running' });
+      expect(s.launched().path).toBe(repo.worktree);
+      expect(readFileSync(draft, 'utf8')).toBe('draft');
+      expect(repo.git('-C', repo.worktree, 'branch', '--show-current')).toBe(
+        'other',
+      );
+    });
+
+    it.each<[string, (s: Resumable) => void]>([
+      ['its conversation is gone', (s) => s.sessions.clear()],
+      [
+        'the workspace fails',
+        (s) =>
+          vi
+            .spyOn(s.repo.workspace, 'ensure')
+            .mockRejectedValueOnce(new Error('no client')),
+      ],
+    ])('leaves a kept one alone when it is refused because %s, also after a restart', async (_name, change) => {
+      // Clean and pushed, so removing it would be allowed.
+      const s = await ended((r) => {
+        push(r);
+        r.git('worktree', 'lock', r.worktree);
+      });
       s.repo.git('worktree', 'unlock', s.repo.worktree);
-      s.sessions.clear();
+      appendFileSync(
+        join(s.repo.checkout, '.git', 'info', 'exclude'),
+        'secret.env\n',
+      );
+      const secret = join(s.repo.worktree, 'secret.env');
+      writeFileSync(secret, 'key');
+      change(s);
       const { cleanupRun } = s.threads.executor;
       s.threads.executor.cleanupRun = () => Promise.reject(new Error('busy'));
       const run = await s.resume();
@@ -3026,7 +3066,36 @@ describe('a resumed thread', () => {
       s.threads.executor.cleanupRun = cleanupRun;
       await s.conductor.tick();
       expect(run).toMatchObject({ closed: true });
-      expect(existsSync(s.repo.worktree)).toBe(true);
+      expect(readFileSync(secret, 'utf8')).toBe('key');
+      expect(s.repo.git('branch', '--list', BRANCH)).toContain(BRANCH);
+    });
+
+    it.each<[string, (r: ReturnType<typeof repository>) => void]>([
+      ['a removed one', push],
+      [
+        'a kept one on another branch',
+        (r) => {
+          r.git('-C', r.worktree, 'switch', '-q', '-c', 'other');
+          writeFileSync(join(r.worktree, 'new.txt'), 'draft');
+        },
+      ],
+    ])('leaves nothing behind for %s when new worktrees go to another folder now', async (_name, change) => {
+      const s = await ended(change);
+      const { repo } = s;
+      const moved = new GitWorkspace({
+        root: repo.checkout,
+        worktreeDir: join(root, 'moved'),
+      });
+      vi.spyOn(repo.workspace, 'ensure').mockImplementationOnce((...args) =>
+        moved.ensure(...args),
+      );
+      const state = () => [
+        repo.git('worktree', 'list'),
+        repo.git('branch', '--list'),
+      ];
+      const before = state();
+      expect(await s.resume()).toMatchObject(refused(/instead of/));
+      expect(state()).toEqual(before);
     });
 
     it.each<[string, RegExp, (r: ReturnType<typeof repository>) => string]>([

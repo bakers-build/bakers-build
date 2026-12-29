@@ -168,11 +168,15 @@ export class HerdrWorkspace implements BbWorkspace {
       await this.execHerdr(['worktree', 'list', '--cwd', this.root, '--json']),
     );
     const own = realPath(resolve(this.root, this.worktreeDir, branch));
-    // A thread may leave its worktree on no branch, as in a paused rebase.
+    // A thread may leave its worktree on no branch, as in a paused rebase, or on another one.
+    // Only its resume, whose base is the branch itself, goes on there: a ticket needs the branch.
+    const resumed = baseRefOverride === `origin/${branch}`;
     const existing =
       worktrees.find((w) => w.branch === branch) ??
       (branch.startsWith(THREAD_BRANCH_PREFIX)
-        ? worktrees.find((w) => !w.branch && realPath(w.path) === own)
+        ? worktrees.find(
+            (w) => (!w.branch || resumed) && realPath(w.path) === own,
+          )
         : undefined);
 
     if (existing) {
@@ -188,7 +192,7 @@ export class HerdrWorkspace implements BbWorkspace {
             'open',
             '--cwd',
             this.root,
-            ...(existing.branch
+            ...(existing.branch === branch
               ? ['--branch', branch]
               : ['--path', existing.path]),
             '--no-focus',

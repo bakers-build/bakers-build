@@ -103,8 +103,8 @@ export async function createThreadWorktree(
 
 /**
  * The worktree of a resumed thread at the `path` it had: as it was kept, else a
- * new one on the pushed branch. `path` is a real one. `onUse` runs after the checks, right before
- * anything changes.
+ * new one on the pushed branch. `path` is a real one. `onUse` tells that the thread's end may
+ * remove it: for a new one before anything changes, for a kept one once it is open.
  */
 export async function restoreThreadWorktree(
   { checkoutRoot, workspace }: ThreadWorktreeHost,
@@ -120,7 +120,10 @@ export async function restoreThreadWorktree(
       `the branch ${branch} is checked out at ${holder.path}${existsSync(holder.path) ? '' : ', which is gone: if it was not moved, run `git worktree prune`'}`,
     );
   const registered = listed.some((w) => w.path === path);
-  if (existsSync(path)) {
+  const local = `refs/heads/${branch}`;
+  const hadBranch = await commitOf(checkoutRoot, local);
+  const kept = existsSync(path);
+  if (kept) {
     if (!registered || path === checkoutRoot || loadRunClone(path))
       throw new Error(`${path} is not the thread's worktree any more`);
   } else {
@@ -140,21 +143,30 @@ export async function restoreThreadWorktree(
         `the branch ${branch} of the removed worktree could not be fetched from origin: ${err.message}`,
       );
     });
-    const local = `refs/heads/${branch}`;
     if (
-      (await commitOf(checkoutRoot, local)) &&
+      hadBranch &&
       (await git(checkoutRoot, 'rev-list', '-1', remote, `^${local}`))
     )
       throw new Error(
         `the branch ${branch} on this machine lacks commits that are on origin`,
       );
   }
-  await onUse();
+  if (!kept) await onUse();
   const ws = await workspace.ensure(uuid, branch, `origin/${branch}`, {
     clone: false,
   });
-  if (realPath(ws.path) !== path)
-    throw new Error(`the workspace gave ${ws.path} instead of ${path}`);
+  if (realPath(ws.path) !== path) {
+    // Made just now, so nothing is in it; left there, it would hold the branch.
+    if (ws.created) {
+      await workspace.remove(branch, ws.path).catch(() => undefined);
+      if (!hadBranch)
+        await git(checkoutRoot, 'branch', '-D', branch).catch(() => undefined);
+    }
+    throw new Error(
+      `the workspace gave ${ws.path} instead of ${path}${ws.created && existsSync(ws.path) ? ', and it could not be removed again' : ''}`,
+    );
+  }
+  if (kept) await onUse();
   return { ...ws, path };
 }
 

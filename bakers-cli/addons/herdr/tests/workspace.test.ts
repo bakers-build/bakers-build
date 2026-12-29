@@ -399,6 +399,37 @@ describe('HerdrWorkspace', () => {
     );
   });
 
+  it.each([
+    ['opens it for a resumed thread', 'origin/thread/1a2b3c4d0000', false],
+    ['refuses it for a ticket that goes on there', 'origin/next', true],
+  ])("%s when a thread's worktree is on another branch", async (_name, base, refuses) => {
+    const branch = 'thread/1a2b3c4d0000';
+    const path = `/repo/.bakers-worktrees/${branch}`;
+    const calls: string[][] = [];
+    const ws = new HerdrWorkspace({
+      root: '/repo',
+      execGit: async () => '',
+      execHerdr: async (args) => {
+        calls.push(args);
+        if (args.includes('list'))
+          return JSON.stringify({
+            result: { worktrees: [{ branch: 'other', path }] },
+          });
+        if (args.includes('create')) throw new Error(`${path} already exists`);
+        return openResponse('other', path);
+      },
+    });
+    const ensured = ws.ensure('GL-3', branch, base);
+    if (refuses) {
+      await expect(ensured).rejects.toThrow(/already exists/);
+      return;
+    }
+    expect(await ensured).toMatchObject({ path, created: false });
+    expect(calls.at(-1)).toEqual(
+      expect.arrayContaining(['open', '--path', path]),
+    );
+  });
+
   it("finds a thread's worktree on no branch below a symlinked root", async () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'herdr-ws-')));
     try {
