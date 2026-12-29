@@ -272,7 +272,8 @@ container; only checked commits come back.
    or the config fails to load. Only the entry point is checked.
 4. **A controlled return path.** At run end and inside `forge_push` the host copies the run's
    objects without following links, checks them with `git fsck`, requires the commit to descend
-   from the tip the run started from, updates the ticket branch with a compare-and-swap and rejects
+   from the tip the run last synced (amended 2026-12-29: unless `forge_push` has
+   `force_with_lease`, which replaces rewritten commits), updates the ticket branch with a compare-and-swap and rejects
    a commit that changes a protected path. So that a run can finish a merge of the target, a
    protected path may also differ from that tip as the merge explains it (amended 2026-12-15). The
    target here is the newest commit on the main line (first parents) of the host's
@@ -355,7 +356,8 @@ record by the cache, and a shared record let a playground remove the host's sbx 
 - bakers checks only the entry point of a host command: not what that script calls, and of a
   chained command only its first.
 - `runtime-host`, including sandbox mode, gets none of this protection.
-- Only the ticket branch is transferred; other branches created in a run clone are not.
+- Run end transfers only the ticket branch; `forge_push` also delivers the ticket's
+  `<branch_name>-<suffix>` branches. Other branches created in a run clone are not transferred.
 
 ### Follow-up
 

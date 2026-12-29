@@ -157,10 +157,11 @@ async function withScratch<T>(
   }
 }
 
-/** The SHA of a local branch of the clone, if it exists. */
+/** The SHA of a branch of the clone, local or as last fetched, if it exists. */
 export async function localSha(
   worktree: string,
   branch: string,
+  space: 'heads' | 'remotes/origin' = 'heads',
 ): Promise<string | undefined> {
   const home = await mkdtemp(join(tmpdir(), 'bakers-forge-'));
   try {
@@ -168,7 +169,7 @@ export async function localSha(
     return await readRef(
       await commonDir(worktree, env),
       env,
-      `refs/heads/${branch}`,
+      `refs/${space}/${branch}`,
     );
   } finally {
     await rm(home, { recursive: true, force: true });
@@ -250,7 +251,7 @@ export async function fetchBranches(
 }
 
 /**
- * Push the clone's `refs/heads/<branch>` to the remote's `remoteBranch`
+ * Push `commit` (default: the clone's `refs/heads/<branch>`) to the remote's `remoteBranch`
  * (default: the same name). Without a lease only a fast-forward lands; with one, the remote must
  * still be at the expected SHA (absent remote-tracking ref: no branch).
  * Returns the pushed SHA and records it as refs/remotes/origin/<branch>.
@@ -261,9 +262,10 @@ export async function pushBranch(
   branch: string,
   lease: PushLease,
   remoteBranch = branch,
+  commit?: string,
 ): Promise<string> {
   return withScratch(worktree, auth, async ({ common, env, remote }) => {
-    const sha = await readRef(common, env, `refs/heads/${branch}`);
+    const sha = commit ?? (await readRef(common, env, `refs/heads/${branch}`));
     if (!sha) throw new Error(`no local branch '${branch}' to push`);
     const args = ['push', '--porcelain', '--no-verify'];
     if (lease.forceWithLease) {

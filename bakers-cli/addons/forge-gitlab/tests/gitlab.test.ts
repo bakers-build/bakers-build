@@ -217,11 +217,36 @@ describe('forge-gitlab', () => {
         },
       ],
       'GET /pipelines/77/jobs': () => [
-        { id: 1, name: 'lint', status: 'success', allow_failure: false },
+        {
+          id: 1,
+          name: 'lint',
+          status: 'success',
+          allow_failure: false,
+          started_at: '2026-11-14T10:00:01Z',
+        },
         { id: 2, name: 'gate', status: 'manual', allow_failure: false },
-        { id: 3, name: 'flaky', status: 'failed', allow_failure: true },
-        { id: 4, name: 'e2e', status: 'canceled', allow_failure: false },
+        {
+          id: 3,
+          name: 'flaky',
+          status: 'failed',
+          allow_failure: true,
+          started_at: '2026-11-14T10:00:03Z',
+        },
+        {
+          id: 4,
+          name: 'e2e',
+          status: 'canceled',
+          allow_failure: false,
+          started_at: '2026-11-14T10:00:04Z',
+        },
         { id: 5, name: 'docs', status: 'skipped', allow_failure: false },
+        {
+          id: 6,
+          name: 'image',
+          status: 'running',
+          allow_failure: false,
+          started_at: '2026-11-14T10:00:06Z',
+        },
       ],
     });
     const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
@@ -233,6 +258,9 @@ describe('forge-gitlab', () => {
         required: true,
         conclusion: 'running',
         job_id: null,
+        job_status: null,
+        started_at: null,
+        step: null,
         ...run,
       },
       {
@@ -241,6 +269,9 @@ describe('forge-gitlab', () => {
         required: true,
         conclusion: 'success',
         job_id: 1,
+        job_status: 'completed',
+        started_at: '2026-11-14T10:00:01Z',
+        step: null,
         ...run,
       },
       {
@@ -249,6 +280,9 @@ describe('forge-gitlab', () => {
         required: true,
         conclusion: 'manual',
         job_id: 2,
+        job_status: 'queued',
+        started_at: null,
+        step: null,
         ...run,
       },
       {
@@ -257,6 +291,9 @@ describe('forge-gitlab', () => {
         required: false,
         conclusion: 'failed',
         job_id: 3,
+        job_status: 'completed',
+        started_at: '2026-11-14T10:00:03Z',
+        step: null,
         ...run,
       },
       {
@@ -265,6 +302,9 @@ describe('forge-gitlab', () => {
         required: true,
         conclusion: 'canceled',
         job_id: 4,
+        job_status: 'completed',
+        started_at: '2026-11-14T10:00:04Z',
+        step: null,
         ...run,
       },
       // overall() fails a required check whose conclusion is skipped.
@@ -274,6 +314,20 @@ describe('forge-gitlab', () => {
         required: true,
         conclusion: 'skipped',
         job_id: 5,
+        job_status: 'completed',
+        started_at: null,
+        step: null,
+        ...run,
+      },
+      {
+        name: 'image',
+        status: 'pending',
+        required: true,
+        conclusion: 'running',
+        job_id: 6,
+        job_status: 'in_progress',
+        started_at: '2026-11-14T10:00:06Z',
+        step: null,
         ...run,
       },
     ]);
@@ -291,6 +345,9 @@ describe('forge-gitlab', () => {
         run_id: null,
         job_id: null,
         run_started_at: null,
+        job_status: null,
+        started_at: null,
+        step: null,
       },
     ]);
     expect(none.calls[0]!.path).toContain('ref=feat%2Fbb-7-work');

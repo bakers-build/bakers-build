@@ -8,13 +8,16 @@ import type {
   ToolResult,
 } from '@bakers-build/conductor/contract';
 import {
+  type AllowRewrite,
   homeBbDir,
+  importRunBranch,
   loadRunClone,
   type RunClone,
   refreshRunTarget,
   runCloneTip,
   saveRunClone,
   transferIsolatedCommit,
+  undoTransfer,
 } from '@bakers-build/core';
 import type {
   AddonEnv,
@@ -26,7 +29,13 @@ import type {
   ReviewerResult,
 } from './backend.js';
 import { FORGE_NEEDS_BACKEND, loadForgeBackend, mergeRule } from './config.js';
-import { fetchBranches, pushBranch, updateBranch } from './git.js';
+import {
+  fetchBranches,
+  localSha,
+  type PushLease,
+  pushBranch,
+  updateBranch,
+} from './git.js';
 import {
   derivedBase,
   isConventionalTitle,
@@ -204,18 +213,46 @@ function ownedBranch(req: ToolRequest, run: Run): string {
 
 /**
  * Bring the run's commits into the parent. A run behind its branch (an update
- * it has not synced) is refused: it would act on stale files.
+ * it has not synced) is refused: it would act on stale files. The caller saves
+ * the returned record.
  */
-function transferRun(clone: RunClone): RunClone {
+function transferRun(clone: RunClone, rewrite?: AllowRewrite): RunClone {
   const tip = runCloneTip(clone);
-  const expected = transferIsolatedCommit(clone, tip);
+  const expected = transferIsolatedCommit(clone, tip, rewrite);
   if (expected !== tip)
     throw new Error(
       `forge: the run is behind its branch at ${expected}; run git merge --ff-only ${expected} and validate first`,
     );
-  const saved = { ...clone, expected };
-  saveRunClone(saved);
-  return saved;
+  return { ...clone, expected };
+}
+
+/**
+ * Transfer the run's possibly rewritten commits and push them under a lease on
+ * `replaces`. A failed push moves the parent's ticket branch back.
+ */
+async function pushRewritten(
+  clone: RunClone,
+  replaces: string | undefined,
+  push: (lease: PushLease) => Promise<string>,
+): Promise<string> {
+  const moved = transferRun(clone, replaces ? { replaces } : {});
+  try {
+    const sha = await push({
+      forceWithLease: true,
+      expectedSha: replaces ?? '',
+    });
+    saveRunClone(moved);
+    return sha;
+  } catch (err) {
+    try {
+      undoTransfer(clone, moved.expected);
+    } catch (undo) {
+      throw new Error(
+        `${errorText(err)}; '${clone.branch}' could not be moved back to ${clone.expected} (${errorText(undo)})`,
+      );
+    }
+    throw err;
+  }
 }
 
 const LOG_DEFAULT_BYTES = 16_384;
@@ -332,29 +369,39 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
       const b = await backend();
       const clone = loadRunClone(req.worktreePath);
       // Only checked commits leave the run: transfer first, push from the parent.
-      if (clone && branch === clone.branch) transferRun(clone);
+      const own = clone && branch === clone.branch ? clone : undefined;
+      const forceWithLease = req.args.force_with_lease === true;
+      if (own && !forceWithLease) saveRunClone(transferRun(own));
+      // A suffix branch is pushed by commit; the parent gets no branch of that name.
+      const commit = clone && !own ? importRunBranch(clone, branch) : undefined;
       const fork = await forkOf(req, b);
-      const sha = await pushBranch(
-        clone?.parentGitDir ?? req.worktreePath,
-        fork?.auth ?? (await b.gitAuth()),
-        branch,
-        {
-          forceWithLease: req.args.force_with_lease === true,
-          ...(typeof req.args.expected_sha === 'string'
-            ? { expectedSha: req.args.expected_sha }
-            : {}),
-        },
-        remoteName(branch, run, fork),
-      ).catch((err: unknown) => {
-        if (!fork) throw err;
-        const why = errorText(err);
-        const denied = /\b403\b|denied|not allowed|authentication failed/i.test(
-          why,
-        );
-        throw new Error(
-          `pushing to issue fork ${fork.path} failed (${why})${denied ? '; without access, use "Get push access" on the issue page, then run again' : ''}`,
-        );
-      });
+      const auth = fork?.auth ?? (await b.gitAuth());
+      const dir = clone?.parentGitDir ?? req.worktreePath;
+      const expectedSha = req.args.expected_sha as string | undefined;
+      const push = (lease: PushLease) =>
+        pushBranch(
+          dir,
+          auth,
+          branch,
+          lease,
+          remoteName(branch, run, fork),
+          commit,
+        ).catch((err: unknown) => {
+          if (!fork) throw err;
+          const why = errorText(err);
+          const denied =
+            /\b403\b|denied|not allowed|authentication failed/i.test(why);
+          throw new Error(
+            `pushing to issue fork ${fork.path} failed (${why})${denied ? '; without access, use "Get push access" on the issue page, then run again' : ''}`,
+          );
+        });
+      const sha = await (own && forceWithLease
+        ? pushRewritten(
+            own,
+            expectedSha ?? (await localSha(dir, branch, 'remotes/origin')),
+            push,
+          )
+        : push({ forceWithLease, ...(expectedSha ? { expectedSha } : {}) }));
       if (clone) refreshRunTarget(clone, [branch]);
       return json({ branch, sha });
     },

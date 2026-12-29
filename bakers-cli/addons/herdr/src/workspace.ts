@@ -135,16 +135,13 @@ export class HerdrWorkspace implements BbWorkspace {
   /**
    * Ensure the branch's worktree + herdr workspace exist.
    *
-   * `_identifier` is unused HERE: the worktree is located by branch, and the
-   * open layout — the one thing that consumed the identifier, to render
-   * `{identifier}` (BB-234) — is applied by `HerdrExecutor.openWorkspace`,
-   * which takes it on its own `ctx`. The parameter stays because it is the
-   * `BbWorkspace.ensure` contract position (the git workspace does use it).
-   * It is still taken as-passed rather than parsed back out of `branch`, which
-   * remains the reason the contract carries it at all.
+   * `identifier` only names a backup branch HERE: the worktree is located by
+   * branch, and the open layout, which renders `{identifier}` (BB-234), is
+   * applied by `HerdrExecutor.openWorkspace` from its own `ctx`. It is taken
+   * as-passed, never parsed back out of `branch`.
    */
   async ensure(
-    _identifier: string,
+    identifier: string,
     branch?: string,
     baseRefOverride?: string,
     options?: { clone?: boolean },
@@ -164,7 +161,7 @@ export class HerdrWorkspace implements BbWorkspace {
         ...extra,
       };
     }
-    await this.leaveClone(branch);
+    await this.leaveClone(identifier, branch);
 
     const worktrees = parseWorktreeList(
       await this.execHerdr(['worktree', 'list', '--cwd', this.root, '--json']),
@@ -296,11 +293,12 @@ export class HerdrWorkspace implements BbWorkspace {
 
   /**
    * A host run after an isolated one: close the clone's herdr workspace, move
-   * its commits to the ticket branch and remove it, so a worktree takes the
-   * path. Uncommitted work is set aside in the conductor cache and logged; a
-   * clone whose work cannot be set aside stays and gets its workspace back.
+   * its commits to the ticket branch (rewritten ones to a backup branch) and
+   * remove it, so a worktree takes the path. Uncommitted work is set aside in
+   * the conductor cache and logged; a clone whose work cannot be set aside
+   * stays and gets its workspace back.
    */
-  private async leaveClone(branch: string): Promise<void> {
+  private async leaveClone(identifier: string, branch: string): Promise<void> {
     const path = resolve(this.root, this.worktreeDir, branch);
     if (!loadRunClone(path)) return;
     const deps = {
@@ -314,12 +312,7 @@ export class HerdrWorkspace implements BbWorkspace {
         `herdr workspace: ${path} is focused and no parent workspace can take focus; switch focus and dispatch again`,
       );
     try {
-      const setAside = leaveRunClone(path);
-      if (setAside)
-        this.logger.warn(
-          { path, setAside: setAside.dir, files: setAside.paths },
-          'run clone: uncommitted work set aside',
-        );
+      leaveRunClone(path, identifier, this.logger);
     } catch (err) {
       // A refusal keeps the clone: give its workspace back before reporting.
       await openCloneWorkspace(this.execHerdr, this.root, branch, path).catch(

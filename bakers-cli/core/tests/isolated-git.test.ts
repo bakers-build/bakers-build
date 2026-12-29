@@ -15,9 +15,12 @@ import { dirname, join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import {
   backupRunClone,
+  importRunBranch,
+  RewrittenCommitsError,
   refreshRunTarget,
   runCloneTip,
   transferIsolatedCommit,
+  undoTransfer,
 } from '../src/core/isolated-git.js';
 import { createRunClone } from '../src/core/run-clone.js';
 import { commitLargeTree } from './fixtures/large-tree.js';
@@ -289,6 +292,86 @@ it.each([
   expect(git(parent, 'show-ref')).toBe(refs);
 });
 
+/** The run's commit, transferred, then replaced by an amended or rebased one. */
+function rewrite(kind: 'amend' | 'rebase') {
+  const f = fixture();
+  const old = f.commit();
+  transferIsolatedCommit(f.record);
+  const record = { ...f.record, expected: old };
+  if (kind === 'amend') f.run(...ident, 'commit', '-q', '--amend', '-m', 'new');
+  else f.run(...ident, 'rebase', '-q', 'origin/next');
+  return { ...f, record, old, tip: f.run('rev-parse', 'HEAD') };
+}
+
+it.each([
+  'amend',
+  'rebase',
+] as const)('moves the ticket branch to rewritten commits only when a rewrite is allowed (%s)', (kind) => {
+  const { parent, record, old, tip } = rewrite(kind);
+
+  expect(() => transferIsolatedCommit(record)).toThrow(RewrittenCommitsError);
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(old);
+
+  expect(transferIsolatedCommit(record, tip, { replaces: old })).toBe(tip);
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(tip);
+  // A crash before the record was saved: the retry finds the branch moved already.
+  expect(transferIsolatedCommit(record, tip, { replaces: old })).toBe(tip);
+
+  undoTransfer(record, tip);
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(old);
+});
+
+it('checks rewritten commits like any other', () => {
+  const { parent, workspace, record, run, tip } = rewrite('amend');
+  const refs = git(parent, 'show-ref');
+  const refused = (commit: string, why: RegExp, replaces = record.expected) => {
+    expect(() => transferIsolatedCommit(record, commit, { replaces })).toThrow(
+      why,
+    );
+    expect(git(parent, 'show-ref')).toBe(refs);
+  };
+
+  refused(
+    tip,
+    /merge or rebase onto it/,
+    git(parent, 'rev-parse', 'origin/next'),
+  );
+
+  run(
+    'update-index',
+    '--add',
+    '--cacheinfo',
+    `160000,${record.expected},nested`,
+  );
+  const nested = run(
+    ...ident,
+    'commit-tree',
+    run('write-tree'),
+    '-p',
+    `${tip}^`,
+    '-m',
+    'submodule',
+  );
+  refused(nested, /submodules/);
+  run('reset', '-q', '--hard', tip);
+
+  writeFileSync(join(workspace, 'file'), 'corrupt me');
+  run(...ident, 'commit', '-qam', 'x', '--amend');
+  const broken = run('rev-parse', 'HEAD');
+  const blob = run('rev-parse', 'HEAD:file');
+  rmSync(join(record.gitDir, 'objects', blob.slice(0, 2), blob.slice(2)));
+  refused(broken, /fsck/);
+
+  run('update-ref', 'HEAD', tip);
+  git(parent, 'update-ref', 'refs/heads/ticket', 'sibling');
+  expect(() =>
+    transferIsolatedCommit(record, tip, { replaces: record.expected }),
+  ).toThrow();
+  expect(git(parent, 'rev-parse', 'ticket')).toBe(
+    git(parent, 'rev-parse', 'sibling'),
+  );
+});
+
 it('refuses a run tip read through a redirected HEAD or a symlinked ref', () => {
   const { root, record, commit } = fixture();
   const tip = commit();
@@ -299,6 +382,84 @@ it('refuses a run tip read through a redirected HEAD or a symlinked ref', () => 
   rmSync(join(record.gitDir, 'refs/heads/ticket'));
   symlinkSync(join(root, 'outside'), join(record.gitDir, 'refs/heads/ticket'));
   expect(() => runCloneTip(record)).toThrow();
+});
+
+it.each([
+  'loose',
+  'packed',
+])('imports a second branch of the run from a %s ref, moving no parent ref and running no run-owned config or hooks', (kind) => {
+  const { root, parent, record, run, commit, plantHostileConfig } = fixture();
+  run('checkout', '-q', '-b', 'ticket-fix', 'origin/next');
+  const tip = commit('fix');
+  if (kind === 'packed') run('pack-refs', '--all');
+  const refs = git(parent, 'show-ref');
+  plantHostileConfig();
+
+  expect(importRunBranch(record, 'ticket-fix')).toBe(tip);
+
+  expect(git(parent, 'show', `${tip}:fix`)).toBe('local');
+  expect(git(parent, 'show-ref')).toBe(refs);
+  expect(existsSync(join(root, 'executed'))).toBe(false);
+});
+
+it('refuses to import a branch the run does not have, naming it', () => {
+  const { record } = fixture();
+  expect(() => importRunBranch(record, 'ticket-fix')).toThrow(
+    "the run has no branch 'ticket-fix'",
+  );
+});
+
+it.each([
+  'symlinked ref',
+  'unreadable ref',
+  'symlinked object',
+  'corrupt object',
+  'non-commit',
+  'submodule',
+])('refuses to import a run branch with a %s and changes no parent ref', (kind) => {
+  const { root, parent, record, run, commit } = fixture();
+  run('checkout', '-q', '-b', 'ticket-fix');
+  const tip = commit('fix');
+  const ref = join(record.gitDir, 'refs/heads/ticket-fix');
+  const object = join(record.gitDir, 'objects', tip.slice(0, 2), tip.slice(2));
+  const outside = join(root, 'outside');
+  const refs = git(parent, 'show-ref');
+  const error = {
+    'symlinked ref': () => {
+      writeFileSync(outside, `${tip}\n`);
+      rmSync(ref);
+      symlinkSync(outside, ref);
+      return /ELOOP/;
+    },
+    'unreadable ref': () => {
+      writeFileSync(ref, 'ref: refs/heads/ticket\n');
+      return /no readable tip/;
+    },
+    'symlinked object': () => {
+      writeFileSync(outside, readFileSync(object));
+      rmSync(object);
+      symlinkSync(outside, object);
+      return /ELOOP/;
+    },
+    'corrupt object': () => {
+      rmSync(object);
+      writeFileSync(object, 'corrupt');
+      return /fsck/;
+    },
+    'non-commit': () => {
+      writeFileSync(ref, `${run('rev-parse', 'HEAD:fix')}\n`);
+      return /requires a commit/;
+    },
+    submodule: () => {
+      run('update-index', '--add', '--cacheinfo', `160000,${tip},nested`);
+      run(...ident, 'commit', '-qm', 'submodule');
+      return /submodules/;
+    },
+  }[kind]!();
+
+  expect(() => importRunBranch(record, 'ticket-fix')).toThrow(error);
+
+  expect(git(parent, 'show-ref')).toBe(refs);
 });
 
 it('refreshes the run target ref from the parent without running the run-owned config or hooks', () => {

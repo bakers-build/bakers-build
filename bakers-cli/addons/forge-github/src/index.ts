@@ -14,6 +14,7 @@ import {
   type ForgeCheck,
   type ForgeChecks,
   type ForgePr,
+  type JobStatus,
   requestJson,
   requestText,
   tail,
@@ -108,6 +109,11 @@ function runStatus(r: {
     : 'failure';
 }
 
+/** `waiting`, `pending` and `requested` jobs have not started either. */
+function jobStatus(status: string): JobStatus {
+  return status === 'in_progress' || status === 'completed' ? status : 'queued';
+}
+
 function stateStatus(state: string): CheckStatus {
   if (state === 'success') return 'success';
   return state === 'pending' ? 'pending' : 'failure';
@@ -132,7 +138,14 @@ function planWithoutRules(err: unknown): string | undefined {
   )?.[1];
 }
 
-const NO_RUN = { run_id: null, job_id: null, run_started_at: null } as const;
+const NO_RUN = {
+  run_id: null,
+  job_id: null,
+  run_started_at: null,
+  job_status: null,
+  started_at: null,
+  step: null,
+} as const;
 
 const basic = (token: string) =>
   Buffer.from(`x-access-token:${token}`).toString('base64');
@@ -262,6 +275,7 @@ const factory: ForgeBackendFactory = async (raw, context) => {
             name: string;
             status: string;
             conclusion: string | null;
+            started_at?: string | null;
             head_sha: string;
             check_suite?: { id: number } | null;
             app?: { slug: string } | null;
@@ -340,6 +354,25 @@ const factory: ForgeBackendFactory = async (raw, context) => {
           latest.set(key(j), Math.max(latest.get(key(j)) ?? 0, j.r.id));
         jobs = jobs.filter((j) => latest.get(key(j)) === j.r.id);
       }
+      // Check runs carry no steps; the jobs of their workflow run do.
+      const running = new Set(
+        jobs.flatMap(({ r, w }) =>
+          w && r.status === 'in_progress' ? [w.id] : [],
+        ),
+      );
+      const steps = new Map<number, string | undefined>();
+      await Promise.all(
+        [...running].map(async (id) => {
+          const out = (await api(`/actions/runs/${id}/jobs?per_page=100`)) as {
+            jobs: { id: number; steps?: { name: string; status: string }[] }[];
+          };
+          for (const j of out.jobs)
+            steps.set(
+              j.id,
+              j.steps?.find((st) => st.status === 'in_progress')?.name,
+            );
+        }),
+      );
       const isRequired = (name: string) =>
         rulesUnavailable !== undefined || required.has(name);
       const rows: ForgeCheck[] = [
@@ -348,10 +381,22 @@ const factory: ForgeBackendFactory = async (raw, context) => {
           status: runStatus(r),
           required: isRequired(r.name),
           conclusion: r.conclusion,
-          run_id: w?.id ?? null,
-          // An Actions job's id is its check run's id.
-          job_id: w ? r.id : null,
-          run_started_at: w?.run_started_at ?? null,
+          ...(w
+            ? {
+                run_id: w.id,
+                // An Actions job's id is its check run's id.
+                job_id: r.id,
+                run_started_at: w.run_started_at,
+                job_status: jobStatus(r.status),
+                // GitHub sends a queued job's creation time as its start.
+                started_at:
+                  jobStatus(r.status) === 'queued'
+                    ? null
+                    : (r.started_at ?? null),
+                step:
+                  r.status === 'in_progress' ? (steps.get(r.id) ?? null) : null,
+              }
+            : NO_RUN),
         })),
         ...status.statuses.map((st) => ({
           name: st.context,
@@ -405,9 +450,18 @@ const factory: ForgeBackendFactory = async (raw, context) => {
         allow404: true,
         text: true,
       })) as string | undefined;
-      if (log === undefined)
-        throw new Error(`job ${jobId} is not a job of ${s.repository}`);
-      return tail(log, maxBytes);
+      if (log !== undefined) return tail(log, maxBytes);
+      // GitHub answers 404 for an unfinished job's log too.
+      const job = (await api(`/actions/jobs/${jobId}`, {
+        allow404: true,
+      })) as { status: string } | undefined;
+      if (!job) throw new Error(`job ${jobId} is not a job of ${s.repository}`);
+      const status = jobStatus(job.status);
+      throw new Error(
+        status === 'completed'
+          ? `job ${jobId} of ${s.repository} has finished, but GitHub serves no log for it`
+          : `job ${jobId} of ${s.repository} is still ${status === 'queued' ? 'queued' : 'running'}; its log is available after it finishes`,
+      );
     },
     // A rerun is a new attempt of the same run, so `checks` keeps its run id.
     rerunFailed: async (runId) => {

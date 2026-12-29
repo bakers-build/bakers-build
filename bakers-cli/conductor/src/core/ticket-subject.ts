@@ -1,6 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import type { ConductorLogger } from '@bakers-build/core';
+import {
+  type ConductorLogger,
+  DispatchBlocked,
+  loadRunClone,
+} from '@bakers-build/core';
 import { DEFAULT_AGENT_PROMPT } from '../config.js';
 import type { BbAgent } from '../plugins/agent.js';
 import type {
@@ -31,7 +35,7 @@ import {
 } from './base-branch.js';
 import type { HoldNotices } from './hold-notice.js';
 import { RunSubject } from './run-subject.js';
-import { assertClonable } from './thread-worktree.js';
+import { assertClonable, ticketWorktree } from './thread-worktree.js';
 
 /**
  * Where a conductor keeps its own record of which worktrees have a
@@ -110,6 +114,11 @@ export interface TicketHost {
     has(ticketUuid: string): boolean;
     forget(ticketUuid: string): void;
   };
+  /**
+   * The open threads with their terminal at the ticket, each with the worktree its
+   * agent works in, if any; absent where threads have no place at tickets.
+   */
+  threadsAt?(ticketUuid: string): Promise<{ worktree?: string }[]>;
   /** Runs git work of the checkout one at a time. */
   serialGit<T>(fn: () => Promise<T>): Promise<T>;
   runEnv(
@@ -244,6 +253,7 @@ export class TicketSubject extends RunSubject<ClaimedRun> {
     const { t } = this;
     const { checkoutRoot, logger, workspace } = this.host;
     return this.host.serialGit(async () => {
+      await this.assertNoThreadMoved(runtime);
       // A missing base is created (the parent's branch) or stops the run here, never a silent fallback.
       await ensureBaseBranch(checkoutRoot, t, logger);
       await pickUpThreadBranch(checkoutRoot, t.branchName);
@@ -260,6 +270,34 @@ export class TicketSubject extends RunSubject<ClaimedRun> {
         },
       );
     });
+  }
+
+  /** Holds the run where it would turn the worktree under an open thread into a run clone, or back. */
+  private async assertNoThreadMoved(runtime: RuntimePlugin): Promise<void> {
+    const { t } = this;
+    const isolates = runtime.isolates === true;
+    const path = await this.worktreeUnderThread(isolates);
+    if (!path) return;
+    throw new DispatchBlocked(
+      `a thread about ${t.identifier} is open, and this run would move the worktree ${path} ${isolates ? 'into' : 'out of'} a sandbox. End the thread; the run then starts by itself.`,
+      async () => !(await this.worktreeUnderThread(isolates)),
+      true,
+    );
+  }
+
+  /** The worktree a run would move into or out of a sandbox while a thread is open at it. */
+  private async worktreeUnderThread(
+    isolates: boolean,
+  ): Promise<string | undefined> {
+    const { t, host } = this;
+    if (!host.threadsAt) return undefined;
+    const path = await ticketWorktree(host.checkoutRoot, t.branchName);
+    // A clone takes the folder whatever is checked out there; a clone itself always has the branch.
+    if (path ? !!loadRunClone(path) === isolates : !isolates) return undefined;
+    const threads = await host.threadsAt(t.uuid);
+    return threads.length
+      ? (path ?? threads.find((thread) => thread.worktree)?.worktree)
+      : undefined;
   }
 
   /**
