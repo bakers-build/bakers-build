@@ -82,7 +82,7 @@ jobs:
             sleep 10
           done
 
-          ./vendor/bin/phpcs -d memory_limit=512M --standard=phpcs.xml.dist
+          ./vendor/bin/phpcs -d memory_limit=1G --standard=phpcs.xml.dist
     container: php:8.4
   phpmd:
     runs-on: ${{ fromJSON(vars.RUNNER_CHECKS || '"warp-ubuntu-latest-x64-2x"') }}
