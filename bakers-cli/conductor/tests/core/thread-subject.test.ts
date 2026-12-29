@@ -1158,13 +1158,50 @@ describe('the worktree of an ended thread', () => {
     expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
   });
 
-  it("is someone else's also when the branch appeared during the fetch", async () => {
+  it.each([
+    ['reuses a worktree by its branch', undefined],
+    [
+      'knows a worktree by its path only',
+      () => Promise.reject(new Error(`a branch named '${BRANCH}' exists`)),
+    ],
+  ])("is someone else's also when the branch appeared during the fetch and the workspace %s", async (_name, ensure) => {
     const repo = repository();
+    const { workspace } = repo;
+    if (ensure)
+      repo.workspace = {
+        ensure,
+        remove: workspace.remove.bind(workspace),
+      } as unknown as GitWorkspace;
     const other = join(root, 'other');
     whileAsked(
       repo,
       `env -u GIT_DIR git -C '${repo.checkout}' worktree add -b ${BRANCH} '${other}' ${repo.main} >/dev/null 2>&1 && mkdir '${other}/build' && echo x >'${other}/build/out'`,
     );
+    const s = worktreeThread({}, repo);
+    await s.run();
+    await s.conductor.tick();
+    expect(existsSync(join(other, 'build', 'out'))).toBe(true);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('exists already'),
+      },
+    ]);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  it("is someone else's also when the workspace gives it one that just appeared", async () => {
+    const repo = repository();
+    const { workspace } = repo;
+    const other = join(root, 'other');
+    repo.workspace = {
+      ensure: (...args: Parameters<GitWorkspace['ensure']>) => {
+        repo.git('worktree', 'add', '-q', '-b', BRANCH, other, repo.main);
+        return workspace.ensure(...args);
+      },
+      remove: workspace.remove.bind(workspace),
+    } as unknown as GitWorkspace;
     const s = worktreeThread({}, repo);
     await s.run();
     await s.conductor.tick();
@@ -1175,8 +1212,7 @@ describe('the worktree of an ended thread', () => {
         errorLog: expect.stringContaining('gave no new worktree'),
       },
     ]);
-    expect(existsSync(join(other, 'build', 'out'))).toBe(true);
-    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+    expect(existsSync(other)).toBe(true);
   });
 
   it('is not reported as kept when only closing the run failed, also without the remote', async () => {
@@ -1438,6 +1474,21 @@ describe("a ticket on a thread's branch", () => {
       (r: ReturnType<typeof repository>) =>
         expect(r.git('-C', r.worktree, 'show', ':main.txt')).toBe('staged'),
     ],
+    ...['--skip-worktree', '--assume-unchanged'].map(
+      (flag) =>
+        [
+          `a staged file that was deleted and marked ${flag}`,
+          (r: ReturnType<typeof repository>) => {
+            writeFileSync(join(r.worktree, 'main.txt'), 'staged');
+            r.git('-C', r.worktree, 'add', 'main.txt');
+            r.git('-C', r.worktree, 'update-index', flag, 'main.txt');
+            rmSync(join(r.worktree, 'main.txt'));
+          },
+          /staged/,
+          (r: ReturnType<typeof repository>) =>
+            expect(r.git('-C', r.worktree, 'show', ':main.txt')).toBe('staged'),
+        ] as const,
+    ),
     [
       'what a worktree without a history of its commits may hold',
       (r: ReturnType<typeof repository>) => {

@@ -50,8 +50,11 @@ export async function createThreadWorktree(
   const { checkoutRoot, workspace, logger } = host;
   const { branchName: branch, ticket } = thread;
   const base = threadBase(thread);
-  if (await commitOf(checkoutRoot, `refs/heads/${branch}`))
-    throw new Error(`the branch ${branch} exists already`);
+  const assertNew = async () => {
+    if (await commitOf(checkoutRoot, `refs/heads/${branch}`))
+      throw new Error(`the branch ${branch} exists already`);
+  };
+  await assertNew();
   // A ticket that never ran has no branch on origin yet: it starts at the ticket's base.
   await ensureBaseBranch(
     checkoutRoot,
@@ -75,6 +78,8 @@ export async function createThreadWorktree(
       `the base branch ${base} could not be fetched from origin: ${err.message}`,
     );
   });
+  // Again: the fetch takes long, and a workspace that fails on such a branch does not say so.
+  await assertNew();
   let ws: EnsuredWorkspace;
   onMayExist(true);
   try {
@@ -208,6 +213,8 @@ export async function assertClonable(
   }
 }
 
+const STAGED_ONLY = 'It has staged content that differs from the file on disk.';
+
 /** What a run clone in place of the worktree at `path` would lose. */
 async function lostInClone(
   root: string,
@@ -218,7 +225,18 @@ async function lostInClone(
   if (hidden) return hidden;
   // Staged, then edited or deleted: the clone copies files from disk only.
   if (/^[MARCT][MDT] /m.test(await git(path, 'status', '--porcelain')))
-    return 'It has staged content that differs from the file on disk.';
+    return STAGED_ONLY;
+  // `git status` does not show it for a file it was told not to check.
+  const staged = await git(
+    path,
+    ...['diff', '--cached', '--name-only', '--diff-filter=d', '-z'],
+  );
+  if (
+    staged
+      .split('\0')
+      .some((name) => !lstatSync(join(path, name), { throwIfNoEntry: false }))
+  )
+    return STAGED_ONLY;
   return (await reachable(root, await stoodOn(path), await kept(root, branch)))
     ? undefined
     : 'It has commits that are on no branch.';
