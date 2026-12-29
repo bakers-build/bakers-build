@@ -876,7 +876,7 @@ jq -r "$4" <<<"$body"
   // The commands that do the validating in each job; install and setup lines are not pinned.
   const VALIDATION_COMMANDS: Record<string, string[]> = {
     phpcs: [
-      './vendor/bin/phpcs -d memory_limit=1G --standard=phpcs.xml.dist',
+      './vendor/bin/phpcs -d memory_limit=512M --standard=phpcs.xml.dist',
     ],
     phpmd: [
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd web/modules/custom,web/themes/custom text phpmd.xml.dist --exclude 'tests/*,**/tests/*,**/node_modules/*'",
