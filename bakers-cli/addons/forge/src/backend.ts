@@ -21,6 +21,8 @@ export interface ForgePr {
 
 export type CheckStatus = 'success' | 'pending' | 'failure' | 'missing';
 
+export type JobStatus = 'queued' | 'in_progress' | 'completed';
+
 export interface ForgeCheck {
   readonly name: string;
   readonly status: CheckStatus;
@@ -33,6 +35,12 @@ export interface ForgeCheck {
   /** The id `forge_job_log` reads; null when the row is no job. */
   readonly job_id: number | null;
   readonly run_started_at: string | null;
+  /** Tells a queued job from a running one, both `pending`; null when the row is no job. */
+  readonly job_status: JobStatus | null;
+  /** The job's own start; null while queued and when the row is no job. */
+  readonly started_at: string | null;
+  /** The name of the running step; null when none runs or the forge has no steps. */
+  readonly step: string | null;
 }
 
 /**
