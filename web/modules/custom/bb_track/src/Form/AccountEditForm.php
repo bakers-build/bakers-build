@@ -31,8 +31,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * Opened over the Billing tab or the account's page, a dialog with JavaScript,
  * a plain page without. No ticket field (tickets link on the ticket) and
- * no default switch (Make default is on the account's page). Only the fields of the
- * chosen type and kind render; htmx re-renders them when either changes.
+ * no default switch (Make default is on the account's page). Only the fields
+ * of the chosen type and kind render; htmx re-renders them when either changes.
  * Without JavaScript, Save shows the fields of a changed type first and
  * stores nothing. Add milestone and Remove only rebuild the form from its
  * posted input; Save stores everything together.
