@@ -194,6 +194,10 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
       ->setSetting('max_length', 255)
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 16]);
+    $fields['executor'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Executor'))
+      ->setDescription(new TranslatableMarkup('Plugin id of the executor the runner opens its terminals with, as last reported. Empty: unknown.'))
+      ->setSetting('max_length', 255);
     // Owner-only (AccessFenceHooks); registration never writes it.
     $fields['assignment'] = BaseFieldDefinition::create('list_string')
       ->setLabel(new TranslatableMarkup('Assignment'))

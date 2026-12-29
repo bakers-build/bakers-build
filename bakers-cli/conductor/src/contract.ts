@@ -156,6 +156,7 @@ export type {
   LeftoverTicket,
   OpenThreadRun,
   RunMetrics,
+  RunPlugins,
   RunWriteAttributes,
   SiteToolClient,
   Thread,

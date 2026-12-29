@@ -271,6 +271,31 @@ final class ThreadAccessTest extends KernelTestBase {
   }
 
   /**
+   * The runner's owner alone records where a run works; its readers see it.
+   */
+  public function testOnlyTheRunnersOwnerRecordsExecutorAndRuntime(): void {
+    $member = $this->seated('member', 'guest', ['access content']);
+    $values = ['executor' => 'herdr-core', 'runtime' => 'microsandbox'];
+    foreach (['thread' => $this->runs['a'], 'ticket' => $this->fixture('a', 'bb_run')] as $bundle => $run) {
+      $url = "/jsonapi/bb_run/$bundle/" . $run->uuid();
+      $document = [
+        'data' => ['type' => "bb_run--$bundle", 'id' => $run->uuid(), 'attributes' => $values],
+      ];
+      [$status, $read] = $this->jsonApi($member, 'GET', $url);
+      self::assertSame(200, $status, $bundle);
+      self::assertSame(['executor' => NULL, 'runtime' => NULL], array_intersect_key($read['data']['attributes'], $values), $bundle);
+
+      [$status] = $this->jsonApi($member, 'PATCH', $url, $document);
+      self::assertSame(403, $status, $bundle);
+      [$status] = $this->jsonApi($this->owner, 'PATCH', $url, $document);
+      self::assertSame(200, $status, $bundle);
+
+      [, $read] = $this->jsonApi($member, 'GET', $url);
+      self::assertSame($values, array_intersect_key($read['data']['attributes'], $values), $bundle);
+    }
+  }
+
+  /**
    * The add page makes ticket runs, for an administrator only.
    */
   public function testRunAddPageMakesTicketRunsOnly(): void {
