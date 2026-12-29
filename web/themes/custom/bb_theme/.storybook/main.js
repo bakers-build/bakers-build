@@ -2,26 +2,6 @@ import { join } from 'node:path'
 import { cwd } from 'node:process'
 import tailwindcss from '@tailwindcss/vite'
 
-// Stories name sample pictures by the URL of a placeholder service. Inline them as SVG of the same
-// size, so that they show without network: placehold.co with its colours and text, picsum.photos grey.
-const placeholder = (width, height, background = 'dddddd', color = '999999', text = '') =>
-  `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#${background}"/><text x="50%" y="50%" fill="#${color}" font-family="sans-serif" font-weight="bold" font-size="${height / 4}" text-anchor="middle" dominant-baseline="central">${text.replaceAll('+', ' ')}</text></svg>`,
-  )}`
-const inlinePlaceholders = {
-  name: 'bb-inline-placeholders',
-  enforce: 'post',
-  transform(code) {
-    const inlined = code
-      .replace(
-        /https:\/\/placehold\.co\/(\d+)x(\d+)(?:\/(\w+)\/(\w+))?(?:[./]png)?(?:\?text=([\w+.-]*))?/g,
-        (url, ...parts) => placeholder(...parts.slice(0, 5)),
-      )
-      .replace(/https:\/\/picsum\.photos\/(?:seed\/[\w-]+\/)?(\d+)\/(\d+)/g, (url, width, height) => placeholder(width, height))
-    return inlined === code ? null : { code: inlined, map: null }
-  },
-}
-
 /** @type { import('@storybook/html-vite').StorybookConfig } */
 const config = {
   stories: ['../components/**/*.component.yml'],
@@ -72,7 +52,7 @@ const config = {
   async viteFinal(config) {
     const { mergeConfig } = await import('vite')
     return mergeConfig(config, {
-      plugins: [tailwindcss(), inlinePlaceholders],
+      plugins: [tailwindcss()],
     })
   },
 }
