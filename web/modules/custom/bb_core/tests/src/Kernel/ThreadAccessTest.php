@@ -205,8 +205,10 @@ final class ThreadAccessTest extends KernelTestBase {
     $read = function (int $after): array {
       [$status, $document] = $this->jsonApi($this->owner, 'GET', '/jsonapi/bb_run/thread?' . http_build_query([
         'filter' => [
-          'thread' => ['condition' => ['path' => 'thread_id.id', 'operator' => '=', 'value' => $this->threads['a']->uuid()]],
-          'after' => ['condition' => ['path' => 'drupal_internal__id', 'operator' => '>', 'value' => $after]],
+          'thread_id.id' => $this->threads['a']->uuid(),
+          'after' => [
+            'condition' => ['path' => 'drupal_internal__id', 'operator' => '>', 'value' => $after],
+          ],
         ],
         'fields' => ['bb_run--thread' => 'drupal_internal__id,agent,worktree_path'],
         'sort' => 'drupal_internal__id',
