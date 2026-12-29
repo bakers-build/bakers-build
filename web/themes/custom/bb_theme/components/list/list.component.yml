@@ -286,6 +286,7 @@ props:
                     - rendered
                     - status
                     - time
+                    - stack
                   title: Cell kind
 slots:
   rows:

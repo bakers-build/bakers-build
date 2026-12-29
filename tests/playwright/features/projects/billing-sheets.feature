@@ -11,8 +11,8 @@ Feature: Leads bill the open time of a billing account in billing sheets
     And the lead drafts a billing sheet of project "Billing sheets world" for "2026-12-08"
     When I open that billing sheet
     Then the page shows "north-member"
-    And the page shows "Sheet bread"
-    And the page shows "1:30"
+    And the billing sheet row "No ticket" reads "1.5 h" under "Hours"
+    And the page shows "Billing locks the 1 worklog of this sheet."
     When I press "Bill" on the billing sheet and confirm with the reference "INV-418"
     Then the billing sheet is billed with the reference "INV-418"
     And the billing sheet page shows the reference "INV-418"
@@ -22,8 +22,7 @@ Feature: Leads bill the open time of a billing account in billing sheets
   Scenario: A lead creates a sheet from the Budgets tab
     Given I am logged in as the account "north-lead"
     When I create a sheet for "Billing sheets world" in the Budgets tab
-    Then the page shows "Sheet bread"
-    And the page shows "Sheet cake"
+    Then the billing sheet row "No ticket" reads "2.0 h" under "Hours"
     And the billing sheet page shows the state "Draft"
     When I open the Budgets tab
     Then the billing account "Billing sheets world" offers no sheet
@@ -37,6 +36,18 @@ Feature: Leads bill the open time of a billing account in billing sheets
     Then the billing sheet is voided
     And the billing sheet page shows the state "Voided"
     And the worklogs of project "Billing sheets world" are open again
+
+  Scenario: A lead finds a sheet through the list's filters
+    Given I am logged in as the account "north-lead"
+    And the lead drafts a billing sheet of project "Billing sheets world" for "2026-12-08"
+    When I open the billing sheet list
+    And I filter the billing sheets by the account of project "Billing sheets world"
+    And I show the billing sheets in the state "Draft"
+    Then the billing sheet list shows only that sheet
+    When I reload the page
+    Then the billing sheet list shows only that sheet
+    When I show the billing sheets in the state "Billed"
+    Then the page shows "There is no billed billing sheet for Billing sheets world"
 
   Scenario: Billed time is read-only for its author
     Given I am logged in as the account "north-lead"

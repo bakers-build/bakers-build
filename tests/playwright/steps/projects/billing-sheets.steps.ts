@@ -8,6 +8,7 @@ import { createBdd } from 'playwright-bdd';
 import { openInDialog } from '../../support/dialog';
 import { php } from '../../support/drush';
 import { callTool } from '../../support/mcp';
+import { pickOption } from '../../support/picker';
 import { markDocument } from '../../support/shell';
 
 const { After } = createBdd(test);
@@ -40,6 +41,25 @@ Given('the lead bills that sheet as {string}', async ({ page }, reference: strin
 When('I open that billing sheet', async ({ page }) => {
   await page.goto(`/bakers/billing-sheets/${sheetUuid}`);
   await markDocument(page);
+});
+
+When('I open the billing sheet list', async ({ page }) => {
+  await page.goto('/bakers/insights/billing-sheets');
+});
+
+When('I filter the billing sheets by the account of project {string}', async ({ page }, project: string) => {
+  await pickOption(page, 'main', 'Account', project);
+  await expect(page).toHaveURL(/filter%5Baccount%5D|filter\[account\]/);
+});
+
+When('I show the billing sheets in the state {string}', async ({ page }, state: string) => {
+  await page.locator('[data-segmented-control][aria-label="State"]').getByRole('link', { name: state, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`state=${state.toLowerCase()}`));
+});
+
+Then('the billing sheet list shows only that sheet', async ({ page }) => {
+  await expect(page.locator('table tbody tr')).toHaveCount(1);
+  await expect(page.locator(`table a[href$="/billing-sheets/${sheetUuid}"]`)).toBeVisible();
 });
 
 When('I open the Budgets tab', async ({ page }) => {
@@ -93,11 +113,11 @@ Then('the billing sheet page shows the state {string}', async ({ page }, state: 
   await expect(page.locator('[data-component-id="bb_theme:badge"]').getByText(state, { exact: true }).first()).toBeVisible();
 });
 
-Then('the billing report row {string} reads {string} under {string}', async ({ page }, row: string, value: string, column: string) => {
+Then('the billing report/sheet row {string} reads {string} under {string}', async ({ page }, row: string, value: string, column: string) => {
   const table = page.getByRole('table');
   const headers = (await table.getByRole('columnheader').allInnerTexts()).map((h) => h.trim());
   const index = headers.indexOf(column);
-  expect(index, `No billing report column "${column}" in ${headers.join(', ')}`).toBeGreaterThan(-1);
+  expect(index, `No column "${column}" in ${headers.join(', ')}`).toBeGreaterThan(-1);
   const cells = table.getByRole('row').filter({ hasText: row }).last().locator('th, td');
   await expect(cells.nth(index)).toContainText(value);
 });

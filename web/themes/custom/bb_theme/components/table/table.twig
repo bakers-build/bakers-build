@@ -175,7 +175,7 @@
       <a class="text-body text-link underline underline-offset-2 max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring break-all" href="{{ c.url|default('#') }}" target="_blank" rel="noopener noreferrer">{{ c.value }}</a>
     {%- else -%}
     {#- With `hx` it opens a dialog; it is an action then, so it is underlined at rest. #}
-    <a class="{{ c.mono ? 'font-mono text-data' : 'text-body' }} text-text {{ c.hx ? 'underline underline-offset-2 hover:decoration-2' : 'no-underline hover:underline' }} max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"{% if c.full_load %} data-hx-boost="false"{% endif %}{% if c.aria_label %} aria-label="{{ c.aria_label }}"{% endif %}{% if c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% if c.autofocus %} autofocus{% endif %}{% for key in ['get', 'target', 'select', 'swap'] %}{% if c.hx[key] is defined and c.hx[key] is not empty %} data-hx-{{ key }}="{{ c.hx[key] }}"{% endif %}{% endfor %} href="{{ c.url|default('#') }}">{{ c.value }}</a>
+    <a class="{{ c.mono ? 'font-mono text-data' : 'text-body' }} text-text group-data-[emphasis=muted]:text-text-light {{ c.hx ? 'underline underline-offset-2 hover:decoration-2' : 'no-underline hover:underline' }} max-md:inline-flex max-md:items-center max-md:min-h-touch max-md:min-w-touch focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"{% if c.full_load %} data-hx-boost="false"{% endif %}{% if c.aria_label %} aria-label="{{ c.aria_label }}"{% endif %}{% if c.described_by %} aria-describedby="{{ c.described_by }}"{% endif %}{% if c.autofocus %} autofocus{% endif %}{% for key in ['get', 'target', 'select', 'swap'] %}{% if c.hx[key] is defined and c.hx[key] is not empty %} data-hx-{{ key }}="{{ c.hx[key] }}"{% endif %}{% endfor %} href="{{ c.url|default('#') }}">{{ c.value }}</a>
     {%- endif -%}
   {%- elseif c.kind == 'badge' -%}
     {#- With `url` a badge is a linked chip; hover dims it, because underline
@@ -197,6 +197,7 @@
       outlined: c.outlined|default(false),
       appearance: c.appearance|default('soft'),
       pulse: c.pulse|default(false),
+      struck: c.struck|default(false),
     }|merge(c.outlined|default(false) ? { size: 'lg' } : {}), with_context = false) }}
     {%- if c.url is defined and c.url is not empty %}</a>{% endif -%}
   {%- elseif c.kind == 'person' -%}
@@ -703,10 +704,12 @@
       </tr>
       {% else %}
       {% set row_classes = ['group', 'transition-colors', 'duration-fast', 'hover:bg-app'] %}
+      {#- Text colour is set on the cells' own spans, so the row reaches into them; a link reads data-emphasis. #}
+      {% if row.emphasis == 'muted' %}{% set row_classes = row_classes|merge(['[&_span]:text-text-light']) %}{% endif %}
       {% if row.accent in ['wait', 'critical'] %}{% set row_classes = row_classes|merge(['bg-state-unassigned-tint']) %}{% endif %}
       {% if row.total %}{% set row_classes = row_classes|merge(['bg-app']) %}{% endif %}
       {% if stack %}{% set row_classes = row_classes|merge(['max-lg:flex', 'max-lg:flex-wrap', 'max-lg:items-baseline', 'max-lg:py-inline-xs']|merge(row.errors ? [] : ['max-lg:border-b', 'max-lg:border-border-2'])) %}{% endif %}
-      <tr data-table-row class="{{ row_classes|join(' ') }}"{% if row.url %} data-row-url="{{ row.url }}"{% endif %}>
+      <tr data-table-row{% if row.emphasis %} data-emphasis="{{ row.emphasis }}"{% endif %} class="{{ row_classes|join(' ') }}"{% if row.url %} data-row-url="{{ row.url }}"{% endif %}>
         {% for column in columns %}
           {%- set c = row.cells[column.key]|default(null) -%}
           {#- A row-header column names its row for assistive technology and

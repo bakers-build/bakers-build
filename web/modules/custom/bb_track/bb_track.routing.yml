@@ -214,7 +214,7 @@ bb_track.workspace.billing_sheets:
   defaults:
     _controller: '\Drupal\bb_track\Controller\BillingSheetController::workspaceList'
     _title: 'Insights'
-    _description: 'The billing sheets of this workspace.'
+    _description: 'The billing sheets of this workspace: a draft can still change, a billed sheet is locked.'
   methods: [GET]
   requirements:
     _bb_workspace_permission: 'view bakers figure workspace_overview'
@@ -238,8 +238,8 @@ entity.bb_track_billing_sheet.canonical:
   path: '/_workspace/{bb_workspace}/billing-sheets/{bb_track_billing_sheet}'
   defaults:
     _controller: '\Drupal\bb_track\Controller\BillingSheetController::detail'
-    _title: 'Billing sheet'
-    _description: 'The time, totals and budget of this billing sheet.'
+    _title_callback: '\Drupal\bb_track\Controller\BillingSheetController::title'
+    _description: 'The time, tickets and amount of this billing sheet.'
   methods: [GET]
   requirements:
     _bb_workspace_permission: 'view bakers figure workspace_overview'
