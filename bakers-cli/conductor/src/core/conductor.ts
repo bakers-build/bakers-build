@@ -53,6 +53,7 @@ import type {
   OpenThreadRun,
   RunMetrics,
   Thread,
+  ThreadPlace,
   ThreadRemote,
   Ticket,
   UncleanTicket,
@@ -99,6 +100,7 @@ import { ThreadSubject } from './thread-subject.js';
 import {
   removeThreadWorktree,
   type ThreadWorktreeHost,
+  ticketWorktree,
 } from './thread-worktree.js';
 import {
   bootstrapStateFileOf,
@@ -438,6 +440,8 @@ export class Conductor {
    * shortcut: lost on a restart, record it on the server if a branch clash ever happens in practice.
    */
   private readonly threadsWithoutWorktree = new Set<string>();
+  /** Tickets whose worktree is being removed: a thread that starts now takes the checkout. */
+  private readonly tearingDown = new Set<string>();
   private readonly workspace: BbWorkspace;
   private readonly agents: ResolvedAgent[];
   private readonly logger: ConductorLogger;
@@ -1240,8 +1244,9 @@ export class Conductor {
         worktreePath !== this.checkoutRoot &&
         worktreePath !== path
       ) {
-        const branchName = await threads.branchOf(threadUuid);
-        if (branchName)
+        const { branchName } = await threads.placeOf(threadUuid);
+        // Without one it stood in its ticket's worktree, which stays as it is.
+        if (branchName) {
           kept = await this.serialGit(() =>
             removeThreadWorktree(
               this.threadWorktrees(),
@@ -1249,9 +1254,10 @@ export class Conductor {
               worktreePath,
             ),
           );
-        if (worktreePath) {
-          this.config.runtime_isolation?.delete(worktreePath);
-          this.config.runtime_env_command?.delete(worktreePath);
+          if (worktreePath) {
+            this.config.runtime_isolation?.delete(worktreePath);
+            this.config.runtime_env_command?.delete(worktreePath);
+          }
         }
       }
       if (reason !== undefined) {
@@ -1908,13 +1914,12 @@ export class Conductor {
   }
 
   private async enqueueReap(): Promise<void> {
-    const tickets = await this.withoutOpenThreads(
-      await this.remote.fetchUncleanedTickets(this.id),
-    );
+    const unclean = await this.remote.fetchUncleanedTickets(this.id);
     // Off the list: cleaned or reopened. A later close starts over.
     for (const uuid of this.teardowns.keys())
-      if (!tickets.some((t) => t.ticketUuid === uuid))
+      if (!unclean.some((t) => t.ticketUuid === uuid))
         this.teardowns.delete(uuid);
+    const tickets = await this.withoutOpenThreads(unclean);
     for (const t of tickets) {
       if (Date.now() < (this.teardowns.get(t.ticketUuid)?.nextAt ?? 0))
         continue;
@@ -1952,27 +1957,86 @@ export class Conductor {
     }
   }
 
-  /** Leaves out tickets whose branch, and so whose worktree, an open thread still uses. */
+  /** Whether threads open at their ticket's worktree here. */
+  private get placesThreads(): boolean {
+    return this.threadExecutor?.capabilities().placesThreads === true;
+  }
+
+  /** What this runner's open threads are bound to. */
+  private async openPlaces(
+    threads: ThreadRemote,
+  ): Promise<(ThreadPlace & { run: OpenThreadRun })[]> {
+    const runs = await threads.openRuns(this.id);
+    return Promise.all(
+      runs.map(async (run) => ({
+        ...(await threads.placeOf(run.threadUuid)),
+        run,
+      })),
+    );
+  }
+
+  /**
+   * See {@link TicketHost.threadsAt}.
+   * shortcut: also lists one that opened in the checkout because the ticket had no worktree then; record the place on the run if that wait matters.
+   */
+  private async threadsAt(
+    ticketUuid: string,
+  ): Promise<{ worktree?: string }[]> {
+    const { threads } = this.remote;
+    if (!threads || !this.placesThreads) return [];
+    return (await this.openPlaces(threads))
+      .filter((p) => !p.branchName && p.ticketUuid === ticketUuid)
+      .map(({ run: { threadUuid, worktreePath: path } }) =>
+        path &&
+        path !== this.checkoutRoot &&
+        path !== threadCopy(threadUuid).path &&
+        existsSync(path)
+          ? { worktree: path }
+          : {},
+      );
+  }
+
+  /** See {@link ThreadHost.ticketPlace}. */
+  private async ticketPlace(
+    threads: ThreadRemote,
+    { uuid, branchName }: { uuid: string; branchName: string },
+  ): Promise<string | undefined> {
+    if (!this.placesThreads || this.tearingDown.has(uuid)) return undefined;
+    // Another thread's own worktree goes, with its workspace, when that thread ends.
+    if (
+      branchName.startsWith(THREAD_BRANCH_PREFIX) &&
+      (await this.openPlaces(threads)).some((p) => p.branchName === branchName)
+    )
+      return undefined;
+    return ticketWorktree(this.checkoutRoot, branchName);
+  }
+
+  /** Leaves out tickets whose worktree an open thread still uses: as its own, or as its place. */
   private async withoutOpenThreads(
     tickets: UncleanTicket[],
   ): Promise<UncleanTicket[]> {
     const { threads } = this.remote;
     const onThread = (t: UncleanTicket) =>
       t.branchName.startsWith(THREAD_BRANCH_PREFIX);
-    if (!threads || !tickets.some(onThread)) return tickets;
+    const places = this.placesThreads;
+    const affected = (t: UncleanTicket) => places || onThread(t);
+    if (!threads || !tickets.some(affected)) return tickets;
     try {
-      const branches = await Promise.all(
-        (await threads.openRuns(this.id)).map((r) =>
-          threads.branchOf(r.threadUuid),
-        ),
+      const open = await this.openPlaces(threads);
+      return tickets.filter(
+        (t) =>
+          !open.some((p) =>
+            p.branchName
+              ? p.branchName === t.branchName
+              : places && p.ticketUuid === t.ticketUuid,
+          ),
       );
-      return tickets.filter((t) => !branches.includes(t.branchName));
     } catch (err) {
       this.logger.warn(
         { err: String(err) },
-        'open threads unknown: tickets on a thread branch are not cleaned up yet',
+        'open threads unknown: tickets a thread may use are not cleaned up yet',
       );
-      return tickets.filter((t) => !onThread(t));
+      return tickets.filter((t) => !affected(t));
     }
   }
 
@@ -2011,10 +2075,18 @@ export class Conductor {
    * failed commit backup holds up both, since each could take the commits along.
    */
   private async reapOne(t: UncleanTicket): Promise<void> {
-    const s = this.teardowns.get(t.ticketUuid) ?? newTeardown();
-    this.teardowns.set(t.ticketUuid, s);
-    if (await this.tearDown(t, s)) this.teardowns.delete(t.ticketUuid);
-    else retryLater(s);
+    this.tearingDown.add(t.ticketUuid);
+    try {
+      // A thread may have opened there since the list was made; from here on none does.
+      if (this.placesThreads && !(await this.withoutOpenThreads([t])).length)
+        return;
+      const s = this.teardowns.get(t.ticketUuid) ?? newTeardown();
+      this.teardowns.set(t.ticketUuid, s);
+      if (await this.tearDown(t, s)) this.teardowns.delete(t.ticketUuid);
+      else retryLater(s);
+    } finally {
+      this.tearingDown.delete(t.ticketUuid);
+    }
   }
 
   /** Whether every step is accounted for and the ticket flagged cleaned. */
@@ -2556,6 +2628,7 @@ export class Conductor {
       agents: this.agents,
       runtimes: this.runtimes,
       ...this.threadWorktrees(),
+      ticketPlace: (ticket) => this.ticketPlace(threads, ticket),
       serialGit: (fn) => this.serialGit(fn),
       projectEnv: (project, runUuid) =>
         this.projectEnv(project, runUuid, this.runTraits(runUuid)),
@@ -2587,6 +2660,9 @@ export class Conductor {
         has: (uuid) => this.loadFrozenSeen().has(uuid),
         forget: (uuid) => this.forgetFrozen(uuid),
       },
+      ...(this.placesThreads
+        ? { threadsAt: (uuid: string) => this.threadsAt(uuid) }
+        : {}),
       serialGit: (fn) => this.serialGit(fn),
       runEnv: (...args) => this.runEnv(...args),
       runSlot: (...args) => this.runSlot(...args),
@@ -2804,7 +2880,7 @@ export class Conductor {
     // Before the first hook, so this dispatch's hooks never run in an earlier runtime;
     // kept past the run: after_run, after_done and operator links still run there.
     // The checkout itself is no run's own, so a run in it decides nothing for others.
-    if (ws.path !== this.checkoutRoot) {
+    if (ws.path !== this.checkoutRoot && !subject.isGuest) {
       this.config.runtime_isolation?.set(
         ws.path,
         runtimeTraits(this.runtimePlugin(run.runUuid)),

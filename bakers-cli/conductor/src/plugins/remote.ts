@@ -154,14 +154,20 @@ export interface KeptWorktree {
   reason: string;
 }
 
+/** The branch of a thread's own worktree and the ticket it is about. */
+export interface ThreadPlace {
+  branchName?: string;
+  ticketUuid?: string;
+}
+
 /** What a runner reads and writes for threads. */
 export interface ThreadRemote
   extends Pick<BbRemote, 'markRunning' | 'saveWorktree' | 'savePlugins'> {
   /** Ends the run with its reason; it stays open until {@link closeRun}. */
   markFailed(runUuid: string, errorLog: string): Promise<void>;
   get(threadUuid: string): Promise<Thread>;
-  /** The thread's branch alone, also when its ticket cannot be read. */
-  branchOf(threadUuid: string): Promise<string | undefined>;
+  /** What the thread is bound to, also when its ticket cannot be read. */
+  placeOf(threadUuid: string): Promise<ThreadPlace>;
   /** This conductor's thread runs that are not closed; none on a server without threads. */
   openRuns(conductorId: string): Promise<OpenThreadRun[]>;
   /**

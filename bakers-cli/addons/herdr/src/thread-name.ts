@@ -13,6 +13,11 @@ export function threadName(thread: Thread): string {
   return `Thread: ${thread.title} · ${threadToken(thread.uuid)}`;
 }
 
+/** Whether `name` is the terminal of any thread. */
+export function isAnyThreadName(name: unknown): boolean {
+  return typeof name === 'string' && /^Thread: .* · [0-9a-f]{8}$/s.test(name);
+}
+
 /** Whether `name` is a terminal {@link threadName} named for this thread. */
 export function isThreadName(name: unknown, uuid: string): boolean {
   return (

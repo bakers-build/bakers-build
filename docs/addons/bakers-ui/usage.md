@@ -60,7 +60,7 @@ The *current runner* is your own runner of the checkout you opened `bakers ui` i
 | `n` | Threads; Overview of an epic or a ticket with children | Asks for a title, up to 255 characters, then creates and starts the thread on the current runner and opens it. Without a running one the form says why and saves nothing. |
 | `x` | Thread that has not ended, on your runner of this checkout | Ends it after a confirmation, also while that runner is offline. |
 
-- **Running** shows the name of its terminal. Look for the id at the end in your terminal client; herdr-core writes the rest differently. `bakers ui` opens no terminal itself. While the runner is offline, the state is marked *not checked*.
+- **Running** shows the name of its terminal. Look for the id at the end in your terminal client, in herdr [in the place its work belongs](#where-herdr-opens-a-thread); herdr-core writes the rest differently. `bakers ui` opens no terminal itself. While the runner is offline, the state is marked *not checked*.
 - **New** means created but not started. The refusal is shown once, right after creating; end the thread and create another.
 - Threads on any other runner are listed without actions, your own ones included.
 
@@ -70,3 +70,15 @@ A running thread whose terminal is gone, for example because you closed it, ends
 - After a restart of the machine or of the terminal client the agent is gone. If the client restores the terminal with an empty shell, as herdr can, the thread stays *running* until you end it.
 - End your running threads before you change the runner's executor or herdr session. The runner looks only in the new place, so it would end them.
 - If the terminal client cannot be asked, the thread stays *running*. So does one whose agent quit in a terminal that is still open.
+
+### Where herdr opens a thread
+
+[herdr](/addons/herdr#threads) opens a thread where its work belongs, without taking the focus:
+
+| Thread | Place | Ending it closes |
+|---|---|---|
+| of the project, also in a sandbox copy | a tab in the workspace of the main checkout | its tab |
+| [about a ticket](/get-started/daily-work/talk-about-a-ticket) | a tab in the workspace of the ticket's worktree, beside its runs; without a worktree on this machine, in the main checkout | its tab |
+| with [its own worktree](/get-started/daily-work/give-a-thread-a-worktree), also about a ticket | an entry of its own below the main checkout | its workspace |
+
+If the workspace is not open, the runner opens it. It stays when the thread ends, also when the thread's tab was the last one: a plain tab takes its place. A thread that an earlier version opened in a workspace of its own is still found and closed.
