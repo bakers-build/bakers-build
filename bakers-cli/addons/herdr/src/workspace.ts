@@ -16,6 +16,7 @@ import type {
   WorkspacePlugin,
   WorktreeTeardown,
 } from '@bakers-build/conductor/contract';
+import { THREAD_BRANCH_PREFIX } from '@bakers-build/conductor/contract';
 import type { ConductorLogger } from '@bakers-build/core';
 import { exec, loadRunClone } from '@bakers-build/core';
 import { isRecord, parseJson } from './pane-layout.js';
@@ -23,6 +24,7 @@ import { deriveHerdrRoot, type RootGitExec } from './root-anchor.js';
 import { resolveBaseRef } from './shared.js';
 import {
   closeCloneWorkspace,
+  normPath,
   openCloneWorkspace,
   removeHerdrWorktree,
   type WorktreeEntry,
@@ -97,6 +99,10 @@ function parseWorktreeList(output: string): WorktreeEntry[] {
     }));
 }
 
+/** Git lists real paths, the configured root may be a symlink. */
+const realPath = (path: string) =>
+  existsSync(path) ? realpathSync(path) : normPath(path);
+
 /** Parse `worktree create`/`worktree open` → the created/opened worktree path. */
 function parseWorktreePath(output: string, command: string): string {
   const parsed = parseJson(output, command);
@@ -161,12 +167,13 @@ export class HerdrWorkspace implements BbWorkspace {
     const worktrees = parseWorktreeList(
       await this.execHerdr(['worktree', 'list', '--cwd', this.root, '--json']),
     );
-    // By its path too: during a rebase Git names no branch.
-    const own = resolve(this.root, this.worktreeDir, branch);
-    const ownPath = existsSync(own) ? realpathSync(own) : own;
+    const own = realPath(resolve(this.root, this.worktreeDir, branch));
+    // A thread may leave its worktree on no branch, as in a paused rebase.
     const existing =
       worktrees.find((w) => w.branch === branch) ??
-      worktrees.find((w) => w.path === ownPath);
+      (branch.startsWith(THREAD_BRANCH_PREFIX)
+        ? worktrees.find((w) => !w.branch && realPath(w.path) === own)
+        : undefined);
 
     if (existing) {
       // Reuse: an existing worktree is never re-created, so created=false — the
@@ -181,7 +188,7 @@ export class HerdrWorkspace implements BbWorkspace {
             'open',
             '--cwd',
             this.root,
-            ...(existing.branch === branch
+            ...(existing.branch
               ? ['--branch', branch]
               : ['--path', existing.path]),
             '--no-focus',
@@ -226,7 +233,7 @@ export class HerdrWorkspace implements BbWorkspace {
       // killed every dispatch with an unattributable herdr exit 1. `resolve`
       // (not `join`) so an absolute `worktreeDir` override still wins.
       '--path',
-      own,
+      resolve(this.root, this.worktreeDir, branch),
       '--no-focus',
       '--json',
     ]);

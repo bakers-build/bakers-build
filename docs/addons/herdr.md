@@ -15,7 +15,7 @@ The reference below explains the commands and configuration changes.
 
 ## Setup
 
-Install herdr using its [installation guide](https://herdr.dev/docs/install/). bakers.build requires version 0.7 or later on the runner's `PATH`.
+Install herdr using its [installation guide](https://herdr.dev/docs/install/). bakers.build requires version 0.7.1 or later on the runner's `PATH`.
 
 ```sh
 herdr --version

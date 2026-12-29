@@ -271,8 +271,8 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     if (first) return this.reopen(first);
     if (branchName) {
       const ws = await host.serialGit(() =>
-        createThreadWorktree(host, { ...t, branchName }, () => {
-          this.mayHaveWorktree = true;
+        createThreadWorktree(host, { ...t, branchName }, (mayExist) => {
+          this.mayHaveWorktree = mayExist;
         }),
       );
       this.worktree = { path: ws.path, branch: branchName, own: true };

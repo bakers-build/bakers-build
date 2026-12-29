@@ -463,6 +463,50 @@ describe("a ticket's Threads tab", () => {
   });
 });
 
+describe('the create key of a Threads tab', () => {
+  const mine = {};
+  const foreign = { owner: 'someone' };
+  it.each([
+    ['project', 'shows', mine, foreign],
+    ['project', 'hides', foreign, mine],
+    ['ticket', 'shows', mine, foreign],
+    ['ticket', 'hides', foreign, mine],
+  ])("on a %s's tab, a late answer of the one left before never %s it", async (tab, _name, left, shown) => {
+    const at = (id: string, runner: Site['runner']) => {
+      const site = { runner, tools: listOf([]) };
+      const { context } = tab === 'ticket' ? openTicket(site) : open(site);
+      return {
+        ...context,
+        params: { ...context.params, [`${tab}Id`]: id },
+      } as ScreenContext;
+    };
+    const first = at('k1', left);
+    const second = at('k2', shown);
+    const { screen } = await show(
+      tab === 'ticket' ? new TicketThreadsScreen() : new ThreadsScreen(),
+      first,
+    );
+    let answer = (_: Record<string, unknown>) => {};
+    vi.mocked(
+      (first.services as { client: DropshClient }).client.callTool,
+    ).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    void screen.reload(first);
+    await settle();
+    screen.leave();
+    const { keys: keysAtSecond } = await show(screen, second);
+    const before = keysAtSecond();
+    expect(before.includes('n new thread')).toBe(shown === mine);
+    answer({ threads: [], next_offset: null });
+    await settle();
+    expect(keysAtSecond()).toBe(before);
+  });
+});
+
 describe("the threads on a ticket's Overview", () => {
   it.each([
     ['an epic', ticketOf('epic')],

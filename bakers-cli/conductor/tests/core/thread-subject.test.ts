@@ -20,6 +20,8 @@ import {
   fakeRemote,
   fakeWorkspace,
 } from '@bakers-build/addon-fake';
+import { HerdrWorkspace } from '@bakers-build/addon-herdr';
+import { OrcaWorkspace } from '@bakers-build/addon-orca';
 import { GitWorkspace } from '@bakers-build/addon-workspace-git';
 import type {
   BbAgent,
@@ -664,10 +666,10 @@ describe('a thread with its own worktree', () => {
       /could not be fetched from origin/,
     ],
     [
-      'its branch exists already',
+      'its branch already exists',
       {},
       (repo: ReturnType<typeof repository>) => repo.git('branch', BRANCH),
-      /exists already/,
+      /already exists/,
     ],
     [
       'the worktree cannot be added',
@@ -1136,11 +1138,176 @@ describe('the worktree of an ended thread', () => {
     await s.conductor.tick();
     expect(run).toMatchObject({
       closed: true,
-      errorLog: expect.stringContaining('exists already'),
+      errorLog: expect.stringContaining('already exists'),
     });
     expect(run).not.toHaveProperty('worktreeKept');
     expect(existsSync(other)).toBe(true);
     expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  it("is someone else's also for a second cleanup that was queued meanwhile", async () => {
+    const repo = repository();
+    const other = join(root, 'other');
+    repo.git('worktree', 'add', '-q', '-b', BRANCH, other, 'origin/main');
+    mkdirSync(join(other, 'build'));
+    writeFileSync(join(other, 'build', 'out'), 'x');
+    const s = worktreeThread({}, repo);
+    const { cleanupRun } = s.threads.executor;
+    s.threads.executor.cleanupRun = async (...args) => {
+      s.threads.executor.cleanupRun = cleanupRun;
+      await cleanupRun?.(...args);
+      await s.conductor.produce();
+    };
+    await s.run();
+    await s.conductor.tick();
+    expect(s.threads.ended).toHaveLength(2);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', closed: true },
+    ]);
+    expect(existsSync(join(other, 'build', 'out'))).toBe(true);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  /** herdr and Orca are simulated on the real repository; Git and origin are real. */
+  const workspaces: [
+    string,
+    (r: ReturnType<typeof repository>) => BbWorkspace,
+  ][] = [
+    ['git', (r) => r.workspace],
+    [
+      'herdr',
+      (r) =>
+        new HerdrWorkspace({
+          root: r.checkout,
+          execHerdr: async ([, command, ...args]) => {
+            const value = (flag: string) => args[args.indexOf(flag) + 1] ?? '';
+            const path = value('--path');
+            if (command === 'list')
+              return JSON.stringify({
+                result: {
+                  worktrees: r
+                    .git('worktree', 'list', '--porcelain')
+                    .split('\n\n')
+                    .map((entry) => ({
+                      path: entry.match(/^worktree (.+)$/m)?.[1],
+                      branch: entry.match(/^branch refs\/heads\/(.+)$/m)?.[1],
+                      open_workspace_id: entry.match(/^worktree (.+)$/m)?.[1],
+                    })),
+                },
+              });
+            if (command === 'remove')
+              return r.git(
+                'worktree',
+                'remove',
+                '--force',
+                value('--workspace'),
+              );
+            if (command !== 'create') throw new Error(`no ${command} here`);
+            const branch = value('--branch');
+            r.git(
+              ...['worktree', 'add', '-q', path],
+              ...(r.git('branch', '--list', branch)
+                ? [branch]
+                : ['-b', branch, value('--base')]),
+            );
+            return JSON.stringify({ result: { worktree: { path } } });
+          },
+        }),
+    ],
+    [
+      'Orca',
+      (r) =>
+        new OrcaWorkspace({
+          root: r.checkout,
+          execOrca: async (args) => {
+            if (args[1] === 'rm')
+              r.git(
+                'worktree',
+                'remove',
+                '--force',
+                `${args[3]}`.slice('path:'.length),
+              );
+            return args[0] === 'status' ? { runtime: { reachable: true } } : {};
+          },
+        }),
+    ],
+  ];
+
+  /** Someone else makes a worktree on the thread's branch when origin is asked for the nth time. */
+  function takenAtRequest(repo: ReturnType<typeof repository>, nth: number) {
+    const other = join(root, 'other');
+    const asked = join(root, 'asked');
+    whileAsked(
+      repo,
+      `echo >>'${asked}'; [ "$(wc -l <'${asked}')" -eq ${nth} ] && env -u GIT_DIR git -C '${repo.checkout}' worktree add -b ${BRANCH} '${other}' ${repo.main} >/dev/null 2>&1 && mkdir '${other}/build' && echo x >'${other}/build/out' && touch '${root}/taken'`,
+    );
+    return other;
+  }
+
+  it.each(
+    workspaces,
+  )("is someone else's also when the branch appeared during the runner's fetch, with %s", async (_name, workspaceOf) => {
+    const repo = repository();
+    const other = takenAtRequest(repo, 1);
+    const s = worktreeThread(
+      {},
+      { ...repo, workspace: workspaceOf(repo) as GitWorkspace },
+    );
+    await s.run();
+    await s.conductor.tick();
+    expect(existsSync(join(other, 'build', 'out'))).toBe(true);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('already exists'),
+      },
+    ]);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  it.each(
+    workspaces,
+  )('leaves nobody else the branch once the workspace makes it, with %s', async (_name, workspaceOf) => {
+    const repo = repository();
+    // The runner asks origin twice; from then on it is the workspace.
+    takenAtRequest(repo, 3);
+    const s = worktreeThread(
+      {},
+      { ...repo, workspace: workspaceOf(repo) as GitWorkspace },
+    );
+    await s.run();
+    await s.conductor.tick();
+    expect(existsSync(join(root, 'taken'))).toBe(false);
+    expect(s.remote.threadRuns).toMatchObject([{ state: 'running' }]);
+    expect(s.threads.started).toMatchObject([{ workspacePath: repo.worktree }]);
+    expect(repo.git('-C', repo.worktree, 'branch', '--show-current')).toBe(
+      BRANCH,
+    );
+  });
+
+  it("is someone else's also when the branch was checked out before the workspace came to it", async () => {
+    const repo = repository();
+    const { workspace } = repo;
+    const other = join(root, 'other');
+    repo.workspace = {
+      ensure: (...args: Parameters<GitWorkspace['ensure']>) => {
+        repo.git('worktree', 'add', '-q', other, BRANCH);
+        return workspace.ensure(...args);
+      },
+      remove: workspace.remove.bind(workspace),
+    } as unknown as GitWorkspace;
+    const s = worktreeThread({}, repo);
+    await s.run();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('gave no new worktree'),
+      },
+    ]);
+    expect(existsSync(other)).toBe(true);
   });
 
   it('is not reported as kept when only closing the run failed, also without the remote', async () => {
@@ -1379,6 +1546,67 @@ describe("a ticket on a thread's branch", () => {
         expect(
           r.git('-C', r.worktree, 'log', '-1', '--format=%s', 'HEAD@{1}'),
         ).toBe('work.txt'),
+    ],
+    [
+      'a file that was staged and then deleted',
+      (r: ReturnType<typeof repository>) => {
+        writeFileSync(join(r.worktree, 'new.txt'), 'staged');
+        r.git('-C', r.worktree, 'add', 'new.txt');
+        rmSync(join(r.worktree, 'new.txt'));
+      },
+      /staged/,
+      (r: ReturnType<typeof repository>) =>
+        expect(r.git('-C', r.worktree, 'show', ':new.txt')).toBe('staged'),
+    ],
+    [
+      'the staged version of a file that was edited again',
+      (r: ReturnType<typeof repository>) => {
+        writeFileSync(join(r.worktree, 'main.txt'), 'staged');
+        r.git('-C', r.worktree, 'add', 'main.txt');
+        writeFileSync(join(r.worktree, 'main.txt'), 'edited');
+      },
+      /staged/,
+      (r: ReturnType<typeof repository>) =>
+        expect(r.git('-C', r.worktree, 'show', ':main.txt')).toBe('staged'),
+    ],
+    ...['--skip-worktree', '--assume-unchanged'].map(
+      (flag) =>
+        [
+          `a staged file that was deleted and marked ${flag}`,
+          (r: ReturnType<typeof repository>) => {
+            writeFileSync(join(r.worktree, 'main.txt'), 'staged');
+            r.git('-C', r.worktree, 'add', 'main.txt');
+            r.git('-C', r.worktree, 'update-index', flag, 'main.txt');
+            rmSync(join(r.worktree, 'main.txt'));
+          },
+          /staged/,
+          (r: ReturnType<typeof repository>) =>
+            expect(r.git('-C', r.worktree, 'show', ':main.txt')).toBe('staged'),
+        ] as const,
+    ),
+    [
+      'what a worktree without a history of its commits may hold',
+      (r: ReturnType<typeof repository>) => {
+        // Without the first Git answers with the second.
+        for (const [cwd, log] of [
+          [r.worktree, 'logs/HEAD'],
+          [r.checkout, `logs/refs/heads/${BRANCH}`],
+        ] as const)
+          rmSync(
+            join(r.git('-C', cwd, 'rev-parse', '--absolute-git-dir'), log),
+          );
+      },
+      /keeps no history.*run the ticket on the host/,
+      (r: ReturnType<typeof repository>) =>
+        expect(existsSync(join(r.worktree, 'main.txt'))).toBe(true),
+    ],
+    [
+      'the files of a branch that was deleted',
+      (r: ReturnType<typeof repository>) =>
+        r.git('update-ref', '-d', `refs/heads/${BRANCH}`),
+      /could not be checked.*run the ticket on the host/,
+      (r: ReturnType<typeof repository>) =>
+        expect(existsSync(join(r.worktree, 'main.txt'))).toBe(true),
     ],
   ])('fails its isolated run, with path and reason, instead of losing %s', async (_name, change, reason, intact) => {
     const s = await isolatedAfter(change);

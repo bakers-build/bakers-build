@@ -28,6 +28,9 @@ export interface ThreadScope {
   readonly ticket?: ThreadTicket;
 }
 
+/** A page of threads as this screen keeps it. */
+type ThreadsPage = Page<ThreadRow> & { creatable: boolean };
+
 /** One page of a scope's threads, and whether this checkout may get a new one. */
 export async function readThreads(
   context: ScreenContext,
@@ -74,7 +77,6 @@ export class ThreadsScreen extends ListScreen<ThreadRow> {
   readonly frameId: string = 'threads';
   protected readonly table: ListTable<ThreadRow> = THREAD_TABLE;
   private readonly identity = new OwnerIdentity(resolveWhoCandidate);
-  private runnerAllows = true;
 
   protected tableContext(): void {}
 
@@ -104,15 +106,14 @@ export class ThreadsScreen extends ListScreen<ThreadRow> {
   protected async loadRows(
     context: ScreenContext,
     page: number,
-  ): Promise<Page<ThreadRow>> {
+  ): Promise<ThreadsPage> {
     const { threads, creatable } = await readThreads(
       context,
       this.identity,
       await this.scope(context),
       page,
     );
-    this.runnerAllows = creatable;
-    return threads;
+    return { ...threads, creatable };
   }
 
   protected renderLoading(): string[] {
@@ -140,7 +141,8 @@ export class ThreadsScreen extends ListScreen<ThreadRow> {
   }
 
   private get creatable(): boolean {
-    return this.readyValue !== undefined && this.runnerAllows;
+    // `loadRows` answered it with the rows, so a late answer is dropped with them.
+    return !!(this.readyValue as ThreadsPage | undefined)?.creatable;
   }
 
   protected actions() {
@@ -182,7 +184,6 @@ export class ThreadsScreen extends ListScreen<ThreadRow> {
   override reset(): void {
     this.resetList();
     this.identity.reset();
-    this.runnerAllows = true;
     super.reset();
   }
 }

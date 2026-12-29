@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -364,36 +370,62 @@ describe('HerdrWorkspace', () => {
   });
 
   it.each([
-    ['closed', undefined],
-    ['open', 'ws-open'],
-  ])('keeps a worktree in the middle of a rebase, which has no branch, when it is %s', async (_name, open) => {
-    const herdrCalls: string[][] = [];
-    const path = '/repo/.bakers-worktrees/bakers/GL-4';
+    ["continues in a thread's worktree", 'thread/1a2b3c4d0000', false],
+    ["leaves a ticket's own worktree to herdr", 'feat/one', true],
+  ])('%s that is on no branch', async (_name, branch, creates) => {
+    const path = `/repo/.bakers-worktrees/${branch}`;
+    const calls: string[][] = [];
     const ws = new HerdrWorkspace({
       root: '/repo',
+      execGit: async () => '',
       execHerdr: async (args) => {
-        herdrCalls.push(args);
-        return args.includes('list')
-          ? JSON.stringify({
-              result: {
-                worktrees: [
-                  { branch: 'main', path: '/repo' },
-                  { branch: null, path, open_workspace_id: open },
-                ],
-              },
-            })
-          : openResponse('bakers/GL-4', path);
+        calls.push(args);
+        if (args.includes('list'))
+          return JSON.stringify({
+            result: { worktrees: [{ branch: null, path }] },
+          });
+        if (args.includes('create')) throw new Error(`${path} already exists`);
+        return openResponse(branch, path);
       },
     });
-
-    expect(await ws.ensure('GL-4', 'bakers/GL-4')).toMatchObject({
-      path,
-      created: false,
-    });
-    expect(herdrCalls.map((c) => c[1])).toEqual(
-      open ? ['list'] : ['list', 'open'],
+    const ensured = ws.ensure('GL-3', branch);
+    if (creates) {
+      await expect(ensured).rejects.toThrow(/already exists/);
+      return;
+    }
+    expect(await ensured).toMatchObject({ path, created: false });
+    expect(calls.at(-1)).toEqual(
+      expect.arrayContaining(['open', '--path', path]),
     );
-    if (!open) expect(herdrCalls[1]).toEqual(expect.arrayContaining([path]));
+  });
+
+  it("finds a thread's worktree on no branch below a symlinked root", async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'herdr-ws-')));
+    try {
+      const branch = 'thread/1a2b3c4d0000';
+      const path = join(dir, 'real', '.bakers-worktrees', branch);
+      mkdirSync(path, { recursive: true });
+      symlinkSync(join(dir, 'real'), join(dir, 'link'));
+      const ws = new HerdrWorkspace({
+        root: join(dir, 'link'),
+        execGit: async () => '',
+        execHerdr: async (args) => {
+          if (args.includes('list'))
+            return JSON.stringify({
+              result: { worktrees: [{ branch: null, path }] },
+            });
+          if (args.includes('create'))
+            throw new Error(`${path} already exists`);
+          return openResponse(branch, path);
+        },
+      });
+      expect(await ws.ensure('GL-3', branch)).toMatchObject({
+        path,
+        created: false,
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
