@@ -64,6 +64,30 @@ final class AccountFiguresTest extends WorkTimeTestBase {
   }
 
   /**
+   * Tickets with recorded time count once; voided time and no ticket do not.
+   */
+  public function testTicketsWithRecordedTime(): void {
+    $tickets = [];
+    foreach (['One', 'Two', 'Voided'] as $title) {
+      $ticket = $this->container->get('entity_type.manager')->getStorage('bb_ticket')->create([
+        'title' => $title,
+        'project_id' => $this->project->id(),
+        'workflow' => 'bb_work',
+      ]);
+      $ticket->save();
+      $tickets[] = $ticket->id();
+    }
+    $figures = $this->container->get('bb_track.account_figures');
+    $this->worklog('2026-08-03');
+    self::assertSame(0, $figures->detail($this->account())['tickets']);
+    $this->worklog('2026-08-03', ['ticket_id' => $tickets[0]]);
+    $this->worklog('2026-08-04', ['ticket_id' => $tickets[0]]);
+    $this->worklog('2026-08-04', ['ticket_id' => $tickets[1]]);
+    $this->worklog('2026-08-04', ['ticket_id' => $tickets[2], 'voided' => TRUE]);
+    self::assertSame(2, $figures->detail($this->account())['tickets']);
+  }
+
+  /**
    * With a monthly reset the budget is this month's; ready stays all of it.
    */
   public function testMonthlyResetCountsTheCurrentMonth(): void {

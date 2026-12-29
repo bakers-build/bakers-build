@@ -140,11 +140,14 @@ props:
       enum:
         - start
         - center
+        - middle
       title: Alignment
       description: >-
         `center` centres the heading, the description and the cells, for a short
         standalone result — a heading, a sentence and one action inside a card.
-        Default `start`.
+        `middle` only reads with `direction: row`: the row keeps its left edge
+        and its cells sit on one middle line, for a badge, buttons and a sentence
+        of unequal height. Default `start`.
       default: start
     columns:
       type: integer

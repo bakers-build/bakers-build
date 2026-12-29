@@ -1,0 +1,51 @@
+{
+  "source": {
+    "kind": "storybook",
+    "identity": "http://localhost:6006/iframe.html?id=designbook-sections-projects-scenes--project-detail-billing&viewMode=story",
+    "revision": "70120d3e"
+  },
+  "role": "actual",
+  "elements": [
+    {
+      "id": "account-list-header",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(1) > header"
+      },
+      "states": [
+        {
+          "name": "several-accounts",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1600
+        }
+      ]
+    },
+    {
+      "id": "account-list-accounts",
+      "locator": {
+        "kind": "css",
+        "value": "body > div:nth-of-type(5) > div > div:nth-of-type(2) > main > div > div:nth-of-type(2)"
+      },
+      "states": [
+        {
+          "name": "several-accounts",
+          "session": "anonymous"
+        }
+      ],
+      "views": [
+        {
+          "id": "desktop",
+          "width": 1440,
+          "height": 1600
+        }
+      ]
+    }
+  ],
+  "assets_dir": "assets"
+}

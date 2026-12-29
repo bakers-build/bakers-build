@@ -1,10 +1,11 @@
 @feature:billing-accounts
 Feature: Managing a project's billing accounts
   A project keeps several billing accounts on its Billing tab, exactly one
-  of them the Default. New accounts are created in a dialog; Make default
-  and Archive are row actions. The default offers no Archive (make another
-  account the default first), and an account that tickets link offers no
-  Make default. Only project editors reach the tab at all.
+  of them the Default. New accounts are created in a dialog. A row opens its
+  account's page, which holds Edit, Make default and Archive. The default
+  offers no Archive (make another account the default first), and an account
+  that tickets link offers no Make default. Only project editors reach the tab
+  at all.
 
   Each scenario works on a project of its own (`a fresh project ... set up
   like ...` deletes and recreates it), so a second run starts from the same
@@ -30,20 +31,28 @@ Feature: Managing a project's billing accounts
     And I click the tab "Overview"
     And I click the tab "Billing"
     Then the tab "Billing" is current
-    And the billing account "Ledger editor" is the default without Archive
+    And the billing account "Ledger editor" is listed as the default
     When I create the billing account "Ledger retainer" with external ID "00123" in the dialog
-    Then the billing account "Ledger retainer" offers Make default and Archive
-    And the billing account "Ledger retainer" shows external ID "00123" as text
-    When I edit the billing account "Ledger retainer" to external ID "<b>evil</b>"
-    Then the billing account "Ledger retainer" shows external ID "<b>evil</b>" as text
-    When I edit the billing account "Ledger retainer" to external ID ""
-    Then the billing account "Ledger retainer" no longer shows external ID "<b>evil</b>"
-    When I make "Ledger retainer" the default billing account
-    Then the billing account "Ledger retainer" is the default without Archive
-    And a toast confirms "Default billing account changed. Existing bookings keep their account."
-    When I archive the billing account "Ledger editor"
+    Then the billing account "Ledger retainer" is listed without the default mark
+    And the row of the billing account "Ledger retainer" shows "Time & materials"
+    When I click the row of the billing account "Ledger retainer"
+    Then the billing account page offers the actions "Make default, Archive, Edit"
+    And the billing account page shows the property "External ID" with "00123"
+    When I edit the billing account on its page to external ID "<b>evil</b>"
+    Then the billing account page shows the property "External ID" with "<b>evil</b>"
+    When I edit the billing account on its page to external ID ""
+    Then the billing account page shows the property "External ID" with "—"
+    When I make the billing account the default on its page
+    Then a toast confirms "Default billing account changed. Existing bookings keep their account."
+    And the billing account page offers the actions "Edit"
+    When I visit the billing route for the project "Ledger editor"
+    Then the billing account "Ledger retainer" is listed as the default
+    When I open the billing account "Ledger editor" with the keyboard
+    And I archive the billing account on its page
+    Then a toast confirms "Billing account archived. Existing bookings keep their account; its tickets use the inherited account."
+    And the billing account page offers the actions ""
+    When I visit the billing route for the project "Ledger editor"
     Then the archived billing account "Ledger editor" is still listed
-    And a toast confirms "Billing account archived. Existing bookings keep their account; its tickets use the inherited account."
 
   Scenario: The dialog shows the fields of each account type and stores them
     Given a fresh project "Ledger types" set up like "Time capture"
@@ -61,7 +70,8 @@ Feature: Managing a project's billing accounts
     When I fill the billing account field "Budget in €" with "9000"
     And I submit the billing account dialog
     Then the billing account dialog closes with "Billing account created."
-    When I open the edit dialog of the billing account "Retainer"
+    When I click the row of the billing account "Retainer"
+    And I open the edit dialog on the billing account page
     Then "Amount" is chosen as "Budget" in the billing account dialog
     And the billing account field "Budget in €" has the value "9000"
     When I pick "Fixed fee" as "Type" in the billing account dialog
@@ -75,7 +85,7 @@ Feature: Managing a project's billing accounts
     And I fill the billing account field "Planned billing" with "2027-03-31"
     And I submit the billing account dialog
     Then the billing account dialog closes with "Billing account saved."
-    When I open the edit dialog of the billing account "Retainer"
+    When I open the edit dialog on the billing account page
     Then "Single" is chosen as "Fee" in the billing account dialog
     And the billing account field "Planned billing" has the value "2027-03-31"
     When I pick "Monthly" as "Fee" in the billing account dialog
@@ -84,7 +94,7 @@ Feature: Managing a project's billing accounts
     And I fill the billing account field "First month" with "2027-01"
     And I submit the billing account dialog
     Then the billing account dialog closes with "Billing account saved."
-    When I open the edit dialog of the billing account "Retainer"
+    When I open the edit dialog on the billing account page
     Then the billing account field "Fee per month in €" has the value "800"
     And the billing account field "First month" has the value "2027-01"
     And the billing account field "Last month" is empty
@@ -96,7 +106,7 @@ Feature: Managing a project's billing accounts
     And I fill the billing account field "Name" with "Internal"
     And I submit the billing account dialog
     Then the billing account dialog closes with "Billing account saved."
-    When I open the edit dialog of the billing account "Internal"
+    When I open the edit dialog on the billing account page
     Then the billing account field "Budget in hours" has the value "20"
 
   Scenario: Milestones are edited as rows and stored together
@@ -122,7 +132,8 @@ Feature: Managing a project's billing accounts
     Then the milestones add up to "2 milestones · €3,500"
     When I submit the billing account dialog
     Then the billing account dialog closes with "Billing account created."
-    When I open the edit dialog of the billing account "Relaunch"
+    When I click the row of the billing account "Relaunch"
+    And I open the edit dialog on the billing account page
     Then milestone 1 is "Concept" with the fee "1200"
     And milestone 2 is "Launch" with the fee "2300"
 
@@ -137,12 +148,13 @@ Feature: Managing a project's billing accounts
     And I submit the billing account dialog
     Then the billing account dialog closes with "Billing account created."
     Given the single fee of the billing account "Released fee" is released
-    When I open the edit dialog of the billing account "Released fee"
+    When I click the row of the billing account "Released fee"
+    And I open the edit dialog on the billing account page
     Then the billing account field "Fee in €" is locked because the fee is released
     When I fill the billing account field "Internal hourly rate in €" with "90"
     And I submit the billing account dialog
     Then the billing account dialog closes with "Billing account saved."
-    When I open the edit dialog of the billing account "Released fee"
+    When I open the edit dialog on the billing account page
     Then the billing account field "Internal hourly rate in €" has the value "90"
     And the billing account field "Fee in €" has the value "1500"
 
@@ -158,15 +170,19 @@ Feature: Managing a project's billing accounts
     And the billing account dialog shows the fields "Name"
 
   @nojs
-  Scenario: Without JavaScript the same face creates, makes default and archives
+  Scenario: Without JavaScript an editor creates, makes default and archives
     Given a fresh project "Retainer nojs" set up like "Time capture"
     And I am signed in as a member of the "bakers" workspace
     When I visit the billing route for the project "Retainer nojs"
     And I create the billing account "Retainer, no JS" on its own page
-    Then the billing account "Retainer, no JS" offers Make default and Archive
-    When I make "Retainer, no JS" the default billing account
-    Then the billing account "Retainer, no JS" is the default without Archive
-    When I archive the billing account "Retainer nojs"
+    And I click the row of the billing account "Retainer, no JS"
+    Then the billing account page offers the actions "Make default, Archive, Edit"
+    When I make the billing account the default on its page
+    Then the billing account page offers the actions "Edit"
+    When I visit the billing route for the project "Retainer nojs"
+    And I click the row of the billing account "Retainer nojs"
+    And I archive the billing account on its page
+    And I visit the billing route for the project "Retainer nojs"
     Then the archived billing account "Retainer nojs" is still listed
 
   @nojs
@@ -174,7 +190,8 @@ Feature: Managing a project's billing accounts
     Given a fresh project "Types nojs" set up like "Time capture"
     And I am signed in as a member of the "bakers" workspace
     When I visit the billing route for the project "Types nojs"
-    And I open the edit page of the billing account "Types nojs"
+    And I click the row of the billing account "Types nojs"
+    And I open the edit page on the billing account page
     And I choose "Fixed fee" as "Type" on the billing account page
     And I press "Save changes" on the billing account page
     Then the billing account page says "The fee is ready to bill as one amount"
@@ -183,7 +200,7 @@ Feature: Managing a project's billing accounts
     And I add the milestone "Concept" with the fee "1200" and the date ""
     And I press "Save changes" on the billing account page
     Then the billing account page says "Billing account saved."
-    When I open the edit page of the billing account "Types nojs"
+    When I open the edit page on the billing account page
     Then milestone 1 is "Concept" with the fee "1200"
 
   Scenario: A denied contributor gets neither the tab nor the face, even after an editor warmed the page
@@ -215,11 +232,14 @@ Feature: Managing a project's billing accounts
     And the fee "Backend" offers no release
     And the billing account page shows the key figure "Ready to bill" with "€900"
 
-  Scenario Outline: <account> is denied an account's page and sees no price
+  Scenario Outline: <account> is denied the accounts and an account's page and sees no price
     Given a fresh project "Guarded page" set up like "Time capture"
     And the project "Guarded page" has the account "Guarded milestones" with the milestone fees "Backend: 900"
     And I am logged in as the account "<account>"
     When I request the page of the billing account "Guarded milestones"
+    Then the billing route answers 403
+    And the answer shows no price
+    When I request the billing route for the project "Guarded page"
     Then the billing route answers 403
     And the answer shows no price
 

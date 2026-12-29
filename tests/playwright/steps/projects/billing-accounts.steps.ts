@@ -1,4 +1,5 @@
-// The project's Billing tab: account rows, the New dialog, Make default, Archive.
+// The project's Billing tab and the page each row opens: the Add account
+// dialog, Edit, Make default and Archive.
 // Project/tab navigation and the absent-tab assertion come from shell.steps.ts,
 // project-overview.steps.ts and group-detail.steps.ts; this file adds only the
 // fixture project, the face's rows and actions and the route's status.
@@ -83,7 +84,11 @@ When('I visit the billing route for the project {string}', async ({ page }, name
 
 When('I request the billing route for the project {string}', async ({ page }, name: string) => {
   const response = await page.request.get(projectAccountRoute(name), { maxRedirects: 0 });
-  routeStatus.set(page, { status: response.status(), location: response.headers().location ?? '' });
+  routeStatus.set(page, {
+    status: response.status(),
+    location: response.headers().location ?? '',
+    body: await response.text(),
+  });
 });
 
 Then('the billing route answers {int}', async ({ page }, status: number) => {
@@ -100,31 +105,56 @@ Then('the tab {string} is offered', async ({ page }, tab: string) => {
   await expect(page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: tab, exact: true })).toBeVisible();
 });
 
-/** The active row of one account; archived rows live in the collapsible. */
+/** The table row of one active account; archived ones live in the collapsible. */
 function accountRow(page: Page, name: string): Locator {
   return page
     .locator(CONTENT_ISLAND)
-    .locator('[data-list-item]')
-    .filter({ has: page.getByText(name, { exact: true }) })
-    .first();
+    .getByRole('row')
+    .filter({ has: page.getByRole('link', { name, exact: true }) });
 }
 
-Then('the billing account {string} is the default without Archive', async ({ page }, name: string) => {
-  const row = accountRow(page, name);
-  await expect(row).toContainText('Default');
-  await expect(row.getByRole('button', { name: 'Archive', exact: true })).toHaveCount(0);
-  await expect(row.getByRole('button', { name: 'Make default', exact: true })).toHaveCount(0);
+Then('the billing account {string} is listed as the default', async ({ page }, name: string) => {
+  await expect(accountRow(page, name)).toContainText('Default');
 });
 
-Then('the billing account {string} offers Make default and Archive', async ({ page }, name: string) => {
-  const row = accountRow(page, name);
-  await expect(row.getByRole('button', { name: 'Make default', exact: true })).toBeVisible();
-  await expect(row.getByRole('button', { name: 'Archive', exact: true })).toBeVisible();
+Then('the billing account {string} is listed without the default mark', async ({ page }, name: string) => {
+  await expect(accountRow(page, name)).toBeVisible();
+  await expect(accountRow(page, name)).not.toContainText('Default');
+});
+
+Then('the row of the billing account {string} shows {string}', async ({ page }, name: string, value: string) => {
+  await expect(accountRow(page, name)).toContainText(value);
+});
+
+// The mouse on another cell, not on the name: the row's one link covers it, so
+// a locator click on the cell would wait for the link to go away.
+When('I click the row of the billing account {string}', async ({ page }, name: string) => {
+  const cell = accountRow(page, name).getByRole('cell').nth(1);
+  await cell.scrollIntoViewIfNeeded();
+  const box = await cell.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+});
+
+When('I open the billing account {string} with the keyboard', async ({ page }, name: string) => {
+  await accountRow(page, name).getByRole('link').press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+});
+
+const ACTIONS = ['Make default', 'Archive', 'Edit'];
+
+Then('the billing account page offers the actions {string}', async ({ page }, list: string) => {
+  const offered = labels(list);
+  const header = page.locator(PAGE_HEADER_ISLAND);
+  for (const name of ACTIONS) {
+    await expect(header.getByRole(name === 'Edit' ? 'link' : 'button', { name, exact: true })).toHaveCount(offered.includes(name) ? 1 : 0);
+  }
 });
 
 When('I create the billing account {string} in the dialog', async ({ page }, name: string) => {
   // The page header's action, top right.
-  await openInDialog(page, page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'New billing account', exact: true }));
+  await openInDialog(page, page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Add account', exact: true }));
   const dialog = page.locator('dialog[open]');
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
   await page.getByRole('button', { name: 'Create billing account', exact: true }).click();
@@ -133,32 +163,13 @@ When('I create the billing account {string} in the dialog', async ({ page }, nam
 });
 
 When('I create the billing account {string} with external ID {string} in the dialog', async ({ page }, name: string, externalId: string) => {
-  await openInDialog(page, page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'New billing account', exact: true }));
+  await openInDialog(page, page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Add account', exact: true }));
   const dialog = page.locator('dialog[open]');
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
   await dialog.getByRole('textbox', { name: 'External ID', exact: true }).fill(externalId);
   await page.getByRole('button', { name: 'Create billing account', exact: true }).click();
   await expect(page.getByText('Billing account created.')).toBeVisible();
   await markDocument(page);
-});
-
-When('I edit the billing account {string} to external ID {string}', async ({ page }, name: string, externalId: string) => {
-  await openInDialog(page, accountRow(page, name).getByRole('link', { name: 'Edit', exact: true }));
-  const dialog = page.locator('dialog[open]');
-  await dialog.getByRole('textbox', { name: 'External ID', exact: true }).fill(externalId);
-  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(page.getByText('Billing account saved.')).toBeVisible();
-  await markDocument(page);
-});
-
-Then('the billing account {string} shows external ID {string} as text', async ({ page }, name: string, externalId: string) => {
-  const row = accountRow(page, name);
-  await expect(row).toContainText(externalId);
-  await expect(row.locator('script, b, i, strong, em')).toHaveCount(0);
-});
-
-Then('the billing account {string} no longer shows external ID {string}', async ({ page }, name: string, externalId: string) => {
-  await expect(accountRow(page, name)).not.toContainText(externalId);
 });
 
 const DIALOG = 'dialog[open]';
@@ -169,12 +180,12 @@ function labels(list: string): string[] {
 }
 
 When('I open the new billing account dialog', async ({ page }) => {
-  await openInDialog(page, page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'New billing account', exact: true }));
+  await openInDialog(page, page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Add account', exact: true }));
   await expect(page.locator(DIALOG)).toBeVisible();
 });
 
-When('I open the edit dialog of the billing account {string}', async ({ page }, name: string) => {
-  await openInDialog(page, accountRow(page, name).getByRole('link', { name: 'Edit', exact: true }));
+When('I open the edit dialog on the billing account page', async ({ page }) => {
+  await openInDialog(page, page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Edit', exact: true }));
   await expect(page.locator(DIALOG)).toBeVisible();
 });
 
@@ -294,8 +305,8 @@ When('I press {string} on the billing account page', async ({ page }, button: st
   await accountForm(page).getByRole('button', { name: button, exact: true }).click();
 });
 
-When('I open the edit page of the billing account {string}', async ({ page }, name: string) => {
-  await accountRow(page, name).getByRole('link', { name: 'Edit', exact: true }).click();
+When('I open the edit page on the billing account page', async ({ page }) => {
+  await page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Edit', exact: true }).click();
   await expect(accountForm(page)).toBeVisible();
 });
 
@@ -343,28 +354,25 @@ Then('the billing account field {string} is empty', async ({ page }, field: stri
 
 When('I create the billing account {string} on its own page', async ({ page }, name: string) => {
   // The page header's action, top right.
-  await page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'New billing account', exact: true }).click();
+  await page.locator(PAGE_HEADER_ISLAND).getByRole('link', { name: 'Add account', exact: true }).click();
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
   await page.getByRole('button', { name: 'Create billing account', exact: true }).click();
   await expect(page.getByText('Billing account created.')).toBeVisible();
   await markDocument(page);
 });
 
-When('I make {string} the default billing account', async ({ page }, name: string) => {
-  await accountRow(page, name).getByRole('button', { name: 'Make default', exact: true }).click();
-  await expect(page.getByText('Default billing account changed.')).toBeVisible();
-  await markDocument(page);
+When('I make the billing account the default on its page', async ({ page }) => {
+  await page.locator(PAGE_HEADER_ISLAND).getByRole('button', { name: 'Make default', exact: true }).click();
 });
 
-When('I archive the billing account {string}', async ({ page }, name: string) => {
-  await accountRow(page, name).getByRole('button', { name: 'Archive', exact: true }).click();
-  await expect(page.getByText('Billing account archived.')).toBeVisible();
-  await markDocument(page);
+When('I archive the billing account on its page', async ({ page }) => {
+  await page.locator(PAGE_HEADER_ISLAND).getByRole('button', { name: 'Archive', exact: true }).click();
 });
 
 Then('the archived billing account {string} is still listed', async ({ page }, name: string) => {
   const archived = page.locator(CONTENT_ISLAND).locator('details, [data-collapsible]').filter({ hasText: 'Archived accounts' });
   await expect(archived).toContainText(name);
+  await expect(archived.locator('a')).toHaveText([name]);
 });
 
 // "Backend: 900, Go-live: 100": milestones of the project with their fees.
@@ -428,6 +436,7 @@ Then('the billing account page shows the key figure {string} with {string}', asy
 Then('the billing account page shows the property {string} with {string}', async ({ page }, label: string, value: string) => {
   const row = page.locator(CONTENT_ISLAND).getByRole('listitem').filter({ has: page.getByText(label, { exact: true }) });
   await expect(row).toContainText(value);
+  await expect(row.locator('script, b, i, strong, em')).toHaveCount(0);
 });
 
 When('I edit the billing account on its page to external ID {string}', async ({ page }, externalId: string) => {
