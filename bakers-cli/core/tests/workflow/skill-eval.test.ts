@@ -54,24 +54,15 @@ Check both member paths and record the observation.
 `;
 const evalRoot = new URL('../../../../tests/skill-eval/', import.meta.url);
 describe('outtake evaluation', () => {
-  it('runs the existing Python isolation and stream regression suite', () => {
+  it('runs the isolation, simulator and setup regression suite', () => {
     const result = spawnSync(
-      'python3',
-      [
-        '-B',
-        '-m',
-        'unittest',
-        'discover',
-        '-s',
-        evalRoot.pathname,
-        '-p',
-        'test_*.py',
-      ],
+      process.execPath,
+      ['--test', '--test-reporter=tap', join(evalRoot.pathname, '*.test.mjs')],
       { encoding: 'utf8' },
     );
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).toMatch(/Ran [1-9]\d* tests/);
-  });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(result.stdout).toMatch(/^# tests [1-9]\d*$/m);
+  }, 60_000);
   it('requires the issued login URL unchanged exactly once', () => {
     const verdict = (output: string) =>
       checkOutput(fixture, output).find(
@@ -556,10 +547,9 @@ export function diagnose() { return ${diagnostics}; }`,
     for (const id of await fixtureIds())
       await expect(loadFixture(id)).resolves.toHaveProperty('id', id);
     const result = spawnSync(
-      'python3',
+      process.execPath,
       [
-        '-B',
-        new URL('run.py', evalRoot).pathname,
+        new URL('run-batch.mjs', evalRoot).pathname,
         '--fixture',
         'missing-account',
         '--prepare-only',

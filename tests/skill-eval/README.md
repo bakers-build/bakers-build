@@ -14,7 +14,7 @@ node tests/skill-eval/run.mjs replay --input assets-ai/skill-eval/first/attempt.
 node tests/skill-eval/run.mjs judge --input assets-ai/skill-eval/first/attempt.json --output assets-ai/skill-eval/semantic
 ```
 
-Requires Node >=22.22.0 and Python 3. Generation and judging each invoke one Claude worker;
+Requires Node >=22.22.0. Generation and judging each invoke one Claude worker;
 tool fixtures can take multiple model turns.
 replay makes none and needs no model authentication. Default model: `sonnet`. All fixtures are
 synthetic; no application URL is contacted, account provisioned or live ticket mutated.
@@ -28,8 +28,8 @@ run-outtake-coding checks the issued URL and coding presentation. Semantic meani
 separate rubric and agent inspection, never inferred solely from a structural pass.
 
 `prepare` snapshots inputs without model calls. `run-outtake.mjs` is a compatibility alias;
-`run.py --list`, repeatable `--fixture`, and `--prepare-only` delegate to the same implementation.
-The Python batch defaults to the original seven cases and explicitly runs worker plus judge.
+`run-batch.mjs --list`, repeatable `--fixture`, and `--prepare-only` delegate to the same implementation.
+The batch defaults to the original seven cases and explicitly runs worker plus judge.
 Older version 1 outtake attempts remain replayable. Outputs are never overwritten.
 
 Exit 0: selected checks passed; 1: named check/rubric failure; 2: execution/input error.
@@ -37,7 +37,7 @@ Raw streams, prompts, source/output hashes and model metadata remain in the atte
 Judge quotes must match the output, but a valid quote can still support an incorrect judgment.
 Keep raw judgments and record adjudication separately.
 
-The core suite discovers `bakers-cli/core/tests/workflow/skill-eval.test.ts`. CI installs Python and
+The core suite discovers `bakers-cli/core/tests/workflow/skill-eval.test.ts`. CI installs
 this package before running it. Real Promptfoo replay cannot silently skip; its process/network
 guard covers both maintained profiles and a temporary third extension. No CI model calls occur.
 The pinned Promptfoo telemetry workaround is documented in the author guide and must pass this

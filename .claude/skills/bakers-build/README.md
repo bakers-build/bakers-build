@@ -81,8 +81,8 @@ Refresh only the selected environment; preserve unrelated global skill libraries
 
 Every bakers.build `SKILL.md` and every file under `bb-workflow/references/` is limited to 500
 whitespace-separated words, including frontmatter, tables and examples.
-`python3 tests/contract/skill-size.py` enforces this in the core CI suite;
-`python3 tests/contract/skill-references.py` checks links, grid headings and the skill set.
+`node tests/contract/skill-size.mjs` enforces this in the core CI suite;
+`node tests/contract/skill-references.mjs` checks links, grid headings and the skill set.
 
 Qualification records intended test users and environments. The shared contract in
 `bb-workflow/references/results.md` separates automated checks, agent inspection and human
@@ -95,5 +95,5 @@ consumes project-supplied setup, testing and login instructions; domain-specific
 belong in the project's documentation, outside this bundle.
 
 Behavioral evaluations use isolated tool-free workers with synthetic tickets. Run
-`python3 tests/skill-eval/run.py` from the repository; see `tests/skill-eval/README.md` for
+`node tests/skill-eval/run-batch.mjs` from the repository; see `tests/skill-eval/README.md` for
 fixtures, prerequisites, artifacts and the distinction from live integration tests.

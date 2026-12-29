@@ -59,7 +59,7 @@ export function calls(context = {}, files = {}) {
       else name ??= argv[i];
     }
     if (!name) return { ...base, mode: 'list' };
-    // The CLI accepts a bare bakers tool by its wire name, as tool-server.py does.
+    // The CLI accepts a bare bakers tool by its wire name, as tool-server.mjs does.
     if (name.startsWith('bakers_')) name = tool(name);
     if (schema) return { ...base, mode: 'schema', name };
     let args = {};
