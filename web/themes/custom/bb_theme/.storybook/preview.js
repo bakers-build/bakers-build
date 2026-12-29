@@ -1,4 +1,4 @@
-import './hidden.module.css'
+import './drupal-hidden.css'
 import '../css/app.src.css'
 import '../js/skin.src.js'
 

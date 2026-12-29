@@ -1,4 +1,4 @@
-/* Exact copy of core/modules/system/css/components/hidden.module.css from Drupal 11.5.1; no npm package ships it. */
+/* Exact copy of core/modules/system/css/components/hidden.module.css from Drupal 11.5.1 (GPL-2.0-or-later); no npm package ships it. Not named *.module.css: Vite would rename its classes. */
 /**
  * @file
  * Utility classes to hide elements in different ways.

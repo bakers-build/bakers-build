@@ -31,7 +31,7 @@ const config = {
           // Replaces the addon's CDN defaults: Storybook must run without network.
           dependencyMap: {
             'core/once': [{ type: 'js', url: '/vendor/drupal-once/once.min.js' }],
-            // preview-head.html defines Drupal and drupalSettings; preview.js imports hidden.module.css.
+            // preview-head.html defines Drupal and drupalSettings; preview.js imports drupal-hidden.css.
             'core/drupal': [],
             'core/drupalSettings': [],
             'system/base/hidden': [],
