@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { mkdir, mkdtemp, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { THREAD_PROMPT_START } from '@bakers-build/conductor/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import grokAgentDefault, { GrokAgent, grokAgent } from '../src/index.js';
 
@@ -638,6 +639,34 @@ describe('GrokAgent.getRunLog', () => {
       '/tmp/bakers-wt-grok',
     );
     expect(JSON.parse(log).signals.assistantMessageCount).toBe(2);
+  });
+
+  it("skips a thread's newer session in the same folder", async () => {
+    const home = await mkdtemp(join(tmpdir(), 'bakers-grok-'));
+    roots.push(home);
+    const sessions = join(home, '.grok/sessions/%2Ftmp%2Fbakers-wt-grok');
+    for (const [name, hour, text] of [
+      ['run', '10', 'Work.'],
+      ['thread', '11', `${THREAD_PROMPT_START} Its title.`],
+    ] as const) {
+      const dir = join(sessions, name);
+      await mkdir(dir, { recursive: true });
+      await writeFile(
+        join(dir, 'summary.json'),
+        JSON.stringify({
+          info: { cwd: '/tmp/bakers-wt-grok' },
+          updated_at: `2026-08-12T${hour}:00:00Z`,
+        }),
+      );
+      await writeFile(
+        join(dir, 'chat_history.jsonl'),
+        JSON.stringify({ type: 'user', content: [{ type: 'text', text }] }),
+      );
+    }
+    const log = await new GrokAgent(undefined, home).getRunLog(
+      '/tmp/bakers-wt-grok',
+    );
+    expect(JSON.parse(log).chatHistory).toContain('Work.');
   });
 
   it('returns an empty string for missing or unmatched sessions', async () => {

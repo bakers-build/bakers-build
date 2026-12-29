@@ -187,6 +187,10 @@ export {
   sandboxFailures,
   systemSandboxHost,
 } from './plugins/sandbox-preflight.js';
+export {
+  isThreadSession,
+  THREAD_PROMPT_START,
+} from './plugins/thread-prompt.js';
 export type {
   AddonToolHost,
   AddonTools,

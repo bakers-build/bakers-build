@@ -16,6 +16,7 @@ import {
   type SlotChoice,
   selectSlot,
 } from '../plugins/slot-catalog.js';
+import { THREAD_PROMPT_START } from '../plugins/thread-prompt.js';
 import type { ToolBinding } from '../plugins/tools.js';
 import type { EnsuredWorkspace } from '../plugins/workspace.js';
 import type { ConductorFileConfig } from '../types.js';
@@ -279,7 +280,7 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
 
   prompt(): string {
     const { title, projectName, branchName, ticket } = this.t;
-    const intro = `This is a thread, a conversation with the person at this terminal. Its title is ${JSON.stringify(title)}, its project is ${JSON.stringify(projectName ?? this.host.config.project)}.`;
+    const intro = `${THREAD_PROMPT_START} Its title is ${JSON.stringify(title)}, its project is ${JSON.stringify(projectName ?? this.host.config.project)}.`;
     const start =
       'Start by asking what they want to know, unless the title already asks it.';
     if (branchName)
