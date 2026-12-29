@@ -103,14 +103,14 @@ export async function createThreadWorktree(
 
 /**
  * The worktree of a resumed thread at the `path` it had: as it was kept, else a
- * new one on the pushed branch. `path` is a real one. `onUse` tells that the thread's end may
- * remove it: for a new one before anything changes, for a kept one once it is open.
+ * new one on the pushed branch. `path` is a real one. `onCreate` runs before a new
+ * one is made, and never for a kept one.
  */
 export async function restoreThreadWorktree(
   { checkoutRoot, workspace }: ThreadWorktreeHost,
   thread: { uuid: string; branchName: string },
   path: string,
-  onUse: () => Promise<void>,
+  onCreate: () => Promise<void>,
 ): Promise<EnsuredWorkspace> {
   const { uuid, branchName: branch } = thread;
   const listed = await worktrees(checkoutRoot);
@@ -151,7 +151,7 @@ export async function restoreThreadWorktree(
         `the branch ${branch} on this machine lacks commits that are on origin`,
       );
   }
-  if (!kept) await onUse();
+  if (!kept) await onCreate();
   const ws = await workspace.ensure(uuid, branch, `origin/${branch}`, {
     clone: false,
   });
@@ -166,7 +166,6 @@ export async function restoreThreadWorktree(
       `the workspace gave ${ws.path} instead of ${path}${ws.created && existsSync(ws.path) ? ', and it could not be removed again' : ''}`,
     );
   }
-  if (kept) await onUse();
   return { ...ws, path };
 }
 

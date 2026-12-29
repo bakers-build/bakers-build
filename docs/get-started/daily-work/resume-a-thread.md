@@ -31,11 +31,11 @@ The runner never opens an empty conversation instead. The thread's detail shows 
 
 ## Its own worktree
 
-A [worktree](/get-started/daily-work/give-a-thread-a-worktree) that was kept is used as it is. A removed one comes back at its path and branch with the pushed commits. The resume is refused, and nothing is changed, when
+A [worktree](/get-started/daily-work/give-a-thread-a-worktree) that was kept is used as it is. A removed one comes back at its path and branch with the pushed commits. The resume is refused, and your files and branches stay as they are, when
 
 - the branch is gone from the remote, or your local branch lacks commits that are there;
 - another worktree has the branch, or something else is at the path;
-- a removed one would come back in another folder, because the `worktree_dir` setting changed;
+- the `worktree_dir` setting changed, and the worktree was removed or is on another branch. The runner removes a new one it made elsewhere, or names its folder;
 - a ticket has the branch: go on in the ticket.
 
 ## Good to know

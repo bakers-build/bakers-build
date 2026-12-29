@@ -193,14 +193,20 @@ export class OrcaWorkspace implements BbWorkspace {
     await assertOrcaReachable(this.execOrca);
     await registerRepo(this.execOrca, this.root);
 
-    const path = resolve(
+    let path = resolve(
       this.root,
       this.options.worktreeDir ?? '.bakers-worktrees',
       branch,
     );
-    const created = !(await this.isRegisteredWorktree(path));
-    if (created) {
-      await this.addWorktree(branch, path, baseRefOverride);
+    let created = false;
+    if (!(await this.isRegisteredWorktree(path))) {
+      // Made before `worktreeDir` changed: Git allows a branch only one worktree.
+      const other = await this.pathOfBranch(branch);
+      if (other && other !== this.root && existsSync(other)) path = other;
+      else {
+        await this.addWorktree(branch, path, baseRefOverride);
+        created = true;
+      }
     }
     await waitForAdoption(
       this.execOrca,

@@ -1251,8 +1251,8 @@ export class Conductor {
       ) {
         const { branchName } = await threads.placeOf(threadUuid);
         // Without one it stood in its ticket's worktree, which stays as it is.
-        // A resume records the path before it touches anything there, so without
-        // a path the branch may be in a worktree of someone else.
+        // A resume records the path before it makes a worktree, so without a path
+        // it is a kept one whose agent never ran, or one of someone else.
         if (
           branchName &&
           (worktreePath ||
@@ -2841,7 +2841,8 @@ export class Conductor {
     const env = await subject.env(chosen.agent);
     const ws = await subject.ensureWorkspace(this.runtimePlugin(run.runUuid));
     at.worktree = ws.path;
-    await subject.runs.saveWorktree?.(run.runUuid, ws.path);
+    if (subject.recordsPathEarly)
+      await subject.runs.saveWorktree?.(run.runUuid, ws.path);
     // The record is the host's alone.
     if (ws.clone) saveRunClone({ ...ws.clone, runtime: runtime.alias });
     if (ws.clone?.stash || ws.clone?.setAside)

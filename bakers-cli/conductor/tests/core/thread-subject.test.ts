@@ -3031,16 +3031,37 @@ describe('a resumed thread', () => {
       );
     });
 
-    it.each<[string, (s: Resumable) => void]>([
-      ['its conversation is gone', (s) => s.sessions.clear()],
+    it.each<[string, RegExp, (s: Resumable) => void]>([
+      [
+        'its conversation is gone',
+        /no conversation/,
+        (s) => s.sessions.clear(),
+      ],
       [
         'the workspace fails',
+        /no client/,
         (s) =>
           vi
             .spyOn(s.repo.workspace, 'ensure')
             .mockRejectedValueOnce(new Error('no client')),
       ],
-    ])('leaves a kept one alone when it is refused because %s, also after a restart', async (_name, change) => {
+      [
+        'its agent cannot be launched',
+        /no command/,
+        (s) =>
+          s.claude.launchCommand.mockImplementation(() => {
+            throw new Error('no command');
+          }),
+      ],
+      [
+        'its terminal does not open',
+        /no pane/,
+        (s) => {
+          s.threads.executor.startRun = () =>
+            Promise.reject(new Error('no pane'));
+        },
+      ],
+    ])('leaves a kept one alone when %s, also after a restart', async (_name, reason, change) => {
       // Clean and pushed, so removing it would be allowed.
       const s = await ended((r) => {
         push(r);
@@ -3055,9 +3076,18 @@ describe('a resumed thread', () => {
       writeFileSync(secret, 'key');
       change(s);
       const { cleanupRun } = s.threads.executor;
-      s.threads.executor.cleanupRun = () => Promise.reject(new Error('busy'));
+      // Only the end fails: a start clears an old terminal as well.
+      s.threads.executor.cleanupRun = async (...args) => {
+        if (s.remote.threadRuns.at(-1)?.state === 'failed')
+          throw new Error('busy');
+        return cleanupRun(...args);
+      };
       const run = await s.resume();
-      expect(run).toMatchObject({ state: 'failed', closed: false });
+      expect(run).toMatchObject({
+        state: 'failed',
+        closed: false,
+        errorLog: expect.stringMatching(reason),
+      });
       expect(run).not.toHaveProperty('worktreePath');
       // What a restarted runner does not know.
       (

@@ -256,6 +256,11 @@ export class ThreadSubject extends RunSubject<ClaimedThreadRun> {
     return !this.t.branchName && !entries[this.chooseRuntime().alias]?.isolates;
   }
 
+  /** The end removes a recorded worktree, so a kept one is recorded only once its agent runs. */
+  override get recordsPathEarly(): boolean {
+    return !this.worktree?.own || this.mayHaveWorktree;
+  }
+
   override get isGuest(): boolean {
     return this.atTicket;
   }

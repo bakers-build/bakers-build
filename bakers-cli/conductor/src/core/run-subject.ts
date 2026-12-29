@@ -46,6 +46,11 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
     return false;
   }
 
+  /** Whether the workspace's path is recorded before the agent starts, not only once it runs. */
+  get recordsPathEarly(): boolean {
+    return true;
+  }
+
   /** The agent's own ID of the conversation this run goes on with; none: it begins one. */
   get conversation(): string | undefined {
     return undefined;

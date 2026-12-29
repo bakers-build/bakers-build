@@ -445,6 +445,7 @@ export class FakeBbRemote implements BbRemote {
       if (run.state !== 'claimed') throw new Error('the run has ended');
       run.state = 'running';
       if (attrs?.agent) run.agent = attrs.agent;
+      if (attrs?.worktree_path) run.worktreePath = attrs.worktree_path;
     },
     markFailed: async (uuid, errorLog) => {
       const run = this.threadRun(uuid);
