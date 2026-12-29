@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# A missing `yaml` module reads as eight ordinary check failures below — the one failure shape
+# A missing `yaml` package reads as eight ordinary check failures below — the one failure shape
 # this suite exists to make impossible. Fail loud, once, before any check runs.
-if ! python3 -c 'import yaml' >/dev/null 2>&1; then
-  printf 'FATAL: python3 module "yaml" is not installed (pip: PyYAML, apt: python3-yaml) — required by this suite\n' >&2
+THEME_CHECKS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/theme-checks.mjs"
+export THEME_CHECKS
+if ! node "$THEME_CHECKS" >/dev/null 2>&1; then
+  printf 'FATAL: the "yaml" package of the theme is not installed (pnpm install in web/themes/custom/bb_theme) — required by this suite\n' >&2
   exit 1
 fi
 
@@ -260,71 +262,50 @@ check "2 no component reaches past semantic to a bare primitive.layout/style lea
 # `font-sans`/`font-mono` (fontFamily) are check 2's job, not this one's.
 
 check3_used_tokens_exist_in_model() {
-  python3 - "$TOKENS" "$COMPONENTS" "$SCOPED" <<'PY'
-import sys
-import re
-import yaml
+  node --input-type=module - "$TOKENS" "$COMPONENTS" "$SCOPED" <<'JS'
+const { fail, isObject, list, load, read } = await import(process.env.THEME_CHECKS)
 
-tokens_path, comps, scoped = sys.argv[1], sys.argv[2], sys.argv[3].split()
-model = yaml.safe_load(open(tokens_path)) or {}
+const [tokens, comps, scoped] = process.argv.slice(2)
+const model = load(tokens)
 
-allowed = set()
-
-
-def collect_leaves(node, out):
-    if isinstance(node, dict):
-        if '$value' in node:
-            return
-        for key, value in node.items():
-            out.add(key)
-            collect_leaves(value, out)
-
-
-collect_leaves(model.get('semantic') or {}, allowed)
-collect_leaves(model.get('component') or {}, allowed)
-# The typography/fontSize collision (see check 2's comment): the six fontSize leaf names are the
-# semantic typography reference too.
-allowed |= {'display', 'heading', 'body', 'caption', 'eyebrow', 'mono', 'section', 'lead'}
-
-# Tailwind's own vocabulary in these categories — not tokens, and not violations.
-builtin = {
-    'transparent', 'current', 'inherit', 'none', 'auto', 'full', 'black', 'white',
-    'left', 'center', 'right', 'justify', 'ellipsis', 'clip', 'lg', 'sm', 'md', 'xl',
-    '2xl', '3xl', 'xs', 'top', 'bottom', 'start', 'end',
+const allowed = new Set()
+function collectLeaves(node) {
+  if (!isObject(node) || '$value' in node) return
+  for (const [key, value] of Object.entries(node)) {
+    allowed.add(key)
+    collectLeaves(value)
+  }
 }
-# `font-`'s own non-token vocabulary (fontFamily is check 2's job; weight/style are Tailwind's).
-font_builtin = {'sans', 'mono', 'serif', 'thin', 'light', 'normal', 'black', 'italic'}
-# `border`/`ring`'s directional, style and width vocabulary — never a colour-token reference.
-# Covers `border-b`, `border-b-0`, `border-t-2`, `border-collapse`, …
-border_builtin_re = re.compile(
-    r'^([trblxyse]{1,2}(-\d+)?|\d+|collapse|separate|spacing|solid|dashed|dotted|double|hidden)$'
-)
+collectLeaves(model.semantic)
+collectLeaves(model.component)
+// The typography/fontSize collision (see check 2's comment): the six fontSize leaf names are the
+// semantic typography reference too.
+for (const name of ['display', 'heading', 'body', 'caption', 'eyebrow', 'mono', 'section', 'lead']) allowed.add(name)
 
-categories = ('bg', 'text', 'border', 'ring', 'shadow', 'duration', 'font', 'leading')
-pattern = re.compile(r'\b(' + '|'.join(categories) + r')-([a-zA-Z0-9_-]+)\b')
+// Tailwind's own vocabulary in these categories — not tokens, and not violations.
+const builtin = new Set([
+  'transparent', 'current', 'inherit', 'none', 'auto', 'full', 'black', 'white',
+  'left', 'center', 'right', 'justify', 'ellipsis', 'clip', 'lg', 'sm', 'md', 'xl',
+  '2xl', '3xl', 'xs', 'top', 'bottom', 'start', 'end',
+])
+// `font-`'s own non-token vocabulary (fontFamily is check 2's job; weight/style are Tailwind's).
+const fontBuiltin = new Set(['sans', 'mono', 'serif', 'thin', 'light', 'normal', 'black', 'italic'])
+// `border`/`ring`'s directional, style and width vocabulary — never a colour-token reference.
+// Covers `border-b`, `border-b-0`, `border-t-2`, `border-collapse`, …
+const borderBuiltin = /^([trblxyse]{1,2}(-\d+)?|\d+|collapse|separate|spacing|solid|dashed|dotted|double|hidden)$/
+const pattern = /\b(bg|text|border|ring|shadow|duration|font|leading)-([a-zA-Z0-9_-]+)\b/g
 
-rc = 0
-for name in scoped:
-    for path in sorted(__import__('glob').glob(f'{comps}/{name}/*.twig')):
-        rel = path[len(comps) + 1:]
-        text = open(path).read()
-        for m in pattern.finditer(text):
-            category, suffix = m.group(1), m.group(2)
-            if suffix.startswith('[') or '[' in suffix:
-                continue
-            if suffix in builtin or re.fullmatch(r'\d+', suffix):
-                continue
-            if category == 'font' and suffix in font_builtin:
-                continue
-            if category in ('border', 'ring') and border_builtin_re.match(suffix):
-                continue
-            if suffix in allowed:
-                continue
-            print(f'  {rel}: `{category}-{suffix}` does not resolve to a semantic.*/component.* key')
-            rc = 1
-
-sys.exit(rc)
-PY
+for (const name of scoped.split(' ')) {
+  for (const file of list(`${comps}/${name}`, '.twig')) {
+    for (const [, category, suffix] of read(`${comps}/${name}/${file}`).matchAll(pattern)) {
+      if (builtin.has(suffix) || /^\d+$/.test(suffix)) continue
+      if (category === 'font' && fontBuiltin.has(suffix)) continue
+      if (['border', 'ring'].includes(category) && borderBuiltin.test(suffix)) continue
+      if (!allowed.has(suffix)) fail(`${name}/${file}: \`${category}-${suffix}\` does not resolve to a semantic.*/component.* key`)
+    }
+  }
+}
+JS
 }
 
 check "3 every semantic-ish utility fragment used in the scoped components resolves to a token" \
@@ -333,33 +314,28 @@ check "3 every semantic-ish utility fragment used in the scoped components resol
 # --- 4. No BEM class in the scoped components ------------------------------------------------------
 
 check4_no_bem_class() {
-  python3 - "$COMPONENTS" "$SCOPED" <<'PY'
-import glob
-import re
-import sys
+  node --input-type=module - "$COMPONENTS" "$SCOPED" <<'JS'
+const { fail, list, read } = await import(process.env.THEME_CHECKS)
 
-comps, scoped = sys.argv[1], sys.argv[2].split()
-class_attr = re.compile(r'class\s*=\s*"([^"]*)"')
-rc = 0
-
-for name in scoped:
-    for path in sorted(glob.glob(f'{comps}/{name}/*.twig')):
-        rel = path[len(comps) + 1:]
-        for lineno, line in enumerate(open(path), start=1):
-            for m in class_attr.finditer(line):
-                for cls in m.group(1).split():
-                    # Twig expression fragments (e.g. `{{ x ? 'a' : 'b' }}`) are not a class name.
-                    if '{{' in cls or '}}' in cls:
-                        continue
-                    if re.search(r'[a-z0-9]+__[a-z0-9-]+', cls):
-                        print(f'  {rel}:{lineno}: BEM-style class `{cls}`')
-                        rc = 1
-                    elif cls == name or cls == name.replace('_', '-') or cls == name.replace('-', '_'):
-                        print(f'  {rel}:{lineno}: class `{cls}` is just the bare component name')
-                        rc = 1
-
-sys.exit(rc)
-PY
+const [comps, scoped] = process.argv.slice(2)
+for (const name of scoped.split(' ')) {
+  for (const file of list(`${comps}/${name}`, '.twig')) {
+    for (const [index, line] of read(`${comps}/${name}/${file}`).split('\n').entries()) {
+      for (const [, value] of line.matchAll(/class\s*=\s*"([^"]*)"/g)) {
+        for (const cls of value.split(/\s+/).filter(Boolean)) {
+          // Twig expression fragments (e.g. `{{ x ? 'a' : 'b' }}`) are not a class name.
+          if (cls.includes('{{') || cls.includes('}}')) continue
+          if (/[a-z0-9]+__[a-z0-9-]+/.test(cls)) {
+            fail(`${name}/${file}:${index + 1}: BEM-style class \`${cls}\``)
+          } else if ([name, name.replaceAll('_', '-'), name.replaceAll('-', '_')].includes(cls)) {
+            fail(`${name}/${file}:${index + 1}: class \`${cls}\` is just the bare component name`)
+          }
+        }
+      }
+    }
+  }
+}
+JS
 }
 
 check "4 no BEM class (block__element or the bare component name) in the scoped components" \
@@ -368,70 +344,46 @@ check "4 no BEM class (block__element or the bare component name) in the scoped 
 # --- 5. No CSS file outside the three named exceptions ---------------------------------------------
 
 check5_no_unexpected_css_file() {
-  python3 - "$THEME" <<'PY'
-import glob
-import os
-import re
-import sys
+  node --input-type=module - "$THEME" <<'JS'
+import { readdirSync } from 'node:fs'
+const { fail, read } = await import(process.env.THEME_CHECKS)
 
-theme = sys.argv[1]
-rc = 0
-
-files = sorted(glob.glob(f'{theme}/css/**/*.src.css', recursive=True))
-for path in files:
-    rel = os.path.relpath(path, theme)
-    if rel.startswith('css/tokens/'):
-        continue  # exception (a): generated token CSS.
-    if rel != 'css/app.src.css':
-        print(f'  {rel}: a *.src.css file outside the three named exceptions')
-        rc = 1
-        continue
-
-    src = open(path).read()
-    # Strip /* */ comments (this file has no // comments).
-    stripped = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
-    # Drop @import and @source lines — the file's own composition and Tailwind's scan
-    # configuration, neither of which is an authored CSS rule.
-    stripped = re.sub(r'^\s*@(import|source)[^\n]*\n?', '', stripped, flags=re.M)
-    # Drop exception (b): the off-canvas rule, `<selector list> { … }`, and the `[x-cloak]` rule.
-    stripped = re.sub(
-        r'#drupal-off-canvas[^{]*\{[^}]*\}',
-        '',
-        stripped,
-        flags=re.S,
-    )
-    stripped = re.sub(
-        r'\[x-cloak\]\s*\{[^{}]*\}',
-        '',
-        stripped,
-        count=1,
-    )
-    # The document-root sidebar-collapse rules and the autosave toast's `[hidden]` companion are
-    # named by styling exception 2 as well.
-    stripped = re.sub(r'html\[data-sidebar-collapsed\][^{]*\{[^}]*\}', '', stripped, flags=re.S)
-    stripped = re.sub(r'\[data-form-autosave-status\]\[hidden\]\s*\{[^{}]*\}', '', stripped, count=1)
-    # Exception (c), reserved `bb_rich` base styles, has no rule to drop: nothing in this file
-    # targets markdown-rendered `bb_rich` output today, so it stays vacuous rather than matched.
-    # The former `a`/`a:hover` link-colour pair and `.js-pager__items a` rule are NOT dropped here
-    # any more — neither exists in this file: the former moved into the `rich-text` component's
-    # own class list, the latter was deleted outright once `templates/pager.html.twig` themed
-    # every link itself.
-    # What is left should be only `@layer ... { }` wrapper punctuation and whitespace once every
-    # rule inside is accounted for — so any remaining SELECTOR (a `{` not immediately preceded by
-    # only "@layer NAME") is a rule this check has not been told is one of the three exceptions.
-    remaining_rules = re.findall(r'([^\n{};]+)\{([^{}]*)\}', stripped)
-    for selector, body in remaining_rules:
-        selector = selector.strip()
-        body = body.strip()
-        if not body:
-            continue
-        if re.match(r'^@layer\s+[\w-]+$', selector):
-            continue
-        print(f'  css/app.src.css: rule `{selector}{{ {body[:60]} }}` is outside the named off-canvas exception')
-        rc = 1
-
-sys.exit(rc)
-PY
+const theme = process.argv[2]
+for (const name of readdirSync(`${theme}/css`, { recursive: true }).filter(file => file.endsWith('.src.css')).sort()) {
+  const rel = `css/${name}`
+  if (rel.startsWith('css/tokens/')) continue // exception (a): generated token CSS.
+  if (rel !== 'css/app.src.css') {
+    fail(`${rel}: a *.src.css file outside the three named exceptions`)
+    continue
+  }
+  const stripped = read(`${theme}/${rel}`)
+    // Strip /* */ comments (this file has no // comments).
+    .replace(/\/\*.*?\*\//gs, '')
+    // Drop @import and @source lines — the file's own composition and Tailwind's scan
+    // configuration, neither of which is an authored CSS rule.
+    .replace(/^\s*@(import|source)[^\n]*\n?/gm, '')
+    // Drop exception (b): the off-canvas rule, `<selector list> { … }`, and the `[x-cloak]` rule.
+    .replace(/#drupal-off-canvas[^{]*\{[^}]*\}/g, '')
+    .replace(/\[x-cloak\]\s*\{[^{}]*\}/, '')
+    // The document-root sidebar-collapse rules and the autosave toast's `[hidden]` companion are
+    // named by styling exception 2 as well.
+    .replace(/html\[data-sidebar-collapsed\][^{]*\{[^}]*\}/g, '')
+    .replace(/\[data-form-autosave-status\]\[hidden\]\s*\{[^{}]*\}/, '')
+  // Exception (c), reserved `bb_rich` base styles, has no rule to drop: nothing in this file
+  // targets markdown-rendered `bb_rich` output today, so it stays vacuous rather than matched.
+  // The former `a`/`a:hover` link-colour pair and `.js-pager__items a` rule are NOT dropped here
+  // any more — neither exists in this file: the former moved into the `rich-text` component's
+  // own class list, the latter was deleted outright once `templates/pager.html.twig` themed
+  // every link itself.
+  // What is left should be only `@layer ... { }` wrapper punctuation and whitespace once every
+  // rule inside is accounted for — so any remaining SELECTOR (a `{` not immediately preceded by
+  // only "@layer NAME") is a rule this check has not been told is one of the three exceptions.
+  for (const [selector, body] of [...stripped.matchAll(/([^\n{};]+)\{([^{}]*)\}/g)].map(rule => [rule[1].trim(), rule[2].trim()])) {
+    if (!body || /^@layer\s+[\w-]+$/.test(selector)) continue
+    fail(`css/app.src.css: rule \`${selector}{ ${body.slice(0, 60)} }\` is outside the named off-canvas exception`)
+  }
+}
+JS
 }
 
 check "5 no *.src.css file outside the tokens/off-canvas/bb_rich exceptions" check5_no_unexpected_css_file
@@ -439,37 +391,27 @@ check "5 no *.src.css file outside the tokens/off-canvas/bb_rich exceptions" che
 # --- 6. The two primitive axes are disjoint ---------------------------------------------------------
 
 check6_axes_are_disjoint() {
-  python3 - "$TOKENS" <<'PY'
-import sys
-import yaml
+  node --input-type=module - "$TOKENS" <<'JS'
+const { fail, isObject, load, names } = await import(process.env.THEME_CHECKS)
 
-model = yaml.safe_load(open(sys.argv[1])) or {}
-primitive = model.get('primitive') or {}
-
-
-def leaves(node, out):
-    if isinstance(node, dict):
-        if '$value' in node:
-            return
-        for key, value in node.items():
-            if isinstance(value, dict) and '$value' in value:
-                out.add(key)
-            else:
-                leaves(value, out)
-
-
-layout_leaves, style_leaves = set(), set()
-leaves(primitive.get('layout') or {}, layout_leaves)
-leaves(primitive.get('style') or {}, style_leaves)
-
-overlap = layout_leaves & style_leaves
-if overlap:
-    print(f'  the same leaf name is declared under both primitive.layout.* and primitive.style.*: {sorted(overlap)}')
-    sys.exit(1)
-if len(layout_leaves) < 5 or len(style_leaves) < 5:
-    print(f'  the axis extraction is too small to be trusted (layout={len(layout_leaves)}, style={len(style_leaves)})')
-    sys.exit(1)
-PY
+const { primitive } = load(process.argv[2])
+function leaves(node, out = new Set()) {
+  if (!isObject(node) || '$value' in node) return out
+  for (const [key, value] of Object.entries(node)) {
+    if (isObject(value) && '$value' in value) out.add(key)
+    else leaves(value, out)
+  }
+  return out
+}
+const layout = leaves(primitive?.layout)
+const style = leaves(primitive?.style)
+const overlap = [...layout].filter(name => style.has(name))
+if (overlap.length) {
+  fail(`the same leaf name is declared under both primitive.layout.* and primitive.style.*: ${names(overlap)}`)
+} else if (layout.size < 5 || style.size < 5) {
+  fail(`the axis extraction is too small to be trusted (layout=${layout.size}, style=${style.size})`)
+}
+JS
 }
 
 check "6 no leaf name is declared under both primitive.layout.* and primitive.style.*" \
@@ -494,64 +436,30 @@ check "7 no outer margin utility in a content component" check7_no_margin_in_con
 # --- 8. No arbitrary width limit outside a layout component -------------------------------------------
 
 check8_no_arbitrary_max_width_outside_layout() {
-  python3 - "$COMPONENTS" "$LAYOUT_COMPONENTS" "$SCOPED" <<'PY'
-import glob
-import os
-import re
-import sys
+  node --input-type=module - "$COMPONENTS" "$LAYOUT_COMPONENTS" "$SCOPED" <<'JS'
+const { fail, list, read } = await import(process.env.THEME_CHECKS)
 
-comps, layout, scoped = sys.argv[1], set(sys.argv[2].split()), set(sys.argv[3].split())
-# A dialog capped to the viewport (`max-w-[90vw]`) is legitimately a content-width limit per
-# spec rule 4 — a viewport-relative cap, not a fixed pixel/spacing value — so vw/vh join ch.
-allowed = re.compile(r'^max-w-(full|none|\[?\d+(ch|vw|vh)\]?|prose)$')
-pattern = re.compile(r'\bmax-w-(\[[^\]]+\]|[a-zA-Z0-9]+)(?=[^a-zA-Z0-9]|$)')
-rc = 0
+const [comps, layout, scoped] = process.argv.slice(2)
+// A dialog capped to the viewport (`max-w-[90vw]`) is legitimately a content-width limit per
+// spec rule 4 — a viewport-relative cap, not a fixed pixel/spacing value — so vw/vh join ch.
+const allowed = /^max-w-(full|none|\[?\d+(ch|vw|vh)\]?|prose)$/
+const pattern = /\bmax-w-(\[[^\]]+\]|[a-zA-Z0-9]+)(?=[^a-zA-Z0-9]|$)/g
 
+/** A `{# ... #}` comment is not markup — blank it out, keeping line numbers true. An unclosed one runs to the end. */
+const markup = text => text.replace(/\{#.*?(?:#\}|$)/gs, comment => comment.replace(/[^\n]/g, ' '))
 
-def strip_twig_comments(lines):
-    """A `{# ... #}` comment is not markup — blank it out, line by line, keeping line numbers true."""
-    out, inblk = [], False
-    for line in lines:
-        if inblk:
-            end = line.find('#}')
-            if end == -1:
-                out.append('')
-                continue
-            line = ' ' * (end + 2) + line[end + 2:]
-            inblk = False
-        while True:
-            start = line.find('{#')
-            if start == -1:
-                break
-            end = line.find('#}', start)
-            if end == -1:
-                line = line[:start]
-                inblk = True
-                break
-            line = line[:start] + ' ' * (end + 2 - start) + line[end + 2:]
-        out.append(line)
-    return out
-
-
-for path in sorted(glob.glob(f'{comps}/*/*.twig')):
-    name = os.path.basename(os.path.dirname(path))
-    rel = path[len(comps) + 1:]
-    # Scoped to the fourteen ticket-scoped components (checks 1/3/7/8), not the whole tree —
-    # a fixed max-w in an out-of-scope component is that component's own, pre-existing decision.
-    if name not in scoped:
-        continue
-    if name in layout:
-        continue
-    for lineno, line in enumerate(strip_twig_comments(open(path).readlines()), start=1):
-        for m in pattern.finditer(line):
-            token = f'max-w-{m.group(1)}'
-            if allowed.match(token):
-                continue
-            print(f'  {rel}:{lineno}: `{token}` outside any layout component')
-            rc = 1
-
-sys.exit(rc)
-PY
+// Scoped to the fourteen ticket-scoped components (checks 1/3/7/8), not the whole tree —
+// a fixed max-w in an out-of-scope component is that component's own, pre-existing decision.
+for (const name of scoped.split(' ').filter(name => !layout.split(' ').includes(name)).sort()) {
+  for (const file of list(`${comps}/${name}`, '.twig')) {
+    for (const [index, line] of markup(read(`${comps}/${name}/${file}`)).split('\n').entries()) {
+      for (const [, value] of line.matchAll(pattern)) {
+        if (!allowed.test(`max-w-${value}`)) fail(`${name}/${file}:${index + 1}: \`max-w-${value}\` outside any layout component`)
+      }
+    }
+  }
+}
+JS
 }
 
 check "8 no arbitrary/fixed max-w outside a layout component" \
@@ -567,48 +475,42 @@ check "8 no arbitrary/fixed max-w outside a layout component" \
 # or a removed role (`text-caption`) - is a one-off size and fails.
 
 check9_text_sizes_are_roles() {
-  python3 - "$TOKENS" "$ROOT" <<'PY'
-import glob, os, re, sys, yaml
+  node --input-type=module - "$TOKENS" "$ROOT" <<'JS'
+import { readdirSync } from 'node:fs'
+const { fail, load, read, withoutTwigComments } = await import(process.env.THEME_CHECKS)
 
-tokens_path, root = sys.argv[1], sys.argv[2]
-model = yaml.safe_load(open(tokens_path))
-roles = set(model['semantic']['typography'])
-colors = set(model['semantic']['color'])
-words = {'left', 'center', 'right', 'justify', 'start', 'end', 'wrap', 'nowrap', 'balance',
-         'pretty', 'ellipsis', 'clip', 'current', 'inherit', 'transparent', 'white', 'black'}
-files = [f for pattern in ('web/themes/custom/**/*.twig', 'web/modules/custom/**/*.twig',
-                           'web/modules/custom/**/*.php')
-         for f in glob.glob(os.path.join(root, pattern), recursive=True) if '/tests/' not in f]
-if len(files) < 100:
-    print(f'  the enumeration reached only {len(files)} files')
-    sys.exit(1)
-# Mail markup carries inline CSS for mail clients, which load no theme stylesheet.
-exempt = {'web/modules/custom/bb_core/templates/bb-email.html.twig'}
-fragment = re.compile(r'(?<![\w$/.-])text-(\[[^\]\s]*\]|[a-z0-9][a-z0-9-]*)')
+const [tokens, root] = process.argv.slice(2)
+const { semantic } = load(tokens)
+const known = new Set([...Object.keys(semantic.typography), ...Object.keys(semantic.color),
+  'left', 'center', 'right', 'justify', 'start', 'end', 'wrap', 'nowrap', 'balance',
+  'pretty', 'ellipsis', 'clip', 'current', 'inherit', 'transparent', 'white', 'black'])
+/** Every file below a directory; hidden directories and installed packages are not this repository's templates. */
+const filesOf = directory => readdirSync(`${root}/${directory}`, { withFileTypes: true }).flatMap(entry => {
+  if (entry.name.startsWith('.') || entry.name === 'node_modules') return []
+  const path = `${directory}/${entry.name}`
+  return entry.isDirectory() ? filesOf(path) : [path]
+})
+const files = [...filesOf('web/themes/custom').filter(path => path.endsWith('.twig')),
+  ...filesOf('web/modules/custom').filter(path => /\.(twig|php)$/.test(path))].filter(path => !path.includes('/tests/'))
+// Mail markup carries inline CSS for mail clients, which load no theme stylesheet.
+const exempt = new Set(['web/modules/custom/bb_core/templates/bb-email.html.twig'])
 
+/** Lines with comments blanked: `{# #}` in Twig, `//`, `#` and docblock lines in PHP. */
+const codeLines = path => path.endsWith('.twig')
+  ? withoutTwigComments(read(`${root}/${path}`)).split('\n')
+  : read(`${root}/${path}`).split('\n').map(line => /^\s*(\/\/|#|\*|\/\*)/.test(line) ? '' : line)
 
-def code_lines(path):
-    """Lines with comments blanked: `{# #}` in Twig, `//`, `#` and docblock lines in PHP."""
-    text = open(path, encoding='utf-8').read()
-    if path.endswith('.twig'):
-        text = re.sub(r'\{#.*?#\}', lambda m: '\n' * m.group(0).count('\n'), text, flags=re.S)
-        return text.split('\n')
-    return ['' if l.lstrip().startswith(('//', '#', '*', '/*')) else l for l in text.split('\n')]
-
-
-rc = 0
-for path in sorted(files):
-    if os.path.relpath(path, root) in exempt:
-        continue
-    for lineno, line in enumerate(code_lines(path), start=1):
-        for m in fragment.finditer(line):
-            name = m.group(1).split('/')[0]
-            if name in roles or name in colors or name in words:
-                continue
-            print(f'  {os.path.relpath(path, root)}:{lineno}: `text-{m.group(1)}` is not a typography role')
-            rc = 1
-sys.exit(rc)
-PY
+if (files.length < 100) fail(`the enumeration reached only ${files.length} files`)
+else {
+  for (const path of files.filter(name => !exempt.has(name)).sort()) {
+    for (const [index, line] of codeLines(path).entries()) {
+      for (const [, value] of line.matchAll(/(?<![\w$/.-])text-(\[[^\]\s]*\]|[a-z0-9][a-z0-9-]*)/g)) {
+        if (!known.has(value.split('/')[0])) fail(`${path}:${index + 1}: \`text-${value}\` is not a typography role`)
+      }
+    }
+  }
+}
+JS
 }
 
 check "9 every text size is a typography role, tree-wide" check9_text_sizes_are_roles
@@ -619,21 +521,16 @@ check "9 every text size is a typography role, tree-wide" check9_text_sizes_are_
 # role named like a colour would make `text-<name>` mean two things.
 
 check10_roles_and_colors_are_disjoint() {
-  python3 - "$TOKENS" <<'PY'
-import sys, yaml
-model = yaml.safe_load(open(sys.argv[1]))
-roles = set(model['semantic']['typography'])
-colors = set(model['semantic']['color'])
-for theme in (model.get('themes') or {}).values():
-    colors |= set(((theme.get('semantic') or {}).get('color') or {}))
-both = sorted(roles & colors)
-if len(roles) < 12:
-    print(f'  only {len(roles)} typography roles declared')
-    sys.exit(1)
-for name in both:
-    print(f'  `{name}` is both a typography role and a colour')
-sys.exit(1 if both else 0)
-PY
+  node --input-type=module - "$TOKENS" <<'JS'
+const { fail, load } = await import(process.env.THEME_CHECKS)
+
+const { semantic, themes } = load(process.argv[2])
+const roles = Object.keys(semantic.typography)
+const colors = new Set([semantic, ...Object.values(themes ?? {}).map(theme => theme.semantic)]
+  .flatMap(layer => Object.keys(layer?.color ?? {})))
+if (roles.length < 12) fail(`only ${roles.length} typography roles declared`)
+else for (const name of roles.filter(role => colors.has(role)).sort()) fail(`\`${name}\` is both a typography role and a colour`)
+JS
 }
 
 check "10 typography role names and colour names are disjoint" check10_roles_and_colors_are_disjoint
@@ -648,39 +545,35 @@ check "10 typography role names and colour names are disjoint" check10_roles_and
 SPACING_ROLE_COMPONENTS="shell canvas page_header zone filters inspector"
 
 check11_layout_spacing_uses_roles() {
-  python3 - "$TOKENS" "$COMPONENTS" "$SPACING_ROLE_COMPONENTS" <<'PY'
-import os, re, sys, yaml
-tokens_path, comps, names = sys.argv[1], sys.argv[2], sys.argv[3].split()
-tokens = yaml.safe_load(open(tokens_path))
-roles = set(tokens['semantic']['spacing']) | {'0', 'px', 'auto'}
-# Component spacing tokens compile to `--spacing-<component>-<key>` (component.zone.gap.md: zone-md).
-roles |= {f'{name}-{key}' for name, groups in (tokens.get('component') or {}).items()
-          for group in ('gap', 'padding', 'spacing') for key in ((groups or {}).get(group) or {})}
-utility = re.compile(r'(?<![\w$\[-])-?(p|px|py|pt|pr|pb|pl|ps|pe|m|mx|my|mt|mr|mb|ml|ms|me|gap|gap-x|gap-y|space-x|space-y)-(\[[^\]\s]*\]|[a-z0-9.][a-z0-9.-]*)(?![\w-])')
-rc = 0
-seen = 0
-for name in names:
-    directory = os.path.join(comps, name)
-    if not os.path.isdir(directory):
-        print(f'  components/{name}/ does not exist')
-        rc = 1
-        continue
-    for f in sorted(os.listdir(directory)):
-        if not f.endswith('.twig'):
-            continue
-        seen += 1
-        text = open(os.path.join(directory, f)).read()
-        text = re.sub(r'\{#.*?#\}', lambda m: '\n' * m.group(0).count('\n'), text, flags=re.S)
-        for lineno, line in enumerate(text.split('\n'), start=1):
-            for m in utility.finditer(line):
-                if m.group(2) not in roles:
-                    print(f'  {name}/{f}:{lineno}: `{m.group(0)}` is not a spacing role')
-                    rc = 1
-if seen < 6:
-    print(f'  the enumeration reached only {seen} templates')
-    rc = 1
-sys.exit(rc)
-PY
+  node --input-type=module - "$TOKENS" "$COMPONENTS" "$SPACING_ROLE_COMPONENTS" <<'JS'
+import { existsSync } from 'node:fs'
+const { fail, list, load, read, withoutTwigComments } = await import(process.env.THEME_CHECKS)
+
+const [tokens, comps, components] = process.argv.slice(2)
+const { semantic, component } = load(tokens)
+const roles = new Set([...Object.keys(semantic.spacing), '0', 'px', 'auto'])
+// Component spacing tokens compile to `--spacing-<component>-<key>` (component.zone.gap.md: zone-md).
+for (const [name, groups] of Object.entries(component ?? {})) {
+  for (const group of ['gap', 'padding', 'spacing']) for (const key of Object.keys(groups?.[group] ?? {})) roles.add(`${name}-${key}`)
+}
+const utility = /(?<![\w$\[-])-?(p|px|py|pt|pr|pb|pl|ps|pe|m|mx|my|mt|mr|mb|ml|ms|me|gap|gap-x|gap-y|space-x|space-y)-(\[[^\]\s]*\]|[a-z0-9.][a-z0-9.-]*)(?![\w-])/g
+let seen = 0
+for (const name of components.split(' ')) {
+  if (!existsSync(`${comps}/${name}`)) {
+    fail(`components/${name}/ does not exist`)
+    continue
+  }
+  for (const file of list(`${comps}/${name}`, '.twig')) {
+    seen += 1
+    for (const [index, line] of withoutTwigComments(read(`${comps}/${name}/${file}`)).split('\n').entries()) {
+      for (const [match, , value] of line.matchAll(utility)) {
+        if (!roles.has(value)) fail(`${name}/${file}:${index + 1}: \`${match}\` is not a spacing role`)
+      }
+    }
+  }
+}
+if (seen < 6) fail(`the enumeration reached only ${seen} templates`)
+JS
 }
 
 check "11 layout components space with spacing roles" check11_layout_spacing_uses_roles

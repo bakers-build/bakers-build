@@ -18,10 +18,10 @@ const CONTRACTS: Array<[string, string]> = [
   ['bash', 'test-project-branch.sh'],
   ['bash', 'test-project-guard.sh'],
   ['bash', 'test-users.sh'],
-  ['python3', 'skill-comment-example.py'],
-  ['python3', 'skill-references.py'],
-  ['python3', 'skill-size.py'],
-  ['python3', 'skill-tools.py'],
+  ['node', 'skill-comment-example.mjs'],
+  ['node', 'skill-references.mjs'],
+  ['node', 'skill-size.mjs'],
+  ['node', 'skill-tools.mjs'],
 ];
 
 describe('repository contracts', () => {

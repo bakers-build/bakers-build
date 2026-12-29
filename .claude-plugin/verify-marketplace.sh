@@ -12,33 +12,40 @@ MKT=".claude-plugin/marketplace.json"
 PLUGIN=".claude/skills/bakers-build/.claude-plugin/plugin.json"
 fail() { echo "FAIL: $1"; exit 1; }
 ok()   { echo "  ok: $1"; }
+# json <file> [<expression on the parsed value d>]: fails on invalid JSON or a missing value.
+json() {
+  node -e 'const d = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const value = process.argv[2] ? eval(process.argv[2]) : "";
+    if (value === undefined) throw new Error(process.argv[1] + " has no " + process.argv[2]);
+    console.log(value)' "$@"
+}
 
 echo "Scenario: marketplace is standalone and independent of keytec"
-python3 -m json.tool "$MKT" >/dev/null || fail "$MKT is not valid JSON"
-[ "$(python3 -c 'import json;print(json.load(open(".claude-plugin/marketplace.json"))["name"])')" = "bakers" ] \
+json "$MKT" >/dev/null || fail "$MKT is not valid JSON"
+[ "$(json "$MKT" 'd.name')" = "bakers" ] \
   || fail "marketplace name is not \"bakers\""
-[ "$(python3 -c 'import json;print(len(json.load(open(".claude-plugin/marketplace.json"))["plugins"]))')" = "1" ] \
+[ "$(json "$MKT" 'd.plugins.length')" = "1" ] \
   || fail "marketplace must list exactly one plugin"
-[ "$(python3 -c 'import json;print(json.load(open(".claude-plugin/marketplace.json"))["plugins"][0]["name"])')" = "bakers" ] \
+[ "$(json "$MKT" 'd.plugins[0].name')" = "bakers" ] \
   || fail "the one plugin is not named \"bakers\""
 ! grep -qi "laws-of-robotics" "$MKT" || fail "marketplace references laws-of-robotics"
 ! grep -qi "laws-of-robotics" "$PLUGIN" || fail "plugin references laws-of-robotics"
 ok "standalone bakers marketplace, one bakers plugin, no laws-of-robotics"
 
 echo "Scenario: the bakers plugin carries a valid manifest"
-python3 -m json.tool "$PLUGIN" >/dev/null || fail "$PLUGIN is not valid JSON"
-[ "$(python3 -c 'import json;print(json.load(open(".claude/skills/bakers-build/.claude-plugin/plugin.json"))["name"])')" = "bakers" ] \
+json "$PLUGIN" >/dev/null || fail "$PLUGIN is not valid JSON"
+[ "$(json "$PLUGIN" 'd.name')" = "bakers" ] \
   || fail "plugin name is not \"bakers\""
-[ -n "$(python3 -c 'import json;print(json.load(open(".claude/skills/bakers-build/.claude-plugin/plugin.json"))["version"])')" ] \
+[ -n "$(json "$PLUGIN" 'd.version')" ] \
   || fail "plugin has no version"
 # Since BB-182/204 the plugin ships a BUNDLE of named skills under `skills/`, not one
 # monolithic SKILL.md at its root, so the declared skills dir is "./skills".
-[ "$(python3 -c 'import json;print(json.load(open(".claude/skills/bakers-build/.claude-plugin/plugin.json"))["skills"])')" = "./skills" ] \
+[ "$(json "$PLUGIN" 'd.skills')" = "./skills" ] \
   || fail "plugin skills is not \"./skills\""
 ok "plugin.json: name bakers, version present, skills ./skills"
 
 echo "Scenario: single source of truth — source points at the repo-local skill dir"
-SRC="$(python3 -c 'import json;print(json.load(open(".claude-plugin/marketplace.json"))["plugins"][0]["source"])')"
+SRC="$(json "$MKT" 'd.plugins[0].source')"
 [ "$SRC" = "./.claude/skills/bakers-build" ] || fail "source is not ./.claude/skills/bakers-build (got $SRC)"
 [ -d "$SRC/skills" ] || fail "source dir has no skills/ (not the project skill bundle dir)"
 [ -f "$SRC/.claude-plugin/plugin.json" ] || fail "source dir carries no plugin manifest"

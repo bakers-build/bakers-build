@@ -2,7 +2,7 @@
 
 Generate one synthetic skill output, replay its deterministic checks offline, and inspect a separate semantic judgment.
 
-**You need:** this checkout, Node >=22.22.0, npm and Python 3. Generation and judging also need an authenticated Claude Code CLI. Replay needs no model account.
+**You need:** this checkout, Node >=22.22.0 and npm. Generation and judging also need an authenticated Claude Code CLI. Replay needs no model account.
 
 1. Install the pinned dependency and select a fixture:
 
@@ -74,10 +74,12 @@ node tests/skill-eval/report.mjs \
   --input "$eval_dir/replay.json" --input "$eval_dir/semantic/result.json" \
   --input "$eval_dir/missing-account/attempt.json" \
   --output "$eval_dir/public/index.html"
-python3 -m http.server 8756 --bind 127.0.0.1 --directory "$eval_dir/public"
+node -e 'const report = fs.readFileSync(process.argv[1])
+http.createServer((_, res) => res.setHeader("content-type", "text/html; charset=utf-8").end(report)).listen(8756, "127.0.0.1")' \
+  "$eval_dir/public/index.html"
 ```
 
-The server stays in that terminal. Only the selected report directory is served. Model text is escaped and displayed verbatim; the report loads no external resources. In another terminal, from the same worktree, resolve the sharing policy:
+The server stays in that terminal. Only this report is served. Model text is escaped and displayed verbatim; the report loads no external resources. In another terminal, from the same worktree, resolve the sharing policy:
 
 ```sh
 printenv BAKERS_TUNNEL
@@ -110,7 +112,7 @@ Use the installed `herdr --skill` instructions to create a pane without changing
 From the repository root, with the existing CLI dependencies provisioned:
 
 ```sh
-python3 -B tests/skill-eval/setup-conversation.py \
+node tests/skill-eval/setup-conversation.mjs \
   tests/skill-eval/fixtures/setup/setup-s5-named.json \
   assets-ai/EXAMPLE-1/setup-attempt
 node tests/skill-eval/setup-attempt.mjs assets-ai/EXAMPLE-1/setup-attempt
