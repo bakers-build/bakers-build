@@ -270,7 +270,7 @@ final class AccountPageTables {
    * @return array<string, mixed>
    *   The cell.
    */
-  private static function text(string $value, ?string $emphasis = NULL): array {
+  public static function text(string $value, ?string $emphasis = NULL): array {
     return ['kind' => 'text', 'value' => $value] + ($emphasis === NULL ? [] : ['emphasis' => $emphasis]);
   }
 
@@ -280,7 +280,7 @@ final class AccountPageTables {
    * @return array<string, mixed>
    *   The cell.
    */
-  private static function stack(string $first, string $second, ?string $emphasis = NULL, string $quiet = 'faint'): array {
+  public static function stack(string $first, string $second, ?string $emphasis = NULL, string $quiet = 'faint'): array {
     return ['kind' => 'stack', 'lines' => [[self::text($first, $emphasis)], [self::text($second, $quiet)]]];
   }
 
@@ -290,7 +290,7 @@ final class AccountPageTables {
    * @return array<string, mixed>
    *   The cell.
    */
-  private static function badge(string $label): array {
+  public static function badge(string $label): array {
     return ['kind' => 'badge', 'label' => $label, 'tone' => 'neutral'];
   }
 

@@ -13,6 +13,10 @@
   }
 </style>
 
+<!-- storybook-addon-designbook requests Inter from Google Fonts unless a link with this address
+     exists. rel="alternate" is never loaded, so Storybook needs no network. -->
+<link rel="alternate" href="https://fonts.googleapis.com/css2?family=Inter">
+
 <!-- The Drupal behaviour shim, so a component's own JavaScript can run in Storybook (BB-333).
 
      WHY THIS FILE AND NOT preview.js. Every component behaviour in this theme is an IIFE invoked
@@ -25,49 +29,14 @@
      document rather than of a bundler's emit order.
 
      WHAT IT IS NOT. It is not Drupal. It is the smallest surface the theme's own components use --
-     `Drupal.behaviors`, `attach`/`detach`, and `once` -- so a behaviour that reached for anything
+     `Drupal.behaviors` and `attach`/`detach` -- so a behaviour that reached for anything
      more (Drupal.ajax, drupalSettings with real content, the string translation backend) would
      fail loudly in Storybook instead of quietly diverging from the site. Storybook-only; Drupal
-     ships the real implementations. -->
+     ships the real implementations. `once` is the real one, from the npm package `@drupal/once`
+     (main.js, `dependencyMap`). -->
 <script>
   (function () {
     window.drupalSettings = window.drupalSettings || {};
-
-    // core/once: return only the elements not yet marked with this id, and mark them.
-    // Same contract as the real one, including the `data-once` attribute it uses.
-    window.once = function once(id, selector, context) {
-      var root = context || document;
-      var nodes =
-        typeof selector === 'string'
-          ? Array.prototype.slice.call(root.querySelectorAll(selector))
-          : [selector];
-      return nodes.filter(function (element) {
-        var applied = (element.getAttribute('data-once') || '').split(' ').filter(Boolean);
-        if (applied.indexOf(id) !== -1) {
-          return false;
-        }
-        applied.push(id);
-        element.setAttribute('data-once', applied.join(' '));
-        return true;
-      });
-    };
-    window.once.remove = function remove(id, selector, context) {
-      var root = context || document;
-      var nodes =
-        typeof selector === 'string'
-          ? Array.prototype.slice.call(root.querySelectorAll(selector))
-          : [selector];
-      return nodes.filter(function (element) {
-        var applied = (element.getAttribute('data-once') || '').split(' ').filter(Boolean);
-        var at = applied.indexOf(id);
-        if (at === -1) {
-          return false;
-        }
-        applied.splice(at, 1);
-        element.setAttribute('data-once', applied.join(' '));
-        return true;
-      });
-    };
 
     window.Drupal = window.Drupal || { behaviors: {}, locale: {} };
     window.Drupal.behaviors = window.Drupal.behaviors || {};

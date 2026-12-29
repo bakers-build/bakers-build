@@ -1,0 +1,226 @@
+component: bb_theme:table
+name: Row links
+props:
+  variant: report
+  stack: true
+  row_links: true
+  columns:
+    - key: account
+      label: Account
+      row_header: true
+    - key: type
+      label: Type
+    - key: terms
+      label: Terms
+      num: true
+    - key: recorded
+      label: Recorded
+      num: true
+    - key: left
+      label: Budget left
+      num: true
+    - key: mark
+      label: ''
+      num: true
+  rows:
+    - cells:
+        account:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Media Library – Changes
+                url: >-
+                  /?path=/story/designbook-sections-projects-scenes--billing-account-time-and-materials
+            - - kind: text
+                value: Since 1 Feb 2026 · 21 tickets
+                emphasis: faint
+        type:
+          kind: badge
+          label: Time & materials
+          tone: neutral
+          appearance: outline
+        terms:
+          kind: text
+          value: €110 / h
+          emphasis: strong
+        recorded:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €13,640
+                emphasis: strong
+            - - kind: text
+                value: 124.0 h
+                emphasis: faint
+        left:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €6,360
+                emphasis: strong
+            - - kind: text
+                value: 32% left
+                emphasis: faint
+        mark:
+          kind: badge
+          label: Default
+          tone: neutral
+    - cells:
+        account:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Media Library – Maintenance
+                url: >-
+                  /?path=/story/designbook-sections-projects-scenes--billing-account-fixed-monthly
+            - - kind: text
+                value: Aug 2026 – Jul 2027 · 12 tickets
+                emphasis: faint
+        type:
+          kind: badge
+          label: Fixed fee · Monthly
+          tone: neutral
+          appearance: outline
+        terms:
+          kind: text
+          value: €4,500 / month
+          emphasis: strong
+        recorded:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €3,960
+                emphasis: strong
+            - - kind: text
+                value: 36.0 h this month
+                emphasis: faint
+        left:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €540
+                emphasis: strong
+            - - kind: text
+                value: 12% left this month
+                emphasis: faint
+        mark:
+          kind: text
+          value: ''
+    - cells:
+        account:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Media Library – Search (WP 3)
+                url: >-
+                  /?path=/story/designbook-sections-projects-scenes--billing-account-fixed-milestones
+            - - kind: text
+                value: 3 milestones, 1 released · 9 tickets
+                emphasis: faint
+        type:
+          kind: badge
+          label: Fixed fee · Milestones
+          tone: neutral
+          appearance: outline
+        terms:
+          kind: text
+          value: €18,400
+          emphasis: strong
+        recorded:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €9,020
+                emphasis: strong
+            - - kind: text
+                value: 82.0 h
+                emphasis: faint
+        left:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €9,380
+                emphasis: strong
+            - - kind: text
+                value: 51% left
+                emphasis: faint
+        mark:
+          kind: text
+          value: ''
+    - cells:
+        account:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Media Library – Accessibility audit
+                url: >-
+                  /?path=/story/designbook-sections-projects-scenes--billing-account-fixed-single
+            - - kind: text
+                value: Not released · 4 tickets
+                emphasis: faint
+        type:
+          kind: badge
+          label: Fixed fee · Single
+          tone: neutral
+          appearance: outline
+        terms:
+          kind: text
+          value: €8,000
+          emphasis: strong
+        recorded:
+          kind: stack
+          lines:
+            - - kind: text
+                value: €8,580
+                emphasis: strong
+            - - kind: text
+                value: 78.0 h
+                emphasis: faint
+        left:
+          kind: stack
+          lines:
+            - - kind: text
+                value: −€580
+                emphasis: critical
+            - - kind: text
+                value: 7% over
+                emphasis: critical
+        mark:
+          kind: text
+          value: ''
+    - cells:
+        account:
+          kind: stack
+          lines:
+            - - kind: link
+                value: Media Library – Internal alignment
+                url: >-
+                  /?path=/story/designbook-sections-projects-scenes--billing-account-non-billable
+            - - kind: text
+                value: Never billed · 6 tickets
+                emphasis: faint
+        type:
+          kind: badge
+          label: Non-billable
+          tone: neutral
+          appearance: outline
+        terms:
+          kind: text
+          value: 40 h
+          emphasis: strong
+        recorded:
+          kind: text
+          value: 31.5 h
+          emphasis: strong
+        left:
+          kind: stack
+          lines:
+            - - kind: text
+                value: 8.5 h
+                emphasis: strong
+            - - kind: text
+                value: 21% left
+                emphasis: faint
+        mark:
+          kind: text
+          value: ''
