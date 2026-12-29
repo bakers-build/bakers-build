@@ -167,9 +167,10 @@ final class GroupTeamCreateActionTest extends KernelTestBase {
       self::assertSame('bb_theme:page_header', $header['component_id']);
       // One create source renders every screen's dialog local actions, then
       // the ticket page's header actions (empty off the ticket route), then
-      // the project favorite.
+      // the project favorite, then the billing account page's Edit button
+      // (empty off that route).
       self::assertSame(
-        ['bb_create_action', 'bb_ticket_interventions', 'island_placement'],
+        ['bb_create_action', 'bb_ticket_interventions', 'island_placement', 'bb_track_account_header'],
         array_column($header['slots']['actions']['sources'], 'source_id'),
       );
       self::assertSame([], $header['slots']['actions']['sources'][0]['source']);
