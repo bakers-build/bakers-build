@@ -8,23 +8,26 @@
    reason a filter facet is not a landmark. Link positions work with JavaScript
    off — following one re-requests the list with the position applied.
    With `name` it is a FORM FIELD: a fieldset of native radios, so the form
-   submits the chosen value and the arrow keys change it without script. #}
+   submits the chosen value and the arrow keys change it without script.
+   `disabled` locks that field and `description` says why. #}
 {% set item_class = 'inline-flex items-center justify-center gap-inline-xs max-md:min-h-touch max-md:min-w-touch rounded-sm px-inline py-inline-xs text-body-strong whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring' %}
 {% set box_classes = [
     'segmented-control', 'inline-flex', 'max-w-full', 'min-w-0', 'flex-wrap', 'items-center', 'gap-[2px]',
     'rounded-[8px]', 'border', 'border-border', 'bg-surface-2', 'p-[2px]',
   ] %}
 {% if name %}
-<fieldset{{ (attributes ?: create_attribute()).addClass(['m-0', 'min-w-0', 'border-0', 'p-0']) }} data-segmented-control>
+{% set description_id = description ? name|clean_class ~ '--description' %}
+<fieldset{{ (attributes ?: create_attribute()).addClass(['m-0', 'min-w-0', 'border-0', 'p-0']) }} data-segmented-control{% if description %} aria-describedby="{{ description_id }}"{% endif %}{% if disabled %} disabled{% endif %}>
   {%- if label %}<legend class="mb-[6px] p-0 text-eyebrow uppercase text-state-offline-ink">{{ label }}</legend>{% endif %}
   <div class="{{ box_classes|join(' ') }}">
   {%- for item in items %}
-    <label class="{{ item_class }} relative cursor-pointer text-text-faint hover:text-text has-checked:bg-surface has-checked:text-title has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus-ring">
+    <label class="{{ item_class }} relative {{ disabled ? 'cursor-not-allowed text-text-faint' : 'cursor-pointer text-text-faint hover:text-text' }} has-checked:bg-surface has-checked:text-title has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus-ring">
       <input type="radio" class="sr-only" name="{{ name }}" value="{{ item.value }}"{% if item.active %} checked{% endif %} />
       {{ item.label }}{% if item.count is defined %} <span class="text-meta text-text-faint tabular-nums">{{ item.count }}</span>{% endif %}
     </label>
   {%- endfor %}
   </div>
+  {%- if description %}<div id="{{ description_id }}" class="pt-inline-xs text-meta text-text-light">{{ description }}</div>{% endif %}
 </fieldset>
 {% else %}
 <div{{ (attributes ?: create_attribute()).addClass(box_classes) }}

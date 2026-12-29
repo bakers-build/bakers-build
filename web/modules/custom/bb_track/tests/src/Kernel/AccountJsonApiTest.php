@@ -526,6 +526,10 @@ final class AccountJsonApiTest extends WorkTimeTestBase {
     [$status] = $patch($internal->uuid(), ['hourly_rate' => '90']);
     self::assertSame(422, $status);
     self::assertNull($this->reload($internal)->get('hourly_rate')->value);
+    $budget = ['budget_kind' => 'hours', 'budget_value' => '20.00', 'budget_resets_monthly' => TRUE];
+    [$status, $document] = $patch($internal->uuid(), $budget);
+    self::assertSame(200, $status, (string) json_encode($document));
+    self::assertTrue((bool) $this->reload($internal)->get('budget_resets_monthly')->value);
   }
 
   /**

@@ -1,0 +1,584 @@
+Scene "billing-account-dialog-time-and-materials" (screen) sections/projects/projects.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (wiederverwendet)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (wiederverwendet)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot tabs
+      │     │     │  └─ bb_theme:tabs (wiederverwendet)
+      │     │     └─ slot actions
+      │     │        └─ bb_theme:button (wiederverwendet)
+      │     │           └─ slot icon
+      │     │              └─ bb_theme:icon (wiederverwendet)
+      │     └─ slot main
+      │        └─ bb_theme:zone (wiederverwendet)
+      │           └─ slot content
+      │              ├─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (wiederverwendet)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      └─ slot overlay
+         └─ bb_theme:dialog (wiederverwendet)
+            ├─ slot body
+            │  └─ bb_theme:zone (wiederverwendet)
+            │     └─ slot content
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:zone (wiederverwendet)
+            │        │  └─ slot content
+            │        │     ├─ bb_theme:segmented_control (geändert)
+            │        │     └─ bb_theme:segmented_control (geändert)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_check (wiederverwendet)
+            │        ├─ bb_theme:text (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  ├─ slot children
+            │        │  │  └─ bb_theme:form_input (wiederverwendet)
+            │        │  └─ slot description
+            │        │     └─ bb_theme:text (wiederverwendet)
+            │        └─ bb_theme:form_field (geändert)
+            │           ├─ slot label
+            │           │  └─ bb_theme:form_label (wiederverwendet)
+            │           │     └─ slot title
+            │           │        └─ bb_theme:text (wiederverwendet)
+            │           └─ slot children
+            │              └─ bb_theme:form_check (wiederverwendet)
+            └─ slot actions
+               ├─ bb_theme:button (wiederverwendet)
+               └─ bb_theme:button (wiederverwendet)
+Scene "billing-account-dialog-fixed-single" (screen) sections/projects/projects.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (wiederverwendet)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (wiederverwendet)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot tabs
+      │     │     │  └─ bb_theme:tabs (wiederverwendet)
+      │     │     └─ slot actions
+      │     │        └─ bb_theme:button (wiederverwendet)
+      │     │           └─ slot icon
+      │     │              └─ bb_theme:icon (wiederverwendet)
+      │     └─ slot main
+      │        └─ bb_theme:zone (wiederverwendet)
+      │           └─ slot content
+      │              ├─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (wiederverwendet)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      └─ slot overlay
+         └─ bb_theme:dialog (wiederverwendet)
+            ├─ slot body
+            │  └─ bb_theme:zone (wiederverwendet)
+            │     └─ slot content
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:zone (wiederverwendet)
+            │        │  └─ slot content
+            │        │     ├─ bb_theme:segmented_control (geändert)
+            │        │     └─ bb_theme:segmented_control (geändert)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:text (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  ├─ slot children
+            │        │  │  └─ bb_theme:form_input (wiederverwendet)
+            │        │  └─ slot description
+            │        │     └─ bb_theme:text (wiederverwendet)
+            │        └─ bb_theme:form_field (geändert)
+            │           ├─ slot label
+            │           │  └─ bb_theme:form_label (wiederverwendet)
+            │           │     └─ slot title
+            │           │        └─ bb_theme:text (wiederverwendet)
+            │           └─ slot children
+            │              └─ bb_theme:form_check (wiederverwendet)
+            └─ slot actions
+               ├─ bb_theme:button (wiederverwendet)
+               └─ bb_theme:button (wiederverwendet)
+Scene "billing-account-dialog-fixed-milestones" (screen) sections/projects/projects.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (wiederverwendet)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (wiederverwendet)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot tabs
+      │     │     │  └─ bb_theme:tabs (wiederverwendet)
+      │     │     └─ slot actions
+      │     │        └─ bb_theme:button (wiederverwendet)
+      │     │           └─ slot icon
+      │     │              └─ bb_theme:icon (wiederverwendet)
+      │     └─ slot main
+      │        └─ bb_theme:zone (wiederverwendet)
+      │           └─ slot content
+      │              ├─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (wiederverwendet)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      └─ slot overlay
+         └─ bb_theme:dialog (wiederverwendet)
+            ├─ slot body
+            │  └─ bb_theme:zone (wiederverwendet)
+            │     └─ slot content
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:zone (wiederverwendet)
+            │        │  └─ slot content
+            │        │     ├─ bb_theme:segmented_control (geändert)
+            │        │     └─ bb_theme:segmented_control (geändert)
+            │        ├─ bb_theme:form_rows (geändert)
+            │        │  ├─ slot entries
+            │        │  │  ├─ bb_theme:form_entry (wiederverwendet)
+            │        │  │  │  ├─ slot wide
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  ├─ slot narrow
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  ├─ slot date
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  └─ slot remove
+            │        │  │  │     └─ bb_theme:button (wiederverwendet)
+            │        │  │  │        └─ slot icon
+            │        │  │  ├─ bb_theme:form_entry (wiederverwendet)
+            │        │  │  │  ├─ slot wide
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  ├─ slot narrow
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  ├─ slot date
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  └─ slot remove
+            │        │  │  │     └─ bb_theme:button (wiederverwendet)
+            │        │  │  │        └─ slot icon
+            │        │  │  ├─ bb_theme:form_entry (wiederverwendet)
+            │        │  │  │  ├─ slot wide
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  ├─ slot narrow
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  ├─ slot date
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  └─ slot remove
+            │        │  │  │     └─ bb_theme:button (wiederverwendet)
+            │        │  │  │        └─ slot icon
+            │        │  │  ├─ bb_theme:form_entry (wiederverwendet)
+            │        │  │  │  ├─ slot wide
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  ├─ slot narrow
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  ├─ slot date
+            │        │  │  │  │  └─ bb_theme:form_field (geändert)
+            │        │  │  │  │     ├─ slot label
+            │        │  │  │  │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │  │  │     │     └─ slot title
+            │        │  │  │  │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │  │  │     └─ slot children
+            │        │  │  │  │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │  │  └─ slot remove
+            │        │  │  │     └─ bb_theme:button (wiederverwendet)
+            │        │  │  │        └─ slot icon
+            │        │  │  └─ bb_theme:form_entry (wiederverwendet)
+            │        │  │     ├─ slot wide
+            │        │  │     │  └─ bb_theme:form_field (geändert)
+            │        │  │     │     ├─ slot label
+            │        │  │     │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     │     │     └─ slot title
+            │        │  │     │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │     │     └─ slot children
+            │        │  │     │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │     ├─ slot narrow
+            │        │  │     │  └─ bb_theme:form_field (geändert)
+            │        │  │     │     ├─ slot label
+            │        │  │     │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     │     │     └─ slot title
+            │        │  │     │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │     │     └─ slot children
+            │        │  │     │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │     ├─ slot date
+            │        │  │     │  └─ bb_theme:form_field (geändert)
+            │        │  │     │     ├─ slot label
+            │        │  │     │     │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     │     │     └─ slot title
+            │        │  │     │     │        └─ bb_theme:text (wiederverwendet)
+            │        │  │     │     └─ slot children
+            │        │  │     │        └─ bb_theme:form_input (wiederverwendet)
+            │        │  │     └─ slot remove
+            │        │  │        └─ bb_theme:button (wiederverwendet)
+            │        │  │           └─ slot icon
+            │        │  └─ slot add
+            │        │     └─ bb_theme:button (wiederverwendet)
+            │        │        └─ slot icon
+            │        │           └─ bb_theme:icon (wiederverwendet)
+            │        ├─ bb_theme:text (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  ├─ slot children
+            │        │  │  └─ bb_theme:form_input (wiederverwendet)
+            │        │  └─ slot description
+            │        │     └─ bb_theme:text (wiederverwendet)
+            │        └─ bb_theme:form_field (geändert)
+            │           ├─ slot label
+            │           │  └─ bb_theme:form_label (wiederverwendet)
+            │           │     └─ slot title
+            │           │        └─ bb_theme:text (wiederverwendet)
+            │           └─ slot children
+            │              └─ bb_theme:form_check (wiederverwendet)
+            └─ slot actions
+               ├─ bb_theme:button (wiederverwendet)
+               └─ bb_theme:button (wiederverwendet)
+Scene "billing-account-dialog-fixed-monthly" (screen) sections/projects/projects.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (wiederverwendet)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (wiederverwendet)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot tabs
+      │     │     │  └─ bb_theme:tabs (wiederverwendet)
+      │     │     └─ slot actions
+      │     │        └─ bb_theme:button (wiederverwendet)
+      │     │           └─ slot icon
+      │     │              └─ bb_theme:icon (wiederverwendet)
+      │     └─ slot main
+      │        └─ bb_theme:zone (wiederverwendet)
+      │           └─ slot content
+      │              ├─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (wiederverwendet)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      └─ slot overlay
+         └─ bb_theme:dialog (wiederverwendet)
+            ├─ slot body
+            │  └─ bb_theme:zone (wiederverwendet)
+            │     └─ slot content
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:zone (wiederverwendet)
+            │        │  └─ slot content
+            │        │     ├─ bb_theme:segmented_control (geändert)
+            │        │     └─ bb_theme:segmented_control (geändert)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:zone (wiederverwendet)
+            │        │  └─ slot content
+            │        │     ├─ bb_theme:form_field (geändert)
+            │        │     │  ├─ slot label
+            │        │     │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │     │  │     └─ slot title
+            │        │     │  │        └─ bb_theme:text (wiederverwendet)
+            │        │     │  └─ slot children
+            │        │     │     └─ bb_theme:form_input (wiederverwendet)
+            │        │     └─ bb_theme:form_field (geändert)
+            │        │        ├─ slot label
+            │        │        │  └─ bb_theme:form_label (wiederverwendet)
+            │        │        │     └─ slot title
+            │        │        │        └─ bb_theme:text (wiederverwendet)
+            │        │        └─ slot children
+            │        │           └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:text (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  ├─ slot children
+            │        │  │  └─ bb_theme:form_input (wiederverwendet)
+            │        │  └─ slot description
+            │        │     └─ bb_theme:text (wiederverwendet)
+            │        └─ bb_theme:form_field (geändert)
+            │           ├─ slot label
+            │           │  └─ bb_theme:form_label (wiederverwendet)
+            │           │     └─ slot title
+            │           │        └─ bb_theme:text (wiederverwendet)
+            │           └─ slot children
+            │              └─ bb_theme:form_check (wiederverwendet)
+            └─ slot actions
+               ├─ bb_theme:button (wiederverwendet)
+               └─ bb_theme:button (wiederverwendet)
+Scene "billing-account-dialog-non-billable" (screen) sections/projects/projects.section.scenes.yml
+└─ scene design-system:shell
+   └─ bb_theme:shell (wiederverwendet)
+      ├─ slot sidebar
+      │  └─ bb_theme:sidebar (wiederverwendet)
+      │     ├─ slot workspace
+      │     │  └─ bb_theme:account_switcher (wiederverwendet)
+      │     │     └─ slot workspace_panel
+      │     │        ├─ bb_theme:menu_item (wiederverwendet)
+      │     │        └─ bb_theme:menu_item (wiederverwendet)
+      │     ├─ slot navigation
+      │     │  └─ bb_theme:nav (wiederverwendet)
+      │     └─ slot actions
+      │        ├─ bb_theme:person (wiederverwendet)
+      │        └─ bb_theme:mode_toggle (wiederverwendet)
+      ├─ slot content
+      │  └─ bb_theme:canvas (wiederverwendet)
+      │     ├─ slot header
+      │     │  └─ bb_theme:page_header (wiederverwendet)
+      │     │     ├─ slot tabs
+      │     │     │  └─ bb_theme:tabs (wiederverwendet)
+      │     │     └─ slot actions
+      │     │        └─ bb_theme:button (wiederverwendet)
+      │     │           └─ slot icon
+      │     │              └─ bb_theme:icon (wiederverwendet)
+      │     └─ slot main
+      │        └─ bb_theme:zone (wiederverwendet)
+      │           └─ slot content
+      │              ├─ bb_theme:list (wiederverwendet)
+      │              └─ bb_theme:collapsible (wiederverwendet)
+      │                 ├─ slot label
+      │                 └─ slot content
+      │                    └─ bb_theme:list (wiederverwendet)
+      └─ slot overlay
+         └─ bb_theme:dialog (wiederverwendet)
+            ├─ slot body
+            │  └─ bb_theme:zone (wiederverwendet)
+            │     └─ slot content
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:zone (wiederverwendet)
+            │        │  └─ slot content
+            │        │     ├─ bb_theme:segmented_control (geändert)
+            │        │     └─ bb_theme:segmented_control (geändert)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_input (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  └─ slot children
+            │        │     └─ bb_theme:form_check (wiederverwendet)
+            │        ├─ bb_theme:text (wiederverwendet)
+            │        ├─ bb_theme:form_field (geändert)
+            │        │  ├─ slot label
+            │        │  │  └─ bb_theme:form_label (wiederverwendet)
+            │        │  │     └─ slot title
+            │        │  │        └─ bb_theme:text (wiederverwendet)
+            │        │  ├─ slot children
+            │        │  │  └─ bb_theme:form_input (wiederverwendet)
+            │        │  └─ slot description
+            │        │     └─ bb_theme:text (wiederverwendet)
+            │        └─ bb_theme:form_field (geändert)
+            │           ├─ slot label
+            │           │  └─ bb_theme:form_label (wiederverwendet)
+            │           │     └─ slot title
+            │           │        └─ bb_theme:text (wiederverwendet)
+            │           └─ slot children
+            │              └─ bb_theme:form_check (wiederverwendet)
+            └─ slot actions
+               ├─ bb_theme:button (wiederverwendet)
+               └─ bb_theme:button (wiederverwendet)
