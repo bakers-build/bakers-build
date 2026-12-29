@@ -804,6 +804,46 @@ describe('herdr agent name', () => {
   });
 });
 
+describe('GrokAgent resuming a conversation', () => {
+  const ID = '00000000-0000-4000-8000-0000000000aa';
+  const launch = (options: object, resume: boolean, readOnly: boolean) =>
+    new GrokAgent({
+      model: 'grok-4.5',
+      args: ['--verbose'],
+      ...options,
+    }).launchCommand(
+      resume ? '' : 'the prompt',
+      { sessionId: ID, ...(resume ? { resume } : {}) },
+      undefined,
+      undefined,
+      {},
+      [],
+      false,
+      true,
+      readOnly,
+    );
+
+  it.each([
+    ['read-only', { permissions: 'system' }, true],
+    ['in its worktree', { permissions: 'system' }, false],
+    [
+      'with a managed profile',
+      { permissions: 'sandbox', sandbox: { allow_write: ['/srv/cache'] } },
+      false,
+    ],
+  ])('differs from a start only by the prompt and the session flag, %s', (_name, options, readOnly) => {
+    const start = launch(options, false, readOnly);
+    expect(start).toContain(` --session-id ${ID}`);
+    expect(launch(options, true, readOnly)).toBe(
+      start.replace(" 'the prompt'", '').replace('--session-id', '--resume'),
+    );
+  });
+
+  it('says that it can', () => {
+    expect(new GrokAgent().resumesConversation).toBe(true);
+  });
+});
+
 describe('GrokAgent launched read-only', () => {
   let cache: string;
   beforeEach(() => {

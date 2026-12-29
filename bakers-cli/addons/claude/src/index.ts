@@ -273,6 +273,7 @@ const CLAUDE_KNOWN: readonly KnownOptionSpec[] = [
 export class ClaudeAgent implements BbAgent {
   readonly id = 'claude';
   readonly holdsConversation = true;
+  readonly resumesConversation = true;
   readonly launchesReadOnly = true;
   readonly herdrAgent = 'claude';
   readonly secretEnv = CLAUDE_SECRET_ENV;
@@ -532,7 +533,7 @@ export class ClaudeAgent implements BbAgent {
     askApprovals = false,
     readOnly = false,
   ): string {
-    if (prompt === '') {
+    if (prompt === '' && !run?.resume) {
       return 'claude';
     }
     if (readOnly) assertReadOnlyArgs(this.args, READ_ONLY_REFUSED);
@@ -553,7 +554,7 @@ export class ClaudeAgent implements BbAgent {
           ? ['node', shellQuote(MEASURE_WRAPPER), '--capture']
           : []),
       'claude',
-      shellQuote(prompt),
+      ...(prompt === '' ? [] : [shellQuote(prompt)]),
     ];
     if (this.model !== undefined && !this.overrides.model) {
       parts.push('--model', shellQuote(this.model));
@@ -592,7 +593,7 @@ export class ClaudeAgent implements BbAgent {
     // worktree-keyed directory by mtime — the scan is what let a
     // resumed/re-dispatched/reused worktree finalise a foreign transcript.
     if (run?.sessionId) {
-      parts.push('--session-id', run.sessionId);
+      parts.push(run.resume ? '--resume' : '--session-id', run.sessionId);
     }
     parts.push(...pluginArgs.map(shellQuote), ...this.args.map(shellQuote));
     if (this.measure) {
