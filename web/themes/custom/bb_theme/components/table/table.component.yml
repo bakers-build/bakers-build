@@ -298,6 +298,14 @@ props:
               needs a person is the one state the deleted row components made
               loud, and the tint is what a `wait` or `critical` badge's `-ink`
               colour is legible against.
+          emphasis:
+            type: string
+            enum:
+              - muted
+            title: Row emphasis
+            description: >-
+              `muted` quiets the text of a row that no longer counts, such as a
+              voided sheet. A cell says the same in words.
           depth:
             type: integer
             minimum: 0
@@ -1080,6 +1088,10 @@ props:
                   description: >-
                     A `badge` cell: passes `outlined` to the badge, for the
                     frozen and blocked flag chips.
+                struck:
+                  type: boolean
+                  title: Struck through
+                  description: 'A `badge` cell: passes `struck` to the badge.'
                 appearance:
                   type: string
                   enum:
