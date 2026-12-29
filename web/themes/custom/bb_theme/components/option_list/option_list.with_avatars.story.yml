@@ -8,7 +8,7 @@ props:
   options:
     - value: '1'
       label: Christian Wiedemann
-      avatar: https://picsum.photos/seed/bb-507/40/40
+      avatar: /dummy.svg
       initials: CW
       color: running
       selected: true

@@ -13,6 +13,8 @@ const config = {
     { from: '../logo-wordmark.svg', to: '/themes/custom/bb_theme/logo-wordmark.svg' },
     { from: '../logo-wordmark-steam.svg', to: '/themes/custom/bb_theme/logo-wordmark-steam.svg' },
     { from: '../node_modules/@drupal/once/dist', to: '/vendor/drupal-once' },
+    // Sample picture for stories.
+    { from: './dummy.svg', to: '/dummy.svg' },
   ],
   addons: [
     '@storybook/addon-docs',
