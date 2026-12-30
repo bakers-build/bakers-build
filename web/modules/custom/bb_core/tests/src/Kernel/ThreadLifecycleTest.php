@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel;
 
+use Drupal\Core\Lock\LockBackendInterface;
+use Drupal\bb_core\Thread\ThreadLifecycle;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
@@ -223,6 +225,164 @@ final class ThreadLifecycleTest extends ClaimKernelTestBase {
     self::assertNull($this->reloadThread($create(" \n"))->getContext());
     self::assertTrue($this->refuses(fn () => $create($longest . 'ä')));
     self::assertCount(3, $this->container->get('entity_type.manager')->getStorage('bb_thread')->loadMultiple());
+  }
+
+  /**
+   * The title changes in every state, ticket and context only before the start.
+   */
+  public function testOwnerUpdatesThread(): void {
+    $owner = $this->runnerOwner();
+    $ticket = $this->seedAssignedTicket();
+    $thread = $this->threads()->create($owner, $this->conductor, 'Ask', NULL, [], TRUE, 'Old');
+    $values = function () use ($thread): array {
+      $stored = $this->reloadThread($thread);
+      return [$stored->label(), $stored->get('ticket_id')->target_id, $stored->getContext()];
+    };
+
+    $this->threads()->update($thread, $owner, ['ticket' => $ticket, 'context' => ' New ']);
+    self::assertSame(['Ask', $ticket->id(), 'New'], $values());
+    $this->threads()->update($thread, $owner, ['ticket' => NULL, 'context' => '']);
+    self::assertSame(['Ask', NULL, NULL], $values());
+
+    $moves = [
+      'new' => static fn () => NULL,
+      'waiting' => fn () => $this->threads()->start($thread, $owner),
+      'running' => fn () => $this->claimThread($thread),
+      'ended' => fn () => $this->threads()->end($thread, $owner),
+    ];
+    foreach ($moves as $state => $move) {
+      $move();
+      $this->threads()->update($thread, $owner, ['title' => " Title $state "]);
+      self::assertSame(["Title $state", $state], [$values()[0], $this->threadState($thread)]);
+      if ($state !== 'new') {
+        foreach ([['ticket' => $ticket], ['ticket' => NULL], ['context' => 'Late']] as $change) {
+          self::assertTrue($this->refuses(fn () => $this->threads()->update($thread, $owner, ['title' => 'Other'] + $change)), $state);
+        }
+        self::assertSame(["Title $state", NULL, NULL], $values());
+      }
+    }
+  }
+
+  /**
+   * One invalid value saves nothing, also beside a valid one.
+   */
+  public function testInvalidUpdateSavesNothing(): void {
+    $projects = $this->container->get('entity_type.manager')->getStorage('bb_project');
+    $project = $projects->create(['name' => 'other', 'key' => 'OTHER']);
+    $project->save();
+    $foreign = $this->seedAssignedTicket();
+    $foreign->set('conductor_id', NULL)->set('project_id', $project->id())->save();
+    $thread = $this->threads()->create($this->runnerOwner(), $this->conductor, 'Ask', context: 'Old');
+    foreach ([
+      ['title' => ' '],
+      ['title' => str_repeat('x', 256)],
+      ['title' => 'Valid', 'context' => str_repeat('x', 8001)],
+      ['title' => 'Valid', 'ticket' => $foreign],
+    ] as $changes) {
+      self::assertTrue($this->refuses(fn () => $this->threads()->update($thread, $this->runnerOwner(), $changes)));
+      $stored = $this->reloadThread($thread);
+      self::assertSame(['Ask', 'Old'], [$stored->label(), $stored->getContext()]);
+      self::assertTrue($stored->get('ticket_id')->isEmpty());
+    }
+  }
+
+  /**
+   * An update does not bring back a running state the run's end just replaced.
+   */
+  public function testUpdateLeavesNoThreadRunningWithoutRun(): void {
+    $thread = $this->waitingThread();
+    $this->endAndClose($this->claimThread($thread));
+    // What an update that read the thread before the run ended would write.
+    $this->reloadThread($thread)->set('state', 'running')->save();
+
+    $this->threads()->update($thread, $this->runnerOwner(), ['title' => 'Renamed']);
+
+    self::assertSame(['Renamed', 'ended'], [$this->reloadThread($thread)->label(), $this->threadState($thread)]);
+  }
+
+  /**
+   * A thread goes with its runs, but only when no agent can be open.
+   */
+  public function testOwnerDeletesThread(): void {
+    $owner = $this->runnerOwner();
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_thread');
+    $new = $this->threads()->create($owner, $this->conductor, 'New');
+    $this->threads()->delete($new, $owner);
+    self::assertNull($storage->loadUnchanged($new->id()));
+
+    $thread = $this->waitingThread();
+    $refused = function (string $state) use ($thread, $owner): void {
+      self::assertTrue($this->refuses(fn () => $this->threads()->delete($thread, $owner)), $state);
+      self::assertSame($state, $this->threadState($thread));
+    };
+    $refused('waiting');
+    $run = $this->claimThread($thread);
+    $refused('running');
+    $this->threads()->end($thread, $owner);
+    $refused('ended');
+
+    $this->reloadRun($run)->markClosed(1)->save();
+    $this->threads()->delete($thread, $owner);
+    self::assertNull($storage->loadUnchanged($thread->id()));
+    self::assertNull($this->container->get('entity_type.manager')->getStorage('bb_run')->loadUnchanged($run->id()));
+    // The caller still holds the thread that is gone.
+    self::assertTrue($this->refuses(fn () => $this->threads()->delete($thread, $owner)));
+    self::assertTrue($this->refuses(fn () => $this->threads()->update($thread, $owner, ['title' => 'Back'])));
+  }
+
+  /**
+   * Leads, administrators and an owner without access change nothing.
+   */
+  public function testOnlyTheRunnersOwnerUpdatesAndDeletes(): void {
+    $thread = $this->threads()->create($this->runnerOwner(), $this->conductor, 'Ask');
+    $admin = User::load(1);
+    self::assertInstanceOf(UserInterface::class, $admin);
+    $refused = function (UserInterface $account, string $name) use ($thread): void {
+      self::assertTrue($this->refuses(fn () => $this->threads()->update($thread, $account, ['title' => 'Theirs'])), $name);
+      self::assertTrue($this->refuses(fn () => $this->threads()->delete($thread, $account)), $name);
+      self::assertSame('Ask', $this->reloadThread($thread)->label(), $name);
+    };
+    $refused($this->lead(), 'lead');
+    $refused($admin, 'administrator');
+    $this->loseAccess();
+    $refused($this->runnerOwner(), 'owner without access');
+  }
+
+  /**
+   * Without a runner only the thread's own owner deletes it.
+   *
+   * Nobody is left to close its last run, so that does not hold it.
+   */
+  public function testOwnerDeletesThreadOfDeletedRunner(): void {
+    $runner = $this->createConductor($this->runnerOwner(), 'node-gone');
+    $thread = $this->threads()->create($this->runnerOwner(), $runner, 'Gone');
+    $this->threads()->start($thread, $this->runnerOwner());
+    $this->claimService->claim($thread, $runner);
+    $runner->delete();
+    $admin = User::load(1);
+    self::assertInstanceOf(UserInterface::class, $admin);
+
+    self::assertTrue($this->refuses(fn () => $this->threads()->delete($thread, $admin)));
+    self::assertTrue($this->refuses(fn () => $this->threads()->update($thread, $this->runnerOwner(), ['title' => 'Other'])));
+    self::assertSame('Gone', $this->reloadThread($thread)->label());
+
+    $this->threads()->delete($thread, $this->runnerOwner());
+    self::assertNull($this->container->get('entity_type.manager')->getStorage('bb_thread')->loadUnchanged($thread->id()));
+  }
+
+  /**
+   * While a claim holds the thread, nothing else changes it.
+   */
+  public function testClaimedThreadIsNeitherUpdatedNorDeleted(): void {
+    $thread = $this->threads()->create($this->runnerOwner(), $this->conductor, 'Ask');
+    $lock = $this->createStub(LockBackendInterface::class);
+    $lock->method('acquire')->willReturn(FALSE);
+    $get = $this->container->get(...);
+    $threads = new ThreadLifecycle($get('entity_type.manager'), $lock, $get('bb_core.conductor_owner_access'), $get('bb_core.ticket_writer'), $get('bb_core.thread_branch_hold'));
+
+    self::assertTrue($this->refuses(fn () => $threads->update($thread, $this->runnerOwner(), ['title' => 'Other'])));
+    self::assertTrue($this->refuses(fn () => $threads->delete($thread, $this->runnerOwner())));
+    self::assertSame('Ask', $this->reloadThread($thread)->label());
   }
 
   /**

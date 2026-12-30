@@ -1,0 +1,7 @@
+uuid: 8f766201-3e70-4d4d-9e70-c286dbe59811
+langcode: en
+status: true
+dependencies: {  }
+id: bakers_thread_delete
+tool_id: bakers_thread_delete
+description: null

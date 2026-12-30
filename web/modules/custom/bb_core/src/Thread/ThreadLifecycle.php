@@ -12,12 +12,13 @@ use Drupal\bb_core\Claim\ThreadClaimRules;
 use Drupal\bb_core\Conductor\ConductorOwnerAccess;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbProjectInterface;
+use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Entity\BbThread;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Ticket\TicketWriter;
 
 /**
- * Creates, starts, ends and resumes threads for the account that asks.
+ * Creates, changes, moves and deletes threads for the account that asks.
  *
  * A thread opens an agent on its runner, a person's own machine. So only the
  * runner's owner may do it, whatever the runner's assignment setting says;
@@ -140,6 +141,69 @@ final class ThreadLifecycle {
   }
 
   /**
+   * Changes the title, and ticket and context while the thread is new.
+   *
+   * @param \Drupal\bb_core\Entity\BbThread $thread
+   *   The thread.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The acting account.
+   * @param array{title?: string, ticket?: \Drupal\bb_core\Entity\BbTicketInterface|null, context?: string} $changes
+   *   The new values; what is left out stays.
+   */
+  public function update(BbThread $thread, AccountInterface $account, array $changes): BbThread {
+    return $this->locked($thread, function (BbThread $stored) use ($account, $changes): BbThread {
+      $this->assertMayChange($account, $stored);
+      if ($stored->getThreadState() !== 'new' && array_diff_key($changes, ['title' => TRUE]) !== []) {
+        throw new \InvalidArgumentException('Only a new thread takes another ticket or context.');
+      }
+      if (array_key_exists('title', $changes)) {
+        $stored->set('title', $this->validTitle($changes['title']));
+      }
+      if (array_key_exists('ticket', $changes)) {
+        $stored->set('ticket_id', $this->validTicket($changes['ticket'], $account, (int) $stored->getProjectId())?->id());
+      }
+      if (array_key_exists('context', $changes)) {
+        $stored->set('context', $this->validContext($changes['context']));
+      }
+      $stored->save();
+      // A run that ends takes no lock, so this save may have undone its end.
+      if ($stored->getThreadState() === 'running' && !$this->exists('bb_run', [
+        'thread_id' => $stored->id(),
+        'state' => BbRunInterface::ACTIVE_STATES,
+      ])) {
+        $stored->applyMove('end');
+        $stored->save();
+      }
+      return $stored;
+    });
+  }
+
+  /**
+   * Deletes a thread that can have no open agent, and its runs with it.
+   *
+   * Without a runner nobody closes its last run any more, and the thread's own
+   * owner deletes it.
+   */
+  public function delete(BbThread $thread, AccountInterface $account): void {
+    $this->locked($thread, function (BbThread $stored) use ($account): void {
+      $orphaned = $stored->getConductor() === NULL;
+      if (!$orphaned) {
+        $this->assertMayChange($account, $stored);
+      }
+      elseif ((int) $stored->getOwnerId() !== (int) $account->id()) {
+        throw new \InvalidArgumentException('Only the thread\'s owner may do this.');
+      }
+      if (!in_array($stored->getThreadState(), ['new', 'ended'], TRUE)) {
+        throw new \InvalidArgumentException(sprintf('The thread is %s. End it first.', $stored->getThreadState()));
+      }
+      if (!$orphaned) {
+        $this->assertRunsClosed($stored);
+      }
+      $stored->delete();
+    });
+  }
+
+  /**
    * Applies one transition to the stored thread, alone.
    *
    * @param \Drupal\bb_core\Entity\BbThread $thread
@@ -152,18 +216,8 @@ final class ThreadLifecycle {
    *   Label names to add with it.
    */
   private function move(BbThread $thread, AccountInterface $account, string $transition, array $labels = []): BbThread {
-    // The lock of the claim, so no runner takes the thread meanwhile.
-    $lock_name = ThreadClaimRules::lock($thread);
-    if (!$this->lock->acquire($lock_name, 10.0)) {
-      throw new \InvalidArgumentException('The thread is being changed. Try again.');
-    }
-    try {
-      $stored = $this->entityTypeManager->getStorage('bb_thread')->loadUnchanged($thread->id());
-      $conductor = $stored instanceof BbThread ? $stored->getConductor() : NULL;
-      if (!$stored instanceof BbThread || $conductor === NULL) {
-        throw new \InvalidArgumentException('The thread has no runner any more.');
-      }
-      $this->assertMayRun($account, $conductor, (int) $stored->getProjectId());
+    return $this->locked($thread, function (BbThread $stored) use ($account, $transition, $labels): BbThread {
+      $this->assertMayChange($account, $stored);
       // Before the move, which would stay on the cached thread when refused.
       if ($transition === 'resume') {
         $this->assertResumable($stored);
@@ -181,6 +235,34 @@ final class ThreadLifecycle {
         $stored->save();
       }
       return $stored;
+    });
+  }
+
+  /**
+   * Runs a change on the stored thread, alone.
+   *
+   * @param \Drupal\bb_core\Entity\BbThread $thread
+   *   The thread.
+   * @param callable(\Drupal\bb_core\Entity\BbThread): T $change
+   *   The change; it gets the stored thread.
+   *
+   * @return T
+   *   What the change returns.
+   *
+   * @template T
+   */
+  private function locked(BbThread $thread, callable $change): mixed {
+    // The lock of the claim, so no runner takes the thread meanwhile.
+    $lock_name = ThreadClaimRules::lock($thread);
+    if (!$this->lock->acquire($lock_name, 10.0)) {
+      throw new \InvalidArgumentException('The thread is being changed. Try again.');
+    }
+    try {
+      $stored = $this->entityTypeManager->getStorage('bb_thread')->loadUnchanged($thread->id());
+      if (!$stored instanceof BbThread) {
+        throw new \InvalidArgumentException('The thread does not exist any more.');
+      }
+      return $change($stored);
     }
     finally {
       $this->lock->release($lock_name);
@@ -199,9 +281,7 @@ final class ThreadLifecycle {
     if (!$this->exists('bb_run', ['thread_id' => $thread->id()])) {
       throw new \InvalidArgumentException('The thread never ran, so there is nothing to resume. Create a new thread.');
     }
-    if ($this->branchHold->hasUnclosedRun($thread)) {
-      throw new \InvalidArgumentException('The runner did not close the thread\'s last run yet. Try again once it has.');
-    }
+    $this->assertRunsClosed($thread);
     $branch = $thread->getBranchName();
     if ($branch !== NULL && $this->exists('bb_ticket', [
       'branch_name' => $branch,
@@ -212,17 +292,26 @@ final class ThreadLifecycle {
   }
 
   /**
+   * Refuses a thread whose earlier agent may still be open.
+   */
+  private function assertRunsClosed(BbThread $thread): void {
+    if ($this->branchHold->hasUnclosedRun($thread)) {
+      throw new \InvalidArgumentException('The runner did not close the thread\'s last run yet. Try again once it has.');
+    }
+  }
+
+  /**
    * Whether an entity has these values, whoever may read it.
    *
    * @param string $type
    *   The entity type.
-   * @param array<string, int|string|null> $values
-   *   The values by field.
+   * @param array<string, int|string|list<string>|null> $values
+   *   The values by field; a list matches any of its values.
    */
   private function exists(string $type, array $values): bool {
     $query = $this->entityTypeManager->getStorage($type)->getQuery()->accessCheck(FALSE)->range(0, 1);
     foreach ($values as $field => $value) {
-      $query->condition($field, $value);
+      $query->condition($field, $value, is_array($value) ? 'IN' : NULL);
     }
     return $query->execute() !== [];
   }
@@ -261,6 +350,14 @@ final class ThreadLifecycle {
       $ids[] = $label->id();
     }
     $thread->set('labels', array_values(array_unique($ids)));
+  }
+
+  /**
+   * Refuses everyone but the owner of the runner the thread still has.
+   */
+  private function assertMayChange(AccountInterface $account, BbThread $thread): void {
+    $conductor = $thread->getConductor() ?? throw new \InvalidArgumentException('The thread has no runner any more.');
+    $this->assertMayRun($account, $conductor, (int) $thread->getProjectId());
   }
 
   /**
