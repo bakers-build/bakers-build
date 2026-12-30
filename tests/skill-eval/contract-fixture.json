@@ -3971,17 +3971,23 @@
             "title": "Labels"
           },
           "worktree": {
-            "type": "boolean",
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "description": "TRUE: the agent works in its own new worktree and branch, starting from the ticket’s branch or else the project’s default branch. FALSE (default): on the host it only reads. It cannot be changed later, and a runtime:<alias> label that isolates ends such a thread.",
-            "default": false,
             "title": "Worktree"
           }
         },
-        "additionalProperties": false,
         "required": [
           "conductor",
           "title"
-        ]
+        ],
+        "additionalProperties": false
       },
       "outputSchema": {
         "type": "object",
@@ -4217,10 +4223,10 @@
             "title": "Thread"
           }
         },
-        "additionalProperties": false,
         "required": [
           "thread"
-        ]
+        ],
+        "additionalProperties": false
       },
       "outputSchema": {
         "type": "object",
@@ -4505,10 +4511,10 @@
             "title": "Context"
           }
         },
-        "additionalProperties": false,
         "required": [
           "thread"
-        ]
+        ],
+        "additionalProperties": false
       },
       "outputSchema": {
         "type": "object",
@@ -4569,10 +4575,10 @@
             "title": "Thread"
           }
         },
-        "additionalProperties": false,
         "required": [
           "thread"
-        ]
+        ],
+        "additionalProperties": false
       },
       "outputSchema": {
         "type": "object",

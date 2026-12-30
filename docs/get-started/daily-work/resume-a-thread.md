@@ -14,7 +14,7 @@
 
 2. **Open its new terminal** and go on. The runner sends no message, and a read-only thread stays read-only.
 
-**Done when:** the thread is *running* and shows the earlier messages. You can end and resume it as often as you like.
+**Done when:** the thread is *running* and shows the earlier messages. Repeat it as often as you like.
 
 ## If it ends again
 
@@ -40,7 +40,7 @@ A [worktree](/get-started/daily-work/give-a-thread-a-worktree) that was kept is 
 
 ## Good to know
 
-- The conversation is only on the runner's machine. bakers.build stores none.
+- The conversation is only on the runner's machine. bakers.build stores none, so a [deleted](/get-started/daily-work/start-a-thread-with-context#rename-or-delete-it) thread cannot be resumed.
 - After `/clear` Claude goes on in a new session. A resume opens the part before it.
 - An agent with a home of its own, for example for plugins, may get a new one when a plugin's version changes. The conversation then counts as gone.
 - The runner recognizes old processes by their environment and misses one that cleared it.
