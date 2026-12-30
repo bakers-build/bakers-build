@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_change_log\Kernel;
 
-use Drupal\bb_change_log\Hook\ChangeLogHooks;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -31,7 +30,7 @@ final class ChangeLogCronTest extends ChangeLogTestBase {
     $this->age(31);
     $seen = $this->log()->since(NULL, $this->actor, 1)['last'];
     $young = $this->ticket('C-2');
-    $this->container->get(ChangeLogHooks::class)->cron();
+    $this->container->get('module_handler')->invoke('bb_change_log', 'cron');
     self::assertSame([], preg_grep('/^bb_ticket:' . ((int) $young->id() - 1) . ' /', $this->rows()));
     self::assertTrue($this->log()->since($old, $this->actor, 500)['full_read']);
     $answer = $this->log()->since($seen, $this->actor, 500);
@@ -46,7 +45,7 @@ final class ChangeLogCronTest extends ChangeLogTestBase {
     $this->ticket('C-3');
     $last = $this->log()->since(NULL, $this->actor, 1)['last'];
     $this->age(31);
-    $this->container->get(ChangeLogHooks::class)->cron();
+    $this->container->get('module_handler')->invoke('bb_change_log', 'cron');
     self::assertCount(1, $this->rows());
     self::assertFalse($this->log()->since($last, $this->actor, 1)['full_read']);
     $this->ticket('C-4');

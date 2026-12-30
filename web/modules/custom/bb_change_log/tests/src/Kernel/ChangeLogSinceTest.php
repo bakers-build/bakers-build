@@ -94,7 +94,7 @@ final class ChangeLogSinceTest extends ChangeLogTestBase {
   /**
    * A team seat without a rank in the workspace does not tell deletions.
    */
-  public function testHidesDeletionsWithoutARankInTheWorkspace(): void {
+  public function testHidesDeletionsWithoutRankInTheWorkspace(): void {
     $reader = $this->account('seated');
     $this->addMembership($this->workspace, $reader, ['member']);
     $this->addMembership($this->entityTeam(), $reader);
@@ -110,7 +110,7 @@ final class ChangeLogSinceTest extends ChangeLogTestBase {
   /**
    * A review is told only once it is readable.
    */
-  public function testHidesAPrivateReview(): void {
+  public function testHidesPrivateReview(): void {
     $ticket = $this->ticket('S-30');
     $reader = $this->account('reader', ['skill_user']);
     $this->addMembership($this->workspace, $reader, ['contributor']);
@@ -160,7 +160,7 @@ final class ChangeLogSinceTest extends ChangeLogTestBase {
   /**
    * A number the log cannot answer from asks for a full read.
    */
-  public function testAsksForAFullRead(): void {
+  public function testAsksForFullRead(): void {
     $ticket = $this->ticket('S-50');
     $last = $this->current();
     foreach ([NULL, -1, $last + 1] as $number) {
@@ -176,7 +176,7 @@ final class ChangeLogSinceTest extends ChangeLogTestBase {
   /**
    * Update, post-update and deploy hooks may write past the log.
    */
-  public function testAsksForAFullReadAfterUpdateHooks(): void {
+  public function testAsksForFullReadAfterUpdateHooks(): void {
     foreach (['system.schema' => 'bb_core', 'post_update' => 'existing_updates', 'deploy_hook' => 'existing_updates'] as $collection => $key) {
       $last = $this->current();
       self::assertFalse($this->log()->since($last, $this->actor, 1)['full_read']);
@@ -207,7 +207,11 @@ final class ChangeLogSinceTest extends ChangeLogTestBase {
     $source = $this->workspace;
     self::assertInstanceOf(BbWorkspaceInterface::class, $source);
     $source->set('owner_user_id', $this->actor->id())->save();
-    $target = $this->entity('bb_workspace', ['name' => 'target', 'slug' => 'target', 'owner_user_id' => $this->actor->id()]);
+    $target = $this->entity('bb_workspace', [
+      'name' => 'target',
+      'slug' => 'target',
+      'owner_user_id' => $this->actor->id(),
+    ]);
     self::assertInstanceOf(BbWorkspaceInterface::class, $target);
     $this->addMembership($target, $this->actor, ['contributor']);
     $start = $this->current();

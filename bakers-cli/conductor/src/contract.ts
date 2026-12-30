@@ -149,6 +149,7 @@ export type {
   AddonDefinitionV2,
   AddonRegistration,
   BbRemote,
+  ClaimEmpty,
   ClaimedRun,
   ClaimedRunBase,
   ClaimedThreadRun,

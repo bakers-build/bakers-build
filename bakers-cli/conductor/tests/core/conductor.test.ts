@@ -60,6 +60,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { HttpError } from 'dropsh/plugin';
 import {
   afterAll,
+  afterEach,
   beforeEach,
   describe,
   expect,
@@ -6382,6 +6383,81 @@ describe('claim refusal', () => {
   });
 });
 
+describe('claim number', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function numbered(last?: number) {
+    const remote = new FakeBbRemote({
+      tickets: {
+        't-1': { identifier: 'BB-1', title: 'One', state: 'working' },
+      },
+    });
+    remote.last = last;
+    const conductor = await startedConductor(
+      makeConfig(),
+      remote,
+      new RecordingExecutor(),
+      new FakeWorkspace(),
+    );
+    const tick = async () => {
+      const before = remote.claims.length;
+      await conductor.tick();
+      return remote.claims.slice(before).map((c) => c.last);
+    };
+    return { remote, conductor, tick };
+  }
+
+  it('sends the number of the last empty answer, none at the start', async () => {
+    const { remote, tick } = await numbered(5);
+    expect(await tick()).toEqual([undefined]);
+    remote.last = 8;
+    expect(await tick()).toEqual([5]);
+    expect(await tick()).toEqual([8]);
+  });
+
+  it('repeats the number after a claimed run', async () => {
+    const { remote, tick } = await numbered(5);
+    await tick();
+    remote.last = 9;
+    remote.queue.push({
+      runUuid: 'r-1',
+      runId: 1,
+      ticketUuid: 't-1',
+      stateAtStart: 'working',
+      handler: 'code',
+    });
+    expect(await tick()).toEqual([5, 5]);
+    expect(await tick()).toEqual([9]);
+  });
+
+  it('leaves the number out once a minute, until an answer is empty', async () => {
+    const { remote, tick } = await numbered(5);
+    await tick();
+    vi.setSystemTime(Date.now() + 59_000);
+    expect(await tick()).toEqual([5]);
+    vi.setSystemTime(Date.now() + 1_000);
+    remote.queue.push({
+      runUuid: 'r-1',
+      runId: 1,
+      ticketUuid: 't-1',
+      stateAtStart: 'working',
+      handler: 'code',
+    });
+    expect(await tick()).toEqual([undefined, undefined]);
+    expect(await tick()).toEqual([5]);
+  });
+
+  it('sends none to a server that gives none', async () => {
+    const { tick } = await numbered();
+    expect([await tick(), await tick()]).toEqual([[undefined], [undefined]]);
+  });
+});
+
 describe('dispatch blocked', () => {
   /** A workspace whose run clone holds uncommitted work until `dirty` clears. */
   class DirtyCloneWorkspace extends FakeWorkspace {
@@ -6450,6 +6526,26 @@ describe('dispatch blocked', () => {
 
     expect(remote.claims.at(-1)?.excludeTickets).toBeUndefined();
     expect(executor.started.map((s) => s.run.uuid)).toEqual(['r-2']);
+  });
+
+  it('leaves the number out when the held tickets change', async () => {
+    const { remote, workspace, conductor } = await blockedConductor();
+    remote.last = 5;
+    await conductor.tick();
+    offer(remote, 1);
+    await conductor.tick();
+    remote.claims.length = 0;
+    await conductor.tick();
+    await conductor.tick();
+    workspace.dirty = false;
+    await conductor.tick();
+    await conductor.tick();
+    expect(remote.claims.map((c) => c.last)).toEqual([
+      undefined,
+      5,
+      undefined,
+      5,
+    ]);
   });
 
   it('keeps retrying a transient failure', async () => {

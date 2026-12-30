@@ -49,7 +49,13 @@ final class ChangeLogRecordTest extends ChangeLogTestBase {
       $entity->save();
       self::assertContains("$key changed $project", $this->rows());
     }
-    foreach ([$this->comment($ticket), $this->runOf($ticket), $this->runOf(NULL, $this->thread()), $this->thread(), $ticket] as $entity) {
+    foreach ([
+      $this->comment($ticket),
+      $this->runOf($ticket),
+      $this->runOf(NULL, $this->thread()),
+      $this->thread(),
+      $ticket,
+    ] as $entity) {
       $this->forget();
       $key = $entity->getEntityTypeId() . ':' . $entity->id();
       $entity->delete();
@@ -82,7 +88,7 @@ final class ChangeLogRecordTest extends ChangeLogTestBase {
   /**
    * A moved ticket leaves one project and appears in the other.
    */
-  public function testStoresTheMoveOfATicket(): void {
+  public function testStoresTheMoveOfTickets(): void {
     $ticket = $this->ticket('CL-3');
     $comment = $this->comment($ticket);
     $other = $this->otherProject(TRUE);
@@ -100,7 +106,14 @@ final class ChangeLogRecordTest extends ChangeLogTestBase {
     $ticket = $this->ticket('CL-4');
     $this->forget();
     $tags = $this->container->get('cache_tags.invalidator');
-    $tags->invalidateTags(['bb_ticket_list', 'bb_ticket:x', 'bb_ticket:999', 'bb_project:' . $this->project->id(), 'node:' . $ticket->id(), 'config:bb_ticket:1']);
+    $tags->invalidateTags([
+      'bb_ticket_list',
+      'bb_ticket:x',
+      'bb_ticket:999',
+      'bb_project:' . $this->project->id(),
+      'node:' . $ticket->id(),
+      'config:bb_ticket:1',
+    ]);
     self::assertSame([], $this->rows());
     $tags->invalidateTags(['bb_ticket:' . $ticket->id()]);
     self::assertSame(['bb_ticket:' . $ticket->id() . ' changed ' . $this->project->id()], $this->rows());
@@ -109,7 +122,7 @@ final class ChangeLogRecordTest extends ChangeLogTestBase {
   /**
    * That a private review existed is not told by its deletion.
    */
-  public function testKeepsQuietAboutADeletedPrivateReview(): void {
+  public function testKeepsQuietAboutDeletedPrivateReviews(): void {
     $ticket = $this->ticket('CL-5');
     $review = $this->review($ticket);
     $this->forget();
@@ -120,7 +133,7 @@ final class ChangeLogRecordTest extends ChangeLogTestBase {
   /**
    * An entry is part of the write: open with it, gone with its rollback.
    */
-  public function testARolledBackWriteLeavesNoEntry(): void {
+  public function testRolledBackWriteLeavesNoEntry(): void {
     $ticket = $this->ticket('CL-6');
     $this->forget();
     $transaction = $this->container->get('database')->startTransaction();

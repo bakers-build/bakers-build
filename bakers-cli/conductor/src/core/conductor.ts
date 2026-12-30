@@ -146,6 +146,8 @@ function isReservedEnvKey(key: string): boolean {
 
 /** The longest wait between claims the server refuses (426). */
 const MAX_CLAIM_BACKOFF_MS = 300_000;
+/** How long the runner relies on the server telling what changed before it has everything searched. */
+const SEARCH_ALL_MS = 60_000;
 
 /** A portable environment variable name. */
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -420,6 +422,10 @@ export class Conductor {
    * shortcut: in memory, so a restart costs one more failed run before the hold returns; persist beside the frozen-state file if that matters.
    */
   private readonly heldTickets = new Map<string, DispatchBlocked>();
+  /** The number of the last empty claim answer, and the held tickets it left out. */
+  private claimNumber: { last: number; held: string } | undefined;
+  /** When a claim without a number last found nothing. */
+  private searchedAllAt = 0;
   /** The holds shown on their tickets. */
   private readonly holdNotices: HoldNotices;
 
@@ -1030,6 +1036,15 @@ export class Conductor {
     // next runs of the tickets it has. Ask until nothing is left or it refuses.
     while (capacity && !withheld) {
       let run: Awaited<ReturnType<BbRemote['claimNext']>>;
+      const askedAt = Date.now();
+      const held = [...this.heldTickets.keys()].join();
+      // A released ticket has not changed, and once a minute everything is
+      // searched for what the server's log cannot tell.
+      const last =
+        this.claimNumber?.held === held &&
+        askedAt - this.searchedAllAt < SEARCH_ALL_MS
+          ? this.claimNumber.last
+          : undefined;
       try {
         run = await this.remote.claimNext({
           leaseSeconds: this.config.lease_seconds,
@@ -1044,6 +1059,7 @@ export class Conductor {
                 acceptsThreadResume: true,
               }
             : {}),
+          ...(last === undefined ? {} : { last }),
         });
       } catch (err) {
         if (!(err instanceof HttpError) || err.status !== 426) throw err;
@@ -1056,7 +1072,11 @@ export class Conductor {
         this.claimsRefusedUntil = 0;
         this.logger.info({ conductorId: this.id }, 'claims accepted again');
       }
-      if (!run) break;
+      if (!run || 'last' in run) {
+        this.claimNumber = run ? { last: run.last, held } : undefined;
+        if (last === undefined) this.searchedAllAt = askedAt;
+        break;
+      }
       if ('reason' in run) {
         withheld = true;
         this.logger.info(

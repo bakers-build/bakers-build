@@ -8,6 +8,7 @@ import type {
   AddonDefinitionV2,
   AddonRegistration,
   BbRemote,
+  ClaimEmpty,
   ClaimedRun,
   ClaimedThreadRun,
   ClaimOptions,
@@ -359,11 +360,15 @@ export class FakeBbRemote implements BbRemote {
 
   /** Every claim request, in order. */
   readonly claims: ClaimOptions[] = [];
+  /** The number of an empty answer; unset like a server that has none. */
+  last?: number;
 
   /** Mirrors the server: a ticket with a place gets its run, any other needs a free place. */
   async claimNext(
     claim: ClaimOptions,
-  ): Promise<ClaimedRun | ClaimedThreadRun | ClaimWithheld | null> {
+  ): Promise<
+    ClaimedRun | ClaimedThreadRun | ClaimWithheld | ClaimEmpty | null
+  > {
     this.claims.push(claim);
     const thread = claim.acceptsThreads ? this.threadQueue.shift() : undefined;
     if (thread) {
@@ -399,7 +404,9 @@ export class FakeBbRemote implements BbRemote {
           capacity: m.maxParallel,
           retryAt: null,
         }
-      : null;
+      : this.last === undefined
+        ? null
+        : { last: this.last };
   }
 
   /** The threads by uuid. */

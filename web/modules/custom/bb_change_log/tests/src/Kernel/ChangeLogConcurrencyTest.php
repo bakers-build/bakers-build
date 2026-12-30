@@ -21,7 +21,7 @@ final class ChangeLogConcurrencyTest extends ChangeLogTestBase {
   /**
    * The write that began first and commits last is not missed.
    */
-  public function testALateCommitIsTold(): void {
+  public function testLateCommitIsTold(): void {
     $database = $this->container->get('database');
     if ($database->databaseType() !== 'mysql') {
       self::markTestSkipped('An in-memory SQLite database has one connection.');

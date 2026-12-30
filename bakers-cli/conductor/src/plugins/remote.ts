@@ -84,6 +84,8 @@ export interface ClaimOptions {
   acceptsThreadLabels?: boolean;
   /** This runner can resume an ended thread; without it the server ends a resumed one. */
   acceptsThreadResume?: boolean;
+  /** The number of an earlier empty answer: the server searches only what changed since. */
+  last?: number;
 }
 
 /** The plugin ids of where a run works; `host` is the runtime without isolation. */
@@ -444,6 +446,11 @@ export interface RunWriteAttributes {
   startedAt?: string | number;
 }
 
+/** Nothing to claim, from a server that numbers its changes; an older one answers null. */
+export interface ClaimEmpty {
+  last: number;
+}
+
 /** Eligible work withheld by the authoritative machine admission budget. */
 export interface ClaimWithheld {
   reason: 'machine_capacity';
@@ -547,7 +554,7 @@ export interface BbRemote {
   /** A thread's run comes only with `acceptsThreads`. */
   claimNext(
     claim: ClaimOptions,
-  ): Promise<ClaimedRun | ClaimedThreadRun | ClaimWithheld | null>;
+  ): Promise<ClaimedRun | ClaimedThreadRun | ClaimWithheld | ClaimEmpty | null>;
   getTicket(ticketUuid: string): Promise<Ticket>;
   /**
    * BB-495: every `bb_workspace` uuid the dispatching identity can reach —

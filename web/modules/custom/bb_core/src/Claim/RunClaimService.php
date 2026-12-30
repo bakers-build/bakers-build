@@ -233,12 +233,9 @@ final class RunClaimService {
 
     // Before the search, so a change during it is searched next time.
     $newest = $this->changes?->newest();
-    $changed = $last === NULL ? NULL : $this->changes?->changedSince((int) $project_id, $last);
+    $changed = $last === NULL ? NULL : $this->changedSince((int) $project_id, $last);
     if ($changed === []) {
       return new ClaimNextResult(last: $newest);
-    }
-    if (isset($changed['bb_run'])) {
-      $changed['bb_thread'] = [...$changed['bb_thread'] ?? [], ...$this->threadsOf($changed['bb_run'])];
     }
 
     // Reap this conductor's claimed-but-never-started zombies up front: any of
@@ -269,7 +266,22 @@ final class RunClaimService {
       }
     }
     // A place may free up in another project, which this number cannot tell.
-    return new ClaimNextResult(capacity: $withheld, last: $withheld === NULL ? $newest : NULL);
+    return $withheld === NULL ? new ClaimNextResult(last: $newest) : new ClaimNextResult(capacity: $withheld);
+  }
+
+  /**
+   * What changed in a project since a runner's last empty answer.
+   *
+   * @return array<string, list<int>>|null
+   *   Changed entity ids by entity type, with the threads of changed runs;
+   *   NULL when only a full search can tell.
+   */
+  private function changedSince(int $project_id, int $last): ?array {
+    $changed = $this->changes?->changedSince($project_id, $last);
+    if (isset($changed['bb_run'])) {
+      $changed['bb_thread'] = [...$changed['bb_thread'] ?? [], ...$this->threadsOf($changed['bb_run'])];
+    }
+    return $changed;
   }
 
   /**

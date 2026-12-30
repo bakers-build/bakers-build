@@ -90,7 +90,9 @@ abstract class ChangeLogTestBase extends BakersToolTestBase {
    * A second project the actor's team works on, or that nobody reads.
    */
   protected function otherProject(bool $readable): ContentEntityInterface {
-    $team = $readable ? $this->project->get('teams')->target_id : $this->entity('bb_team', ['name' => 'others', 'owner_user_id' => 1])->id();
+    $team = $readable
+      ? $this->project->get('teams')->target_id
+      : $this->entity('bb_team', ['name' => 'others', 'owner_user_id' => 1])->id();
     return $this->entity('bb_project', [
       'name' => $readable ? 'second' : 'hidden',
       'group_id' => $this->project->get('group_id')->target_id,

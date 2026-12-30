@@ -6,6 +6,7 @@ namespace Drupal\bb_change_log;
 
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Database\Connection;
+use Drupal\Core\Database\Statement\FetchAs;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -248,8 +249,8 @@ final class ChangeLog implements ProjectChangesInterface {
    *   Row ids, ascending.
    */
   private function unnumbered(): array {
-    return array_map('intval', $this->database->select(self::TABLE, 'l')->fields('l', ['id'])
-      ->isNull('position')->orderBy('id')->range(0, self::CHUNK)->execute()->fetchCol());
+    return array_values(array_map('intval', $this->database->select(self::TABLE, 'l')->fields('l', ['id'])
+      ->isNull('position')->orderBy('id')->range(0, self::CHUNK)->execute()->fetchCol()));
   }
 
   /**
@@ -365,7 +366,7 @@ final class ChangeLog implements ProjectChangesInterface {
     $query->leftJoin('bb_group', 'g', '[g].[id] = [p].[group_id]');
     $query->addField('p', 'id', 'project_id');
     $query->addField('g', 'workspace_id');
-    return $query->condition('e.id', $ids, 'IN')->execute()->fetchAllAssoc('id', \PDO::FETCH_ASSOC);
+    return $query->condition('e.id', $ids, 'IN')->execute()->fetchAllAssoc('id', FetchAs::Associative);
   }
 
   /**
@@ -387,7 +388,15 @@ final class ChangeLog implements ProjectChangesInterface {
     $insert = $this->database->insert(self::TABLE)
       ->fields(['workspace_id', 'project_id', 'entity_type', 'entity_id', 'operation', 'changed', 'uuid']);
     foreach ($places as $id => $place) {
-      $insert->values([$place['workspace_id'], $place['project_id'], $type, $id, $operation, $this->time->getCurrentTime(), $uuid]);
+      $insert->values([
+        $place['workspace_id'],
+        $place['project_id'],
+        $type,
+        $id,
+        $operation,
+        $this->time->getCurrentTime(),
+        $uuid,
+      ]);
     }
     $insert->execute();
   }

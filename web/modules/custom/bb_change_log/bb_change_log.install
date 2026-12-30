@@ -9,9 +9,6 @@ declare(strict_types=1);
 
 /**
  * Implements hook_schema().
- *
- * @return array<string, array<string, mixed>>
- *   The table definitions.
  */
 function bb_change_log_schema(): array {
   return [

@@ -10,6 +10,8 @@ use Drupal\Tests\bb_core\Kernel\ClaimKernelTestBase;
 use Drupal\Tests\bb_core\Kernel\ThreadTestTrait;
 use Drupal\bb_change_log\ChangeLog;
 use Drupal\bb_core\Claim\ClaimNextResult;
+use Drupal\bb_core\Entity\BbProjectInterface;
+use Drupal\bb_core\Entity\BbRunInterface;
 use Drupal\bb_core\Resource\ClaimNextResource;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -64,22 +66,30 @@ final class ClaimLastTest extends ClaimKernelTestBase {
   /**
    * Without a change nothing is searched, so not even a claimable ticket.
    */
-  public function testWithoutAChangeNothingIsSearched(): void {
+  public function testWithoutChangesNothingIsSearched(): void {
     $ticket = $this->seedAssignedTicket('working');
     $last = $this->current();
     // Something else on the site moves the number, not this project.
-    $group = $this->conductor->get('project_id')->entity?->get('group_id')->target_id;
+    $project = $this->conductor->get('project_id')->entity;
+    self::assertInstanceOf(BbProjectInterface::class, $project);
     $etm = $this->container->get('entity_type.manager');
-    $other = $etm->getStorage('bb_project')->create(['name' => 'other', 'group_id' => $group]);
+    $other = $etm->getStorage('bb_project')->create([
+      'name' => 'other',
+      'group_id' => $project->get('group_id')->target_id,
+    ]);
     $other->save();
-    $etm->getStorage('bb_ticket')->create(['title' => 'elsewhere', 'workflow' => 'bb_work', 'project_id' => $other->id()])->save();
+    $etm->getStorage('bb_ticket')->create([
+      'title' => 'elsewhere',
+      'workflow' => 'bb_work',
+      'project_id' => $other->id(),
+    ])->save();
 
     $first = $this->claimSince($last);
     self::assertNull($first->run);
     self::assertGreaterThan($last, $first->last);
     Database::startLog('claim');
     $again = $this->claimSince($first->last);
-    $queries = array_column(Database::getLog('claim') ?? [], 'query');
+    $queries = array_column(Database::getLog('claim'), 'query');
     self::assertSame([NULL, $first->last], [$again->run, $again->last]);
     self::assertNotSame([], $queries);
     self::assertSame([], preg_grep('/bb_(ticket|thread|run)\b|semaphore|FOR UPDATE/', $queries));
@@ -108,7 +118,7 @@ final class ClaimLastTest extends ClaimKernelTestBase {
   /**
    * A ticket is found when what held it back is gone.
    */
-  public function testFindsWhatAChangeSetsFree(): void {
+  public function testFindsWhatChangesSetFree(): void {
     $blocker = $this->seedAssignedTicket('working');
     $blocker->set('conductor_id', NULL)->save();
     $blocked = $this->seedAssignedTicket('working');
@@ -122,7 +132,7 @@ final class ClaimLastTest extends ClaimKernelTestBase {
     $last = $this->current();
     $run = $this->container->get('entity_type.manager')->getStorage('bb_run')->loadByProperties(['ticket_id' => $blocked->id()]);
     $run = reset($run);
-    self::assertNotFalse($run);
+    self::assertInstanceOf(BbRunInterface::class, $run);
     self::assertNull($this->claimed($last));
     $run->set('state', 'done')->save();
     self::assertSame($blocked->id(), $this->claimed($last), 'Its run has ended.');
@@ -169,7 +179,7 @@ final class ClaimLastTest extends ClaimKernelTestBase {
   /**
    * A full machine gets no number: a place may free up in another project.
    */
-  public function testAFullMachineGetsNoNumber(): void {
+  public function testFullMachineGetsNoNumber(): void {
     $machine = $this->container->get('entity_type.manager')->getStorage('bb_machine')->create([
       'name' => 'full',
       'host_key' => 'full',
