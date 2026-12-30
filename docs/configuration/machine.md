@@ -94,7 +94,7 @@ Top-level `addons` supplies harnesses; the sibling `agents` object holds the cat
 
 ### Agent plugins
 
-The plugins a run installs are the project's [`marketplaces`](/configuration/project#agent-plugins); the key fails loading here. A harness entry turns them off for this machine with `plugins: false` ([Claude](/addons/claude#options), [Codex](/addons/codex#options)):
+Every run start installs and updates the plugins of the project's [`marketplaces`](/configuration/project#agent-plugins); the key fails loading here. A harness entry turns them off here with `plugins: false` ([Claude](/addons/claude#options), [Codex](/addons/codex#options)):
 
 ```js
 addons: [{ use: '@bakers-build/addon-claude', with: { plugins: false } }],

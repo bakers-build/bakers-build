@@ -1,7 +1,16 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -16,7 +25,7 @@ import {
   CONDUCTOR_TOKEN_ENV,
   CONDUCTOR_TOOL_TIMEOUT_MS,
   CONDUCTOR_TOOLS_SERVER,
-  ensureHome,
+  ensurePlugins,
   homeKey,
   homePath,
   installCommand,
@@ -25,9 +34,12 @@ import {
   lastLine,
   lock,
   type MarketplaceDeclaration,
+  type PluginHarness,
   type PluginLaunch,
+  pluginCommand,
   type ResolvedSecurity,
   type RunEnvPolicy,
+  remoteCommits,
   resolveAgentCliOptions,
   resolveSecurityOptions,
   type SandboxHost,
@@ -35,7 +47,9 @@ import {
   type SandboxPreflight,
   type SecurityMode,
   type SecurityOptions,
+  sameRepo,
   systemSandboxHost,
+  updatePlugins,
   validateOptionalBoolean,
 } from '@bakers-build/conductor/contract';
 import {
@@ -181,7 +195,7 @@ export interface ClaudeAgentOptions extends SecurityOptions {
   /**
    * Where the project's plugins live: `host`, the user's own `~/.claude` (the
    * default in `system` and `yolo` without an isolating runtime), or
-   * `individual`, a per-marketplace agent home with pinned plugins.
+   * `individual`, a per-marketplace agent home.
    */
   home?: 'host' | 'individual';
 }
@@ -193,24 +207,23 @@ async function claudeJson<T = Record<string, unknown>>(
   env: NodeJS.ProcessEnv,
   what: string,
   args: string[],
+  cwd?: string,
 ): Promise<T> {
+  const stdout = await pluginCommand('claude', [...args, '--json'], what, {
+    env,
+    cwd,
+  });
+  // A list prints one multi-line document; other commands may print progress first.
   try {
-    const { stdout } = await run('claude', [...args, '--json'], { env });
-    // A list prints one multi-line document; other commands may print progress first.
+    return JSON.parse(stdout);
+  } catch {
     try {
-      return JSON.parse(stdout);
-    } catch {
       return JSON.parse(lastLine(stdout) || '{}');
+    } catch (error) {
+      throw new Error(
+        `${what}: claude ${args.join(' ')} failed: ${(error as Error).message}`,
+      );
     }
-  } catch (error) {
-    const { stderr, stdout, message } = error as {
-      stderr?: string;
-      stdout?: string;
-      message: string;
-    };
-    throw new Error(
-      `${what}: claude ${args.join(' ')} failed: ${(stderr || stdout || message).trim()}`,
-    );
   }
 }
 
@@ -218,13 +231,6 @@ const inConfigDir = (dir: string): NodeJS.ProcessEnv => ({
   ...process.env,
   CLAUDE_CONFIG_DIR: dir,
 });
-
-/** A Git URL without a trailing `/` or `.git`, so both spellings match. */
-const sameRepo = (url: string) =>
-  url
-    .replace(/^git@([^:]+):/, 'https://$1/')
-    .replace(/\/+$/, '')
-    .replace(/\.git$/, '');
 
 interface ListedMarketplace {
   name: string;
@@ -236,7 +242,108 @@ interface ListedMarketplace {
 interface ListedPlugin {
   id: string;
   scope: string;
+  version?: string;
   enabled?: boolean;
+  projectPath?: string;
+}
+
+const listMarketplaces = (env: NodeJS.ProcessEnv) =>
+  claudeJson<ListedMarketplace[]>(env, 'marketplaces', [
+    'plugin',
+    'marketplace',
+    'list',
+  ]);
+
+const listPlugins = (env: NodeJS.ProcessEnv) =>
+  claudeJson<ListedPlugin[]>(env, 'plugins', ['plugin', 'list']);
+
+const sourceOf = ({ url, repo }: ListedMarketplace) =>
+  url ?? (repo && `https://github.com/${repo}`);
+
+const isAt = (market: ListedMarketplace, url: string) => {
+  const source = sourceOf(market);
+  return source !== undefined && sameRepo(source) === sameRepo(url);
+};
+
+/** The run's workspace, its main checkout and that checkout's linked worktrees. */
+async function projectRoots(workspacePath?: string): Promise<string[]> {
+  if (workspacePath === undefined) return [];
+  const listed = await run('git', [
+    '-C',
+    workspacePath,
+    'worktree',
+    'list',
+    '--porcelain',
+  ]).then(
+    ({ stdout }) => [...stdout.matchAll(/^worktree (.+)$/gm)],
+    () => [], // no Git checkout
+  );
+  return [workspacePath, ...listed.map((match) => match[1] as string)];
+}
+
+/**
+ * Reload the files of a plugin whose marketplace moved without a new version:
+ * `plugin update` compares versions only, an install elsewhere replaces the
+ * shared version folder and leaves the person's own entry and options alone.
+ */
+async function refreshVersion(
+  env: NodeJS.ProcessEnv,
+  what: string,
+  id: string,
+): Promise<void> {
+  const cwd = mkdtempSync(join(tmpdir(), 'bakers-plugin-refresh-'));
+  const scoped = [id, '-s', 'project'];
+  try {
+    await claudeJson(env, what, ['plugin', 'install', ...scoped], cwd);
+    await claudeJson(
+      env,
+      what,
+      ['plugin', 'uninstall', ...scoped, '--keep-data'],
+      cwd,
+    );
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+interface InstalledEntry {
+  scope: string;
+  projectPath?: string;
+  version?: string;
+  installPath?: string;
+  gitCommitSha?: string;
+}
+
+/**
+ * Point the project's own entries of plugin `id` at the version of the user entry.
+ * Written here because `claude plugin update -s project` changes only the first
+ * entry of the repository, which may be a removed worktree's; a run loads that
+ * first entry too, so none may stay behind.
+ */
+function alignProjectEntries(
+  configDir: string,
+  id: string,
+  ofProject: (entry: InstalledEntry) => boolean,
+): void {
+  const file = join(configDir, 'plugins', 'installed_plugins.json');
+  const state = JSON.parse(readFileSync(file, 'utf8')) as {
+    plugins: Record<string, InstalledEntry[]>;
+  };
+  let changed = false;
+  const entries = state.plugins[id] ?? [];
+  const user = entries.find((entry) => entry.scope === 'user');
+  for (const entry of entries) {
+    if (!user || !ofProject(entry) || entry.version === user.version) continue;
+    const { version, installPath, gitCommitSha } = user;
+    Object.assign(entry, { version, installPath, gitCommitSha });
+    changed = true;
+  }
+  if (!changed) return;
+  const next = `${file}.${process.pid}.tmp`;
+  writeFileSync(next, JSON.stringify(state, null, 2), {
+    mode: statSync(file).mode,
+  });
+  renameSync(next, file);
 }
 
 const CLAUDE_RESERVED = [
@@ -372,8 +479,9 @@ export class ClaudeAgent implements BbAgent {
     marketplaces: readonly MarketplaceDeclaration[],
     home: string,
     secrets: Readonly<Record<string, string | undefined>> = {},
+    workspacePath?: string,
   ): Promise<PluginLaunch> {
-    if (this.hostHome) return this.installIntoHost(marketplaces);
+    if (this.hostHome) return this.installIntoHost(marketplaces, workspacePath);
     const credentials = join(this.home, '.claude', '.credentials.json');
     const loginFile = existsSync(credentials);
     // The run gets the token through its env; the home then needs no credential file.
@@ -383,22 +491,11 @@ export class ClaudeAgent implements BbAgent {
         `claude: no login for the agent home: no credential file at ${credentials} (a keychain login cannot be shared with an agent home), and neither CLAUDE_CODE_OAUTH_TOKEN nor ANTHROPIC_API_KEY is set in the shell or a bakers env file`,
         () => existsSync(credentials),
       );
-    const outcome = await ensureHome(home, async (dir) => {
-      for (const { url, ref, plugins } of marketplaces) {
-        const added = await claudeJson(inConfigDir(dir), url, [
-          'plugin',
-          'marketplace',
-          'add',
-          `${url}#${ref}`,
-        ]);
-        for (const plugin of plugins)
-          await claudeJson(inConfigDir(dir), plugin, [
-            'plugin',
-            'install',
-            `${plugin}@${String(added.marketplace)}`,
-          ]);
-      }
-    });
+    const plugins = await ensurePlugins(
+      home,
+      marketplaces,
+      await this.pluginHarness(inConfigDir(home), home, workspacePath),
+    );
     // Every use: skip the first-run onboarding and approve the current API key;
     // the CLI wrote the rest of this file. Written only on a change, under the
     // home lock, so parallel run starts never interleave.
@@ -439,41 +536,40 @@ export class ClaudeAgent implements BbAgent {
     }
     // Every use: a token refresh inside the home replaced the link with a copy.
     if (loginFile) shareLogin(credentials, join(home, '.credentials.json'));
-    return { env: { CLAUDE_CONFIG_DIR: home }, args: [], home: outcome };
+    return { env: { CLAUDE_CONFIG_DIR: home }, args: [], ...plugins };
   }
 
-  /**
-   * Add the declared marketplaces and plugins missing from the user's own
-   * `~/.claude`; anything installed stays as it is and a difference is a warning.
-   */
-  private async installIntoHost(
-    marketplaces: readonly MarketplaceDeclaration[],
-  ): Promise<PluginLaunch> {
-    // Never `ensureHome` here: it deletes an unready directory.
-    const path = homePath(this.id, 'host');
-    mkdirSync(dirname(path), { recursive: true });
-    const release = await lock(path);
-    try {
-      // Unset, not `~/.claude`: on macOS a set CLAUDE_CONFIG_DIR picks another keychain login.
-      const { CLAUDE_CONFIG_DIR: _, ...rest } = process.env;
-      const env = { ...rest, HOME: this.home };
-      const listed = await claudeJson<ListedMarketplace[]>(
-        env,
-        'marketplaces',
-        ['plugin', 'marketplace', 'list'],
+  /** How the shared update reads and changes the plugins of one Claude config dir. */
+  private async pluginHarness(
+    env: NodeJS.ProcessEnv,
+    configDir: string,
+    workspacePath: string | undefined,
+  ): Promise<PluginHarness> {
+    const roots = await projectRoots(workspacePath);
+    const ofProject = ({ projectPath }: { projectPath?: string }) =>
+      projectPath !== undefined &&
+      roots.some(
+        (root) => projectPath === root || projectPath.startsWith(`${root}/`),
       );
-      const installed = await claudeJson<ListedPlugin[]>(env, 'plugins', [
-        'plugin',
-        'list',
-      ]);
-      const warnings: string[] = [];
-      for (const { url, ref, plugins } of marketplaces) {
-        const found = listed.find((m) => {
-          const at = m.url ?? (m.repo && `https://github.com/${m.repo}`);
-          return at !== undefined && sameRepo(at) === sameRepo(url);
+    const marketplaceNamed = async (url: string) =>
+      (await listMarketplaces(env)).find((m) => isAt(m, url))?.name;
+    return {
+      installed: async () => {
+        const markets = await listMarketplaces(env);
+        const plugins = await listPlugins(env);
+        return plugins.flatMap((plugin) => {
+          const market = markets.find((m) => plugin.id.endsWith(`@${m.name}`));
+          const url = market && sourceOf(market);
+          return url && (plugin.scope === 'user' || ofProject(plugin))
+            ? [{ url, id: plugin.id, version: plugin.version ?? 'unknown' }]
+            : [];
         });
-        let name = found?.name;
-        if (!found)
+      },
+      update: async ({ url, ref, plugins }, moved) => {
+        let name = await marketplaceNamed(url);
+        if (name)
+          await claudeJson(env, url, ['plugin', 'marketplace', 'update', name]);
+        else
           name = String(
             (
               await claudeJson(env, url, [
@@ -484,24 +580,101 @@ export class ClaudeAgent implements BbAgent {
               ])
             ).marketplace,
           );
-        else if (found.ref !== ref)
+        const listed = await listPlugins(env);
+        const failed = new Map<string, Error>();
+        for (const plugin of plugins) {
+          const id = `${plugin}@${name}`;
+          try {
+            if (listed.some((p) => p.id === id && p.scope === 'user')) {
+              const { updateOutcome } = await claudeJson(env, plugin, [
+                'plugin',
+                'update',
+                id,
+                '-s',
+                'user',
+              ]);
+              if (moved && updateOutcome === 'up_to_date')
+                await refreshVersion(env, plugin, id);
+            } else await claudeJson(env, plugin, ['plugin', 'install', id]);
+            alignProjectEntries(configDir, id, ofProject);
+          } catch (error) {
+            failed.set(plugin, error as Error);
+          }
+        }
+        return failed;
+      },
+    };
+  }
+
+  /**
+   * Bring the declared plugins of the user's own `~/.claude` to the current
+   * commit, adding what is missing. A marketplace at another ref and a
+   * disabled plugin stay as they are, with a warning.
+   */
+  private async installIntoHost(
+    marketplaces: readonly MarketplaceDeclaration[],
+    workspacePath: string | undefined,
+  ): Promise<PluginLaunch> {
+    // Unset, not `~/.claude`: on macOS a set CLAUDE_CONFIG_DIR picks another keychain login.
+    const { CLAUDE_CONFIG_DIR: _, ...rest } = process.env;
+    const env = { ...rest, HOME: this.home };
+    const harness = await this.pluginHarness(
+      env,
+      join(this.home, '.claude'),
+      workspacePath,
+    );
+    const commits = await remoteCommits(marketplaces);
+    // Never `ensureHome` here: it deletes an unready directory.
+    const path = homePath(this.id, 'host');
+    mkdirSync(dirname(path), { recursive: true });
+    const release = await lock(path);
+    try {
+      const listed = await listMarketplaces(env);
+      const installed = await listPlugins(env);
+      const warnings: string[] = [];
+      const unchanged = new Set<string>();
+      const current: MarketplaceDeclaration[] = [];
+      for (const declared of marketplaces) {
+        const { url, ref, plugins } = declared;
+        const found = listed.find((m) => isAt(m, url));
+        const pinned = !found || found.ref === ref;
+        if (!pinned)
           warnings.push(
             `marketplace ${found.name} (${url}): installed ref ${found.ref ?? 'default'}, pinned ${ref}; left unchanged (plugins: ${plugins.join(', ')})`,
           );
+        const enabled: string[] = [];
         for (const plugin of plugins) {
-          const id = `${plugin}@${name}`;
+          const id = `${plugin}@${found?.name}`;
           const own = installed.find((p) => p.id === id && p.scope === 'user');
-          if (!own) await claudeJson(env, plugin, ['plugin', 'install', id]);
-          else if (own.enabled === false)
+          if (own?.enabled === false)
             warnings.push(
               `plugin ${id} is installed but disabled; left disabled`,
             );
+          else if (pinned) {
+            enabled.push(plugin);
+            continue;
+          } else if (!own)
+            await claudeJson(env, plugin, ['plugin', 'install', id]);
+          unchanged.add(id);
         }
+        if (enabled.length) current.push({ ...declared, plugins: enabled });
       }
+      const updated = await updatePlugins(
+        `${path}.json`,
+        current,
+        commits,
+        harness,
+      );
+      const versions = { ...updated.versions };
+      if (unchanged.size)
+        for (const { id, version } of await harness.installed())
+          if (unchanged.has(id)) versions[id] ??= version;
+      warnings.push(...(updated.warnings ?? []));
       return {
         env: {},
         args: [],
         home: 'host',
+        versions,
         ...(warnings.length ? { warnings } : {}),
       };
     } finally {

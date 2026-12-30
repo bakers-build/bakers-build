@@ -2741,6 +2741,7 @@ export class Conductor {
     chosen: ResolvedAgent,
     subject: RunSubject,
     secrets: Record<string, string>,
+    workspacePath: string,
   ): Promise<{ env: Record<string, string>; args: string[] }> {
     const marketplaces = this.config.marketplaces ?? [];
     const harness = chosen.agent.id;
@@ -2772,7 +2773,12 @@ export class Conductor {
     Object.assign(entry, { state: 'on', hash, home, marketplaces });
     let launch: PluginLaunch;
     try {
-      launch = await chosen.agent.installPlugins(marketplaces, home, secrets);
+      launch = await chosen.agent.installPlugins(
+        marketplaces,
+        home,
+        secrets,
+        workspacePath,
+      );
       // A host install used the person's own config dir, not this home.
       if (launch.home === 'host') {
         delete entry.hash;
@@ -2780,6 +2786,7 @@ export class Conductor {
       }
       Object.assign(entry, {
         outcome: launch.home,
+        ...(launch.versions ? { versions: launch.versions } : {}),
         ...(launch.trust_bypass?.length
           ? { trust_bypass: launch.trust_bypass }
           : {}),
@@ -2985,7 +2992,12 @@ export class Conductor {
     };
     // The runtime needs the secrets to prepare; the env additions depend on what it prepared.
     const { secrets } = resolveRunEnv(envInput);
-    const plugins = await this.installPlugins(chosen, subject, secrets);
+    const plugins = await this.installPlugins(
+      chosen,
+      subject,
+      secrets,
+      ws.path,
+    );
     Object.assign(env, plugins.env);
     const agentInfo = {
       ...(chosen.agent.installCommand

@@ -63,10 +63,17 @@ export {
 } from './plugins/agent-args.js';
 export {
   ensureHome,
+  ensurePlugins,
   homeKey,
   homePath,
+  type InstalledPlugin,
   lock,
   type MarketplaceDeclaration,
+  type PluginHarness,
+  pluginCommand,
+  remoteCommits,
+  sameRepo,
+  updatePlugins,
   validateMarketplaces,
 } from './plugins/agent-home.js';
 export type { CommandRunOptions, EnvCommand } from './plugins/commands.js';
