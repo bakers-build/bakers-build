@@ -1,6 +1,6 @@
 # bakers tools
 
-`bakers tools` lists, describes and calls the bakers.build server's named tools over its MCP endpoint, bound to the same connection `bakers ui` uses. Agents with the MCP connector call them natively.
+`bakers tools` lists, describes and calls the bakers.build server's named tools over its MCP endpoint, bound to the same connection `bakers ui` uses. Agents with the MCP connector call them natively, everyone else through `bakers tools`.
 
 Inside a runner run (`BAKERS_CONDUCTOR_URL` and `BAKERS_CONDUCTOR_TOKEN` set), `bakers tools` calls the run's [`bakers` server](/addons/build/tools#site-tools) with the run token and needs no connection config. Only reads, creates and updates of its new tickets leave the run's project. Name a tool plainly (`bakers_ticket_read`); the `tool_api__` wire name works too.
 
@@ -31,7 +31,7 @@ Use `--data @file` for longer values.
 | `--connections-dir <path>` | Directory that holds the named connections (`$DROPSH_CONNECTIONS_DIR`) |
 | `--auth-profile <id>` | Auth profile to use; overrides the active profile and `$DROPSH_AUTH_PROFILE` |
 
-Global options follow the subcommand: `bakers tools --connection staging`. The connection is chosen by the same rule as in `bakers ui`: [Connection selection](/configuration/connection#which-connection-is-used). Sign-in and profiles: [bakers auth](/cli/auth).
+Global options follow the subcommand: `bakers tools --connection staging`. [Connection selection](/configuration/connection#which-connection-is-used) works as in `bakers ui`. Sign-in and profiles: [bakers auth](/cli/auth).
 
 ## Results and exit codes
 
@@ -47,11 +47,11 @@ JSON on stdout, errors on stderr.
 | `5` | HTTP or protocol error (`E_HTTP`); `details.status` `0` means the response was lost | See the rule below |
 | `6` | Plugin error | Check the connection's `plugins` |
 
-**An uncertain write is not a failure.** One that timed out or ended with exit `5` may have been applied. Never resend it. Read the ticket back (`bakers_ticket_read`) or search for the object first, and act only on what the read shows. Likewise, a failed read or search proves no absence.
+**An uncertain write is not a failure.** A write that timed out or ended with exit `5` may have been applied. The CLI sends each call once; never resend it. Read the ticket back (`bakers_ticket_read`) or search for the object first, and act only on what the read shows. Likewise, a failed read or search proves no absence.
 
 ## Tools
 
-Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0) and return `next_offset`, `null` on the last page. `bakers tools <wire name> --schema` is authoritative for every argument.
+Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and return `next_offset`, `null` on the last page. `bakers tools <wire name> --schema` is authoritative for every argument.
 
 | Tool | Arguments | What it does |
 |---|---|---|
@@ -74,7 +74,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_conductor_update` | `conductor`, `autostart` | Set [daemon](/addons/daemon) autostart; owner only |
 | `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid` | Visible machines: `machine_id`, `label`, `connection_url` (direct or private), `max_parallel`, `tickets_taken`, `current_load`, `assignment` and `daemon` state |
 | `bakers_thread_list`, `_read`, `_create`, `_start`, `_end`, `_resume` | `project`, `ticket`; `conductor`, `title`, `context`, `worktree`; or `thread`; `labels` (`_create`, `_start`) | [Threads](/get-started/daily-work/talk-about-a-ticket) (`reason`, `branch`, `context`); owner-only writes |
-| `bakers_thread_update` | `thread`; any of `title`, `ticket`, `context` | Rename it; `ticket` and `context` only while `new`, `""` clears |
+| `bakers_thread_update` | `thread`; any of `title`, `ticket`, `context` | `ticket` and `context` only while `new`, `""` clears |
 | `bakers_thread_delete` | `thread` | Delete it, `new` or `ended`, with its runs; returns a kept `worktree` |
 | `bakers_label_list` | `workspace`; optional `query` | A workspace's labels |
 | `bakers_ticket_read` | `ticket` (identifier or UUID); optional `newest` (default 2), `types` | A ticket with canonical `url`, stored `origin`, `created`, `changed`, `import`, `priority`, `reviewers` and `assignee` (see below), its `newest` comments per `types`, oldest first; `comment_facets`: per comment `type` and `author`, the `count` and `newest` time of all readable comments; and `deployments`: each ship ticket that carries it, with its `identifier` and `environments` |
@@ -98,7 +98,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_milestone_*` | | [Milestones](/cli/billing-sheet-tools#milestones) |
 | `bakers_billing_account_*`, `bakers_billing_sheet_*`, `bakers_worklog_billing_list`, `bakers_billing_hours`, `bakers_worklog_report` | | [Billing](/cli/billing-sheet-tools) |
 
-`bakers tools` lists what your identity may call. Type, recipe and label names are reused, or created in the ticket's workspace.
+`bakers tools` lists what you may call. Type, recipe and label names are reused, or created in the ticket's workspace.
 
 ## Writing tickets and comments
 
@@ -116,7 +116,7 @@ Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: 
 
 Conventional comment types and who writes them: [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments, such as submitted reviews that are not yet published.
 
-File uploads and template edits happen in the web application.
+File uploads and template edits: the web application.
 
 ## Examples
 

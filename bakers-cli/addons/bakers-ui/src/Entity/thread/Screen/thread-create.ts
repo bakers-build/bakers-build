@@ -131,15 +131,16 @@ export class ThreadCreateScreen extends AsyncModalScreen<ThreadCreateData> {
     if (this.submitting) return true;
     if (super.handleInput(input, context)) return true;
     const { runner } = this;
+    const field = THREAD_CREATE_FORM.activeField(this.form);
     if (input === 'escape' || (input === 'enter' && this.readyValue && !runner))
       this.action = { type: 'back' };
-    else if (runner && (input === 'enter' || input === 'ctrl+s'))
+    else if (
+      runner &&
+      (input === 'ctrl+s' || (input === 'enter' && field.id !== 'context'))
+    )
       this.submit(context, runner.id);
     else if (runner) {
-      const intent = keyToIntent(
-        input,
-        THREAD_CREATE_FORM.activeField(this.form),
-      );
+      const intent = keyToIntent(input, field);
       if (intent)
         this.form = THREAD_CREATE_FORM.apply(this.form, this.options, intent);
     }
@@ -184,7 +185,9 @@ export class ThreadCreateScreen extends AsyncModalScreen<ThreadCreateData> {
             actionItem('thread-field', '↑↓', 'field'),
             actionItem('thread-change', '←→', 'change'),
             actionItem('thread-select', 'Space', 'select'),
-            actionItem('thread-save', 'Enter', 'create'),
+            THREAD_CREATE_FORM.activeField(this.form).id === 'context'
+              ? actionItem('thread-save', 'Ctrl+S', 'create')
+              : actionItem('thread-save', 'Enter', 'create'),
           ]
         : []),
       actionItem('thread-esc', 'Esc', 'close'),

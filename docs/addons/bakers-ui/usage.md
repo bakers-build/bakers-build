@@ -66,11 +66,11 @@ The *current runner* is your own runner of the checkout you opened `bakers ui` i
 The **New thread** form has four fields; only the title is required:
 
 - **Title**: up to 255 characters.
-- **Context**: what the agent should know when it starts, up to 8,000 characters. A pasted text keeps its line breaks. Everyone who reads the project can read it, so put no credentials or personal data in it.
+- **Context**: what the agent should know when it starts, up to 8,000 characters. Everyone who reads the project can read it, so put no credentials or personal data in it.
 - **Worktree**: `no` or `yes`, `no` at first. `yes` gives the thread [its own worktree](/get-started/daily-work/give-a-thread-a-worktree).
 - **Labels**: the labels of the workspace, none selected at first. `agent:<alias>` and `runtime:<alias>` [choose the agent and the runtime](/get-started/daily-work/talk-in-a-thread#choose-the-agent-and-the-runtime).
 
-`Tab`, `↑` and `↓` change the field, `←` and `→` change the worktree or move among the labels, `Space` selects a label, and `Enter` creates from every field, also from the context. If the labels cannot be read, the form says so, and a thread without labels can still be created. If the server refuses, the form shows the reason and keeps your entries. The form does not check aliases: an unknown one, or a worktree with a runtime that isolates, ends the thread, and its detail shows the reason.
+`Tab`, `↑` and `↓` change the field, `←` and `→` change the worktree or move among the labels, `Space` selects a label, and `Enter` creates. In the context `Enter` breaks the line; `Ctrl+S` creates from every field. If the labels cannot be read, the form says so, and a thread without labels can still be created. If the server refuses, the form shows the reason and keeps your entries. The form does not check aliases: an unknown one, or a worktree with a runtime that isolates, ends the thread, and its detail shows the reason.
 
 - **Running** shows the name of its terminal. Look for the id at the end in your terminal client, in herdr [in the place its work belongs](#where-herdr-opens-a-thread); herdr-core writes the rest differently. `bakers ui` opens no terminal itself. While the runner is offline, the state is marked *not checked*.
 - **New** means created but not started. The refusal is shown once, right after creating; delete the thread and create another.

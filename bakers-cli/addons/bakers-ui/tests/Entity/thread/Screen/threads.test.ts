@@ -753,7 +753,6 @@ describe('the create form', () => {
 
   it.each([
     ['Title', []],
-    ['Context', ['tab']],
     ['Worktree', ['tab', 'tab']],
     ['Labels', ['tab', 'tab', 'tab']],
   ])('creates with Enter from %s', async (_field, moves) => {
@@ -764,6 +763,23 @@ describe('the create form', () => {
     await settle();
     expect(calls('bakers_thread_create')).toEqual([
       { conductor: 'c1', title: 'Why?' },
+    ]);
+  });
+
+  it('breaks the line with Enter in Context and creates with Ctrl+S', async () => {
+    const { context, calls } = open({ tools, labels: LABELS });
+    const { screen } = await show(new ThreadCreateScreen(), context);
+    type(screen, 'Why?', context);
+    press(screen, context, 'tab');
+    type(screen, 'a', context);
+    press(screen, context, 'enter');
+    type(screen, 'b', context);
+    await settle();
+    expect(calls('bakers_thread_create')).toEqual([]);
+    press(screen, context, 'ctrl+s');
+    await settle();
+    expect(calls('bakers_thread_create')).toEqual([
+      { conductor: 'c1', title: 'Why?', context: 'a\nb' },
     ]);
   });
 
@@ -819,7 +835,7 @@ describe('the create form', () => {
     press(screen, context, 'tab');
     screen.handlePaste('Goal State', context, 'Goal\nState');
     expect(text()).toContain('Context');
-    press(screen, context, 'enter');
+    press(screen, context, 'ctrl+s');
     await settle();
     expect(calls('bakers_thread_create')).toEqual([
       { conductor: 'c1', title: 'Why so?', context: 'Goal\nState' },
@@ -832,7 +848,7 @@ describe('the create form', () => {
     type(screen, 'Why?', context);
     press(screen, context, 'tab');
     screen.handlePaste('a'.repeat(8001), context);
-    press(screen, context, 'enter');
+    press(screen, context, 'ctrl+s');
     await settle();
     expect(text()).toContain('8001');
     expect(calls('bakers_thread_create')).toEqual([]);

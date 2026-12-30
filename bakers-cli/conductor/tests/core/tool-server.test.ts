@@ -1477,6 +1477,8 @@ describe('a thread on the bakers server', () => {
       ['resume', { thread: 'worktree' }, /worktree/],
       ['update', { thread: 'labelled', context: 'x' }, /label/],
       ['update', { thread: 'worktree', context: '' }, /worktree/],
+      ['update', { thread: 'labelled', ticket: 'BB-1' }, /label/],
+      ['update', { thread: 'worktree', ticket: 'BB-1' }, /worktree/],
       ['update', { thread: 'plain', ticket: 'XX-9' }, /project/],
       ['end', { thread: SELF }, /itself/],
       ['delete', { thread: SELF.toUpperCase() }, /itself/],

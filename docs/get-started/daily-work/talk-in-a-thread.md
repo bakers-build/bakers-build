@@ -10,9 +10,9 @@
    Create a thread "Why is the build slow?" on my runner and start it.
    ```
 
-   The agent calls `bakers_thread_create` and `bakers_thread_start` ([tools](/cli/tools)). Give it [what you settled so far](/get-started/daily-work/start-a-thread-with-context).
+   It calls `bakers_thread_create` and `bakers_thread_start` ([tools](/cli/tools)). Give it [what you settled so far](/get-started/daily-work/start-a-thread-with-context).
 
-2. **Open its terminal.** Its name is `Thread` plus the title; in herdr [its place varies](/addons/bakers-ui/usage#where-herdr-opens-a-thread). The executor pages explain how.
+2. **Open its terminal.** Its name is `Thread` plus the title; in herdr [its place varies](/addons/bakers-ui/usage#where-herdr-opens-a-thread). The executor pages explain how, also over SSH.
 
 3. **End it.** Press `x` on it in `bakers ui`, ask your agent, or close its terminal.
 
@@ -20,7 +20,7 @@
 
 ## Choose the agent and the runtime
 
-Select them under **Labels** in `bakers ui`, or name them when creating or starting threads:
+Select them under **Labels** in `bakers ui`, or name them at create or start:
 
 ```text
 Start a thread "Try the new parser" on my runner with the labels agent:opus-high and runtime:box.

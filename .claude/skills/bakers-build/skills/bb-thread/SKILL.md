@@ -5,27 +5,26 @@ description: Use when a conversation with a person turns to a topic of its own t
 
 # Threads
 
-A thread is an agent conversation of its own, in its own terminal on the person's runner. Open one
-when the person asks for it or says yes to your proposal. Call its tools through
+A thread is an agent conversation in its own terminal on the person's runner. Open one
+when the person asks or says yes to your proposal. Call its tools through
 [tools](../bb-workflow/references/tools.md).
 
 ## Propose
 
 A **topic of its own** differs from what this conversation is about and needs several rounds. A
-short question or a single task is not one: answer it here and leave threads unmentioned. In a
-thread, its own topic is the current one.
+short question or a single task is not one: answer it here and leave threads unmentioned.
+In a thread, its own topic is the current one.
 
 1. Check, without mentioning it, that all of these hold; otherwise go on here:
    - A person answers in this session. In a ticket run nobody does.
    - They have not said no to a thread for this topic. One no settles the topic.
    - `bakers_thread_create` is available.
    - `bakers_user_read` shows an `online` conductor of theirs in this project.
-2. Read `bakers_thread_list` for the project. A thread that fits already is the one to name:
-   see [A thread that fits](#a-thread-that-fits).
+2. Read the project's `bakers_thread_list`. If [a thread fits](#a-thread-that-fits), name it instead.
 3. Ask **one question** that names the topic and the thread title, then wait for the answer. If the
    topic will change files, the same question offers a worktree of its own.
 
-Yes: [open it](#open). No: go on with the topic here.
+Yes: [open it](#open). No: go on here.
 
 ## Open
 
@@ -36,8 +35,8 @@ Yes: [open it](#open). No: go on with the topic here.
 3. Call `bakers_thread_create` with the conductor, title and context, the ticket if it is about
    one, and `worktree` if they agreed to it; then `bakers_thread_start`. Several conductors of
    theirs are online: ask which. From inside a thread the runner refuses worktree and labels.
-4. Say where it is: a terminal named `Thread: <title> · <first 8 characters of the UUID>` in their
-   terminal client. Then return to the topic of this conversation.
+4. Say where: a terminal named `Thread: <title> · <first 8 characters of the UUID>` in their
+   terminal client. Then return to this conversation's topic.
 
 If `bakers_thread_read` shows it `ended`, pass on its `reason`.
 
@@ -59,4 +58,4 @@ Find the thread with `bakers_thread_list`; if several match, ask which.
 - **Delete:** `bakers_thread_delete`, for a `new` or `ended` one. First ask, saying that its
   conversation can then no longer be resumed; afterwards name the `worktree` the result says stays.
 
-Pass on a refusal with its reason.
+Pass on a refusal's reason.

@@ -351,7 +351,10 @@ async function assertThreadChange(
       `${name}: a thread may not end or delete itself or change its own context; leave that to the person`,
     );
   assertNoLabels(name, args);
-  if (!setsContext && !OPENS_THREAD.includes(name)) return;
+  // The agent is told to read its thread's ticket first, so a ticket briefs it like context.
+  const briefs =
+    setsContext || (name === 'bakers_thread_update' && args.ticket != null);
+  if (!briefs && !OPENS_THREAD.includes(name)) return;
   const extra = thread.branch
     ? 'a worktree'
     : thread.labels?.length
@@ -359,7 +362,7 @@ async function assertThreadChange(
       : undefined;
   if (extra)
     throw new Error(
-      `${name}: the thread has ${extra}, so only the person may start or resume it or change its context`,
+      `${name}: the thread has ${extra}, so only the person may start or resume it or change its ticket or context`,
     );
 }
 

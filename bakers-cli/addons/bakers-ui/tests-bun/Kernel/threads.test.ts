@@ -371,6 +371,7 @@ it('a thread is created with a pasted context, renamed and deleted', async () =>
     await draw(tui);
     expect(tui.frame()).toContain('Goal: faster');
     expect(tui.frame()).toContain('queue is full');
+    await tui.press('\t');
     await tui.press('\r');
     await draw(tui);
     expect(created).toEqual([
