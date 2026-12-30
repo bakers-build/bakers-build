@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { type DispatchBlocked, isDispatchBlocked } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pluginRemote } from '../../../conductor/tests/fixtures/plugin-remote.js';
@@ -42,7 +43,9 @@ let calls: string;
 
 function stubClaude(fail = '') {
   const bin = join(root, 'bin');
-  const stub = join(import.meta.dirname, 'fixtures', 'claude-stub.mjs');
+  const stub = fileURLToPath(
+    new URL('./fixtures/claude-stub.mjs', import.meta.url),
+  );
   mkdirSync(bin, { recursive: true });
   writeFileSync(
     join(bin, 'claude'),

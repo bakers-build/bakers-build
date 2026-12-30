@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pluginRemote } from '../../../conductor/tests/fixtures/plugin-remote.js';
 import { CodexAgent } from '../src/index.js';
@@ -28,7 +29,9 @@ let calls: string;
 
 function stubCodex(fail = '') {
   const bin = join(root, 'bin');
-  const stub = join(import.meta.dirname, 'fixtures', 'codex-stub.mjs');
+  const stub = fileURLToPath(
+    new URL('./fixtures/codex-stub.mjs', import.meta.url),
+  );
   mkdirSync(bin, { recursive: true });
   writeFileSync(
     join(bin, 'codex'),

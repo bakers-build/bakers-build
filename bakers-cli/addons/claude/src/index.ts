@@ -194,7 +194,7 @@ export interface ClaudeAgentOptions extends SecurityOptions {
   /**
    * Where the project's plugins live: `host`, the user's own `~/.claude` (the
    * default in `system` and `yolo` without an isolating runtime), or
-   * `individual`, a per-marketplace agent home with pinned plugins.
+   * `individual`, a per-marketplace agent home.
    */
   home?: 'host' | 'individual';
 }
