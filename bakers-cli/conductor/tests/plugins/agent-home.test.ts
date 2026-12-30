@@ -1,13 +1,22 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ensureHome,
+  ensurePlugins,
   homeKey,
   homePath,
   type MarketplaceDeclaration,
+  type PluginHarness,
 } from '../../src/plugins/agent-home.js';
+import { pluginRemote } from '../fixtures/plugin-remote.js';
 
 const ponytail: MarketplaceDeclaration = {
   url: 'https://github.com/DietrichGebert/ponytail.git',
@@ -96,5 +105,162 @@ describe('ensureHome', () => {
     const path = join(home, 'h');
     writeFileSync(`${path}.lock`, '999999999:stale');
     await expect(ensureHome(path, async () => {})).resolves.toBe('built');
+  });
+});
+
+describe('ensurePlugins', () => {
+  const url = 'https://probe.invalid/probe.git';
+  const next = { url, ref: 'next', plugins: ['probe'] };
+  const id = 'probe@market';
+  let remote: ReturnType<typeof pluginRemote>;
+  let path: string;
+  let updates: boolean[];
+  let failure: string | undefined;
+
+  // Installs what the remote holds, as a harness does.
+  const harness = (): PluginHarness => ({
+    installed: async () =>
+      existsSync(join(path, 'plugin'))
+        ? [{ url, id, version: readFileSync(join(path, 'plugin'), 'utf8') }]
+        : [],
+    update: async (_declared, moved) => {
+      updates.push(moved);
+      if (failure) throw new Error(failure);
+      await new Promise((r) => setTimeout(r, 20));
+      writeFileSync(
+        join(path, 'plugin'),
+        readFileSync(join(home, 'remote.git', 'version')),
+      );
+    },
+  });
+  const start = (declared: MarketplaceDeclaration = next) =>
+    ensurePlugins(path, [declared], harness());
+
+  beforeEach(() => {
+    remote = pluginRemote(home, 'next', ['https://probe.invalid/probe']);
+    path = join(home, 'homes', 'h');
+    updates = [];
+    failure = undefined;
+  });
+
+  it('brings an existing home to the commit its branch moved to, in place', async () => {
+    const first = remote.publish('1.0.0');
+    expect(await start()).toEqual({
+      home: 'built',
+      versions: { [id]: `1.0.0 (${first.slice(0, 8)})` },
+    });
+    const inode = statSync(path).ino;
+    const second = remote.publish('1.1.0');
+    expect(await start()).toEqual({
+      home: 'reused',
+      versions: { [id]: `1.1.0 (${second.slice(0, 8)})` },
+    });
+    // An existing VM mounts this very directory.
+    expect(statSync(path).ino).toBe(inode);
+  });
+
+  it('updates a branch that moved without a new version, telling the harness it moved', async () => {
+    remote.publish('1.0.0', 'one');
+    await start();
+    const second = remote.publish('1.0.0', 'two');
+    expect((await start()).versions).toEqual({
+      [id]: `1.0.0 (${second.slice(0, 8)})`,
+    });
+    expect(updates).toEqual([true, true]);
+  });
+
+  it('updates nothing while the branch or an annotated tag stays', async () => {
+    const commit = remote.publish('1.0.0');
+    await start();
+    await start();
+    expect(updates).toHaveLength(1);
+
+    path = join(home, 'homes', 'tagged');
+    remote.git('tag', '-a', 'v1', '-m', 'v1');
+    const tagged = { ...next, ref: 'v1' };
+    await start(tagged);
+    // The branch moves on; the tag does not.
+    remote.publish('1.1.0');
+    expect((await start(tagged)).versions[id]).toContain(commit.slice(0, 8));
+    expect(updates).toHaveLength(2);
+  });
+
+  it('reads the branch named exactly like the ref, not one that ends like it', async () => {
+    const commit = remote.publish('1.0.0');
+    await start();
+    remote.git('checkout', '-qb', 'feat/next');
+    remote.publish('9.0.0');
+    expect((await start()).versions[id]).toContain(commit.slice(0, 8));
+    expect(updates).toHaveLength(1);
+  });
+
+  it('updates a home built without a record once', async () => {
+    remote.publish('1.0.0');
+    await ensureHome(path, async (dir) =>
+      writeFileSync(join(dir, 'plugin'), '0.9.0'),
+    );
+    expect((await start()).versions[id]).toContain('1.0.0');
+    await start();
+    expect(updates).toHaveLength(1);
+  });
+
+  it('updates again when an installed version is not the recorded one', async () => {
+    remote.publish('1.0.0');
+    await start();
+    writeFileSync(join(path, 'plugin'), '0.9.0');
+    expect((await start()).versions[id]).toContain('1.0.0');
+    expect(updates).toEqual([true, false]);
+  });
+
+  it('starts with the installed version and warns when the source is unreachable', async () => {
+    const commit = remote.publish('1.0.0');
+    await start();
+    remote.cut();
+    const { versions, warnings } = await start();
+    expect(versions).toEqual({ [id]: `1.0.0 (${commit.slice(0, 8)})` });
+    expect(warnings).toEqual([
+      expect.stringMatching(/^marketplace https:\/\/probe\.invalid.* next/),
+    ]);
+    expect(updates).toHaveLength(1);
+  });
+
+  it('starts with the installed version and warns when the update fails, then tries again', async () => {
+    const commit = remote.publish('1.0.0');
+    await start();
+    remote.publish('1.1.0');
+    failure = 'clone failed';
+    const failed = await start();
+    expect(failed.versions).toEqual({
+      [id]: `1.0.0 (${commit.slice(0, 8)})`,
+    });
+    expect(failed.warnings).toEqual([expect.stringContaining('clone failed')]);
+    failure = undefined;
+    expect((await start()).versions[id]).toContain('1.1.0');
+  });
+
+  it('fails and leaves no home when nothing is installed and the install fails', async () => {
+    remote.publish('1.0.0');
+    remote.cut();
+    failure = 'clone failed';
+    await expect(start()).rejects.toThrow('clone failed');
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it('updates once for two runs that start together, both with the new version', async () => {
+    remote.publish('1.0.0');
+    await start();
+    remote.publish('1.1.0');
+    const both = await Promise.all([start(), start()]);
+    expect(updates).toHaveLength(2);
+    for (const { versions } of both) expect(versions[id]).toContain('1.1.0');
+    expect(existsSync(`${path}.lock`)).toBe(false);
+  });
+
+  it('replaces an unreadable record instead of failing the run', async () => {
+    remote.publish('1.0.0');
+    await start();
+    writeFileSync(join(path, '.bakers-plugins.json'), '{"commits":');
+    expect((await start()).versions[id]).toContain('1.0.0');
+    expect(updates).toHaveLength(2);
   });
 });

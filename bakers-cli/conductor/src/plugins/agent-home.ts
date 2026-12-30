@@ -3,11 +3,13 @@
  * conductor config, and the per-harness agent home they are installed into.
  */
 
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -15,7 +17,10 @@ import {
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
 import { alive } from '@bakers-build/core';
+
+const run = promisify(execFile);
 
 /** One Git marketplace at a branch or tag, and the plugins to install from it. */
 export interface MarketplaceDeclaration {
@@ -171,4 +176,209 @@ export async function ensureHome(
   } finally {
     release();
   }
+}
+
+/** A Git URL without a trailing `/` or `.git`, so both spellings match. */
+export const sameRepo = (url: string) =>
+  url
+    .replace(/^git@([^:]+):/, 'https://$1/')
+    .replace(/\/+$/, '')
+    .replace(/\.git$/, '');
+
+/** One installed plugin entry a run can load; a plugin may have several. */
+export interface InstalledPlugin {
+  /** The source of its marketplace, as the harness lists it. */
+  url: string;
+  /** `<plugin>@<marketplace>`. */
+  id: string;
+  version: string;
+}
+
+/** What {@link updatePlugins} needs from a harness, for one config dir. */
+export interface PluginHarness {
+  installed(): Promise<InstalledPlugin[]>;
+  /**
+   * Bring the marketplace and its plugins to the current commit of `ref`,
+   * adding what is missing. `moved` is false when only an entry is behind.
+   */
+  update(declared: MarketplaceDeclaration, moved: boolean): Promise<void>;
+}
+
+/** What the last update of a config dir left: commit per `url#ref`, version per plugin id. */
+interface PluginRecord {
+  commits: Record<string, string>;
+  versions: Record<string, string>;
+}
+
+const refKey = ({ url, ref }: MarketplaceDeclaration) => `${url}#${ref}`;
+
+const REMOTE_TIMEOUT_MS = 30_000;
+
+/** The commit the branch, else the tag, `ref` names at the remote now. */
+async function remoteCommit({
+  url,
+  ref,
+}: MarketplaceDeclaration): Promise<string> {
+  const branch = `refs/heads/${ref}`;
+  const tag = `refs/tags/${ref}`;
+  const { stdout } = await run(
+    'git',
+    ['ls-remote', '--', url, branch, tag, `${tag}^{}`],
+    {
+      timeout: REMOTE_TIMEOUT_MS,
+      // Nobody answers a password or host key prompt at a run start.
+      env: {
+        SSH_ASKPASS: 'false',
+        SSH_ASKPASS_REQUIRE: 'force',
+        ...process.env,
+        GIT_TERMINAL_PROMPT: '0',
+      },
+    },
+  );
+  // ls-remote matches path ends, so take the exact names only.
+  const commits = new Map(
+    stdout.split('\n').map((line) => {
+      const [commit = '', name = ''] = line.split('\t');
+      return [name, commit];
+    }),
+  );
+  const commit =
+    commits.get(branch) ?? commits.get(`${tag}^{}`) ?? commits.get(tag);
+  if (!commit) throw new Error(`${url} has no branch or tag ${ref}`);
+  return commit;
+}
+
+/** The current commit of each declaration by `url#ref`; an `Error` where the source gave none. */
+export async function remoteCommits(
+  marketplaces: readonly MarketplaceDeclaration[],
+): Promise<Map<string, string | Error>> {
+  return new Map(
+    await Promise.all(
+      marketplaces.map(
+        async (declared) =>
+          [
+            refKey(declared),
+            await remoteCommit(declared).catch((error: Error) => error),
+          ] as const,
+      ),
+    ),
+  );
+}
+
+function readRecord(file: string): PluginRecord {
+  try {
+    const { commits, versions } = JSON.parse(readFileSync(file, 'utf8'));
+    return { commits: { ...commits }, versions: { ...versions } };
+  } catch {
+    // Missing or damaged: the next update writes it anew.
+    return { commits: {}, versions: {} };
+  }
+}
+
+/**
+ * Bring the declared plugins of one config dir to `commits` and report the
+ * version of each. Runs no install or update when `file` records that commit
+ * and those versions. A failed update is a warning while every declared plugin
+ * is installed, else it throws. The caller holds the config dir's lock.
+ */
+export async function updatePlugins(
+  file: string,
+  marketplaces: readonly MarketplaceDeclaration[],
+  commits: ReadonlyMap<string, string | Error>,
+  harness: PluginHarness,
+): Promise<{ versions: Record<string, string>; warnings?: string[] }> {
+  const record = readRecord(file);
+  const versions: Record<string, string> = {};
+  const warnings: string[] = [];
+  let entries = await harness.installed();
+  for (const declared of marketplaces) {
+    const { url, ref, plugins } = declared;
+    const key = refKey(declared);
+    const own = () =>
+      entries.filter(
+        (entry) =>
+          sameRepo(entry.url) === sameRepo(url) &&
+          plugins.some((plugin) => entry.id.startsWith(`${plugin}@`)),
+      );
+    const missing = () =>
+      plugins.filter(
+        (plugin) => !own().some(({ id }) => id.startsWith(`${plugin}@`)),
+      );
+    const commit = commits.get(key);
+    const known = typeof commit === 'string';
+    const moved = known && record.commits[key] !== commit;
+    let failure = known ? undefined : commit;
+    if (
+      missing().length > 0 ||
+      moved ||
+      (known && own().some((e) => e.version !== record.versions[e.id]))
+    ) {
+      try {
+        await harness.update(declared, moved);
+        entries = await harness.installed();
+        if (missing().length > 0)
+          throw new Error(`${url}: not installed: ${missing().join(', ')}`);
+        if (known) record.commits[key] = commit;
+        else delete record.commits[key];
+        for (const { id, version } of own()) record.versions[id] = version;
+        const next = `${file}.${process.pid}.tmp`;
+        writeFileSync(next, JSON.stringify(record));
+        renameSync(next, file);
+      } catch (error) {
+        entries = await harness.installed();
+        if (missing().length > 0) throw error;
+        failure = error as Error;
+      }
+    }
+    if (failure)
+      warnings.push(
+        `marketplace ${url}: not updated to the current ${ref}, the run uses the installed plugins: ${failure.message.trim()}`,
+      );
+    const at = record.commits[key]?.slice(0, 8);
+    for (const id of new Set(own().map((entry) => entry.id))) {
+      const found = own().filter((entry) => entry.id === id);
+      const version = [...new Set(found.map((e) => e.version))].join(', ');
+      versions[id] = at ? `${version} (${at})` : version;
+    }
+  }
+  return { versions, ...(warnings.length ? { warnings } : {}) };
+}
+
+/**
+ * Make `home` an agent home holding the declared plugins at the current commit
+ * of each `ref`: built when missing, else updated in place, because an existing
+ * VM mounts this very path. `prepare` fills a new home before the install.
+ */
+export async function ensurePlugins(
+  home: string,
+  marketplaces: readonly MarketplaceDeclaration[],
+  harness: PluginHarness,
+  prepare: (home: string) => void = () => {},
+): Promise<{
+  home: 'built' | 'reused';
+  versions: Record<string, string>;
+  warnings?: string[];
+}> {
+  const commits = await remoteCommits(marketplaces);
+  const update = () =>
+    updatePlugins(
+      join(home, '.bakers-plugins.json'),
+      marketplaces,
+      commits,
+      harness,
+    );
+  let result: Awaited<ReturnType<typeof update>> | undefined;
+  const outcome = await ensureHome(home, async (dir) => {
+    prepare(dir);
+    result = await update();
+  });
+  if (!result) {
+    const release = await lock(home);
+    try {
+      result = await update();
+    } finally {
+      release();
+    }
+  }
+  return { home: outcome, ...result };
 }

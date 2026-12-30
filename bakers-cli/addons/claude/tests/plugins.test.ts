@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -17,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type DispatchBlocked, isDispatchBlocked } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pluginRemote } from '../../../conductor/tests/fixtures/plugin-remote.js';
 import {
   ClaudeAgent,
   claudeAgent,
@@ -38,26 +40,29 @@ let root: string;
 let user: string;
 let calls: string;
 
-// A `claude` stub: records each call with its CLAUDE_CONFIG_DIR and answers like the CLI's --json.
 function stubClaude(fail = '') {
   const bin = join(root, 'bin');
+  const stub = join(import.meta.dirname, 'fixtures', 'claude-stub.mjs');
   mkdirSync(bin, { recursive: true });
   writeFileSync(
     join(bin, 'claude'),
-    `#!/bin/sh
-echo "CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR HOME=$HOME $*" >> "${calls}"
-case "$*" in
-  *"${fail || 'no-failure-configured'}"*) echo 'Plugin "probe-plugin" not found in marketplace' >&2; exit 1;;
-  "plugin marketplace list"*) cat "${root}/markets.json" 2>/dev/null || echo '[]';;
-  "plugin list"*) cat "${root}/plugins.json" 2>/dev/null || echo '[]';;
-  "plugin marketplace add"*) echo '{"outcome":"ok","marketplace":"probe-market"}';;
-  *) echo '{"outcome":"ok"}';;
-esac
-`,
+    `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`,
   );
   chmodSync(join(bin, 'claude'), 0o755);
   vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+  vi.stubEnv('STUB_ROOT', root);
+  vi.stubEnv('STUB_FAIL', fail);
 }
+
+/** The recorded calls that change something, without the config dir. */
+const changes = () =>
+  readFileSync(calls, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => line.replace(/^.* HOME=\S* /, ''))
+    .filter((line) => !/^plugin (marketplace )?list/.test(line));
+const ID = 'probe-plugin@probe-market';
+let remote: ReturnType<typeof pluginRemote>;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'bakers-claude-plugins-'));
@@ -69,6 +74,11 @@ beforeEach(() => {
   vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', '');
   vi.stubEnv('ANTHROPIC_API_KEY', '');
   stubClaude();
+  remote = pluginRemote(root, 'vA', [
+    'https://probe.invalid/probe',
+    'https://github.com/o/r',
+  ]);
+  remote.publish('1.0.0');
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -86,18 +96,74 @@ describe('ClaudeAgent.installPlugins', () => {
     const agent = await agentFor();
     const home = join(root, 'home');
     const launch = await agent.installPlugins([probe], home);
+    const version = `1.0.0 (${remote.git('rev-parse', '--short=8', 'HEAD')})`;
     expect(launch).toEqual({
       env: { CLAUDE_CONFIG_DIR: home },
       args: [],
       home: 'built',
+      versions: { [ID]: version },
     });
-    const log = readFileSync(calls, 'utf8').trim().split('\n');
-    expect(log).toEqual([
-      `CLAUDE_CONFIG_DIR=${home} HOME=${process.env.HOME} plugin marketplace add https://probe.invalid/probe.git#vA --json`,
-      `CLAUDE_CONFIG_DIR=${home} HOME=${process.env.HOME} plugin install probe-plugin@probe-market --json`,
+    for (const line of readFileSync(calls, 'utf8').trim().split('\n'))
+      expect(line).toContain(
+        `CLAUDE_CONFIG_DIR=${home} HOME=${process.env.HOME} plugin `,
+      );
+    const install = [
+      'plugin marketplace add https://probe.invalid/probe.git#vA --json',
+      `plugin install ${ID} --json`,
+    ];
+    expect(changes()).toEqual(install);
+    expect(await agent.installPlugins([probe], home)).toMatchObject({
+      home: 'reused',
+      versions: { [ID]: version },
+    });
+    expect(changes()).toEqual(install);
+  });
+
+  it('updates an existing home when the branch has a new version, keeping the old files', async () => {
+    const agent = await agentFor();
+    const home = join(root, 'home');
+    await agent.installPlugins([probe], home);
+    remote.publish('1.1.0');
+    const launch = await agent.installPlugins([probe], home);
+    expect(launch.versions?.[ID]).toMatch(/^1\.1\.0 \([0-9a-f]{8}\)$/);
+    expect(launch.warnings).toBeUndefined();
+    expect(changes().slice(2)).toEqual([
+      'plugin marketplace update probe-market --json',
+      `plugin update ${ID} -s user --json`,
     ]);
-    expect((await agent.installPlugins([probe], home)).home).toBe('reused');
-    expect(readFileSync(calls, 'utf8').trim().split('\n')).toHaveLength(2);
+    // A run still using 1.0.0 keeps its files.
+    expect(readdirSync(join(home, 'plugins', 'cache', ID))).toEqual([
+      '1.0.0',
+      '1.1.0',
+    ]);
+  });
+
+  it('refreshes the files when the branch moved without a new version', async () => {
+    const agent = await agentFor();
+    const home = join(root, 'home');
+    await agent.installPlugins([probe], home);
+    remote.publish('1.0.0', 'changed');
+    await agent.installPlugins([probe], home);
+    expect(
+      readFileSync(join(home, 'plugins', 'cache', ID, '1.0.0', 'body'), 'utf8'),
+    ).toBe('changed');
+    const { plugins } = JSON.parse(
+      readFileSync(join(home, 'plugins', 'installed_plugins.json'), 'utf8'),
+    );
+    expect(plugins[ID]).toMatchObject([{ scope: 'user' }]);
+    expect(plugins[ID]).toHaveLength(1);
+  });
+
+  it('starts with the installed version and warns when the source is unreachable', async () => {
+    const agent = await agentFor();
+    const home = join(root, 'home');
+    await agent.installPlugins([probe], home);
+    remote.cut();
+    const launch = await agent.installPlugins([probe], home);
+    expect(launch.versions?.[ID]).toContain('1.0.0');
+    expect(launch.warnings).toEqual([
+      expect.stringContaining('https://probe.invalid/probe.git'),
+    ]);
   });
 
   it('links only the credential file and seeds a completed onboarding', async () => {
@@ -383,85 +449,151 @@ describe('ClaudeAgent home selection', () => {
 });
 
 describe('ClaudeAgent.installPlugins in the host ~/.claude', () => {
-  const hostAgent = (options = {}) => {
-    const agent = new ClaudeAgent({ permissions: 'system', ...options }, user);
-    agent.useMarketplaces([probe]);
-    return agent;
+  const start = (declared = probe, workspace?: string) => {
+    const agent = new ClaudeAgent({ permissions: 'system' }, user);
+    agent.useMarketplaces([declared]);
+    return agent.installPlugins([declared], join(root, 'home'), {}, workspace);
   };
-  const listed = (markets: unknown[], plugins: unknown[]) => {
-    writeFileSync(join(root, 'markets.json'), JSON.stringify(markets, null, 2));
-    writeFileSync(join(root, 'plugins.json'), JSON.stringify(plugins, null, 2));
+  const state = () => join(user, '.claude', 'plugins');
+  const market = (over = {}) => ({
+    name: 'probe-market',
+    source: 'git',
+    url: 'https://probe.invalid/probe.git',
+    ref: 'vA',
+    ...over,
+  });
+  /** A `~/.claude` with the marketplace and these entries, all at 1.0.0. */
+  const listed = (
+    marketplace: object,
+    entries: { scope: string; projectPath?: string; enabled?: boolean }[],
+  ) => {
+    mkdirSync(join(state(), 'market'), { recursive: true });
+    writeFileSync(join(state(), 'market', 'version'), '1.0.0');
+    writeFileSync(join(state(), 'markets.json'), JSON.stringify([marketplace]));
+    writeFileSync(
+      join(state(), 'installed_plugins.json'),
+      JSON.stringify({
+        version: 2,
+        plugins: { [ID]: entries.map((e) => ({ version: '1.0.0', ...e })) },
+      }),
+    );
   };
-  const host = () => `CLAUDE_CONFIG_DIR= HOME=${user}`;
-  const log = () => readFileSync(calls, 'utf8').trim().split('\n');
+  const entries = () =>
+    JSON.parse(
+      readFileSync(join(state(), 'installed_plugins.json'), 'utf8'),
+    ).plugins[ID].map((e: { projectPath?: string; version: string }) => [
+      e.projectPath ?? 'user',
+      e.version,
+    ]);
 
   it('adds the missing marketplace and plugin with Claude commands, without a credential file', async () => {
     vi.stubEnv('CLAUDE_CONFIG_DIR', join(root, 'elsewhere'));
     rmSync(join(user, '.claude', '.credentials.json'));
-    const launch = await hostAgent().installPlugins(
-      [probe],
-      join(root, 'home'),
-    );
-    expect(launch).toEqual({ env: {}, args: [], home: 'host' });
-    expect(log()).toEqual([
-      `${host()} plugin marketplace list --json`,
-      `${host()} plugin list --json`,
-      `${host()} plugin marketplace add https://probe.invalid/probe.git#vA --json`,
-      `${host()} plugin install probe-plugin@probe-market --json`,
+    expect(await start()).toEqual({
+      env: {},
+      args: [],
+      home: 'host',
+      versions: { [ID]: expect.stringMatching(/^1\.0\.0 \([0-9a-f]{8}\)$/) },
+    });
+    for (const line of readFileSync(calls, 'utf8').trim().split('\n'))
+      expect(line).toContain(`CLAUDE_CONFIG_DIR= HOME=${user} plugin `);
+    expect(changes()).toEqual([
+      'plugin marketplace add https://probe.invalid/probe.git#vA --json',
+      `plugin install ${ID} --json`,
     ]);
     expect(existsSync(join(root, 'home'))).toBe(false);
   });
 
-  it('changes nothing that is installed at the pinned ref and enabled', async () => {
-    listed(
-      [
-        {
-          name: 'probe-market',
-          source: 'git',
-          url: 'https://probe.invalid/probe/',
-          ref: 'vA',
-        },
-      ],
-      [
-        { id: 'probe-plugin@probe-market', scope: 'project', enabled: false },
-        { id: 'probe-plugin@probe-market', scope: 'user', enabled: true },
-      ],
-    );
-    const launch = await hostAgent().installPlugins(
-      [probe],
-      join(root, 'home'),
-    );
-    expect(launch).toEqual({ env: {}, args: [], home: 'host' });
-    expect(log()).toHaveLength(2);
+  it('changes nothing that is installed at the recorded commit of the pinned ref and enabled', async () => {
+    listed(market({ url: 'https://probe.invalid/probe/' }), [
+      { scope: 'project', projectPath: '/elsewhere', enabled: false },
+      { scope: 'user' },
+    ]);
+    await start();
+    const before = changes().length;
+    const launch = await start();
+    expect(launch.versions?.[ID]).toMatch(/^1\.0\.0 \([0-9a-f]{8}\)$/);
+    expect(launch.warnings).toBeUndefined();
+    expect(changes()).toHaveLength(before);
+  });
+
+  it('brings the user entry and every entry of the run project to the new version', async () => {
+    const checkout = join(root, 'checkout');
+    const linked = join(root, 'linked');
+    const git = (...args: string[]) =>
+      execFileSync('git', [
+        ...['-C', checkout, '-c', 'user.name=t', '-c', 'user.email=t@invalid'],
+        ...args,
+      ]);
+    mkdirSync(checkout);
+    git('init', '-q');
+    git('commit', '-q', '--allow-empty', '-m', 'x');
+    git('worktree', 'add', '-q', linked);
+    const removed = join(checkout, '.worktrees', 'removed');
+    listed(market(), [
+      // Claude loads the first entry of the repository, also a removed worktree's.
+      { scope: 'project', projectPath: removed },
+      { scope: 'user' },
+      { scope: 'project', projectPath: checkout },
+      { scope: 'local', projectPath: linked },
+      { scope: 'project', projectPath: '/elsewhere' },
+    ]);
+    remote.publish('1.1.0');
+    const launch = await start(probe, linked);
+    expect(launch.versions?.[ID]).toMatch(/^1\.1\.0 \([0-9a-f]{8}\)$/);
+    expect(entries()).toEqual([
+      [removed, '1.1.0'],
+      ['user', '1.1.0'],
+      [checkout, '1.1.0'],
+      [linked, '1.1.0'],
+      ['/elsewhere', '1.0.0'],
+    ]);
+  });
+
+  it('updates the entry of a second project although the first one recorded the commit', async () => {
+    const second = join(root, 'second');
+    mkdirSync(second);
+    listed(market(), [
+      { scope: 'user' },
+      { scope: 'project', projectPath: second },
+    ]);
+    remote.publish('1.1.0');
+    await start(probe, user);
+    expect(entries()[1]).toEqual([second, '1.0.0']);
+    await start(probe, second);
+    expect(entries()).toEqual([
+      ['user', '1.1.0'],
+      [second, '1.1.0'],
+    ]);
   });
 
   it('warns, leaving them unchanged, about a marketplace at another ref and a disabled plugin', async () => {
-    listed(
-      [
-        {
-          name: 'probe-market',
-          source: 'git',
-          url: 'https://probe.invalid/probe.git',
-          ref: 'vB',
-        },
-      ],
-      [{ id: 'probe-plugin@probe-market', scope: 'user', enabled: false }],
-    );
-    const launch = await hostAgent().installPlugins(
-      [probe],
-      join(root, 'home'),
-    );
+    listed(market({ ref: 'vB' }), [{ scope: 'user', enabled: false }]);
+    remote.publish('1.1.0');
+    const launch = await start();
     expect(launch.warnings).toEqual([
       'marketplace probe-market (https://probe.invalid/probe.git): installed ref vB, pinned vA; left unchanged (plugins: probe-plugin)',
-      'plugin probe-plugin@probe-market is installed but disabled; left disabled',
+      `plugin ${ID} is installed but disabled; left disabled`,
     ]);
-    expect(log()).toHaveLength(2);
+    expect(launch.versions).toEqual({ [ID]: '1.0.0' });
+    expect(changes()).toEqual([]);
+  });
+
+  it('leaves a disabled plugin of a marketplace at the pinned ref unchanged', async () => {
+    listed(market(), [{ scope: 'user', enabled: false }]);
+    remote.publish('1.1.0');
+    const launch = await start();
+    expect(launch.warnings).toEqual([
+      `plugin ${ID} is installed but disabled; left disabled`,
+    ]);
+    expect(launch.versions).toEqual({ [ID]: '1.0.0' });
+    expect(changes()).toEqual([]);
   });
 
   it.each([
     [
       'a github repo',
-      { source: 'github', repo: 'o/r' },
+      { source: 'github', url: undefined, repo: 'o/r' },
       'https://github.com/o/r.git',
     ],
     [
@@ -470,37 +602,19 @@ describe('ClaudeAgent.installPlugins in the host ~/.claude', () => {
       'https://github.com/o/r',
     ],
   ])('matches a marketplace listed as %s to the declared https url', async (_, source, url) => {
-    listed(
-      [{ name: 'probe-market', ref: 'vA', ...source }],
-      [{ id: 'probe-plugin@probe-market', scope: 'user', enabled: true }],
-    );
-    const launch = await hostAgent().installPlugins(
-      [{ ...probe, url }],
-      join(root, 'home'),
-    );
+    listed(market(source), [{ scope: 'user' }]);
+    const launch = await start({ ...probe, url });
     expect(launch.warnings).toBeUndefined();
-    expect(log()).toHaveLength(2);
+    expect(launch.versions).toHaveProperty([ID]);
+    expect(changes().join()).not.toContain('marketplace add');
   });
 
   it('installs a missing plugin from a marketplace already added without a ref', async () => {
-    listed(
-      [
-        {
-          name: 'probe-market',
-          source: 'git',
-          url: 'https://probe.invalid/probe.git',
-        },
-      ],
-      [],
-    );
-    const launch = await hostAgent().installPlugins(
-      [probe],
-      join(root, 'home'),
-    );
+    listed(market({ ref: undefined }), []);
+    const launch = await start();
     expect(launch.warnings?.[0]).toContain('installed ref default, pinned vA');
-    expect(log().slice(2)).toEqual([
-      `${host()} plugin install probe-plugin@probe-market --json`,
-    ]);
+    expect(launch.versions).toEqual({ [ID]: '1.0.0' });
+    expect(changes()).toEqual([`plugin install ${ID} --json`]);
   });
 });
 
