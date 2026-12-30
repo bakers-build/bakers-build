@@ -51,23 +51,19 @@ final class ThreadLifecycle {
    * @param bool $worktree
    *   Whether its agent works in its own worktree and branch; else it only
    *   reads, or works in a copy where a label chooses an isolating runtime.
+   * @param string $context
+   *   What its agent knows from the start.
    *
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  public function create(AccountInterface $account, BbConductorInterface $conductor, string $title, ?BbTicketInterface $ticket = NULL, array $labels = [], bool $worktree = FALSE): BbThread {
+  public function create(AccountInterface $account, BbConductorInterface $conductor, string $title, ?BbTicketInterface $ticket = NULL, array $labels = [], bool $worktree = FALSE, string $context = ''): BbThread {
     $project_id = $conductor->get('project_id')->target_id;
     $this->assertMayRun($account, $conductor, (int) $project_id);
-    $title = trim($title);
-    if ($title === '' || mb_strlen($title) > BbThread::TITLE_MAX_LENGTH) {
-      throw new \InvalidArgumentException(sprintf('A thread needs a title of at most %d characters.', BbThread::TITLE_MAX_LENGTH));
-    }
-    if ($ticket !== NULL && (!$ticket->access('view', $account) || (int) $ticket->getProjectId() !== (int) $project_id)) {
-      throw new \InvalidArgumentException('The ticket is not one of the runner\'s project.');
-    }
     $thread = BbThread::create([
-      'title' => $title,
+      'title' => $this->validTitle($title),
       'project_id' => $project_id,
-      'ticket_id' => $ticket?->id(),
+      'ticket_id' => $this->validTicket($ticket, $account, (int) $project_id)?->id(),
+      'context' => $this->validContext($context),
       'conductor_id' => $conductor->id(),
       'owner_user_id' => $account->id(),
     ]);
@@ -77,6 +73,38 @@ final class ThreadLifecycle {
     $this->addLabels($thread, $labels, $account);
     $thread->save();
     return $thread;
+  }
+
+  /**
+   * The trimmed title.
+   */
+  private function validTitle(string $title): string {
+    $title = trim($title);
+    if ($title === '' || mb_strlen($title) > BbThread::TITLE_MAX_LENGTH) {
+      throw new \InvalidArgumentException(sprintf('A thread needs a title of at most %d characters.', BbThread::TITLE_MAX_LENGTH));
+    }
+    return $title;
+  }
+
+  /**
+   * The trimmed context, or NULL when it is empty.
+   */
+  private function validContext(string $context): ?string {
+    $context = trim($context);
+    if (mb_strlen($context) > BbThread::CONTEXT_MAX_LENGTH) {
+      throw new \InvalidArgumentException(sprintf('The context of a thread has at most %d characters.', BbThread::CONTEXT_MAX_LENGTH));
+    }
+    return $context === '' ? NULL : $context;
+  }
+
+  /**
+   * The ticket, when the account reads it and it is one of the project.
+   */
+  private function validTicket(?BbTicketInterface $ticket, AccountInterface $account, int $project_id): ?BbTicketInterface {
+    if ($ticket !== NULL && (!$ticket->access('view', $account) || (int) $ticket->getProjectId() !== $project_id)) {
+      throw new \InvalidArgumentException('The ticket is not one of the runner\'s project.');
+    }
+    return $ticket;
   }
 
   /**

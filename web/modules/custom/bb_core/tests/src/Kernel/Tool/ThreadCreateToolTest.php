@@ -31,6 +31,18 @@ final class ThreadCreateToolTest extends ThreadToolTestBase {
   }
 
   /**
+   * The context is read back as given; one that is too long creates nothing.
+   */
+  public function testOwnerGivesContext(): void {
+    $input = ['conductor' => $this->runner->uuid(), 'title' => 'Ask'];
+    $this->assertFailure($this->runTool('bakers_thread_create', $input + ['context' => str_repeat('x', 8001)]), 'at most 8000 characters');
+    self::assertSame([], $this->container->get('entity_type.manager')->getStorage('bb_thread')->loadMultiple());
+
+    $out = $this->outputs($this->runTool('bakers_thread_create', $input + ['context' => "Settled: a\nOpen: b"]));
+    self::assertSame("Settled: a\nOpen: b", $this->outputs($this->runTool('bakers_thread_read', ['thread' => $out['uuid']]))['context']);
+  }
+
+  /**
    * A closed ticket can be talked about too.
    */
   public function testClosedTicketTakesThread(): void {

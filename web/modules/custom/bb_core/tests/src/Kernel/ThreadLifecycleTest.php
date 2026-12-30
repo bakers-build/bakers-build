@@ -212,6 +212,20 @@ final class ThreadLifecycleTest extends ClaimKernelTestBase {
   }
 
   /**
+   * The start context counts characters, not bytes, and is optional.
+   */
+  public function testContextIsKeptUpToItsLimit(): void {
+    $create = fn (string $context) => $this->threads()->create($this->runnerOwner(), $this->conductor, 'Ask', context: $context);
+    $longest = str_repeat('ä', 8000);
+
+    self::assertSame($longest, $this->reloadThread($create($longest))->getContext());
+    self::assertSame("Settled:\n- a", $this->reloadThread($create("  Settled:\n- a\n"))->getContext());
+    self::assertNull($this->reloadThread($create(" \n"))->getContext());
+    self::assertTrue($this->refuses(fn () => $create($longest . 'ä')));
+    self::assertCount(3, $this->container->get('entity_type.manager')->getStorage('bb_thread')->loadMultiple());
+  }
+
+  /**
    * Whether the call is refused.
    *
    * @param callable(): mixed $call
