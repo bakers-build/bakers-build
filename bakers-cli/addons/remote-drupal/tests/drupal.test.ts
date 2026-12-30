@@ -2437,6 +2437,7 @@ describe('DrupalBbRemote threads', () => {
     await remote.claimNext(claim);
     await remote.claimNext({ ...claim, acceptsThreadLabels: true });
     await remote.claimNext({ ...claim, acceptsThreadResume: true });
+    await remote.claimNext({ ...claim, acceptsThreadContext: true });
     const sent = vi
       .mocked(api.post)
       .mock.calls.map(
@@ -2449,6 +2450,8 @@ describe('DrupalBbRemote threads', () => {
     expect(sent[2]).toMatchObject({ accepts_thread_labels: true });
     expect(sent[2]).not.toHaveProperty('accepts_thread_resume');
     expect(sent[3]).toMatchObject({ accepts_thread_resume: true });
+    expect(sent[3]).not.toHaveProperty('accepts_thread_context');
+    expect(sent[4]).toMatchObject({ accepts_thread_context: true });
   });
 
   it('tells a claimed thread run from a ticket run', async () => {
@@ -2535,6 +2538,20 @@ describe('DrupalBbRemote threads', () => {
         })),
       }),
     );
+
+  it('reads the context it starts with, and none from an older server', async () => {
+    const read = (attributes: object) =>
+      new DrupalBbRemote(
+        fakeClient({
+          get: vi.fn(async () => ({ data: { id: 'thr-9', attributes } })),
+        }),
+      ).threads.get('thr-9');
+    expect(await read({ context: 'Settled: a\nOpen: b' })).toMatchObject({
+      context: 'Settled: a\nOpen: b',
+    });
+    for (const attributes of [{ context: null }, {}])
+      expect(await read(attributes)).not.toHaveProperty('context');
+  });
 
   it('reads the names of its labels', async () => {
     const thread = await labelled([

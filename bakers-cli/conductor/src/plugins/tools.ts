@@ -86,6 +86,8 @@ export interface ToolBinding {
   project?: {
     id: string;
     workspaceId?: string;
+    /** The thread itself; absent in a grant from before it was recorded. */
+    thread?: { uuid: string; isolated: boolean };
     /** The ticket a thread is about, whose state it may not change; an epic is the default parent of what it creates. */
     ticket?: { uuid: string; epic: boolean };
   };

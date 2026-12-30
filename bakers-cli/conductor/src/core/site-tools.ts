@@ -1,9 +1,11 @@
 // The site's bakers tools, proxied on the `bakers` MCP server with the
 // conductor's own credentials. Only the allowlist is served, under the plain
-// name. Reads go to any project; writes stay in the run ticket's project, except
+// name. Reads go to any project; writes stay in the run's own project, except
 // a create in another project and updates of the tickets the run created there.
-// A thread's writes stay in its project without exception, and it never changes
-// the state of the ticket it is about.
+// A thread never changes the state of the ticket it is about. The thread tools
+// stay in the run's own project, reads too, and only a thread gets their writes.
+// The site cannot tell a thread from its owner, so what a thread may not do with
+// them is refused here: it must not gain rights through another thread.
 
 import type { ConductorLogger } from '@bakers-build/core';
 import type { SiteToolClient } from '../plugins/remote.js';
@@ -30,10 +32,26 @@ export const SITE_TOOLS: readonly string[] = [
   'bakers_team_members',
   'bakers_conductor_list',
   'bakers_conductor_update',
+  'bakers_thread_list',
+  'bakers_thread_read',
+  'bakers_thread_create',
+  'bakers_thread_start',
+  'bakers_thread_end',
+  'bakers_thread_resume',
+  'bakers_thread_update',
+  'bakers_thread_delete',
 ];
 
-/** The site tools that change a ticket; a successful call signals `bakers ui`. */
+/** What only a thread may call. */
+const THREAD_WRITES = SITE_TOOLS.filter(
+  (name) =>
+    name.startsWith('bakers_thread_') &&
+    !['bakers_thread_list', 'bakers_thread_read'].includes(name),
+);
+
+/** The site tools that change a ticket or a thread; a successful call signals `bakers ui`. */
 export const SITE_WRITE_TOOLS: readonly string[] = [
+  ...THREAD_WRITES,
   'bakers_ticket_create',
   'bakers_ticket_update',
   'bakers_ticket_classify',
@@ -73,7 +91,7 @@ export function siteToolProxy(
           if (
             !t.name.startsWith(WIRE) ||
             !SITE_TOOLS.includes(name) ||
-            (binding.project && name === ANY_PROJECT)
+            withheld(name, binding)
           )
             return [];
           return [
@@ -112,10 +130,8 @@ export function siteToolProxy(
           `${name}: an entry point (…/ticket/<id>/link/<key>) reaches a ticket only through link(<key>, {…}, save: true); call that instead`,
         );
       const { ticket } = binding;
-      if (binding.project && name === ANY_PROJECT)
-        throw new Error(
-          `${name}: a runner belongs to no project, so a thread may not change it`,
-        );
+      const reason = withheld(name, binding);
+      if (reason) throw new Error(`${name}: ${reason}`);
       const project = binding.project?.id ?? ticket?.projectId;
       const workspace = binding.project?.workspaceId ?? ticket?.workspaceId;
       if (!project)
@@ -153,9 +169,17 @@ export function siteToolProxy(
       if (name === 'bakers_label_list' && workspace && blank(scoped.workspace))
         scoped.workspace = workspace;
 
+      // A create may target another project; its parent and blockers come from there.
+      // An update may reach a ticket this run created there.
+      let home = project;
+      if (name === 'bakers_ticket_create' && !blank(scoped.project))
+        home = await ownerOf('project', String(scoped.project));
+      if (name === 'bakers_ticket_update')
+        home = owners.get(`created:${String(scoped.ticket)}`) ?? project;
+
       const about = binding.project?.ticket;
       // An empty parent is an answer: a ticket without one.
-      if (name === 'bakers_ticket_create' && about?.epic)
+      if (name === 'bakers_ticket_create' && about?.epic && home === project)
         scoped.parent ??= about.uuid;
 
       const refs: Array<['ticket' | 'project', string, unknown]> = [
@@ -170,13 +194,6 @@ export function siteToolProxy(
         ),
         ['project', 'project', scoped.project],
       ];
-      // A create may target another project; its parent and blockers come from there.
-      // An update may reach a ticket this run created there. A thread stays in its project.
-      let home = project;
-      if (name === 'bakers_ticket_create' && ticket && !blank(scoped.project))
-        home = await ownerOf('project', String(scoped.project));
-      if (name === 'bakers_ticket_update')
-        home = owners.get(`created:${String(scoped.ticket)}`) ?? project;
       for (const [kind, arg, value] of refs) {
         if (value === undefined || value === null) continue;
         if (value === '') {
@@ -210,7 +227,17 @@ export function siteToolProxy(
           );
       }
 
+      if (name === 'bakers_thread_create')
+        await assertPlainThread(client, scoped, project);
+      else if (THREAD_WRITES.includes(name))
+        await assertThreadChange(client, name, scoped, binding, project);
+
       const result = await client.call(`${WIRE}${name}`, scoped);
+      if (
+        name === 'bakers_thread_read' &&
+        resultJson(result).project !== project
+      )
+        throw new Error(`${name}: the thread belongs to another project`);
       if (name === 'bakers_ticket_create' && home !== project) {
         // shortcut: kept in memory, so a conductor restart forgets it; persist it if runs need that.
         const out = resultJson(result);
@@ -244,7 +271,97 @@ const FILLS_PROJECT = [
   'bakers_ticket_search',
   'bakers_ticket_list',
   'bakers_ticket_create',
+  'bakers_thread_list',
 ];
+
+/** The calls after which an agent opens. */
+const OPENS_THREAD = [
+  'bakers_thread_create',
+  'bakers_thread_start',
+  'bakers_thread_resume',
+];
+
+/** Why this run does not get the tool at all; undefined: it does. */
+function withheld(name: string, { project }: ToolBinding): string | undefined {
+  if (project && name === ANY_PROJECT)
+    return 'a runner belongs to no project, so a thread may not change it';
+  if (!THREAD_WRITES.includes(name)) return undefined;
+  if (!project?.thread) return 'only a thread may change threads';
+  // Its new thread would run on the host, outside its sandbox.
+  return project.thread.isolated && OPENS_THREAD.includes(name)
+    ? 'a thread in a runtime that isolates may not open another one; leave that to the person'
+    : undefined;
+}
+
+/** What is refused in every thread that a thread opens. */
+function assertNoLabels(name: string, { labels }: Record<string, unknown>) {
+  if (labels != null && !(Array.isArray(labels) && labels.length === 0))
+    throw new Error(
+      `${name}: a thread may not give another one a label; leave that to the person`,
+    );
+}
+
+/** Refuses a new thread of another project's runner, or with more rights than reading. */
+async function assertPlainThread(
+  client: SiteToolClient,
+  args: Record<string, unknown>,
+  project: string,
+): Promise<void> {
+  const name = 'bakers_thread_create';
+  assertNoLabels(name, args);
+  if (args.worktree != null && args.worktree !== false)
+    throw new Error(
+      `${name}: a thread may not give another one a worktree; leave that to the person`,
+    );
+  // shortcut: looks at the project's first 100 runners; read further pages once a project has more.
+  const { conductors } = resultJson(
+    await client.call(`${WIRE}bakers_conductor_list`, { project, limit: 100 }),
+  ) as { conductors?: { uuid: string }[] };
+  const runner = String(args.conductor).toLowerCase();
+  if (!conductors?.some((c) => c.uuid === runner))
+    throw new Error(`${name}: this is no runner of project ${project}`);
+}
+
+/** Refuses a change of another project's thread, one that adds rights, and one that cuts off itself. */
+async function assertThreadChange(
+  client: SiteToolClient,
+  name: string,
+  args: Record<string, unknown>,
+  binding: ToolBinding,
+  project: string,
+): Promise<void> {
+  // Only the site knows every spelling of the UUID, and labels may have changed.
+  const thread = resultJson(
+    await client.call(`${WIRE}bakers_thread_read`, { thread: args.thread }),
+  ) as {
+    uuid?: string;
+    project?: string;
+    labels?: unknown[];
+    branch?: string | null;
+  };
+  if (thread.project !== project)
+    throw new Error(`${name}: the thread belongs to another project`);
+  const setsContext = name === 'bakers_thread_update' && args.context != null;
+  if (
+    thread.uuid === binding.project?.thread?.uuid &&
+    (setsContext ||
+      ['bakers_thread_end', 'bakers_thread_delete'].includes(name))
+  )
+    throw new Error(
+      `${name}: a thread may not end or delete itself or change its own context; leave that to the person`,
+    );
+  assertNoLabels(name, args);
+  if (!setsContext && !OPENS_THREAD.includes(name)) return;
+  const extra = thread.branch
+    ? 'a worktree'
+    : thread.labels?.length
+      ? 'a label'
+      : undefined;
+  if (extra)
+    throw new Error(
+      `${name}: the thread has ${extra}, so only the person may start or resume it or change its context`,
+    );
+}
 
 /** Per run token: resolved ticket and project refs (the run's own ticket is known),
  * and `created:<ref>` → project of the tickets this run created in another project. */

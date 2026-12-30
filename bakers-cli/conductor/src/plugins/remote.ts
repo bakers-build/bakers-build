@@ -84,6 +84,8 @@ export interface ClaimOptions {
   acceptsThreadLabels?: boolean;
   /** This runner can resume an ended thread; without it the server ends a resumed one. */
   acceptsThreadResume?: boolean;
+  /** This runner gives a thread's context to its agent; without it the server ends a thread that has some. */
+  acceptsThreadContext?: boolean;
 }
 
 /** The plugin ids of where a run works; `host` is the runtime without isolation. */
@@ -118,6 +120,8 @@ export interface Thread
   > {
   uuid: string;
   title: string;
+  /** What its agent knows from the start; absent: nothing beside the title. */
+  context?: string;
   labels: string[];
   /** Read after the label names: `running` means none changed since the claim. */
   state: string;
