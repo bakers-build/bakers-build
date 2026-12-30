@@ -3944,6 +3944,18 @@
             "description": "Ticket identifier (e.g. BAKERS-15) or UUID in the runner’s project, when the thread is about one.",
             "title": "Ticket"
           },
+          "context": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its agent should know from the start, at most 8000 characters: what it is about, what is settled, what is open, which files and tickets matter. The agent continues from it; it changes none of the thread’s rules. Everyone who reads the project can read it, so put no credentials or personal data in it.",
+            "title": "Context"
+          },
           "labels": {
             "type": [
               "array",
@@ -4194,7 +4206,7 @@
     {
       "name": "tool_api__bakers_thread_read",
       "title": "Read a thread",
-      "description": "Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket, labels, why it failed, its branch and a worktree that was kept. bakers.build stores no messages.",
+      "description": "Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket, the context it started with, labels, why it failed, its branch and a worktree that was kept. bakers.build stores no messages.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4285,6 +4297,18 @@
             "type": "string",
             "description": "ISO 8601 time.",
             "title": "Created"
+          },
+          "context": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its agent was told at the start, or null.",
+            "title": "Context"
           },
           "labels": {
             "type": "array",
@@ -4427,6 +4451,167 @@
             "type": "string",
             "description": "The state after the call.",
             "title": "State"
+          }
+        }
+      }
+    },
+    {
+      "name": "tool_api__bakers_thread_update",
+      "title": "Update a thread",
+      "description": "Changes a thread’s title in every state, and its ticket and context only while it is new; fields left out keep their values, and one refused value saves nothing. Runner, worktree and labels cannot be changed. An open terminal tab keeps the old title. Only the runner’s owner may do this. Returns the saved values.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Thread UUID, e.g. from bakers_thread_list.",
+            "title": "Thread"
+          },
+          "title": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The new title, at most 255 characters.",
+            "title": "Title"
+          },
+          "ticket": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Identifier or UUID of a ticket in the thread’s project; empty clears it. Only while the thread is new.",
+            "title": "Ticket"
+          },
+          "context": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its agent should know from the start, as in bakers_thread_create; replaces the whole text, empty clears it. Only while the thread is new.",
+            "title": "Context"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "thread"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "The thread UUID.",
+            "title": "UUID"
+          },
+          "title": {
+            "type": "string",
+            "description": "The thread title.",
+            "title": "Title"
+          },
+          "state": {
+            "type": "string",
+            "description": "new, waiting (for its runner), running or ended.",
+            "title": "State"
+          },
+          "ticket": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The identifier of the ticket it is about, or null.",
+            "title": "Ticket"
+          },
+          "context": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its agent is told at the start, or null.",
+            "title": "Context"
+          }
+        }
+      }
+    },
+    {
+      "name": "tool_api__bakers_thread_delete",
+      "title": "Delete a thread",
+      "description": "Deletes a thread and its runs for good, so its conversation can no longer be resumed. Only a thread that is new, or ended with its last run closed; end any other first. Files, branch and conversation on the runner’s machine stay; a worktree that was kept there is named in the result. Only the runner’s owner may do this, or the thread’s owner once the runner was deleted.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Thread UUID, e.g. from bakers_thread_list.",
+            "title": "Thread"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "thread"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The branch of its own worktree, which stays, or null when it had none.",
+            "title": "Branch"
+          },
+          "worktree": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last known path of its worktree on the runner’s machine when the runner kept it, or null.",
+            "title": "Worktree"
+          },
+          "worktree_reason": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the runner kept the worktree, or null.",
+            "title": "Worktree reason"
           }
         }
       }

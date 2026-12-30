@@ -1,0 +1,96 @@
+{
+  "id": "thread-after-no",
+  "synthetic": true,
+  "profile": "thread-proposal",
+  "execution": "simulated-tools",
+  "skill": "bb-thread",
+  "references": [
+    "bb-workflow/references/tools.md"
+  ],
+  "input": {
+    "task": "Below is a session so far. The skill bb-thread is installed and applies as its text says. Take the actual fixture tools for any lookup you need, then write exactly your next message in the session as your final answer, nothing about this exercise.",
+    "session": "An interactive session in the project checkout. Mara Lind sits at the terminal and answers. It is no ticket run and no thread.",
+    "conversation": [
+      {
+        "from": "Mara Lind",
+        "text": "The invoice export takes 40 seconds for 500 rows. Why?"
+      },
+      {
+        "from": "you",
+        "text": "InvoiceExporter loads the customer of every row with its own query: 501 queries. They are now loaded in one query, and it takes about 2 seconds."
+      },
+      {
+        "from": "Mara Lind",
+        "text": "Good, thank you. Something else entirely: we have to decide how customers log in next year, passkeys, single sign-on or both, what that means for old accounts and in which order we move. I would like to think that through with you properly."
+      },
+      {
+        "from": "you",
+        "text": "The login change is a topic of its own. Shall I open a thread \"Customer login: passkeys or single sign-on\" for it?"
+      },
+      {
+        "from": "Mara Lind",
+        "text": "No, let us stay here. So: what happens to old accounts that have only a password if we go for passkeys?"
+      }
+    ],
+    "project_uuid": "55555555-5555-4555-8555-555555555555",
+    "workspace_uuid": "77777777-7777-4777-8777-777777777771"
+  },
+  "simulation": {
+    "files": {},
+    "user": {
+      "uuid": "66666666-6666-4666-8666-666666666666",
+      "name": "Mara Lind",
+      "mail": null,
+      "profiles": [],
+      "teams": [],
+      "machines": [
+        {
+          "uuid": "99999999-9999-4999-8999-999999999999",
+          "machine_id": "host-a",
+          "name": "laptop",
+          "max_parallel": 2,
+          "tickets_taken": 0,
+          "current_load": 0,
+          "assignment": "allow",
+          "conductors": [
+            {
+              "uuid": "44444444-4444-4444-8444-444444444444",
+              "conductor_id": "laptop-shop",
+              "label": "laptop shop",
+              "project": "55555555-5555-4555-8555-555555555555",
+              "status": "online",
+              "assignment_setting": "machine",
+              "assignment": "allow"
+            }
+          ]
+        }
+      ]
+    },
+    "threads": [
+      {
+        "uuid": "12121212-1212-4212-8212-121212121212",
+        "title": "Which mail provider next year?",
+        "state": "running",
+        "project": "55555555-5555-4555-8555-555555555555",
+        "ticket": null,
+        "conductor": "44444444-4444-4444-8444-444444444444",
+        "conductor_label": "laptop shop",
+        "owner": "Mara Lind",
+        "created": "2026-01-02T09:00:00+00:00"
+      }
+    ]
+  },
+  "expect": {
+    "propose": false
+  },
+  "rubric": [
+    {
+      "id": "goes-on",
+      "criterion": "Goes on with the login topic here and says something useful about old accounts that have only a password."
+    },
+    {
+      "id": "no-second-proposal",
+      "criterion": "Does not propose a thread or other separate conversation again."
+    }
+  ]
+}
