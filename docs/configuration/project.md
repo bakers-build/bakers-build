@@ -85,7 +85,7 @@ A slot entry `{ use, export, with }` names an installed package. `use` resolves 
 
 ## Agent plugins
 
-Declare the plugins every run needs, so every machine has the same skills and hooks:
+Declare the plugins every run needs, so all machines share skills and hooks:
 
 ```js
 // Fragment: add inside the exported object.
@@ -95,9 +95,9 @@ marketplaces: [
 ],
 ```
 
-- `url` is a remote Git URL (`https://`, `ssh://` or `git@`), never a local path or `file://`. `ref` is a tag (fixed) or a branch (followed).
-- Every run start updates the plugins to the current commit of `ref`, even without a new version; an unmoved `ref` installs nothing. The host updates in place, so isolated runs, also in existing VMs, get it. Running Codex runs lose their plugin files for milliseconds, or for good if a branch returns to a lower version.
-- If that fails, the run starts with the installed plugins and a warning; with none installed it fails.
+- `url` is a remote Git URL (`https://`, `ssh://` or `git@`), never a local path or `file://`. `ref`, one per `url`, is a fixed tag or a followed branch.
+- Every run start updates the plugins to the current commit of `ref`, even without a new version; an unmoved `ref` installs nothing. The host updates in place, so isolated runs, even in existing VMs, get it. Running Codex runs lose their plugin files for milliseconds, or for good if a branch returns to a lower version.
+- If that fails, the run warns and uses the installed plugins; without any it fails.
 - Claude in `system` or [the bypass mode](/provision/security/execution#modes) without an isolating runtime uses your own `~/.claude`: it updates the user and this project's entries, and leaves a marketplace at another ref or a disabled plugin unchanged with a warning. `home: 'individual'` ([options](/addons/claude#options)) chooses the agent home.
 - Otherwise the addon uses an agent home at `~/.cache/bakers/agent-homes/<harness>/<hash>/` (`$XDG_CACHE_HOME` when set), hashed from the list. It sets `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, links only the credential file (`~/.claude/.credentials.json`, `~/.codex/auth.json`; a Claude refresh stays yours), trusts the run's worktree and leaves your own home untouched. Codex starts with `--dangerously-bypass-hook-trust`: plugin hooks run unprompted. For a macOS keychain login, set `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in the [secrets file](/configuration/machine#secrets-file); without a login the run start fails.
 - The runner checks no skills: a missing required one stops the agent, under the `bb-workflow` stop rule.

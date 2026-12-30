@@ -135,6 +135,7 @@ describe('ensurePlugins', () => {
         join(path, 'plugin'),
         readFileSync(join(home, 'remote.git', 'version')),
       );
+      return new Map();
     },
   });
   const start = (declared: MarketplaceDeclaration = next) =>
@@ -285,6 +286,7 @@ describe('ensurePlugins', () => {
           updates.push(true);
           for (const plugin of plugins)
             installed[`${plugin}@market`] = version();
+          return new Map();
         },
       });
     remote.publish('1.0.0');
@@ -297,7 +299,22 @@ describe('ensurePlugins', () => {
     expect(updates).toHaveLength(4);
   });
 
-  it('asks nobody for a password, whatever helper the person has set', async () => {
+  it('refuses one source at two refs before it changes anything', async () => {
+    remote.publish('1.0.0');
+    remote.git('branch', 'stable');
+    const stable = {
+      url: 'https://probe.invalid/probe',
+      ref: 'stable',
+      plugins: ['other'],
+    };
+    await expect(
+      ensurePlugins(path, [next, stable], harness()),
+    ).rejects.toThrow(/probe\.invalid\/probe.*next.*stable/);
+    expect(updates).toEqual([]);
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it('asks nobody for a password, whatever SSH helper the person has set', async () => {
     remote.publish('1.0.0');
     const git = execFileSync('sh', ['-c', 'command -v git'], {
       encoding: 'utf8',
@@ -306,14 +323,18 @@ describe('ensurePlugins', () => {
     mkdirSync(bin);
     writeFileSync(
       join(bin, 'git'),
-      `#!/bin/sh\necho "$SSH_ASKPASS $SSH_ASKPASS_REQUIRE" > "${home}/askpass"\nexec "${git}" "$@"\n`,
+      `#!/bin/sh\necho "$SSH_ASKPASS $SSH_ASKPASS_REQUIRE $GIT_ASKPASS" > "${home}/askpass"\nexec "${git}" "$@"\n`,
     );
     chmodSync(join(bin, 'git'), 0o755);
     vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
     vi.stubEnv('SSH_ASKPASS', '/usr/bin/ask');
     vi.stubEnv('SSH_ASKPASS_REQUIRE', 'prefer');
+    // May be the only source of the token, so it stays.
+    vi.stubEnv('GIT_ASKPASS', '/usr/bin/token');
     await start();
-    expect(readFileSync(join(home, 'askpass'), 'utf8')).toBe('false force\n');
+    expect(readFileSync(join(home, 'askpass'), 'utf8')).toBe(
+      'false force /usr/bin/token\n',
+    );
   });
 });
 
@@ -322,6 +343,14 @@ describe('pluginCommand', () => {
     await expect(
       pluginCommand('sleep', ['30'], 'probe', {}, 100),
     ).rejects.toThrow('probe: sleep 30 failed: no end after 0.1 s');
+  });
+
+  it('ends a command that ignores the stop signal', async () => {
+    const begin = Date.now();
+    await expect(
+      pluginCommand('sh', ['-c', 'trap "" TERM; exec sleep 4'], 'p', {}, 100),
+    ).rejects.toThrow('no end after 0.1 s');
+    expect(Date.now() - begin).toBeLessThan(3000);
   });
 
   it('names what failed and the output of the command', async () => {

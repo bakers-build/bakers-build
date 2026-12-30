@@ -168,6 +168,8 @@ function pluginHarness(home: string): PluginHarness {
         if (!present.some((entry) => entry.id === id))
           await codex(home, plugin, ['plugin', 'add', id]);
       }
+      // The upgrade covers installed plugins, and a failed add leaves one missing: that throws.
+      return new Map();
     },
   };
 }

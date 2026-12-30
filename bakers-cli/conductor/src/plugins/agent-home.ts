@@ -197,7 +197,10 @@ export async function pluginCommand(
   timeout = COMMAND_TIMEOUT_MS,
 ): Promise<string> {
   try {
-    return (await run(command, args, { ...options, timeout })).stdout;
+    // SIGKILL: a command may ignore SIGTERM.
+    return (
+      await run(command, args, { ...options, timeout, killSignal: 'SIGKILL' })
+    ).stdout;
   } catch (error) {
     const { stderr, stdout, message, killed } = error as {
       stderr?: string;
@@ -227,8 +230,12 @@ export interface PluginHarness {
   /**
    * Bring the marketplace and its plugins to the current commit of `ref`,
    * adding what is missing. `moved` is false when only an entry is behind.
+   * Returns the error of each plugin that failed while others went on.
    */
-  update(declared: MarketplaceDeclaration, moved: boolean): Promise<void>;
+  update(
+    declared: MarketplaceDeclaration,
+    moved: boolean,
+  ): Promise<Map<string, Error>>;
 }
 
 /** What the last updates of a config dir left, by plugin id: projects may share it. */
@@ -254,6 +261,7 @@ async function remoteCommit({
     {
       timeout: REMOTE_TIMEOUT_MS,
       // Nobody answers a password or host key prompt at a run start.
+      // GIT_ASKPASS stays: it may be what supplies the token.
       env: {
         ...process.env,
         SSH_ASKPASS: 'false',
@@ -302,6 +310,19 @@ function readRecord(file: string): PluginRecord {
   }
 }
 
+/** Both harnesses keep one ref per marketplace, so a second one would get the first one's files. */
+function assertOneRef(marketplaces: readonly MarketplaceDeclaration[]): void {
+  const refs = new Map<string, string>();
+  for (const { url, ref } of marketplaces) {
+    const other = refs.get(sameRepo(url)) ?? ref;
+    if (other !== ref)
+      throw new Error(
+        `marketplace ${url} is declared at two refs, ${other} and ${ref}; declare one`,
+      );
+    refs.set(sameRepo(url), ref);
+  }
+}
+
 /**
  * Bring the declared plugins of one config dir to `commits` and report the
  * version of each. Runs no install or update when `file` records that commit
@@ -314,6 +335,7 @@ export async function updatePlugins(
   commits: ReadonlyMap<string, string | Error>,
   harness: PluginHarness,
 ): Promise<{ versions: Record<string, string>; warnings?: string[] }> {
+  assertOneRef(marketplaces);
   const record = readRecord(file);
   const versions: Record<string, string> = {};
   const warnings: string[] = [];
@@ -342,14 +364,22 @@ export async function updatePlugins(
     let failure = known ? undefined : commit;
     if (stale.length > 0) {
       try {
-        await harness.update(
+        const failed = await harness.update(
           { ...declared, plugins: stale },
           stale.some(behind),
         );
+        if (failed.size > 0)
+          failure = new Error(
+            [...failed.values()].map((error) => error.message).join('; '),
+          );
         entries = await harness.installed();
         if (missing().length > 0)
-          throw new Error(`${url}: not installed: ${missing().join(', ')}`);
-        for (const { id, version } of stale.flatMap(of)) {
+          throw (
+            failure ??
+            new Error(`${url}: not installed: ${missing().join(', ')}`)
+          );
+        const done = stale.filter((plugin) => !failed.has(plugin));
+        for (const { id, version } of done.flatMap(of)) {
           if (known) record.commits[id] = commit;
           else delete record.commits[id];
           record.versions[id] = version;

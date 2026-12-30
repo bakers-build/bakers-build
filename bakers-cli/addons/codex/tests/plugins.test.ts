@@ -151,6 +151,15 @@ describe('CodexAgent.installPlugins', () => {
     });
   });
 
+  it('refuses the source at two refs, naming both', async () => {
+    remote.git('branch', 'next');
+    const other = { ...probe, ref: 'next', plugins: ['other'] };
+    await expect(
+      agentFor().installPlugins([probe, other], join(root, 'home')),
+    ).rejects.toThrow(/probe\.invalid.*vA.*next/);
+    expect(existsSync(join(root, 'home'))).toBe(false);
+  });
+
   it('links only auth.json and leaves the user home untouched', async () => {
     const agent = agentFor();
     const home = join(root, 'home');

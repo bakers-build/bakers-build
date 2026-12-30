@@ -315,14 +315,14 @@ interface InstalledEntry {
 }
 
 /**
- * Point the project's own entries of `ids` at the version of the user entry.
+ * Point the project's own entries of plugin `id` at the version of the user entry.
  * Written here because `claude plugin update -s project` changes only the first
  * entry of the repository, which may be a removed worktree's; a run loads that
  * first entry too, so none may stay behind.
  */
 function alignProjectEntries(
   configDir: string,
-  ids: readonly string[],
+  id: string,
   ofProject: (entry: InstalledEntry) => boolean,
 ): void {
   const file = join(configDir, 'plugins', 'installed_plugins.json');
@@ -330,16 +330,13 @@ function alignProjectEntries(
     plugins: Record<string, InstalledEntry[]>;
   };
   let changed = false;
-  for (const id of ids) {
-    const entries = state.plugins[id] ?? [];
-    const user = entries.find((entry) => entry.scope === 'user');
-    for (const entry of entries) {
-      if (!user || !ofProject(entry) || entry.version === user.version)
-        continue;
-      const { version, installPath, gitCommitSha } = user;
-      Object.assign(entry, { version, installPath, gitCommitSha });
-      changed = true;
-    }
+  const entries = state.plugins[id] ?? [];
+  const user = entries.find((entry) => entry.scope === 'user');
+  for (const entry of entries) {
+    if (!user || !ofProject(entry) || entry.version === user.version) continue;
+    const { version, installPath, gitCommitSha } = user;
+    Object.assign(entry, { version, installPath, gitCommitSha });
+    changed = true;
   }
   if (!changed) return;
   const next = `${file}.${process.pid}.tmp`;
@@ -584,24 +581,27 @@ export class ClaudeAgent implements BbAgent {
             ).marketplace,
           );
         const listed = await listPlugins(env);
-        const ids = plugins.map((plugin) => `${plugin}@${name}`);
-        for (const [index, id] of ids.entries()) {
-          const what = plugins[index] as string;
-          if (!listed.some((p) => p.id === id && p.scope === 'user')) {
-            await claudeJson(env, what, ['plugin', 'install', id]);
-            continue;
+        const failed = new Map<string, Error>();
+        for (const plugin of plugins) {
+          const id = `${plugin}@${name}`;
+          try {
+            if (listed.some((p) => p.id === id && p.scope === 'user')) {
+              const { updateOutcome } = await claudeJson(env, plugin, [
+                'plugin',
+                'update',
+                id,
+                '-s',
+                'user',
+              ]);
+              if (moved && updateOutcome === 'up_to_date')
+                await refreshVersion(env, plugin, id);
+            } else await claudeJson(env, plugin, ['plugin', 'install', id]);
+            alignProjectEntries(configDir, id, ofProject);
+          } catch (error) {
+            failed.set(plugin, error as Error);
           }
-          const { updateOutcome } = await claudeJson(env, what, [
-            'plugin',
-            'update',
-            id,
-            '-s',
-            'user',
-          ]);
-          if (moved && updateOutcome === 'up_to_date')
-            await refreshVersion(env, what, id);
         }
-        alignProjectEntries(configDir, ids, ofProject);
+        return failed;
       },
     };
   }

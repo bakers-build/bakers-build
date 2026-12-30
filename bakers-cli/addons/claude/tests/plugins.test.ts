@@ -169,6 +169,44 @@ describe('ClaudeAgent.installPlugins', () => {
     ]);
   });
 
+  it('refuses the source at two refs, naming both', async () => {
+    remote.git('branch', 'next');
+    const other = { ...probe, ref: 'next', plugins: ['other'] };
+    await expect(
+      (await agentFor()).installPlugins([probe, other], join(root, 'home')),
+    ).rejects.toThrow(/probe\.invalid.*vA.*next/);
+    expect(existsSync(join(root, 'home'))).toBe(false);
+  });
+
+  it.each([
+    [['gone', 'probe-plugin']],
+    [['probe-plugin', 'gone']],
+  ])('updates the other plugins when one of %j fails', async (plugins) => {
+    const agent = await agentFor();
+    const home = join(root, 'home');
+    const declared = { ...probe, plugins };
+    const at = () => remote.git('rev-parse', '--short=8', 'HEAD');
+    await agent.installPlugins([declared], home);
+    const old = at();
+    remote.publish('1.1.0');
+    stubClaude('plugin update gone@');
+    const before = changes().length;
+    for (const _ of [1, 2]) {
+      const launch = await agent.installPlugins([declared], home);
+      expect(launch.versions).toEqual({
+        [ID]: `1.1.0 (${at()})`,
+        'gone@probe-market': `1.0.0 (${old})`,
+      });
+      expect(launch.warnings).toEqual([expect.stringContaining('gone')]);
+    }
+    // The second start leaves the current plugin alone.
+    expect(
+      changes()
+        .slice(before)
+        .filter((line) => line.startsWith(`plugin update ${ID}`)),
+    ).toHaveLength(1);
+  });
+
   it('links only the credential file and seeds a completed onboarding', async () => {
     const agent = await agentFor();
     const home = join(root, 'home');
