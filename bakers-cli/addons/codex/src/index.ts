@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process';
 import {
   cpSync,
   existsSync,
@@ -14,7 +13,6 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import {
   type AgentFootprint,
   type AgentPlugin,
@@ -35,6 +33,7 @@ import {
   type MarketplaceDeclaration,
   type PluginHarness,
   type PluginLaunch,
+  pluginCommand,
   type ResolvedSecurity,
   type RunEnvPolicy,
   resolveAgentCliOptions,
@@ -66,30 +65,11 @@ export interface CodexAgentOptions extends SecurityOptions {
   plugins?: boolean;
 }
 
-const run = promisify(execFile);
-
 /** Run `codex <args>` in `codexHome`; a failure names `what` and the CLI's output. */
-async function codex(
-  codexHome: string,
-  what: string,
-  args: string[],
-): Promise<string> {
-  try {
-    const { stdout } = await run('codex', args, {
-      env: { ...process.env, CODEX_HOME: codexHome },
-    });
-    return stdout;
-  } catch (error) {
-    const { stderr, stdout, message } = error as {
-      stderr?: string;
-      stdout?: string;
-      message: string;
-    };
-    throw new Error(
-      `${what}: codex ${args.join(' ')} failed: ${(stderr || stdout || message).trim()}`,
-    );
-  }
-}
+const codex = (codexHome: string, what: string, args: string[]) =>
+  pluginCommand('codex', args, what, {
+    env: { ...process.env, CODEX_HOME: codexHome },
+  });
 
 /** The version folders Codex keeps of one marketplace's plugins, by plugin. */
 const versionFolders = (cache: string, plugin: string) =>

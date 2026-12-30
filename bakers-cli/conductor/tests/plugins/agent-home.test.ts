@@ -1,5 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   statSync,
@@ -15,6 +18,7 @@ import {
   homePath,
   type MarketplaceDeclaration,
   type PluginHarness,
+  pluginCommand,
 } from '../../src/plugins/agent-home.js';
 import { pluginRemote } from '../fixtures/plugin-remote.js';
 
@@ -262,5 +266,67 @@ describe('ensurePlugins', () => {
     writeFileSync(join(path, '.bakers-plugins.json'), '{"commits":');
     expect((await start()).versions[id]).toContain('1.0.0');
     expect(updates).toHaveLength(2);
+  });
+
+  it('updates the plugins of every declaration of the same source', async () => {
+    const installed: Record<string, string> = {};
+    const version = () =>
+      readFileSync(join(home, 'remote.git', 'version'), 'utf8');
+    const both = [next, { ...next, plugins: ['other'] }];
+    const startBoth = () =>
+      ensurePlugins(path, both, {
+        installed: async () =>
+          Object.entries(installed).map(([id, version]) => ({
+            url,
+            id,
+            version,
+          })),
+        update: async ({ plugins }) => {
+          updates.push(true);
+          for (const plugin of plugins)
+            installed[`${plugin}@market`] = version();
+        },
+      });
+    remote.publish('1.0.0');
+    await startBoth();
+    const at = `1.1.0 (${remote.publish('1.1.0').slice(0, 8)})`;
+    const expected = { [id]: at, 'other@market': at };
+    expect((await startBoth()).versions).toEqual(expected);
+    expect(updates).toHaveLength(4);
+    expect((await startBoth()).versions).toEqual(expected);
+    expect(updates).toHaveLength(4);
+  });
+
+  it('asks nobody for a password, whatever helper the person has set', async () => {
+    remote.publish('1.0.0');
+    const git = execFileSync('sh', ['-c', 'command -v git'], {
+      encoding: 'utf8',
+    }).trim();
+    const bin = join(home, 'bin');
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, 'git'),
+      `#!/bin/sh\necho "$SSH_ASKPASS $SSH_ASKPASS_REQUIRE" > "${home}/askpass"\nexec "${git}" "$@"\n`,
+    );
+    chmodSync(join(bin, 'git'), 0o755);
+    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+    vi.stubEnv('SSH_ASKPASS', '/usr/bin/ask');
+    vi.stubEnv('SSH_ASKPASS_REQUIRE', 'prefer');
+    await start();
+    expect(readFileSync(join(home, 'askpass'), 'utf8')).toBe('false force\n');
+  });
+});
+
+describe('pluginCommand', () => {
+  it('ends a command that hangs and says so', async () => {
+    await expect(
+      pluginCommand('sleep', ['30'], 'probe', {}, 100),
+    ).rejects.toThrow('probe: sleep 30 failed: no end after 0.1 s');
+  });
+
+  it('names what failed and the output of the command', async () => {
+    await expect(
+      pluginCommand('sh', ['-c', 'echo broken >&2; exit 1'], 'probe', {}),
+    ).rejects.toThrow(/^probe: sh .* failed: broken$/);
   });
 });

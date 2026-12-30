@@ -570,6 +570,29 @@ describe('ClaudeAgent.installPlugins in the host ~/.claude', () => {
     ]);
   });
 
+  it.each([
+    ['a new version', '1.1.0'],
+    ['the same version', '1.0.0'],
+  ])('updates the plugin of a second project after the first one updated its own to %s', async (_, version) => {
+    const other = { ...probe, plugins: ['other-plugin'] };
+    const id = 'other-plugin@probe-market';
+    await start();
+    await start(other);
+    const commit = remote.publish(version, 'changed');
+    await start();
+    const launch = await start(other);
+    expect(launch.versions).toEqual({
+      [id]: `${version} (${commit.slice(0, 8)})`,
+    });
+    expect(
+      readFileSync(join(state(), 'cache', id, version, 'body'), 'utf8'),
+    ).toBe('changed');
+    const before = changes().length;
+    await start(other);
+    await start();
+    expect(changes()).toHaveLength(before);
+  });
+
   it('warns, leaving them unchanged, about a marketplace at another ref and a disabled plugin', async () => {
     listed(market({ ref: 'vB' }), [{ scope: 'user', enabled: false }]);
     remote.publish('1.1.0');

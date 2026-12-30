@@ -36,6 +36,7 @@ import {
   type MarketplaceDeclaration,
   type PluginHarness,
   type PluginLaunch,
+  pluginCommand,
   type ResolvedSecurity,
   type RunEnvPolicy,
   remoteCommits,
@@ -208,23 +209,21 @@ async function claudeJson<T = Record<string, unknown>>(
   args: string[],
   cwd?: string,
 ): Promise<T> {
+  const stdout = await pluginCommand('claude', [...args, '--json'], what, {
+    env,
+    cwd,
+  });
+  // A list prints one multi-line document; other commands may print progress first.
   try {
-    const { stdout } = await run('claude', [...args, '--json'], { env, cwd });
-    // A list prints one multi-line document; other commands may print progress first.
+    return JSON.parse(stdout);
+  } catch {
     try {
-      return JSON.parse(stdout);
-    } catch {
       return JSON.parse(lastLine(stdout) || '{}');
+    } catch (error) {
+      throw new Error(
+        `${what}: claude ${args.join(' ')} failed: ${(error as Error).message}`,
+      );
     }
-  } catch (error) {
-    const { stderr, stdout, message } = error as {
-      stderr?: string;
-      stdout?: string;
-      message: string;
-    };
-    throw new Error(
-      `${what}: claude ${args.join(' ')} failed: ${(stderr || stdout || message).trim()}`,
-    );
   }
 }
 

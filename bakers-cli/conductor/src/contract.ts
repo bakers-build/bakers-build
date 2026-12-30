@@ -70,6 +70,7 @@ export {
   lock,
   type MarketplaceDeclaration,
   type PluginHarness,
+  pluginCommand,
   remoteCommits,
   sameRepo,
   updatePlugins,

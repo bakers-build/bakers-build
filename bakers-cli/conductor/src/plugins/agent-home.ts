@@ -185,6 +185,33 @@ export const sameRepo = (url: string) =>
     .replace(/\/+$/, '')
     .replace(/\.git$/, '');
 
+// Far above a slow clone; a hanging command would hold the home's lock for every other start.
+const COMMAND_TIMEOUT_MS = 10 * 60_000;
+
+/** The output of a harness's plugin command; a failure names `what` and the CLI's output. */
+export async function pluginCommand(
+  command: string,
+  args: string[],
+  what: string,
+  options: { env?: NodeJS.ProcessEnv; cwd?: string | undefined },
+  timeout = COMMAND_TIMEOUT_MS,
+): Promise<string> {
+  try {
+    return (await run(command, args, { ...options, timeout })).stdout;
+  } catch (error) {
+    const { stderr, stdout, message, killed } = error as {
+      stderr?: string;
+      stdout?: string;
+      message: string;
+      killed?: boolean;
+    };
+    const cause = killed
+      ? `no end after ${timeout / 1000} s`
+      : (stderr || stdout || message).trim();
+    throw new Error(`${what}: ${command} ${args.join(' ')} failed: ${cause}`);
+  }
+}
+
 /** One installed plugin entry a run can load; a plugin may have several. */
 export interface InstalledPlugin {
   /** The source of its marketplace, as the harness lists it. */
@@ -204,7 +231,7 @@ export interface PluginHarness {
   update(declared: MarketplaceDeclaration, moved: boolean): Promise<void>;
 }
 
-/** What the last update of a config dir left: commit per `url#ref`, version per plugin id. */
+/** What the last updates of a config dir left, by plugin id: projects may share it. */
 interface PluginRecord {
   commits: Record<string, string>;
   versions: Record<string, string>;
@@ -228,9 +255,9 @@ async function remoteCommit({
       timeout: REMOTE_TIMEOUT_MS,
       // Nobody answers a password or host key prompt at a run start.
       env: {
+        ...process.env,
         SSH_ASKPASS: 'false',
         SSH_ASKPASS_REQUIRE: 'force',
-        ...process.env,
         GIT_TERMINAL_PROMPT: '0',
       },
     },
@@ -293,34 +320,40 @@ export async function updatePlugins(
   let entries = await harness.installed();
   for (const declared of marketplaces) {
     const { url, ref, plugins } = declared;
-    const key = refKey(declared);
     const own = () =>
       entries.filter(
         (entry) =>
           sameRepo(entry.url) === sameRepo(url) &&
           plugins.some((plugin) => entry.id.startsWith(`${plugin}@`)),
       );
-    const missing = () =>
-      plugins.filter(
-        (plugin) => !own().some(({ id }) => id.startsWith(`${plugin}@`)),
-      );
-    const commit = commits.get(key);
+    const of = (plugin: string) =>
+      own().filter(({ id }) => id.startsWith(`${plugin}@`));
+    const missing = () => plugins.filter((plugin) => of(plugin).length === 0);
+    const commit = commits.get(refKey(declared));
     const known = typeof commit === 'string';
-    const moved = known && record.commits[key] !== commit;
+    const behind = (plugin: string) =>
+      known && !of(plugin).some(({ id }) => record.commits[id] === commit);
+    const stale = plugins.filter(
+      (plugin) =>
+        of(plugin).length === 0 ||
+        behind(plugin) ||
+        (known && of(plugin).some((e) => e.version !== record.versions[e.id])),
+    );
     let failure = known ? undefined : commit;
-    if (
-      missing().length > 0 ||
-      moved ||
-      (known && own().some((e) => e.version !== record.versions[e.id]))
-    ) {
+    if (stale.length > 0) {
       try {
-        await harness.update(declared, moved);
+        await harness.update(
+          { ...declared, plugins: stale },
+          stale.some(behind),
+        );
         entries = await harness.installed();
         if (missing().length > 0)
           throw new Error(`${url}: not installed: ${missing().join(', ')}`);
-        if (known) record.commits[key] = commit;
-        else delete record.commits[key];
-        for (const { id, version } of own()) record.versions[id] = version;
+        for (const { id, version } of stale.flatMap(of)) {
+          if (known) record.commits[id] = commit;
+          else delete record.commits[id];
+          record.versions[id] = version;
+        }
         const next = `${file}.${process.pid}.tmp`;
         writeFileSync(next, JSON.stringify(record));
         renameSync(next, file);
@@ -334,8 +367,8 @@ export async function updatePlugins(
       warnings.push(
         `marketplace ${url}: not updated to the current ${ref}, the run uses the installed plugins: ${failure.message.trim()}`,
       );
-    const at = record.commits[key]?.slice(0, 8);
     for (const id of new Set(own().map((entry) => entry.id))) {
+      const at = record.commits[id]?.slice(0, 8);
       const found = own().filter((entry) => entry.id === id);
       const version = [...new Set(found.map((e) => e.version))].join(', ');
       versions[id] = at ? `${version} (${at})` : version;
