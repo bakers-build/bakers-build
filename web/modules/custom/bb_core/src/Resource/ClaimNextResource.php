@@ -73,7 +73,9 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    * accepts_thread_worktrees: true would open a thread with its own worktree in
    * the project checkout, so that thread ends instead, also when it has labels
    * the client would ignore. One that does not send accepts_thread_resume: true
-   * would open a resumed thread as a new conversation, so that ends too.
+   * would open a resumed thread as a new conversation, so that ends too. An
+   * empty answer names a number in the X-Bakers-Last header; a client that
+   * sends it back as `last` has only later changes searched.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request carrying conductor attributes.
@@ -89,6 +91,7 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
       $this->excludeTickets($request),
       ($attributes['accepts_threads'] ?? FALSE) === TRUE ? NULL : ['bb_ticket'],
       ($attributes['accepts_thread_labels'] ?? FALSE) === TRUE,
+      is_int($attributes['last'] ?? NULL) ? $attributes['last'] : NULL,
     );
     if ($result->capacity !== NULL) {
       return new ResourceResponse(new JsonApiDocumentTopLevel(
@@ -107,7 +110,7 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
       ), 200);
     }
     if ($result->run === NULL) {
-      return new ResourceResponse(NULL, 204);
+      return new ResourceResponse(NULL, 204, $result->last === NULL ? [] : ['X-Bakers-Last' => (string) $result->last]);
     }
     $subject = $result->run->getSubject();
     $missing = $subject instanceof BbThread ? $this->missingAbility($subject, $attributes) : NULL;

@@ -18,10 +18,14 @@ final readonly class ClaimNextResult {
    *   The newly claimed run, when successful.
    * @param \Drupal\bb_core\Claim\MachineCapacityException|null $capacity
    *   The last observed full-budget refusal when no run was claimed.
+   * @param int|null $last
+   *   What the runner sends with its next claim to have only later changes
+   *   searched; only when nothing was claimable.
    */
   public function __construct(
     public ?BbRunInterface $run = NULL,
     public ?MachineCapacityException $capacity = NULL,
+    public ?int $last = NULL,
   ) {
   }
 

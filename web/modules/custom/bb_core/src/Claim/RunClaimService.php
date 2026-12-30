@@ -43,6 +43,9 @@ final class RunClaimService {
    *   Says which runs are active and which are still open.
    * @param iterable<\Drupal\bb_core\Claim\RunClaimRulesInterface<\Drupal\bb_core\Entity\RunSubjectInterface>> $rules
    *   The rules of every kind of subject, in claim order.
+   * @param \Drupal\bb_core\Claim\ProjectChangesInterface|null $changes
+   *   Tells what changed since a runner's last claim; absent, every claim
+   *   searches everything.
    */
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -52,6 +55,7 @@ final class RunClaimService {
     private readonly ConductorOwnerAccess $ownerAccess,
     private readonly ActiveRuns $activeRuns,
     private readonly iterable $rules,
+    private readonly ?ProjectChangesInterface $changes = NULL,
   ) {
   }
 
@@ -209,19 +213,32 @@ final class RunClaimService {
    * @param bool $follows_thread_labels
    *   Whether the conductor's client follows the labels of a thread; one that
    *   does not gets no thread that has some.
+   * @param int|null $last
+   *   The number of the runner's last empty answer; only what changed since is
+   *   searched. NULL, or a number that is too old, searches everything.
    *
    * @return \Drupal\bb_core\Claim\ClaimNextResult
    *   A run, an observed capacity refusal, or an empty result.
    *
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
-  public function claimNextResult(BbConductorInterface $conductor, ?int $lease_seconds = NULL, array $exclude = [], ?array $subject_types = NULL, bool $follows_thread_labels = TRUE): ClaimNextResult {
+  public function claimNextResult(BbConductorInterface $conductor, ?int $lease_seconds = NULL, array $exclude = [], ?array $subject_types = NULL, bool $follows_thread_labels = TRUE, ?int $last = NULL): ClaimNextResult {
     if (!(bool) $conductor->get('active')->value) {
       return new ClaimNextResult();
     }
     $project_id = $conductor->get('project_id')->target_id;
     if (!is_numeric($project_id) || !$this->ownerAccess->ownerHasAccess($conductor, (int) $project_id)) {
       return new ClaimNextResult();
+    }
+
+    // Before the search, so a change during it is searched next time.
+    $newest = $this->changes?->newest();
+    $changed = $last === NULL ? NULL : $this->changes?->changedSince((int) $project_id, $last);
+    if ($changed === []) {
+      return new ClaimNextResult(last: $newest);
+    }
+    if (isset($changed['bb_run'])) {
+      $changed['bb_thread'] = [...$changed['bb_thread'] ?? [], ...$this->threadsOf($changed['bb_run'])];
     }
 
     // Reap this conductor's claimed-but-never-started zombies up front: any of
@@ -237,7 +254,7 @@ final class RunClaimService {
       if ($subject_types !== NULL && !in_array($rules->subjectType(), $subject_types, TRUE)) {
         continue;
       }
-      foreach ($rules->candidates($conductor, (int) $project_id, $exclude) as $candidate) {
+      foreach ($rules->candidates($conductor, (int) $project_id, $exclude, $changed) as $candidate) {
         try {
           return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds, $follows_thread_labels));
         }
@@ -251,7 +268,27 @@ final class RunClaimService {
         }
       }
     }
-    return new ClaimNextResult(capacity: $withheld);
+    // A place may free up in another project, which this number cannot tell.
+    return new ClaimNextResult(capacity: $withheld, last: $withheld === NULL ? $newest : NULL);
+  }
+
+  /**
+   * The threads of these runs: a closed run alone may set a ticket free.
+   *
+   * @param list<int> $runs
+   *   Run ids.
+   *
+   * @return list<int>
+   *   Thread ids.
+   */
+  private function threadsOf(array $runs): array {
+    $rows = $this->entityTypeManager->getStorage('bb_run')->getAggregateQuery()
+      ->accessCheck(FALSE)
+      ->condition('id', $runs, 'IN')
+      ->exists('thread_id')
+      ->groupBy('thread_id')
+      ->execute();
+    return array_map('intval', array_column($rows, 'thread_id'));
   }
 
   /**
