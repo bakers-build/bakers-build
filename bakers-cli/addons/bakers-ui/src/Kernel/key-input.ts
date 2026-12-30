@@ -161,17 +161,22 @@ export function keyEventToKeys(event: KeyEvent): string[] {
 }
 
 /**
- * BAKERS-547 — a bracketed paste as ONE line of text. OpenTUI delivers the
- * whole paste as a single `paste` event, never as keypresses, and the only
- * field that takes it (the `/` search) holds one line: each line break or tab
- * becomes a space, colour codes and every other control character vanish.
+ * A bracketed paste as text for a field of several lines. OpenTUI delivers the
+ * whole paste as a single `paste` event, never as keypresses: line breaks stay,
+ * a tab becomes a space, colour codes and every other control character vanish.
  */
-export function pasteLine(bytes: Uint8Array): string {
+export function pasteBlock(bytes: Uint8Array): string {
   return (
     stripAnsiSequences(decodePasteBytes(bytes))
-      .replace(/\r\n|[\r\n\t]/g, ' ')
+      .replace(/\r\n?/g, '\n')
+      .replace(/\t/g, ' ')
       // biome-ignore lint/suspicious/noControlCharactersInRegex: dropping them is the point
-      .replace(/[\x00-\x1f\x7f-\x9f]/g, '')
+      .replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, '')
       .trim()
   );
+}
+
+/** BAKERS-547 — the same paste as ONE line, for a field that holds one. */
+export function pasteLine(bytes: Uint8Array): string {
+  return pasteBlock(bytes).replaceAll('\n', ' ');
 }

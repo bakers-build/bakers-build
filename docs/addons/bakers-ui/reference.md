@@ -47,7 +47,7 @@ Navigation has six tab scopes. Tabbed screens show the bar for their current sco
 | Machine | **Overview** · **Runners** |
 | Runner | **Overview** · **Held work** · **Assigned** · **Log** |
 
-**A list only opens.** `Enter` (or a click) opens the row's own detail; no key acts on a row. Exception: the ticket **Addons** tab. [Threads](/addons/bakers-ui/usage#threads): `n` creates; on the detail `x` ends, `r` resumes.
+**A list only opens.** `Enter` (or a click) opens the row's own detail; no key acts on a row. Exception: the ticket **Addons** tab. [Threads](/addons/bakers-ui/usage#threads): `n` creates; on the detail `x` ends, `r` resumes, `e` edits, `d` deletes.
 
 Run detail has no bar; `Esc` returns to the preceding screen. An addon places a tab with `weight` or `before`/`after` anchors: see [Adding a screen as a tab](/addons/bakers-ui/tabs) and [Addons](/addons/configure-addons).
 

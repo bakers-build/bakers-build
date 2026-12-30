@@ -39,7 +39,7 @@ Open the `bakers ui` cockpit, find a ticket, read it, edit it, and keep the scre
 
 4. **Read a ticket.** Overview is the web ticket page: description, runs, the documents (summary, acceptance, spec, plan, test plan) as tabs, with a Details card beside them. Runs lists the runs; `Enter` opens one, and `x` there cancels it. `Enter` or `Space` expands the selected entry.
 
-5. **Act on the detail, not the list.** A list only opens: `Enter` (or a click) on a row opens its own detail, and the actions live there. On a ticket press `e`: assignee, runner, estimate and spent, parent and labels. `Ctrl+S` saves. `y` and `Y` copy its identifier and link. `x` cancels the ticket, and on a run detail the run; `r` restarts the ticket's active run. On **Machines**, `Enter` opens a machine; `r` on its Overview restarts the runs of a machine you own, and `r` on a runner's Overview those of a runner whose machine you own. Cancel and restart ask first in a confirmation dialog with the buttons **Confirm** and **Close**; `Esc` writes nothing. A runner's Overview also offers `s` start and `x` stop for a runner of this machine. On the **Threads** tab of a project or ticket, `n` starts a [thread](#threads), `x` on its detail ends it and `r` resumes an ended one.
+5. **Act on the detail, not the list.** A list only opens: `Enter` (or a click) on a row opens its own detail, and the actions live there. On a ticket press `e`: assignee, runner, estimate and spent, parent and labels. `Ctrl+S` saves. `y` and `Y` copy its identifier and link. `x` cancels the ticket, and on a run detail the run; `r` restarts the ticket's active run. On **Machines**, `Enter` opens a machine; `r` on its Overview restarts the runs of a machine you own, and `r` on a runner's Overview those of a runner whose machine you own. Cancel and restart ask first in a confirmation dialog with the buttons **Confirm** and **Close**; `Esc` writes nothing. A runner's Overview also offers `s` start and `x` stop for a runner of this machine. On the **Threads** tab of a project or ticket, `n` starts a [thread](#threads), `x` on its detail ends it, `r` resumes an ended one, `e` edits it and `d` deletes it.
 
 6. **Reload** with `R`. Anything that can write a file can do the same with `touch .bakers/ui-refresh` inside the project.
 
@@ -60,18 +60,21 @@ The *current runner* is your own runner of the checkout you opened `bakers ui` i
 | `n` | Threads; Overview of an epic or a ticket with children | Opens the **New thread** form. `Enter` creates and starts the thread on the current runner and opens it. Without a running one the form says why and saves nothing. |
 | `x` | Thread that has not ended, on your runner of this checkout | Ends it after a confirmation, also while that runner is offline. |
 | `r` | Ended thread on your runner of this checkout | [Resumes its conversation](/get-started/daily-work/resume-a-thread) after a confirmation. A refusal shows its reason. |
+| `e` | Thread on your runner of this checkout | Opens the **Edit thread** form: the title in every state, the context only while the thread is new. `Ctrl+S` saves. |
+| `d` | New or ended thread on your runner of this checkout; one whose runner was deleted | Deletes the thread and its runs after a confirmation. Its conversation can no longer be resumed; the confirmation names a [worktree that stays](/get-started/daily-work/give-a-thread-a-worktree). Without a runner only the thread's own owner may, and the server refuses everyone else. |
 
-The **New thread** form has three fields; only the title is required:
+The **New thread** form has four fields; only the title is required:
 
 - **Title**: up to 255 characters.
+- **Context**: what the agent should know when it starts, up to 8,000 characters. A pasted text keeps its line breaks. Everyone who reads the project can read it, so put no credentials or personal data in it.
 - **Worktree**: `no` or `yes`, `no` at first. `yes` gives the thread [its own worktree](/get-started/daily-work/give-a-thread-a-worktree).
 - **Labels**: the labels of the workspace, none selected at first. `agent:<alias>` and `runtime:<alias>` [choose the agent and the runtime](/get-started/daily-work/talk-in-a-thread#choose-the-agent-and-the-runtime).
 
-`Tab`, `↑` and `↓` change the field, `←` and `→` change the worktree or move among the labels, `Space` selects a label, and `Enter` creates from every field. If the labels cannot be read, the form says so, and a thread without labels can still be created. If the server refuses, the form shows the reason and keeps your entries. The form does not check aliases: an unknown one, or a worktree with a runtime that isolates, ends the thread, and its detail shows the reason.
+`Tab`, `↑` and `↓` change the field, `←` and `→` change the worktree or move among the labels, `Space` selects a label, and `Enter` creates from every field, also from the context. If the labels cannot be read, the form says so, and a thread without labels can still be created. If the server refuses, the form shows the reason and keeps your entries. The form does not check aliases: an unknown one, or a worktree with a runtime that isolates, ends the thread, and its detail shows the reason.
 
 - **Running** shows the name of its terminal. Look for the id at the end in your terminal client, in herdr [in the place its work belongs](#where-herdr-opens-a-thread); herdr-core writes the rest differently. `bakers ui` opens no terminal itself. While the runner is offline, the state is marked *not checked*.
-- **New** means created but not started. The refusal is shown once, right after creating; end the thread and create another.
-- Threads on any other runner are listed without actions, your own ones included.
+- **New** means created but not started. The refusal is shown once, right after creating; delete the thread and create another.
+- Threads on any other runner are listed without actions, your own ones included; only one whose runner was deleted offers `d`.
 
 A running thread whose terminal is gone, for example because you closed it, ends by itself with the reason *its terminal is gone*.
 

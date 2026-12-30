@@ -36,6 +36,8 @@ interface SiteOptions {
   refusal?: string;
   /** Why the site refuses to resume a thread, one per try. */
   resumeRefusals?: string[];
+  /** Why the site refuses to delete a thread, one per try. */
+  deleteRefusals?: string[];
   /** What each create call carried. */
   created?: Record<string, unknown>[];
 }
@@ -43,7 +45,13 @@ interface SiteOptions {
 /** A site that keeps one project's threads, with one online runner of `root`. */
 function site(
   root: string,
-  { labels = [], refusal, resumeRefusals = [], created = [] }: SiteOptions,
+  {
+    labels = [],
+    refusal,
+    resumeRefusals = [],
+    deleteRefusals = [],
+    created = [],
+  }: SiteOptions,
 ) {
   const threads: Record<string, unknown>[] = [];
   const runner = {
@@ -79,6 +87,7 @@ function site(
       threads.unshift({
         uuid: THREAD,
         title: args.title,
+        context: args.context ?? null,
         ticket: args.ticket === 'epic-1' ? 'BB-1' : null,
         state: 'new',
         conductor: args.conductor,
@@ -94,6 +103,12 @@ function site(
       const reason = resumeRefusals.shift();
       if (reason) throw new Error(reason);
       thread.state = 'waiting';
+    }
+    if (name === 'bakers_thread_update') Object.assign(thread, args);
+    if (name === 'bakers_thread_delete') {
+      const reason = deleteRefusals.shift();
+      if (reason) throw new Error(reason);
+      threads.shift();
     }
     return threads[0] ?? {};
   };
@@ -289,8 +304,8 @@ it('a thread is created with labels and a worktree by keyboard', async () => {
     expect(tui.frame()).toContain('[ ] agent:opus-high');
     expect(tui.frame()).toContain('Space select');
     for (const key of 'Try it') await tui.press(key);
-    // Tab to Worktree, → to yes, ↓ to Labels, → to the second, Space selects it.
-    for (const key of ['\t', '\x1b[C', '\x1b[B', '\x1b[C', ' '])
+    // Tab twice to Worktree, → to yes, ↓ to Labels, → to the second, Space selects it.
+    for (const key of ['\t', '\t', '\x1b[C', '\x1b[B', '\x1b[C', ' '])
       await tui.press(key);
     expect(tui.frame()).toContain('< yes >');
     expect(tui.frame()).toContain('[ ] agent:opus-high');
@@ -326,12 +341,69 @@ it('a refusal stays visible above many labels on a short terminal', async () => 
     await tui.press('n');
     await draw(tui);
     for (const key of 'Why?') await tui.press(key);
-    for (const key of ['\t', '\x1b[C', '\t', ' ', '\r']) await tui.press(key);
+    for (const key of ['\t', '\t', '\x1b[C', '\t', ' ', '\r'])
+      await tui.press(key);
     await draw(tui);
     expect(tui.frame()).toContain('not your runner');
     expect(tui.frame()).toContain('Why?');
     expect(tui.frame()).toContain('< yes >');
     expect(tui.frame()).toContain('[x] label-1');
+  } finally {
+    await stop();
+  }
+});
+
+it('a thread is created with a pasted context, renamed and deleted', async () => {
+  const created: Record<string, unknown>[] = [];
+  const { tui, stop } = await boot(
+    { screen: 'project', projectId: PROJECT, projectName: 'bakers' },
+    { created, deleteRefusals: ['its last run is still open'] },
+  );
+  try {
+    const bar = tui.rows().findIndex((row) => row.includes('[Overview]'));
+    await tui.mockMouse.click((tui.rows()[bar] ?? '').indexOf('Threads'), bar);
+    await draw(tui);
+    await tui.press('n');
+    await draw(tui);
+    for (const key of 'Why?') await tui.press(key);
+    await tui.press('\t');
+    await tui.mockInput.pasteBracketedText('Goal: faster\r\nqueue is full');
+    await draw(tui);
+    expect(tui.frame()).toContain('Goal: faster');
+    expect(tui.frame()).toContain('queue is full');
+    await tui.press('\r');
+    await draw(tui);
+    expect(created).toEqual([
+      {
+        conductor: 'c1',
+        title: 'Why?',
+        context: 'Goal: faster\nqueue is full',
+      },
+    ]);
+
+    await tui.press('e');
+    await draw(tui);
+    expect(tui.frame()).toContain('Edit thread');
+    await tui.press('!');
+    await tui.press('\r');
+    await draw(tui);
+    expect(tui.frame()).toContain('Title: Why?!');
+
+    await tui.press('x');
+    await draw(tui);
+    await tui.press('\r');
+    await draw(tui);
+    expect(tui.frame()).toContain('State: ended');
+    await tui.press('d');
+    await draw(tui);
+    expect(tui.frame()).toContain('Delete the thread "Why?!"?');
+    expect(tui.frame()).toContain('longer be resumed.');
+    await tui.press('\r');
+    await draw(tui);
+    expect(tui.frame()).toContain('its last run is still open');
+    await tui.press('\r');
+    await draw(tui);
+    expect(tui.frame()).toContain('No threads in this project.');
   } finally {
     await stop();
   }

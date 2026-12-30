@@ -36,6 +36,11 @@ export interface FieldDecl {
    */
   query?: string;
   /**
+   * `text` only: the most rows its value shows at once. A longer one shows the
+   * rows around the insertion point, so the fields below stay in the popup.
+   */
+  maxRows?: number;
+  /**
    * What to say when the option bag is ABSENT rather than empty.
    *
    * Only a bag typed `OptionalOptionKey` can be absent, so in practice this is
@@ -99,7 +104,7 @@ type AutocompleteOpts<V, O> = {
 
 /** The field constructors, PRE-BOUND to `Values`/`Options` by `declareForm`. */
 export interface FieldFactory<V, O> {
-  text(id: TextKey<V>, label: string): FieldDecl;
+  text(id: TextKey<V>, label: string, o?: { maxRows: number }): FieldDecl;
   select(id: SelectKey<V>, label: string, o: SelectOpts<O>): FieldDecl;
   multi(id: MultiKey<V>, label: string, o: { from: OptionKey<O> }): FieldDecl;
   /** `id` holds the PICKED option's id (nullable — nothing picked is a real
@@ -116,7 +121,7 @@ type Bag = Record<string, never>;
 // `clearable: false` and "no clearable" are the same thing, so the key stays ABSENT
 // unless asked for — a form that wants none declares nothing.
 const FACTORY: FieldFactory<Bag, Bag> = {
-  text: (id, label) => ({ id, label, kind: 'text' }),
+  text: (id, label, o) => ({ id, label, kind: 'text', ...o }),
   select: (id, label, o) => ({
     id,
     label,

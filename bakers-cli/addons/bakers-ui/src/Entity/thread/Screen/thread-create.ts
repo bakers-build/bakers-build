@@ -14,6 +14,7 @@ import {
 } from '../Component/create-form/index.js';
 import { createThread } from '../Data/threads.js';
 import {
+  contextProblem,
   keyToIntent,
   THREAD_CREATE_FORM,
   THREAD_CREATE_OPTIONS,
@@ -30,8 +31,8 @@ interface ThreadCreateData {
 }
 
 /**
- * `n` beside a list of threads: a title, and optionally a worktree and labels,
- * creates and starts a thread on the current runner. Without a running one the popup only says why.
+ * `n` beside a list of threads: a title, and optionally a context, a worktree and
+ * labels, creates and starts a thread on the current runner. Without a running one the popup only says why.
  */
 export class ThreadCreateScreen extends AsyncModalScreen<ThreadCreateData> {
   static readonly route = {
@@ -96,7 +97,8 @@ export class ThreadCreateScreen extends AsyncModalScreen<ThreadCreateData> {
 
   private submit(context: ScreenContext, runnerId: string): void {
     const values = THREAD_CREATE_FORM.toObject(this.form, this.options);
-    this.message = titleProblem(values.title) ?? '';
+    this.message =
+      titleProblem(values.title) ?? contextProblem(values.context) ?? '';
     if (this.message !== '') return;
     this.submitting = true;
     void createThread(
@@ -145,11 +147,12 @@ export class ThreadCreateScreen extends AsyncModalScreen<ThreadCreateData> {
     return true;
   }
 
-  handlePaste(text: string, context: ScreenContext): boolean {
+  handlePaste(line: string, context: ScreenContext, block = line): boolean {
     if (this.submitting || !this.runner) return false;
+    const { id } = THREAD_CREATE_FORM.activeField(this.form);
     this.form = THREAD_CREATE_FORM.apply(this.form, this.options, {
       kind: 'insert',
-      text,
+      text: id === 'context' ? block : line,
     });
     context.requestDraw();
     return true;

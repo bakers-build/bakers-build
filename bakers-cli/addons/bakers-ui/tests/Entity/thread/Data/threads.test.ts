@@ -1,12 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createThread,
+  deleteThread,
   endThread,
   listThreads,
   readThread,
   resumeThread,
+  updateThread,
 } from '../../../../src/Entity/thread/Data/threads.js';
-import { titleProblem } from '../../../../src/Entity/thread/Form/create.js';
+import {
+  contextProblem,
+  titleProblem,
+} from '../../../../src/Entity/thread/Form/create.js';
 import type { RendererServices } from '../../../../src/types.js';
 
 const served = {
@@ -131,7 +136,7 @@ describe('the threads of a project', () => {
 });
 
 /** What the form yields when only a title was entered. */
-const titleOnly = { title: 'Why?', labels: [], worktree: false };
+const titleOnly = { title: 'Why?', context: '', labels: [], worktree: false };
 
 describe('one thread', () => {
   it('is read with the reason it failed', async () => {
@@ -141,10 +146,58 @@ describe('one thread', () => {
     await expect(readThread(services, 't1')).resolves.toEqual({
       ...thread,
       reason: 'its terminal is gone',
+      context: '',
+      worktree: '',
+      worktreeReason: '',
     });
     expect(callTool).toHaveBeenCalledWith('bakers_thread_read', {
       thread: 't1',
     });
+  });
+
+  it('is read with its context and the worktree it left behind', async () => {
+    const { services } = site({
+      bakers_thread_read: {
+        ...served,
+        context: 'Goal\nState',
+        worktree: '/w/t1',
+        worktree_reason: 'it holds unsaved work',
+      },
+    });
+    await expect(readThread(services, 't1')).resolves.toMatchObject({
+      context: 'Goal\nState',
+      worktree: '/w/t1',
+      worktreeReason: 'it holds unsaved work',
+    });
+  });
+
+  it('is created with the context entered', async () => {
+    const { callTool, services } = site({
+      bakers_thread_create: { uuid: 't1', state: 'new' },
+      bakers_thread_start: { uuid: 't1', state: 'waiting' },
+    });
+    await createThread(services, 'c1', { ...titleOnly, context: 'Goal' });
+    expect(callTool).toHaveBeenCalledWith('bakers_thread_create', {
+      conductor: 'c1',
+      title: 'Why?',
+      context: 'Goal',
+    });
+  });
+
+  it('is updated with the given values only', async () => {
+    const { callTool, services } = site({ bakers_thread_update: {} });
+    await updateThread(services, 't1', { context: '' });
+    expect(callTool.mock.calls).toEqual([
+      ['bakers_thread_update', { thread: 't1', context: '' }],
+    ]);
+  });
+
+  it('is deleted', async () => {
+    const { callTool, services } = site({ bakers_thread_delete: {} });
+    await deleteThread(services, 't1');
+    expect(callTool.mock.calls).toEqual([
+      ['bakers_thread_delete', { thread: 't1' }],
+    ]);
   });
 
   it('is created and then started', async () => {
@@ -244,5 +297,15 @@ describe('a thread title', () => {
     ['255 characters of two code units', '🥐'.repeat(255), true],
   ])('of %s', (_name, title, valid) => {
     expect(titleProblem(title) === undefined).toBe(valid);
+  });
+});
+
+describe('a thread context', () => {
+  it.each([
+    ['nothing', '', true],
+    ['8,000 characters of two code units', '🥐'.repeat(8000), true],
+    ['8,001 characters', 'a'.repeat(8001), false],
+  ])('of %s', (_name, context, valid) => {
+    expect(contextProblem(context) === undefined).toBe(valid);
   });
 });
