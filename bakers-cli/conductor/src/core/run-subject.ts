@@ -105,6 +105,11 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
     return '';
   }
 
+  /** The end of the prompt, after everything else it says. */
+  contextNote(): string {
+    return '';
+  }
+
   /** What the run's tools know beside the worktree. */
   toolBinding(): Omit<ToolBinding, 'worktreePath'> {
     return {};

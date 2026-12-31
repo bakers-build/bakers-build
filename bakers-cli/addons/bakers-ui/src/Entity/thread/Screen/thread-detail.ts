@@ -17,6 +17,7 @@ import {
 import { OwnerIdentity } from '../../conductor/Data/own-rows.js';
 import { resolveWhoCandidate } from '../../user/Data/users.js';
 import {
+  deleteThread,
   endThread,
   readThread,
   resumeThread,
@@ -91,7 +92,31 @@ const resumeRequest = (thread: ThreadDetail): ConfirmRequest => ({
   }),
 });
 
-/** What the thread's owner can do with it in its state. */
+const deleteRequest = (thread: ThreadDetail): ConfirmRequest => ({
+  title: '✕ Delete thread',
+  prepare: async () => ({
+    message: `Delete the thread "${thread.title}"?`,
+    detail: [
+      'It is removed with its runs, and its conversation can no longer be resumed.',
+      ...(thread.worktree
+        ? [`Its worktree stays at ${thread.worktree}: ${thread.worktreeReason}`]
+        : []),
+    ].join('\n'),
+    confirm: async (context) => {
+      await deleteThread(context.services, thread.id);
+      return { type: 'thread-deleted' };
+    },
+  }),
+});
+
+const DELETE = {
+  id: 'thread-delete',
+  key: 'd',
+  label: 'delete thread',
+  request: deleteRequest,
+};
+
+/** What the thread's owner can move it to in its state. */
 const moveOf = (thread: ThreadDetail) =>
   thread.state === 'ended'
     ? {
@@ -102,7 +127,22 @@ const moveOf = (thread: ThreadDetail) =>
       }
     : { id: 'thread-end', key: 'x', label: 'end thread', request: endRequest };
 
-/** One thread's facts; `x` ends it and `r` resumes an ended one, for the owner of this checkout's runner. */
+/**
+ * What this screen offers. A thread whose runner was deleted offers delete to
+ * every reader: only its owner may, and the site tells the others so.
+ */
+const requestsOf = (thread: ShownThread) => [
+  ...(thread.own ? [moveOf(thread)] : []),
+  ...((thread.own || thread.runnerId === null) &&
+  (thread.state === 'new' || thread.state === 'ended')
+    ? [DELETE]
+    : []),
+];
+
+/**
+ * One thread's facts. For the owner of this checkout's runner `e` edits it,
+ * `x` ends it, `r` resumes an ended one and `d` deletes a new or ended one.
+ */
 export class ThreadDetailScreen extends AsyncScreen<ShownThread> {
   static readonly route = {
     id: 'thread.detail',
@@ -169,21 +209,37 @@ export class ThreadDetailScreen extends AsyncScreen<ShownThread> {
 
   protected actions() {
     const thread = this.readyValue;
-    if (!thread?.own) return [];
-    const { id, key, label } = moveOf(thread);
-    return [actionItem(id, key, label)];
+    if (!thread) return [];
+    return [
+      ...(thread.own ? [actionItem('thread-edit', 'e', 'edit thread')] : []),
+      ...requestsOf(thread).map(({ id, key, label }) =>
+        actionItem(id, key, label),
+      ),
+    ];
   }
 
-  actionForInput(input: string): ScreenAction | undefined {
+  actionForInput(
+    input: string,
+    context: ScreenContext,
+  ): ScreenAction | undefined {
     const thread = this.readyValue;
-    if (!thread?.own) return undefined;
-    const { key, request } = moveOf(thread);
-    return input === key ? confirmNavigation(request(thread)) : undefined;
+    if (!thread) return undefined;
+    if (input === 'e' && thread.own)
+      return {
+        type: 'navigate',
+        routeId: 'thread.edit',
+        params: { ...context.params, threadId: thread.id },
+      };
+    const chosen = requestsOf(thread).find(({ key }) => key === input);
+    return chosen && confirmNavigation(chosen.request(thread));
   }
 
   receiveResult(result: unknown, context: ScreenContext): void {
-    if ((result as { type?: unknown } | undefined)?.type === 'thread-moved')
-      void this.reload(context);
+    const type = (result as { type?: unknown } | undefined)?.type;
+    if (type === 'thread-moved') void this.reload(context);
+    // Opened directly, there is no screen to go back to.
+    if (type === 'thread-deleted' && !context.back?.())
+      context.navigate?.('project.threads', context.params);
   }
 
   renderNonInteractive(context: ScreenContext): string[] {

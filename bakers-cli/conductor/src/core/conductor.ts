@@ -1058,6 +1058,7 @@ export class Conductor {
                 acceptsThreads: true,
                 acceptsThreadLabels: true,
                 acceptsThreadResume: true,
+                acceptsThreadContext: true,
               }
             : {}),
           ...(last === undefined ? {} : { last }),
@@ -2944,6 +2945,7 @@ export class Conductor {
     if (prompt && runtimeText) prompt += `\n\n${runtimeText}`;
     if (prompt && ws.clone)
       prompt += subject.cloneNote(ws.clone, this.lockedOf(run.runUuid));
+    if (prompt) prompt += subject.contextNote();
     // BB-473 review round 2 (Critical 1): pinning the run's own UUID
     // unconditionally makes a re-dispatch of the same run — an existing,
     // supported path (see the cleanupRun comment above) — fail to launch,

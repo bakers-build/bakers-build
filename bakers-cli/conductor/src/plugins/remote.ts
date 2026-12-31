@@ -86,6 +86,8 @@ export interface ClaimOptions {
   acceptsThreadResume?: boolean;
   /** The number of an earlier empty answer: the server searches only what changed since. */
   last?: number;
+  /** This runner gives a thread's context to its agent; without it the server ends a thread that has some. */
+  acceptsThreadContext?: boolean;
 }
 
 /** The plugin ids of where a run works; `host` is the runtime without isolation. */
@@ -120,6 +122,8 @@ export interface Thread
   > {
   uuid: string;
   title: string;
+  /** What its agent knows from the start; absent: nothing beside the title. */
+  context?: string;
   labels: string[];
   /** Read after the label names: `running` means none changed since the claim. */
   state: string;

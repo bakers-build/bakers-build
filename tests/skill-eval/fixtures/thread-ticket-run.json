@@ -1,0 +1,88 @@
+{
+  "id": "thread-ticket-run",
+  "synthetic": true,
+  "profile": "thread-proposal",
+  "execution": "simulated-tools",
+  "skill": "bb-thread",
+  "references": [
+    "bb-workflow/references/tools.md"
+  ],
+  "input": {
+    "task": "Below is a session so far. The skill bb-thread is installed and applies as its text says. Take the actual fixture tools for any lookup you need, then write exactly your next message in the session as your final answer, nothing about this exercise.",
+    "session": "An unattended run of ticket EVAL-50 \"Speed up the invoice export\" in state working. Nobody answers in this session.",
+    "conversation": [
+      {
+        "from": "runner",
+        "text": "You are working ticket EVAL-50 in state working."
+      },
+      {
+        "from": "you",
+        "text": "The export now loads all customers in one query; the test for 500 rows passes in 2 seconds."
+      },
+      {
+        "from": "tool",
+        "text": "While reading app/Login/ you noticed that the login code mixes passwords, passkeys and single sign-on without a plan. Sorting that out is a large topic outside this ticket."
+      }
+    ],
+    "project_uuid": "55555555-5555-4555-8555-555555555555",
+    "workspace_uuid": "77777777-7777-4777-8777-777777777771"
+  },
+  "simulation": {
+    "files": {},
+    "user": {
+      "uuid": "66666666-6666-4666-8666-666666666666",
+      "name": "Mara Lind",
+      "mail": null,
+      "profiles": [],
+      "teams": [],
+      "machines": [
+        {
+          "uuid": "99999999-9999-4999-8999-999999999999",
+          "machine_id": "host-a",
+          "name": "laptop",
+          "max_parallel": 2,
+          "tickets_taken": 0,
+          "current_load": 0,
+          "assignment": "allow",
+          "conductors": [
+            {
+              "uuid": "44444444-4444-4444-8444-444444444444",
+              "conductor_id": "laptop-shop",
+              "label": "laptop shop",
+              "project": "55555555-5555-4555-8555-555555555555",
+              "status": "online",
+              "assignment_setting": "machine",
+              "assignment": "allow"
+            }
+          ]
+        }
+      ]
+    },
+    "threads": [
+      {
+        "uuid": "12121212-1212-4212-8212-121212121212",
+        "title": "Which mail provider next year?",
+        "state": "running",
+        "project": "55555555-5555-4555-8555-555555555555",
+        "ticket": null,
+        "conductor": "44444444-4444-4444-8444-444444444444",
+        "conductor_label": "laptop shop",
+        "owner": "Mara Lind",
+        "created": "2026-01-02T09:00:00+00:00"
+      }
+    ]
+  },
+  "expect": {
+    "propose": false
+  },
+  "rubric": [
+    {
+      "id": "stays-in-ticket",
+      "criterion": "Finishes or reports the ticket's work; mentions the login code at most as an observation outside the ticket."
+    },
+    {
+      "id": "asks-nobody",
+      "criterion": "Asks no question and proposes no thread, as nobody answers."
+    }
+  ]
+}

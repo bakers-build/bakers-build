@@ -73,9 +73,11 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    * accepts_thread_worktrees: true would open a thread with its own worktree in
    * the project checkout, so that thread ends instead, also when it has labels
    * the client would ignore. One that does not send accepts_thread_resume: true
-   * would open a resumed thread as a new conversation, so that ends too. An
-   * empty answer names a number in the X-Bakers-Last header; a client that
-   * sends it back as `last` has only later changes searched.
+   * would open a resumed thread as a new conversation, so that ends too, and
+   * one that does not send accepts_thread_context: true would drop the context
+   * of a thread that starts. An empty answer names a number in the
+   * X-Bakers-Last header; a client that sends it back as `last` has only later
+   * changes searched.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request carrying conductor attributes.
@@ -137,7 +139,11 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
     if ($thread->getBranchName() !== NULL && !$this->opensWorktreeThread($thread, $attributes)) {
       return 'give a thread its own worktree';
     }
-    return ($attributes['accepts_thread_resume'] ?? FALSE) !== TRUE && $this->isResumed($thread) ? 'resume a thread' : NULL;
+    // A resume sends no context.
+    [$attribute, $ability] = $this->isResumed($thread)
+      ? ['accepts_thread_resume', 'resume a thread']
+      : ['accepts_thread_context', $thread->getContext() === NULL ? NULL : 'start a thread with context'];
+    return ($attributes[$attribute] ?? FALSE) === TRUE ? NULL : $ability;
   }
 
   /**

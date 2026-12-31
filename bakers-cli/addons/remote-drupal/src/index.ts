@@ -275,7 +275,11 @@ export class DrupalBbRemote implements BbRemote {
       const doc = (await this.api.get(
         `bb_thread/bb_thread/${uuid}?include=project_id.group_id.workspace_id,ticket_id.ticket_type,ticket_id.sub_tickets`,
       )) as JsonApiTicketDoc;
-      const { title, branch_name: branchName } = doc.data?.attributes ?? {};
+      const {
+        title,
+        context,
+        branch_name: branchName,
+      } = doc.data?.attributes ?? {};
       const labels = await this.threadLabels(uuid, doc);
       // Read again after the names: a rename ends the thread, and an older state would hide it.
       const latest = labels.length
@@ -286,6 +290,7 @@ export class DrupalBbRemote implements BbRemote {
       return {
         uuid,
         title: typeof title === 'string' ? title : '',
+        ...(typeof context === 'string' && context ? { context } : {}),
         labels,
         state: String(latest.data?.attributes?.state ?? ''),
         ...projectOf(doc),
@@ -492,6 +497,7 @@ export class DrupalBbRemote implements BbRemote {
           ...(c.acceptsThreadLabels ? { accepts_thread_labels: true } : {}),
           ...(c.acceptsThreadResume ? { accepts_thread_resume: true } : {}),
           ...(c.last === undefined ? {} : { last: c.last }),
+          ...(c.acceptsThreadContext ? { accepts_thread_context: true } : {}),
           machine_id: c.conductorId,
         },
       },

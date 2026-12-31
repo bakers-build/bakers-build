@@ -10,7 +10,7 @@ const repo = fileURLToPath(new URL('../../', import.meta.url))
 const root = join(repo, '.claude/skills/bakers-build')
 const SKILLS = ['bb-create-project', 'bb-create-ticket', 'bb-get-started', 'bb-init', 'bb-init-project', 'bb-label-auto',
   'bb-label-human-accept', 'bb-label-human-review', 'bb-label-ticket-question', 'bb-prepare-time', 'bb-quick-start', 'bb-recipe-matt', 'bb-recipe-ship', 'bb-recipe-superpowers',
-  'bb-recipe-update', 'bb-recipe-verify', 'bb-scope-change', 'bb-verdict',
+  'bb-recipe-update', 'bb-recipe-verify', 'bb-scope-change', 'bb-thread', 'bb-verdict',
   'bb-workflow']
 const STATES = ['qualification', 'plan', 'working', 'review']
 const PHASES = ['read', 'provision', 'work', 'validate', 'deliver', 'outtake', 'transition']

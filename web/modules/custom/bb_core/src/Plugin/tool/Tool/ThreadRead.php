@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
-use Drupal\bb_core\Entity\BbRunInterface;
-use Drupal\bb_core\Entity\BbThread;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityInterface;
@@ -25,7 +23,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_thread_read',
   label: new TranslatableMarkup('Read a thread'),
-  description: new TranslatableMarkup('Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket, labels, why it failed, its branch and a worktree that was kept. bakers.build stores no messages.'),
+  description: new TranslatableMarkup('Reads one thread (agent conversation) of a project you can read: title, runner, state, ticket, the context it started with, labels, why it failed, its branch and a worktree that was kept. bakers.build stores no messages.'),
   operation: ToolOperation::Read,
   permission: 'view bb_project',
   input_definitions: [
@@ -86,6 +84,12 @@ use Drupal\tool\TypedData\OutputDefinition;
       label: new TranslatableMarkup('Created'),
       description: new TranslatableMarkup('ISO 8601 time.'),
     ),
+    'context' => new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Context'),
+      description: new TranslatableMarkup('What its agent was told at the start, or null.'),
+      nullable: TRUE,
+    ),
     'labels' => new ListOutputDefinition(
       label: new TranslatableMarkup('Labels'),
       description: new TranslatableMarkup('The label names.'),
@@ -132,32 +136,11 @@ final class ThreadRead extends ToolBase {
   protected function doExecute(array $values): ExecutableResult {
     $thread = $this->readableThread($values['thread']);
     $run = $this->newestRun($thread);
-    // A resume refused before it had a worktree says nothing about a kept one.
-    $placed = $this->newestRun($thread, 'worktree_path');
-    $kept = (string) $placed?->get('worktree_kept')->value;
     return ExecutableResult::success(new TranslatableMarkup('Thread read.'), $this->threadOutput($thread) + [
+      'context' => $thread->getContext(),
       'labels' => array_map(static fn (EntityInterface $label): string => (string) $label->label(), $thread->get('labels')->referencedEntities()),
       'reason' => $thread->getThreadState() === 'ended' ? $run?->failureReason() : NULL,
-      'branch' => $thread->getBranchName(),
-      'worktree' => $kept === '' ? NULL : $placed?->get('worktree_path')->value,
-      'worktree_reason' => $kept === '' ? NULL : $kept,
-    ]);
-  }
-
-  /**
-   * The newest run, with a value in the field if given, or NULL.
-   *
-   * Whoever reads the thread may know how it ended.
-   */
-  private function newestRun(BbThread $thread, ?string $field = NULL): ?BbRunInterface {
-    $storage = $this->entities()->getStorage('bb_run');
-    $query = $storage->getQuery()->accessCheck(FALSE)->condition('thread_id', $thread->id())->sort('id', 'DESC')->range(0, 1);
-    if ($field !== NULL) {
-      $query->exists($field);
-    }
-    $ids = $query->execute();
-    $run = $ids ? $storage->load(reset($ids)) : NULL;
-    return $run instanceof BbRunInterface ? $run : NULL;
+    ] + $this->worktreeOutput($thread));
   }
 
   /**
