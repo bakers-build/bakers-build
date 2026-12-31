@@ -185,7 +185,7 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     self::assertSame([$second, $first], $numbers(['filter' => ['account' => [$foreign->uuid()]]]));
     self::assertNotContains((string) $foreign->label(), $this->options($this->listPage([]), 'account'));
     self::assertSame(['All accounts', 'No rate yet', 'Project work'], $this->options($this->listPage([]), 'account'));
-    self::assertSame([date('Y'), '2020'], $this->options($this->listPage([]), 'year'));
+    self::assertSame([gmdate('Y'), '2020'], $this->options($this->listPage([]), 'year'));
   }
 
   /**
@@ -228,14 +228,14 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     $figures = fn(array $query): array => $this->figures($this->listPage($query));
     $expected = [
       ['Draft', '€80', '2 sheets · without No rate yet, which has no rate'],
-      ['Billed in ' . date('Y'), '€0', '0 sheets'],
+      ['Billed in ' . gmdate('Y'), '€0', '0 sheets'],
       ['Ready to bill', '€80', 'without No rate yet, which has no rate · see Budgets'],
     ];
     self::assertSame($expected, $figures([]));
     self::assertSame($expected, $figures(['state' => 'voided']));
     self::assertSame([
       ['Draft', '€80', '1 sheet · Project work'],
-      ['Billed in ' . date('Y'), '€0', '0 sheets'],
+      ['Billed in ' . gmdate('Y'), '€0', '0 sheets'],
       ['Ready to bill', '€80', 'see Budgets'],
     ], $figures(['filter' => ['account' => [$this->account()->uuid()]]]));
     self::assertSame('—', $figures(['filter' => ['account' => [$other->uuid()]]])[0][1]);
@@ -252,7 +252,7 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     $page = $this->listPage(['state' => 'voided', 'filter' => ['account' => [$this->account()->uuid()]]]);
     self::assertSame([], $this->components($page, 'bb_theme:table'));
     $message = $this->components($page, 'bb_theme:empty-state')[0]['#props']['message'];
-    foreach (['voided', 'Project work', date('Y')] as $part) {
+    foreach (['voided', 'Project work', gmdate('Y')] as $part) {
       self::assertStringContainsString($part, $message);
     }
     self::assertStringContainsString('created from an account in Budgets', $this->texts($page));
@@ -268,7 +268,7 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
       return array_column($props, 'prominent', 'label');
     };
     self::assertSame(['Account' => FALSE, 'Year' => FALSE], $active([]));
-    self::assertSame(['Account' => FALSE, 'Year' => FALSE], $active(['year' => [date('Y')]]));
+    self::assertSame(['Account' => FALSE, 'Year' => FALSE], $active(['year' => [gmdate('Y')]]));
     self::assertSame(['Account' => FALSE, 'Year' => TRUE], $active(['year' => ['2020']]));
     self::assertSame(['Account' => TRUE, 'Year' => FALSE], $active(['account' => [$this->account()->uuid()]]));
   }
@@ -803,7 +803,7 @@ final class BillingSheetPageTest extends WorkTimeTestBase {
     BillingSheet::create([
       'workspace_id' => $this->fixtureWorkspace()->id(),
       'account_id' => $this->accountId,
-      'number' => sprintf('BS-%s-%04d', date('Y'), $sequence),
+      'number' => sprintf('BS-%s-%04d', gmdate('Y'), $sequence),
       'sequence' => $sequence,
       'period_from' => '2026-08-01',
       'period_to' => '2026-08-31',
