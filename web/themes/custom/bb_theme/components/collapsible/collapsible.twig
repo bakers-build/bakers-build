@@ -16,8 +16,8 @@
 {% if content_content|striptags(visible_tags)|trim is not empty %}
 <details{{ (attributes ?: create_attribute()).addClass(['collapsible']) }}{% if open %} open{% endif %}>
   <summary class="collapsible__summary flex items-center max-md:min-h-touch gap-[6px] cursor-pointer list-none {{ tone|default('default') == 'inspector' ? 'text-inspector-heading' : 'text-body-strong' }} text-text select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
-    <span class="min-w-0 flex-1">{% block label %}{{ label }}{% endblock %}</span>
-    {% if summary %}<span class="shrink-0 truncate text-body text-text-light [details[open]_&]:hidden">{{ summary }}</span>{% endif %}
+    <span class="{{ summary ? 'shrink-0 grow' : 'min-w-0 flex-1' }}">{% block label %}{{ label }}{% endblock %}</span>
+    {% if summary %}<span class="min-w-0 truncate text-body text-text-light [details[open]_&]:hidden">{{ summary }}</span>{% endif %}
     <span class="collapsible__chevron inline-flex shrink-0 transition-transform duration-150 -rotate-90 [details[open]_&]:rotate-0">{{ include('bb_theme:icon', { name: 'chevron-down', size: 'sm' }, with_context = false) }}</span>
   </summary>
   <div class="collapsible__content pt-inline">{{ content_content }}</div>
