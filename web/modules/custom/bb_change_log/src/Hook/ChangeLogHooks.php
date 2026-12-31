@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_change_log\Hook;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\bb_change_log\ChangeLog;
 use Drupal\bb_core\Entity\BbCommentInterface;
@@ -15,7 +16,10 @@ use Drupal\bb_core\Entity\BbTicketInterface;
  */
 final class ChangeLogHooks {
 
-  public function __construct(private readonly ChangeLog $log) {
+  public function __construct(
+    private readonly ChangeLog $log,
+    private readonly EntityTypeManagerInterface $entityTypeManager,
+  ) {
   }
 
   /**
@@ -44,14 +48,32 @@ final class ChangeLogHooks {
   }
 
   /**
-   * A moved ticket is deleted for the old project and added to the new one.
+   * Logs a move between projects, or the reviews a new assignee may now read.
+   *
+   * A moved ticket is deleted for the old project and added to the new one; its
+   * comments are not listed, because a client reads them with the ticket.
    */
   #[Hook('bb_ticket_update')]
   public function ticketUpdated(BbTicketInterface $ticket): void {
     $original = $ticket->getOriginal();
-    if ($original instanceof BbTicketInterface && $original->getProjectId() !== $ticket->getProjectId()) {
+    if (!$original instanceof BbTicketInterface) {
+      return;
+    }
+    if ($original->getProjectId() !== $ticket->getProjectId()) {
       $this->log->deleted($original);
       $this->log->added($ticket);
+      return;
+    }
+    if ((int) $original->get('assignee_user_id')->target_id === (int) $ticket->get('assignee_user_id')->target_id) {
+      return;
+    }
+    $reviews = $this->entityTypeManager->getStorage('bb_comment')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('ticket_id', $ticket->id())
+      ->condition('review_state', ['submitted', 'rejected'], 'IN')
+      ->execute();
+    if ($reviews !== []) {
+      $this->log->changed('bb_comment', array_values(array_map('intval', $reviews)));
     }
   }
 

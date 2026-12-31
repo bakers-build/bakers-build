@@ -134,6 +134,34 @@ final class ChangeLogSinceTest extends ChangeLogTestBase {
   }
 
   /**
+   * Who becomes the assignee learns of the submitted review they may now read.
+   */
+  public function testTellsReviewToNewAssignee(): void {
+    $ticket = $this->ticket('S-35');
+    $readers = [];
+    foreach (['assignee', 'member'] as $name) {
+      $readers[$name] = $this->account($name, ['skill_user']);
+      $this->addMembership($this->workspace, $readers[$name], ['contributor']);
+      $this->addMembership($this->entityTeam(), $readers[$name]);
+    }
+    $review = $this->review($ticket);
+    self::assertInstanceOf(BbCommentInterface::class, $review);
+    $this->applyReviewTransition($review, 'submit');
+    $review->save();
+    self::assertFalse($review->access('view', $readers['assignee']));
+    $start = $this->current();
+    $ticket->set('assignee_user_id', $readers['assignee']->id())->save();
+    // The next request has neither access results nor the old ticket cached.
+    $this->container->get('entity_type.manager')->getAccessControlHandler('bb_comment')->resetCache();
+    $this->container->get('entity_type.manager')->getStorage('bb_comment')->resetCache();
+    self::assertEquals([
+      $ticket->uuid() => 'bb_ticket changed',
+      $review->uuid() => 'bb_comment changed',
+    ], self::byUuid($this->log()->since($start, $readers['assignee'], 500)));
+    self::assertSame([$ticket->uuid() => 'bb_ticket changed'], self::byUuid($this->log()->since($start, $readers['member'], 500)));
+  }
+
+  /**
    * The team of the actor's project.
    */
   private function entityTeam(): EntityInterface {
