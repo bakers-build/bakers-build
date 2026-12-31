@@ -246,27 +246,48 @@ final class RunClaimService {
     // fresh run.
     $this->expireStaleClaims($conductor);
 
+    $candidates = $this->candidates($subject_types, $conductor, (int) $project_id, $exclude, $changed);
     $withheld = NULL;
-    foreach ($this->rules as $rules) {
-      if ($subject_types !== NULL && !in_array($rules->subjectType(), $subject_types, TRUE)) {
-        continue;
+    foreach ($candidates as $candidate) {
+      try {
+        return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds, $follows_thread_labels));
       }
-      foreach ($rules->candidates($conductor, (int) $project_id, $exclude, $changed) as $candidate) {
-        try {
-          return new ClaimNextResult(run: $this->claim($candidate, $conductor, $lease_seconds, $follows_thread_labels));
-        }
-        catch (MachineCapacityException $e) {
-          // Keep trying: another candidate may already hold a place or need
-          // none.
-          $withheld = $e;
-        }
-        catch (ClaimConflictException) {
-          // Candidate raced away or failed a per-conductor dimension.
-        }
+      catch (MachineCapacityException $e) {
+        // Keep trying: another candidate may already hold a place or need
+        // none.
+        $withheld = $e;
+      }
+      catch (ClaimConflictException) {
+        // Candidate raced away or failed a per-conductor dimension.
       }
     }
     // A place may free up in another project, which this number cannot tell.
     return $withheld === NULL ? new ClaimNextResult(last: $newest) : new ClaimNextResult(capacity: $withheld);
+  }
+
+  /**
+   * The candidates of the wanted kinds, each kind searched when it is due.
+   *
+   * @param list<string>|null $subject_types
+   *   The entity types of the subjects to offer; NULL for every kind.
+   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
+   *   The conductor that claims.
+   * @param int $project_id
+   *   Its project.
+   * @param string[] $exclude
+   *   UUIDs of subjects to leave out.
+   * @param array<string, list<int>>|null $changed
+   *   Changed entity ids by entity type, or NULL for a full search.
+   *
+   * @return \Generator<\Drupal\bb_core\Entity\RunSubjectInterface>
+   *   The candidates in claim order.
+   */
+  private function candidates(?array $subject_types, BbConductorInterface $conductor, int $project_id, array $exclude, ?array $changed): \Generator {
+    foreach ($this->rules as $rules) {
+      if ($subject_types === NULL || in_array($rules->subjectType(), $subject_types, TRUE)) {
+        yield from $rules->candidates($conductor, $project_id, $exclude, $changed);
+      }
+    }
   }
 
   /**
