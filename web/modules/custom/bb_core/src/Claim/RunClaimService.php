@@ -313,35 +313,31 @@ final class RunClaimService {
   /**
    * What changed in a project since a runner's last empty answer.
    *
+   * An ended run alone may set its ticket free, or the ticket on the branch of
+   * its thread.
+   *
    * @return array<string, list<int>>|null
-   *   Changed entity ids by entity type, with the threads of changed runs;
-   *   NULL when only a full search can tell.
+   *   Changed entity ids by entity type, with the tickets and threads of
+   *   changed runs; NULL when only a full search can tell.
    */
   private function changedSince(int $project_id, int $last): ?array {
     $changed = $this->changes?->changedSince($project_id, $last);
-    if (isset($changed['bb_run'])) {
-      $changed['bb_thread'] = [...$changed['bb_thread'] ?? [], ...$this->threadsOf($changed['bb_run'])];
+    if (!isset($changed['bb_run'])) {
+      return $changed;
+    }
+    $runs = $this->database->select('bb_run', 'r')
+      ->fields('r', ['ticket_id', 'thread_id'])
+      ->condition('id', $changed['bb_run'], 'IN')
+      ->execute()
+      ->fetchAll();
+    if (count($runs) < count($changed['bb_run'])) {
+      // A deleted run no longer names what it held back.
+      return NULL;
+    }
+    foreach (['bb_ticket' => 'ticket_id', 'bb_thread' => 'thread_id'] as $type => $field) {
+      $changed[$type] = [...$changed[$type] ?? [], ...array_map('intval', array_filter(array_column($runs, $field)))];
     }
     return $changed;
-  }
-
-  /**
-   * The threads of these runs: a closed run alone may set a ticket free.
-   *
-   * @param list<int> $runs
-   *   Run ids.
-   *
-   * @return list<int>
-   *   Thread ids.
-   */
-  private function threadsOf(array $runs): array {
-    $rows = $this->entityTypeManager->getStorage('bb_run')->getAggregateQuery()
-      ->accessCheck(FALSE)
-      ->condition('id', $runs, 'IN')
-      ->exists('thread_id')
-      ->groupBy('thread_id')
-      ->execute();
-    return array_map('intval', array_column($rows, 'thread_id'));
   }
 
   /**

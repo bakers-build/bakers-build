@@ -47,7 +47,7 @@ final class ChangeLogRecordTest extends ChangeLogTestBase {
       self::assertContains("$key added $project", $this->rows());
       $this->forget();
       $entity->save();
-      self::assertContains("$key changed $project", $this->rows());
+      self::assertSame(["$key changed $project"], $this->rows());
     }
     foreach ([
       $this->comment($ticket),
@@ -90,33 +90,51 @@ final class ChangeLogRecordTest extends ChangeLogTestBase {
    */
   public function testStoresTheMoveOfTickets(): void {
     $ticket = $this->ticket('CL-3');
-    $comment = $this->comment($ticket);
+    $this->comment($ticket);
     $other = $this->otherProject(TRUE);
     $this->forget();
     $ticket->set('project_id', $other->id())->save();
-    self::assertContains('bb_ticket:' . $ticket->id() . ' deleted ' . $this->project->id(), $this->rows());
-    self::assertContains('bb_ticket:' . $ticket->id() . ' added ' . $other->id(), $this->rows());
-    self::assertSame([], preg_grep('/^bb_comment:' . $comment->id() . ' /', $this->rows()));
+    self::assertSame([
+      'bb_ticket:' . $ticket->id() . ' deleted ' . $this->project->id(),
+      'bb_ticket:' . $ticket->id() . ' added ' . $other->id(),
+    ], $this->rows(), 'Neither a change nor its comment.');
   }
 
   /**
-   * Only the tags of the four types count, and only of stored entities.
+   * A cache tag belongs to caching and says nothing about a write.
    */
-  public function testIgnoresOtherTags(): void {
+  public function testIgnoresCacheTags(): void {
     $ticket = $this->ticket('CL-4');
     $this->forget();
-    $tags = $this->container->get('cache_tags.invalidator');
-    $tags->invalidateTags([
-      'bb_ticket_list',
-      'bb_ticket:x',
-      'bb_ticket:999',
-      'bb_project:' . $this->project->id(),
-      'node:' . $ticket->id(),
-      'config:bb_ticket:1',
-    ]);
+    $this->container->get('cache_tags.invalidator')->invalidateTags($ticket->getCacheTagsToInvalidate());
     self::assertSame([], $this->rows());
-    $tags->invalidateTags(['bb_ticket:' . $ticket->id()]);
+  }
+
+  /**
+   * A reported change counts only for stored entities of the four types.
+   */
+  public function testReportsOnlyStoredEntitiesOfTheFourTypes(): void {
+    $ticket = $this->ticket('CL-8');
+    $this->forget();
+    $this->log()->changed('bb_project', [(int) $this->project->id()]);
+    $this->log()->changed('bb_ticket', []);
+    $this->log()->changed('bb_ticket', [999, (int) $ticket->id()]);
     self::assertSame(['bb_ticket:' . $ticket->id() . ' changed ' . $this->project->id()], $this->rows());
+  }
+
+  /**
+   * A new comment or run is told by itself, not as a change of its ticket.
+   */
+  public function testCommentAndRunLeaveTheirTicketAlone(): void {
+    $ticket = $this->ticket('CL-9');
+    $project = $this->project->id();
+    $this->forget();
+    $comment = $this->comment($ticket);
+    $run = $this->runOf($ticket);
+    self::assertSame([
+      'bb_comment:' . $comment->id() . " added $project",
+      'bb_run:' . $run->id() . " added $project",
+    ], $this->rows());
   }
 
   /**

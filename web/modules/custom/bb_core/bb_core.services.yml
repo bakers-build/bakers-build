@@ -159,7 +159,7 @@ services:
     alias: bb_core.active_runs
   bb_core.ticket_retry:
     class: Drupal\bb_core\Run\TicketRetry
-    arguments: ['@keyvalue', '@datetime.time', '@cache_tags.invalidator']
+    arguments: ['@keyvalue', '@datetime.time', '@cache_tags.invalidator', '@?Drupal\bb_core\Claim\ProjectChangesInterface']
   bb_core.ticket_run_summary:
     class: Drupal\bb_core\Run\TicketRunSummary
     arguments: ['@entity_type.manager', '@bb_core.date', '@current_user']
@@ -201,7 +201,7 @@ services:
     alias: bb_core.run_claim
   bb_core.ticket_claim_rules:
     class: Drupal\bb_core\Claim\TicketClaimRules
-    arguments: ['@entity_type.manager', '@lock', '@database', '@bb_core.failed_run_circuit_breaker', '@event_dispatcher', '@bb_core.claim_project_guard', '@bb_core.thread_branch_hold']
+    arguments: ['@entity_type.manager', '@lock', '@database', '@bb_core.failed_run_circuit_breaker', '@event_dispatcher', '@bb_core.claim_project_guard', '@bb_core.thread_branch_hold', '@?Drupal\bb_core\Claim\ProjectChangesInterface']
     tags:
       - { name: bb_core.run_claim_rules }
   bb_core.thread_claim_rules:
@@ -665,7 +665,7 @@ services:
   Drupal\bb_core\Ticket\TicketHealth:
     alias: bb_core.ticket_health
   Drupal\bb_core\Account\UnknownUser:
-    arguments: ['@entity_type.manager', '@entity.last_installed_schema.repository', '@database', '@cache_tags.invalidator', '@?search_api.entity_datasource.tracking_manager']
+    arguments: ['@entity_type.manager', '@entity.last_installed_schema.repository', '@database', '@cache_tags.invalidator', '@?search_api.entity_datasource.tracking_manager', '@?Drupal\bb_core\Claim\ProjectChangesInterface']
   Drupal\bb_core\Account\AccountDeletion:
     arguments: ['@entity_type.manager', '@database', '@lock', '@Drupal\Core\Session\UserSessionRepositoryInterface', '@bb_core.machine_removal_guard', '@bb_core.membership_writer', '@Drupal\bb_core\Account\UnknownUser']
   Drupal\bb_core\Profile\Profiles:
@@ -689,6 +689,7 @@ services:
       - '@bb_core.workspace_read_scope'
       - '@bb_core.workspace_resolver'
       - '@?search_api.entity_datasource.tracking_manager'
+      - '@?Drupal\bb_core\Claim\ProjectChangesInterface'
   Drupal\bb_core\Workspace\Transfer\WorkspaceTransfer:
     alias: bb_core.workspace_transfer
   bb_core.workspace_transfer.group:

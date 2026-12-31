@@ -31,7 +31,7 @@ final class ChangeLog implements ProjectChangesInterface {
   /**
    * The entity types the log covers.
    */
-  public const array TYPES = ['bb_ticket', 'bb_run', 'bb_thread', 'bb_comment'];
+  private const array TYPES = ['bb_ticket', 'bb_run', 'bb_thread', 'bb_comment'];
 
   /**
    * How long an entry is kept, in seconds.
@@ -64,14 +64,12 @@ final class ChangeLog implements ProjectChangesInterface {
   }
 
   /**
-   * Logs changed entities; an id without a stored entity is skipped.
-   *
-   * @param string $type
-   *   The entity type, one of self::TYPES.
-   * @param list<int> $ids
-   *   The entity ids.
+   * {@inheritdoc}
    */
   public function changed(string $type, array $ids): void {
+    if ($ids === [] || !in_array($type, self::TYPES, TRUE)) {
+      return;
+    }
     $this->write('changed', $type, $this->places($type, $ids));
   }
 

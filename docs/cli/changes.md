@@ -9,7 +9,8 @@
 Entries are kept for 30 days. `full_read: true` means that the log cannot tell all that you missed: `last` was left out, unknown or too old, or the server was updated. Read everything once more and go on from the new `last`.
 
 - The number is not a time and can skip values. Never calculate with it.
-- An entity can come again although you know its current state, for example a ticket whose run or comment changed.
+- An entity can come again although you know its current state, for example when it was saved without a change.
+- A new or changed comment or run is listed by itself; its ticket is not `changed` by it.
 - A ticket moved to another project is `deleted` for readers of the old one and `added` for readers of the new one. Its runs and comments are not listed, so read them with the ticket.
 - Projects you gain or lose are not listed. Compare `bakers_project_list`.
 

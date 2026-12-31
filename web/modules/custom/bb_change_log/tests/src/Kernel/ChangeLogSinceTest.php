@@ -162,6 +162,29 @@ final class ChangeLogSinceTest extends ChangeLogTestBase {
   }
 
   /**
+   * Nor is a review missed that is submitted while the assignee changes.
+   */
+  public function testTellsReviewSubmittedDuringTheAssignment(): void {
+    $ticket = $this->ticket('S-36');
+    $assignee = $this->account('assignee', ['skill_user']);
+    $this->addMembership($this->workspace, $assignee, ['contributor']);
+    $this->addMembership($this->entityTeam(), $assignee);
+    $review = $this->review($ticket);
+    $start = $this->current();
+    $ticket->set('assignee_user_id', $assignee->id())->save();
+    $assertTold = function (array $expected) use ($start, $assignee): void {
+      $this->container->get('entity_type.manager')->getAccessControlHandler('bb_comment')->resetCache();
+      $this->container->get('entity_type.manager')->getStorage('bb_comment')->resetCache();
+      self::assertEquals($expected, self::byUuid($this->log()->since($start, $assignee, 500)));
+    };
+    // The draft of someone else gives no line.
+    $assertTold([$ticket->uuid() => 'bb_ticket changed']);
+    // The other save, whose own entry the client was asked past already.
+    $this->container->get('database')->update('bb_comment')->fields(['review_state' => 'submitted'])->condition('id', $review->id())->execute();
+    $assertTold([$ticket->uuid() => 'bb_ticket changed', $review->uuid() => 'bb_comment changed']);
+  }
+
+  /**
    * The team of the actor's project.
    */
   private function entityTeam(): EntityInterface {

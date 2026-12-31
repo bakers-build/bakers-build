@@ -12,7 +12,10 @@ use Drupal\bb_core\Entity\BbCommentInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 
 /**
- * Logs what cache tags cannot tell: added, deleted and moved entities.
+ * Logs every ticket, run, thread and comment written through its storage.
+ *
+ * Whoever writes one past it reports the change itself, see
+ * \Drupal\bb_core\Claim\ProjectChangesInterface::changed().
  */
 final class ChangeLogHooks {
 
@@ -48,7 +51,17 @@ final class ChangeLogHooks {
   }
 
   /**
-   * Logs a move between projects, or the reviews a new assignee may now read.
+   * Logs a changed run, thread or comment.
+   */
+  #[Hook('bb_run_update')]
+  #[Hook('bb_thread_update')]
+  #[Hook('bb_comment_update')]
+  public function updated(ContentEntityInterface $entity): void {
+    $this->log->changed($entity->getEntityTypeId(), [(int) $entity->id()]);
+  }
+
+  /**
+   * Logs a changed ticket, and the reviews a new assignee may now read.
    *
    * A moved ticket is deleted for the old project and added to the new one; its
    * comments are not listed, because a client reads them with the ticket.
@@ -56,25 +69,23 @@ final class ChangeLogHooks {
   #[Hook('bb_ticket_update')]
   public function ticketUpdated(BbTicketInterface $ticket): void {
     $original = $ticket->getOriginal();
-    if (!$original instanceof BbTicketInterface) {
-      return;
-    }
-    if ($original->getProjectId() !== $ticket->getProjectId()) {
+    if ($original instanceof BbTicketInterface && $original->getProjectId() !== $ticket->getProjectId()) {
       $this->log->deleted($original);
       $this->log->added($ticket);
       return;
     }
-    if ((int) $original->get('assignee_user_id')->target_id === (int) $ticket->get('assignee_user_id')->target_id) {
+    $this->log->changed('bb_ticket', [(int) $ticket->id()]);
+    if (!$original instanceof BbTicketInterface
+      || (int) $original->get('assignee_user_id')->target_id === (int) $ticket->get('assignee_user_id')->target_id) {
       return;
     }
+    // Not by the state of the review: another save may be submitting it.
     $reviews = $this->entityTypeManager->getStorage('bb_comment')->getQuery()
       ->accessCheck(FALSE)
       ->condition('ticket_id', $ticket->id())
-      ->condition('review_state', ['submitted', 'rejected'], 'IN')
+      ->condition('status', 0)
       ->execute();
-    if ($reviews !== []) {
-      $this->log->changed('bb_comment', array_values(array_map('intval', $reviews)));
-    }
+    $this->log->changed('bb_comment', array_values(array_map('intval', $reviews)));
   }
 
   /**

@@ -109,7 +109,7 @@ abstract class ChangeLogTestBase extends BakersToolTestBase {
   }
 
   /**
-   * The stored rows as "type:id operation project", oldest first, once each.
+   * The stored rows as "type:id operation project", oldest first.
    *
    * @return list<string>
    *   The rows.
@@ -119,7 +119,7 @@ abstract class ChangeLogTestBase extends BakersToolTestBase {
     foreach ($this->container->get('database')->select('bb_change_log', 'l')->fields('l')->orderBy('id')->execute() as $row) {
       $rows[] = "$row->entity_type:$row->entity_id $row->operation $row->project_id";
     }
-    return array_values(array_unique($rows));
+    return $rows;
   }
 
   /**

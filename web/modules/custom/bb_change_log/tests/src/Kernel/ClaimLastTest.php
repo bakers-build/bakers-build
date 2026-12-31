@@ -135,7 +135,59 @@ final class ClaimLastTest extends ClaimKernelTestBase {
     self::assertInstanceOf(BbRunInterface::class, $run);
     self::assertNull($this->claimed($last));
     $run->set('state', 'done')->save();
+    $this->current();
+    self::assertSame(['bb_run' => [(int) $run->id()]], $this->container->get(ChangeLog::class)->changedSince((int) $this->conductor->get('project_id')->target_id, $last));
     self::assertSame($blocked->id(), $this->claimed($last), 'Its run has ended.');
+  }
+
+  /**
+   * A ticket is found when its run was deleted, which no longer names it.
+   */
+  public function testFindsTheTicketOfDeletedRuns(): void {
+    $ticket = $this->seedAssignedTicket('working');
+    $run = $this->claimSince(NULL)->run;
+    self::assertNotNull($run);
+    $last = $this->current();
+    self::assertNull($this->claimed($last));
+    $run->delete();
+    self::assertSame($ticket->id(), $this->claimed($last));
+  }
+
+  /**
+   * A ticket is found when someone asked to retry its failed runs.
+   */
+  public function testFindsTheTicketToRetry(): void {
+    $ticket = $this->seedAssignedTicket('working');
+    for ($i = 0; $i < 3; $i++) {
+      $this->seedRun($ticket, 'working', 'failed');
+    }
+    $empty = $this->claimSince(NULL);
+    self::assertNull($empty->run);
+    $this->container->get('bb_core.ticket_retry')->request($ticket);
+    self::assertSame($ticket->id(), $this->claimed($empty->last));
+  }
+
+  /**
+   * The place a claim takes on the machine changes the ticket.
+   */
+  public function testTellsThePlaceTaken(): void {
+    $machine = $this->container->get('entity_type.manager')->getStorage('bb_machine')->create([
+      'name' => 'place',
+      'host_key' => 'place',
+      'max_parallel' => 1,
+      'owner_user_id' => $this->conductor->get('owner_user_id')->target_id,
+    ]);
+    $machine->save();
+    $this->conductor->set('machine', $machine->id())->save();
+    $ticket = $this->seedAssignedTicket('working');
+    $last = $this->current();
+    $run = $this->claimSince(NULL)->run;
+    self::assertNotNull($run);
+    $this->current();
+    self::assertEquals(
+      ['bb_ticket' => [$ticket->id()], 'bb_run' => [$run->id()]],
+      $this->container->get(ChangeLog::class)->changedSince((int) $this->conductor->get('project_id')->target_id, $last),
+    );
   }
 
   /**

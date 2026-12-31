@@ -56,6 +56,8 @@ final class TicketClaimRules implements RunClaimRulesInterface {
    *   Checks the project and the conductor owner's access to it.
    * @param \Drupal\bb_core\Claim\ThreadBranchHold $threadBranch
    *   Whether an open thread works on the ticket's branch.
+   * @param \Drupal\bb_core\Claim\ProjectChangesInterface|null $changes
+   *   Learns of a taken place, which no entity hook tells.
    */
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -65,6 +67,7 @@ final class TicketClaimRules implements RunClaimRulesInterface {
     private readonly EventDispatcherInterface $dispatcher,
     private readonly ClaimProjectGuard $projectGuard,
     private readonly ThreadBranchHold $threadBranch,
+    private readonly ?ProjectChangesInterface $changes = NULL,
   ) {
   }
 
@@ -318,6 +321,7 @@ final class TicketClaimRules implements RunClaimRulesInterface {
       ...array_values($ticket->getCacheTagsToInvalidate()),
       ...array_values($ticket->getEntityType()->getListCacheTags()),
     ]);
+    $this->changes?->changed('bb_ticket', [(int) $ticket->id()]);
   }
 
   /**

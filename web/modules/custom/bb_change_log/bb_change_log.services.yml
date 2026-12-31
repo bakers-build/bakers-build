@@ -4,6 +4,3 @@ services:
   Drupal\bb_change_log\ChangeLog:
     public: true
   Drupal\bb_core\Claim\ProjectChangesInterface: '@Drupal\bb_change_log\ChangeLog'
-  Drupal\bb_change_log\ChangeTagsInvalidator:
-    tags:
-      - { name: cache_tags_invalidator }
