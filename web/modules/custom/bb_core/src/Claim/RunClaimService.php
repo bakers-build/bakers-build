@@ -247,6 +247,27 @@ final class RunClaimService {
     $this->expireStaleClaims($conductor);
 
     $candidates = $this->candidates($subject_types, $conductor, (int) $project_id, $exclude, $changed);
+    // A full machine gets no number: a place may free up in another project,
+    // which the number cannot tell.
+    return $this->claimFirst($candidates, $conductor, $lease_seconds, $follows_thread_labels) ?? new ClaimNextResult(last: $newest);
+  }
+
+  /**
+   * Claims the first candidate that can be claimed.
+   *
+   * @param iterable<\Drupal\bb_core\Entity\RunSubjectInterface> $candidates
+   *   The candidates in claim order.
+   * @param \Drupal\bb_core\Entity\BbConductorInterface $conductor
+   *   The conductor that claims.
+   * @param int|null $lease_seconds
+   *   Requested lease duration in seconds.
+   * @param bool $follows_thread_labels
+   *   Whether the conductor's client follows the labels of a thread.
+   *
+   * @return \Drupal\bb_core\Claim\ClaimNextResult|null
+   *   A run or a capacity refusal, or NULL when nothing is claimable.
+   */
+  private function claimFirst(iterable $candidates, BbConductorInterface $conductor, ?int $lease_seconds, bool $follows_thread_labels): ?ClaimNextResult {
     $withheld = NULL;
     foreach ($candidates as $candidate) {
       try {
@@ -261,8 +282,7 @@ final class RunClaimService {
         // Candidate raced away or failed a per-conductor dimension.
       }
     }
-    // A place may free up in another project, which this number cannot tell.
-    return $withheld === NULL ? new ClaimNextResult(last: $newest) : new ClaimNextResult(capacity: $withheld);
+    return $withheld === NULL ? NULL : new ClaimNextResult(capacity: $withheld);
   }
 
   /**

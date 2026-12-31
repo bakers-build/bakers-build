@@ -124,6 +124,10 @@ final class ChangeLog implements ProjectChangesInterface {
       return ['changes' => $this->lines($rows, $account), 'last' => $newest, 'more' => FALSE, 'full_read' => TRUE];
     }
     $rows = $query->condition('position', $last, '>')->orderBy('position')->execute()->fetchAll();
+    if (!$this->covers($last, $newest)) {
+      // Cron removed entries in the meantime.
+      return $this->since(NULL, $account, $limit);
+    }
     $more = count($rows) > $limit;
     $rows = array_slice($rows, 0, $limit);
     return [
@@ -146,9 +150,6 @@ final class ChangeLog implements ProjectChangesInterface {
    * {@inheritdoc}
    */
   public function changedSince(int $projectId, int $last): ?array {
-    if (!$this->covers($last, $this->highest())) {
-      return NULL;
-    }
     $rows = $this->database->select(self::TABLE, 'l')->distinct()->fields('l', ['entity_type', 'entity_id'])
       ->condition('project_id', $projectId)
       ->condition('position', $last, '>')
@@ -157,7 +158,8 @@ final class ChangeLog implements ProjectChangesInterface {
     foreach ($rows as $row) {
       $ids[$row->entity_type][] = (int) $row->entity_id;
     }
-    return $ids;
+    // Afterwards: cron may have removed entries in the meantime.
+    return $this->covers($last, $this->highest()) ? $ids : NULL;
   }
 
   /**
@@ -198,7 +200,9 @@ final class ChangeLog implements ProjectChangesInterface {
    * The lowest or highest number, optionally of the rows that match.
    */
   private function position(string $function, ?string $field = NULL, ?int $value = NULL, string $operator = '='): ?int {
-    $query = $this->database->select(self::TABLE, 'l')->isNotNull('position');
+    // Without a condition on the empty numbers, which MIN and MAX skip anyway:
+    // with it the database reads the whole index.
+    $query = $this->database->select(self::TABLE, 'l');
     if ($field !== NULL) {
       $query->condition($field, $value, $operator);
     }
@@ -231,6 +235,10 @@ final class ChangeLog implements ProjectChangesInterface {
           ->expression('position', "id + ($offset)")
           ->condition('id', $ids, 'IN')
           ->execute();
+        // Also renews it. Whoever lost it must not give out late numbers.
+        if (!$this->lock->acquire(self::TABLE)) {
+          return;
+        }
       }
       $hooks = $this->hooks();
       if ($this->state()['hooks'] !== $hooks) {
