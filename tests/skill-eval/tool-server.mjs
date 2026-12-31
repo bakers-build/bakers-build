@@ -394,6 +394,20 @@ export class Simulation {
     return { conductors: this.rows('conductors', []), next_offset: null };
   }
 
+  thread_list(args) {
+    this.project(args.project);
+    return { threads: this.rows('threads', []), next_offset: null };
+  }
+
+  // shortcut: a created thread is not listed or read back; add rows when a skill test needs that.
+  thread_create() {
+    return { uuid: '88888888-8888-4888-8888-888888888888', state: 'new' };
+  }
+
+  thread_start(args) {
+    return { uuid: args.thread, state: 'waiting' };
+  }
+
   // shortcut: fixture `templates` rows; no placeholder rendering, labels or target_state.
   ticket_template_run(args) {
     const template = this.rows('templates', []).find(t => t.uuid === args.template);

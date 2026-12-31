@@ -496,6 +496,26 @@ const WORKSPACE_A = 'cccccccc-0000-4000-8000-000000000003';
 /** The UUID of BB-1. */
 const EPIC = 'eeeeeeee-0000-4000-8000-000000000005';
 
+/** The runners of project A and B. */
+const RUNNER_A = 'dddddddd-0000-4000-8000-00000000000a';
+const RUNNER_B = 'dddddddd-0000-4000-8000-00000000000b';
+/** The thread a run holds; the others are plain, labelled, with a worktree or foreign. */
+const SELF = 'ffffffff-0000-4000-8000-000000000001';
+const THREADS: Record<string, object> = {
+  [SELF]: { project: PROJECT_A, labels: [], branch: null },
+  plain: { project: PROJECT_A, labels: [], branch: null },
+  labelled: { project: PROJECT_A, labels: ['agent:yolo'], branch: null },
+  worktree: { project: PROJECT_A, labels: [], branch: 'thread/0123456789ab' },
+  foreign: { project: PROJECT_B, labels: [], branch: null },
+};
+const THREAD_READS = ['bakers_thread_list', 'bakers_thread_read'];
+const THREAD_TOOLS = [
+  ...THREAD_READS,
+  ...['create', 'start', 'end', 'resume', 'update', 'delete'].map(
+    (t) => `bakers_thread_${t}`,
+  ),
+];
+
 /** A stand-in for the site's `/mcp`: three tickets in two projects. */
 function fakeSite(failLists = 0) {
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -576,6 +596,18 @@ function fakeSite(failLists = 0) {
           project,
         });
       }
+      if (name === 'tool_api__bakers_thread_read') {
+        // The site finds a UUID in any case and returns it as stored.
+        const uuid = String(args.thread).toLowerCase();
+        if (!THREADS[uuid]) throw new Error(`Thread ${uuid} does not exist.`);
+        return json({ uuid, ...THREADS[uuid] });
+      }
+      if (name === 'tool_api__bakers_conductor_list')
+        return json({
+          conductors: [
+            { uuid: args.project === PROJECT_A ? RUNNER_A : RUNNER_B },
+          ],
+        });
       if (name === 'tool_api__bakers_project_read') {
         const uuid = keyOf[String(args.project)] ?? args.project;
         return json({ uuid, key: 'K' });
@@ -1188,10 +1220,16 @@ describe('a thread on the bakers server', () => {
   const open = async (
     site = fakeSite(),
     ticket?: { uuid: string; epic: boolean },
+    thread?: { uuid: string; isolated: boolean },
   ) => {
-    const bound = ticket
-      ? { ...binding, project: { ...binding.project, ticket } }
-      : binding;
+    const bound = {
+      ...binding,
+      project: {
+        ...binding.project,
+        ...(ticket ? { ticket } : {}),
+        ...(thread ? { thread } : {}),
+      },
+    };
     server = await startToolServer({
       registry: await registry(),
       siteTools: {
@@ -1199,6 +1237,10 @@ describe('a thread on the bakers server', () => {
         list: async () => [
           ...(await site.list()),
           { name: 'tool_api__bakers_conductor_update', inputSchema: {} },
+          ...THREAD_TOOLS.map((t) => ({
+            name: `tool_api__${t}`,
+            inputSchema: { type: 'object' },
+          })),
         ],
       },
     });
@@ -1298,8 +1340,8 @@ describe('a thread on the bakers server', () => {
     await client.close();
   });
 
-  it('writes in its own project only, also when it creates a ticket', async () => {
-    const { client, site } = await open();
+  it('writes in its own project only, except for the tickets it creates', async () => {
+    const { client, site, sent } = await open();
     const call = (name: string, args: Record<string, unknown>) =>
       client.callTool({ name, arguments: args });
     expect(
@@ -1311,13 +1353,202 @@ describe('a thread on the bakers server', () => {
         args: { title: 'New', project: PROJECT_A },
       },
     ]);
-    for (const [name, args] of [
-      ['bakers_ticket_create', { title: 'New', project: 'XX' }],
-      ['bakers_ticket_update', { ticket: 'XX-9', title: 'x' }],
-      ['bakers_conductor_update', { conductor: 'c', autostart: true }],
-    ] as const)
-      expect((await call(name, args)).isError, name).toBe(true);
-    expect(site.calls.filter((c) => !c.name.endsWith('_read'))).toHaveLength(1);
+    const refused = async (name: string, args: Record<string, unknown>) => {
+      const before = sent(name).length;
+      const label = `${name} ${JSON.stringify(args)}`;
+      expect((await call(name, args)).isError, label).toBe(true);
+      expect(sent(name), label).toHaveLength(before);
+    };
+    // Nobody created XX-10 yet.
+    await refused('bakers_ticket_update', { ticket: 'XX-10', title: 'x' });
+    const elsewhere = { title: 'New', project: 'XX' };
+    await refused('bakers_ticket_create', { ...elsewhere, parent: 'BB-1' });
+    await refused('bakers_ticket_create', {
+      ...elsewhere,
+      blocked_by: ['BB-1'],
+    });
+    const created = { ...elsewhere, parent: 'XX-9' };
+    expect((await call('bakers_ticket_create', created)).isError).toBeFalsy();
+    expect(sent('bakers_ticket_create').at(-1)).toEqual(created);
+    const update = { ticket: 'XX-10', labels_add: ['auto'] };
+    expect((await call('bakers_ticket_update', update)).isError).toBeFalsy();
+    await refused('bakers_ticket_update', { ticket: 'XX-9', title: 'x' });
+    await refused('bakers_comment_create', { ticket: 'XX-9', body: 'x' });
+    await refused('bakers_ticket_transition', {
+      ticket: 'XX-10',
+      state: 'done',
+    });
+    await refused('bakers_conductor_update', {
+      conductor: 'c',
+      autostart: true,
+    });
+    await client.close();
+  });
+
+  it('makes its epic no parent of a ticket in another project', async () => {
+    const { client, sent } = await open(fakeSite(), { uuid: EPIC, epic: true });
+    for (const project of ['XX', 'BB'])
+      await client.callTool({
+        name: 'bakers_ticket_create',
+        arguments: { title: 'New', project },
+      });
+    expect(sent('bakers_ticket_create')).toEqual([
+      { title: 'New', project: 'XX' },
+      { title: 'New', project: 'BB', parent: EPIC },
+    ]);
+    await client.close();
+  });
+
+  const self = { uuid: SELF, isolated: false };
+  const threadCalls: Record<string, Record<string, unknown>> = {
+    bakers_thread_list: {},
+    bakers_thread_read: { thread: 'plain' },
+    bakers_thread_create: { conductor: RUNNER_A, title: 'New', context: 'a' },
+    bakers_thread_start: { thread: 'plain' },
+    bakers_thread_end: { thread: 'plain' },
+    bakers_thread_resume: { thread: 'plain' },
+    bakers_thread_update: { thread: 'plain', title: 'x', context: 'y' },
+    bakers_thread_delete: { thread: 'plain' },
+  };
+
+  it.each([
+    [
+      'a thread',
+      { ...binding, project: { ...binding.project, thread: self } },
+      THREAD_TOOLS,
+    ],
+    [
+      'an isolated thread',
+      {
+        ...binding,
+        project: { ...binding.project, thread: { ...self, isolated: true } },
+      },
+      THREAD_TOOLS.filter((t) => !/create|start|resume/.test(t)),
+    ],
+    ['a thread from before the update', binding, THREAD_READS],
+    ['a ticket run', runBinding(PROJECT_A), THREAD_READS],
+  ] as const)('lists and serves %s the same thread tools', async (_who, bound, served) => {
+    const site = fakeSite();
+    server = await startToolServer({
+      registry: await registry(),
+      siteTools: {
+        ...site,
+        list: async () =>
+          THREAD_TOOLS.map((t) => ({
+            name: `tool_api__${t}`,
+            inputSchema: { type: 'object' },
+          })),
+      },
+    });
+    const client = await connect(
+      server.url,
+      server.issueRunToken('run-1', bound),
+    );
+    const { tools } = await client.listTools();
+    expect(
+      tools.map((t) => t.name).filter((n) => n.startsWith('bakers_thread_')),
+    ).toEqual(served);
+    for (const [name, args] of Object.entries(threadCalls)) {
+      const { isError } = await client.callTool({ name, arguments: args });
+      expect(!isError, name).toBe(served.includes(name));
+      expect(
+        site.calls.some((c) => c.name === `tool_api__${name}`),
+        name,
+      ).toBe(served.includes(name) || name === 'bakers_thread_read');
+    }
+    await client.close();
+  });
+
+  it('gains no rights through the threads it opens or changes', async () => {
+    const { client, sent } = await open(fakeSite(), undefined, self);
+    const create = { conductor: RUNNER_A, title: 'New' };
+    for (const [tool, args, reason] of [
+      ['create', { ...create, worktree: true }, /worktree/],
+      ['create', { ...create, worktree: 'true' }, /worktree/],
+      ['create', { ...create, labels: ['agent:yolo'] }, /label/],
+      ['create', { ...create, labels: 'agent:yolo' }, /label/],
+      ['create', { ...create, conductor: RUNNER_B }, /runner/],
+      ['create', { title: 'New' }, /runner/],
+      ['create', { ...create, ticket: 'XX-9' }, /project/],
+      ['start', { thread: 'plain', labels: ['agent:yolo'] }, /label/],
+      ['start', { thread: 'labelled' }, /label/],
+      ['start', { thread: 'worktree' }, /worktree/],
+      ['resume', { thread: 'labelled' }, /label/],
+      ['resume', { thread: 'worktree' }, /worktree/],
+      ['update', { thread: 'labelled', context: 'x' }, /label/],
+      ['update', { thread: 'worktree', context: '' }, /worktree/],
+      ['update', { thread: 'labelled', ticket: 'BB-1' }, /label/],
+      ['update', { thread: 'worktree', ticket: 'BB-1' }, /worktree/],
+      ['update', { thread: 'plain', ticket: 'XX-9' }, /project/],
+      ['end', { thread: SELF }, /itself/],
+      ['delete', { thread: SELF.toUpperCase() }, /itself/],
+      ['update', { thread: SELF, context: 'x' }, /itself/],
+      ...['start', 'end', 'resume', 'delete'].map(
+        (t) => [t, { thread: 'foreign' }, /project/] as const,
+      ),
+      ['update', { thread: 'foreign', title: 'x' }, /project/],
+      ['end', {}, /thread/i],
+    ] as const) {
+      const name = `bakers_thread_${tool}`;
+      const label = `${name} ${JSON.stringify(args)}`;
+      expect(
+        await client.callTool({ name, arguments: args }),
+        label,
+      ).toMatchObject({
+        isError: true,
+        content: [{ text: expect.stringMatching(reason) }],
+      });
+      expect(sent(name), label).toEqual([]);
+    }
+    await client.close();
+  });
+
+  it('renames any thread of its project, itself too, and passes harmless values on', async () => {
+    const { client, sent } = await open(fakeSite(), undefined, self);
+    const allowed = [
+      ['update', { thread: SELF, title: 'x' }],
+      ['update', { thread: 'worktree', title: 'x' }],
+      ['end', { thread: 'labelled' }],
+      ['delete', { thread: 'worktree' }],
+      [
+        'create',
+        {
+          conductor: RUNNER_A,
+          title: 'N',
+          worktree: false,
+          labels: [],
+          ticket: 'BB-1',
+        },
+      ],
+    ] as const;
+    for (const [tool, args] of allowed) {
+      const name = `bakers_thread_${tool}`;
+      expect(
+        (await client.callTool({ name, arguments: args })).isError,
+        `${name} ${JSON.stringify(args)}`,
+      ).toBeFalsy();
+      expect(sent(name).at(-1)).toEqual(args);
+    }
+    await client.close();
+  });
+
+  it('shows no thread of another project', async () => {
+    const { client, sent } = await open(fakeSite(), undefined, self);
+    const call = (name: string, args: Record<string, unknown>) =>
+      client.callTool({ name, arguments: args });
+    expect(
+      await call('bakers_thread_read', { thread: 'foreign' }),
+    ).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringMatching(/another project/) }],
+    });
+    for (const args of [{ project: 'XX' }, { ticket: 'XX-9' }])
+      expect((await call('bakers_thread_list', args)).isError).toBe(true);
+    expect(sent('bakers_thread_list')).toEqual([]);
+    await call('bakers_thread_list', { ticket: 'BB-1' });
+    expect(sent('bakers_thread_list')).toEqual([
+      { ticket: 'BB-1', project: PROJECT_A },
+    ]);
     await client.close();
   });
 });

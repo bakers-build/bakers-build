@@ -49,6 +49,7 @@ final class ThreadReadToolTest extends ThreadToolTestBase {
       'conductor' => $this->runner->uuid(),
       'conductor_label' => 'My runner',
       'owner' => 'actor',
+      'context' => NULL,
       'labels' => ['agent:sonnet'],
       'reason' => NULL,
       'branch' => NULL,

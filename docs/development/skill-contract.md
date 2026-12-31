@@ -6,7 +6,7 @@ bakers.build ships no workflow engine and no loader. It ships skills, which are 
 
 ## Skills and references
 
-A skill is something that is *chosen*: by a person, by the ticket's `recipe` field, by a provision hint, or as a subagent's start. bakers.build ships nineteen:
+A skill is something that is *chosen*: by a person, by the ticket's `recipe` field, by a provision hint, as a subagent's start, or by the agent from its description. bakers.build ships twenty:
 
 | Skill | Chosen by |
 |---|---|
@@ -24,6 +24,7 @@ A skill is something that is *chosen*: by a person, by the ticket's `recipe` fie
 | `bb-init`, `bb-init-project`, `bb-create-project` | a person, for setup |
 | `bb-get-started`, its alias `bb-quick-start` | a person, for the quick start |
 | `bb-create-ticket`, `bb-scope-change`, `bb-prepare-time` | a person or a host, for a ticket or time proposals |
+| `bb-thread` | a person, for a thread; or the agent itself, to propose one when a conversation turns to a topic of its own |
 
 Everything that is only *read* is a reference of `bb-workflow`, under `bb-workflow/references/`: the four state files, read-ticket (including the run frame), ticket-writes (including comment publication), provisioning, verification, the browser surface, outtake, measurements, merge and the state write. A reference is not a skill and cannot be invoked.
 

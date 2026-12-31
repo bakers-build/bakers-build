@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { type ParsedKey, parseKeypress } from '@opentui/core';
 import { createTestRenderer } from '@opentui/core/testing';
-import { keyEventToKeys, pasteLine } from '../src/Kernel/key-input.js';
+import {
+  keyEventToKeys,
+  pasteBlock,
+  pasteLine,
+} from '../src/Kernel/key-input.js';
 
 /**
  * BB-326 — the cockpit's key vocabulary is OpenTUI's PARSED one, not the bytes.
@@ -348,5 +352,11 @@ describe('pasteLine', () => {
     ['\r\n\t ', ''],
   ])('%j becomes %j', (pasted, line) => {
     expect(pasteLine(bytes(pasted))).toBe(line);
+  });
+
+  test('a field of several lines keeps the line breaks', () => {
+    expect(pasteBlock(bytes(' one\r\n\r\x1b[31mtwo\x1b[0m\tx\x07\n'))).toBe(
+      'one\n\ntwo x',
+    );
   });
 });

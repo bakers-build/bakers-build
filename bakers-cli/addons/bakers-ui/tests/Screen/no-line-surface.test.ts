@@ -25,7 +25,7 @@ describe('the boundary is a renderable tree (BB-340 A1)', () => {
   const session = routes.createSession({ services: {}, nowSeconds: () => 0 });
   const screens = [...session.screens().values()];
 
-  it('registers thirty-four screens', () => {
+  it('registers thirty-five screens', () => {
     // The count is `src/Routing/routes.ts`'s own list. It is pinned so that a
     // screen added without a line in this suite fails here rather than being
     // silently unchecked. BB-377 added Users + three user-level screens.
@@ -53,7 +53,7 @@ describe('the boundary is a renderable tree (BB-340 A1)', () => {
     // The runner variant picker the project overview opens, 29 → 30.
     // The Threads tab, its create form and the thread detail, 30 → 33.
     // The ticket Threads tab, 33 → 34.
-    expect(screens).toHaveLength(34);
+    expect(screens).toHaveLength(35);
   });
 
   for (const screen of screens) {

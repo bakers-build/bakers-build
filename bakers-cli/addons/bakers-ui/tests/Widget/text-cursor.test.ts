@@ -186,3 +186,33 @@ it('the block belongs to the field that is active, never to another one', () => 
     'field-e-input-row',
   ]);
 });
+
+it('a bounded field shows the rows around its caret and says which', () => {
+  const bounded: FieldDecl = { ...field, maxRows: 3 };
+  const value = 'r1\nr2\nr3\nr4\nr5';
+  const at = (cursor: number, active = 0) =>
+    renderDeclaredFieldsTree(
+      [bounded],
+      { active, cursor, d: value },
+      {},
+      { width: 40 },
+    );
+  const shown = (cursor: number) =>
+    nodeById(at(cursor), 'field-d-input')?.props as Insertion;
+  expect(shown(0)).toMatchObject({ value: 'r1\nr2\nr3', caretOffset: 0 });
+  expect(shown(value.length)).toMatchObject({
+    value: 'r3\nr4\nr5',
+    caretOffset: 8,
+    height: 3,
+  });
+  expect(renderTree(at(value.length))[0]).toBe(
+    '▸ Description (lines 3–5 of 5):',
+  );
+  // Idle, it shows the beginning.
+  expect(renderTree(at(value.length, -1))).toEqual([
+    '  Description (lines 1–3 of 5):',
+    '    r1',
+    '    r2',
+    '    r3',
+  ]);
+});
