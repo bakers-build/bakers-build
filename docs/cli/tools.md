@@ -20,8 +20,6 @@ bakers tools [<global options>] [<wire name>] [--schema] [--data <json|@file>] [
 | `bakers tools <wire name> --data '<json>'` | Call it with inline JSON arguments |
 | `bakers tools <wire name> --param key=value` | Set one argument; repeatable, and wins over the same key in `--data` |
 
-Use `--data @file` for longer values.
-
 ## Global options
 
 | Option | Meaning |
@@ -35,11 +33,9 @@ Global options follow the subcommand: `bakers tools --connection staging`. [Conn
 
 ## Results and exit codes
 
-JSON on stdout, errors on stderr.
-
 | Exit | Meaning | Next |
 |---|---|---|
-| `0` | Success; JSON result on stdout | Use the result |
+| `0` | Success; JSON on stdout, errors on stderr | Use the result |
 | `1` | The tool refused (`E_TOOL`), e.g. an unknown ticket; the message names the cause | Correct only the arguments the message shows wrong |
 | `2` | Configuration error | `bakers config check --scope connection` |
 | `3` | Authentication: credentials missing, expired or rejected | `bakers auth status`, then `bakers auth login` |
@@ -89,6 +85,7 @@ Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and ret
 | `bakers_ticket_template_run` | `template` (UUID); optional `title`, `description`, `workflow`, `project`, `conductor`, `labels`, `target_state` | Run a ticket template |
 | `bakers_run_list` | `ticket`; `restartable` also `machine_id` or `conductor` | A ticket's runs, or [Restart runs](/addons/bakers-ui/tickets#restart-a-ticket) candidates |
 | `bakers_activity_list` | `ticket` or `project` | Its activity feed |
+| `bakers_change_list` | optional `last` (your previous call's number), `limit` (1 to 500) | [Changes](/cli/changes) since `last`; `full_read` when over 30 days old |
 | `bakers_comment_create` | `ticket`, `type`, `body` | Create a comment |
 | `bakers_metric_write` | `ticket`, `name`, `rows`; optional `label` | [Ticket metrics](/skills-and-workflows/ticket-metrics) |
 | `bakers_run_cancel` | `ticket`, `machine_id` or `runs`, `reason` | Cancel a ticket's active runs, your machine's, or the given `runs` (all or nothing) |
@@ -108,7 +105,7 @@ Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and ret
 
 An added blocker (identifier or UUID) must be readable, open, in the same project and free of cycles, or the call stores nothing. Read returns readable `blocked_by`, `parent`, `children` and `blocks` (tickets waiting for it) as `{identifier, title, state}`; create and update return `parent` and `base_branch`.
 
-Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: {uuid, name, mail} | null`; `mail` is null without permission to view that user’s mail. Unreadable ticket fields are not disclosed. Update also returns saved `links: [{uri, title}]`. Read/list return the canonical absolute `url` and stored `origin` (null when absent or not readable).
+Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: {uuid, name, mail} | null`; `mail` is null without permission to view that user’s mail. Unreadable ticket fields are not disclosed. Update also returns saved `links: [{uri, title}]`. `origin` is null when absent or not readable.
 
 `bakers_ticket_transition` changes state; the server maps the target state to an allowed transition and refuses an invalid one. Rich-text values, a ticket's `description` and a comment's `body`, are GitHub-flavored Markdown, tables included. Raw HTML, `<table>` included, is removed. `branch_name` on `bakers_ticket_create` makes a carrier ticket on a long-lived integration branch that its sub-tickets base on. Omitted, the server derives `feat/<identifier>-<title>`; either way it is frozen.
 

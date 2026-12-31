@@ -42,6 +42,23 @@ final class ThreadBranchHold {
   }
 
   /**
+   * The branches of these threads, which tickets may wait for.
+   *
+   * @param list<int> $threads
+   *   Thread ids.
+   *
+   * @return list<string>
+   *   Branch names.
+   */
+  public function branches(array $threads): array {
+    $loaded = $threads === [] ? [] : $this->entityTypeManager->getStorage('bb_thread')->loadMultiple($threads);
+    return array_values(array_filter(array_map(
+      static fn ($thread): ?string => $thread instanceof BbThread ? $thread->getBranchName() : NULL,
+      $loaded,
+    )));
+  }
+
+  /**
    * Whether the runner has yet to close a run of the thread.
    */
   public function hasUnclosedRun(BbThread $thread): bool {

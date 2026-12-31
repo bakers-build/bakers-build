@@ -1,0 +1,45 @@
+<?php
+
+/**
+ * @file
+ * Install hooks for bb_change_log.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_schema().
+ */
+function bb_change_log_schema(): array {
+  return [
+    'bb_change_log' => [
+      'description' => 'One row per added, changed or deleted ticket, run, thread or comment.',
+      'fields' => [
+        'id' => ['type' => 'serial', 'size' => 'big', 'not null' => TRUE],
+        'position' => [
+          'type' => 'int',
+          'size' => 'big',
+          'description' => 'The number clients ask from; empty until the committed row is first read.',
+        ],
+        'workspace_id' => [
+          'type' => 'int',
+          'unsigned' => TRUE,
+          'description' => 'The workspace at the time of writing; never decides access.',
+        ],
+        'project_id' => ['type' => 'int', 'unsigned' => TRUE],
+        'entity_type' => ['type' => 'varchar_ascii', 'length' => 32, 'not null' => TRUE],
+        'entity_id' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE],
+        'operation' => ['type' => 'varchar_ascii', 'length' => 7, 'not null' => TRUE],
+        'changed' => ['type' => 'int', 'size' => 'big', 'not null' => TRUE],
+        'uuid' => [
+          'type' => 'varchar_ascii',
+          'length' => 128,
+          'description' => 'Only of a deleted or moved entity, which can no longer be asked.',
+        ],
+      ],
+      'primary key' => ['id'],
+      'unique keys' => ['position' => ['position']],
+      'indexes' => ['project_position' => ['project_id', 'position']],
+    ],
+  ];
+}

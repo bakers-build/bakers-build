@@ -26,7 +26,9 @@ interface Harness {
   close: () => Promise<void>;
 }
 
-type Reply = { status: number; body: string } | 'drop';
+type Reply =
+  | { status: number; body: string; headers?: Record<string, string> }
+  | 'drop';
 
 let harness: Harness | undefined;
 
@@ -68,6 +70,7 @@ async function listen(
       }
       res.writeHead(result.status, {
         'Content-Type': 'application/vnd.api+json',
+        ...result.headers,
       });
       res.end(result.body);
     });
@@ -408,6 +411,34 @@ async function liveRemote() {
     plugins: [passthroughPlugin],
   } as never);
 }
+
+describe('claimNext number', () => {
+  const claim = { leaseSeconds: 300, conductorId: 'c1' };
+  const sent = () =>
+    harness?.captured.map(
+      (row) => JSON.parse(row.body.toString('utf8')).data.attributes.last,
+    );
+
+  it('sends last and returns the number of an empty answer', async () => {
+    harness = await listen(() => ({
+      status: 204,
+      body: '',
+      headers: { 'X-Bakers-Last': '42' },
+    }));
+    const remote = await liveRemote();
+    expect(await remote.claimNext(claim)).toEqual({ last: 42 });
+    expect(await remote.claimNext({ ...claim, last: 42 })).toEqual({
+      last: 42,
+    });
+    expect(sent()).toEqual([undefined, 42]);
+  });
+
+  it('returns null from a server without the number', async () => {
+    harness = await listen(() => ({ status: 204, body: '' }));
+    const remote = await liveRemote();
+    expect(await remote.claimNext(claim)).toBeNull();
+  });
+});
 
 describe('finalizeRun omission close', () => {
   it('falls back on a plain nginx HTTP 413 with two writes and no log in the fallback', async () => {

@@ -12,6 +12,7 @@ import type {
   AddonDefinitionV2,
   AddonRegistration,
   BbRemote,
+  ClaimEmpty,
   ClaimedRun,
   ClaimedThreadRun,
   ClaimOptions,
@@ -395,6 +396,8 @@ export class DrupalBbRemote implements BbRemote {
     private readonly selection?: BbProjectSelection,
     private readonly resolvedProjectId?: string,
     private readonly fetchRunLog: RunLogFetcher = throwingRunLogFetcher,
+    /** Filled by the transport: the client returns the body only. */
+    private readonly claimAnswer: { last?: number } = {},
   ) {}
 
   /** Asked for only when there are some: an older server refuses to include a field it does not have. */
@@ -474,7 +477,10 @@ export class DrupalBbRemote implements BbRemote {
 
   async claimNext(
     c: ClaimOptions,
-  ): Promise<ClaimedRun | ClaimedThreadRun | ClaimWithheld | null> {
+  ): Promise<
+    ClaimedRun | ClaimedThreadRun | ClaimWithheld | ClaimEmpty | null
+  > {
+    delete this.claimAnswer.last;
     const res = (await this.api.post('bakers/claim-next', {
       data: {
         attributes: {
@@ -490,6 +496,7 @@ export class DrupalBbRemote implements BbRemote {
             : {}),
           ...(c.acceptsThreadLabels ? { accepts_thread_labels: true } : {}),
           ...(c.acceptsThreadResume ? { accepts_thread_resume: true } : {}),
+          ...(c.last === undefined ? {} : { last: c.last }),
           ...(c.acceptsThreadContext ? { accepts_thread_context: true } : {}),
           machine_id: c.conductorId,
         },
@@ -533,7 +540,8 @@ export class DrupalBbRemote implements BbRemote {
           retryAt: null,
         };
       }
-      return null;
+      const { last } = this.claimAnswer;
+      return last === undefined ? null : { last };
     }
     const d = res.data;
     const rawId = d.attributes?.drupal_internal__id;
@@ -1506,16 +1514,26 @@ export function drupalRemote(): RemotePlugin {
       // here. Without this, a configured `@bakers-build/addon-workspace` (or any
       // other alterRequest plugin) was inert for the conductor's own remote —
       // a configuration that reads correctly and does nothing.
+      const http = createRunLogHttp(
+        config.site.base_url,
+        config.site.jsonapi_prefix,
+      );
+      const claimAnswer: { last?: number } = {};
       const context = await createBbConnectionContext(
         {
           site: config.site,
           plugins: config.plugins ?? [],
         },
         {
-          http: createRunLogHttp(
-            config.site.base_url,
-            config.site.jsonapi_prefix,
-          ),
+          http: {
+            async send(request) {
+              const response = await http.send(request);
+              // Only an empty claim answer has it.
+              const last = response.headers['x-bakers-last'];
+              if (last && /^\d+$/.test(last)) claimAnswer.last = Number(last);
+              return response;
+            },
+          },
         },
       );
       const remote = new DrupalBbRemote(
@@ -1523,6 +1541,7 @@ export function drupalRemote(): RemotePlugin {
         config.bakers,
         config.resolved_bakers?.projectId,
         createRunLogFetcher(context.http, context.auth, context.baseUrl),
+        claimAnswer,
       );
       // The site's tools for agent runs, on the same auth profile: the run never holds it.
       remote.siteTools = createToolClient({
