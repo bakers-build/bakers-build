@@ -47,7 +47,7 @@ final class BillingSheetsReadTest extends WorkTimeTestBase {
 
     $read = $this->sheets()->read($sheet);
     self::assertSame($sheet->uuid(), $read['uuid']);
-    self::assertSame('BS-' . date('Y') . '-0001', $read['number']);
+    self::assertSame('BS-' . gmdate('Y') . '-0001', $read['number']);
     self::assertSame('draft', $read['state']);
     self::assertNull($read['external_reference']);
     self::assertSame(['uuid' => $this->account()->uuid(), 'name' => 'Project work', 'external_id' => 'EXT-7'], $read['account']);
@@ -249,7 +249,7 @@ final class BillingSheetsReadTest extends WorkTimeTestBase {
    */
   public function testListYearIsTheYearOfTheNumber(): void {
     $workspace = (int) $this->fixtureWorkspace()->id();
-    $current = (int) date('Y');
+    $current = (int) gmdate('Y');
     self::assertSame([$current], $this->sheets()->years($workspace, NULL), 'The current year is offered without a sheet.');
     $this->numbered('BS-2024-0001', 'draft');
     $this->numbered('BS-2023-0009', 'voided');
