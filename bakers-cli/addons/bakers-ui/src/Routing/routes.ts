@@ -18,6 +18,7 @@ import { RunsScreen } from '../Entity/run/Screen/runs.js';
 import { WorkspaceMemberRunsScreen } from '../Entity/run/Screen/user-runs.js';
 import { ThreadCreateScreen } from '../Entity/thread/Screen/thread-create.js';
 import { ThreadDetailScreen } from '../Entity/thread/Screen/thread-detail.js';
+import { ThreadEditScreen } from '../Entity/thread/Screen/thread-edit.js';
 import { ThreadsScreen } from '../Entity/thread/Screen/threads.js';
 import { ConductorTicketsScreen } from '../Entity/ticket/Screen/conductor-tickets.js';
 import { EditAssignmentFormScreen } from '../Entity/ticket/Screen/edit-assignment-form.js';
@@ -108,6 +109,7 @@ const BUILT_IN: readonly ScreenClass[] = [
   ThreadsScreen,
   ThreadCreateScreen,
   ThreadDetailScreen,
+  ThreadEditScreen,
   RunDetailScreen,
   ConfirmDialogScreen,
 ];

@@ -15,6 +15,7 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Access\WorkspaceResolver;
 use Drupal\bb_core\Access\WorkspaceResolverInterface;
+use Drupal\bb_core\Claim\ProjectChangesInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\search_api\Plugin\search_api\datasource\ContentEntityTrackingManager;
 
@@ -24,8 +25,8 @@ use Drupal\search_api\Plugin\search_api\datasource\ContentEntityTrackingManager;
  * All steps run in one transaction; any failure rolls every write back and
  * runs the steps' rollback callbacks. Steps write scope columns directly, so
  * no entity hook fires: no activity, notification, webhook or run reaction.
- * Caches, the read scope and the ticket search index are refreshed after
- * the commit.
+ * Caches, the read scope, the ticket search index and the change log are
+ * brought up to date after the commit.
  */
 final class WorkspaceTransfer {
 
@@ -59,6 +60,8 @@ final class WorkspaceTransfer {
    *   The workspace resolver, whose memo is reset after the commit.
    * @param \Drupal\search_api\Plugin\search_api\datasource\ContentEntityTrackingManager|null $tracking
    *   Queues moved tickets for the search index; absent without Search API.
+   * @param \Drupal\bb_core\Claim\ProjectChangesInterface|null $changes
+   *   Learns of everything moved, which no entity hook tells.
    */
   public function __construct(
     iterable $steps,
@@ -69,6 +72,7 @@ final class WorkspaceTransfer {
     private readonly BbWorkspaceReadScopeInterface $readScope,
     private readonly WorkspaceResolverInterface $workspaceResolver,
     private readonly ?ContentEntityTrackingManager $tracking = NULL,
+    private readonly ?ProjectChangesInterface $changes = NULL,
   ) {
     $this->steps = [];
     foreach ($steps as $step) {
@@ -167,7 +171,7 @@ final class WorkspaceTransfer {
   }
 
   /**
-   * Drops stale caches and queues the moved tickets for the search index.
+   * Drops stale caches, reports what moved and reindexes the moved tickets.
    */
   private function refresh(TransferContext $context): void {
     $this->resetTouched($context);
@@ -180,6 +184,7 @@ final class WorkspaceTransfer {
       foreach ($ids as $id) {
         $tags[] = $type . ':' . $id;
       }
+      $this->changes?->changed($type, $ids);
     }
     $this->cacheTagsInvalidator->invalidateTags(array_values(array_unique($tags)));
     $this->readScope->reset();

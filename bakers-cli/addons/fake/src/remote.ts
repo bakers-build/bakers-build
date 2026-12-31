@@ -8,6 +8,7 @@ import type {
   AddonDefinitionV2,
   AddonRegistration,
   BbRemote,
+  ClaimEmpty,
   ClaimedRun,
   ClaimedThreadRun,
   ClaimOptions,
@@ -359,11 +360,15 @@ export class FakeBbRemote implements BbRemote {
 
   /** Every claim request, in order. */
   readonly claims: ClaimOptions[] = [];
+  /** The number of an empty answer; unset like a server that has none. */
+  last?: number;
 
   /** Mirrors the server: a ticket with a place gets its run, any other needs a free place. */
   async claimNext(
     claim: ClaimOptions,
-  ): Promise<ClaimedRun | ClaimedThreadRun | ClaimWithheld | null> {
+  ): Promise<
+    ClaimedRun | ClaimedThreadRun | ClaimWithheld | ClaimEmpty | null
+  > {
     this.claims.push(claim);
     const thread = claim.acceptsThreads ? this.threadQueue.shift() : undefined;
     if (thread) {
@@ -399,7 +404,9 @@ export class FakeBbRemote implements BbRemote {
           capacity: m.maxParallel,
           retryAt: null,
         }
-      : null;
+      : this.last === undefined
+        ? null
+        : { last: this.last };
   }
 
   /** The threads by uuid. */
@@ -409,6 +416,7 @@ export class FakeBbRemote implements BbRemote {
   /** Every claimed thread run as the server keeps it. */
   readonly threadRuns: (OpenThreadRun & {
     closed: boolean;
+    agent?: string;
     errorLog?: string;
     worktreeKept?: string;
     plugins?: RunPlugins;
@@ -434,11 +442,17 @@ export class FakeBbRemote implements BbRemote {
       };
     },
     openRuns: async () => this.threadRuns.filter((r) => !r.closed),
-    markRunning: async (uuid) => {
+    earlierRuns: async (uuid, runUuid) =>
+      this.threadRuns.filter(
+        (r) => r.threadUuid === uuid && r.runUuid !== runUuid,
+      ),
+    markRunning: async (uuid, attrs) => {
       const run = this.threadRun(uuid);
       // The server never revives an ended run.
       if (run.state !== 'claimed') throw new Error('the run has ended');
       run.state = 'running';
+      if (attrs?.agent) run.agent = attrs.agent;
+      if (attrs?.worktree_path) run.worktreePath = attrs.worktree_path;
     },
     markFailed: async (uuid, errorLog) => {
       const run = this.threadRun(uuid);

@@ -6,6 +6,7 @@ import { formatActionLadder } from '../../../../src/Component/footer-actions/ind
 import { createSessionStore } from '../../../../src/Data/session-store.js';
 import { ThreadCreateScreen } from '../../../../src/Entity/thread/Screen/thread-create.js';
 import { ThreadDetailScreen } from '../../../../src/Entity/thread/Screen/thread-detail.js';
+import { ThreadEditScreen } from '../../../../src/Entity/thread/Screen/thread-edit.js';
 import { ThreadsScreen } from '../../../../src/Entity/thread/Screen/threads.js';
 import { TicketDetailScreen } from '../../../../src/Entity/ticket/Screen/ticket-detail.js';
 import { TicketThreadsScreen } from '../../../../src/Entity/ticket/Screen/ticket-threads.js';
@@ -529,7 +530,7 @@ describe("the threads on a ticket's Overview", () => {
     expect(text()).toContain('Threads · newest 3');
     expect(text()).toContain('Why is the build slow? · cw-framework · running');
     expect(keys()).toContain('n new thread');
-    expect(screen.actionForInput('n', context)).toEqual({
+    expect(screen.actionForInput('n', context, context)).toEqual({
       type: 'navigate',
       routeId: 'thread.create',
       params: { ...PROJECT, ticketId: 'k1' },
@@ -625,7 +626,7 @@ describe("the threads on a ticket's Overview", () => {
     expect(calls('bakers_thread_list')).toEqual([]);
     expect(text()).not.toContain('Threads');
     expect(keys()).not.toContain('n new thread');
-    expect(screen.actionForInput('n', context)).toBeUndefined();
+    expect(screen.actionForInput('n', context, context)).toBeUndefined();
   });
 
   it("offer no create beside someone else's runner", async () => {
@@ -640,7 +641,7 @@ describe("the threads on a ticket's Overview", () => {
     );
     expect(text()).toContain('Why is the build slow?');
     expect(keys()).not.toContain('n new thread');
-    expect(screen.actionForInput('n', context)).toBeUndefined();
+    expect(screen.actionForInput('n', context, context)).toBeUndefined();
   });
 
   it('are left out when they cannot be read, and the page stays', async () => {
@@ -731,7 +732,8 @@ describe('the create form', () => {
     const at = where(context);
     const { screen, text } = await show(new ThreadCreateScreen(), at);
     type(screen, 'Why?', at);
-    press(screen, at, 'tab', 'right', 'down', ' ', 'right', 'right', ' ');
+    press(screen, at, 'tab', 'tab', 'right');
+    press(screen, at, 'down', ' ', 'right', 'right', ' ');
     expect(text()).toMatch(/Worktree:?\s+< yes >/);
     expect(text()).toContain('[x] agent:opus-high');
     expect(text()).toContain('[ ] docs');
@@ -751,8 +753,8 @@ describe('the create form', () => {
 
   it.each([
     ['Title', []],
-    ['Worktree', ['tab']],
-    ['Labels', ['tab', 'tab']],
+    ['Worktree', ['tab', 'tab']],
+    ['Labels', ['tab', 'tab', 'tab']],
   ])('creates with Enter from %s', async (_field, moves) => {
     const { context, calls } = open({ tools, labels: LABELS });
     const { screen } = await show(new ThreadCreateScreen(), context);
@@ -764,11 +766,28 @@ describe('the create form', () => {
     ]);
   });
 
+  it('breaks the line with Enter in Context and creates with Ctrl+S', async () => {
+    const { context, calls } = open({ tools, labels: LABELS });
+    const { screen } = await show(new ThreadCreateScreen(), context);
+    type(screen, 'Why?', context);
+    press(screen, context, 'tab');
+    type(screen, 'a', context);
+    press(screen, context, 'enter');
+    type(screen, 'b', context);
+    await settle();
+    expect(calls('bakers_thread_create')).toEqual([]);
+    press(screen, context, 'ctrl+s');
+    await settle();
+    expect(calls('bakers_thread_create')).toEqual([
+      { conductor: 'c1', title: 'Why?', context: 'a\nb' },
+    ]);
+  });
+
   it('is empty again when it is reopened', async () => {
     const { context } = open({ tools, labels: LABELS });
     const { screen, text } = await show(new ThreadCreateScreen(), context);
     type(screen, 'Why?', context);
-    press(screen, context, 'tab', 'right', 'tab', ' ');
+    press(screen, context, 'tab', 'tab', 'right', 'tab', ' ');
     screen.leave();
     screen.enter(context);
     await settle();
@@ -809,6 +828,32 @@ describe('the create form', () => {
     expect(back).toHaveBeenCalledOnce();
   });
 
+  it('keeps the line breaks of a pasted context, not of a title', async () => {
+    const { context, calls } = open({ tools });
+    const { screen, text } = await show(new ThreadCreateScreen(), context);
+    screen.handlePaste('Why so?', context, 'Why\nso?');
+    press(screen, context, 'tab');
+    screen.handlePaste('Goal State', context, 'Goal\nState');
+    expect(text()).toContain('Context');
+    press(screen, context, 'ctrl+s');
+    await settle();
+    expect(calls('bakers_thread_create')).toEqual([
+      { conductor: 'c1', title: 'Why so?', context: 'Goal\nState' },
+    ]);
+  });
+
+  it('refuses a context that is too long', async () => {
+    const { context, calls } = open({ tools });
+    const { screen, text } = await show(new ThreadCreateScreen(), context);
+    type(screen, 'Why?', context);
+    press(screen, context, 'tab');
+    screen.handlePaste('a'.repeat(8001), context);
+    press(screen, context, 'ctrl+s');
+    await settle();
+    expect(text()).toContain('8001');
+    expect(calls('bakers_thread_create')).toEqual([]);
+  });
+
   it('saves nothing without a title', async () => {
     const { context, calls } = open({ tools });
     const { screen, text } = await show(new ThreadCreateScreen(), context);
@@ -825,7 +870,7 @@ describe('the create form', () => {
     });
     const { screen, text } = await show(new ThreadCreateScreen(), context);
     type(screen, 'Why?', context);
-    press(screen, context, 'tab', 'right', 'tab', ' ', 'enter');
+    press(screen, context, 'tab', 'tab', 'right', 'tab', ' ', 'enter');
     await settle();
     expect(text()).toContain('not your runner');
     expect(back).not.toHaveBeenCalled();
@@ -875,6 +920,7 @@ describe('the thread detail', () => {
   const read = (over: Record<string, unknown> = {}) => ({
     bakers_thread_read: served(over),
     bakers_thread_end: { uuid: THREAD, state: 'ended' },
+    bakers_thread_resume: { uuid: THREAD, state: 'waiting' },
   });
 
   it('shows the facts and the name to look for, and no message', async () => {
@@ -930,17 +976,49 @@ describe('the thread detail', () => {
     ['another runner', {}, { conductor: 'c2' }],
     ['a deleted runner', {}, { conductor: null, conductor_label: null }],
     ['no checkout', { noCheckout: true }, {}],
-  ])('offers no end with %s', async (_name, site, over) => {
-    const { context } = open({ ...site, tools: read(over) });
+  ])('offers no end, resume or edit with %s', async (_name, site, over) => {
+    for (const state of ['running', 'ended']) {
+      const { context } = open({ ...site, tools: read({ ...over, state }) });
+      const { screen, keys } = await show(new ThreadDetailScreen(), context);
+      expect(keys()).not.toMatch(/(end|resume|edit) thread/);
+      for (const key of ['x', 'r', 'e'])
+        expect(screen.actionForInput(key, context)).toBeUndefined();
+    }
+  });
+
+  it('resumes an ended thread once it is confirmed, then shows the new state', async () => {
+    const { context, calls } = open({ tools: read({ state: 'ended' }) });
     const { screen, keys } = await show(new ThreadDetailScreen(), context);
-    expect(keys()).not.toContain('x end thread');
-    expect(screen.actionForInput('x')).toBeUndefined();
+    expect(keys()).toContain('r resume thread');
+    expect(screen.actionForInput('x', context)).toBeUndefined();
+    const action = screen.actionForInput('r', context) as {
+      result: ConfirmRequest;
+    };
+    const prompt = await action.result.prepare(context);
+    expect(prompt.message).toContain('Why is the build slow?');
+    expect(calls('bakers_thread_resume')).toEqual([]);
+    const result = await prompt.confirm?.(context, []);
+    expect(calls('bakers_thread_resume')).toEqual([{ thread: THREAD }]);
+    screen.receiveResult(result, context);
+    await settle();
+    expect(calls('bakers_thread_read')).toHaveLength(2);
+  });
+
+  it.each([
+    'new',
+    'waiting',
+    'running',
+  ])('offers no resume while the thread is %s', async (state) => {
+    const { context } = open({ tools: read({ state }) });
+    const { screen, keys } = await show(new ThreadDetailScreen(), context);
+    expect(keys()).not.toContain('resume thread');
+    expect(screen.actionForInput('r', context)).toBeUndefined();
   });
 
   it('ends the thread once it is confirmed, then shows the new state', async () => {
     const { context, calls } = open({ tools: read() });
     const { screen } = await show(new ThreadDetailScreen(), context);
-    const action = screen.actionForInput('x') as {
+    const action = screen.actionForInput('x', context) as {
       routeId: string;
       result: ConfirmRequest;
     };
@@ -953,5 +1031,180 @@ describe('the thread detail', () => {
     screen.receiveResult(result, context);
     await settle();
     expect(calls('bakers_thread_read')).toHaveLength(2);
+  });
+
+  it.each<[string, Site, Record<string, unknown>, boolean]>([
+    ['a new thread', {}, { state: 'new' }, true],
+    ['an ended thread', {}, { state: 'ended' }, true],
+    ['a waiting thread', {}, { state: 'waiting' }, false],
+    ['a running thread', {}, { state: 'running' }, false],
+    [
+      "a thread on someone else's runner",
+      { runner: { owner: 'someone' } },
+      { state: 'ended' },
+      false,
+    ],
+    // Who may do it is the server's answer: only the thread's own owner.
+    [
+      'a thread without a runner',
+      { noCheckout: true },
+      { state: 'ended', conductor: null, conductor_label: null },
+      true,
+    ],
+  ])('offers delete for %s only when it can be deleted (%#)', async (_name, site, over, offered) => {
+    const { context } = open({ ...site, tools: read(over) });
+    const { screen, keys } = await show(new ThreadDetailScreen(), context);
+    expect(keys().includes('d delete thread')).toBe(offered);
+    expect(screen.actionForInput('d', context) !== undefined).toBe(offered);
+  });
+
+  it.each([
+    ['goes back', true],
+    ['opens the list when there is nowhere to go back to', false],
+  ])('deletes the thread once it is confirmed, then %s', async (_name, went) => {
+    const { context, calls, back, navigate } = open({
+      tools: {
+        ...read({
+          state: 'ended',
+          worktree: '/w/t1',
+          worktree_reason: 'it holds unsaved work',
+        }),
+        bakers_thread_delete: {},
+      },
+    });
+    const { screen } = await show(new ThreadDetailScreen(), context);
+    const action = screen.actionForInput('d', context) as {
+      result: ConfirmRequest;
+    };
+    const prompt = await action.result.prepare(context);
+    expect(prompt.message).toContain('Why is the build slow?');
+    expect(prompt.detail).toContain('can no longer be resumed');
+    expect(prompt.detail).toContain('/w/t1');
+    expect(prompt.detail).toContain('it holds unsaved work');
+    expect(calls('bakers_thread_delete')).toEqual([]);
+    const result = await prompt.confirm?.(context, []);
+    expect(calls('bakers_thread_delete')).toEqual([{ thread: THREAD }]);
+    back.mockReturnValue(went);
+    screen.receiveResult(result, context);
+    expect(back).toHaveBeenCalledOnce();
+    if (went) expect(navigate).not.toHaveBeenCalled();
+    else
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(
+        'project.threads',
+        context.params,
+      );
+  });
+
+  it('names no worktree when none was kept', async () => {
+    const { context } = open({ tools: read({ state: 'ended' }) });
+    const { screen } = await show(new ThreadDetailScreen(), context);
+    const action = screen.actionForInput('d', context) as {
+      result: ConfirmRequest;
+    };
+    expect((await action.result.prepare(context)).detail).not.toContain(
+      'worktree',
+    );
+  });
+
+  it.each([
+    'new',
+    'waiting',
+    'running',
+    'ended',
+  ])('opens the edit form while the thread is %s', async (state) => {
+    const { context } = open({ tools: read({ state }) });
+    const { screen, keys } = await show(new ThreadDetailScreen(), context);
+    expect(keys()).toContain('e edit thread');
+    expect(screen.actionForInput('e', context)).toMatchObject({
+      type: 'navigate',
+      routeId: 'thread.edit',
+      params: { threadId: THREAD },
+    });
+  });
+});
+
+describe('the edit form', () => {
+  const tools = (over: Record<string, unknown>, update: unknown = {}) => ({
+    bakers_thread_read: served(over),
+    bakers_thread_update: update,
+  });
+  const press = (
+    screen: ThreadEditScreen,
+    context: ScreenContext,
+    ...keys: string[]
+  ) => {
+    for (const key of keys) screen.handleInput(key, context);
+  };
+
+  it('changes title and context of a new thread', async () => {
+    const { context, back, calls } = open({
+      tools: tools({ state: 'new', context: 'Goal' }),
+    });
+    const { screen, text } = await show(new ThreadEditScreen(), context);
+    expect(text()).toContain('Goal');
+    press(screen, context, '!', 'tab', 'enter');
+    screen.handlePaste('a b', context, 'a\nb');
+    press(screen, context, 'ctrl+s', 'ctrl+s');
+    await settle();
+    expect(calls('bakers_thread_update')).toEqual([
+      {
+        thread: THREAD,
+        title: 'Why is the build slow?!',
+        context: 'Goal\na\nb',
+      },
+    ]);
+    expect(back).toHaveBeenCalledExactlyOnceWith({ type: 'thread-moved' });
+  });
+
+  it('changes only the title once the thread was started', async () => {
+    const { context, calls } = open({
+      tools: tools({ state: 'running', context: 'Goal' }),
+    });
+    const { screen, text } = await show(new ThreadEditScreen(), context);
+    expect(text()).not.toContain('Goal');
+    press(screen, context, '!', 'enter');
+    await settle();
+    expect(calls('bakers_thread_update')).toEqual([
+      { thread: THREAD, title: 'Why is the build slow?!' },
+    ]);
+  });
+
+  it('writes nothing when nothing changed or the form is closed', async () => {
+    const { context, calls } = open({ tools: tools({ state: 'new' }) });
+    const { screen } = await show(new ThreadEditScreen(), context);
+    press(screen, context, 'ctrl+s');
+    expect(screen.takeAction()).toEqual({ type: 'back' });
+    press(screen, context, '!', 'escape');
+    expect(screen.takeAction()).toEqual({ type: 'back' });
+    await settle();
+    expect(calls('bakers_thread_update')).toEqual([]);
+  });
+
+  it('refuses an empty title and a context that is too long', async () => {
+    const { context, calls } = open({
+      tools: tools({ state: 'new', title: 'a' }),
+    });
+    const { screen, text } = await show(new ThreadEditScreen(), context);
+    press(screen, context, 'backspace', 'ctrl+s');
+    expect(text()).toContain('Enter a title.');
+    press(screen, context, 'a', 'tab');
+    screen.handlePaste('a'.repeat(8001), context);
+    press(screen, context, 'ctrl+s');
+    expect(text()).toContain('8001');
+    await settle();
+    expect(calls('bakers_thread_update')).toEqual([]);
+  });
+
+  it("keeps the entries beside the site's refusal", async () => {
+    const { context, back } = open({
+      tools: tools({ state: 'new' }, new Error('the thread was started')),
+    });
+    const { screen, text } = await show(new ThreadEditScreen(), context);
+    press(screen, context, '!', 'ctrl+s');
+    await settle();
+    expect(text()).toContain('the thread was started');
+    press(screen, context, 'tab'); // the field in use draws itself, not as text
+    expect(text()).toContain('slow?!');
+    expect(back).not.toHaveBeenCalled();
   });
 });

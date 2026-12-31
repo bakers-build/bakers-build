@@ -92,14 +92,14 @@ Set `execution: simulated-tools`, select the matching call profile and provide `
 
 Profiles receive `checkOutput(fixture, output, { tool_trace })` and optionally export `diagnose` with the same arguments; [Add a skill test](add-skill-test.md) lists the shared helpers. Trace rows contain `tool`, `arguments` and `result` with exit code, stdout and stderr. Like the CLI, the simulator prints the tool's structured output as JSON text; `calls(context, files)` in `call-utils.mjs` turns each row into a tool `name` and its `args` (resolving `--data @file` against fixture files and earlier `write_file` rows), and `payload()`, `cliError()`, `refused()` and `uncertain()` read the result. An intentionally changed replay trace needs its own hash plus `negative_control.reason` and `parent_tool_trace_sha256`; never edit the original generation trace. Ordinary output mutation remains supported separately.
 
-Permanent tests live in `core/tests/workflow/skill-tool-calls.test.ts` and the shared runner suite. Python tests exercise the actual stdio protocol and isolation checks. CI runs real Promptfoo under the offline network/process guard, with no model calls.
+Permanent tests live in `core/tests/workflow/skill-tool-calls.test.ts` and the shared runner suite. `tests/skill-eval/*.test.mjs` exercise the actual stdio protocol and isolation checks. CI runs real Promptfoo under the offline network/process guard, with no model calls.
 
 ## Remote prior-art cases
 
 `qualify-prior-art-base-*` and `merge-prior-art-base-*` cover negative, hit and error paths.
 Their fixture-only `git(argv)`/`glab(argv)` tools return declared responses and reject other
 commands; nothing executes on the host. Profiles assert search/probe evidence, reporting and
-merge/publication order. Python tests verify Git semantics in disposable local repositories.
+merge/publication order. `tool-calls.test.mjs` verifies Git semantics in disposable local repositories.
 
 ## Check the real CLI
 

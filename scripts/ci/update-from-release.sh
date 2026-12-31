@@ -143,6 +143,8 @@ $runners = $types->getStorage("bb_conductor")->loadByProperties(["conductor_id" 
 $runner = reset($runners) ?: throw new \RuntimeException("runner lost");
 $unknown = [$runner->get("executor")->value, $run->get("executor")->value, $run->get("runtime")->value];
 $unknown === [NULL, NULL, NULL] ?: throw new \RuntimeException("executor or runtime not empty: " . json_encode($unknown));
+// A thread has a context after the update; the query fails without its column.
+$types->getStorage("bb_thread")->getQuery()->accessCheck(FALSE)->condition("context", "x")->execute() === [] ?: throw new \RuntimeException("a thread got a context");
 // bakers builds the private network address from the state; the direct one is stored.
 foreach (["update-own" => [NULL, TRUE, "ssh://bakers@bb-update-own"], "update-direct" => ["ssh://user@100.64.0.10:22", FALSE, "ssh://user@100.64.0.10:22"]] as $host_key => $expected) {
   $machines = $types->getStorage("bb_machine")->loadByProperties(["host_key" => $host_key]);

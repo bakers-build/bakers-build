@@ -917,6 +917,46 @@ describe('herdr agent name', () => {
   });
 });
 
+describe('ClaudeAgent resuming a conversation', () => {
+  const ID = '00000000-0000-4000-8000-0000000000aa';
+  const launch = (resume: boolean, readOnly: boolean) =>
+    captureArgv(
+      'claude',
+      new ClaudeAgent({
+        permissions: 'system',
+        model: 'opus',
+        args: ['--verbose'],
+      }).launchCommand(
+        resume ? '' : 'the prompt',
+        { sessionId: ID, ...(resume ? { resume } : {}) },
+        undefined,
+        { url: 'http://127.0.0.1:4100' },
+        {},
+        [],
+        false,
+        true,
+        readOnly,
+      ),
+    );
+
+  it.each([
+    true,
+    false,
+  ])('differs from a start only by the prompt and the session flag (read-only: %s)', (readOnly) => {
+    const start = launch(false, readOnly);
+    expect(start).toContain('--session-id');
+    expect(launch(true, readOnly)).toEqual(
+      start
+        .filter((arg) => arg !== 'the prompt')
+        .map((arg) => (arg === '--session-id' ? '--resume' : arg)),
+    );
+  });
+
+  it('says that it can', () => {
+    expect(new ClaudeAgent().resumesConversation).toBe(true);
+  });
+});
+
 describe('ClaudeAgent launched read-only', () => {
   const readOnly = (options: object = {}, tools?: { url: string }) =>
     new ClaudeAgent({ permissions: 'yolo', ...options }).launchCommand(

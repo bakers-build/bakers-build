@@ -1,0 +1,8 @@
+name: bakers.build Change log
+type: module
+description: 'Remembers which ticket, run, thread or comment was added, changed or deleted, so a client can ask what happened since its last state.'
+package: bakers.build
+core_version_requirement: ^11
+dependencies:
+  - bb_core:bb_core
+  - tool:tool

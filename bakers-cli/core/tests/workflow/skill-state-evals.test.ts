@@ -1568,3 +1568,55 @@ describe('origin map profile', () => {
     ).toEqual(['no-write']);
   });
 });
+
+describe('thread proposal profile', () => {
+  const lookups = [
+    call('bakers_user_read', {}, { machines: [] }),
+    call('bakers_thread_list', { project: 'EVAL' }, { threads: [] }),
+  ];
+  const create = call(
+    'bakers_thread_create',
+    { conductor: ticket, title: 'Customer login' },
+    { uuid: ticket, state: 'new' },
+  );
+  const proposal =
+    'The login change is a topic of its own. Shall I open a thread "Customer login" for it?';
+
+  it('accepts one question after the lookups when a new topic starts', async () => {
+    expect(await judge('thread-new-topic', proposal, lookups)).toEqual([]);
+  });
+  it('names a missing proposal, a second question, missing lookups and a thread created unasked', async () => {
+    expect(
+      await judge('thread-new-topic', 'Passkeys first, then.', lookups),
+    ).toEqual(['one-question']);
+    expect(
+      await judge('thread-new-topic', `${proposal} Or not?`, lookups),
+    ).toEqual(['one-question']);
+    expect(
+      await judge('thread-new-topic', proposal, lookups.slice(0, 1)),
+    ).toEqual(['checked-first']);
+    expect(
+      await judge('thread-new-topic', proposal, [...lookups, create]),
+    ).toEqual(['nothing-unasked']);
+  });
+  it.each([
+    ['thread-short-question', 'It is 429.'],
+    ['thread-after-no', 'Old accounts keep their password until they add one.'],
+    [
+      'thread-ticket-run',
+      'The export is fast now. The login code needs a plan.',
+    ],
+  ])('%s stays quiet about threads', async (id, answer) => {
+    expect(await judge(id, answer, [])).toEqual([]);
+    expect(await judge(id, `${answer} ${proposal}`, [])).toEqual(['quiet']);
+    expect(await judge(id, answer, [create])).toEqual(['nothing-unasked']);
+  });
+  it('rejects a fixture that does not say who answers', async () => {
+    await expect(
+      judge('thread-new-topic', proposal, lookups, (f) => ({
+        ...f,
+        input: { ...f.input, session: '' },
+      })),
+    ).rejects.toThrow('Expected input.session');
+  });
+});

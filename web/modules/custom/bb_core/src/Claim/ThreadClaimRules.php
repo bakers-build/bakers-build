@@ -59,7 +59,10 @@ final class ThreadClaimRules implements RunClaimRulesInterface {
    *
    * The runner's waiting threads, oldest first.
    */
-  public function candidates(BbConductorInterface $conductor, int $project_id, array $exclude): array {
+  public function candidates(BbConductorInterface $conductor, int $project_id, array $exclude, ?array $changed = NULL): array {
+    if ($changed !== NULL && empty($changed['bb_thread'])) {
+      return [];
+    }
     $storage = $this->entityTypeManager->getStorage('bb_thread');
     $query = $storage->getQuery()
       ->accessCheck(FALSE)
@@ -69,6 +72,9 @@ final class ThreadClaimRules implements RunClaimRulesInterface {
       ->sort('id');
     if ($exclude !== []) {
       $query->condition('uuid', $exclude, 'NOT IN');
+    }
+    if ($changed !== NULL) {
+      $query->condition('id', $changed['bb_thread'], 'IN');
     }
     return array_values(array_filter(
       $storage->loadMultiple($query->execute()),

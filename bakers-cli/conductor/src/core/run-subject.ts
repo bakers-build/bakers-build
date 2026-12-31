@@ -46,6 +46,16 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
     return false;
   }
 
+  /** Whether the workspace's path is recorded before the agent starts, not only once it runs. */
+  get recordsPathEarly(): boolean {
+    return true;
+  }
+
+  /** The agent's own ID of the conversation this run goes on with; none: it begins one. */
+  get conversation(): string | undefined {
+    return undefined;
+  }
+
   get state(): string {
     return this.run.stateAtStart;
   }
@@ -92,6 +102,11 @@ export abstract class RunSubject<R extends ClaimedRunBase = ClaimedRunBase> {
     _clone: NonNullable<EnsuredWorkspace['clone']>,
     _locked: string[],
   ): string {
+    return '';
+  }
+
+  /** The end of the prompt, after everything else it says. */
+  contextNote(): string {
     return '';
   }
 

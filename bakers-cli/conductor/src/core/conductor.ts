@@ -146,6 +146,8 @@ function isReservedEnvKey(key: string): boolean {
 
 /** The longest wait between claims the server refuses (426). */
 const MAX_CLAIM_BACKOFF_MS = 300_000;
+/** How long the runner relies on the server telling what changed before it has everything searched. */
+const SEARCH_ALL_MS = 60_000;
 
 /** A portable environment variable name. */
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -420,6 +422,10 @@ export class Conductor {
    * shortcut: in memory, so a restart costs one more failed run before the hold returns; persist beside the frozen-state file if that matters.
    */
   private readonly heldTickets = new Map<string, DispatchBlocked>();
+  /** The number of the last empty claim answer, and the held tickets it left out. */
+  private claimNumber: { last: number; held: string } | undefined;
+  /** When a claim without a number last found nothing. */
+  private searchedAllAt = 0;
   /** The holds shown on their tickets. */
   private readonly holdNotices: HoldNotices;
 
@@ -1030,6 +1036,16 @@ export class Conductor {
     // next runs of the tickets it has. Ask until nothing is left or it refuses.
     while (capacity && !withheld) {
       let run: Awaited<ReturnType<BbRemote['claimNext']>>;
+      // Not the time of day, which can be set back.
+      const askedAt = performance.now();
+      const held = [...this.heldTickets.keys()].join();
+      // A released ticket has not changed, and once a minute everything is
+      // searched for what the server's log cannot tell.
+      const last =
+        this.claimNumber?.held === held &&
+        askedAt - this.searchedAllAt < SEARCH_ALL_MS
+          ? this.claimNumber.last
+          : undefined;
       try {
         run = await this.remote.claimNext({
           leaseSeconds: this.config.lease_seconds,
@@ -1038,8 +1054,14 @@ export class Conductor {
             ? { excludeTickets: [...this.heldTickets.keys()] }
             : {}),
           ...(this.remote.threads
-            ? { acceptsThreads: true, acceptsThreadLabels: true }
+            ? {
+                acceptsThreads: true,
+                acceptsThreadLabels: true,
+                acceptsThreadResume: true,
+                acceptsThreadContext: true,
+              }
             : {}),
+          ...(last === undefined ? {} : { last }),
         });
       } catch (err) {
         if (!(err instanceof HttpError) || err.status !== 426) throw err;
@@ -1052,7 +1074,11 @@ export class Conductor {
         this.claimsRefusedUntil = 0;
         this.logger.info({ conductorId: this.id }, 'claims accepted again');
       }
-      if (!run) break;
+      if (!run || 'last' in run) {
+        this.claimNumber = run ? { last: run.last, held } : undefined;
+        if (last === undefined) this.searchedAllAt = askedAt;
+        break;
+      }
       if ('reason' in run) {
         withheld = true;
         this.logger.info(
@@ -1247,7 +1273,13 @@ export class Conductor {
       ) {
         const { branchName } = await threads.placeOf(threadUuid);
         // Without one it stood in its ticket's worktree, which stays as it is.
-        if (branchName) {
+        // A resume records the path before it makes a worktree, so without a path
+        // it is a kept one whose agent never ran, or one of someone else.
+        if (
+          branchName &&
+          (worktreePath ||
+            !(await threads.earlierRuns(threadUuid, runUuid)).length)
+        ) {
           kept = await this.serialGit(() =>
             removeThreadWorktree(
               this.threadWorktrees(),
@@ -2731,6 +2763,7 @@ export class Conductor {
     chosen: ResolvedAgent,
     subject: RunSubject,
     secrets: Record<string, string>,
+    workspacePath: string,
   ): Promise<{ env: Record<string, string>; args: string[] }> {
     const marketplaces = this.config.marketplaces ?? [];
     const harness = chosen.agent.id;
@@ -2762,7 +2795,12 @@ export class Conductor {
     Object.assign(entry, { state: 'on', hash, home, marketplaces });
     let launch: PluginLaunch;
     try {
-      launch = await chosen.agent.installPlugins(marketplaces, home, secrets);
+      launch = await chosen.agent.installPlugins(
+        marketplaces,
+        home,
+        secrets,
+        workspacePath,
+      );
       // A host install used the person's own config dir, not this home.
       if (launch.home === 'host') {
         delete entry.hash;
@@ -2770,6 +2808,7 @@ export class Conductor {
       }
       Object.assign(entry, {
         outcome: launch.home,
+        ...(launch.versions ? { versions: launch.versions } : {}),
         ...(launch.trust_bypass?.length
           ? { trust_bypass: launch.trust_bypass }
           : {}),
@@ -2831,7 +2870,8 @@ export class Conductor {
     const env = await subject.env(chosen.agent);
     const ws = await subject.ensureWorkspace(this.runtimePlugin(run.runUuid));
     at.worktree = ws.path;
-    await subject.runs.saveWorktree?.(run.runUuid, ws.path);
+    if (subject.recordsPathEarly)
+      await subject.runs.saveWorktree?.(run.runUuid, ws.path);
     // The record is the host's alone.
     if (ws.clone) saveRunClone({ ...ws.clone, runtime: runtime.alias });
     if (ws.clone?.stash || ws.clone?.setAside)
@@ -2905,6 +2945,7 @@ export class Conductor {
     if (prompt && runtimeText) prompt += `\n\n${runtimeText}`;
     if (prompt && ws.clone)
       prompt += subject.cloneNote(ws.clone, this.lockedOf(run.runUuid));
+    if (prompt) prompt += subject.contextNote();
     // BB-473 review round 2 (Critical 1): pinning the run's own UUID
     // unconditionally makes a re-dispatch of the same run — an existing,
     // supported path (see the cleanupRun comment above) — fail to launch,
@@ -2932,9 +2973,12 @@ export class Conductor {
         break;
       }
     }
-    const identity = pinnedSessionId
-      ? { sessionId: pinnedSessionId }
-      : undefined;
+    const { conversation } = subject;
+    const identity = conversation
+      ? { sessionId: conversation, resume: true }
+      : pinnedSessionId
+        ? { sessionId: pinnedSessionId }
+        : undefined;
     // BB-473 round 4 (review round 3, Critical 1): captured BEFORE
     // `startRun` so it precedes any transcript the agent is about to write —
     // re-stamped into `bb_run.started_at` on every dispatch, including a
@@ -2971,7 +3015,12 @@ export class Conductor {
     };
     // The runtime needs the secrets to prepare; the env additions depend on what it prepared.
     const { secrets } = resolveRunEnv(envInput);
-    const plugins = await this.installPlugins(chosen, subject, secrets);
+    const plugins = await this.installPlugins(
+      chosen,
+      subject,
+      secrets,
+      ws.path,
+    );
     Object.assign(env, plugins.env);
     const agentInfo = {
       ...(chosen.agent.installCommand

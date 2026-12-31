@@ -63,10 +63,17 @@ export {
 } from './plugins/agent-args.js';
 export {
   ensureHome,
+  ensurePlugins,
   homeKey,
   homePath,
+  type InstalledPlugin,
   lock,
   type MarketplaceDeclaration,
+  type PluginHarness,
+  pluginCommand,
+  remoteCommits,
+  sameRepo,
+  updatePlugins,
   validateMarketplaces,
 } from './plugins/agent-home.js';
 export type { CommandRunOptions, EnvCommand } from './plugins/commands.js';
@@ -142,6 +149,7 @@ export type {
   AddonDefinitionV2,
   AddonRegistration,
   BbRemote,
+  ClaimEmpty,
   ClaimedRun,
   ClaimedRunBase,
   ClaimedThreadRun,
@@ -149,6 +157,7 @@ export type {
   ClaimWithheld,
   ConductorRegistration,
   ConductorStatus,
+  EarlierThreadRun,
   FinalizableRun,
   FrozenTicket,
   InboxMessage,

@@ -8,6 +8,7 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
 use Drupal\Core\KeyValueStore\KeyValueFactoryInterface;
 use Drupal\Core\KeyValueStore\KeyValueStoreInterface;
+use Drupal\bb_core\Claim\ProjectChangesInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 
 /**
@@ -28,6 +29,7 @@ final class TicketRetry {
     KeyValueFactoryInterface $keyValueFactory,
     private readonly TimeInterface $time,
     private readonly CacheTagsInvalidatorInterface $cacheTagsInvalidator,
+    private readonly ?ProjectChangesInterface $changes = NULL,
   ) {
     $this->store = $keyValueFactory->get('bb_core.run_retry');
   }
@@ -36,11 +38,12 @@ final class TicketRetry {
    * Records the retry request of the ticket, now.
    *
    * Invalidates the ticket's cache tags: the failing stall reason it lifts is
-   * cached with them.
+   * cached with them. Reports the ticket, so its runner searches it again.
    */
   public function request(BbTicketInterface $ticket): void {
     $this->store->set((string) $ticket->id(), $this->time->getRequestTime());
     $this->cacheTagsInvalidator->invalidateTags($ticket->getCacheTagsToInvalidate());
+    $this->changes?->changed('bb_ticket', [(int) $ticket->id()]);
   }
 
   /**

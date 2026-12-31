@@ -238,9 +238,10 @@ export interface Screen {
   /**
    * BAKERS-547: a bracketed paste, already one clean line. It is TEXT, never
    * keys, so a pasted `q` cannot quit; only an open text field takes it.
-   * Returns true when the text was taken.
+   * Returns true when the text was taken. `block` is the same text with its
+   * line breaks, for a field of several lines.
    */
-  handlePaste?(text: string, context: ScreenContext): boolean;
+  handlePaste?(text: string, context: ScreenContext, block?: string): boolean;
   /**
    * BB-285: the ONE capability declaration — "I can re-read my data". Its
    * PRESENCE is the opt-in: the kernel binds `R` and renders the footer hint

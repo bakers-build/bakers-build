@@ -125,6 +125,53 @@ final class ThreadClaimTest extends ClaimKernelTestBase {
   }
 
   /**
+   * A runner that does not know resume would open a new conversation.
+   */
+  public function testTooOldRunnerEndsResumedThreadWithTheReason(): void {
+    $accepts = ['accepts_threads' => TRUE, 'accepts_thread_labels' => TRUE, 'accepts_thread_worktrees' => TRUE];
+    $claim = fn (array $attributes): int => $this->claimResource()->process($this->claimRequest($accepts + $attributes))->getStatusCode();
+    foreach ([$this->waitingThread(), $this->waitingWorktreeThread()] as $thread) {
+      self::assertSame(201, $claim([]), 'A first start needs no attribute.');
+      $this->endAndClose($this->newestRun($thread));
+
+      $this->threads()->resume($thread, $this->runnerOwner());
+      self::assertSame(204, $claim(['accepts_thread_resume' => 'yes']));
+      self::assertSame('ended', $this->threadState($thread));
+      $run = $this->newestRun($thread);
+      self::assertSame(['failed', TRUE], [$run->getRunState(), $run->isClosed()]);
+      self::assertStringContainsString('Update the runner', (string) $run->failureReason());
+
+      $this->threads()->resume($thread, $this->runnerOwner());
+      self::assertSame(201, $claim(['accepts_thread_resume' => TRUE]));
+      self::assertSame('running', $this->threadState($thread));
+      $this->endAndClose($this->newestRun($thread));
+    }
+  }
+
+  /**
+   * A runner that would ignore the context does not open the thread.
+   */
+  public function testTooOldRunnerEndsThreadWithContextWithTheReason(): void {
+    $accepts = ['accepts_threads' => TRUE, 'accepts_thread_resume' => TRUE];
+    $claim = fn (array $attributes): int => $this->claimResource()->process($this->claimRequest($accepts + $attributes))->getStatusCode();
+    $start = fn (): BbThread => $this->threads()->start($this->threads()->create($this->runnerOwner(), $this->conductor, 'Ask', context: 'Settled: a'), $this->runnerOwner());
+
+    $thread = $start();
+    self::assertSame(204, $claim(['accepts_thread_context' => 'yes']));
+    self::assertSame('ended', $this->threadState($thread));
+    $run = $this->newestRun($thread);
+    self::assertSame(['failed', TRUE], [$run->getRunState(), $run->isClosed()]);
+    self::assertStringContainsString('too old to start a thread with context', (string) $run->failureReason());
+
+    $thread = $start();
+    self::assertSame(201, $claim(['accepts_thread_context' => TRUE]));
+    $this->endAndClose($this->newestRun($thread));
+    // A resume sends no context, so the runner need not know it.
+    $this->threads()->resume($thread, $this->runnerOwner());
+    self::assertSame(201, $claim([]));
+  }
+
+  /**
    * A ticket on a thread's branch waits until its runner let go of it.
    */
   public function testTicketWaitsForTheThreadOnItsBranch(): void {

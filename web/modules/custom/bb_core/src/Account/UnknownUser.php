@@ -13,6 +13,7 @@ use Drupal\Core\Entity\EntityLastInstalledSchemaRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Sql\DefaultTableMapping;
 use Drupal\Core\Entity\Sql\SqlContentEntityStorage;
+use Drupal\bb_core\Claim\ProjectChangesInterface;
 use Drupal\search_api\IndexInterface;
 use Drupal\search_api\Plugin\search_api\datasource\ContentEntityTrackingManager;
 use Drupal\user\UserInterface;
@@ -42,6 +43,7 @@ final class UnknownUser {
     private readonly Connection $database,
     private readonly CacheTagsInvalidatorInterface $cacheTags,
     private readonly ?ContentEntityTrackingManager $searchTracking = NULL,
+    private readonly ?ProjectChangesInterface $changes = NULL,
   ) {}
 
   /**
@@ -123,7 +125,7 @@ final class UnknownUser {
   }
 
   /**
-   * Drops the caches of the moved entities and queues them for the search.
+   * Drops the caches of the moved entities, reports and reindexes them.
    *
    * @param array<string, list<int|string>> $references
    *   Entity ids keyed by entity type id.
@@ -134,6 +136,7 @@ final class UnknownUser {
       $definition = $this->entityTypeManager->getDefinition($type);
       assert($definition !== NULL);
       $this->entityTypeManager->getStorage($type)->resetCache($ids);
+      $this->changes?->changed($type, array_map('intval', $ids));
       $tags = [...$tags, ...$definition->getListCacheTags(), ...Cache::buildTags($type, $ids)];
     }
     $this->cacheTags->invalidateTags($tags);

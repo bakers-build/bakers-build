@@ -41,7 +41,7 @@ import {
 } from './chrome.js';
 import { clipboardWriter } from './clipboard.js';
 import { guardContribution } from './contribution-guard.js';
-import { keyEventToKeys, pasteLine } from './key-input.js';
+import { keyEventToKeys, pasteBlock, pasteLine } from './key-input.js';
 import {
   laidOutTop,
   mountTree,
@@ -644,7 +644,8 @@ export async function runTicketTui(
     if (closing) return;
     try {
       const text = pasteLine(event.bytes);
-      if (text !== '') active()?.handlePaste?.(text, context());
+      if (text !== '')
+        active()?.handlePaste?.(text, context(), pasteBlock(event.bytes));
     } catch (error) {
       process.stderr.write(
         `bakers ui: paste handler threw: ${String(error)}\n`,

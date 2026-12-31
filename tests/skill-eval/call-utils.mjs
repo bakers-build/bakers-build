@@ -7,7 +7,8 @@ const schemas = Object.fromEntries(JSON.parse(readFileSync(new URL('./contract-f
   .tools.map(t => [t.name, t.inputSchema]));
 /** The MCP wire name of a bakers tool: mcp_server_tool_bridge serves tool `<id>` as `tool_api__<id>`. */
 export const tool = id => `tool_api__${id}`;
-export const WRITES = ['bakers_ticket_create', 'bakers_ticket_update', 'bakers_ticket_classify', 'bakers_ticket_transition', 'bakers_comment_create', 'bakers_metric_write', 'bakers_worklog_propose', 'bakers_run_cancel'].map(tool);
+export const WRITES = ['bakers_ticket_create', 'bakers_ticket_update', 'bakers_ticket_classify', 'bakers_ticket_transition', 'bakers_comment_create', 'bakers_metric_write', 'bakers_worklog_propose', 'bakers_run_cancel',
+  'bakers_thread_create', 'bakers_thread_start', 'bakers_thread_update', 'bakers_thread_end', 'bakers_thread_resume', 'bakers_thread_delete'].map(tool);
 const SELECTORS = new Set(['--config', '--connection', '--auth-profile', '--conductor']);
 
 export function validateTools(fixture, skill) {
@@ -59,7 +60,7 @@ export function calls(context = {}, files = {}) {
       else name ??= argv[i];
     }
     if (!name) return { ...base, mode: 'list' };
-    // The CLI accepts a bare bakers tool by its wire name, as tool-server.py does.
+    // The CLI accepts a bare bakers tool by its wire name, as tool-server.mjs does.
     if (name.startsWith('bakers_')) name = tool(name);
     if (schema) return { ...base, mode: 'schema', name };
     let args = {};

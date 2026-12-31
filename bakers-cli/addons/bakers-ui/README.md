@@ -84,7 +84,7 @@ member routes use workspace-wide user lists.
 ticket row its ticket, a run row its run detail, a machine row its machine, a runner row its
 runner. No key acts on a row. List-level controls stay: filters, search, paging, `R` reload and
 `W` workspace. The actions live on the detail screens: `e`, `y`/`Y`, `x`, `r` and `f` on a ticket,
-`x` on a run detail, `x` on a thread, `r` on a machine's Overview, `e`/`r`/`s`/`x` on a runner's Overview. The ticket
+`x` on a run detail, `x`/`r` on a thread, `r` on a machine's Overview, `e`/`r`/`s`/`x` on a runner's Overview. The ticket
 **Addons** tab is the one exception: its rows are the actions.
 
 | Screen | Keys |
@@ -96,7 +96,7 @@ runner. No key acts on a row. List-level controls stay: filters, search, paging,
 | Run detail | `↑↓` scroll · `x` cancel a claimed or running run, or the ticket's newest failed run (confirmation dialog) · `Esc` back to the screen it was opened from · `q` quit |
 | Runs | `↑↓` select · `Enter` open the run detail · `Tab`/`Shift-Tab` cycle tabs · `x` closed filter · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |
 | Threads (project or ticket) | `↑↓` select · `Enter` open the thread · `n` create a thread on this checkout's runner (title, worktree and labels: `Tab`/`↑↓` field · `←→` change · `Space` select a label · `Enter`/`Ctrl+S` create · `Esc` close, writes nothing) · `Tab`/`Shift-Tab` cycle tabs · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |
-| Thread | `x` end a thread of this checkout's own runner (confirmation dialog) · `R` reload · `Esc` back |
+| Thread | `x` end, or `r` resume once ended, a thread of this checkout's own runner (confirmation dialog) · `R` reload · `Esc` back |
 | Machines | `↑↓` select · `Enter` open the machine · `Tab`/`Shift-Tab` cycle tabs · `R` reload |
 | Machine | Overview: `r` restart the runs of a machine you own (confirmation dialog) · Runners: `↑↓` select · `Enter` open the runner · `m` mine · `c` clear · `Tab`/`Shift-Tab` switch tab · `R` reload · `Esc` back |
 | Runners | `↑↓` select · `Enter` open the runner · `m` mine · `c` clear · `R` reload · `←`/`→` previous/next page · `Home`/`End` first/last page · `Esc` back |

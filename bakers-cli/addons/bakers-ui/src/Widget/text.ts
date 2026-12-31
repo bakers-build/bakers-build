@@ -80,8 +80,26 @@ const wrappedOffset = (rows: readonly WrappedRow[], cursor: number): number => {
   return at + within;
 };
 
-const wrapFor = (ctx: WidgetContext): WrappedRow[] =>
-  wrapToWidthRows(ctx.text(), ctx.width - BODY_INDENT_COLUMNS);
+/**
+ * The rows the field shows: all of them, or with `maxRows` those around the
+ * insertion point, and the label that says which.
+ */
+const shownRows = (
+  ctx: WidgetContext,
+): { rows: WrappedRow[]; label: string } => {
+  const all = wrapToWidthRows(ctx.text(), ctx.width - BODY_INDENT_COLUMNS);
+  const { label, maxRows = all.length } = ctx.field;
+  if (all.length <= maxRows) return { rows: all, label: `${label}:` };
+  const at = ctx.active ? rowAndColumn(all, ctx.cursor).index : 0;
+  const first = Math.min(
+    Math.max(0, at - Math.floor(maxRows / 2)),
+    all.length - maxRows,
+  );
+  return {
+    rows: all.slice(first, first + maxRows),
+    label: `${label} (lines ${first + 1}–${first + maxRows} of ${all.length}):`,
+  };
+};
 
 const textWidget: FieldWidget = {
   ownsError: false,
@@ -93,10 +111,8 @@ const textWidget: FieldWidget = {
     if (typed.length === 0) {
       return [`${ctx.field.label}:`, `${BODY_INDENT}${EMPTY}`];
     }
-    return [
-      `${ctx.field.label}:`,
-      ...wrapFor(ctx).map((r) => `${BODY_INDENT}${r.row}`),
-    ];
+    const { rows, label } = shownRows(ctx);
+    return [label, ...rows.map((r) => `${BODY_INDENT}${r.row}`)];
   },
   caret(ctx): FieldCaret | undefined {
     if (!ctx.active) return undefined;
@@ -107,7 +123,7 @@ const textWidget: FieldWidget = {
     if (typed.length === 0) {
       return { ...common, height: 1, text: '', offset: 0, placeholder: EMPTY };
     }
-    const rows = wrapFor(ctx);
+    const { rows } = shownRows(ctx);
     return {
       ...common,
       height: rows.length,

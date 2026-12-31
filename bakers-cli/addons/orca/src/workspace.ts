@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   resolveBaseRef,
@@ -193,14 +193,20 @@ export class OrcaWorkspace implements BbWorkspace {
     await assertOrcaReachable(this.execOrca);
     await registerRepo(this.execOrca, this.root);
 
-    const path = resolve(
+    let path = resolve(
       this.root,
       this.options.worktreeDir ?? '.bakers-worktrees',
       branch,
     );
-    const created = !(await this.isRegisteredWorktree(path));
-    if (created) {
-      await this.addWorktree(branch, path, baseRefOverride);
+    let created = false;
+    if (!(await this.isRegisteredWorktree(path))) {
+      // Made before `worktreeDir` changed: Git allows a branch only one worktree.
+      const other = await this.pathOfBranch(branch);
+      if (other && other !== this.root && existsSync(other)) path = other;
+      else {
+        await this.addWorktree(branch, path, baseRefOverride);
+        created = true;
+      }
     }
     await waitForAdoption(
       this.execOrca,
@@ -212,6 +218,7 @@ export class OrcaWorkspace implements BbWorkspace {
   }
 
   private async isRegisteredWorktree(path: string): Promise<boolean> {
+    if (!existsSync(path)) return false;
     const output = await this.execGit([
       '-C',
       this.root,
@@ -219,8 +226,10 @@ export class OrcaWorkspace implements BbWorkspace {
       'list',
       '--porcelain',
     ]);
-    return (
-      porcelainEntries(output).some((e) => e.path === path) && existsSync(path)
+    // Git lists real paths, the configured folder may be a symlink.
+    const real = realpathSync(path);
+    return porcelainEntries(output).some(
+      (e) => e.path === path || e.path === real,
     );
   }
 

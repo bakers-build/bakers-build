@@ -57,6 +57,14 @@ trait ThreadTestTrait {
   }
 
   /**
+   * Ends the thread as its runner does: its run is over and closed.
+   */
+  protected function endAndClose(ThreadRun $run): void {
+    $run->setRunState('done')->save();
+    $this->reloadRun($run)->markClosed(1)->save();
+  }
+
+  /**
    * Takes the runner's owner out of every team and workspace.
    */
   protected function loseAccess(): void {

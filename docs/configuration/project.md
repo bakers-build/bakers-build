@@ -85,7 +85,7 @@ A slot entry `{ use, export, with }` names an installed package. `use` resolves 
 
 ## Agent plugins
 
-Declare the plugins every run needs once, here, so every machine runs with the same skills and hooks:
+Declare the plugins every run needs, so all machines share skills and hooks:
 
 ```js
 // Fragment: add inside the exported object.
@@ -95,12 +95,14 @@ marketplaces: [
 ],
 ```
 
-- `url` is a remote Git URL (`https://`, `ssh://` or `git@`); a local path or `file://` URL is rejected. `ref` is a tag (the fixed version) or a branch. `plugins` names the plugins to install from that marketplace.
-- Claude in `system` or [the bypass mode](/provision/security/execution#modes) without an isolating runtime uses your own `~/.claude`: it installs missing plugins there and warns, changing nothing, about a marketplace at another ref or a disabled plugin. `home: 'individual'` ([options](/addons/claude#options)) chooses the agent home.
-- Otherwise, before each launch, the agent addon installs the list with the harness's own commands into an agent home at `~/.cache/bakers/agent-homes/<harness>/<hash>/` (`$XDG_CACHE_HOME` when set), keyed by a hash of the list. The run uses only that home: the addon sets `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, links only the credential file (`~/.claude/.credentials.json`, `~/.codex/auth.json`; a Claude refresh inside the home stays yours), trusts the run's worktree and leaves your own agent home untouched. Codex then starts with `--dangerously-bypass-hook-trust`, so plugin hooks run without a trust prompt. For a macOS keychain login, set `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in the [secrets file](/configuration/machine#secrets-file); without any login the run start fails.
-- The runner checks no skills before the launch: the install is the only gate. A skill a recipe or `WORKFLOW.md` requires but the run cannot load stops the run inside the agent, under the `bb-workflow` stop rule, which names the missing skill.
-- Each run writes one `plugins` entry to the runner log: harness, alias, mode, on or off with the reason, hash, home, `built`, `reused` or `host`, the marketplaces, trust bypass and warnings. A failed install fails the run with the reason in its error log.
-- Plugins are off, and the run uses your own agent home (Claude then installs the `.claude/settings.json` plugins before the first turn), when the project declares none, the harness addon cannot install plugins (only `claude` and `codex` can), or the machine's agent entry sets `plugins: false`.
+- `url` is a remote Git URL (`https://`, `ssh://` or `git@`), never a local path or `file://`. `ref`, one per `url`, is a fixed tag or a followed branch.
+- Every run start updates the plugins to the current commit of `ref`, even without a new version; an unmoved `ref` installs nothing. The host updates in place, so isolated runs, even in existing VMs, get it. Running Codex runs lose their plugin files for milliseconds, or for good if a branch returns to a lower version.
+- If that fails, the run warns and uses the installed plugins; without any it fails.
+- Claude in `system` or [the bypass mode](/provision/security/execution#modes) without an isolating runtime uses your own `~/.claude`: it updates the user and this project's entries, and leaves a marketplace at another ref or a disabled plugin unchanged with a warning. `home: 'individual'` ([options](/addons/claude#options)) chooses the agent home.
+- Otherwise the addon uses an agent home at `~/.cache/bakers/agent-homes/<harness>/<hash>/` (`$XDG_CACHE_HOME` when set), hashed from the list. It sets `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, links only the credential file (`~/.claude/.credentials.json`, `~/.codex/auth.json`; a Claude refresh stays yours), trusts the run's worktree and leaves your own home untouched. Codex starts with `--dangerously-bypass-hook-trust`: plugin hooks run unprompted. For a macOS keychain login, set `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in the [secrets file](/configuration/machine#secrets-file); without a login the run start fails.
+- The runner checks no skills: a missing required one stops the agent, under the `bb-workflow` stop rule.
+- Each run logs one `plugins` entry: harness, alias, mode, on or off with the reason, hash, home, `built`, `reused` or `host`, marketplaces, `versions` (version and commit per plugin, `1.2.0 (d6cdb810)`), trust bypass and warnings. A failed install puts its reason in the run's error log.
+- Plugins are off, and the run uses your own agent home (Claude then installs the `.claude/settings.json` plugins first), when the project declares none, the harness is neither `claude` nor `codex`, or the machine's agent entry sets `plugins: false`.
 - `marketplaces` belongs to the project; in `machine.config.js` it fails loading.
 
 ## Serve fewer states or poll more slowly

@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   alive,
   defaultProcProbe,
   defaultRunProcessProbe,
+  findRunProcesses,
   killRunProcesses,
   type ProcessIdentity,
   type ProcessProbe,
@@ -418,6 +419,58 @@ function fakeProbe(
     },
   } as FakeProbe;
 }
+
+describe('findRunProcesses', () => {
+  const uid = process.getuid?.() ?? 0;
+  function probeOf(
+    procs: Record<number, { uid?: number; env?: string[]; command?: string }>,
+  ) {
+    const send = vi.fn();
+    const probe: RunProcessProbe = {
+      supported: true,
+      pids: () => Object.keys(procs).map(Number),
+      environOf: (pid) => procs[pid]?.env,
+      cmdlineOf: (pid) => procs[pid]?.command,
+      uidOf: (pid) => procs[pid]?.uid ?? uid,
+      send,
+    };
+    return { probe, send };
+  }
+
+  it('finds the processes of several runs and signals none', () => {
+    const { probe, send } = probeOf({
+      10: { env: ['BAKERS_RUN_UUID=run-1'] },
+      20: { env: ['PATH=/bin', 'BAKERS_RUN_UUID=run-2'] },
+      30: { env: ['BAKERS_RUN_UUID=run-3'], command: 'claude run-1' },
+      40: { env: ['BAKERS_RUN_UUID=run-1'], uid: uid + 1 },
+    });
+    expect(findRunProcesses(['run-1', 'run-2'], [], probe)).toEqual({
+      supported: true,
+      pids: [10, 20],
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('counts an unreadable process only when its command names a given ID', () => {
+    const { probe } = probeOf({
+      10: { command: 'claude --session-id session-1' },
+      20: { command: 'sleep 60' },
+      30: {},
+      40: { command: 'claude --session-id session-1', uid: uid + 1 },
+    });
+    expect(findRunProcesses(['run-1'], ['session-1'], probe).pids).toEqual([
+      10,
+    ]);
+    expect(findRunProcesses(['run-1'], [], probe).pids).toEqual([]);
+  });
+
+  it('says when the platform cannot tell', () => {
+    const { probe } = probeOf({ 10: { env: ['BAKERS_RUN_UUID=run-1'] } });
+    expect(
+      findRunProcesses(['run-1'], [], { ...probe, supported: false }),
+    ).toEqual({ supported: false, pids: [] });
+  });
+});
 
 describe('killRunProcesses', () => {
   const RUN = '11111111-2222-3333-4444-555555555555';
