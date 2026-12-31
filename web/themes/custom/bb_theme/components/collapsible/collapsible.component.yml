@@ -30,7 +30,8 @@ props:
       title: Summary
       description: >-
         Short value summary shown right-aligned in the header while collapsed
-        (e.g. "BB-120 · 1 blocker"). Hidden when open.
+        (e.g. "BB-120 · 1 blocker"). Stays on one line and ends with "…" when it
+        does not fit. Hidden when open.
     tone:
       type: string
       title: Tone
