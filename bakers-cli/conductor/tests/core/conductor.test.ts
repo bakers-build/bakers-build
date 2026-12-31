@@ -6385,7 +6385,7 @@ describe('claim refusal', () => {
 
 describe('claim number', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -6438,9 +6438,9 @@ describe('claim number', () => {
   it('leaves the number out once a minute, until an answer is empty', async () => {
     const { remote, tick } = await numbered(5);
     await tick();
-    vi.setSystemTime(Date.now() + 59_000);
+    vi.advanceTimersByTime(59_000);
     expect(await tick()).toEqual([5]);
-    vi.setSystemTime(Date.now() + 1_000);
+    vi.advanceTimersByTime(1_000);
     remote.queue.push({
       runUuid: 'r-1',
       runId: 1,
@@ -6450,6 +6450,14 @@ describe('claim number', () => {
     });
     expect(await tick()).toEqual([undefined, undefined]);
     expect(await tick()).toEqual([5]);
+  });
+
+  it('leaves the number out after a minute also when the clock was set back', async () => {
+    const { tick } = await numbered(5);
+    await tick();
+    vi.setSystemTime(Date.now() - 3_600_000);
+    vi.advanceTimersByTime(60_000);
+    expect(await tick()).toEqual([undefined]);
   });
 
   it('sends none to a server that gives none', async () => {

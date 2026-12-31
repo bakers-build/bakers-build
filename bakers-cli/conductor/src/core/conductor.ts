@@ -1036,7 +1036,8 @@ export class Conductor {
     // next runs of the tickets it has. Ask until nothing is left or it refuses.
     while (capacity && !withheld) {
       let run: Awaited<ReturnType<BbRemote['claimNext']>>;
-      const askedAt = Date.now();
+      // Not the time of day, which can be set back.
+      const askedAt = performance.now();
       const held = [...this.heldTickets.keys()].join();
       // A released ticket has not changed, and once a minute everything is
       // searched for what the server's log cannot tell.
