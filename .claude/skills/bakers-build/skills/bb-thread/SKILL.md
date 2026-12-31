@@ -44,18 +44,16 @@ If `bakers_thread_read` shows it `ended`, pass on its `reason`.
 
 | State | Offer |
 |---|---|
-| `new` | Add what is missing to its context with `bakers_thread_update`, then start it. |
+| `new` | Add what is missing to its context, then start it. |
 | `waiting`, `running` | Its terminal name and a text to paste there: no tool sends a message into it. |
-| `ended` | Resume it with `bakers_thread_resume`, and a text to paste. |
+| `ended` | To resume it, and a text to paste. |
 
 ## Change
 
-Find the thread with `bakers_thread_list`; if several match, ask which.
+Rename, end, resume or delete the thread the person means; if several match, ask which.
 
-- **Rename:** `bakers_thread_update` with `title`, in every state. Ticket and context change only
-  while it is `new`.
-- **End, resume:** `bakers_thread_end`, `bakers_thread_resume`.
-- **Delete:** `bakers_thread_delete`, for a `new` or `ended` one. First ask, saying that its
-  conversation can then no longer be resumed; afterwards name the `worktree` the result says stays.
+- The title changes in every state, ticket and context only while it is `new`.
+- Delete only a `new` or `ended` one. First ask, saying that its conversation can then no longer
+  be resumed; afterwards name the `worktree` the result says stays.
 
 Pass on a refusal's reason.
