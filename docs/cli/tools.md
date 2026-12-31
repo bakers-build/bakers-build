@@ -20,8 +20,6 @@ bakers tools [<global options>] [<wire name>] [--schema] [--data <json|@file>] [
 | `bakers tools <wire name> --data '<json>'` | Call it with inline JSON arguments |
 | `bakers tools <wire name> --param key=value` | Set one argument; repeatable, and wins over the same key in `--data` |
 
-Use `--data @file` for longer values.
-
 ## Global options
 
 | Option | Meaning |
@@ -35,11 +33,9 @@ Global options follow the subcommand: `bakers tools --connection staging`. The c
 
 ## Results and exit codes
 
-JSON results on stdout, errors on stderr.
-
 | Exit | Meaning | Next |
 |---|---|---|
-| `0` | Success; JSON result on stdout | Use the result |
+| `0` | Success; JSON on stdout, errors on stderr | Use the result |
 | `1` | The tool refused (`E_TOOL`), e.g. an unknown ticket; the message names the cause | Correct only the arguments the message shows wrong |
 | `2` | Configuration error | `bakers config check --scope connection` |
 | `3` | Authentication: credentials missing, expired or rejected | `bakers auth status`, then `bakers auth login` |
@@ -87,7 +83,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 | `bakers_ticket_template_run` | `template` (UUID); optional `title`, `description`, `workflow`, `project`, `conductor`, `labels`, `target_state` | Run a ticket template |
 | `bakers_run_list` | `ticket`; `restartable` also `machine_id` or `conductor` | A ticket's runs, or [Restart runs](/addons/bakers-ui/tickets#restart-a-ticket) candidates |
 | `bakers_activity_list` | `ticket` or `project` | Its activity feed |
-| `bakers_change_list` | optional `last`, `limit` (1 to 500, default 200) | [What changed](#what-changed-since-the-last-call) since your last call |
+| `bakers_change_list` | optional `last` (your previous call's number), `limit` (1 to 500) | [Changes](/cli/changes) since `last`; `full_read` when over 30 days old |
 | `bakers_comment_create` | `ticket`, `type`, `body` | Create a comment |
 | `bakers_metric_write` | `ticket`, `name`, `rows`; optional `label` | Record a measurement ([Ticket metrics](/skills-and-workflows/ticket-metrics)) |
 | `bakers_run_cancel` | `ticket`, `machine_id` or `runs`, `reason` | Cancel a ticket's active runs, your machine's, or the given `runs` (all or nothing) |
@@ -107,7 +103,7 @@ Paged lists take optional `limit` (1 to 100, default 50) and `offset` (default 0
 
 An added blocker (identifier or UUID) must be readable, open, in the same project and free of cycles, or the call stores nothing. Read returns readable `blocked_by`, `parent`, `children` and `blocks` (tickets waiting for it) as `{identifier, title, state}`; create and update return `parent` and `base_branch`.
 
-Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: {uuid, name, mail} | null`; `mail` is null without permission to view that user’s mail. Unreadable ticket fields are not disclosed. Update also returns saved `links: [{uri, title}]`. Read/list return the canonical absolute `url` and stored `origin` (null when absent or not readable).
+Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: {uuid, name, mail} | null`; `mail` is null without permission to view that user’s mail. Unreadable ticket fields are not disclosed. Update also returns saved `links: [{uri, title}]`. `origin` is null when absent or not readable.
 
 `bakers_ticket_transition` changes state; the server maps the target state to an allowed transition and refuses an invalid one. Rich-text values, a ticket's `description` and a comment's `body`, are GitHub-flavored Markdown, tables included. Raw HTML, `<table>` included, is removed. `branch_name` on `bakers_ticket_create` makes a carrier ticket on a long-lived integration branch that its sub-tickets base on. Omitted, the server derives `feat/<identifier>-<title>`; either way it is frozen.
 
@@ -116,21 +112,6 @@ Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: 
 Conventional comment types and who writes them: [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments, such as submitted reviews that are not yet published.
 
 Anything without a tool, such as file uploads or template edits, happens in the web application.
-
-## What changed since the last call
-
-`bakers_change_list` lets a client that keeps its own copy of the data ask only for what is new. It lists the tickets, runs, threads and comments that were added, changed or deleted, in all projects you can read, no matter who wrote them.
-
-1. Call it without `last`. The answer has `full_read: true` and a number `last`. Read everything you need once, after this call.
-2. Pass that number as `last` with the next call. `changes` holds one line per entity: `type` (`bb_ticket`, `bb_run`, `bb_thread` or `bb_comment`), `uuid` and `operation` (`added`, `changed` or `deleted`). Read the entities you keep, and drop the deleted ones.
-3. Keep the new `last`. With `more: true`, call again right away, also when `changes` is empty.
-
-Entries are kept for 30 days. `full_read: true` means that the log cannot tell all that you missed: `last` was left out, unknown or too old, or the server was updated. Read everything once more and go on from the new `last`.
-
-- The number is not a time and can skip values. Never calculate with it.
-- An entity can come again although you know its current state, for example a ticket whose run or comment changed.
-- A ticket moved to another project is `deleted` for readers of the old one and `added` for readers of the new one. Its runs and comments are not listed, so read them with the ticket.
-- Projects you gain or lose are not listed. Compare `bakers_project_list`.
 
 ## Examples
 
