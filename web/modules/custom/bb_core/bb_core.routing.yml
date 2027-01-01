@@ -395,7 +395,7 @@ entity.bb_conductor.action_form:
     _title: 'Runner activity'
     _description: 'Confirm enabling or disabling this runner.'
   requirements:
-    _entity_access: 'bb_conductor.update'
+    _entity_access: 'bb_conductor.disable'
     _user_is_logged_in: 'TRUE'
   options:
     parameters:

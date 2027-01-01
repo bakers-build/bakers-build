@@ -8,9 +8,11 @@ use Drupal\Core\Entity\EntityForm;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
+use Drupal\bb_core\Conductor\ActivitySwitch;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Routing\BbConductorRouteProvider;
 use Drupal\island\Form\WrappedDialogFormTrait;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Confirms Disable conductor or Enable conductor.
@@ -34,10 +36,24 @@ final class BbConductorActionForm extends EntityForm {
   protected $entity;
 
   /**
+   * Writes the confirmed state.
+   */
+  protected ActivitySwitch $activitySwitch;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container): static {
+    $form = parent::create($container);
+    $form->activitySwitch = $container->get(ActivitySwitch::class);
+    return $form;
+  }
+
+  /**
    * Whether the account in context may switch the conductor's activity.
    */
   public static function mayChangeActivity(BbConductorInterface $conductor): bool {
-    return $conductor->access('update') && $conductor->get('active')->access('edit');
+    return $conductor->access('disable');
   }
 
   /**
@@ -64,6 +80,7 @@ final class BbConductorActionForm extends EntityForm {
     $question = match (TRUE) {
       !$available => $this->t('This action is no longer available. The runner shows its current state.'),
       $active => $this->t('@conductor stops receiving new assignments and claims no work. Its eligible pending tickets are reassigned or cleared. Work already in flight is not cancelled.', ['@conductor' => $this->name()]),
+      $conductor->getMachine()?->isPublished() === FALSE => $this->t('@conductor gets no work until its machine is enabled too.', ['@conductor' => $this->name()]),
       default => $this->t('@conductor can be assigned and claim work again. Tickets moved away while it was disabled stay where they are, and no process is started.', ['@conductor' => $this->name()]),
     };
     $form['question'] = [
@@ -133,17 +150,14 @@ final class BbConductorActionForm extends EntityForm {
       $this->respondAtReturnUrl($form_state);
       return;
     }
-    $conductor->set('active', $target);
-    // As ContentEntityForm does: only the written field and the entity
-    // itself are judged, not stored references the account cannot select.
-    $violations = $conductor->validate();
-    $violations->filterByFields(array_diff(array_keys($conductor->getFieldDefinitions()), ['active']));
-    if (count($violations) > 0) {
+    try {
+      $this->activitySwitch->set($conductor, $target, $this->currentUser());
+    }
+    catch (\InvalidArgumentException) {
       $this->messenger()->addError($this->t('The runner could not be saved. It shows its last saved state.'));
       $this->respondAtReturnUrl($form_state);
       return;
     }
-    $conductor->save();
     $this->entity = $conductor;
     $this->messenger()->addStatus($target
       ? $this->t('@conductor is enabled.', ['@conductor' => $this->name()])

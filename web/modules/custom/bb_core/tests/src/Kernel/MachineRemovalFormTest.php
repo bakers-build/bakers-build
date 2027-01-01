@@ -103,53 +103,64 @@ final class MachineRemovalFormTest extends ClaimKernelTestBase {
   }
 
   /**
-   * An online conductor refuses the disable and is named.
+   * Disable works while a runner is online, and its active run goes on.
+   *
+   * The runner keeps its own switch; open tickets move to a live sibling.
    */
-  public function testOnlineConductorRefusesDisable(): void {
+  public function testDisableWorksWhileInUse(): void {
     $this->conductor->set('status', 'online')->save();
-    $form = $this->build('disable');
-    self::assertStringContainsString('node-base', $this->text($form['consequences']['blocked']));
-    self::assertFalse($form['actions']['submit']['#access']);
-
-    $this->submit('disable');
-    $conductor = $this->reload('bb_conductor', $this->conductor->id());
-    self::assertInstanceOf(BbConductorInterface::class, $conductor);
-    self::assertTrue((bool) $conductor->get('active')->value);
-  }
-
-  /**
-   * Disable deactivates every conductor; open tickets move to a live sibling.
-   */
-  public function testDisableDeactivatesConductorsAndReassignsTickets(): void {
     $ticket = $this->seedAssignedTicket('plan');
+    $run = $this->seedRun($this->seedAssignedTicket('working'), 'working', 'running');
     $owner = $this->conductor->get('owner_user_id')->entity;
     self::assertInstanceOf(UserInterface::class, $owner);
     $spare = $this->createConductor($owner, 'spare-node');
 
     $form = $this->build('disable');
     self::assertStringContainsString('node-base', $this->text($form['consequences']));
+    self::assertNotFalse($form['actions']['submit']['#access'] ?? TRUE);
     self::assertNull($this->machine->get('availability')->value);
-    $this->submit('disable');
+    $this->submit('disable', TRUE);
 
-    $machine = $this->reload('bb_machine', $this->machine->id());
-    self::assertInstanceOf(BbMachineInterface::class, $machine);
-    self::assertSame('disabled', $machine->get('availability')->value, 'the Machines list marks it disabled');
-
+    self::assertFalse($this->stored()->isPublished());
+    self::assertSame('disabled', $this->stored()->get('availability')->value, 'the Machines list marks it disabled');
     $conductor = $this->reload('bb_conductor', $this->conductor->id());
     self::assertInstanceOf(BbConductorInterface::class, $conductor);
-    self::assertFalse((bool) $conductor->get('active')->value);
+    self::assertTrue($conductor->isPublished());
+    self::assertSame('online', $conductor->getStatus());
     $ticket = $this->reload('bb_ticket', $ticket->id());
     self::assertInstanceOf(BbTicketInterface::class, $ticket);
     self::assertSame((int) $spare->id(), (int) $ticket->get('conductor_id')->target_id);
+    self::assertSame('running', $this->reloadRun($run)->getRunState());
+
+    $this->submit('delete');
+    self::assertNotNull($this->reload('bb_machine', $this->machine->id()), 'Delete still refuses.');
   }
 
   /**
-   * The disable route needs delete access, pinned to the owner.
+   * The same form enables a disabled machine; a stale confirm writes nothing.
+   */
+  public function testDisabledMachineIsEnabled(): void {
+    $this->submit('disable', TRUE);
+    $this->submit('disable', TRUE);
+    self::assertFalse($this->stored()->isPublished(), 'A repeated Disable never toggles back.');
+    self::assertNotEmpty($this->container->get('messenger')->messagesByType('error'));
+
+    $this->machine = $this->stored();
+    $form = $this->build('disable');
+    self::assertSame('Enable machine', (string) $form['actions']['submit']['#value']);
+    $this->submit('disable', FALSE);
+    self::assertTrue($this->stored()->isPublished());
+  }
+
+  /**
+   * The disable route needs its own operation, pinned to the owner.
    */
   public function testDisableRouteIsOwnerPinned(): void {
     $route = $this->container->get('router.route_provider')->getRouteByName('entity.bb_machine.disable_form');
     self::assertSame('/user/{user}/machine/{bb_machine}/disable', $route->getPath());
-    self::assertSame('bb_machine.delete', $route->getRequirement('_entity_access'));
+    self::assertSame('bb_machine.disable', $route->getRequirement('_entity_access'));
+    $runner = $this->container->get('router.route_provider')->getRouteByName('entity.bb_conductor.action_form');
+    self::assertSame('bb_conductor.disable', $runner->getRequirement('_entity_access'));
     self::assertSame('TRUE', $route->getRequirement('_bb_machine_owner_match'));
     self::assertSame(
       Url::fromRoute('entity.bb_machine.disable_form', [
@@ -187,11 +198,19 @@ final class MachineRemovalFormTest extends ClaimKernelTestBase {
 
   /**
    * Confirms the machine's form of an operation.
+   *
+   * @param string $operation
+   *   The form operation.
+   * @param bool|null $from
+   *   The state a Disable or Enable confirm was rendered from.
    */
-  private function submit(string $operation): void {
+  private function submit(string $operation, ?bool $from = NULL): void {
     $form_object = $this->container->get('entity_type.manager')->getFormObject('bb_machine', $operation);
     $form_object->setEntity($this->machine);
     $form_state = new FormState();
+    if ($from !== NULL) {
+      $form_state->setValue('bb_from_active', $from ? '1' : '0');
+    }
     $this->container->get('form_builder')->submitForm($form_object, $form_state);
   }
 
@@ -209,6 +228,15 @@ final class MachineRemovalFormTest extends ClaimKernelTestBase {
       }
     });
     return $text;
+  }
+
+  /**
+   * The machine as stored.
+   */
+  private function stored(): BbMachineInterface {
+    $machine = $this->reload('bb_machine', $this->machine->id());
+    self::assertInstanceOf(BbMachineInterface::class, $machine);
+    return $machine;
   }
 
   /**

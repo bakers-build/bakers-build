@@ -226,6 +226,8 @@ services:
     arguments: ['@entity_type.manager', '@logger.channel.bb_core', '@bb_core.active_runs', '@bb_core.conductor_owner_access']
   Drupal\bb_core\Conductor\ConductorDeactivationReassigner:
     alias: bb_core.conductor_deactivation_reassigner
+  Drupal\bb_core\Conductor\ActivitySwitch:
+    arguments: ['@entity_type.manager']
   bb_core.machine_removal_guard:
     class: Drupal\bb_core\Conductor\MachineRemovalGuard
     arguments: ['@entity_type.manager', '@bb_core.active_runs']

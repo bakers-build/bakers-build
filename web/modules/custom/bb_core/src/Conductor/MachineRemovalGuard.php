@@ -10,7 +10,7 @@ use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\bb_core\Run\ActiveRuns;
 
 /**
- * Says whether a machine may be deleted or disabled by its owner.
+ * Says whether a machine may be deleted by its owner.
  *
  * Applies to instance admins too, but only in the UI: storage does not call
  * it, so drush can still delete any machine.
@@ -61,9 +61,11 @@ final class MachineRemovalGuard {
   }
 
   /**
-   * Disables the machine: every runner on it stops taking work.
+   * Turns the machine and each of its runners off, for a deleted account.
    */
   public function disable(BbMachineInterface $machine): void {
+    // The machine first, so no ticket moves to another of its runners.
+    $machine->setUnpublished()->save();
     foreach ($this->conductors($machine) as $conductor) {
       if ($conductor->get('active')->value) {
         $conductor->set('active', FALSE)->save();
