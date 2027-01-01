@@ -97,6 +97,20 @@ final class DeviceSignOutTest extends DeviceFlowTestBase {
   }
 
   /**
+   * A device code sent with spaces around it still signs in a listed device.
+   */
+  public function testPaddedCodeIsListed(): void {
+    $body = $this->requestDeviceAuthorization(['client_id' => self::CLIENT, 'machine_label' => 'padded']);
+    $this->submitVerificationForm($body['user_code'], 'confirm');
+    $this->poll(' ' . $body['device_code'] . ' ', self::CLIENT);
+
+    $id = $this->latestToken('refresh_token')->get('bb_device_id')->value;
+    $this->assertNotEmpty($id);
+    $this->assertSame($id, $this->latestAccessToken()->get('bb_device_id')->value);
+    $this->assertSame(['padded'], $this->listedNames($this->person));
+  }
+
+  /**
    * Signing one device out stops both its tokens and leaves the other one.
    */
   public function testSignOutStopsOneDeviceOnly(): void {
@@ -182,6 +196,35 @@ final class DeviceSignOutTest extends DeviceFlowTestBase {
     $this->signOut((string) $device->get('bb_device_id')->value);
     $this->assertFalse($this->accepted($tokens));
     $this->assertSame(400, $this->httpKernel->handle($this->renewal($tokens))->getStatusCode());
+  }
+
+  /**
+   * Sign-ins saved in the same second each keep their own access token.
+   */
+  public function testUpdatePairsSignInsOfTheSameSecond(): void {
+    $consumers = \Drupal::entityTypeManager()->getStorage('consumer')->loadByProperties(['client_id' => self::CLIENT]);
+    $now = time();
+    $tokens = [];
+    foreach (['access_token 1', 'access_token 2', 'refresh_token 1', 'refresh_token 2'] as $value) {
+      $tokens[$value] = Oauth2Token::create([
+        'bundle' => strtok($value, ' '),
+        'auth_user_id' => $this->person->id(),
+        'client' => key($consumers),
+        'value' => $value,
+        'created' => $now,
+        'expire' => $now + 600,
+      ]);
+      $tokens[$value]->save();
+    }
+
+    require_once DRUPAL_ROOT . '/modules/custom/bb_oauth_device/bb_oauth_device.install';
+    bb_oauth_device_update_11001();
+
+    $ids = array_map(static fn (Oauth2Token $token): ?string => Oauth2Token::load($token->id())?->get('bb_device_id')->value, $tokens);
+    $this->assertNotEmpty($ids['refresh_token 1']);
+    $this->assertNotSame($ids['refresh_token 1'], $ids['refresh_token 2']);
+    $this->assertSame($ids['refresh_token 1'], $ids['access_token 1']);
+    $this->assertSame($ids['refresh_token 2'], $ids['access_token 2']);
   }
 
   /**

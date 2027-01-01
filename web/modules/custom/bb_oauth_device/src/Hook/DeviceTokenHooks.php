@@ -74,7 +74,8 @@ final class DeviceTokenHooks {
     if ($request->request->get('grant_type') !== self::GRANT) {
       return NULL;
     }
-    $code = $this->deviceCodes->getDeviceCodeEntityByDeviceCode((string) $request->request->get('device_code'));
+    // The grant trims the code before it redeems it.
+    $code = $this->deviceCodes->getDeviceCodeEntityByDeviceCode(trim((string) $request->request->get('device_code')));
     if ($code === NULL) {
       return NULL;
     }

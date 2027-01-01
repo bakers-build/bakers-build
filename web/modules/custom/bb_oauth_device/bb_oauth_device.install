@@ -35,9 +35,11 @@ function bb_oauth_device_update_11001(): void {
     ->condition('expire', \Drupal::time()->getRequestTime(), '>')
     ->isNotNull('auth_user_id')
     ->isNull('bb_device_id')
+    ->orderBy('id', 'DESC')
     ->execute()?->fetchAll() ?? [];
   foreach ($sessions as $session) {
     // Both tokens are saved in one request, the access token just before.
+    // Newest first, so sign-ins of the same second do not share one.
     $access = $database->select('oauth2_token', 't')
       ->fields('t', ['id'])
       ->condition('bundle', 'access_token')
@@ -45,6 +47,7 @@ function bb_oauth_device_update_11001(): void {
       ->condition('client', $session->client)
       ->condition('created', $session->created)
       ->condition('id', $session->id, '<')
+      ->isNull('bb_device_id')
       ->orderBy('id', 'DESC')
       ->range(0, 1)
       ->execute()?->fetchField();

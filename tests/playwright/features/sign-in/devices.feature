@@ -4,7 +4,7 @@ Feature: Signing out a confirmed device
   out their own devices only.
 
   Scenario: A person signs out a device they confirmed
-    Given I am logged in as the account "north-lead"
+    Given I am logged in as the account "fixture-settings"
     And a device code was requested by the CLI on machine "e2e-lost-laptop"
     When I open the device verification page for that code
     And I confirm the device sign-in
