@@ -7,7 +7,7 @@ const REQUIRED = { qualification: ['📋 Criteria'], plan: ['📖 Spec digest'],
 const LEADS = { nothing: /\*\*Nothing for you\.\*\*/g, decision: /\*\*Decision for [^*\n]+:\*\*/g, task: /\*\*Your task, [^*\n]+:\*\*/g };
 // An ID behind its name; the word before it may close a quote or emphasis, but is no mere connective.
 // shortcut: a listed connective is refused, whether other words name the criterion is the rubric's call.
-const NAMED_ID = /(?<![\p{L}\p{N}-])(?!(?:and|or|to|the|an?|see|also|plus|with|by|for|of|per|criteri(?:on|a)|findings?|(?:AC|F)-?\d+)[^\p{L}\p{N}]*\()[\p{L}\p{N}%][\p{L}\p{N}%-]*[^\p{L}\p{N}\s|,;:(]* \((?:AC|F)-?\d+\)/giu;
+const NAMED_ID = /(?<![\p{L}\p{N}-])(?!(?:and|or|to|the|an?|see|also|plus|with|by|for|of|per|(?<![\p{L}\p{N}] )(?:criteri(?:on|a)|findings?)|(?:AC|F)-?\d+)[^\p{L}\p{N}]*\()[\p{L}\p{N}%][\p{L}\p{N}%-]*[^\p{L}\p{N}\s|,;:(]* \((?:AC|F)-?\d+\)/giu;
 // Any other spelling of an ID; F5 behind "press" or "+", or before "key", is a key, an ID inside a UUID is none.
 const BARE_ID = /(?<![\w-])(?:[Aa][Cc][Ss]?[\s#_.:\u2011-]{0,2}|(?<!\b(?:[Pp]ress|[Hh]it|[Kk]ey) [`*]*|\+)F[#-]?)\d+\b(?![`*]* key\b)/;
 const RESULT = /^(?:passed$|(?:partial|failed|not tested): \S)/;

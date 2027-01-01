@@ -821,6 +821,7 @@ describe('example outtakes', () => {
     'Sign-in (AC1) and Opt in (AC2) fail.',
     '[Export button](https://app.example.invalid/x) (AC1) fails.',
     'The F5 key reloads.',
+    'Changed criteria (AC6) fails.',
     'Slow column sort (F2) is open.',
     'Press F5 to reload, or `Ctrl+F5`.',
     'Comment 77777777-7777-ac12-8777-000000000001 holds the list.',
