@@ -49,22 +49,24 @@ final class ConductorActivity {
   }
 
   /**
-   * Takes the stored switch over before a save that must not change it.
+   * Saves an entry without changing its stored switch.
    *
    * A heartbeat saves the whole entity, and may have loaded it before someone
-   * disabled it.
+   * disabled it. The row stays locked from the read to the save, so a disable
+   * that is still moving tickets is waited for, not overwritten.
    */
-  public static function keepStored(EntityTypeManagerInterface $entity_type_manager, BbConductorInterface|BbMachineInterface $entry): void {
-    if ($entry->isNew()) {
-      return;
+  public static function saveKeepingStored(BbConductorInterface|BbMachineInterface $entry): void {
+    $database = \Drupal::database();
+    $transaction = $database->startTransaction();
+    if (!$entry->isNew()) {
+      $select = $database->select((string) $entry->getEntityType()->getBaseTable(), 'e');
+      $select->fields('e', ['active']);
+      $select->condition('id', (string) $entry->id());
+      $select->forUpdate();
+      $entry->set('active', (bool) $select->execute()->fetchField());
     }
-    $enabled = $entity_type_manager->getStorage($entry->getEntityTypeId())->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('id', $entry->id())
-      ->condition('active', 1)
-      ->count()
-      ->execute();
-    $entry->set('active', (bool) $enabled);
+    $entry->save();
+    unset($transaction);
   }
 
 }

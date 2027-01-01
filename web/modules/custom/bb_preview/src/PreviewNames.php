@@ -6,6 +6,7 @@ namespace Drupal\bb_preview;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Site\Settings;
+use Drupal\bb_core\Conductor\ConductorActivity;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 
@@ -69,7 +70,8 @@ final class PreviewNames {
    */
   public function issueToken(BbConductorInterface $conductor): string {
     $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-    $conductor->set('preview_token', hash('sha256', $token))->save();
+    $conductor->set('preview_token', hash('sha256', $token));
+    ConductorActivity::saveKeepingStored($conductor);
     return $token;
   }
 
@@ -77,7 +79,8 @@ final class PreviewNames {
    * Revokes the conductor's token.
    */
   public function revokeToken(BbConductorInterface $conductor): void {
-    $conductor->set('preview_token', NULL)->save();
+    $conductor->set('preview_token', NULL);
+    ConductorActivity::saveKeepingStored($conductor);
   }
 
   /**

@@ -201,8 +201,7 @@ final class ConductorRegistrar {
     if (in_array($attrs['daemon'] ?? NULL, ['none', 'installed', 'running'], TRUE)) {
       $machine->set('daemon', $attrs['daemon']);
     }
-    ConductorActivity::keepStored($this->entityTypeManager, $machine);
-    $machine->save();
+    ConductorActivity::saveKeepingStored($machine);
 
     $conductor = $existing ?? $this->create($owner, $conductorId, $projectId, $attrs);
 
@@ -227,8 +226,7 @@ final class ConductorRegistrar {
       $conductor->set($field, $value);
     }
     $conductor->setStatus('online');
-    ConductorActivity::keepStored($this->entityTypeManager, $conductor);
-    $conductor->save();
+    ConductorActivity::saveKeepingStored($conductor);
 
     $this->recomputeMachineLoad($machine);
     return $conductor;
@@ -278,8 +276,7 @@ final class ConductorRegistrar {
     $conductor->setStatus('offline');
     $conductor->set('lease_expires_at', $this->time->getRequestTime());
     $conductor->set('reported_load', 0);
-    ConductorActivity::keepStored($this->entityTypeManager, $conductor);
-    $conductor->save();
+    ConductorActivity::saveKeepingStored($conductor);
     $machine = $conductor->getMachine();
     if ($machine instanceof BbMachineInterface) {
       $this->recomputeMachineLoad($machine);
@@ -392,8 +389,7 @@ final class ConductorRegistrar {
       }
     }
     $machine->setCurrentLoad($sum);
-    ConductorActivity::keepStored($this->entityTypeManager, $machine);
-    $machine->save();
+    ConductorActivity::saveKeepingStored($machine);
   }
 
   /**
