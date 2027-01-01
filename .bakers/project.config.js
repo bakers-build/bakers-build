@@ -4,8 +4,8 @@
 // agents and their policy belong to each machine (~/.bakers/machine.config.js).
 //
 // Each addon in `addons` fills its slots through its preset; the loader
-// resolves each name (config dir → cwd → CLI install). herdr supplies the
-// executor and the worktree. The server comes from the connection, by default
+// resolves each name (config dir → cwd → CLI install). herdr-core supplies the
+// executor and, through addon-workspace-git, the worktree. The server comes from the connection, by default
 // @bakers-build/addon-remote-drupal.
 
 /** @type {import('@bakers-build/core').ProjectConfig} */
@@ -178,27 +178,8 @@ export default {
     '@bakers-build/addon-ddev',
     // By path: the runner takes the kit from this checkout, not from the CLI's release.
     '../bakers-cli/addons/playwright',
-    // Layout per workflow state: project = workspace, run = tab.
-    // No hard-wired diff pane for `review`: the review diff surface is hunk
-    // (BB-55) — agent-driven + opt-in in the human's interactive pane
-    // (see .claude/skills/bakers-build/reference/hunk-review-surface.md), not an
-    // executor-forced `git diff` pane. Clicking a changed file in that hunk
-    // pane opens it editable in a spiceedit overlay (see bakers-cli/README.md
-    // + herdr/spiceedit).
-    //
-    // No `with.open`: the addon's shipped default (BB-234,
-    // `bakers ui --ticket {identifier}`) is what this repo wants. It carried a
-    // sentinel wait loop until BB-237 fixed the ordering that made one
-    // necessary; the leftover override was then byte-identical to the default and
-    // was deleted, so bakers cannot silently stop following it if it ever changes.
-    //
-    // BB-390 removed what used to be noted here: the ~/.local/bin/bakers shim no
-    // longer hard-requires this checkout's own build inside a bakers worktree, so the
-    // pane command does NOT depend on `after_create` having built anything. Inside a
-    // bakers worktree a bare `bakers` is the globally installed CLI; the branch build is
-    // selected only inside a `.bakers-testbuild` workspace, and reached by explicit
-    // path (`./bakers-cli/bin/bakers`) anywhere else.
-    '@bakers-build/addon-herdr',
+    // Runs are herdr-core terminals (herdr-app, `hc attach <name>`); its preset brings the git worktree.
+    '@bakers-build/addon-herdr-core',
     '@bakers-build/addon-agents',
     '@bakers-build/addon-deployment',
     {
