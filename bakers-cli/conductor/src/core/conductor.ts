@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import {
   backupRunClone,
   type ConductorLogger,
@@ -98,6 +98,7 @@ import { runStartHooks } from './start-hooks.js';
 import { removeThreadCopy, threadCopy } from './thread-copy.js';
 import { ThreadSubject } from './thread-subject.js';
 import {
+  realPath,
   removeThreadWorktree,
   type ThreadWorktreeHost,
   ticketWorktree,
@@ -2328,6 +2329,7 @@ export class Conductor {
       s.done.add('workspace');
       return;
     }
+    await this.beforeWorktreeRemoval(t);
     // workspace.remove reports what the teardown DID (BB-293):
     // `removed` = the worktree is gone because this host removed it;
     // `already_absent` = there was nothing to tear down; `unverified` =
@@ -2363,6 +2365,29 @@ export class Conductor {
       await this.noteOnRun(
         t,
         `worktree already absent at teardown: ${t.worktreePath || '(path unknown)'}`,
+      );
+    }
+  }
+
+  /** Lets the executor close what it shows in the worktree; a failure never keeps the worktree. */
+  private async beforeWorktreeRemoval(t: UncleanTicket): Promise<void> {
+    if (!this.executor.beforeWorktreeRemoval || !t.worktreePath) return;
+    try {
+      // The path is the checkout or contains it: what is open there stays.
+      const checkout = relative(
+        realPath(t.worktreePath),
+        realPath(this.checkoutRoot),
+      );
+      if (!checkout.startsWith('..')) return;
+      await this.executor.beforeWorktreeRemoval(t.worktreePath);
+    } catch (err) {
+      this.logger.warn(
+        {
+          ticket: t.ticketUuid,
+          worktreePath: t.worktreePath,
+          err: String(err),
+        },
+        'executor could not close what is open in the worktree; removing it anyway',
       );
     }
   }
