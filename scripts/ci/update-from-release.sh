@@ -137,7 +137,7 @@ docker compose up -d php cron
 serves() { docker compose exec -T php nc -z 127.0.0.1 9000; }
 sleep 15
 if serves; then echo "PHP serves before the update" >&2; exit 1; fi
-docker compose logs php | grep -q 'docker compose run --rm site update' || { echo "the log does not name the update command" >&2; exit 1; }
+docker compose logs php | grep 'docker compose run --rm site update' >/dev/null || { echo "the log does not name the update command" >&2; exit 1; }
 docker compose run --rm site update 2>&1 | tee "$out/update.log"
 # A display import that exhausts memory can still leave drush exiting 0 on some paths.
 if grep -q 'Allowed memory size' "$out/update.log"; then echo "update ran out of memory" >&2; exit 1; fi
