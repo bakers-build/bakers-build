@@ -130,7 +130,7 @@ final class TicketTriggerRunner {
       $select->forUpdate();
       $select->execute()?->fetchField();
       $fresh = $this->entityTypeManager->getStorage('bb_ticket_trigger')->loadUnchanged($trigger->id());
-      if (!$fresh instanceof Trigger || !$fresh->isEnabled()) {
+      if (!$fresh instanceof Trigger || !$fresh->isPublished()) {
         return '';
       }
       return $work($fresh);

@@ -305,7 +305,7 @@ final class TicketTriggerRunnerTest extends KernelTestBase {
 
     $this->assertSame([], $this->templateTickets());
     $trigger = $this->reload($trigger);
-    $this->assertTrue($trigger->isEnabled());
+    $this->assertTrue($trigger->isPublished());
     $this->assertSame(self::at('2026-12-01T08:00:00Z'), $trigger->getNextRun());
   }
 

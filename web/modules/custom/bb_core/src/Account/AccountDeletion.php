@@ -253,7 +253,7 @@ final class AccountDeletion {
     }
     $this->endThreads($uid);
     foreach ($effects['triggers'] as $trigger) {
-      $trigger->set('enabled', FALSE)->set('actor_uid', NULL)->save();
+      $trigger->setUnpublished()->set('actor_uid', NULL)->save();
     }
     foreach ($effects['networks'] as $workspace) {
       // Empty, not the unknown user: the settings then ask for another one.
