@@ -31,6 +31,7 @@ use Symfony\Component\Yaml\Yaml;
 #[RunTestsInSeparateProcesses]
 final class TicketTemplateAccessTest extends KernelTestBase {
 
+  use PublishedKeyUpdateTrait;
   use WorkspaceReadScopeTestTrait;
 
   /**
@@ -198,6 +199,45 @@ final class TicketTemplateAccessTest extends KernelTestBase {
     }
     self::assertContains((int) $own->id(), $this->queryIdsAs('bb_ticket_template', $this->insider));
     self::assertNotContains((int) $own->id(), $this->queryIdsAs('bb_ticket_template', $this->outsider));
+  }
+
+  /**
+   * A disabled template stays visible to its members, who enable it again.
+   */
+  public function testDisabledTemplateStaysVisibleAndCanBeEnabled(): void {
+    $templates = [$this->newTemplate('a', ['enabled' => FALSE]), $this->newWorkspaceTemplate('a', ['enabled' => FALSE])];
+    foreach ($templates as $template) {
+      $template->save();
+      $id = (int) $template->id();
+      self::assertTrue($template->access('view', $this->insider));
+      self::assertContains($id, $this->queryIdsAs('bb_ticket_template', $this->insider));
+      foreach ([$this->outsider, new AnonymousUserSession()] as $stranger) {
+        self::assertFalse($template->access('view', $stranger));
+        self::assertNotContains($id, $this->queryIdsAs('bb_ticket_template', $stranger));
+      }
+
+      self::assertTrue($template->access('update', $this->insider));
+      $template->set('enabled', TRUE);
+      self::assertSame([], $this->violationPathsAs($template, $this->insider));
+      $template->save();
+      $stored = $this->container->get('entity_type.manager')->getStorage('bb_ticket_template')->loadUnchanged($id);
+      self::assertInstanceOf(BbTicketTemplateInterface::class, $stored);
+      self::assertTrue((bool) $stored->get('enabled')->value);
+    }
+  }
+
+  /**
+   * The update makes the switch the published key and keeps every state.
+   */
+  public function testPublishedKeyUpdate(): void {
+    $ids = [];
+    foreach ([1, 2, 3] as $number) {
+      $template = $this->newTemplate('a', ['name' => "update $number"]);
+      $template->save();
+      $ids[] = (int) $template->id();
+    }
+    $this->container->get('module_handler')->loadInclude('bb_core', 'install');
+    $this->assertPublishedKeyUpdate('bb_ticket_template', 'enabled', $ids, static fn () => bb_core_update_11022());
   }
 
   /**

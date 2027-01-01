@@ -279,6 +279,43 @@ final class TicketTemplateEndpointTest extends KernelTestBase {
   }
 
   /**
+   * JSON:API shows a disabled template to its members, filtered too.
+   */
+  public function testDisabledTemplateIsReadable(): void {
+    $disabled = $this->createTemplate(['name' => 'off', 'enabled' => FALSE]);
+    $outsider = $this->member('b');
+    $this->addMembership($this->fixture('b', 'bb_workspace'), $outsider, ['contributor']);
+    $this->addMembership($this->fixture('b', 'bb_team'), $outsider, []);
+
+    [$status, $document] = $this->read('/' . $disabled->uuid(), $this->actor);
+    self::assertSame(200, $status, (string) json_encode($document));
+    self::assertFalse($document['data']['attributes']['enabled']);
+    self::assertSame(403, $this->read('/' . $disabled->uuid(), $outsider)[0]);
+    foreach (['', '?filter[name]=off', '?filter[enabled]=0'] as $query) {
+      [$status, $document] = $this->read($query, $this->actor);
+      self::assertSame(200, $status, $query . json_encode($document));
+      self::assertContains($disabled->uuid(), array_column($document['data'], 'id'), "listed with '$query'");
+      [, $document] = $this->read($query, $outsider);
+      self::assertNotContains($disabled->uuid(), array_column($document['data'] ?? [], 'id'), "hidden with '$query'");
+    }
+  }
+
+  /**
+   * Reads from the template resource as an account.
+   *
+   * @return array{0: int, 1: array<string, mixed>}
+   *   The status code and the decoded document.
+   */
+  private function read(string $suffix, UserInterface $account): array {
+    $this->container->get('current_user')->setAccount($account);
+    $request = Request::create('/jsonapi/bb_ticket_template/bb_ticket_template' . $suffix);
+    $request->headers->set('Accept', 'application/vnd.api+json');
+    $response = $this->container->get('http_kernel')->handle($request);
+    $this->container->get('request_stack')->pop();
+    return [$response->getStatusCode(), json_decode((string) $response->getContent(), TRUE) ?? []];
+  }
+
+  /**
    * A template that renders an invalid ticket is a 422.
    */
   public function testBadTemplateIs422(): void {
