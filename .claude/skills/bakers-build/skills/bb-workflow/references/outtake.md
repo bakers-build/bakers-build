@@ -10,8 +10,8 @@ handoff/[results](results.md) facts only. Headings in this order, empty ones omi
    - `**Decision for <name>:**` One question, then `Recommended:`, `Consequence:` and `Answer:` (where).
    - `**Your task, <name>:**` One task, and how work resumes.
 
-   Ask only when a [gate](gates.md) waits for a person under the ticket's label; `<name>` is that
-   person, without a label the assignee. All they must confirm or check stands here: steps, login,
+   A decision only when a [gate](gates.md) waits for a person under the ticket's label; a task only for
+   a blocker or a check no agent can do, once due. `<name>` is that person, else the assignee. All they must confirm or check stands here: steps, login,
    MR, deadline.
 2. `### 🎯 Outcome`: ticket, delivery or proposal, revision, MR.
 3. `### 📖 Spec digest`: plan only.

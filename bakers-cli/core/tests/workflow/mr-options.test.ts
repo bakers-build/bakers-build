@@ -84,7 +84,7 @@ describe('BB-274 merge-request options', () => {
         ),
       );
       expect(() => runContract(root)).toThrow(
-        'FAIL AC-3 unchanged: gate 3 No merge conflict',
+        'FAIL AC-3 unchanged: gate 4 No merge conflict',
       );
     } finally {
       rmSync(root, { recursive: true, force: true });

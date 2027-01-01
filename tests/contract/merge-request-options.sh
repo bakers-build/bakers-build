@@ -95,7 +95,7 @@ merge_section() {
     ' "$FALLBACK" | flat; } 2>/dev/null || true
 }
 
-# The `## Gates` section keeps four numbered behavioral gates; emphasis is presentation.
+# The `## Gates` section keeps five numbered behavioral gates; emphasis is presentation.
 gates_section() {
   { awk '
       /^## Gates/ { f = 1; next }
@@ -104,7 +104,7 @@ gates_section() {
     ' "$MERGE"; } 2>/dev/null || true
 }
 gate_count() { gates_section | grep -c '^[0-9][0-9]*\. ' || true; }
-four_gates() { [ "$(gate_count)" = "4" ]; }
+five_gates() { [ "$(gate_count)" = "5" ]; }
 
 check 'the working state discloses the delivery instructions' grep -qF '(delivery.md)' "$IMPL_ROOT"
 check 'the bb-workflow delivery instructions exist' test -f "$IMPL"
@@ -176,13 +176,13 @@ check 'AC-3 the ## Merge section says the negative is sent explicitly, not omitt
 check 'AC-3 the ## Merge section says forge_merge guarantees its properties' \
   has "$(flat < "$FORGE")" 'Tools enforce ownership, target, Conventional Commits title, checks, project merge method'
 
-# --- AC 3 — unchanged-guards: this ticket adds no gate and touches no trailer --------------------
+# --- AC 3 — unchanged-guards: the gates and the trailer survive --------------------
 #
-# AC 3 requires the four gates and the signature trailer to survive. These three checks are what
-# makes "unchanged" a fact rather than an intention: the ticket explicitly rules out a fifth gate,
+# AC 3 requires the five gates and the signature trailer to survive. These checks are what
+# makes "unchanged" a fact rather than an intention: a gate is added or dropped only together with this file,
 # and the trailer is what the release batch is computed from.
 
-check 'AC-3 unchanged: exactly four numbered gates survive' four_gates
+check 'AC-3 unchanged: exactly five numbered gates survive' five_gates
 check 'AC-3 unchanged: explicit merge authorization is a caller input' \
   has "$MERGE_INPUT" 'explicit merge authorization, obtained or reused by the caller.'
 check 'AC-3 unchanged: gates block done' \
@@ -193,10 +193,12 @@ check 'AC-3 unchanged: gate 2 Pipeline green' \
   hasre "$MERGE_GATES" '^2\. Pipeline green: latest MR pipeline succeeded, including required manual jobs\.'
 check 'AC-3 unchanged: incomplete or failed required pipeline jobs block' \
   has "$MERGE_GATES_FLAT" 'including required manual jobs. Red, running or pending required jobs block.'
-check 'AC-3 unchanged: gate 3 No merge conflict' \
-  hasre "$MERGE_GATES" '^3\. No merge conflict; MR mergeable against its target\.'
-check 'AC-3 unchanged: gate 4 Merge call succeeds' \
-  hasre "$MERGE_GATES" '^4\. Merge succeeds;'
+check 'gate 3 an open person check blocks the merge under every label' \
+  hasre "$MERGE_GATES" '^3\. No person.s check open, under every label:'
+check 'AC-3 unchanged: gate 4 No merge conflict' \
+  hasre "$MERGE_GATES" '^4\. No merge conflict; MR mergeable against its target\.'
+check 'AC-3 unchanged: gate 5 Merge call succeeds' \
+  hasre "$MERGE_GATES" '^5\. Merge succeeds;'
 check 'AC-3 unchanged: the Merged-by: bakers.build trailer is still written' \
   has "$MERGE_MR" 'Merged-by: bakers.build'
 # What AC 3 requires is that the signature trailer survives on the last line — not that it spells the

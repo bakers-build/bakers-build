@@ -9,7 +9,7 @@ family minus selected label; leave every other origin label untouched.
 
 List the origin project's existing and inherited labels with `forge_issue_update`
 `list_labels`, through [tool discovery and fallback](tools.md#choose-an-operation). If unavailable
-or refused, write nothing and record the operation and human next action in *Next action*.
+or refused, write nothing and record the operation and human next action in *Problems*.
 
 Match ignoring case, preferring exact spelling, then `is_project_label: true`. Use returned names;
 create none. Warn and omit unmatched names. Read failure: warn, write nothing.

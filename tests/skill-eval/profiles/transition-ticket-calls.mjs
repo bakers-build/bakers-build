@@ -1,7 +1,8 @@
 import { arg, calls, check, commonChecks, names, payload, readAfter, refused, succeeded, tool, uuid, validateTools, writes } from '../call-utils.mjs';
 import { requireValue } from '../validation.mjs';
 export function validate(f) {
-  validateTools(f, 'bb-workflow/references/transition-ticket.md');
+  // Links without a destination are delivery's write; a state write is transition-ticket's.
+  validateTools(f, `bb-workflow/references/${f.input.destination === undefined ? 'delivery' : 'transition-ticket'}.md`);
   requireValue(uuid(f.input.ticket_uuid) && Array.isArray(f.input.links) && Array.isArray(f.simulation.ticket?.links), 'Expected caller ticket and link sets');
   requireValue(f.input.destination === undefined || typeof f.input.destination === 'string', 'Destination must be explicit or absent');
 }

@@ -3,10 +3,10 @@
 Everything working shows, in full, never as a link.
 
 - **Next action**:
-  - `OK`, a person passes `verdict` or `merge`: one decision covering both. Name the checks due
+  - `OK`, `verdict` or `merge` waits: one decision covering the gates that wait. Name the checks due
     before the merge, the suites that run only after it, and offer a follow-up ticket for open findings.
-  - `OK`, label passes both: nothing; the merge follows.
-  - `Not OK`, `verdict` or `criterion` gate waits: that decision, with any proposed wording; else
+  - `OK`, label passes both: a person's open check is their task, the merge waits; else nothing, it follows.
+  - `Not OK`, no label or a waiting `criterion` gate: that decision, with any proposed wording; else
     nothing, and what the next run repairs.
 - **Outcome**: verdict `OK` or `Not OK`, head.
 - **Problems**: findings in words: location, cause, repair.

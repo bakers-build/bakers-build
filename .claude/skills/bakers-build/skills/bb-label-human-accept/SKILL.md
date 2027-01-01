@@ -22,11 +22,11 @@ ends the run as a technical problem.
 | qualification | approves the criteria and transitions to `plan` |
 | plan | approves its spec, plan and test, or the diagnosis; records under `Decisions` whether the plan touches the risk list and which items; transitions to `working` |
 | working | at a GREEN [coding gate](../bb-workflow/references/coding-gate.md) asks for the **acceptance**, then transitions to `review` once it is given |
-| review | publishes the verdict; `Not OK` that coding can fix transitions to `working`; `OK` merges, except with a planned risky change: then it stops with one decision for the confirming person, whether they confirm the verdict |
+| review | publishes the verdict; `Not OK` that coding can fix transitions to `working`; `OK` merges once no check only a person can do is open: an open one stops as the confirming person's task. A planned risky change stops with one decision for them, whether they confirm the verdict, naming that check |
 
 The **acceptance** is the decision form of the [outtake](../bb-workflow/references/outtake.md)'s
 *Next action*, for a non-technical reader: what changed and how to try it at exactly one URL, the entry point or tunnel link from
 [preview links](../bb-workflow/references/preview-links.md) or, if nothing runs, the merge request.
 An explicit acceptance in a comment newer than the question passes `result`; work requested
-changes and ask again. A comment newer than the verdict passes `verdict`; a submitted review only
+changes and ask again. The confirming person's explicit confirmation in a comment newer than the verdict passes `verdict`; a submitted review only
 publishes findings and passes no gate.

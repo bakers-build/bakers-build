@@ -785,6 +785,48 @@ describe('example outtakes', () => {
     for (const [id, output, state] of cases)
       expect(failed(output, state), id).toEqual([id]);
   });
+
+  const line = (text: string) =>
+    failed(change('review-not-ok', 'Two criteria fail.', text), 'review');
+
+  it.each([
+    'Export button (AC1) and (AC2) pass.',
+    'Export button (AC1), (AC2) pass.',
+    'Export button (AC1) (AC2) pass.',
+    'See (AC1).',
+    'Criterion (AC1) fails.',
+    'Export button (AC1, AC2) passes.',
+    'ac1 open',
+    'AC#1 open',
+    'AC #1 open',
+    'ACs 1-3 pass',
+    'Export button (AC1) to (AC3) pass.',
+    'The (AC1) passes.',
+    'AC2 (AC1) passes.',
+    'AC_1 open',
+    'AC:1 open',
+    'AC\u00a01 open',
+    'F2 and F5 are open.',
+    'Press the button, F5 is open.',
+  ])('refuses the bare ID in "%s"', (text) => {
+    expect(line(text)).toEqual(['named-ids']);
+  });
+
+  it.each([
+    '**Export button** (AC1) fails.',
+    '“Export button” (AC1) fails.',
+    '„Export button“ (AC1) fails.',
+    '»Export button« (AC1) fails.',
+    'Export (CSV) (AC1) fails.',
+    'Sign-in (AC1) and Opt in (AC2) fail.',
+    '[Export button](https://app.example.invalid/x) (AC1) fails.',
+    'The F5 key reloads.',
+    'Slow column sort (F2) is open.',
+    'Press F5 to reload, or `Ctrl+F5`.',
+    'Comment 77777777-7777-ac12-8777-000000000001 holds the list.',
+  ])('accepts the names in "%s"', (text) => {
+    expect(line(text)).toEqual([]);
+  });
 });
 
 describe('spec digest', () => {

@@ -5,6 +5,11 @@ const REQUIRED = { qualification: ['📋 Criteria'], plan: ['📖 Spec digest'],
   review: ['📋 Criteria', '✅ Automated tests'] };
 // The three leads of Next action; exactly one opens the section.
 const LEADS = { nothing: /\*\*Nothing for you\.\*\*/g, decision: /\*\*Decision for [^*\n]+:\*\*/g, task: /\*\*Your task, [^*\n]+:\*\*/g };
+// An ID behind its name; the word before it may close a quote or emphasis, but is no mere connective.
+// shortcut: a listed connective is refused, whether other words name the criterion is the rubric's call.
+const NAMED_ID = /(?<![\p{L}\p{N}-])(?!(?:and|or|to|the|an?|see|also|plus|with|by|for|of|per|criteri(?:on|a)|findings?|(?:AC|F)-?\d+)[^\p{L}\p{N}]*\()[\p{L}\p{N}%][\p{L}\p{N}%-]*[^\p{L}\p{N}\s|,;:(]* \((?:AC|F)-?\d+\)/giu;
+// Any other spelling of an ID; F5 behind "press" or "+", or before "key", is a key, an ID inside a UUID is none.
+const BARE_ID = /(?<![\w-])(?:[Aa][Cc][Ss]?[\s#_.:\u2011-]{0,2}|(?<!\b(?:[Pp]ress|[Hh]it|[Kk]ey) [`*]*|\+)F[#-]?)\d+\b(?![`*]* key\b)/;
 const RESULT = /^(?:passed$|(?:partial|failed|not tested): \S)/;
 
 export function visibleMarkdown(output) {
@@ -64,7 +69,7 @@ export function outtakeChecks(output, { state, rows } = {}) {
   const criteria = tableRows(text, '📋 Criteria'), steps = tableRows(text, '🧪 Manual test report');
   const filled = (row, names) => names.every(name => row[name]) && RESULT.test(row.Result);
   const openFirst = rows => rows.every((row, i) => i === 0 || row.Result === 'passed' || rows[i - 1].Result !== 'passed');
-  const prose = text.replace(/https?:\/\/[^\s<>()]+/g, '');
+  const prose = text.replace(/\]\(https?:[^)\s]*\)/g, ']').replace(/https?:\/\/[^\s<>()]+/g, '');
   return [
     check('outtake-headings', headings.join('|') === HEADINGS.filter(h => headings.includes(h)).join('|') &&
       [...HEADINGS.slice(0, 2), ...(REQUIRED[state] ?? [])].every(h => headings.includes(h)) &&
@@ -74,7 +79,7 @@ export function outtakeChecks(output, { state, rows } = {}) {
       (form !== 'nothing' || !/\?(?:\s|$)/.test(next)) &&
       (form !== 'decision' || ['Recommended:', 'Consequence:', 'Answer:'].every(l => new RegExp(`${l}[ \\t]+\\S`).test(next))),
     'Next action opens with exactly one lead; a decision names recommendation, consequence and where to answer'),
-    check('named-ids', !/\b(?:AC[- ]?|F-?)\d+\b/.test(prose.replace(/[\p{L}\p{N}`"'%)] \((?:AC|F)-?\d+\)/gu, '')),
+    check('named-ids', !BARE_ID.test(prose.replace(NAMED_ID, '')),
       'A criterion or finding ID appears only behind its name: Short name (AC1)'),
     check('result-tables', criteria.every(r => filled(r, ['Criterion', 'Observed'])) &&
       steps.every(r => filled(r, ['Step', 'Seen', 'Criterion'])) &&

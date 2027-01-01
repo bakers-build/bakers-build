@@ -20,9 +20,9 @@ Repeat a manual step only for these reasons. A person's check needs that person'
 ## The verdict
 
 Return `OK` or `Not OK` with each AC by name and ID, its result and reason under
-[results](../bb-workflow/references/results.md). A bare verdict is a defect. Judge whether the evidence
+[results](../bb-workflow/references/results.md). Judge whether the evidence
 covers the whole criterion, also where coding reported PASS; say why you contradict it.
-Any FAIL or RED forces `Not OK`. PARTIAL allows `OK`; its missing check is due before the merge.
+Any FAIL, RED or PENDING forces `Not OK`. PARTIAL allows `OK`; its check is due before the merge.
 
 `FAIL(<cause>)` and `RED(<cause>)` take one of three causes:
 
@@ -36,7 +36,7 @@ and **Fix** (proposed repair and success check). Say unknown when the cause is u
 A `criterion` cause additionally identifies `out of scope`, `unsatisfiable`, `ambiguous` or
 `untestable` and proposes rewritten wording.
 
-Return findings/results to the parent. Choose no state, merge nothing, publish nothing.
+Return findings/results to the parent.
 
 ## Over-engineering pass
 

@@ -8,7 +8,7 @@ The state's first `bakers_ticket_read` passes its `types` set and `newest: 1`:
 | qualification | `ticket` only |
 | plan | `{types: [qualification, acceptance], newest: 1}` |
 | working | `{types: [qualification, spec, plan, test, acceptance, review], newest: 1}` |
-| review | `{types: [qualification, spec, plan, test, acceptance, coding, summary], newest: 1}` |
+| review | `{types: [qualification, spec, plan, test, acceptance, coding, summary, review], newest: 1}` |
 
 Served `bakers_ticket_read` without `types`: read `ticket` alone, then the same set with
 `bakers_comment_read` `{type: [...], newest: 1}`, skipping types absent from facets or already held.

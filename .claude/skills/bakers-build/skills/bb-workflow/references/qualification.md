@@ -7,10 +7,12 @@ Step order; skip unmet conditions.
 always: read-ticket.md, tools.md, qualification.md
 if ticket read fails: read-ticket-troubleshooting.md
 if needed comments missing: comment-context.md
+if a write fails: write-recovery.md
 always: prior-art-search.md, prior-art-build.md, forge.md
 if forge tools absent: forge-fallback.md
 if asking for cancellation confirmation: retrospective.md
 if cancellation reason supplied: retrospective-write.md
+if a published criterion changes: acceptance-update.md
 always: classify.md, ticket-writes.md, acceptance.md, results.md, agent-choice.md, outtake.md, outtake/qualification.md, evidence.md, transition-ticket.md
 if ticket has an origin: origin-status.md
 

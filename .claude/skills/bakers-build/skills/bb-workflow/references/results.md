@@ -14,6 +14,6 @@ Mode names executor. Authored tests stay not_run; agent walks never replace a pe
 Reuse keeps original fields/scope/reason. Failed/blocked/unrun/missing checks block ACs unless other
 evidence covers the whole AC; human invitations block only when acceptance requires them.
 
-Each AC by name and ID, with reasoning: **PASS**, evidence covers the whole AC; **PARTIAL**, all but a
-named part only a person can check, no pass; **FAIL(cause)**/**RED(cause)**, any other gap
+Each AC by name and ID, with reasoning: **PASS**, evidence covers the whole AC; **PARTIAL**, only a
+named check no agent can do is missing, no pass; **FAIL(cause)**/**RED(cause)**, any other gap
 `FAIL(evidence)`; **PENDING**, not checked yet. bb-verdict owns causes. Findings: What/Why/Fix + success check.

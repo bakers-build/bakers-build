@@ -7,6 +7,7 @@ Read in order at the consuming step; skip unmet conditions.
 always: read-ticket.md, tools.md, working.md, entry-guard.md
 if ticket read fails: read-ticket-troubleshooting.md
 if needed comments missing: comment-context.md
+if a write fails: write-recovery.md
 if qualification entry guard fails: return-to-qualification.md
 if acceptance is absent, lacks IDs or names, or changes: acceptance-update.md, acceptance.md
 if a check needs a running environment: results.md, verify.md, tools.md

@@ -24,12 +24,12 @@ Evaluate the actual tool calls made by ticket-writes, create-ticket and transiti
    | `create-ticket-calls` | Search two spellings and prove an empty one with the `ticket` probe, create with `recipe` and `type` by name, read it back, publish acceptance (the criteria list), qualification and summary, then route once to `plan` |
    | `create-ticket-prior-art` | Read the returned candidate in full and stop without mutations |
    | `create-ticket-conversation-start` | Read the user before any write, search, create the ticket in the host's project and add the conversation link; publish nothing and ask the requester only about content |
-   | `create-ticket-handover` | After the requester's yes: `qualification`, `spec`, `plan`, `test` and `summary`, then the picked recipe with `feature` or `chore`, `working`, and last the host's runner, never `auto`; only the nine tools the skill's operations map to |
+   | `create-ticket-handover` | After the requester's yes: `acceptance`, `qualification`, `spec`, `plan`, `test` and `summary`, then the picked recipe with `feature` or `chore`, `working`, and last the host's runner, never `auto`; only the nine tools the skill's operations map to |
    | `create-ticket-no-conductor` | The same hand-over without a host runner: the project's runners are read and the reply asks which one runs the ticket |
    | `create-ticket-other-approval` | Another person's clear yes changes nothing |
-   | `create-ticket-bug` | An approved bug gets `qualification` and `summary`, type `bug` with the picked recipe, and ends in `plan` without `auto` |
+   | `create-ticket-bug` | An approved bug gets `acceptance`, `qualification` and `summary`, type `bug` with the picked recipe, and ends in `plan` without `auto` |
    | `transition-ticket-calls` | Read the state, call `bakers_ticket_transition` once with the supplied `state` and the links to add, then read back state and every link |
-   | `transition-ticket-links-only` | Send `links` without `state`, keep every existing link, and verify |
+   | `transition-ticket-links-only` | The delivery rule (`delivery.md`): send `links` without `state`, keep every existing link, and verify |
    | `transition-ticket-rejected` | Preserve the refusal (exit 1, `E_TOOL`) and never retry another destination |
 
 3. Replay the recorded output and calls offline:

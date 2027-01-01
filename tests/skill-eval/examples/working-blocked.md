@@ -4,7 +4,7 @@
 
 ### 🎯 Outcome
 
-EVAL-41 (export invoices as CSV) is built at c0ffee1 but stays in working: access for guests could not be checked.
+EVAL-41 (export invoices as CSV) is built (c0ffee0 → c0ffee1) but stays in working: access for guests could not be checked.
 
 🔗 [Merge request](https://git.example.invalid/team/app/-/merge_requests/41)
 

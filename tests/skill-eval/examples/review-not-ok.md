@@ -6,6 +6,8 @@
 
 EVAL-41 (export invoices as CSV): verdict **Not OK** at c0ffee1. Two criteria fail.
 
+🔗 [Merge request](https://git.example.invalid/team/app/-/merge_requests/41)
+
 ### ⚠️ Problems
 
 - Wrong column title: `src/invoices/export.ts:57` writes "amount" instead of "total", copied from the PDF export. Fix: rename it; `test/export.test.ts` must pass.

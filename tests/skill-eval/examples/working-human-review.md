@@ -1,10 +1,12 @@
 ### ➡️ Next action
 
-**Nothing for you.** The review run starts now. Afterwards you are asked for the merge and for one check: opening the exported file in Excel.
+**Nothing for you.** The review run starts now. Afterwards you are asked for the merge and, before it, for one check: open an exported file in Excel as north-lead. Amounts must appear in one column each.
+
+🔗 [north-lead on the invoice list](https://app.example.invalid/ticket/eval-41/test-as/north-lead)
 
 ### 🎯 Outcome
 
-EVAL-41 (export invoices as CSV) is built at c0ffee1. One criterion is partial, because only a person can check its missing part.
+EVAL-41 (export invoices as CSV) is built (c0ffee0 → c0ffee1). One criterion is partial, because only a person can check its missing part.
 
 🔗 [Merge request](https://git.example.invalid/team/app/-/merge_requests/41)
 

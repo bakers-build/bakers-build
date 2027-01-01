@@ -3,7 +3,7 @@
 The newest `acceptance` comment is the complete current list, one `- **Short name (AC1):** wording`
 per criterion. Publish it before `qualification`, also when description or `spec` holds the criteria;
 `qualification` links it. Every later state takes the criteria from it alone.
-Changed or incomplete later: [acceptance update](acceptance-update.md).
+Changed after this first publication, or incomplete: [acceptance update](acceptance-update.md).
 
 Sources: title, description and comments of the ticket and its origin issue. Each condition,
 scope limit or exception in any becomes an AC, or an Out of scope/assumption entry with its reason.
@@ -17,5 +17,5 @@ matching WORKFLOW.md validate rows; for bugs that the reproducible condition no 
 Judge scope, satisfiability, ambiguity and testability. Narrow disproportionate scope, replace
 contradictions/external guarantees, specify observable inputs/results, and name the deciding
 observation. `@bakers-build/bb-verdict` owns the defect vocabulary. Preserve passing wording
-exactly; for supported rewrites keep the seeded ID, report previous wording and assumptions. Ask or
+exactly; supported rewrites before the first publication keep the seeded ID; report previous wording and assumptions. Ask or
 record missing facts. The passed/rewritten tally rates wording, never implementation success.
