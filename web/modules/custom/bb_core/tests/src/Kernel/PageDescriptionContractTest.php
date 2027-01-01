@@ -63,7 +63,7 @@ final class PageDescriptionContractTest extends KernelTestBase {
     'display_builder_views', 'plugin', 'views_filters_summary', 'consumers', 'simple_oauth',
     'jsonapi_resources', 'markdown_easy', 'simple_oauth_server_metadata',
     'island',
-    'bb_core', 'bb_api_key', 'bb_ticket_trigger', 'bb_track', 'bb_webhook',
+    'bb_core', 'bb_api_key', 'bb_oauth_device', 'bb_ticket_trigger', 'bb_track', 'bb_webhook',
     'bb_board', 'bb_activity', 'bb_addon', 'bb_inbox',
   ];
 
@@ -181,12 +181,14 @@ final class PageDescriptionContractTest extends KernelTestBase {
       'bb_api_key.add',
       'bb_api_key.delete',
       'bb_core.user.profile',
+      'bb_oauth_device.sign_out',
       'bb_track.schedule',
       'entity.bb_machine.canonical',
       'entity.user.canonical',
       'entity.user.edit_form',
       'view.activities.machine_page',
       'view.bb_api_keys.page',
+      'view.bb_devices.page',
       'view.conductors.user_list',
       'view.machines.user_list',
       'view.worklog.personal',
