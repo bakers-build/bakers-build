@@ -17,8 +17,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * Confirms Disable conductor or Enable conductor.
  *
- * Opened from the Overview's Properties footer, as a dialog with JavaScript
- * and as a plain page without it. The page writes nothing; only the confirm
+ * Opened from the runner's action menu, as a dialog with JavaScript and as a
+ * plain page without it. The page writes nothing; only the confirm
  * submit does, after re-reading the conductor. The posted action names the
  * target value and the value it was rendered from, so a stale or repeated
  * confirm never toggles back. Deactivation consequences (reassignment, no

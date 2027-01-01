@@ -234,9 +234,9 @@ final class ConductorActivityFeedTest extends KernelTestBase {
     foreach ($gone as $text) {
       self::assertStringNotContainsString($text, $html);
     }
-    // The card posts nothing; Disable/Enable stays its footer, after it.
+    // The card posts nothing; Disable/Enable is in the page header's menu.
     self::assertStringNotContainsString('/card/identity', $html);
-    self::assertGreaterThan(strpos($html, 'Identity'), strpos($html, 'Disable runner'));
+    self::assertStringNotContainsString('Disable runner', $html);
   }
 
   /**

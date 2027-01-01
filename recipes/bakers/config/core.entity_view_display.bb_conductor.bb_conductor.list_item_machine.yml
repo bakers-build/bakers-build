@@ -152,6 +152,12 @@ third_party_settings:
                       context_mapping:
                         entity: entity
                     node_id: list_item_machine_actions
+                  -
+                    source_id: bb_conductor_menu
+                    source:
+                      context_mapping:
+                        entity: entity
+                    node_id: list_item_machine_menu
               right_meta:
                 sources:
                   -

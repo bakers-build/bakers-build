@@ -49,7 +49,9 @@ Feature: Owners and workspace admins remove machines they no longer use
     When I open the page of the throwaway machine "retire runner"
     And I open "Disable runner"
     And I choose "Disable runner" in the dialog
-    Then the throwaway machine "retire runner" marks its runner as "Disabled"
+    Then the page says "is disabled."
+    And the address is the page of the throwaway machine "retire runner"
+    And the throwaway machine "retire runner" marks its runner as "Disabled"
     When I open "Enable runner"
     And I choose "Enable runner" in the dialog
     Then the throwaway machine "retire runner" marks its runner as "Online" alone

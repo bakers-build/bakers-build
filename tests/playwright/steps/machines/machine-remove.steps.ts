@@ -73,6 +73,10 @@ When('I open the page of the throwaway machine {string}', async ({ page }, name:
   await page.goto(throwaway(page, name).url);
 });
 
+Then('the address is the page of the throwaway machine {string}', async ({ page }, name: string) => {
+  await expect.poll(() => new URL(page.url()).pathname).toBe(throwaway(page, name).url);
+});
+
 async function runnerRow(page: Page, name: string) {
   const { url, runner } = throwaway(page, name);
   await page.goto(url);

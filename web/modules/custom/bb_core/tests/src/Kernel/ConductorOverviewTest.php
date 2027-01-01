@@ -8,6 +8,7 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Form\FormState;
+use Drupal\Core\Render\Element;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Entity\BbConductorInterface;
@@ -391,7 +392,8 @@ final class ConductorOverviewTest extends KernelTestBase {
     }
     self::assertSame('Save', (string) $settings['actions']['submit']['#value']);
     self::assertNull($this->container->get('entity_type.manager')->getDefinition('bb_conductor')->getFormClass('configuration'));
-    self::assertSame('Disable runner', $this->actionsSource($mine)['activity']['#props']['label'] ?? NULL);
+    self::assertSame(['restart'], $this->childKeys($this->actionsSource($mine)), 'Disabling is no visible button.');
+    self::assertSame('Disable runner', $this->menuSource($mine)['menu']['#props']['items'][0]['label'] ?? NULL);
     // Delete moved from the list row to the detail, for who may delete.
     self::assertArrayNotHasKey('delete', $this->actionsSource($mine), 'The owner holds no delete right.');
     $this->actAs($this->createAccount('conductor-admin', ['administer bakers']));
@@ -420,7 +422,75 @@ final class ConductorOverviewTest extends KernelTestBase {
     $rows = (string) $this->container->get('renderer')->renderInIsolation($form['readonly']);
     self::assertStringContainsString('Mine', $rows);
     self::assertStringContainsString('States', $rows, 'A peer reads the served states.');
-    self::assertSame([], array_filter($this->actionsSource($stored), static fn(string $key): bool => $key[0] !== '#', ARRAY_FILTER_USE_KEY));
+    self::assertSame([], $this->childKeys($this->actionsSource($stored)));
+    self::assertSame([], $this->childKeys($this->menuSource($stored)));
+  }
+
+  /**
+   * The runner's page header offers the one switch that applies, in a menu.
+   */
+  public function testHeaderMenuOffersTheActivitySwitch(): void {
+    $this->enterRoute('entity.bb_conductor.canonical', $this->accounts['lead']);
+    $page = '/bakers/runner/' . $this->labelled->id();
+    foreach (['Disable runner' => TRUE, 'Enable runner' => FALSE] as $label => $active) {
+      $this->labelled->set('active', $active);
+      $menu = $this->menuSource()['menu'];
+      self::assertSame('bb_theme:action_menu', $menu['#component']);
+      self::assertSame('Actions for Alpha', $menu['#props']['label']);
+      self::assertSame([$label], array_column($menu['#props']['items'], 'label'));
+      $item = $menu['#props']['items'][0];
+      self::assertArrayNotHasKey('tone', $item);
+      // The link is the plain page; only htmx asks for the dialog.
+      self::assertSame($page . '/action?destination=' . $page, $item['url']);
+      self::assertSame($item['url'] . '&_wrapper_format=island_dialog', $item['attributes']['data-hx-get']);
+      self::assertSame('#bakers-overlay', $item['attributes']['data-hx-target']);
+    }
+  }
+
+  /**
+   * The shell renders the header on every page; only the Overview has a menu.
+   */
+  public function testHeaderMenuIsOnTheOverviewOnly(): void {
+    $this->enterRoute('bb_core.bb_conductor.settings', $this->accounts['lead']);
+    $build = $this->menuSource();
+    self::assertSame([], Element::children($build));
+    self::assertContains('route', $build['#cache']['contexts']);
+  }
+
+  /**
+   * Who may not disable the runner gets no menu, and that verdict can expire.
+   */
+  public function testHeaderMenuIsEmptyForWhoMayNot(): void {
+    $this->enterRoute('entity.bb_conductor.canonical', $this->accounts['contributor']);
+    $build = $this->menuSource();
+    self::assertSame([], Element::children($build));
+    self::assertContains('user', $build['#cache']['contexts']);
+    self::assertContains('bb_conductor:' . $this->labelled->id(), $build['#cache']['tags']);
+    self::assertContains('og_membership_list', $build['#cache']['tags']);
+  }
+
+  /**
+   * A row's confirmation returns to the page that lists the row.
+   */
+  public function testRowMenuReturnsToTheCurrentPage(): void {
+    $this->enterRoute('entity.user.canonical', $this->accounts['lead']);
+    $item = $this->menuSource($this->labelled)['menu']['#props']['items'][0];
+    self::assertSame(
+      '/bakers/runner/' . $this->labelled->id() . '/action?destination=/user/' . $this->accounts['lead']->id(),
+      $item['url'],
+    );
+  }
+
+  /**
+   * A machine's runner row ends with the menu, in both config homes.
+   */
+  public function testRowPlacesTheMenuAfterTheActions(): void {
+    foreach (['config/sync', 'recipes/bakers/config'] as $home) {
+      $file = dirname(DRUPAL_ROOT) . '/' . $home . '/core.entity_view_display.bb_conductor.bb_conductor.list_item_machine.yml';
+      $display = Yaml::decode((string) file_get_contents($file));
+      $item = $display['third_party_settings']['display_builder']['sources'][0]['source']['component'];
+      self::assertSame(['bb_conductor_actions', 'bb_conductor_menu'], array_column($item['slots']['right']['sources'], 'source_id'), $home);
+    }
   }
 
   /**
@@ -708,9 +778,9 @@ final class ConductorOverviewTest extends KernelTestBase {
     foreach ($gone as $text) {
       self::assertStringNotContainsString($text, $html);
     }
-    // The card posts nothing; Disable/Enable stays its footer, after it.
+    // The card posts nothing; Disable/Enable is in the page header's menu.
     self::assertStringNotContainsString('/card/identity', $html);
-    self::assertGreaterThan(strpos($html, 'Identity'), strpos($html, 'Disable runner'));
+    self::assertStringNotContainsString('Disable runner', $html);
   }
 
   /**
@@ -970,6 +1040,26 @@ final class ConductorOverviewTest extends KernelTestBase {
    *   The tab route names the manager built, in its order.
    */
   private function tabRoutesOn(string $route_name, UserInterface $account): array {
+    $this->enterRoute($route_name, $account);
+
+    $manager = $this->container->get('plugin.manager.menu.local_task');
+    $manager->clearCachedDefinitions();
+    $tabs = [];
+    foreach ($manager->getLocalTasks($route_name, 0)['tabs'] as $tab) {
+      // The manager marks a tab the account may not open; it never renders.
+      if (!$tab['#access']->isAllowed()) {
+        continue;
+      }
+      $tabs[] = $tab['#link']['url']->getRouteName();
+    }
+    $this->container->get('request_stack')->pop();
+    return $tabs;
+  }
+
+  /**
+   * Makes a route of the labelled conductor or the account the current one.
+   */
+  private function enterRoute(string $route_name, UserInterface $account): void {
     $this->actAs($account);
     $route = $this->container->get('router.route_provider')->getRouteByName($route_name);
     $path = $route_name === 'entity.user.canonical'
@@ -992,20 +1082,8 @@ final class ConductorOverviewTest extends KernelTestBase {
       $raw['bb_conductor'] = (string) $this->labelled->id();
     }
     $request->attributes->set('_raw_variables', new ParameterBag($raw));
+    $request->setSession(new Session(new MockArraySessionStorage()));
     $this->container->get('request_stack')->push($request);
-
-    $manager = $this->container->get('plugin.manager.menu.local_task');
-    $manager->clearCachedDefinitions();
-    $tabs = [];
-    foreach ($manager->getLocalTasks($route_name, 0)['tabs'] as $tab) {
-      // The manager marks a tab the account may not open; it never renders.
-      if (!$tab['#access']->isAllowed()) {
-        continue;
-      }
-      $tabs[] = $tab['#link']['url']->getRouteName();
-    }
-    $this->container->get('request_stack')->pop();
-    return $tabs;
   }
 
   /**
@@ -1205,15 +1283,50 @@ final class ConductorOverviewTest extends KernelTestBase {
    *   The source's render array.
    */
   private function actionsSource(BbConductorInterface $conductor): array {
+    return $this->sourceBuild('bb_conductor_actions', $conductor);
+  }
+
+  /**
+   * The runner's action menu: a row's with a conductor, else the header's.
+   *
+   * @return array<string, mixed>
+   *   The source's render array.
+   */
+  private function menuSource(?BbConductorInterface $conductor = NULL): array {
+    return $this->sourceBuild('bb_conductor_menu', $conductor);
+  }
+
+  /**
+   * The keys of what a source shows, without its render metadata.
+   *
+   * @param array<string, mixed> $build
+   *   The source's render array.
+   *
+   * @return array<int|string>
+   *   The child keys, in order.
+   */
+  private function childKeys(array $build): array {
+    return Element::children($build);
+  }
+
+  /**
+   * What one slot source builds for the current account.
+   *
+   * @return array<string, mixed>
+   *   The source's render array.
+   */
+  private function sourceBuild(string $source_id, ?BbConductorInterface $conductor): array {
     $definition = $this->container->get('plugin.manager.ui_patterns_prop_type')
       ->getDefinition('slot')['schema'];
     $source = $this->container->get('plugin.manager.ui_patterns_source')
       ->createInstance(
-        'bb_conductor_actions',
+        $source_id,
         SourcePluginBase::buildConfiguration('footer', $definition, ['source' => []], []),
       );
     self::assertInstanceOf(SourcePluginBase::class, $source);
-    $source->setContextValue('entity', $conductor);
+    if ($conductor !== NULL) {
+      $source->setContextValue('entity', $conductor);
+    }
     $build = $source->getPropValue();
     self::assertIsArray($build);
     return $build;

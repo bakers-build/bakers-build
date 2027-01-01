@@ -1,8 +1,8 @@
 @feature:conductor-properties
 Feature: A conductor owner edits a conductor on its Settings and disables it on its Overview
   The conductor Overview is a detail page: Activities beside one read-only
-  Identity card, with Disable or Enable below it. The page shows none of the
-  conductor's status, last seen and load: the heartbeat writes them. The
+  Identity card, with Disable or Enable in the page header's menu. The page
+  shows none of the conductor's status, last seen and load: the heartbeat writes them. The
   owner's Settings tab edits the label, served states, assignment and autostart, and
   offers Delete to whoever may delete it, the instance admin; the owner disables or enables the conductor through a
   confirmation. A peer only reads the card and gets no Settings. There is no

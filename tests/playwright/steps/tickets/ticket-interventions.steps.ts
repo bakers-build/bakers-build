@@ -42,28 +42,25 @@ When('I visit the disposable ticket', async ({ page }) => {
   await markDocument(page);
 });
 
-/**
- * An action the ticket page offers: a link, or an item of the page header's
- * More menu. Interventions are menu items; the menu is opened first.
- */
-async function offered(page: Page, name: string) {
-  await expect(page.locator('[data-page-header]')).toBeVisible();
-  // A closed menu hides its items, so they are found by their text.
-  const item = page.locator('[data-page-header] [data-action-menu] [role="menuitem"]').filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) });
-  if (await item.count() > 0) {
-    const menu = page.locator('[data-page-header] [data-action-menu]');
-    if (!(await menu.evaluate((el) => (el as HTMLDetailsElement).open))) {
-      await menu.locator('summary').click();
-    }
-    return item.first();
-  }
-  return page.getByRole('link', { name, exact: true }).first();
-}
-
 /** Every link or menu item with this name, whether its menu is open or not. */
-function offers(page: Page, name: string) {
+export function offers(page: Page, name: string) {
+  // A closed menu hides its items, so they are found by their text.
   return page.getByRole('link', { name, exact: true })
     .or(page.locator('[data-action-menu] [role="menuitem"]').filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) }));
+}
+
+/**
+ * An action the page offers: a link, or an item of an action menu in the page
+ * header or a row. The menu that holds the item is opened first.
+ */
+async function offered(page: Page, name: string) {
+  const action = offers(page, name).first();
+  await expect(action).toBeAttached();
+  const menu = action.locator('xpath=ancestor::details[@data-action-menu]');
+  if (await menu.count() > 0 && !(await menu.evaluate((el) => (el as HTMLDetailsElement).open))) {
+    await menu.locator('summary').click();
+  }
+  return action;
 }
 
 When('I open {string}', async ({ page }, name: string) => {
