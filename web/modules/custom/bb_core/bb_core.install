@@ -339,3 +339,20 @@ function bb_core_update_11021(): void {
     $types->getStorage($type)->resetCache();
   }
 }
+
+/**
+ * Makes the switch of ticket templates the published state.
+ *
+ * A template without a value counted as disabled and is stored as such.
+ */
+function bb_core_update_11022(): void {
+  \Drupal::database()->update('bb_ticket_template')
+    ->fields(['enabled' => 0])
+    ->isNull('enabled')
+    ->execute();
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $types = \Drupal::entityTypeManager();
+  $manager->updateEntityType($types->getDefinition('bb_ticket_template'));
+  $manager->updateFieldStorageDefinition($manager->getFieldStorageDefinition('enabled', 'bb_ticket_template'));
+  $types->getStorage('bb_ticket_template')->resetCache();
+}

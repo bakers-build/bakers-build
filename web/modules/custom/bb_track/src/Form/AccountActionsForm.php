@@ -48,7 +48,7 @@ final class AccountActionsForm extends FormBase {
     $form_state->set('account', $account);
     $form['#attributes']['data-hx-boost'] = 'false';
     $form['#cache']['max-age'] = 0;
-    $offered = $account->get('active')->value && !$account->get('is_default')->value;
+    $offered = $account->isPublished() && !$account->get('is_default')->value;
     $form['make_default'] = [
       '#type' => 'submit',
       '#name' => 'make_default',
@@ -96,7 +96,7 @@ final class AccountActionsForm extends FormBase {
    */
   public function archive(array &$form, FormStateInterface $form_state): void {
     $account = $this->account($form_state);
-    if (!$account->get('active')->value) {
+    if (!$account->isPublished()) {
       $this->messenger()->addError($this->t('This billing account changed elsewhere. Reload the page and try again.'));
       return;
     }

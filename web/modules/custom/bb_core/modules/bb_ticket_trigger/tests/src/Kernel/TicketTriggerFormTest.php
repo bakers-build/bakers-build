@@ -202,7 +202,7 @@ final class TicketTriggerFormTest extends KernelTestBase {
       ['frequency' => 'monthly', 'day' => '15', 'time' => '06:45', 'timezone' => 'Europe/Berlin'],
       $trigger->getTypePlugin()->getConfiguration(),
     );
-    $this->assertTrue($trigger->isEnabled());
+    $this->assertTrue($trigger->isPublished());
     $this->assertSame((new \DateTimeImmutable('2026-11-15T05:45:00Z'))->getTimestamp(), $trigger->getNextRun());
   }
 
@@ -251,11 +251,15 @@ final class TicketTriggerFormTest extends KernelTestBase {
     $trigger->save();
 
     $this->assertSame([], $this->submitToggle($trigger));
-    $this->assertFalse($this->reloadTrigger($trigger)->isEnabled());
+    $this->assertFalse($this->reloadTrigger($trigger)->isPublished());
+
+    $this->assertSame([], $this->submitToggle($this->reloadTrigger($trigger)));
+    $this->assertTrue($this->reloadTrigger($trigger)->isPublished());
+    $this->assertSame([], $this->submitToggle($this->reloadTrigger($trigger)));
 
     $this->serviceAccounts()->disable($actor, $this->lead('a'));
     $this->assertNotSame([], $this->submitToggle($this->reloadTrigger($trigger)));
-    $this->assertFalse($this->reloadTrigger($trigger)->isEnabled());
+    $this->assertFalse($this->reloadTrigger($trigger)->isPublished());
   }
 
   /**

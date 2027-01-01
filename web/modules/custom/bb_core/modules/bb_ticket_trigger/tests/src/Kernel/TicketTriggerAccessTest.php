@@ -11,6 +11,7 @@ use Drupal\bb_ticket_trigger\Entity\BbTicketTriggerInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\og\Og;
 use Drupal\og\OgMembershipInterface;
+use Drupal\Tests\bb_core\Kernel\PublishedKeyUpdateTrait;
 use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -23,6 +24,7 @@ use Symfony\Component\Yaml\Yaml;
 #[RunTestsInSeparateProcesses]
 final class TicketTriggerAccessTest extends KernelTestBase {
 
+  use PublishedKeyUpdateTrait;
   use TicketTriggerTestTrait;
 
   /**
@@ -89,6 +91,47 @@ final class TicketTriggerAccessTest extends KernelTestBase {
     foreach (['view', 'update', 'delete'] as $operation) {
       $this->assertFalse($trigger->access($operation, $anonymous));
     }
+  }
+
+  /**
+   * Whoever sees the template sees a paused trigger; only the lead resumes it.
+   */
+  public function testPausedTriggerStaysVisible(): void {
+    $trigger = $this->savedTrigger('a');
+    $contributor = $this->member('a');
+    $this->addMembership($this->fixture('a', 'bb_workspace'), $contributor, ['contributor']);
+    $this->addMembership($this->fixture('a', 'bb_team'), $contributor, []);
+    foreach ([$this->lead('a'), $contributor] as $account) {
+      $this->assertTrue($trigger->access('view', $account));
+      $this->assertSame([(int) $trigger->id()], $this->queryIdsAs('bb_ticket_trigger', $account));
+    }
+    $this->assertFalse($trigger->access('view', $this->lead('b')));
+    $this->assertSame([], $this->queryIdsAs('bb_ticket_trigger', $this->lead('b')));
+    $this->assertTrue($trigger->access('toggle', $this->lead('a')));
+    $this->assertFalse($trigger->access('toggle', $contributor));
+  }
+
+  /**
+   * A trigger saved without a value is paused, as it always was.
+   */
+  public function testNoValueIsPaused(): void {
+    $trigger = $this->newTrigger('a', ['enabled' => NULL]);
+    $trigger->save();
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_ticket_trigger')->loadUnchanged($trigger->id());
+    $this->assertInstanceOf(BbTicketTriggerInterface::class, $stored);
+    $this->assertSame('0', $stored->get('enabled')->value);
+  }
+
+  /**
+   * The update makes the switch the published key and keeps every state.
+   */
+  public function testPublishedKeyUpdate(): void {
+    $ids = [];
+    for ($number = 0; $number < 3; $number++) {
+      $ids[] = (int) $this->savedTrigger('a')->id();
+    }
+    $this->container->get('module_handler')->loadInclude('bb_ticket_trigger', 'install');
+    $this->assertPublishedKeyUpdate('bb_ticket_trigger', 'enabled', $ids, static fn () => bb_ticket_trigger_update_11001());
   }
 
   /**

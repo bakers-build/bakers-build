@@ -80,6 +80,15 @@ foreach (["update-own" => ["vpn_joined" => TRUE], "update-direct" => ["direct_ur
 $types->getStorage("bb_conductor")->create(["conductor_id" => "update-runner", "label" => "Update runner", "project_id" => $project->id(), "owner_user_id" => $member->id()])->save();
 // A runner its owner disabled.
 $types->getStorage("bb_conductor")->create(["conductor_id" => "update-runner-off", "label" => "Update runner off", "project_id" => $project->id(), "owner_user_id" => $member->id(), "active" => FALSE])->save();
+// Webhooks, templates, triggers and accounts switched on, off and without a value, which counts as off.
+foreach (["on" => TRUE, "off" => FALSE, "none" => NULL] as $state => $value) {
+  $types->getStorage("bb_webhook")->create(["name" => "update-$state", "url" => "https://example.test/hook", "workspace_id" => $workspace->id(), "owner_user_id" => $member->id(), "enabled" => $value])->save();
+  $template = $types->getStorage("bb_ticket_template")->create(["name" => "update-$state", "title_pattern" => "Update", "description" => "Update", "workflow" => "bb_work", "project_id" => $project->id(), "owner_user_id" => $member->id(), "enabled" => $value]);
+  $template->save();
+  $types->getStorage("bb_ticket_trigger")->create(["bundle" => "template", "workspace_id" => $workspace->id(), "template_id" => $template->id(), "last_message" => "update-$state", "enabled" => $value,
+    "trigger_type" => ["plugin_id" => "schedule", "plugin_configuration" => ["frequency" => "monthly", "day" => "1", "time" => "09:00", "timezone" => "UTC"]]])->save();
+  $types->getStorage("bb_track_account")->create(["name" => "update-$state", "project_id" => $project->id(), "active" => $value])->save();
+}
 // Worklogs open, in a draft and in a billed sheet, where the release has billing sheets.
 $account = $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]);
 $account = reset($account);
@@ -151,6 +160,14 @@ foreach (["bb_machine" => ["host_key", ["update-own" => TRUE, "update-direct" =>
     $entries = $types->getStorage($type)->loadByProperties([$key => $id]);
     $entry = reset($entries) ?: throw new \RuntimeException("$type lost: $id");
     $entry->isPublished() === $enabled ?: throw new \RuntimeException("$type enabled or disabled by the update: $id");
+  }
+}
+// Webhooks, templates, triggers and accounts keep their state; no value is off.
+foreach (["bb_webhook" => "name", "bb_ticket_template" => "name", "bb_ticket_trigger" => "last_message", "bb_track_account" => "name"] as $type => $key) {
+  foreach (["on" => TRUE, "off" => FALSE, "none" => FALSE] as $state => $enabled) {
+    $entries = $types->getStorage($type)->loadByProperties([$key => "update-$state"]);
+    $entry = reset($entries) ?: throw new \RuntimeException("$type lost: $state");
+    $entry->isPublished() === $enabled ?: throw new \RuntimeException("$type switched by the update: $state");
   }
 }
 // A thread has a context after the update; the query fails without its column.

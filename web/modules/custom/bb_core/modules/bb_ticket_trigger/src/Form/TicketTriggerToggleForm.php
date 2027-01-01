@@ -34,7 +34,7 @@ final class TicketTriggerToggleForm extends ContentEntityConfirmFormBase {
    * {@inheritdoc}
    */
   public function getQuestion(): TranslatableMarkup {
-    return $this->trigger()->isEnabled()
+    return $this->trigger()->isPublished()
       ? $this->t('Pause the trigger %label?', ['%label' => $this->trigger()->label()])
       : $this->t('Resume the trigger %label?', ['%label' => $this->trigger()->label()]);
   }
@@ -43,7 +43,7 @@ final class TicketTriggerToggleForm extends ContentEntityConfirmFormBase {
    * {@inheritdoc}
    */
   public function getDescription(): TranslatableMarkup {
-    return $this->trigger()->isEnabled()
+    return $this->trigger()->isPublished()
       ? $this->t('A paused trigger creates no tickets.')
       : $this->t('Occurrences missed while paused are not caught up on.');
   }
@@ -52,7 +52,7 @@ final class TicketTriggerToggleForm extends ContentEntityConfirmFormBase {
    * {@inheritdoc}
    */
   public function getConfirmText(): TranslatableMarkup {
-    return $this->trigger()->isEnabled() ? $this->t('Pause') : $this->t('Resume');
+    return $this->trigger()->isPublished() ? $this->t('Pause') : $this->t('Resume');
   }
 
   /**
@@ -77,7 +77,7 @@ final class TicketTriggerToggleForm extends ContentEntityConfirmFormBase {
   public function buildEntity(array $form, FormStateInterface $form_state) {
     $trigger = parent::buildEntity($form, $form_state);
     assert($trigger instanceof BbTicketTriggerInterface);
-    $trigger->set('enabled', !$trigger->isEnabled());
+    $trigger->isPublished() ? $trigger->setUnpublished() : $trigger->setPublished();
     return $trigger;
   }
 
@@ -137,7 +137,7 @@ final class TicketTriggerToggleForm extends ContentEntityConfirmFormBase {
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $trigger = $this->trigger();
     $trigger->save();
-    $this->messenger()->addStatus($trigger->isEnabled() ? $this->t('The trigger has been resumed.') : $this->t('The trigger has been paused.'));
+    $this->messenger()->addStatus($trigger->isPublished() ? $this->t('The trigger has been resumed.') : $this->t('The trigger has been paused.'));
     if ($this->isDialogRequest() || $this->getRequest()->query->has(static::RETURN_PARAMETER)) {
       $this->respondAtReturnUrl($form_state);
       return;

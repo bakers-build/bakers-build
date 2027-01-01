@@ -9,6 +9,7 @@ use Drupal\bb_core\Entity\BbWorkspaceInterface;
 use Drupal\bb_webhook\Entity\BbWebhookInterface;
 use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\Tests\bb_core\Kernel\PublishedKeyUpdateTrait;
 use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -24,6 +25,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
 #[Group('bb_webhook')]
 #[RunTestsInSeparateProcesses]
 final class WebhookAccessTest extends WebhookKernelTestBase {
+
+  use PublishedKeyUpdateTrait;
 
   /**
    * One saved webhook per scope of side a, keyed by scope.
@@ -54,6 +57,39 @@ final class WebhookAccessTest extends WebhookKernelTestBase {
     }
     $handler = $this->container->get('entity_type.manager')->getAccessControlHandler('bb_webhook');
     $this->assertTrue($handler->createAccess(NULL, $this->leads['a']));
+  }
+
+  /**
+   * A disabled webhook stays visible to the lead, who enables it again.
+   */
+  public function testDisabledWebhookStaysVisibleAndCanBeEnabled(): void {
+    $contributor = $this->member('a');
+    $this->addMembership($this->fixture('a', 'bb_workspace'), $contributor, ['contributor']);
+    $webhook = $this->newWebhook('a', ['enabled' => FALSE]);
+    $webhook->save();
+    $this->assertTrue($webhook->access('view', $this->leads['a']));
+    $this->assertSame([(int) $webhook->id()], $this->queryIdsAs('bb_webhook', $this->leads['a']));
+    foreach ([$this->leads['b'], $contributor] as $denied) {
+      $this->assertFalse($webhook->access('view', $denied));
+      $this->assertSame([], $this->queryIdsAs('bb_webhook', $denied));
+    }
+
+    $this->assertTrue($webhook->access('update', $this->leads['a']));
+    $webhook->set('enabled', TRUE);
+    $this->assertSame([], $this->violations($webhook));
+    $webhook->save();
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_webhook')->loadUnchanged($webhook->id());
+    $this->assertInstanceOf(BbWebhookInterface::class, $stored);
+    $this->assertTrue((bool) $stored->get('enabled')->value);
+  }
+
+  /**
+   * The update makes the switch the published key and keeps every state.
+   */
+  public function testPublishedKeyUpdate(): void {
+    $ids = array_map(static fn (BbWebhookInterface $webhook): int => (int) $webhook->id(), array_values($this->webhooksOfA()));
+    $this->container->get('module_handler')->loadInclude('bb_webhook', 'install');
+    $this->assertPublishedKeyUpdate('bb_webhook', 'enabled', $ids, static fn () => bb_webhook_update_11001());
   }
 
   /**

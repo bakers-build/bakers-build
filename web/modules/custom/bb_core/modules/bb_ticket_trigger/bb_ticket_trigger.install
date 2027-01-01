@@ -1,0 +1,25 @@
+<?php
+
+/**
+ * @file
+ * Update functions for bb_ticket_trigger.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Makes the switch of ticket triggers the published state.
+ *
+ * A trigger without a value counted as paused and is stored as such.
+ */
+function bb_ticket_trigger_update_11001(): void {
+  \Drupal::database()->update('bb_ticket_trigger')
+    ->fields(['enabled' => 0])
+    ->isNull('enabled')
+    ->execute();
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $types = \Drupal::entityTypeManager();
+  $manager->updateEntityType($types->getDefinition('bb_ticket_trigger'));
+  $manager->updateFieldStorageDefinition($manager->getFieldStorageDefinition('enabled', 'bb_ticket_trigger'));
+  $types->getStorage('bb_ticket_trigger')->resetCache();
+}

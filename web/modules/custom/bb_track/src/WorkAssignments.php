@@ -68,7 +68,7 @@ final class WorkAssignments {
       if ($values['name'] !== $billing_account->get('name')->value) {
         $billing_account->set('name', $name);
       }
-      $billing_account->set('active', (bool) ($values['active'] ?? TRUE));
+      ($values['active'] ?? TRUE) ? $billing_account->setPublished() : $billing_account->setUnpublished();
       if (array_key_exists('external_id', $values)) {
         $billing_account->set('external_id', $values['external_id']);
       }
@@ -353,7 +353,7 @@ final class WorkAssignments {
       'uuid' => $billing_account->uuid(),
       'name' => $billing_account->label(),
       'external_id' => (string) ($billing_account->get('external_id')->value ?? ''),
-      'active' => (bool) $billing_account->get('active')->value,
+      'active' => $billing_account->isPublished(),
       'project' => $project->label(),
       'project_uuid' => $project->uuid(),
     ];

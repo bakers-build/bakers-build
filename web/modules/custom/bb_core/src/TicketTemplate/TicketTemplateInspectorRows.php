@@ -50,7 +50,7 @@ final class TicketTemplateInspectorRows extends InspectorRows {
       // Empty keeps the workflow's initial state, the first target.
       'target_state' => $this->row($label, $this->text($targets[$entity->getTargetState()] ?? (string) reset($targets))),
       'labels' => $this->labelsRow($entity, $label),
-      'enabled' => $this->row($label, $this->text($entity->isEnabled() ? 'Yes' : 'No')),
+      'enabled' => $this->row($label, $this->text($entity->isPublished() ? 'Yes' : 'No')),
       default => $this->row($label, $this->text($this->labelsOf($entity, $field))),
     };
   }

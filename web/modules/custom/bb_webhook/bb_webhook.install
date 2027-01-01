@@ -1,0 +1,25 @@
+<?php
+
+/**
+ * @file
+ * Update functions for bb_webhook.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Makes the switch of webhooks the published state.
+ *
+ * A webhook without a value counted as disabled and is stored as such.
+ */
+function bb_webhook_update_11001(): void {
+  \Drupal::database()->update('bb_webhook')
+    ->fields(['enabled' => 0])
+    ->isNull('enabled')
+    ->execute();
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $types = \Drupal::entityTypeManager();
+  $manager->updateEntityType($types->getDefinition('bb_webhook'));
+  $manager->updateFieldStorageDefinition($manager->getFieldStorageDefinition('enabled', 'bb_webhook'));
+  $types->getStorage('bb_webhook')->resetCache();
+}

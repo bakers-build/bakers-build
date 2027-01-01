@@ -18,7 +18,7 @@ final class BbTicketTriggerActivationConstraintValidator extends ConstraintValid
    */
   public function validate(mixed $trigger, Constraint $constraint): void {
     assert($constraint instanceof BbTicketTriggerActivationConstraint);
-    if (!$trigger instanceof BbTicketTriggerInterface || !$trigger->isEnabled()) {
+    if (!$trigger instanceof BbTicketTriggerInterface || !$trigger->isPublished()) {
       return;
     }
     foreach ($trigger->getTypePlugin()->configurationErrors() as $error) {

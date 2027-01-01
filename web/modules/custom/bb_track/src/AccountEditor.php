@@ -103,7 +103,7 @@ final class AccountEditor {
     return match (TRUE) {
       $fee['sheet'] !== NULL => sprintf('fee is on billing sheet %s. Void the sheet to change it.', $fee['sheet']['number']),
       // An archived account takes no release back, but its sheet can be voided.
-      $fee['released'] !== NULL && !$account->get('active')->value => 'fee is released. The account is archived, so this cannot be changed.',
+      $fee['released'] !== NULL && !$account->isPublished() => 'fee is released. The account is archived, so this cannot be changed.',
       $fee['released'] !== NULL => 'fee is released. Take the release back to change it.',
       default => NULL,
     };
@@ -203,7 +203,7 @@ final class AccountEditor {
     }
     $storage = $this->entities->getStorage('bb_track_account');
     $account = $id === NULL ? $storage->create(['project_id' => $project->id()]) : $storage->loadUnchanged($id);
-    if (!$account instanceof Account || !$account->get('active')->value) {
+    if (!$account instanceof Account || !$account->isPublished()) {
       $plan['errors'][''] = 'This billing account was archived. Reload the page.';
       return $plan;
     }
