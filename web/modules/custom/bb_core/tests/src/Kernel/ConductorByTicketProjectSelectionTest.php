@@ -43,7 +43,7 @@ final class ConductorByTicketProjectSelectionTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     foreach ([
-      'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor',
+      'user', 'og_membership', 'bb_group', 'bb_project', 'bb_machine', 'bb_conductor',
       'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);
@@ -124,6 +124,11 @@ final class ConductorByTicketProjectSelectionTest extends KernelTestBase {
     $active = $this->createConductor('active', $project);
     $inactive = $this->createConductor('inactive', $project);
     $inactive->set('active', FALSE)->save();
+    $machine = $this->container->get('entity_type.manager')->getStorage('bb_machine')
+      ->create(['name' => 'off', 'host_key' => 'off', 'active' => FALSE]);
+    $machine->save();
+    $machine_off = $this->createConductor('machine-off', $project);
+    $machine_off->set('machine', $machine->id())->save();
     $ticket = BbTicket::create(['title' => 'T', 'workflow' => 'bb_work', 'project_id' => $project]);
     $ticket->save();
     $handler = $this->container->get('plugin.manager.entity_reference_selection')->getInstance([
@@ -136,6 +141,7 @@ final class ConductorByTicketProjectSelectionTest extends KernelTestBase {
     $ids = array_keys($handler->getReferenceableEntities()['bb_conductor'] ?? []);
     self::assertContains((int) $active->id(), array_map('intval', $ids));
     self::assertNotContains((int) $inactive->id(), array_map('intval', $ids));
+    self::assertNotContains((int) $machine_off->id(), array_map('intval', $ids));
   }
 
   /**

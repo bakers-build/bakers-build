@@ -25,7 +25,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_machine_list',
   label: new TranslatableMarkup('List machines'),
-  description: new TranslatableMarkup('Lists the machines you may view by name, with their machine_id, connection URL and load; narrow to one conductor or one workspace.'),
+  description: new TranslatableMarkup('Lists the enabled machines you may view by name, with their machine_id, connection URL and load; narrow to one conductor or one workspace, include_disabled adds the disabled ones.'),
   operation: ToolOperation::Read,
   permission: 'view bb_machine',
   input_definitions: [
@@ -39,6 +39,12 @@ use Drupal\tool\TypedData\OutputDefinition;
       data_type: 'string',
       label: new TranslatableMarkup('Conductor UUID'),
       description: new TranslatableMarkup("Conductor UUID: only that conductor's machine."),
+      required: FALSE,
+    ),
+    'include_disabled' => new InputDefinition(
+      data_type: 'boolean',
+      label: new TranslatableMarkup('Include disabled'),
+      description: new TranslatableMarkup('Also list disabled machines, with active false; default false.'),
       required: FALSE,
     ),
     'limit' => new InputDefinition(
@@ -109,6 +115,11 @@ use Drupal\tool\TypedData\OutputDefinition;
             label: new TranslatableMarkup('Daemon'),
             description: new TranslatableMarkup('none, installed or running: the conductor daemon on this machine, as the last heartbeat reported it.'),
           ),
+          'active' => new OutputDefinition(
+            data_type: 'boolean',
+            label: new TranslatableMarkup('Active'),
+            description: new TranslatableMarkup('Whether the machine is enabled; no conductor of a disabled one gets work.'),
+          ),
         ],
       ),
     ),
@@ -124,6 +135,7 @@ final class MachineList extends ToolBase {
 
   use TicketInputTrait;
   use WorkspaceInputTrait;
+  use ConductorInputTrait;
   use PagedQueryTrait;
 
   /**
@@ -134,6 +146,9 @@ final class MachineList extends ToolBase {
     $query = $storage->getQuery()->accessCheck(TRUE)
       ->sort('name')
       ->sort('id');
+    if (!($values['include_disabled'] ?? FALSE)) {
+      $query->condition('active', 1);
+    }
     if (($values['conductor_uuid'] ?? '') !== '') {
       $query->condition('id', $this->machineIds([$this->readableConductor($values['conductor_uuid'])]) ?: [0], 'IN');
     }
@@ -165,27 +180,13 @@ final class MachineList extends ToolBase {
         'assignment' => $machine->getAssignment(),
         // A row stored before the field existed may still be empty.
         'daemon' => $machine->get('daemon')->value ?: 'none',
+        'active' => $machine->isPublished(),
       ];
     }
     return ExecutableResult::success(new TranslatableMarkup('@count machines found.', ['@count' => count($machines)]), [
       'machines' => $machines,
       'next_offset' => $next,
     ]);
-  }
-
-  /**
-   * The viewable conductor with the UUID, or an input error naming it.
-   *
-   * @throws \InvalidArgumentException
-   */
-  private function readableConductor(string $uuid): BbConductorInterface {
-    $storage = $this->entities()->getStorage('bb_conductor');
-    $ids = $storage->getQuery()->accessCheck(TRUE)->condition('uuid', $uuid)->range(0, 1)->execute();
-    $conductor = $ids ? $storage->load(reset($ids)) : NULL;
-    if (!$conductor instanceof BbConductorInterface || !$conductor->access('view', $this->currentUser)) {
-      throw new \InvalidArgumentException(sprintf('Conductor %s does not exist or is not readable.', $uuid));
-    }
-    return $conductor;
   }
 
   /**

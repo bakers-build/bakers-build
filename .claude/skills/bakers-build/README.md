@@ -12,7 +12,7 @@ skills; the agent environment's native skill mechanism loads them.
 **Skills are chosen; references are read.** A skill is something a person, the ticket's `recipe`
 field, a hint or a subagent start selects. The `recipe` field is written at qualification: the agent
 loads every installed `bb-recipe-*` skill completely and picks the method that fits the ask
-(`skills/bb-workflow/references/classify.md`). Exactly nineteen ship:
+(`skills/bb-workflow/references/classify.md`). Exactly twenty ship:
 
 | Skill | Job |
 |---|---|
@@ -29,6 +29,7 @@ loads every installed `bb-recipe-*` skill completely and picks the method that f
 | `@bakers-build/bb-init`, `@bakers-build/bb-init-project`, `@bakers-build/bb-create-project` | Machine, project and workflow setup and upgrades. |
 | `@bakers-build/bb-get-started`, alias `@bakers-build/bb-quick-start` | The quick start: one question, an unsandboxed setup of this computer and a project, and a running test ticket. |
 | `@bakers-build/bb-create-ticket`, `@bakers-build/bb-scope-change`, `@bakers-build/bb-prepare-time` | Create a ticket, specified with its requester when asked; change its scope; prepare time proposals. |
+| `@bakers-build/bb-thread` | Open, rename, end, resume or delete a thread when a person asks; propose one when a conversation turns to a topic of its own. |
 
 **The grid.** A run is state × phase. `qualification`, `plan`, `working` and `review` each have a
 state file under `skills/bb-workflow/references/` with exactly seven `## <phase>` sections, which
@@ -81,8 +82,8 @@ Refresh only the selected environment; preserve unrelated global skill libraries
 
 Every bakers.build `SKILL.md` and every file under `bb-workflow/references/` is limited to 500
 whitespace-separated words, including frontmatter, tables and examples.
-`python3 tests/contract/skill-size.py` enforces this in the core CI suite;
-`python3 tests/contract/skill-references.py` checks links, grid headings and the skill set.
+`node tests/contract/skill-size.mjs` enforces this in the core CI suite;
+`node tests/contract/skill-references.mjs` checks links, grid headings and the skill set.
 
 Qualification records intended test users and environments. The shared contract in
 `bb-workflow/references/results.md` separates automated checks, agent inspection and human
@@ -95,5 +96,5 @@ consumes project-supplied setup, testing and login instructions; domain-specific
 belong in the project's documentation, outside this bundle.
 
 Behavioral evaluations use isolated tool-free workers with synthetic tickets. Run
-`python3 tests/skill-eval/run.py` from the repository; see `tests/skill-eval/README.md` for
+`node tests/skill-eval/run-batch.mjs` from the repository; see `tests/skill-eval/README.md` for
 fixtures, prerequisites, artifacts and the distinction from live integration tests.

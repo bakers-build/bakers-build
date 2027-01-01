@@ -1,0 +1,31 @@
+# A state, its buttons and a sentence: cells of unequal height on one line.
+component: bb_theme:zone
+name: Row, middle
+props:
+  inset: none
+  gap: sm
+  direction: row
+  align: middle
+slots:
+  content:
+    - type: component
+      component: bb_theme:badge
+      props:
+        label: Draft
+        size: lg
+    - type: component
+      component: bb_theme:button
+      props:
+        label: Bill
+        variant: primary
+    - type: component
+      component: bb_theme:button
+      props:
+        label: Void
+        variant: danger
+    - type: component
+      component: bb_theme:text
+      props:
+        text: Billing locks the 23 worklogs of this sheet. Voiding frees them again.
+        size: meta
+        tone: faint

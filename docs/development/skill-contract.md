@@ -6,7 +6,7 @@ bakers.build ships no workflow engine and no loader. It ships skills, which are 
 
 ## Skills and references
 
-A skill is something that is *chosen*: by a person, by the ticket's `recipe` field, by a provision hint, or as a subagent's start. bakers.build ships nineteen:
+A skill is something that is *chosen*: by a person, by the ticket's `recipe` field, by a provision hint, as a subagent's start, or by the agent from its description. bakers.build ships twenty:
 
 | Skill | Chosen by |
 |---|---|
@@ -24,6 +24,7 @@ A skill is something that is *chosen*: by a person, by the ticket's `recipe` fie
 | `bb-init`, `bb-init-project`, `bb-create-project` | a person, for setup |
 | `bb-get-started`, its alias `bb-quick-start` | a person, for the quick start |
 | `bb-create-ticket`, `bb-scope-change`, `bb-prepare-time` | a person or a host, for a ticket or time proposals |
+| `bb-thread` | a person, for a thread; or the agent itself, to propose one when a conversation turns to a topic of its own |
 
 Everything that is only *read* is a reference of `bb-workflow`, under `bb-workflow/references/`: the four state files, read-ticket (including the run frame), ticket-writes (including comment publication), provisioning, verification, the browser surface, outtake, measurements, merge and the state write. A reference is not a skill and cannot be invoked.
 
@@ -91,11 +92,11 @@ records. The summary gives brief successes, actionable problems and persona-spec
 ## Size and verification
 
 Every bakers.build `SKILL.md` and every file under `bb-workflow/references/` permits 500 whitespace-separated words, including frontmatter and code.
-`python3 tests/contract/skill-size.py` enforces this in CI, plus always-read byte limits of
+`node tests/contract/skill-size.mjs` enforces this in CI, plus always-read byte limits of
 18/12/19/15 KB for qualification/plan/working/review. Ordered manifests interleave `always:`
 lines with conditional reads at their consuming steps; the guard sums every always-read file once. Remove repetition instead of moving entire instructions elsewhere.
 
-`python3 tests/contract/skill-references.py` is the one structure check: links resolve, retired skill names are absent, grid headings are valid, every state file has the seven phases, `WORKFLOW.md` holds only `## bb-phase-*` sections, recipes link no frame reference and call no other bakers.build skill, no skill declares an input, exactly the bundle's skills exist, no contributor-facing file requires a private keytec skill, and every project skill `WORKFLOW.md` names exists under `.claude/skills/`. No skill check asserts a sentence.
+`node tests/contract/skill-references.mjs` is the one structure check: links resolve, retired skill names are absent, grid headings are valid, every state file has the seven phases, `WORKFLOW.md` holds only `## bb-phase-*` sections, recipes link no frame reference and call no other bakers.build skill, no skill declares an input, exactly the bundle's skills exist, no contributor-facing file requires a private keytec skill, and every project skill `WORKFLOW.md` names exists under `.claude/skills/`. No skill check asserts a sentence.
 
 Use these guides to run or extend evaluations. They use synthetic facts, without live integration.
 

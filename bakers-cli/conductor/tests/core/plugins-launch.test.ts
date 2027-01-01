@@ -200,6 +200,21 @@ describe('conductor: a run starts with the project plugins installed', () => {
     });
   });
 
+  it('hands the install the run workspace and logs the version of each plugin', async () => {
+    const worktree = mkdtempSync(join(tmpdir(), 'bakers-plugins-launch-'));
+    const seen: Array<string | undefined> = [];
+    const versions = { 'probe-plugin@probe-market': '1.2.0 (d6cdb810)' };
+    const agent = baseAgent([], {
+      installPlugins: async (_m, _home, _secrets, workspace) => {
+        seen.push(workspace);
+        return { env: {}, args: [], home: 'reused', versions };
+      },
+    });
+    const { entry } = await dispatch(agent, [probe], { worktree });
+    expect(seen).toEqual([worktree]);
+    expect(entry).toMatchObject({ outcome: 'reused', versions });
+  });
+
   it('starts the run without a skill check once the plugins are installed', async () => {
     // Neither the recipe skill nor a checks table in WORKFLOW.md can block the start.
     const worktree = mkdtempSync(join(tmpdir(), 'bakers-plugins-launch-'));

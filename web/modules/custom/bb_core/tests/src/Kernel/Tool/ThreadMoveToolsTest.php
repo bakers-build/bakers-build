@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\bb_core\Entity\BbThread;
+use Drupal\bb_core\Entity\ThreadRun;
 use Drupal\state_machine\Event\WorkflowTransitionEvent;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\TestWith;
 
 /**
- * Covers bakers_thread_start and bakers_thread_end.
+ * Covers bakers_thread_start, bakers_thread_end and bakers_thread_resume.
  */
 #[Group('bb_core')]
 #[RunTestsInSeparateProcesses]
@@ -27,6 +28,23 @@ final class ThreadMoveToolsTest extends ThreadToolTestBase {
       self::assertSame($state, $this->outputs($this->runTool('bakers_thread_read', $input))['state']);
     }
     $this->assertFailure($this->runTool('bakers_thread_start', $input), 'The thread is ended and cannot take the move');
+  }
+
+  /**
+   * The runner's owner resumes an ended thread once its run is closed.
+   */
+  public function testOwnerResumesThread(): void {
+    $thread = $this->thread('Ask', 'ended');
+    $input = ['thread' => $thread->uuid()];
+    $this->assertFailure($this->runTool('bakers_thread_resume', $input), 'never ran');
+    $run = $this->endedRun($thread);
+    $this->assertFailure($this->runTool('bakers_thread_resume', $input), 'did not close');
+    self::assertSame('ended', $this->outputs($this->runTool('bakers_thread_read', $input))['state']);
+
+    $run->markClosed(1)->save();
+    self::assertSame(['uuid' => $thread->uuid(), 'state' => 'waiting'], $this->outputs($this->runTool('bakers_thread_resume', $input)));
+    self::assertSame('waiting', $this->outputs($this->runTool('bakers_thread_read', $input))['state']);
+    $this->assertFailure($this->runTool('bakers_thread_resume', $input), 'The thread is waiting and cannot take the move');
   }
 
   /**
@@ -90,21 +108,24 @@ final class ThreadMoveToolsTest extends ThreadToolTestBase {
   }
 
   /**
-   * A label renamed while the thread starts ends it too.
+   * A label renamed while the thread starts or resumes ends it too.
    */
-  public function testLabelRenamedDuringStartEndsThread(): void {
+  #[TestWith(['start', 'new'])]
+  #[TestWith(['resume', 'ended'])]
+  public function testLabelRenamedDuringMoveEndsThread(string $move, string $state): void {
     $label = $this->term('label', 'agent:sonnet');
-    $thread = $this->thread('Ask');
+    $thread = $this->thread('Ask', $state);
+    $this->endedRun($thread)->markClosed(1)->save();
     $thread->set('labels', [$label->id()])->save();
     // Dispatched when the labels are checked and the thread is not saved yet.
-    $this->container->get('event_dispatcher')->addListener('state_machine.pre_transition', static function (WorkflowTransitionEvent $event) use ($label): void {
-      if ($event->getTransition()->getId() === 'start') {
+    $this->container->get('event_dispatcher')->addListener('state_machine.pre_transition', static function (WorkflowTransitionEvent $event) use ($label, $move): void {
+      if ($event->getTransition()->getId() === $move) {
         $label->set('name', 'agent:opus')->save();
       }
     });
 
     $input = ['thread' => $thread->uuid()];
-    $this->outputs($this->runTool('bakers_thread_start', $input));
+    self::assertSame('ended', $this->outputs($this->runTool('bakers_thread_' . $move, $input))['state']);
     self::assertSame('ended', $this->outputs($this->runTool('bakers_thread_read', $input))['state']);
   }
 
@@ -117,7 +138,9 @@ final class ThreadMoveToolsTest extends ThreadToolTestBase {
     $threads = [
       'start' => $this->thread('A'),
       'end' => $this->thread('B', 'waiting'),
+      'resume' => $this->thread('C', 'ended'),
     ];
+    $this->endedRun($threads['resume'])->markClosed(1)->save();
     $lead = $this->actAs('lead', TRUE);
     if ($administrator) {
       $this->makeAdministrator($lead);
@@ -134,9 +157,23 @@ final class ThreadMoveToolsTest extends ThreadToolTestBase {
   public function testUnreadable(): void {
     $thread = $this->thread('Hidden');
     $this->actAs('outsider', FALSE);
-    foreach (['start', 'end'] as $move) {
+    foreach (['start', 'end', 'resume'] as $move) {
       $this->assertUnreadable('bakers_thread_' . $move, $thread);
     }
+  }
+
+  /**
+   * A run of the thread that is over, but not closed yet.
+   */
+  private function endedRun(BbThread $thread): ThreadRun {
+    $run = ThreadRun::create([
+      'type' => 'thread',
+      'thread_id' => $thread->id(),
+      'conductor_id' => $this->runner->id(),
+      'state' => 'done',
+    ]);
+    $run->save();
+    return $run;
   }
 
 }

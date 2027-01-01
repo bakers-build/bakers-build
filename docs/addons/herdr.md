@@ -11,11 +11,9 @@ session, propose its paired executor/workspace addon entry, and verify it
 with bakers runner check. Preserve the project’s environment hooks.
 ```
 
-The reference below explains the commands and configuration changes.
-
 ## Setup
 
-Install herdr using its [installation guide](https://herdr.dev/docs/install/). bakers.build requires version 0.7 or later on the runner's `PATH`.
+Install herdr using its [installation guide](https://herdr.dev/docs/install/). bakers.build requires version 0.7.1 or later on the runner's `PATH`.
 
 ```sh
 herdr --version
@@ -46,11 +44,11 @@ addons: [
 ],
 ```
 
-No `with` options are required. [Options](#options) owns all defaults, placeholders, panes and launch timeouts. The herdr executor also runs on another workspace's worktree, and a machine can replace it with its own executor; see [Runner slots](/addons/slots).
+All `with` [options](#options) are optional. The herdr executor also runs on another workspace's worktree, and a machine can replace it with its own executor; see [Runner slots](/addons/slots).
 
 ## Options
 
-These optional `with` values control worktrees and terminal layouts. Merge the example into the existing project addon entry; preserve other addons:
+These optional `with` values control worktrees and terminal layouts. Merge the example into the existing addon entry:
 
 ```js
 addons: [
@@ -79,6 +77,10 @@ A `panes` array replaces the previous one. The open layout runs once, after `aft
 The agent command is executed by non-interactive `/bin/sh`, so the harness binary must resolve through `PATH`. A shell alias or function is not loaded.
 
 Restart the runner after changing options, then dispatch a disposable ticket and confirm its tab, panes and worktree.
+
+## Leftover workspaces
+
+At start, the runner closes workspaces whose checkout under `.bakers-worktrees/` is gone and that hold only the open-layout tab.
 
 ## Threads
 

@@ -75,6 +75,12 @@ export async function fetchLatestVersion(
   }
 }
 
+/** Sort order of two versions; one that is no semantic version compares as text. */
+export function compareVersions(a: string, b: string): number {
+  if (semver.valid(a) && semver.valid(b)) return semver.compareBuild(a, b);
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export function updateNotice(current: string, latest: string): string | null {
   if (
     current === UNKNOWN_VERSION ||

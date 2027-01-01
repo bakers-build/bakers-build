@@ -176,6 +176,10 @@ views.filter.bb_combine:
   type: views.filter.combine
   label: 'bakers.build combined fields filter'
 
+views.filter.bb_conductor_active:
+  type: views.filter.boolean
+  label: 'Runners that get work'
+
 views.filter.bb_ticket_search:
   type: views.filter.search_api_fulltext
   label: 'bakers.build ticket search filter'

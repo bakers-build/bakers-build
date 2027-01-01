@@ -18,8 +18,9 @@ use Drupal\user\EntityOwnerTrait;
 /**
  * An agent conversation in a project, optionally about one of its tickets.
  *
- * It only says where an agent is opened; bakers stores no messages. Everyone
- * who reads the project reads it, and ThreadLifecycle makes its moves.
+ * It only says where an agent is opened; bakers stores no messages except the
+ * context it starts with. Everyone who reads the project reads it, and
+ * ThreadLifecycle makes its moves.
  */
 #[ContentEntityType(
   id: 'bb_thread',
@@ -47,6 +48,8 @@ final class BbThread extends BbContentEntityBase implements RunSubjectInterface,
 
   public const int TITLE_MAX_LENGTH = 255;
 
+  public const int CONTEXT_MAX_LENGTH = 8000;
+
   /**
    * What the branch of every thread worktree starts with.
    */
@@ -71,6 +74,9 @@ final class BbThread extends BbContentEntityBase implements RunSubjectInterface,
     $fields['ticket_id'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Ticket'))
       ->setSetting('target_type', 'bb_ticket');
+    $fields['context'] = BaseFieldDefinition::create('string_long')
+      ->setLabel(new TranslatableMarkup('Context'))
+      ->setDescription(new TranslatableMarkup('What its agent knows from the start.'));
     // Empty once the runner was deleted.
     $fields['conductor_id'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Runner'))
@@ -133,6 +139,14 @@ final class BbThread extends BbContentEntityBase implements RunSubjectInterface,
   public function getBranchName(): ?string {
     $branch = (string) $this->get('branch_name')->value;
     return $branch === '' ? NULL : $branch;
+  }
+
+  /**
+   * What its agent knows from the start, or NULL when it was given nothing.
+   */
+  public function getContext(): ?string {
+    $context = (string) $this->get('context')->value;
+    return $context === '' ? NULL : $context;
   }
 
   /**

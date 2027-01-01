@@ -1,6 +1,6 @@
 # Machine
 
-The private file `machine.config.js` identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists machines at `/user/{user}/machines`, those of a team's service accounts on the team's **Machines** tab; a row opens View (its tickets, UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment, [Private network](/self-hosting/vpn#a-person-s-machine), [SSH user](/self-hosting/vpn#_4-choose-the-ssh-user), also for a service account's workspace admins). The heartbeat creates a machine; Settings offers **Delete** (runners never used) or **Disable**. The Overview lists its runners. **Restart runs** (owner only; machine or runner row) lists covered tickets; **OK** restarts each afresh. `bakers ui`: `r` on a machine/runner Overview.
+The private file `machine.config.js` identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists machines at `/user/{user}/machines`, those of a team's service accounts on the team's **Machines** tab; a row opens View (its tickets, UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment, [Private network](/self-hosting/vpn#a-person-s-machine), [SSH user](/self-hosting/vpn#_4-choose-the-ssh-user), also for a service account's workspace admins). The heartbeat creates a machine; Settings offers **Delete** (runners never used) and [**Disable machine**](#disable-a-machine). The Overview lists its runners. **Restart runs** (owner only; machine or runner row) lists covered tickets; **OK** restarts each afresh. `bakers ui`: `r` on a machine/runner Overview.
 
 ## Location
 
@@ -29,9 +29,9 @@ export default {
 | Field | Meaning and default |
 |---|---|
 | `schema_version` | `1`. The `// @bakers-schema-version 1` header and this field must agree. |
-| `machine_id` | Required; this host's own key on the server. `bakers init` generates a UUID for a new machine and keeps an existing one; a UUID in any case loads lowercased. Runner ids derive from it, so a second user with the same id is refused at `bakers runner start`; remove `machine_id` and run `bakers init` for a fresh UUID. |
+| `machine_id` | Required; this host's own key on the server. `bakers init` generates a UUID for a new machine and keeps an existing one; a UUID in any case loads lowercased. A second user with the same id is refused at `bakers runner start`; remove `machine_id` and run `bakers init` for a fresh UUID. |
 | `label` | Required display name for people, never a key. `bakers init` asks for it (default: the short hostname, unprompted without a terminal) or takes `--label`. It names the machine on the server when the machine first registers, and a machine still named after its `machine_id` on its next start; rename it there afterwards. |
-| `addons` | This host's addons: a package name or `{ use, alias?, with? }`, the same shape as the project's `addons`. Agent harnesses go here as agent candidates; with none, the catalog is empty and the runner fails to load. Any addon whose page allows the machine file may go here, such as `@bakers-build/addon-ports`. An entry in a file its addon does not allow is not loaded. `with` is checked against the addon's options schema. See [Configure addons](/addons/configure-addons). |
+| `addons` | This host's addons: a package name or `{ use, alias?, with? }`, the same shape as the project's `addons`. Agent harnesses go here as agent candidates; with none, the catalog is empty and the runner fails to load. Any addon whose page allows the machine file may go here, such as `@bakers-build/addon-ports`; elsewhere it is not loaded. `with` is checked against the addon's options schema. See [Configure addons](/addons/configure-addons). |
 | `addons[].use`, `addons[].alias`, `addons[].with`, `addons[].priority` | An entry's package name, its alias, its options (`with`) and an optional `priority` function. |
 | `agents` | Object, [below](#agents); not an array. |
 | `agents.catalog` | Extra aliases `{ harness, alias?, with? }` built from installed harnesses. |
@@ -70,31 +70,40 @@ Assigning means setting a runner on a ticket or template. The machine's **Assign
 
 New machines start with `forbid`; those older than this setting have `allow`. Only the owner changes it, on the machine's web UI **Settings**; `machine.config.js` and the CLI never write it, so re-registering keeps it. A runner can override it ([Runners](/configuration/project/runners-and-variants#who-may-assign-this-runner)). `bakers_user_read`, `bakers_machine_list` and `bakers_conductor_list` show the value ([Tools](/cli/tools)).
 
+## Disable a machine
+
+**Settings → Disable machine**, or `bakers_machine_update`, stops all its runners taking work, later ones too; **Enable machine** ends that.
+
+- **Who may:** the owner; on a service account's machine also its workspace's Admins; instance administrators.
+- **Open tickets** move to the owner's newest enabled runner in the project on another machine, or lose their runner. Work in flight goes on.
+- **Enabling** returns each runner to its own state.
+- **Lists** mark the machine *Disabled*, its runners *Machine disabled*; the tools leave them out. A heartbeat enables nothing.
+
 ## Preview-link tunnels
 
-`tunnel: true` tells workflow agents to share addon-claimed HTTP(S) services through [Ports](/addons/ports), using this machine's configured transport. The flag installs or starts no transport. Agents receive `BAKERS_TUNNEL` (`1` or `0`); omitted or `false` means share local URLs only. Report an unknown policy or failed share as local-only. Public URLs are on the internet while the tunnel is active. `bakers config check --scope machine` reports the effective policy and its source.
+`tunnel: true` tells workflow agents to share addon-claimed HTTP(S) services through [Ports](/addons/ports), using this machine's configured transport. Agents receive `BAKERS_TUNNEL` (`1` or `0`); omitted or `false` means local URLs only, also on failure. Public URLs are on the internet while the tunnel is active. `bakers config check --scope machine` reports the effective policy and its source.
 
 ## Shared service tunnels (`bakers ports`)
 
-Configure [Ports](/addons/ports) and its chosen transport in this machine's `addons`. The [Ports reference](/addons/ports) lists the supported transports and their prerequisites. Share a claimed service key, never a raw port; an omitted key shares every eligible service. The `tunnel` flag guides workflow agents and does not disable manual `bakers ports` commands.
+Configure [Ports](/addons/ports), which lists the transports and their prerequisites, in this machine's `addons`. Share a claimed service key, never a raw port; an omitted key shares every eligible service. The `tunnel` flag does not disable manual `bakers ports` commands.
 
 ## Agents
 
-Top-level `addons` supplies harnesses; the sibling `agents` object holds the catalog, filters and routes. Keep these beside `machine_id`, not in the project file. Complete files: [one catalog agent](/agents/configure-and-select-agents#use-one-agent) and [agent routes](/agents/configure-and-select-agents#use-agent-routes).
+Top-level `addons` supplies harnesses; the sibling `agents` object holds the catalog, filters and routes. Complete files: [one catalog agent](/agents/configure-and-select-agents#use-one-agent) and [agent routes](/agents/configure-and-select-agents#use-agent-routes).
 
 ### The agents object
 
-`agents.catalog` adds or overrides aliases supplied by the harness addons. `enabled` and `disabled` filter what is available. See [all catalog fields, defaults and loading order](/agents/agent-policy-reference#configure-the-catalog).
+See [all catalog fields, defaults and loading order](/agents/agent-policy-reference#configure-the-catalog).
 
 ### Which agent runs a state
 
-`agents.routes` maps workflow states to catalog aliases; its `default` route applies without a route label, and its `'*'` entry is the default agent. Ticket labels can select an alias or named route. See [selection fields](/agents/agent-policy-reference#configure-selection) and [the complete precedence order](/agents/agent-policy-reference#which-agent-runs-a-state).
+Ticket labels can select an alias or named route. See [selection fields](/agents/agent-policy-reference#configure-selection) and [the complete precedence order](/agents/agent-policy-reference#which-agent-runs-a-state).
 
 [Harness configuration](/agents/agent-policy-reference#harnesses) links package-specific options; [Execution security](/provision/security/execution) owns sandbox modes and prerequisites.
 
 ### Agent plugins
 
-The plugins a run installs are the project's [`marketplaces`](/configuration/project#agent-plugins); the key fails loading here. A harness entry turns them off for this machine with `plugins: false` ([Claude](/addons/claude#options), [Codex](/addons/codex#options)):
+Every run start installs and updates the plugins of the project's [`marketplaces`](/configuration/project#agent-plugins); the key fails loading here. A harness entry turns them off here with `plugins: false` ([Claude](/addons/claude#options), [Codex](/addons/codex#options)):
 
 ```js
 addons: [{ use: '@bakers-build/addon-claude', with: { plugins: false } }],

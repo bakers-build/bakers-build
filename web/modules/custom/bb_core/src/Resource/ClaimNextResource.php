@@ -72,7 +72,12 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
    * threads without labels only. One that does not send
    * accepts_thread_worktrees: true would open a thread with its own worktree in
    * the project checkout, so that thread ends instead, also when it has labels
-   * the client would ignore.
+   * the client would ignore. One that does not send accepts_thread_resume: true
+   * would open a resumed thread as a new conversation, so that ends too, and
+   * one that does not send accepts_thread_context: true would drop the context
+   * of a thread that starts. An empty answer names a number in the
+   * X-Bakers-Last header; a client that sends it back as `last` has only later
+   * changes searched.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   The incoming HTTP request carrying conductor attributes.
@@ -88,6 +93,7 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
       $this->excludeTickets($request),
       ($attributes['accepts_threads'] ?? FALSE) === TRUE ? NULL : ['bb_ticket'],
       ($attributes['accepts_thread_labels'] ?? FALSE) === TRUE,
+      is_int($attributes['last'] ?? NULL) ? $attributes['last'] : NULL,
     );
     if ($result->capacity !== NULL) {
       return new ResourceResponse(new JsonApiDocumentTopLevel(
@@ -106,18 +112,49 @@ final class ClaimNextResource extends EntityResourceBase implements ContainerInj
       ), 200);
     }
     if ($result->run === NULL) {
-      return new ResourceResponse(NULL, 204);
+      return new ResourceResponse(NULL, 204, $result->last === NULL ? [] : ['X-Bakers-Last' => (string) $result->last]);
     }
     $subject = $result->run->getSubject();
-    if ($subject instanceof BbThread && $subject->getBranchName() !== NULL && !$this->opensWorktreeThread($subject, $attributes)) {
+    $missing = $subject instanceof BbThread ? $this->missingAbility($subject, $attributes) : NULL;
+    if ($missing !== NULL) {
       // Closed too: the runner never learns of this run.
-      $result->run->setErrorLog('Error: Update the runner: it is too old to give a thread its own worktree.')
+      $result->run->setErrorLog("Error: Update the runner: it is too old to $missing.")
         ->setRunState('failed')
         ->markClosed($request->server->getInt('REQUEST_TIME'))
         ->save();
       return new ResourceResponse(NULL, 204);
     }
     return $this->createJsonapiResponse($this->createIndividualDataFromEntity($result->run), $request, 201);
+  }
+
+  /**
+   * What the client cannot do for this claimed thread, or NULL.
+   *
+   * @param \Drupal\bb_core\Entity\BbThread $thread
+   *   The thread.
+   * @param array<string, mixed> $attributes
+   *   The request attributes.
+   */
+  private function missingAbility(BbThread $thread, array $attributes): ?string {
+    if ($thread->getBranchName() !== NULL && !$this->opensWorktreeThread($thread, $attributes)) {
+      return 'give a thread its own worktree';
+    }
+    // A resume sends no context.
+    [$attribute, $ability] = $this->isResumed($thread)
+      ? ['accepts_thread_resume', 'resume a thread']
+      : ['accepts_thread_context', $thread->getContext() === NULL ? NULL : 'start a thread with context'];
+    return ($attributes[$attribute] ?? FALSE) === TRUE ? NULL : $ability;
+  }
+
+  /**
+   * Whether the claimed thread had a run before this one.
+   */
+  private function isResumed(BbThread $thread): bool {
+    return (int) $this->entityTypeManager->getStorage('bb_run')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('thread_id', $thread->id())
+      ->count()
+      ->execute() > 1;
   }
 
   /**

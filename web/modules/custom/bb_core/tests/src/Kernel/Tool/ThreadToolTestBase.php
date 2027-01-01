@@ -25,7 +25,6 @@ abstract class ThreadToolTestBase extends BakersToolTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->installEntitySchema('bb_machine');
     $this->config('user.role.skill_user')->set('permissions', [
       ...$this->config('user.role.skill_user')->get('permissions'), 'view bb_conductor',
     ])->save();

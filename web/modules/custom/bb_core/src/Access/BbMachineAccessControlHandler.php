@@ -19,10 +19,10 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * Gates machine view, update and delete on the owning account, not a rank.
  *
- * `view bb_machine` is still an OG listing permission (the Views page).
- * Layer A unions that grant into `hasPermission()`, so the stock entity
- * handler would treat every ranked human as able to view every machine.
- * Owner view/update, view by the developers of a bot owner's teams
+ * `view bb_machine` is still an OG listing permission (the Views page). Layer A
+ * unions that grant into `hasPermission()`, so the stock entity handler would
+ * treat every ranked human as able to view every machine. Owner view/update,
+ * view by the developers of a bot owner's teams and the admins of its workspace
  * (MachineVisibility), and site-wide `view bb_machine` for agent identities,
  * are the product rules; OG-unioned view/update-any must not become them.
  */
@@ -61,6 +61,11 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
    * {@inheritdoc}
    */
   protected function checkAccess(EntityInterface $entity, $operation, AccountInterface $account): AccessResultInterface {
+    // Who updates a machine also enables and disables it: its owner, and an
+    // admin of the workspace of a bot owner.
+    if ($operation === 'disable') {
+      return $this->checkAccess($entity, 'update', $account);
+    }
     if (!in_array($operation, ['view', 'update', 'delete'], TRUE)) {
       return parent::checkAccess($entity, $operation, $account);
     }
@@ -90,8 +95,9 @@ final class BbMachineAccessControlHandler extends EntityAccessControlHandler imp
   /**
    * What others may do on a bot's machine; forbidden otherwise.
    *
-   * The developers of its teams view it. An admin of its workspace gets update
-   * for the SSH user alone: checkFieldAccess() closes every other field.
+   * The developers of its teams and the admins of its workspace view it. An
+   * admin gets update for the SSH user alone: checkFieldAccess() closes every
+   * other field.
    * Team seats and ranks decide it, so both results carry the membership
    * list tag and the owner, whose bot marker the rule reads.
    */

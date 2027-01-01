@@ -1,10 +1,18 @@
-import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, statSync, symlinkSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+} from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import {
   type AgentFootprint,
   type AgentPlugin,
@@ -16,14 +24,16 @@ import {
   CONDUCTOR_TOKEN_ENV,
   CONDUCTOR_TOOL_TIMEOUT_MS,
   CONDUCTOR_TOOLS_SERVER,
-  ensureHome,
+  ensurePlugins,
   homeKey,
   homePath,
   isThreadSession,
   type KnownOptionSpec,
   lastLine,
   type MarketplaceDeclaration,
+  type PluginHarness,
   type PluginLaunch,
+  pluginCommand,
   type ResolvedSecurity,
   type RunEnvPolicy,
   resolveAgentCliOptions,
@@ -32,10 +42,12 @@ import {
   type SandboxOptions,
   type SandboxPreflight,
   type SecurityOptions,
+  sameRepo,
   systemSandboxHost,
   validateOptionalBoolean,
 } from '@bakers-build/conductor/contract';
 import {
+  compareVersions,
   gitSandboxPaths,
   shellQuote,
   withoutGitDirs,
@@ -53,29 +65,113 @@ export interface CodexAgentOptions extends SecurityOptions {
   plugins?: boolean;
 }
 
-const run = promisify(execFile);
-
 /** Run `codex <args>` in `codexHome`; a failure names `what` and the CLI's output. */
-async function codex(
-  codexHome: string,
-  what: string,
-  args: string[],
-): Promise<string> {
-  try {
-    const { stdout } = await run('codex', args, {
-      env: { ...process.env, CODEX_HOME: codexHome },
-    });
-    return stdout;
-  } catch (error) {
-    const { stderr, stdout, message } = error as {
-      stderr?: string;
-      stdout?: string;
-      message: string;
-    };
-    throw new Error(
-      `${what}: codex ${args.join(' ')} failed: ${(stderr || stdout || message).trim()}`,
-    );
+const codex = (codexHome: string, what: string, args: string[]) =>
+  pluginCommand('codex', args, what, {
+    env: { ...process.env, CODEX_HOME: codexHome },
+  });
+
+/** The version folders Codex keeps of one marketplace's plugins, by plugin. */
+const versionFolders = (cache: string, plugin: string) =>
+  existsSync(join(cache, plugin)) ? readdirSync(join(cache, plugin)) : [];
+
+/**
+ * Put the version folders in `kept` back into `cache`, except one above the
+ * installed version: Codex loads the highest. Removes `kept`.
+ */
+function putBack(kept: string, cache: string): void {
+  if (!existsSync(kept)) return;
+  for (const plugin of readdirSync(kept)) {
+    const [installed] = versionFolders(cache, plugin)
+      .sort(compareVersions)
+      .slice(-1);
+    for (const version of readdirSync(join(kept, plugin))) {
+      const target = join(cache, plugin, version);
+      if (
+        existsSync(target) ||
+        (installed && compareVersions(version, installed) > 0)
+      )
+        continue;
+      mkdirSync(dirname(target), { recursive: true });
+      renameSync(join(kept, plugin, version), target);
+    }
   }
+  rmSync(kept, { recursive: true, force: true });
+}
+
+/**
+ * Upgrade marketplace `name` and its plugins. Codex deletes the version folder
+ * it replaces, which running runs still read, so it is copied aside and put back.
+ */
+async function upgrade(home: string, url: string, name: string): Promise<void> {
+  const cache = join(home, 'plugins', 'cache', name);
+  const kept = join(home, '.bakers-keep', name);
+  // Left by a runner that died during an upgrade.
+  putBack(kept, cache);
+  if (existsSync(cache)) cpSync(cache, kept, { recursive: true });
+  try {
+    await codex(home, url, ['plugin', 'marketplace', 'upgrade', name]);
+  } finally {
+    putBack(kept, cache);
+  }
+}
+
+interface CodexMarketplaceSource {
+  marketplaceSource?: { source?: string };
+}
+
+/** How the shared update reads and changes the plugins of one Codex home. */
+function pluginHarness(home: string): PluginHarness {
+  const list = async <T>(...args: string[]): Promise<T> =>
+    JSON.parse(await codex(home, 'plugins', [...args, '--json']));
+  const installed = async () => {
+    const { installed } = await list<{
+      installed: ({
+        pluginId: string;
+        version?: string;
+      } & CodexMarketplaceSource)[];
+    }>('plugin', 'list');
+    return installed.map(({ pluginId, version, marketplaceSource }) => ({
+      url: marketplaceSource?.source ?? '',
+      id: pluginId,
+      version: version ?? 'unknown',
+    }));
+  };
+  return {
+    installed,
+    update: async ({ url, ref, plugins }) => {
+      const { marketplaces } = await list<{
+        marketplaces: ({ name: string } & CodexMarketplaceSource)[];
+      }>('plugin', 'marketplace', 'list');
+      let name = marketplaces.find(
+        (m) => sameRepo(m.marketplaceSource?.source ?? '') === sameRepo(url),
+      )?.name;
+      if (name) await upgrade(home, url, name);
+      else {
+        const added = await codex(home, url, [
+          'plugin',
+          'marketplace',
+          'add',
+          url,
+          '--ref',
+          ref,
+        ]);
+        name = /Added marketplace `([^`]+)`/.exec(added)?.[1];
+        if (!name)
+          throw new Error(
+            `${url}: codex named no marketplace: ${added.trim()}`,
+          );
+      }
+      const present = await installed();
+      for (const plugin of plugins) {
+        const id = `${plugin}@${name}`;
+        if (!present.some((entry) => entry.id === id))
+          await codex(home, plugin, ['plugin', 'add', id]);
+      }
+      // The upgrade covers installed plugins, and a failed add leaves one missing: that throws.
+      return new Map();
+    },
+  };
 }
 
 const HOOK_TRUST = '--dangerously-bypass-hook-trust';
@@ -313,35 +409,23 @@ export class CodexAgent implements BbAgent {
     marketplaces: readonly MarketplaceDeclaration[],
     home: string,
   ): Promise<PluginLaunch> {
-    const outcome = await ensureHome(home, async (dir) => {
-      const auth = join(this.userCodexHome(), 'auth.json');
-      if (!existsSync(auth))
-        throw new Error(
-          `codex: no credential file at ${auth}; log in with codex login`,
-        );
-      symlinkSync(auth, join(dir, 'auth.json'));
-      for (const { url, ref, plugins } of marketplaces) {
-        const added = await codex(dir, url, [
-          'plugin',
-          'marketplace',
-          'add',
-          url,
-          '--ref',
-          ref,
-        ]);
-        const name = /Added marketplace `([^`]+)`/.exec(added)?.[1];
-        if (!name)
+    const plugins = await ensurePlugins(
+      home,
+      marketplaces,
+      pluginHarness(home),
+      (dir) => {
+        const auth = join(this.userCodexHome(), 'auth.json');
+        if (!existsSync(auth))
           throw new Error(
-            `${url}: codex named no marketplace: ${added.trim()}`,
+            `codex: no credential file at ${auth}; log in with codex login`,
           );
-        for (const plugin of plugins)
-          await codex(dir, plugin, ['plugin', 'add', `${plugin}@${name}`]);
-      }
-    });
+        symlinkSync(auth, join(dir, 'auth.json'));
+      },
+    );
     return {
       env: { CODEX_HOME: home },
       args: [HOOK_TRUST],
-      home: outcome,
+      ...plugins,
       trust_bypass: ['hook trust'],
     };
   }

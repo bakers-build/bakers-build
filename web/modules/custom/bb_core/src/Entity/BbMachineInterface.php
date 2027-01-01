@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Entity;
 
+use Drupal\Core\Entity\EntityPublishedInterface;
+
 /**
  * Defines the interface for bakers.build machine host-capacity entities.
  *
  * A machine is the control-plane object for one physical (or logical) host.
- * Concurrent-run capacity lives here, not on each conductor.
+ * Concurrent-run capacity lives here, not on each conductor. Unpublished means
+ * disabled: none of its conductors gets work.
  */
-interface BbMachineInterface extends BbContentEntityInterface {
+interface BbMachineInterface extends BbContentEntityInterface, EntityPublishedInterface {
 
   /**
    * Returns the human-readable name of this machine.

@@ -16,11 +16,14 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
  * Mirrors BbMachineAccessControlHandler as a query condition.
  *
  * Stock QueryAccessHandler treats OG-unioned `view bb_machine` as view-any.
- * Owner rows and the machines of bots in the account's developer teams
- * (MachineVisibility) stay visible; a site-wide view grant (agent Drupal
- * role / OAuth machine scope) sees every row; everyone else sees none.
+ * Owner rows and the machines of bots in the account's developer teams or under
+ * its administration (MachineVisibility) stay visible; a site-wide view grant
+ * (agent Drupal role / OAuth machine scope) sees every row; everyone else sees
+ * none.
  */
 final class BbMachineQueryAccessHandler extends QueryAccessHandler {
+
+  use UnpublishedStaysVisibleTrait;
 
   /**
    * Constructs a BbMachineQueryAccessHandler.
@@ -102,7 +105,7 @@ final class BbMachineQueryAccessHandler extends QueryAccessHandler {
   }
 
   /**
-   * Adds the machines of bots in the account's developer teams.
+   * Adds the machines of bots the account develops with or administers.
    */
   private function addTeamMachines(ConditionGroup $conditions, AccountInterface $account): void {
     $conditions->addCacheTags(['og_membership_list']);

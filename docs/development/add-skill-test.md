@@ -2,7 +2,7 @@
 
 Extend the shared runner with a synthetic fixture and a small local validation/assertion profile.
 
-**You need:** the checkout, Node >=22.22.0, Python 3, npm and pnpm. Read [Test a skill](test-skills.md) for model execution and result sharing.
+**You need:** the checkout, Node >=22.22.0, npm and pnpm. Read [Test a skill](test-skills.md) for model execution and result sharing.
 
 1. Inspect the two maintained examples:
 
@@ -72,14 +72,14 @@ Extend the shared runner with a synthetic fixture and a small local validation/a
 
    ```sh
    npm ci --prefix tests/skill-eval --no-audit --no-fund
-   python3 -B -m unittest discover -s tests/skill-eval -p 'test_*.py'
+   node --test tests/skill-eval/*.test.mjs
    cd bakers-cli
    pnpm exec vitest run core/tests/workflow/skill-eval.test.ts
    pnpm --filter @bakers-build/core test
    pnpm lint
    ```
 
-   The runner CI job installs Python and the pinned Promptfoo dependency. Real Promptfoo integration is mandatory, with network and child-process calls blocked by `offline-guard.cjs`; it cannot silently skip when dependencies are absent. The regression also adds a temporary third profile and replays it without editing the runner, then rejects an empty assertion array.
+   The runner CI job installs the pinned Promptfoo dependency. Real Promptfoo integration is mandatory, with network and child-process calls blocked by `offline-guard.cjs`; it cannot silently skip when dependencies are absent. The regression also adds a temporary third profile and replays it without editing the runner, then rejects an empty assertion array.
 
 **Done when:** the fixture loads, positive output passes, deliberate violations fail the expected checks, malformed input is an execution error, and a real isolated generation plus inspected semantic result demonstrates the intended behavior. CI uses saved synthetic outputs and makes no model calls.
 
@@ -125,10 +125,10 @@ A call fixture that needs a tool, argument or fault the simulator does not model
 | `artifacts.mjs` | Saved-attempt integrity and assertion provenance |
 | `evaluate.mjs` | Real Promptfoo assertions over saved output, call-quality validation and observed effort |
 | `call-utils.mjs` | Trace parsing and checks shared by call profiles |
-| `skill-worker.py`, `worker.py` | One isolated model transport and strict stream/rubric parsing |
+| `skill-worker.mjs`, `worker.mjs` | One isolated model transport and strict stream/rubric parsing |
 | `profiles/*.mjs`, `outtake-checks.mjs` | Case rules and shared outtake presentation rules |
 | `report.mjs` | Escaped, standalone HTML reports for HTTP sharing |
 
-`run-outtake.mjs` delegates to the shared CLI. `run.py` retains repeatable fixture selection and the original seven-case default batch, now delegating generation and judging to the same implementation. It defaults to `sonnet`; explicit `--model` overrides it. `--prepare-only` still makes no model calls. The legacy catalog references the standalone missing-account fixture, so that case has one data source.
+`run-outtake.mjs` delegates to the shared CLI. `run-batch.mjs` keeps repeatable fixture selection and the original seven-case default batch, delegating generation and judging to the same implementation. It defaults to `sonnet`; explicit `--model` overrides it. `--prepare-only` still makes no model calls. The legacy catalog references the standalone missing-account fixture, so that case has one data source.
 
 Version 1 attempts, including those without a `profile` field or a recorded duration, remain replayable. Assertions may evolve, but original output, source hashes and generation revision remain intact; every replay writes a new result beside the earlier ones. Promptfoo 0.121.20 attempts an opt-out telemetry event despite disabled telemetry; the pinned adapter suppresses it and fails closed if that API changes. Require the offline integration check when updating Promptfoo.

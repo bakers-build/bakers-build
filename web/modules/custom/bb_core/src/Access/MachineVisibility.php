@@ -8,6 +8,7 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\og\OgMembershipInterface;
 use Drupal\user\UserInterface;
@@ -77,7 +78,11 @@ final class MachineVisibility implements MachineVisibilityInterface {
     if ($uid === 0) {
       return [];
     }
-    return $this->machines[$uid] ??= $this->ownedBy($this->isBot($uid) ? [$uid] : [$uid, ...$this->teamBots($uid)]);
+    return $this->machines[$uid] ??= $this->ownedBy([
+      $uid,
+      ...($this->isBot($uid) ? [] : $this->teamBots($uid)),
+      ...$this->administeredBots($account),
+    ]);
   }
 
   /**
@@ -117,23 +122,30 @@ final class MachineVisibility implements MachineVisibilityInterface {
    */
   public function maySetSshUser(BbMachineInterface $machine, AccountInterface $account): bool {
     $owner = (int) $machine->get('owner_user_id')->target_id;
-    if ($owner === 0 || (int) $account->id() === 0) {
+    if ($owner === 0 || $this->isBot($owner)) {
+      return $this->isAdminOf($machine, $account);
+    }
+    return $owner === (int) $account->id();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function isAdminOf(BbConductorInterface|BbMachineInterface $entry, AccountInterface $account): bool {
+    $owner = (int) $entry->get('owner_user_id')->target_id;
+    if ((int) $account->id() === 0 || $owner === (int) $account->id() || !$this->isBot($owner)) {
       return FALSE;
     }
-    if (!$this->isBot($owner)) {
-      return $owner === (int) $account->id();
-    }
     $workspace = $this->user($owner)?->get('bb_service_workspace')->entity;
-    return $owner !== (int) $account->id()
-      && $workspace instanceof EntityInterface
-      && $this->capability->hasGroupRolePermission($account, 'update any bb_workspace', $workspace);
+    return $workspace instanceof EntityInterface && $this->administers($account, $workspace);
   }
 
   /**
    * {@inheritdoc}
    */
   public function canView(BbMachineInterface $machine, AccountInterface $account): bool {
-    return (int) $account->id() !== 0 && in_array((int) $account->id(), $this->viewerIds($machine), TRUE);
+    return (int) $account->id() !== 0
+      && (in_array((int) $account->id(), $this->viewerIds($machine), TRUE) || $this->isAdminOf($machine, $account));
   }
 
   /**
@@ -174,6 +186,43 @@ final class MachineVisibility implements MachineVisibilityInterface {
   }
 
   /**
+   * Whether an account holds the Admin rank in a workspace.
+   */
+  private function administers(AccountInterface $account, EntityInterface $workspace): bool {
+    return $this->capability->hasGroupRolePermission($account, 'update any bb_workspace', $workspace);
+  }
+
+  /**
+   * The bots isAdminOf() holds for.
+   *
+   * @return list<int>
+   *   The user ids, unsorted.
+   */
+  private function administeredBots(AccountInterface $account): array {
+    $uid = (int) $account->id();
+    // The marker exists only with bb_api_key.
+    if ($this->user($uid)?->hasField('bb_service_workspace') !== TRUE) {
+      return [];
+    }
+    $workspaces = array_filter(
+      $this->entityTypeManager->getStorage('bb_workspace')->loadMultiple(array_map(
+        static fn (OgMembershipInterface $seat): string => (string) $seat->getGroupId(),
+        $this->seats('bb_workspace', 'uid', $uid),
+      )),
+      fn (EntityInterface $workspace): bool => $this->administers($account, $workspace),
+    );
+    if ($workspaces === []) {
+      return [];
+    }
+    $bots = $this->entityTypeManager->getStorage('user')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('bb_service_workspace', array_keys($workspaces), 'IN')
+      ->condition('uid', $uid, '<>')
+      ->execute();
+    return array_values(array_map('intval', $bots));
+  }
+
+  /**
    * The ids of the machines these users own, ascending.
    *
    * @param list<int> $owners
@@ -196,10 +245,20 @@ final class MachineVisibility implements MachineVisibilityInterface {
    *   The memberships.
    */
   private function teamSeats(string $field, int|string $value): array {
+    return $this->seats('bb_team', $field, $value);
+  }
+
+  /**
+   * Active memberships in groups of one type matching one field.
+   *
+   * @return array<\Drupal\og\OgMembershipInterface>
+   *   The memberships.
+   */
+  private function seats(string $group_type, string $field, int|string $value): array {
     $storage = $this->entityTypeManager->getStorage('og_membership');
     $ids = $storage->getQuery()
       ->accessCheck(FALSE)
-      ->condition('entity_type', 'bb_team')
+      ->condition('entity_type', $group_type)
       // entity_id is a string base field on og_membership.
       ->condition($field, (string) $value)
       ->condition('state', OgMembershipInterface::STATE_ACTIVE)

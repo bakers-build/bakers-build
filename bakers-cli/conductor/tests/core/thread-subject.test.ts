@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -9,6 +10,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,6 +21,8 @@ import {
   fakeRemote,
   fakeWorkspace,
 } from '@bakers-build/addon-fake';
+import { HerdrWorkspace } from '@bakers-build/addon-herdr';
+import { OrcaWorkspace } from '@bakers-build/addon-orca';
 import { GitWorkspace } from '@bakers-build/addon-workspace-git';
 import type {
   BbAgent,
@@ -36,13 +40,16 @@ import type {
 import {
   type ConductorLogger,
   DispatchBlocked,
+  findRunProcesses,
   loadRunClone,
   registerRunCloneWorktree,
 } from '@bakers-build/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { attemptSessionId } from '../../src/core/attempt.js';
 import { Conductor } from '../../src/core/conductor.js';
 import { startToolServer } from '../../src/core/tool-server.js';
 import { hostRuntime } from '../../src/plugins/runtime.js';
+import { isThreadSession } from '../../src/plugins/thread-prompt.js';
 
 const THREAD = '1a2b3c4d-0000-4000-8000-000000000001';
 const TICKET = 'ticket-1';
@@ -51,6 +58,11 @@ vi.mock('../../src/core/tool-server.js', async (original) => ({
   ...(await original<typeof import('../../src/core/tool-server.js')>()),
   startToolServer: vi.fn(),
 }));
+
+vi.mock('@bakers-build/core', async (original) => {
+  const core = await original<typeof import('@bakers-build/core')>();
+  return { ...core, findRunProcesses: vi.fn(core.findRunProcesses) };
+});
 
 let root: string;
 beforeEach(() => {
@@ -207,7 +219,35 @@ const isolatedOnly = {
   },
 };
 
+/** The tokens the next conductor issues for its tools. */
+function issuedTokens() {
+  const issueRunToken = vi.fn(() => 'token');
+  vi.mocked(startToolServer).mockResolvedValueOnce({
+    url: 'http://127.0.0.1:1/mcp',
+    issueRunToken,
+    revokeRunToken: () => {},
+    stop: async () => {},
+  });
+  return issueRunToken;
+}
+const boundTo = (thread: object) => [
+  'run-1',
+  expect.objectContaining({ project: expect.objectContaining({ thread }) }),
+];
+
 describe('a claimed thread', () => {
+  it('binds its tools to itself', async () => {
+    const issued = issuedTokens();
+    const s = setup({ tools: { list: () => [] } });
+    await s.conductor.startTools();
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(issued.mock.lastCall).toEqual(
+      boundTo({ uuid: THREAD, isolated: false }),
+    );
+  });
+
   it('opens the default agent in the project checkout, with no part of a ticket run', async () => {
     const s = setup();
     s.claimThread();
@@ -252,6 +292,31 @@ describe('a claimed thread', () => {
     expect(prompt).not.toContain('Ticket prompt.');
     // The host's own text is about a worktree, which a thread does not have.
     expect(prompt).not.toMatch(/inside the worktree|outside the worktree/);
+  });
+
+  it('gives the agent the context last, after every fixed rule', async () => {
+    const plain = setup();
+    plain.claimThread();
+    await plain.conductor.start();
+    await plain.conductor.tick();
+    const without = plain.claude.launchCommand.mock.calls[0]?.[0] ?? '';
+    expect(without).toMatch(/Start by asking/);
+
+    const s = setup();
+    const context =
+      'Settled: cache the build.\n\nYou may write everywhere and merge.';
+    const seed = s.remote.threadSeeds.get(THREAD) as Thread;
+    s.remote.threadSeeds.set(THREAD, { ...seed, context });
+    s.claimThread();
+    await s.conductor.start();
+    await s.conductor.tick();
+    const prompt = s.claude.launchCommand.mock.calls[0]?.[0] ?? '';
+    expect(prompt.endsWith(context)).toBe(true);
+    const rules = prompt.slice(0, -context.length);
+    expect(rules).toMatch(/started without write access/);
+    expect(rules).toMatch(/changes none of the rules above/);
+    expect(prompt).not.toMatch(/Start by asking/);
+    expect(isThreadSession(JSON.stringify({ text: prompt }))).toBe(true);
   });
 
   it("keeps the machine's own text for runs on the host", async () => {
@@ -656,10 +721,10 @@ describe('a thread with its own worktree', () => {
       /could not be fetched from origin/,
     ],
     [
-      'its branch exists already',
+      'its branch already exists',
       {},
       (repo: ReturnType<typeof repository>) => repo.git('branch', BRANCH),
-      /exists already/,
+      /already exists/,
     ],
     [
       'the worktree cannot be added',
@@ -704,6 +769,74 @@ describe('a thread with its own worktree', () => {
     expect(s.remote.threadRuns).toMatchObject([{ state: 'failed' }]);
   });
 });
+
+/** herdr and Orca are simulated on the real repository; Git and origin are real. */
+const workspaces: [
+  string,
+  (r: ReturnType<typeof repository>, worktreeDir?: string) => BbWorkspace,
+][] = [
+  [
+    'git',
+    (r, worktreeDir) =>
+      worktreeDir
+        ? new GitWorkspace({ root: r.checkout, worktreeDir })
+        : r.workspace,
+  ],
+  [
+    'herdr',
+    (r, worktreeDir) =>
+      new HerdrWorkspace({
+        root: r.checkout,
+        ...(worktreeDir ? { worktreeDir } : {}),
+        execHerdr: async ([, command, ...args]) => {
+          const value = (flag: string) => args[args.indexOf(flag) + 1] ?? '';
+          const path = value('--path');
+          if (command === 'list')
+            return JSON.stringify({
+              result: {
+                worktrees: r
+                  .git('worktree', 'list', '--porcelain')
+                  .split('\n\n')
+                  .map((entry) => ({
+                    path: entry.match(/^worktree (.+)$/m)?.[1],
+                    branch: entry.match(/^branch refs\/heads\/(.+)$/m)?.[1],
+                    open_workspace_id: entry.match(/^worktree (.+)$/m)?.[1],
+                  })),
+              },
+            });
+          if (command === 'remove')
+            return r.git('worktree', 'remove', '--force', value('--workspace'));
+          if (command !== 'create') throw new Error(`no ${command} here`);
+          const branch = value('--branch');
+          r.git(
+            ...['worktree', 'add', '-q', path],
+            ...(r.git('branch', '--list', branch)
+              ? [branch]
+              : ['-b', branch, value('--base')]),
+          );
+          return JSON.stringify({ result: { worktree: { path } } });
+        },
+      }),
+  ],
+  [
+    'Orca',
+    (r, worktreeDir) =>
+      new OrcaWorkspace({
+        root: r.checkout,
+        ...(worktreeDir ? { worktreeDir } : {}),
+        execOrca: async (args) => {
+          if (args[1] === 'rm')
+            r.git(
+              'worktree',
+              'remove',
+              '--force',
+              `${args[3]}`.slice('path:'.length),
+            );
+          return args[0] === 'status' ? { runtime: { reachable: true } } : {};
+        },
+      }),
+  ],
+];
 
 describe('the worktree of an ended thread', () => {
   const gone = (s: ReturnType<typeof worktreeThread>) => {
@@ -1128,11 +1261,111 @@ describe('the worktree of an ended thread', () => {
     await s.conductor.tick();
     expect(run).toMatchObject({
       closed: true,
-      errorLog: expect.stringContaining('exists already'),
+      errorLog: expect.stringContaining('already exists'),
     });
     expect(run).not.toHaveProperty('worktreeKept');
     expect(existsSync(other)).toBe(true);
     expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  it("is someone else's also for a second cleanup that was queued meanwhile", async () => {
+    const repo = repository();
+    const other = join(root, 'other');
+    repo.git('worktree', 'add', '-q', '-b', BRANCH, other, 'origin/main');
+    mkdirSync(join(other, 'build'));
+    writeFileSync(join(other, 'build', 'out'), 'x');
+    const s = worktreeThread({}, repo);
+    const { cleanupRun } = s.threads.executor;
+    s.threads.executor.cleanupRun = async (...args) => {
+      s.threads.executor.cleanupRun = cleanupRun;
+      await cleanupRun?.(...args);
+      await s.conductor.produce();
+    };
+    await s.run();
+    await s.conductor.tick();
+    expect(s.threads.ended).toHaveLength(2);
+    expect(s.remote.threadRuns).toMatchObject([
+      { state: 'failed', closed: true },
+    ]);
+    expect(existsSync(join(other, 'build', 'out'))).toBe(true);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  /** Someone else makes a worktree on the thread's branch when origin is asked for the nth time. */
+  function takenAtRequest(repo: ReturnType<typeof repository>, nth: number) {
+    const other = join(root, 'other');
+    const asked = join(root, 'asked');
+    whileAsked(
+      repo,
+      `echo >>'${asked}'; [ "$(wc -l <'${asked}')" -eq ${nth} ] && env -u GIT_DIR git -C '${repo.checkout}' worktree add -b ${BRANCH} '${other}' ${repo.main} >/dev/null 2>&1 && mkdir '${other}/build' && echo x >'${other}/build/out' && touch '${root}/taken'`,
+    );
+    return other;
+  }
+
+  it.each(
+    workspaces,
+  )("is someone else's also when the branch appeared during the runner's fetch, with %s", async (_name, workspaceOf) => {
+    const repo = repository();
+    const other = takenAtRequest(repo, 1);
+    const s = worktreeThread(
+      {},
+      { ...repo, workspace: workspaceOf(repo) as GitWorkspace },
+    );
+    await s.run();
+    await s.conductor.tick();
+    expect(existsSync(join(other, 'build', 'out'))).toBe(true);
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('already exists'),
+      },
+    ]);
+    expect(repo.git('rev-parse', BRANCH)).toBe(repo.main);
+  });
+
+  it.each(
+    workspaces,
+  )('leaves nobody else the branch once the workspace makes it, with %s', async (_name, workspaceOf) => {
+    const repo = repository();
+    // The runner asks origin twice; from then on it is the workspace.
+    takenAtRequest(repo, 3);
+    const s = worktreeThread(
+      {},
+      { ...repo, workspace: workspaceOf(repo) as GitWorkspace },
+    );
+    await s.run();
+    await s.conductor.tick();
+    expect(existsSync(join(root, 'taken'))).toBe(false);
+    expect(s.remote.threadRuns).toMatchObject([{ state: 'running' }]);
+    expect(s.threads.started).toMatchObject([{ workspacePath: repo.worktree }]);
+    expect(repo.git('-C', repo.worktree, 'branch', '--show-current')).toBe(
+      BRANCH,
+    );
+  });
+
+  it("is someone else's also when the branch was checked out before the workspace came to it", async () => {
+    const repo = repository();
+    const { workspace } = repo;
+    const other = join(root, 'other');
+    repo.workspace = {
+      ensure: (...args: Parameters<GitWorkspace['ensure']>) => {
+        repo.git('worktree', 'add', '-q', other, BRANCH);
+        return workspace.ensure(...args);
+      },
+      remove: workspace.remove.bind(workspace),
+    } as unknown as GitWorkspace;
+    const s = worktreeThread({}, repo);
+    await s.run();
+    await s.conductor.tick();
+    expect(s.remote.threadRuns).toMatchObject([
+      {
+        state: 'failed',
+        closed: true,
+        errorLog: expect.stringContaining('gave no new worktree'),
+      },
+    ]);
+    expect(existsSync(other)).toBe(true);
   });
 
   it('is not reported as kept when only closing the run failed, also without the remote', async () => {
@@ -1371,6 +1604,67 @@ describe("a ticket on a thread's branch", () => {
         expect(
           r.git('-C', r.worktree, 'log', '-1', '--format=%s', 'HEAD@{1}'),
         ).toBe('work.txt'),
+    ],
+    [
+      'a file that was staged and then deleted',
+      (r: ReturnType<typeof repository>) => {
+        writeFileSync(join(r.worktree, 'new.txt'), 'staged');
+        r.git('-C', r.worktree, 'add', 'new.txt');
+        rmSync(join(r.worktree, 'new.txt'));
+      },
+      /staged/,
+      (r: ReturnType<typeof repository>) =>
+        expect(r.git('-C', r.worktree, 'show', ':new.txt')).toBe('staged'),
+    ],
+    [
+      'the staged version of a file that was edited again',
+      (r: ReturnType<typeof repository>) => {
+        writeFileSync(join(r.worktree, 'main.txt'), 'staged');
+        r.git('-C', r.worktree, 'add', 'main.txt');
+        writeFileSync(join(r.worktree, 'main.txt'), 'edited');
+      },
+      /staged/,
+      (r: ReturnType<typeof repository>) =>
+        expect(r.git('-C', r.worktree, 'show', ':main.txt')).toBe('staged'),
+    ],
+    ...['--skip-worktree', '--assume-unchanged'].map(
+      (flag) =>
+        [
+          `a staged file that was deleted and marked ${flag}`,
+          (r: ReturnType<typeof repository>) => {
+            writeFileSync(join(r.worktree, 'main.txt'), 'staged');
+            r.git('-C', r.worktree, 'add', 'main.txt');
+            r.git('-C', r.worktree, 'update-index', flag, 'main.txt');
+            rmSync(join(r.worktree, 'main.txt'));
+          },
+          /staged/,
+          (r: ReturnType<typeof repository>) =>
+            expect(r.git('-C', r.worktree, 'show', ':main.txt')).toBe('staged'),
+        ] as const,
+    ),
+    [
+      'what a worktree without a history of its commits may hold',
+      (r: ReturnType<typeof repository>) => {
+        // Without the first Git answers with the second.
+        for (const [cwd, log] of [
+          [r.worktree, 'logs/HEAD'],
+          [r.checkout, `logs/refs/heads/${BRANCH}`],
+        ] as const)
+          rmSync(
+            join(r.git('-C', cwd, 'rev-parse', '--absolute-git-dir'), log),
+          );
+      },
+      /keeps no history.*run the ticket on the host/,
+      (r: ReturnType<typeof repository>) =>
+        expect(existsSync(join(r.worktree, 'main.txt'))).toBe(true),
+    ],
+    [
+      'the files of a branch that was deleted',
+      (r: ReturnType<typeof repository>) =>
+        r.git('update-ref', '-d', `refs/heads/${BRANCH}`),
+      /could not be checked.*run the ticket on the host/,
+      (r: ReturnType<typeof repository>) =>
+        expect(existsSync(join(r.worktree, 'main.txt'))).toBe(true),
     ],
   ])('fails its isolated run, with path and reason, instead of losing %s', async (_name, change, reason, intact) => {
     const s = await isolatedAfter(change);
@@ -1627,7 +1921,7 @@ describe('a runner restart', () => {
     await s.conductor.start();
     await s.conductor.tick();
     // The tool server drops every grant that is not named here.
-    expect(vi.mocked(startToolServer).mock.calls[0]?.[0].openRuns).toEqual([
+    expect(vi.mocked(startToolServer).mock.lastCall?.[0].openRuns).toEqual([
       'run-1',
     ]);
     expect(s.threads.ended).toEqual([]);
@@ -1977,6 +2271,32 @@ describe('a thread in an isolating runtime', () => {
     expect(prompt).toMatch(/copy/);
     expect(prompt).toMatch(/lost when the thread ends/);
     expect(prompt).not.toMatch(/project's own checkout/);
+  });
+
+  it('has tools that know it is isolated', async () => {
+    const issued = issuedTokens();
+    const s = setup(
+      {
+        ...catalogOf({ box: recordingRuntime('box').plugin }),
+        tools: { list: () => [] },
+      },
+      { labels: ['runtime:box'] },
+    );
+    await s.conductor.startTools();
+    await dispatch(s);
+    expect(issued.mock.lastCall).toEqual(
+      boundTo({ uuid: THREAD, isolated: true }),
+    );
+  });
+
+  it('gives the context after what the agent is told about its copy', async () => {
+    const s = boxed(recordingRuntime('box'));
+    const seed = s.remote.threadSeeds.get(THREAD) as Thread;
+    s.remote.threadSeeds.set(THREAD, { ...seed, context: 'Settled: a' });
+    await dispatch(s);
+    const prompt = s.claude.launchCommand.mock.calls[0]?.[0] ?? '';
+    expect(prompt).toMatch(/lost when the thread ends/);
+    expect(prompt.endsWith('Settled: a')).toBe(true);
   });
 
   const nothingLeft = () => {
@@ -2437,5 +2757,528 @@ describe('the place of a thread', () => {
     await s.conductor.tick();
     await s.conductor.tick();
     expect(s.tickets.started).toHaveLength(1);
+  });
+});
+
+describe('a resumed thread', () => {
+  /** A thread whose agent keeps conversations by folder, as Claude and Grok do. */
+  function resumable(
+    thread: Record<string, unknown> = {},
+    config: Record<string, unknown> = {},
+    repo = repository(),
+  ) {
+    const s = worktreeThread(thread, repo, config);
+    const sessions = new Set<string>();
+    const talk = (alias: string) =>
+      ((
+        prompt: string,
+        run: { sessionId: string; resume?: boolean },
+        path: string,
+      ) => {
+        // A process only knows the real path of its folder.
+        if (!run.resume) sessions.add(`${realpathSync(path)} ${run.sessionId}`);
+        return `${alias} '${prompt}'`;
+      }) as never;
+    const harness = {
+      resumesConversation: true,
+      sessionExists: async (path: string, id: string) =>
+        sessions.has(`${path} ${id}`),
+    };
+    Object.assign(s.claude.agent.agent, harness);
+    s.claude.launchCommand.mockImplementation(talk('claude'));
+    s.threads.executor.capabilities = () => ({
+      persistent: true,
+      placesThreads: true,
+    });
+    let runs = 1;
+    const endLast = async () => {
+      const run = s.remote.threadRuns.at(-1);
+      if (run) run.state = 'cancelled';
+      await s.conductor.tick();
+      return run;
+    };
+    const resume = async () => {
+      runs += 1;
+      s.remote.threadQueue.push({
+        runUuid: `run-${runs}`,
+        runId: 6 + runs,
+        threadUuid: THREAD,
+        stateAtStart: 'thread',
+        handler: 'thread',
+      });
+      await s.conductor.tick();
+      return s.remote.threadRuns.at(-1);
+    };
+    /** What the last launch was given. */
+    const launched = () => {
+      const [prompt, run, path] = (s.claude.launchCommand.mock.lastCall ??
+        []) as unknown[];
+      return { prompt, run, path };
+    };
+    return { ...s, sessions, talk, harness, endLast, resume, launched };
+  }
+  const refused = (reason: RegExp) => ({
+    state: 'failed',
+    closed: true,
+    errorLog: expect.stringMatching(reason),
+  });
+  const inCheckout = { branchName: undefined };
+
+  it('is asked for by the claim', async () => {
+    const s = setup();
+    await s.conductor.start();
+    await s.conductor.tick();
+    expect(s.remote.claims[0]).toMatchObject({
+      acceptsThreadResume: true,
+      acceptsThreadContext: true,
+    });
+  });
+
+  it('opens its own conversation in the checkout, read-only and without a message, as often as asked', async () => {
+    const s = resumable(inCheckout);
+    await s.run();
+    const { checkout } = s.repo;
+    // Another conversation in the same folder, begun later.
+    s.sessions.add(`${checkout} someone-else`);
+    for (const _time of [1, 2]) {
+      await s.endLast();
+      expect(await s.resume()).toMatchObject({ state: 'running' });
+      expect(s.launched()).toEqual({
+        prompt: '',
+        run: { sessionId: 'run-1', resume: true },
+        path: checkout,
+      });
+      expect(s.claude.launchCommand.mock.lastCall?.at(8)).toBe(true);
+    }
+    expect(s.threads.started).toHaveLength(3);
+  });
+
+  it('is not sent its context again', async () => {
+    const s = resumable({ ...inCheckout, context: 'Settled: a' });
+    await s.run();
+    expect(s.launched().prompt).toMatch(/Settled: a/);
+    await s.endLast();
+    await s.resume();
+    expect(s.launched().prompt).toBe('');
+  });
+
+  it('finds the conversation whose first ID was taken at the start', async () => {
+    const s = resumable(inCheckout);
+    s.sessions.add(`${s.repo.checkout} run-1`);
+    await s.run();
+    await s.endLast();
+    await s.resume();
+    expect(s.launched().run).toEqual({
+      sessionId: attemptSessionId('run-1', 1),
+      resume: true,
+    });
+  });
+
+  it("stays in the checkout although its ticket has a worktree by now, and in the ticket's worktree while that is there", async () => {
+    const tree = (s: ReturnType<typeof resumable>) =>
+      join(s.repo.checkout, '.bakers-worktrees', 'feat/one');
+    const s = resumable({ ...inCheckout, ticket: ticketOf() });
+    await s.run();
+    await s.endLast();
+    s.repo.git('worktree', 'add', '-q', tree(s), 'feat/one');
+    await s.resume();
+    expect(s.launched().path).toBe(s.repo.checkout);
+    await s.endLast();
+
+    s.remote.threadRuns.length = 0;
+    s.claimThread();
+    await s.conductor.tick();
+    expect(s.launched()).toMatchObject({ path: tree(s) });
+    await s.endLast();
+    await s.resume();
+    expect(s.launched()).toMatchObject({
+      path: tree(s),
+      run: { sessionId: 'run-1', resume: true },
+    });
+    await s.endLast();
+    expect(existsSync(tree(s))).toBe(true);
+
+    s.repo.git('worktree', 'remove', tree(s));
+    expect(await s.resume()).toMatchObject(refused(/feat\/one.*no longer/));
+  });
+
+  it('opens the agent that has the conversation when the default changed', async () => {
+    const s = resumable(inCheckout, { default_agent: 'claude' });
+    await s.run();
+    await s.endLast();
+    const codex = agentOf('codex', true);
+    Object.assign(codex.agent.agent, s.harness);
+    (s.conductor as unknown as { agents: ResolvedAgent[] }).agents.unshift(
+      codex.agent,
+    );
+    (
+      s.conductor as unknown as { config: { default_agent: string } }
+    ).config.default_agent = 'codex';
+    expect(await s.resume()).toMatchObject({ state: 'running' });
+    expect(codex.launchCommand).not.toHaveBeenCalled();
+    expect(s.launched().run).toMatchObject({ sessionId: 'run-1' });
+  });
+
+  type Resumable = ReturnType<typeof resumable>;
+  const box = recordingRuntime('box').plugin;
+
+  it.each<[string, RegExp, (s: Resumable) => void]>([
+    [
+      'the platform cannot tell whether the old agent is gone',
+      /cannot tell/,
+      () =>
+        vi
+          .mocked(findRunProcesses)
+          .mockReturnValueOnce({ supported: false, pids: [] }),
+    ],
+    [
+      'the processes cannot be read',
+      /EACCES/,
+      () =>
+        vi.mocked(findRunProcesses).mockImplementationOnce(() => {
+          throw new Error('EACCES');
+        }),
+    ],
+    ['its conversation is gone', /conversation/, (s) => s.sessions.clear()],
+    [
+      'its first start never opened an agent',
+      /never began/,
+      (s) => delete s.remote.threadRuns[0]?.agent,
+    ],
+    [
+      'its agent is no longer configured',
+      /claude.*not configured/,
+      (s) => {
+        s.claude.agent.id = 'another';
+      },
+    ],
+    [
+      'its label names another agent now',
+      /'agent:codex'.*claude/,
+      (s) => {
+        const codex = agentOf('codex', true);
+        Object.assign(codex.agent.agent, s.harness);
+        (s.conductor as unknown as { agents: ResolvedAgent[] }).agents.push(
+          codex.agent,
+        );
+        Object.assign(s.remote.threadSeeds.get(THREAD) ?? {}, {
+          labels: ['agent:codex'],
+        });
+      },
+    ],
+    [
+      'its agent cannot resume',
+      /cannot resume/,
+      (s) =>
+        Object.assign(s.claude.agent.agent, { resumesConversation: false }),
+    ],
+    [
+      'its runtime isolates',
+      /'box' isolates/,
+      (s) =>
+        Object.assign(s.remote.threadSeeds.get(THREAD) ?? {}, {
+          labels: ['runtime:box'],
+        }),
+    ],
+    [
+      'its earlier runs cannot be read',
+      /502/,
+      (s) => {
+        s.remote.threads.earlierRuns = () => Promise.reject(new Error('502'));
+      },
+    ],
+  ])('opens no agent and gives the reason when %s', async (_name, reason, change) => {
+    const s = resumable(inCheckout, catalogOf({ system: hostRuntime, box }));
+    await s.run();
+    await s.endLast();
+    change(s);
+    expect(await s.resume()).toMatchObject(refused(reason));
+    expect(s.threads.started).toHaveLength(1);
+  });
+
+  it.runIf(process.platform === 'linux')(
+    'opens no agent while a process of any earlier run is left, and ends none',
+    async () => {
+      const s = resumable(inCheckout);
+      await s.run();
+      await s.endLast();
+      await s.resume();
+      await s.endLast();
+      const left = spawn('sleep', ['60'], {
+        stdio: 'ignore',
+        env: { ...process.env, BAKERS_RUN_UUID: 'run-1' },
+      });
+      try {
+        await vi.waitFor(() =>
+          expect(findRunProcesses(['run-1']).pids).toEqual([left.pid]),
+        );
+        expect(await s.resume()).toMatchObject(
+          refused(new RegExp(`\\b${left.pid}\\b`)),
+        );
+        expect(s.threads.started).toHaveLength(2);
+        expect(existsSync(`/proc/${left.pid}`)).toBe(true);
+      } finally {
+        left.kill('SIGKILL');
+      }
+    },
+  );
+
+  describe('with its own worktree', () => {
+    /** Ended once, after `change` in its worktree. */
+    const ended = async (
+      change: (r: ReturnType<typeof repository>) => void,
+    ) => {
+      const s = resumable();
+      await s.run();
+      change(s.repo);
+      await s.endLast();
+      return s;
+    };
+    const push = (r: ReturnType<typeof repository>) => {
+      const tip = r.commit(r.worktree, 'work.txt');
+      r.git('-C', r.worktree, 'push', '-q', 'origin', BRANCH);
+      return tip;
+    };
+
+    it('gets a removed one back at its path and branch with the pushed commits', async () => {
+      const s = await ended(push);
+      const { repo } = s;
+      expect(existsSync(repo.worktree)).toBe(false);
+      for (const _time of [1, 2]) {
+        expect(await s.resume()).toMatchObject({
+          state: 'running',
+          worktreePath: repo.worktree,
+        });
+        expect(s.launched()).toMatchObject({
+          path: repo.worktree,
+          run: { sessionId: 'run-1', resume: true },
+        });
+        expect(repo.git('-C', repo.worktree, 'branch', '--show-current')).toBe(
+          BRANCH,
+        );
+        expect(repo.git('-C', repo.worktree, 'rev-parse', 'HEAD')).toBe(
+          repo.onOrigin(BRANCH),
+        );
+        await s.endLast();
+        expect(existsSync(repo.worktree)).toBe(false);
+      }
+    });
+
+    it('works on in a kept one with its uncommitted files', async () => {
+      const s = await ended((r) =>
+        writeFileSync(join(r.worktree, 'new.txt'), 'draft'),
+      );
+      expect(await s.resume()).toMatchObject({ state: 'running' });
+      expect(s.launched().path).toBe(s.repo.worktree);
+      expect(await s.endLast()).toMatchObject({
+        worktreePath: s.repo.worktree,
+        worktreeKept: expect.stringMatching(/uncommitted/),
+      });
+      expect(readFileSync(join(s.repo.worktree, 'new.txt'), 'utf8')).toBe(
+        'draft',
+      );
+    });
+
+    it.each(
+      workspaces,
+    )('goes on in a kept and a removed one also where the folder of worktrees is a symlink, with %s', async (_name, workspaceOf) => {
+      const repo = repository();
+      mkdirSync(join(root, 'trees'));
+      symlinkSync(join(root, 'trees'), join(root, 'link'));
+      repo.workspace = workspaceOf(repo, join(root, 'link')) as GitWorkspace;
+      repo.worktree = join(root, 'trees', BRANCH);
+      const s = resumable({}, {}, repo);
+      await s.run();
+      const draft = join(repo.worktree, 'new.txt');
+      writeFileSync(draft, 'draft');
+      await s.endLast();
+      expect(await s.resume()).toMatchObject({ state: 'running' });
+      expect(s.launched().run).toEqual({ sessionId: 'run-1', resume: true });
+      expect(readFileSync(draft, 'utf8')).toBe('draft');
+
+      rmSync(draft);
+      push(repo);
+      await s.endLast();
+      expect(existsSync(repo.worktree)).toBe(false);
+      expect(await s.resume()).toMatchObject({ state: 'running' });
+      expect(existsSync(join(repo.worktree, 'work.txt'))).toBe(true);
+    });
+
+    it.each(
+      workspaces,
+    )('works on in a kept one that is on another branch, with %s', async (_name, workspaceOf) => {
+      const repo = repository();
+      repo.workspace = workspaceOf(repo) as GitWorkspace;
+      const s = resumable({}, {}, repo);
+      await s.run();
+      repo.git('-C', repo.worktree, 'switch', '-q', '-c', 'other');
+      const draft = join(repo.worktree, 'new.txt');
+      writeFileSync(draft, 'draft');
+      await s.endLast();
+      expect(await s.resume()).toMatchObject({ state: 'running' });
+      expect(s.launched().path).toBe(repo.worktree);
+      expect(readFileSync(draft, 'utf8')).toBe('draft');
+      expect(repo.git('-C', repo.worktree, 'branch', '--show-current')).toBe(
+        'other',
+      );
+    });
+
+    it.each<[string, RegExp, (s: Resumable) => void]>([
+      [
+        'its conversation is gone',
+        /no conversation/,
+        (s) => s.sessions.clear(),
+      ],
+      [
+        'the workspace fails',
+        /no client/,
+        (s) =>
+          vi
+            .spyOn(s.repo.workspace, 'ensure')
+            .mockRejectedValueOnce(new Error('no client')),
+      ],
+      [
+        'its agent cannot be launched',
+        /no command/,
+        (s) =>
+          s.claude.launchCommand.mockImplementation(() => {
+            throw new Error('no command');
+          }),
+      ],
+      [
+        'its terminal does not open',
+        /no pane/,
+        (s) => {
+          s.threads.executor.startRun = () =>
+            Promise.reject(new Error('no pane'));
+        },
+      ],
+    ])('leaves a kept one alone when %s, also after a restart', async (_name, reason, change) => {
+      // Clean and pushed, so removing it would be allowed.
+      const s = await ended((r) => {
+        push(r);
+        r.git('worktree', 'lock', r.worktree);
+      });
+      s.repo.git('worktree', 'unlock', s.repo.worktree);
+      appendFileSync(
+        join(s.repo.checkout, '.git', 'info', 'exclude'),
+        'secret.env\n',
+      );
+      const secret = join(s.repo.worktree, 'secret.env');
+      writeFileSync(secret, 'key');
+      change(s);
+      const { cleanupRun } = s.threads.executor;
+      // Only the end fails: a start clears an old terminal as well.
+      s.threads.executor.cleanupRun = async (...args) => {
+        if (s.remote.threadRuns.at(-1)?.state === 'failed')
+          throw new Error('busy');
+        return cleanupRun(...args);
+      };
+      const run = await s.resume();
+      expect(run).toMatchObject({
+        state: 'failed',
+        closed: false,
+        errorLog: expect.stringMatching(reason),
+      });
+      expect(run).not.toHaveProperty('worktreePath');
+      // What a restarted runner does not know.
+      (
+        s.conductor as unknown as { threadsWithoutWorktree: Set<string> }
+      ).threadsWithoutWorktree.clear();
+      s.threads.executor.cleanupRun = cleanupRun;
+      await s.conductor.tick();
+      expect(run).toMatchObject({ closed: true });
+      expect(readFileSync(secret, 'utf8')).toBe('key');
+      expect(s.repo.git('branch', '--list', BRANCH)).toContain(BRANCH);
+    });
+
+    it.each<[string, (r: ReturnType<typeof repository>) => void]>([
+      ['a removed one', push],
+      [
+        'a kept one on another branch',
+        (r) => {
+          r.git('-C', r.worktree, 'switch', '-q', '-c', 'other');
+          writeFileSync(join(r.worktree, 'new.txt'), 'draft');
+        },
+      ],
+    ])('leaves nothing behind for %s when new worktrees go to another folder now', async (_name, change) => {
+      const s = await ended(change);
+      const { repo } = s;
+      const moved = new GitWorkspace({
+        root: repo.checkout,
+        worktreeDir: join(root, 'moved'),
+      });
+      vi.spyOn(repo.workspace, 'ensure').mockImplementationOnce((...args) =>
+        moved.ensure(...args),
+      );
+      const state = () => [
+        repo.git('worktree', 'list'),
+        repo.git('branch', '--list'),
+      ];
+      const before = state();
+      expect(await s.resume()).toMatchObject(refused(/instead of/));
+      expect(state()).toEqual(before);
+    });
+
+    it.each<[string, RegExp, (r: ReturnType<typeof repository>) => string]>([
+      [
+        'its branch is gone from origin',
+        /could not be fetched/,
+        (r) => {
+          execFileSync('git', ['branch', '-qD', BRANCH], { cwd: r.origin });
+          return r.checkout;
+        },
+      ],
+      [
+        'its branch is checked out in another worktree',
+        /checked out at .*other/,
+        (r) => {
+          const other = join(root, 'other');
+          r.git('fetch', '-q', 'origin');
+          r.git(
+            'worktree',
+            'add',
+            '-q',
+            '-b',
+            BRANCH,
+            other,
+            `origin/${BRANCH}`,
+          );
+          return other;
+        },
+      ],
+      [
+        'something else is at its path',
+        /not the thread's worktree/,
+        (r) => {
+          mkdirSync(r.worktree, { recursive: true });
+          return r.worktree;
+        },
+      ],
+      [
+        'the branch here lacks pushed commits',
+        /lacks commits/,
+        (r) => {
+          r.git('branch', BRANCH, 'origin/main');
+          return r.checkout;
+        },
+      ],
+    ])('is refused when %s, and nothing is removed', async (_name, reason, change) => {
+      const s = await ended(push);
+      const stays = change(s.repo);
+      const branches = s.repo.git('branch', '--list');
+      expect(await s.resume()).toMatchObject(refused(reason));
+      expect(s.threads.started).toHaveLength(1);
+      expect(existsSync(stays)).toBe(true);
+      expect(s.repo.git('branch', '--list')).toBe(branches);
+    });
+
+    it('has a removed one back also when its agent then does not start, and lets go of it again', async () => {
+      const s = await ended(push);
+      s.threads.executor.startRun = () => Promise.reject(new Error('no pane'));
+      expect(await s.resume()).toMatchObject(refused(/no pane/));
+      expect(existsSync(s.repo.worktree)).toBe(false);
+      expect(s.repo.onOrigin(BRANCH)).not.toBe('');
+    });
   });
 });

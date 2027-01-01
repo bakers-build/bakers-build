@@ -60,6 +60,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { HttpError } from 'dropsh/plugin';
 import {
   afterAll,
+  afterEach,
   beforeEach,
   describe,
   expect,
@@ -2957,6 +2958,94 @@ describe('Conductor', () => {
       ),
     ).toBeDefined();
     expect(remote.calls.markCleanedUp).toEqual(['t-1']);
+  });
+
+  // --- the executor's call before the worktree goes ------------------------
+
+  /** An executor whose `beforeWorktreeRemoval` records its path and what was removed by then. */
+  function closingExecutor(fail?: Error) {
+    const executor = new RecordingExecutor();
+    const closes: Array<{ path: string; removed: number }> = [];
+    (executor as BbExecutor).beforeWorktreeRemoval = async (path) => {
+      closes.push({ path, removed: executor.removeArgs.length });
+      if (fail) throw fail;
+    };
+    return { executor, closes };
+  }
+
+  it('tells the executor about a closed ticket’s worktree before removing it', async () => {
+    const remote = new FakeBbRemote(doneTicketSeed());
+    const { executor, closes } = closingExecutor();
+    await (await cleanupConductor(remote, executor)).tick();
+
+    expect(closes).toEqual([{ path: PRESENT_WORKTREE, removed: 0 }]);
+    expect(executor.removed).toEqual(['bakers/bb-1']);
+    expect(remote.calls.markCleanedUp).toEqual(['t-1']);
+  });
+
+  it('removes the worktree and warns when the executor’s call before it fails', async () => {
+    const remote = new FakeBbRemote(doneTicketSeed());
+    const { executor } = closingExecutor(new Error('hc is stuck'));
+    const { log, calls } = spyLogger();
+    await (
+      await cleanupConductor(remote, executor, new FakeWorkspace(), log)
+    ).tick();
+
+    expect(
+      calls.filter((c) => c.level === 'warn').map((c) => c.obj),
+    ).toContainEqual(
+      expect.objectContaining({
+        ticket: 't-1',
+        worktreePath: PRESENT_WORKTREE,
+        err: expect.stringContaining('hc is stuck'),
+      }),
+    );
+    expect(executor.removed).toEqual(['bakers/bb-1']);
+    expect(remote.calls.markCleanedUp).toEqual(['t-1']);
+  });
+
+  it.each([
+    'working',
+    'review',
+  ])('makes no call before removal for an open ticket in %s between runs', async (state) => {
+    const seed = doneTicketSeed();
+    Object.assign(seed.tickets?.['t-1'] ?? {}, { state, closed: false });
+    const { executor, closes } = closingExecutor();
+    await (await cleanupConductor(new FakeBbRemote(seed), executor)).tick();
+
+    expect(closes).toEqual([]);
+    expect(executor.removeArgs).toEqual([]);
+  });
+
+  it.each([
+    ['the main checkout', CHECKOUT],
+    ['a folder that contains it', dirname(CHECKOUT)],
+  ])('makes no call before removal when the recorded path is %s', async (_, path) => {
+    const { executor, closes } = closingExecutor();
+    await (
+      await cleanupConductor(new FakeBbRemote(doneTicketSeed(path)), executor)
+    ).tick();
+
+    expect(executor.removeArgs).toHaveLength(1);
+    expect(closes).toEqual([]);
+  });
+
+  it('makes no call before removal for a kept thread branch', async () => {
+    const seed = doneTicketSeed();
+    Object.assign(seed.tickets?.['t-1'] ?? {}, { branchName: 'thread/bb-1' });
+    const remote = new FakeBbRemote({ ...seed, runs: [] });
+    const unclean = remote.fetchUncleanedTickets.bind(remote);
+    remote.fetchUncleanedTickets = async (id) =>
+      (await unclean(id)).map((t) => ({
+        ...t,
+        worktreePath: PRESENT_WORKTREE,
+      }));
+    const { executor, closes } = closingExecutor();
+    await (await cleanupConductor(remote, executor)).tick();
+
+    expect(remote.calls.markCleanedUp).toEqual(['t-1']);
+    expect(closes).toEqual([]);
+    expect(executor.removeArgs).toEqual([]);
   });
 
   it('the leftover sweep runs once per process, and again while it reports false', async () => {
@@ -6382,6 +6471,89 @@ describe('claim refusal', () => {
   });
 });
 
+describe('claim number', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function numbered(last?: number) {
+    const remote = new FakeBbRemote({
+      tickets: {
+        't-1': { identifier: 'BB-1', title: 'One', state: 'working' },
+      },
+    });
+    remote.last = last;
+    const conductor = await startedConductor(
+      makeConfig(),
+      remote,
+      new RecordingExecutor(),
+      new FakeWorkspace(),
+    );
+    const tick = async () => {
+      const before = remote.claims.length;
+      await conductor.tick();
+      return remote.claims.slice(before).map((c) => c.last);
+    };
+    return { remote, conductor, tick };
+  }
+
+  it('sends the number of the last empty answer, none at the start', async () => {
+    const { remote, tick } = await numbered(5);
+    expect(await tick()).toEqual([undefined]);
+    remote.last = 8;
+    expect(await tick()).toEqual([5]);
+    expect(await tick()).toEqual([8]);
+  });
+
+  it('repeats the number after a claimed run', async () => {
+    const { remote, tick } = await numbered(5);
+    await tick();
+    remote.last = 9;
+    remote.queue.push({
+      runUuid: 'r-1',
+      runId: 1,
+      ticketUuid: 't-1',
+      stateAtStart: 'working',
+      handler: 'code',
+    });
+    expect(await tick()).toEqual([5, 5]);
+    expect(await tick()).toEqual([9]);
+  });
+
+  it('leaves the number out once a minute, until an answer is empty', async () => {
+    const { remote, tick } = await numbered(5);
+    await tick();
+    vi.advanceTimersByTime(59_000);
+    expect(await tick()).toEqual([5]);
+    vi.advanceTimersByTime(1_000);
+    remote.queue.push({
+      runUuid: 'r-1',
+      runId: 1,
+      ticketUuid: 't-1',
+      stateAtStart: 'working',
+      handler: 'code',
+    });
+    expect(await tick()).toEqual([undefined, undefined]);
+    expect(await tick()).toEqual([5]);
+  });
+
+  it('leaves the number out after a minute also when the clock was set back', async () => {
+    const { tick } = await numbered(5);
+    await tick();
+    vi.setSystemTime(Date.now() - 3_600_000);
+    vi.advanceTimersByTime(60_000);
+    expect(await tick()).toEqual([undefined]);
+  });
+
+  it('sends none to a server that gives none', async () => {
+    const { tick } = await numbered();
+    expect([await tick(), await tick()]).toEqual([[undefined], [undefined]]);
+  });
+});
+
 describe('dispatch blocked', () => {
   /** A workspace whose run clone holds uncommitted work until `dirty` clears. */
   class DirtyCloneWorkspace extends FakeWorkspace {
@@ -6450,6 +6622,26 @@ describe('dispatch blocked', () => {
 
     expect(remote.claims.at(-1)?.excludeTickets).toBeUndefined();
     expect(executor.started.map((s) => s.run.uuid)).toEqual(['r-2']);
+  });
+
+  it('leaves the number out when the held tickets change', async () => {
+    const { remote, workspace, conductor } = await blockedConductor();
+    remote.last = 5;
+    await conductor.tick();
+    offer(remote, 1);
+    await conductor.tick();
+    remote.claims.length = 0;
+    await conductor.tick();
+    await conductor.tick();
+    workspace.dirty = false;
+    await conductor.tick();
+    await conductor.tick();
+    expect(remote.claims.map((c) => c.last)).toEqual([
+      undefined,
+      5,
+      undefined,
+      5,
+    ]);
   });
 
   it('keeps retrying a transient failure', async () => {

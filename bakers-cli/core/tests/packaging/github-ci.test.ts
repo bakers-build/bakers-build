@@ -894,7 +894,7 @@ jq -r "$4" <<<"$body"
       'bash tests/contract/test-project-guard.sh',
       'bash tests/contract/test-users.sh',
       'node tests/contract/runner-wording.mjs',
-      'python3 tests/contract/skill-references.py',
+      'node tests/contract/skill-references.mjs',
     ],
     config_sync: [
       'bash tests/config-sync/check-config-sync.sh',
@@ -926,7 +926,6 @@ jq -r "$4" <<<"$body"
       'bash tests/contract/island-links.sh',
       'node tests/contract/appearance.mjs',
       'node tests/contract/period-range.mjs',
-      'node tests/contract/icon-storybook.mjs',
     ],
   };
 

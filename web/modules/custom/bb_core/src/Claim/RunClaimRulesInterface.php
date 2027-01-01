@@ -45,11 +45,14 @@ interface RunClaimRulesInterface {
    *   The conductor's project.
    * @param string[] $exclude
    *   UUIDs of subjects to leave out.
+   * @param array<string, list<int>>|null $changed
+   *   Only subjects that these changed entities, ids by entity type, may have
+   *   made claimable; NULL for every subject.
    *
    * @return list<T>
    *   The candidates.
    */
-  public function candidates(BbConductorInterface $conductor, int $project_id, array $exclude): array;
+  public function candidates(BbConductorInterface $conductor, int $project_id, array $exclude, ?array $changed = NULL): array;
 
   /**
    * Refuses a subject this conductor may not claim.

@@ -59,7 +59,7 @@ final class ConductorLookup {
     if ($conductor === NULL || !$this->serves($conductor, $account)) {
       throw new AccessDeniedHttpException('Only the owner of the runner, with access to its project, may use it.');
     }
-    if ($requireActive && !(bool) $conductor->get('active')->value) {
+    if ($requireActive && !$conductor->isActive()) {
       throw new AccessDeniedHttpException('The runner is inactive.');
     }
     return $conductor;

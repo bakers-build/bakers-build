@@ -1,3 +1,4 @@
+import './drupal-hidden.css'
 import '../css/app.src.css'
 import '../js/skin.src.js'
 
@@ -22,9 +23,10 @@ import '../js/skin.src.js'
 // the same plugin, the same single registration inside one `alpine:init` listener, the same single
 // start -- which is what makes a story's declarative behaviour the behaviour the site gets.
 //
-// `Drupal`, `once` and `drupalSettings` are defined by an inline script in preview-head.html, NOT
-// here: Vite prepends the imports this glob generates to the top of this file, so a shim imported
-// here would load after the modules that need it. See that file for the full reasoning.
+// `Drupal` and `drupalSettings` are defined by an inline script in preview-head.html and `once` by a
+// script tag from main.js (`dependencyMap`), NOT here: Vite prepends the imports this glob generates
+// to the top of this file, so a shim imported here would load after the modules that need it. See
+// preview-head.html for the full reasoning.
 import Alpine from 'alpinejs'
 import persist from '@alpinejs/persist'
 import optionPicker from '../components/option_picker/option_picker.src.js'

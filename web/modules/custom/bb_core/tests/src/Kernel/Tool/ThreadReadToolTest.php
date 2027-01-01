@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
+use Drupal\bb_core\Entity\BbThread;
 use Drupal\bb_core\Entity\ThreadRun;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use PHPUnit\Framework\Attributes\Group;
@@ -48,6 +49,7 @@ final class ThreadReadToolTest extends ThreadToolTestBase {
       'conductor' => $this->runner->uuid(),
       'conductor_label' => 'My runner',
       'owner' => 'actor',
+      'context' => NULL,
       'labels' => ['agent:sonnet'],
       'reason' => NULL,
       'branch' => NULL,
@@ -84,6 +86,19 @@ final class ThreadReadToolTest extends ThreadToolTestBase {
       'worktree' => '/work/thread',
       'worktree_reason' => 'It has uncommitted files.',
     ], $read());
+
+    // A resume that was refused before it had a worktree.
+    $refused = ThreadRun::create([
+      'type' => 'thread',
+      'thread_id' => $thread->id(),
+      'conductor_id' => $this->runner->id(),
+      'state' => 'failed',
+    ]);
+    $refused->save();
+    self::assertSame('/work/thread', $read()['worktree']);
+
+    $refused->set('worktree_path', '/work/thread')->save();
+    self::assertNull($read()['worktree'], 'The newer run let go of it.');
   }
 
   /**
@@ -109,6 +124,13 @@ more"] as $log) {
     $this->actAs('colleague', TRUE);
     $out = $this->outputs($this->runTool('bakers_thread_read', ['thread' => $thread->uuid()]));
     self::assertSame(['ended', 'no terminal'], [$out['state'], $out['reason']]);
+
+    // Resumed: the old reason says nothing about the thread that waits now.
+    $thread = $this->container->get('entity_type.manager')->getStorage('bb_thread')->loadUnchanged($thread->id());
+    self::assertInstanceOf(BbThread::class, $thread);
+    $thread->set('state', 'waiting')->save();
+    $out = $this->outputs($this->runTool('bakers_thread_read', ['thread' => $thread->uuid()]));
+    self::assertSame(['waiting', NULL], [$out['state'], $out['reason']]);
 
     $this->actAs('outsider', FALSE);
     $this->assertUnreadable('bakers_thread_read', $thread);

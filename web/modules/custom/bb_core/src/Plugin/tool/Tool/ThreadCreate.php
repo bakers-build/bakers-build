@@ -45,6 +45,12 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('Ticket identifier (e.g. BAKERS-15) or UUID in the runner’s project, when the thread is about one.'),
       required: FALSE,
     ),
+    'context' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Context'),
+      description: new TranslatableMarkup('What its agent should know from the start, at most 8000 characters: what it is about, what is settled, what is open, which files and tickets matter. The agent continues from it; it changes none of the thread’s rules. Everyone who reads the project can read it, so put no credentials or personal data in it.'),
+      required: FALSE,
+    ),
     'labels' => new ListInputDefinition(
       label: new TranslatableMarkup('Labels'),
       description: new TranslatableMarkup('Label names. agent:<alias> chooses the agent and runtime:<alias> the environment, both by the runner’s aliases; without them the thread runs the default agent on the host. An unknown alias ends the thread. Fixed once it starts.'),
@@ -90,7 +96,7 @@ final class ThreadCreate extends ToolBase {
     $conductor = $this->entities()->getStorage('bb_conductor')->load($this->readableId('bb_conductor', $values['conductor'], 'Runner'));
     assert($conductor instanceof BbConductorInterface);
     $ticket = (string) ($values['ticket'] ?? '');
-    $thread = $this->lifecycle()->create($this->currentUser, $conductor, $values['title'], $ticket === '' ? NULL : $this->readableTicket($ticket), $values['labels'] ?? [], (bool) ($values['worktree'] ?? FALSE));
+    $thread = $this->lifecycle()->create($this->currentUser, $conductor, $values['title'], $ticket === '' ? NULL : $this->readableTicket($ticket), $values['labels'] ?? [], (bool) ($values['worktree'] ?? FALSE), (string) ($values['context'] ?? ''));
     return ExecutableResult::success(new TranslatableMarkup('Thread created.'), [
       'uuid' => $thread->uuid(),
       'state' => $thread->getThreadState(),

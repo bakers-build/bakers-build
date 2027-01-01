@@ -381,7 +381,11 @@ final class AccountPageTest extends WorkTimeTestBase {
 
     $this->account()->set('is_default', FALSE)->set('active', FALSE)->save();
     self::assertSame('Not released', $this->rows($this->page(), 0)[0][5]);
-    self::assertSame([], $this->header('actions'));
+    // No button, but the form: a page loaded earlier still gets its answer.
+    $actions = $this->header('actions');
+    self::assertSame(['form'], array_keys($actions));
+    self::assertTrue($actions['form']['make_default']['#printed']);
+    self::assertTrue($actions['form']['archive']['#printed']);
     // A page loaded before the account was archived.
     $this->release('single');
     self::assertSame(['Archived billing accounts cannot be edited.'], $this->messages('error'));

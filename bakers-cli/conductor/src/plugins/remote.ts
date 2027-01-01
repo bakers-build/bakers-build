@@ -82,6 +82,12 @@ export interface ClaimOptions {
   acceptsThreads?: boolean;
   /** This runner follows a thread's labels; without it the server keeps threads that have some. */
   acceptsThreadLabels?: boolean;
+  /** This runner can resume an ended thread; without it the server ends a resumed one. */
+  acceptsThreadResume?: boolean;
+  /** The number of an earlier empty answer: the server searches only what changed since. */
+  last?: number;
+  /** This runner gives a thread's context to its agent; without it the server ends a thread that has some. */
+  acceptsThreadContext?: boolean;
 }
 
 /** The plugin ids of where a run works; `host` is the runtime without isolation. */
@@ -116,6 +122,8 @@ export interface Thread
   > {
   uuid: string;
   title: string;
+  /** What its agent knows from the start; absent: nothing beside the title. */
+  context?: string;
   labels: string[];
   /** Read after the label names: `running` means none changed since the claim. */
   state: string;
@@ -147,6 +155,15 @@ export interface OpenThreadRun {
   worktreePath?: string;
 }
 
+/** What a thread's earlier run left on record. */
+export interface EarlierThreadRun {
+  runUuid: string;
+  /** The agent's id; absent when none was opened. */
+  agent?: string;
+  /** Where that agent worked. */
+  worktreePath?: string;
+}
+
 /** A thread's worktree that stays on this machine. */
 export interface KeptWorktree {
   /** Where it was last known to be, so it may be gone; absent when that was never known. */
@@ -170,6 +187,11 @@ export interface ThreadRemote
   placeOf(threadUuid: string): Promise<ThreadPlace>;
   /** This conductor's thread runs that are not closed; none on a server without threads. */
   openRuns(conductorId: string): Promise<OpenThreadRun[]>;
+  /**
+   * Every other run of the thread, oldest first; a thread that has one is
+   * resumed, not started.
+   */
+  earlierRuns(threadUuid: string, runUuid: string): Promise<EarlierThreadRun[]>;
   /**
    * Closes an ended run; its state stays, and nothing of the conversation is
    * sent. `kept` is written with it: where its worktree stays, and why.
@@ -428,6 +450,11 @@ export interface RunWriteAttributes {
   startedAt?: string | number;
 }
 
+/** Nothing to claim, from a server that numbers its changes; an older one answers null. */
+export interface ClaimEmpty {
+  last: number;
+}
+
 /** Eligible work withheld by the authoritative machine admission budget. */
 export interface ClaimWithheld {
   reason: 'machine_capacity';
@@ -531,7 +558,7 @@ export interface BbRemote {
   /** A thread's run comes only with `acceptsThreads`. */
   claimNext(
     claim: ClaimOptions,
-  ): Promise<ClaimedRun | ClaimedThreadRun | ClaimWithheld | null>;
+  ): Promise<ClaimedRun | ClaimedThreadRun | ClaimWithheld | ClaimEmpty | null>;
   getTicket(ticketUuid: string): Promise<Ticket>;
   /**
    * BB-495: every `bb_workspace` uuid the dispatching identity can reach —

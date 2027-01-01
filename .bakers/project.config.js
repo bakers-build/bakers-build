@@ -122,6 +122,17 @@ export default {
     // The tools of a ticket VM (sbx, microsandbox); the kit's default version must satisfy .ddev/config.yaml.
     // playwright: Chromium and playwright-cli (docs/bakers/testing.md#setup).
     kits: { ddev: {}, playwright: {} },
+    // What Composer, Drupal, npm and Playwright download from. Applies on a machine whose
+    // `runtime.allow` lists `network`; the runner reads it at start.
+    network: {
+      allow: [
+        'getcomposer.org', 'packagist.org', 'repo.packagist.org',
+        'codeload.github.com', 'objects.githubusercontent.com',
+        'www.drupal.org', 'updates.drupal.org', 'packages.drupal.org', 'ftp.drupal.org', 'git.drupalcode.org',
+        'registry.npmjs.org',
+        'mcr.microsoft.com', '*.data.mcr.microsoft.com', 'cdn.playwright.dev', 'playwright.download.prss.microsoft.com',
+      ],
+    },
     // warm: the provision_up profile a machine with `warm` on builds the sandbox template from.
     microsandbox: { locked: ['.github'], warm: 'recipe-test' },
     sbx: { locked: ['.github'], warm: 'recipe-test' },

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# A missing `yaml` module reads as nine ordinary check failures below — with both vacuity
+# A missing `yaml` package reads as nine ordinary check failures below — with both vacuity
 # guards silently among them — the one failure shape this suite exists to make impossible.
 # Fail loud, once, before any check runs.
-if ! python3 -c 'import yaml' >/dev/null 2>&1; then
-  printf 'FATAL: python3 module "yaml" is not installed (pip: PyYAML, apt: python3-yaml) — required by this suite\n' >&2
+THEME_CHECKS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/theme-checks.mjs"
+export THEME_CHECKS
+if ! node "$THEME_CHECKS" >/dev/null 2>&1; then
+  printf 'FATAL: the "yaml" package of the theme is not installed (pnpm install in web/themes/custom/bb_theme) — required by this suite\n' >&2
   exit 1
 fi
 
@@ -76,8 +78,8 @@ fi
 #
 # Exit code is the verdict: 0 = every check passed, 1 = at least one failed.
 #
-# Runs on bash 3.2 (macOS `/bin/bash`): no `mapfile`, no `declare -A`. `python3` with `yaml` is
-# required — the criteria are about YAML STRUCTURE (which slot a node sits in, which keys a row's
+# Runs on bash 3.2 (macOS `/bin/bash`): no `mapfile`, no `declare -A`. `node` with the theme's `yaml`
+# is required — the criteria are about YAML STRUCTURE (which slot a node sits in, which keys a row's
 # cell map has), and a grep cannot answer any of those.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -792,55 +794,68 @@ component_and_vocabulary_enumerations_are_non_vacuous() {
   fi
   file_exists "$COMPONENTS/table/table.component.yml" || rc=1
   file_exists "$DATA_MODEL" || rc=1
-  if ! python3 - "$DATA_MODEL" <<'PY'; then
-import sys
-import yaml
-# The same extraction B10 uses, asserted here for non-emptiness only. Two independent copies would
-# drift, so B10's block below is the one that documents the rule; this is a smoke test of the source.
-model = yaml.safe_load(open(sys.argv[1])) or {}
-content = model.get('content') or {}
-nouns = set()
-for entity_type, bundles in content.items():
-    for bundle in bundles:
-        for machine in (entity_type, bundle):
-            nouns.add(machine)
-            if machine.startswith('bb_'):
-                nouns.add(machine[len('bb_'):])
-if len(nouns) < 10:
-    print(f'  data-model.yml yielded only {len(nouns)} entity/bundle noun(s): {sorted(nouns)}')
-    sys.exit(1)
-if 'bb_ticket' not in nouns or 'ticket' not in nouns:
-    print(f'  the extraction lost the ticket noun; it read: {sorted(nouns)}')
-    sys.exit(1)
-PY
+  if ! node --input-type=module - "$DATA_MODEL" <<'JS'; then
+const { bundlesOf, fail, load, mapping, names } = await import(process.env.THEME_CHECKS)
+// The same extraction B10 uses, asserted here for non-emptiness only. Two independent copies would
+// drift, so B10's block below is the one that documents the rule; this is a smoke test of the source.
+const machines = Object.entries(mapping(load(process.argv[2]).content, 'data-model.yml: content')).flatMap(([type, bundles]) => bundlesOf(type, bundles).flatMap(bundle => [type, bundle]))
+const nouns = new Set(machines.flatMap(machine => [machine, machine.replace(/^bb_/, '')]))
+if (nouns.size < 10) fail(`data-model.yml yielded only ${nouns.size} entity/bundle noun(s): ${names(nouns)}`)
+else if (!nouns.has('bb_ticket') || !nouns.has('ticket')) fail(`the extraction lost the ticket noun; it read: ${names(nouns)}`)
+JS
     rc=1
   fi
   return "$rc"
 }
 
+# A malformed file must stop a check, never read as "nothing declared": a list, a scalar or an unknown
+# tag where a mapping belongs would hide what it holds from every check below.
+malformed_yaml_stops_a_check() {
+  node --input-type=module - <<'JS'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+const { bundlesOf, load, mapping } = await import(process.env.THEME_CHECKS)
+
+assert.deepEqual(mapping({ a: 1 }, 'slots'), { a: 1 })
+for (const empty of [undefined, null, [], '']) assert.deepEqual(mapping(empty, 'slots'), {})
+for (const wrong of [['a'], 'a', 5]) assert.throws(() => mapping(wrong, 'slots'), /slots is not a mapping/)
+assert.deepEqual([bundlesOf('bb_a', { b: null }), bundlesOf('bb_a', ['b'])], [['b'], ['b']])
+for (const missing of [null, 5]) assert.throws(() => bundlesOf('bb_a', missing), /bb_a declares no bundles/)
+
+const directory = mkdtempSync(`${tmpdir()}/bakers-theme-checks-`)
+try {
+  const parse = content => {
+    writeFileSync(`${directory}/a.yml`, content)
+    return load(`${directory}/a.yml`)
+  }
+  assert.deepEqual([parse(''), parse('a: yes')], [{}, { a: true }])
+  for (const malformed of ['- a', 'a: !unknown b', 'a: [', Buffer.from([0x61, 0x3a, 0x20, 0xff])]) assert.throws(() => parse(malformed), String(malformed))
+} finally {
+  rmSync(directory, { recursive: true })
+}
+JS
+}
+
 # The scene parser must actually see scenes: B4 and B5 are per-scene "no hit" assertions, so a scenes
 # file whose `scenes:` key moved would silence both.
 scene_enumeration_is_non_vacuous() {
-  python3 - "$THEME" $SECTION_SCENE_FILES <<'PY'
-import sys, yaml
-theme, rc = sys.argv[1], 0
-for rel in sys.argv[2:]:
-    try:
-        doc = yaml.safe_load(open(f'{theme}/{rel}')) or {}
-    except OSError as exc:
-        print(f'  {rel}: cannot be read ({exc})')
-        rc = 1
-        continue
-    scenes = doc.get('scenes') or []
-    if len(scenes) < 2:
-        print(f'  {rel}: the parser found {len(scenes)} scene(s) — it cannot have inspected the file')
-        rc = 1
-    for scene in scenes:
-        if not isinstance(scene, dict) or not scene.get('name'):
-            print(f'  {rel}: a scene has no `name`, so no failure below could name it')
-            rc = 1
-sys.exit(rc)
-PY
+  node --input-type=module - "$THEME" $SECTION_SCENE_FILES <<'JS'
+const { fail, load } = await import(process.env.THEME_CHECKS)
+const [theme, ...files] = process.argv.slice(2)
+for (const rel of files) {
+  let doc
+  try {
+    doc = load(`${theme}/${rel}`)
+  } catch (error) {
+    fail(`${rel}: cannot be read (${error.message})`)
+    continue
+  }
+  const scenes = doc.scenes ?? []
+  if (scenes.length < 2) fail(`${rel}: the parser found ${scenes.length} scene(s) — it cannot have inspected the file`)
+  for (const scene of scenes) if (!scene?.name) fail(`${rel}: a scene has no \`name\`, so no failure below could name it`)
+}
+JS
 }
 
 check "the theme enumeration is non-vacuous and reaches the criterion files" \
@@ -849,6 +864,7 @@ check "the repo-wide live enumeration is non-vacuous and reaches both install pa
   live_enumeration_is_non_vacuous
 check "the component enumeration and B10's data-model vocabulary are non-vacuous" \
   component_and_vocabulary_enumerations_are_non_vacuous
+check "malformed YAML stops a check instead of reading as empty" malformed_yaml_stops_a_check
 check "the scene parser reaches the scenes of all three section files" \
   scene_enumeration_is_non_vacuous
 
@@ -978,91 +994,60 @@ check "B2 the theme ships exactly the target inventory of components" b2_the_com
 # architecture injected a RENDERED row: keeping it would keep the escape hatch that produced the
 # three-headers-over-nine-cells defect.
 b3_the_container_contracts() {
-  python3 - "$COMPONENTS" <<'PY'
-import os
-import sys
-import yaml
+  node --input-type=module - "$COMPONENTS" <<'JS'
+import { existsSync } from 'node:fs'
+const { fail, load, mapping } = await import(process.env.THEME_CHECKS)
 
-comps, rc = sys.argv[1], 0
+const comps = process.argv[2]
+function contract(name) {
+  const path = `${comps}/${name}/${name}.component.yml`
+  if (!existsSync(path)) {
+    fail(`components/${name}/${name}.component.yml does not exist (D2)`)
+    return
+  }
+  const meta = load(path)
+  return { prop: mapping(mapping(meta.props, `${name} props`).properties, `${name} props.properties`), slot: mapping(meta.slots, `${name} slots`),
+    want(kind, ...keys) {
+      for (const key of keys) if (!(key in this[kind])) fail(`${name} declares no \`${key}\` ${kind} (D2)`)
+    },
+    reject(kind, keys, why) {
+      for (const key of keys) if (key in this[kind]) fail(`${name} still declares the \`${key}\` ${kind} — ${why} (D2)`)
+    } }
+}
 
+const table = contract('table')
+table?.want('prop', 'columns', 'rows')
+table?.reject('prop', ['headers'], '`columns` replaced it, keyed against the cells')
+table?.reject('slot', ['head', 'body'], 'it is the rendered-row injection point')
 
-def load(name):
-    path = f'{comps}/{name}/{name}.component.yml'
-    if not os.path.exists(path):
-        print(f'  components/{name}/{name}.component.yml does not exist (D2)')
-        return None
-    meta = yaml.safe_load(open(path)) or {}
-    return (
-        (meta.get('props') or {}).get('properties') or {},
-        meta.get('slots') or {},
-    )
+contract('list')?.want('prop', 'items', 'layout')
 
-
-def want(name, kind, block, keys):
-    global rc
-    for key in keys:
-        if key not in block:
-            print(f'  {name} declares no `{key}` {kind} (D2)')
-            rc = 1
-
-
-def reject(name, kind, block, keys, why):
-    global rc
-    for key in keys:
-        if key in block:
-            print(f'  {name} still declares the `{key}` {kind} — {why} (D2)')
-            rc = 1
-
-
-table = load('table')
-if table is None:
-    rc = 1
-else:
-    props, slots = table
-    want('table', 'prop', props, ('columns', 'rows'))
-    reject('table', 'prop', props, ('headers',), '`columns` replaced it, keyed against the cells')
-    reject('table', 'slot', slots, ('head', 'body'), 'it is the rendered-row injection point')
-
-listing = load('list')
-if listing is None:
-    rc = 1
-else:
-    props, slots = listing
-    want('list', 'prop', props, ('items', 'layout'))
-
-# The revision-3 form contract (spec D2). NOT `fields` + `actions`: `action-pattern.md`'s widget
-# grammar is a RULE and its first line rejects the shape a flat field list would produce — "the
-# dialog is not a form of labelled rows". The spec's own D8 item 3 still says `fields`; it is stale
-# against its own D2, and this suite follows D2.
-#
-# FOUR NAMED SLOTS SINCE BB-420, where they were four named props. What D2 is about survives the
-# change untouched — four NAMED regions cannot express three text lines, two prominent properties or
-# a column of labelled rows any more than four named props could — and the change was forced: the
-# create-ticket surface is built by real field widgets, a widget renders itself, and rendered content
-# cannot go into a prop.
-#
-# `lead`'s CARDINALITY IS THE ONE THING THAT DID NOT SURVIVE THE TYPE. It was an object rather than
-# an array, which is how grammar 3a — at most one emphasised property, "a surface where everything
-# is emphasised emphasises nothing" — was carried by the contract. A slot cannot carry it: core's
-# slot definition admits only `title`/`description`/`examples` and `ComponentValidator` never looks
-# at slot content. It did not become a comment. The caller is a FORM DISPLAY now, not arbitrary
-# code, and `PickerSurface::assertGrammar()` throws on a display that gives `picker_region:
-# lead` to two fields — `TicketCreateFormTest::testSecondLeadOnTheDisplayIsRefused` pins it, and
-# this check asserts the `lead_label` prop that only exists because the row can no longer read its
-# own name off a `lead` object.
-form = load('form')
-if form is None:
-    rc = 1
-else:
-    props, slots = form
-    want('form', 'slot', slots, ('lead', 'lines', 'pills', 'actions'))
-    want('form', 'prop', props, ('lead_label',))
-    reject('form', 'prop', props, ('fields',), "the grammar is lead/lines/pills/actions")
-    reject('form', 'prop', props, ('lead', 'lines', 'pills'),
-           'a widget renders itself, so a region is a slot')
-
-sys.exit(rc)
-PY
+// The revision-3 form contract (spec D2). NOT `fields` + `actions`: `action-pattern.md`'s widget
+// grammar is a RULE and its first line rejects the shape a flat field list would produce — "the
+// dialog is not a form of labelled rows". The spec's own D8 item 3 still says `fields`; it is stale
+// against its own D2, and this suite follows D2.
+//
+// FOUR NAMED SLOTS SINCE BB-420, where they were four named props. What D2 is about survives the
+// change untouched — four NAMED regions cannot express three text lines, two prominent properties or
+// a column of labelled rows any more than four named props could — and the change was forced: the
+// create-ticket surface is built by real field widgets, a widget renders itself, and rendered content
+// cannot go into a prop.
+//
+// `lead`'s CARDINALITY IS THE ONE THING THAT DID NOT SURVIVE THE TYPE. It was an object rather than
+// an array, which is how grammar 3a — at most one emphasised property, "a surface where everything
+// is emphasised emphasises nothing" — was carried by the contract. A slot cannot carry it: core's
+// slot definition admits only `title`/`description`/`examples` and `ComponentValidator` never looks
+// at slot content. It did not become a comment. The caller is a FORM DISPLAY now, not arbitrary
+// code, and `PickerSurface::assertGrammar()` throws on a display that gives `picker_region:
+// lead` to two fields — `TicketCreateFormTest::testSecondLeadOnTheDisplayIsRefused` pins it, and
+// this check asserts the `lead_label` prop that only exists because the row can no longer read its
+// own name off a `lead` object.
+const form = contract('form')
+form?.want('slot', 'lead', 'lines', 'pills', 'actions')
+form?.want('prop', 'lead_label')
+form?.reject('prop', ['fields'], 'the grammar is lead/lines/pills/actions')
+form?.reject('prop', ['lead', 'lines', 'pills'], 'a widget renders itself, so a region is a slot')
+JS
 }
 
 # "Exactly these three are containers" — asserted as an exclusivity, because three positive contracts
@@ -1078,35 +1063,26 @@ PY
 #     the spec's own target state, which is a broken gate rather than a strict one. `form` is in
 #     `Form`, an arranging group, so its `lines` is covered by its positive contract above.
 b3_nothing_else_is_a_container() {
-  python3 - "$COMPONENTS" "$CONTAINER_COMPONENTS" "$DISPLAY_GROUPS" <<'PY'
-import os
-import sys
-import yaml
+  node --input-type=module - "$COMPONENTS" "$CONTAINER_COMPONENTS" "$DISPLAY_GROUPS" <<'JS'
+import { existsSync } from 'node:fs'
+const { fail, list, load, mapping, names } = await import(process.env.THEME_CHECKS)
 
-comps = sys.argv[1]
-containers = set(sys.argv[2].split())
-display_groups = set(sys.argv[3].split('|'))
-rc = 0
-
-for name in sorted(os.listdir(comps)):
-    path = f'{comps}/{name}/{name}.component.yml'
-    if not os.path.isdir(f'{comps}/{name}') or not os.path.exists(path):
-        continue
-    meta = yaml.safe_load(open(path)) or {}
-    props = (meta.get('props') or {}).get('properties') or {}
-    if name not in containers and 'cells' in props:
-        print(f'  {name} declares a `cells` prop — only {sorted(containers)} may (D2)')
-        rc = 1
-    if name in containers or meta.get('group') not in display_groups:
-        continue
-    for prop in ('rows', 'items', 'lines'):
-        if prop in props:
-            print(f'  {name} (group: {meta.get("group")}) declares a `{prop}` prop — '
-                  f'a display component is not a container (D2)')
-            rc = 1
-
-sys.exit(rc)
-PY
+const [comps, ...lists] = process.argv.slice(2)
+const containers = lists[0].split(' ')
+const displayGroups = lists[1].split('|')
+for (const name of list(comps)) {
+  const path = `${comps}/${name}/${name}.component.yml`
+  if (!existsSync(path)) continue
+  const meta = load(path)
+  const props = mapping(mapping(meta.props, `${name} props`).properties, `${name} props.properties`)
+  if (containers.includes(name)) continue
+  if ('cells' in props) fail(`${name} declares a \`cells\` prop — only ${names(containers)} may (D2)`)
+  if (!displayGroups.includes(meta.group)) continue
+  for (const prop of ['rows', 'items', 'lines']) {
+    if (prop in props) fail(`${name} (group: ${meta.group}) declares a \`${prop}\` prop — a display component is not a container (D2)`)
+  }
+}
+JS
 }
 
 check "B3 table/list/form declare the container contracts D2 gives them" b3_the_container_contracts
@@ -1125,44 +1101,25 @@ check "B3 no other component declares a cells/rows/items/lines prop" b3_nothing_
 # which is what makes "the rule moved rather than became a comment" true of BOTH callers rather than
 # of the one that happened to be under test.
 b3_no_scene_puts_two_things_in_the_lead() {
-  python3 - "$THEME" $SECTION_SCENE_FILES <<'PY'
-import sys
-import yaml
+  node --input-type=module - "$THEME" $SECTION_SCENE_FILES <<'JS'
+const { fail, load, mapping, walk } = await import(process.env.THEME_CHECKS)
 
-theme = sys.argv[1]
-rc = 0
-seen = 0
-
-
-def walk(node, where):
-    global rc, seen
-    if isinstance(node, dict):
-        if node.get('component') == 'bb_theme:form':
-            lead = (node.get('slots') or {}).get('lead')
-            entries = lead if isinstance(lead, list) else ([] if lead is None else [lead])
-            seen += 1
-            if len(entries) > 1:
-                print(f'  {where}: a `bb_theme:form` fills `slots.lead` with {len(entries)} nodes '
-                      f'— a surface has at most one lead (grammar 3a)')
-                rc = 1
-        for value in node.values():
-            walk(value, where)
-    elif isinstance(node, list):
-        for value in node:
-            walk(value, where)
-
-
-for rel in sys.argv[2:]:
-    doc = yaml.safe_load(open(f'{theme}/{rel}')) or {}
-    walk(doc, rel)
-
-# Non-vacuity: this whole check is "no scene does X", so a parser that reached no `form` node at all
-# would PASS while asserting nothing — the exact shape the suite's own preflight checks exist for.
-if seen == 0:
-    print('  no scene addresses `bb_theme:form` at all — the cardinality assertion is vacuous')
-    rc = 1
-sys.exit(rc)
-PY
+const [theme, ...files] = process.argv.slice(2)
+let seen = 0
+for (const rel of files) {
+  walk(load(`${theme}/${rel}`), node => {
+    if (node.component !== 'bb_theme:form') return
+    seen += 1
+    const lead = [mapping(node.slots, `${rel}: slots of a form`).lead ?? []].flat()
+    if (lead.length > 1) {
+      fail(`${rel}: a \`bb_theme:form\` fills \`slots.lead\` with ${lead.length} nodes — a surface has at most one lead (grammar 3a)`)
+    }
+  })
+}
+// Non-vacuity: this whole check is "no scene does X", so a parser that reached no `form` node at all
+// would PASS while asserting nothing — the exact shape the suite's own preflight checks exist for.
+if (!seen) fail('no scene addresses `bb_theme:form` at all — the cardinality assertion is vacuous')
+JS
 }
 
 check "B3 no scene puts two things in form's lead slot (grammar 3a)" b3_no_scene_puts_two_things_in_the_lead
@@ -1177,100 +1134,61 @@ check "B3 no scene puts two things in form's lead slot (grammar 3a)" b3_no_scene
 # The mappings are read as TEXT: a `.jsonata` file is not YAML, and shipping a JSONata parser into a
 # bash contract to assert "it emits columns and rows" is not a trade worth making.
 b4_row_cells_equal_the_column_keys() {
-  python3 - "$THEME" $SECTION_SCENE_FILES <<'PY'
-import glob
-import os
-import re
-import sys
-import yaml
+  node --input-type=module - "$THEME" $SECTION_SCENE_FILES <<'JS'
+const { fail, isFilled, isObject, list, load, mapping, names, read, walk } = await import(process.env.THEME_CHECKS)
 
-theme = sys.argv[1]
-rc = 0
+const [theme, ...files] = process.argv.slice(2)
+let seen = 0
+for (const rel of files) {
+  for (const scene of load(`${theme}/${rel}`).scenes ?? []) {
+    const where = `${rel} [${scene?.name}]`
+    walk(scene, node => {
+      if (String(node.component ?? '').split(':').at(-1) !== 'table') return
+      seen += 1
+      const props = node.props ?? {}
+      const keys = names(new Set((props.columns ?? []).filter(isObject).map(column => String(column.key))))
+      if (keys === '[]') fail(`${where}: a table node declares no \`columns\` with keys (it declares: ${names(Object.keys(props))})`)
+      for (const [index, row] of (props.rows ?? []).entries()) {
+        const cells = names(Object.keys(row?.cells ?? {}))
+        if (cells !== keys) fail(`${where}: row ${index} cells ${cells} != columns ${keys}`)
+      }
+      for (const slot of ['body', 'head']) {
+        if (isFilled(mapping(node.slots, `${where}: slots of a table`)[slot])) fail(`${where}: a table still fills the \`${slot}\` slot — a row is data, not markup (D2)`)
+      }
+    })
+  }
+}
 
-
-def walk(node, where, seen):
-    global rc
-    if isinstance(node, dict):
-        component = str(node.get('component') or '')
-        if component.split(':')[-1] == 'table' and 'component' in node:
-            seen.append(where)
-            props = node.get('props') or {}
-            columns = props.get('columns') or []
-            keys = {c.get('key') for c in columns if isinstance(c, dict)}
-            if not keys:
-                print(f'  {where}: a table node declares no `columns` with keys '
-                      f'(it declares: {sorted(props)})')
-                rc = 1
-            for index, row in enumerate(props.get('rows') or []):
-                cells = set((row.get('cells') or {}).keys()) if isinstance(row, dict) else set()
-                if cells != keys:
-                    print(f'  {where}: row {index} cells {sorted(cells)} '
-                          f'!= columns {sorted(k for k in keys if k)}')
-                    rc = 1
-            for slot in ('body', 'head'):
-                if (node.get('slots') or {}).get(slot):
-                    print(f'  {where}: a table still fills the `{slot}` slot — '
-                          f'a row is data, not markup (D2)')
-                    rc = 1
-        for value in node.values():
-            walk(value, where, seen)
-    elif isinstance(node, list):
-        for value in node:
-            walk(value, where, seen)
-
-
-seen = []
-for rel in sys.argv[2:]:
-    doc = yaml.safe_load(open(f'{theme}/{rel}')) or {}
-    for scene in doc.get('scenes') or []:
-        name = scene.get('name') if isinstance(scene, dict) else None
-        walk(scene, f'{rel} [{name}]', seen)
-
-# D1 — four view mappings replace the four `*.teaser` entity mappings, and the delivery table is a
-# three-column column set of `view.tickets` rather than a fifth view. So the tables have to come from
-# somewhere: an empty glob here means the View address is still unused, which is the disease this
-# ticket treats (F9).
-mappings = sorted(glob.glob(f'{theme}/designbook/entity-mapping/view.*.jsonata'))
-if not mappings:
-    print('  designbook/entity-mapping/ declares no view.*.jsonata mapping — '
-          'every listing is a View (D1/F9)')
-    rc = 1
-for path in mappings:
-    rel = os.path.relpath(path, theme)
-    src = open(path).read()
-    # BB-592 moved the four main listings to patterned `list` rows: such a mapping emits `items`
-    # keyed by the `pattern` regions instead of a column set. The Project Board mapping emits
-    # `columns` of cards. Every other view mapping is a table. BAKERS-365: a listing whose rows are
-    # entities in a row view mode fills `list`'s `rows` slot instead of `items`.
-    # A `bb_rows` view with `list: false` (ticket_runs, ticket_comments, activities) hands its
-    # rendered rows over bare; the mapping stacks them in a `zone`'s `content` slot.
-    if ':list"' in src:
-        required = ('"rows"',) if '"rows"' in src else ('"items"', '"pattern"')
-    elif ':zone"' in src:
-        required = ('"content"',)
-    elif ':board"' in src:
-        required = ('"columns"',)
-    else:
-        required = ('"columns"', '"rows"')
-    for key in required:
-        if key not in src:
-            print(f'  {rel}: a view mapping must emit {key}')
-            rc = 1
-    # D2 is about a TABLE's `body`/`head`. Other nodes in a view mapping fill slots legitimately (the
-    # board's toolbar and filters, a zone's content), so only a `slots` block that follows a table
-    # node, before the next component node, and opens with `body`/`head` counts. shortcut: text, not a
-    # parse - a `body`/`head` slot key that is not the table's but sits before the next component node
-    # would trip it, tighten then.
-    if re.search(r':table"(?:(?!"component").)*?"slots"\s*:\s*\{(?:(?!"component").)*?"(?:body|head)"\s*:',
-                 src, re.S):
-        print(f'  {rel}: a view mapping must not fill a table `body` or `head` slot (D2)')
-        rc = 1
-
-if not seen:
-    print('  no table node was found in any scene file — this check inspected nothing')
-    rc = 1
-sys.exit(rc)
-PY
+// D1 — four view mappings replace the four `*.teaser` entity mappings, and the delivery table is a
+// three-column column set of `view.tickets` rather than a fifth view. So the tables have to come from
+// somewhere: an empty list here means the View address is still unused, which is the disease this
+// ticket treats (F9).
+const directory = 'designbook/entity-mapping'
+const mappings = list(`${theme}/${directory}`, '.jsonata').filter(name => name.startsWith('view.'))
+if (!mappings.length) fail(`${directory}/ declares no view.*.jsonata mapping — every listing is a View (D1/F9)`)
+for (const name of mappings) {
+  const source = read(`${theme}/${directory}/${name}`)
+  // BB-592 moved the four main listings to patterned `list` rows: such a mapping emits `items`
+  // keyed by the `pattern` regions instead of a column set. The Project Board mapping emits
+  // `columns` of cards. Every other view mapping is a table. BAKERS-365: a listing whose rows are
+  // entities in a row view mode fills `list`'s `rows` slot instead of `items`.
+  // A `bb_rows` view with `list: false` (ticket_runs, ticket_comments, activities) hands its
+  // rendered rows over bare; the mapping stacks them in a `zone`'s `content` slot.
+  const required = source.includes(':list"') ? source.includes('"rows"') ? ['rows'] : ['items', 'pattern']
+    : source.includes(':zone"') ? ['content']
+      : source.includes(':board"') ? ['columns'] : ['columns', 'rows']
+  for (const key of required) if (!source.includes(`"${key}"`)) fail(`${directory}/${name}: a view mapping must emit "${key}"`)
+  // D2 is about a TABLE's `body`/`head`. Other nodes in a view mapping fill slots legitimately (the
+  // board's toolbar and filters, a zone's content), so only a `slots` block that follows a table
+  // node, before the next component node, and opens with `body`/`head` counts. shortcut: text, not a
+  // parse - a `body`/`head` slot key that is not the table's but sits before the next component node
+  // would trip it, tighten then.
+  if (/:table"(?:(?!"component").)*?"slots"\s*:\s*\{(?:(?!"component").)*?"(?:body|head)"\s*:/s.test(source)) {
+    fail(`${directory}/${name}: a view mapping must not fill a table \`body\` or \`head\` slot (D2)`)
+  }
+}
+if (!seen) fail('no table node was found in any scene file — this check inspected nothing')
+JS
 }
 
 check "B4 every table node's row cells are exactly its column keys, and no table fills a body slot" \
@@ -1284,56 +1202,33 @@ check "B4 every table node's row cells are exactly its column keys, and no table
 # single-entity `teaser` nodes with a `select:` each, which is why every entity type grew its own row
 # component. Two hand-rolled entries in one slot are the signature.
 b5_every_listing_is_a_view_node() {
-  python3 - "$THEME" $SECTION_SCENE_FILES <<'PY'
-import sys
-import yaml
+  node --input-type=module - "$THEME" $SECTION_SCENE_FILES <<'JS'
+const { fail, isObject, load, mapping, walk } = await import(process.env.THEME_CHECKS)
 
-theme = sys.argv[1]
-rc = 0
-views = 0
-
-
-def walk(node, where):
-    global rc, views
-    if isinstance(node, dict):
-        if 'entity' in node:
-            if str(node['entity']).startswith('view.'):
-                views += 1
-            if 'records' in node:
-                print(f'  {where}: an entity node uses the `records:` demo shorthand — '
-                      f'a real listing is a View (screen-scene-constraints.md)')
-                rc = 1
-        for slot, value in (node.get('slots') or {}).items():
-            items = value if isinstance(value, list) else []
-            singles = [
-                i for i in items
-                if isinstance(i, dict) and 'entity' in i
-                and not str(i['entity']).startswith('view.')
-            ]
-            if len(singles) > 1:
-                entities = sorted({str(i['entity']) for i in singles})
-                print(f'  {where}: slot `{slot}` lists {len(singles)} single-entity nodes '
-                      f'({", ".join(entities)}) — a listing is a View (D1/F9)')
-                rc = 1
-        for value in node.values():
-            walk(value, where)
-    elif isinstance(node, list):
-        for value in node:
-            walk(value, where)
-
-
-for rel in sys.argv[2:]:
-    doc = yaml.safe_load(open(f'{theme}/{rel}')) or {}
-    for scene in doc.get('scenes') or []:
-        name = scene.get('name') if isinstance(scene, dict) else None
-        walk(scene, f'{rel} [{name}]', )
-
-if views == 0:
-    print('  no scene addresses a listing as `entity: view.<id>` — the toolchain has the address '
-          'and this theme has never used it (F9)')
-    rc = 1
-sys.exit(rc)
-PY
+const [theme, ...files] = process.argv.slice(2)
+let views = 0
+const isView = node => String(node.entity).startsWith('view.')
+for (const rel of files) {
+  for (const scene of load(`${theme}/${rel}`).scenes ?? []) {
+    const where = `${rel} [${scene?.name}]`
+    walk(scene, node => {
+      if ('entity' in node) {
+        if (isView(node)) views += 1
+        if ('records' in node) {
+          fail(`${where}: an entity node uses the \`records:\` demo shorthand — a real listing is a View (screen-scene-constraints.md)`)
+        }
+      }
+      for (const [slot, items] of Object.entries(mapping(node.slots, `${where}: slots`))) {
+        const singles = Array.isArray(items) ? items.filter(item => isObject(item) && 'entity' in item && !isView(item)) : []
+        if (singles.length > 1) {
+          fail(`${where}: slot \`${slot}\` lists ${singles.length} single-entity nodes (${[...new Set(singles.map(item => item.entity))].sort().join(', ')}) — a listing is a View (D1/F9)`)
+        }
+      }
+    })
+  }
+}
+if (!views) fail('no scene addresses a listing as `entity: view.<id>` — the toolchain has the address and this theme has never used it (F9)')
+JS
 }
 
 check "B5 every listing in a scene file is an entity: view.<id> node" b5_every_listing_is_a_view_node
@@ -1374,64 +1269,50 @@ check "B6 avatar and status-dot are markup inside person/badge, not addresses" \
 # statement is "the two artifacts for one unit AGREE", never "the unit names <name>", so it survives
 # the next rename instead of pinning today's answer.
 b7_mapping_and_sync_name_the_same_component() {
-  python3 - "$THEME" <<'PY'
-import glob
-import os
-import re
-import sys
+  node --input-type=module - "$THEME" <<'JS'
+const { fail, list, names, read } = await import(process.env.THEME_CHECKS)
 
-theme = sys.argv[1]
-rc = 0
-# Both address forms. A `sync` generator emits Drupal config (`component_id: 'bb_theme:x'`); an
-# entity mapping emits a scene node (`$DESIGNBOOK_COMPONENT_NAMESPACE:x`). Same statement, two
-# spellings, and measuring only one is how the divergence stayed invisible.
-ADDRESS = re.compile(r'(?:DESIGNBOOK_COMPONENT_NAMESPACE|bb_theme)[:/]([a-z][a-z0-9_-]*)')
-
-
-def components_of(path):
-    return set(ADDRESS.findall(open(path).read()))
-
-
-pairs = 0
-for mapping in sorted(glob.glob(f'{theme}/designbook/entity-mapping/*.jsonata')):
-    unit = os.path.basename(mapping)[: -len('.jsonata')]
-    if unit.startswith('view.'):
-        # A View is not an entity view mode, so it has no `core.entity_view_display` counterpart.
-        continue
-    syncs = sorted(glob.glob(f'{theme}/designbook/sync/*{unit}.jsonata'))
-    if not syncs:
-        # NOT A FAILURE, DELIBERATELY. D8 item 7 asks only that the two artifacts AGREE "for any view
-        # mode that survives" — where both exist. Asserting that a mapping HAS a generator is a
-        # second, stronger statement, and six mappings this ticket never touches do not satisfy it:
-        #
-        #   bb_team.bb_team.full        bb_workspace.bb_workspace.full
-        #   bb_term.label.teaser    og_membership.default.teaser
-        #   bb_ticket.bb_ticket.full    user.user.compact
-        #
-        # A generator-less mapping is a REAL, PRE-EXISTING gap: those view modes render in Storybook
-        # but sync to no Drupal display. It belongs to whoever owns them, not to this ticket, and it
-        # is written down here — as the legacy allowlist above is — so the narrowing is visible IN
-        # the gate rather than hidden by it. Widen this to a failure in the ticket that closes the
-        # gap, not before.
-        continue
-    pairs += 1
-    # SUBSET, not equality: a Display Builder source (a PHP UI Patterns source such as
-    # `bb_project_overview`) fills inner trees at runtime, so the generator places only the outer
-    # components while the preview mapping must spell the inner ones out. What AC-1 needs is that every
-    # component the Drupal display places is previewed. Accepted cost: a preview-only component in the
-    # mapping goes unnoticed. An empty generator still fails (an empty set is a subset of anything).
-    mapped, synced = components_of(mapping), components_of(syncs[0])
-    if not synced or not synced <= mapped:
-        print(f'  {unit}: {os.path.basename(syncs[0])} places {sorted(synced)}, the mapping names '
-              f'{sorted(mapped)}: the generator must place at least one component, all of them named '
-              f'by the mapping (AC-1)')
-        rc = 1
-
-if pairs == 0:
-    print('  no mapping/sync pair was found at all — this check compared nothing')
-    rc = 1
-sys.exit(rc)
-PY
+const designbook = `${process.argv[2]}/designbook`
+// Both address forms. A `sync` generator emits Drupal config (`component_id: 'bb_theme:x'`); an
+// entity mapping emits a scene node (`$DESIGNBOOK_COMPONENT_NAMESPACE:x`). Same statement, two
+// spellings, and measuring only one is how the divergence stayed invisible.
+const componentsOf = path => new Set([...read(path).matchAll(/(?:DESIGNBOOK_COMPONENT_NAMESPACE|bb_theme)[:/]([a-z][a-z0-9_-]*)/g)].map(match => match[1]))
+const generators = list(`${designbook}/sync`, '.jsonata')
+let pairs = 0
+for (const mapping of list(`${designbook}/entity-mapping`, '.jsonata')) {
+  // A View is not an entity view mode, so it has no `core.entity_view_display` counterpart.
+  if (mapping.startsWith('view.')) continue
+  const generator = generators.find(name => name.endsWith(mapping))
+  if (!generator) {
+    // NOT A FAILURE, DELIBERATELY. D8 item 7 asks only that the two artifacts AGREE "for any view
+    // mode that survives" — where both exist. Asserting that a mapping HAS a generator is a
+    // second, stronger statement, and six mappings this ticket never touches do not satisfy it:
+    //
+    //   bb_team.bb_team.full        bb_workspace.bb_workspace.full
+    //   bb_term.label.teaser    og_membership.default.teaser
+    //   bb_ticket.bb_ticket.full    user.user.compact
+    //
+    // A generator-less mapping is a REAL, PRE-EXISTING gap: those view modes render in Storybook
+    // but sync to no Drupal display. It belongs to whoever owns them, not to this ticket, and it
+    // is written down here — as the legacy allowlist above is — so the narrowing is visible IN
+    // the gate rather than hidden by it. Widen this to a failure in the ticket that closes the
+    // gap, not before.
+    continue
+  }
+  pairs += 1
+  // SUBSET, not equality: a Display Builder source (a PHP UI Patterns source such as
+  // `bb_project_overview`) fills inner trees at runtime, so the generator places only the outer
+  // components while the preview mapping must spell the inner ones out. What AC-1 needs is that every
+  // component the Drupal display places is previewed. Accepted cost: a preview-only component in the
+  // mapping goes unnoticed. An empty generator still fails (an empty set is a subset of anything).
+  const mapped = componentsOf(`${designbook}/entity-mapping/${mapping}`)
+  const synced = componentsOf(`${designbook}/sync/${generator}`)
+  if (!synced.size || [...synced].some(name => !mapped.has(name))) {
+    fail(`${mapping.slice(0, -'.jsonata'.length)}: ${generator} places ${names(synced)}, the mapping names ${names(mapped)}: the generator must place at least one component, all of them named by the mapping (AC-1)`)
+  }
+}
+if (!pairs) fail('no mapping/sync pair was found at all — this check compared nothing')
+JS
 }
 
 check "B7 every component an entity sync generator places is named by its mapping" \
@@ -1447,40 +1328,28 @@ check "B7 every component an entity sync generator places is named by its mappin
 # The seventh value, `Form`, is asserted to be USED and not merely known: a value nobody declares is
 # not a classification but a hope, and the target inventory gives all seven at least one member.
 b8a_every_component_declares_a_known_group() {
-  python3 - "$COMPONENTS" "$ARRANGE_GROUPS" "$DISPLAY_GROUPS" <<'PY'
-import os
-import sys
-import yaml
+  node --input-type=module - "$COMPONENTS" "$ARRANGE_GROUPS" "$DISPLAY_GROUPS" <<'JS'
+import { existsSync, statSync } from 'node:fs'
+const { fail, list, load, names } = await import(process.env.THEME_CHECKS)
 
-comps = sys.argv[1]
-known = set(sys.argv[2].split('|')) | set(sys.argv[3].split('|'))
-rc = 0
-used = set()
-
-for name in sorted(os.listdir(comps)):
-    if not os.path.isdir(f'{comps}/{name}'):
-        continue
-    path = f'{comps}/{name}/{name}.component.yml'
-    if not os.path.exists(path):
-        print(f'  components/{name}/ has no {name}.component.yml, so it declares no group')
-        rc = 1
-        continue
-    group = (yaml.safe_load(open(path)) or {}).get('group')
-    if group is None:
-        print(f'  {name} declares no `group:` (D9: the field IS the classification)')
-        rc = 1
-    elif group not in known:
-        print(f'  {name} declares `group: {group}`, which is not one of the seven: {sorted(known)}')
-        rc = 1
-    else:
-        used.add(group)
-
-for group in sorted(known - used):
-    print(f'  no component declares `group: {group}` — a known value nobody uses is not a '
-          f'classification (D9)')
-    rc = 1
-sys.exit(rc)
-PY
+const [comps, arrange, display] = process.argv.slice(2)
+const known = [...arrange.split('|'), ...display.split('|')]
+const used = new Set()
+for (const name of list(comps).filter(entry => statSync(`${comps}/${entry}`).isDirectory())) {
+  const path = `${comps}/${name}/${name}.component.yml`
+  if (!existsSync(path)) {
+    fail(`components/${name}/ has no ${name}.component.yml, so it declares no group`)
+    continue
+  }
+  const { group } = load(path)
+  if (group === undefined || group === null) fail(`${name} declares no \`group:\` (D9: the field IS the classification)`)
+  else if (!known.includes(group)) fail(`${name} declares \`group: ${group}\`, which is not one of the seven: ${names(known)}`)
+  else used.add(group)
+}
+for (const group of known.filter(value => !used.has(value)).sort()) {
+  fail(`no component declares \`group: ${group}\` — a known value nobody uses is not a classification (D9)`)
+}
+JS
 }
 
 # D9's derived spelling rule. `layout.md` §8 draws the line at *arranges* versus *displays*, and the
@@ -1493,46 +1362,30 @@ PY
 # 21 of the 57 names carry no separator at all, and the first revision of the spec mistook those for
 # violations (F8's "nineteen display components wearing snake_case" was really eleven).
 b8b_the_name_is_spelled_for_its_group() {
-  python3 - "$COMPONENTS" "$ARRANGE_GROUPS" "$DISPLAY_GROUPS" "$FORM_COMPONENTS" <<'PY'
-import os
-import sys
-import yaml
+  node --input-type=module - "$COMPONENTS" "$ARRANGE_GROUPS" "$DISPLAY_GROUPS" "$FORM_COMPONENTS" <<'JS'
+import { existsSync } from 'node:fs'
+const { fail, list, load, names } = await import(process.env.THEME_CHECKS)
 
-comps = sys.argv[1]
-arrange = set(sys.argv[2].split('|'))
-display = set(sys.argv[3].split('|'))
-form_members = set(sys.argv[4].split())
-rc = 0
-in_form = set()
-
-for name in sorted(os.listdir(comps)):
-    path = f'{comps}/{name}/{name}.component.yml'
-    if not os.path.isdir(f'{comps}/{name}') or not os.path.exists(path):
-        continue
-    group = (yaml.safe_load(open(path)) or {}).get('group')
-    if group == 'Form':
-        in_form.add(name)
-    if group in arrange and '-' in name:
-        print(f'  {name} is in `{group}`, which arranges, so it takes snake_case (D9)')
-        rc = 1
-    elif group in display and '_' in name:
-        print(f'  {name} is in `{group}`, which displays, so it takes kebab-case (D9)')
-        rc = 1
-
-# D9's one membership statement, and the reason it is here rather than in a list of its own: `input`
-# and `label` were classified `Action` and `Data Display` respectively — which is how a form label
-# ended up a data display — and their bare names are generic to the point of collision. The rename
-# and the move are one change, so the gate asserts them as one.
-if in_form != form_members:
-    print(f'  `Form` holds {sorted(in_form) or "nothing"}; D9 gives it exactly '
-          f'{sorted(form_members)}')
-    rc = 1
-for gone in ('input', 'label'):
-    if os.path.isdir(f'{comps}/{gone}'):
-        print(f'  components/{gone}/ still exists — it is `form_{gone}` in `Form` now (D9)')
-        rc = 1
-sys.exit(rc)
-PY
+const [comps, arrange, display, formComponents] = process.argv.slice(2)
+const inForm = []
+for (const name of list(comps)) {
+  const path = `${comps}/${name}/${name}.component.yml`
+  if (!existsSync(path)) continue
+  const { group } = load(path)
+  if (group === 'Form') inForm.push(name)
+  if (arrange.split('|').includes(group) && name.includes('-')) fail(`${name} is in \`${group}\`, which arranges, so it takes snake_case (D9)`)
+  else if (display.split('|').includes(group) && name.includes('_')) fail(`${name} is in \`${group}\`, which displays, so it takes kebab-case (D9)`)
+}
+// D9's one membership statement, and the reason it is here rather than in a list of its own: `input`
+// and `label` were classified `Action` and `Data Display` respectively — which is how a form label
+// ended up a data display — and their bare names are generic to the point of collision. The rename
+// and the move are one change, so the gate asserts them as one.
+const expected = names(formComponents.split(' '))
+if (names(inForm) !== expected) fail(`\`Form\` holds ${names(inForm)}; D9 gives it exactly ${expected}`)
+for (const gone of ['input', 'label']) {
+  if (existsSync(`${comps}/${gone}`)) fail(`components/${gone}/ still exists — it is \`form_${gone}\` in \`Form\` now (D9)`)
+}
+JS
 }
 
 check "B8a every component.yml declares a group: from the seven known values, and all seven are used" \
@@ -1621,96 +1474,62 @@ check "B9 the prose selectors appear in rich-text.twig and in no other template"
 # where a component is used, and scanning it flags `person`, `badge`, `link_group` and `active_filters`
 # for sentences that are true.
 b10_no_component_names_a_bb_concept() {
-  python3 - "$COMPONENTS" "$DATA_MODEL" "$DISPLAY_GROUPS" <<'PY'
-import os
-import re
-import sys
-import yaml
+  node --input-type=module - "$COMPONENTS" "$DATA_MODEL" "$DISPLAY_GROUPS" <<'JS'
+import { existsSync } from 'node:fs'
+const { bundlesOf, entries, fail, isObject, list, load, mapping, read, walk } = await import(process.env.THEME_CHECKS)
 
-comps, data_model = sys.argv[1], sys.argv[2]
-display_groups = set(sys.argv[3].split('|'))
-rc = 0
+const [comps, dataModel, displayGroups] = process.argv.slice(2)
+const model = load(dataModel)
+// Rule 8: term bundles (`type`, `recipe`, `label`) are vocabulary values, not concepts.
+const machines = Object.entries(mapping(model.content, 'data-model.yml: content'))
+  .flatMap(([type, bundles]) => bundlesOf(type, bundles).flatMap(bundle => type === 'bb_term' ? [type] : [type, bundle]))
+// Rule 2: the allowed values of a `state`/`states`/`*_state` field are workflow states.
+const states = new Set()
+walk(model, node => {
+  for (const [key, value] of Object.entries(node)) {
+    if (isObject(value) && (key === 'state' || key === 'states' || key.endsWith('_state'))) {
+      for (const state of entries(value.settings?.allowed_values)) states.add(String(state))
+    }
+  }
+})
+const CORE_NOUNS = ['user', 'default', 'profile'] // rule 3
+const TAILWIND_UTILITIES = ['group'] // rule 6
+const vocabulary = [...new Set(machines.flatMap(machine => [machine, machine.replace(/^bb_/, '')]))]
+  .filter(noun => !CORE_NOUNS.includes(noun) && !states.has(noun) && noun.length > 3) // rules 2 and 4
 
-model = yaml.safe_load(open(data_model)) or {}
-nouns = set()
-for entity_type, bundles in (model.get('content') or {}).items():
-    for bundle in bundles:
-        # Rule 8: term bundles (`type`, `recipe`, `label`) are vocabulary values, not concepts.
-        for machine in (entity_type,) if entity_type == 'bb_term' else (entity_type, bundle):
-            nouns.add(machine)
-            if machine.startswith('bb_'):
-                nouns.add(machine[len('bb_'):])
+// `-` counts as a word character so a Tailwind utility (`group-hover:`, `environment-tone`) is
+// not read as the bare noun.
+const wordRe = words => new RegExp(`(?<![A-Za-z0-9_-])(${[...words].sort((a, b) => b.length - a.length).join('|')})(?![A-Za-z0-9_-])`, 'gi')
+const IN_TEXT = wordRe(vocabulary)
+const IN_TEMPLATE = wordRe(vocabulary.filter(noun => !TAILWIND_UTILITIES.includes(noun)))
+const leadingNoun = identifier => vocabulary.includes(identifier.split(/[-_]/)[0].toLowerCase())
 
-
-def state_values(node):
-    # Rule 2: the allowed values of a `state`/`states`/`*_state` field are workflow states.
-    found = set()
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if isinstance(value, dict) and (key in ('state', 'states') or key.endswith('_state')):
-                found.update(str(v) for v in ((value.get('settings') or {}).get('allowed_values') or []))
-            found |= state_values(value)
-    elif isinstance(node, list):
-        for item in node:
-            found |= state_values(item)
-    return found
-
-
-CORE_NOUNS = {'user', 'default', 'profile'}  # rule 3
-TAILWIND_UTILITIES = {'group'}            # rule 6
-vocabulary = {n for n in nouns - CORE_NOUNS - state_values(model) if len(n) > 3}   # rules 2 and 4
-
-
-def word_re(words):
-    # `-` counts as a word character so a Tailwind utility (`group-hover:`, `environment-tone`) is
-    # not read as the bare noun.
-    return re.compile(
-        r'(?i)(?<![A-Za-z0-9_-])(%s)(?![A-Za-z0-9_-])' % '|'.join(sorted(words, key=len, reverse=True))
-    )
-
-
-IN_TEXT = word_re(vocabulary)
-IN_TEMPLATE = word_re(vocabulary - TAILWIND_UTILITIES)
-
-
-def leading_noun(identifier):
-    return re.split(r'[-_]', identifier)[0].lower() in vocabulary
-
-
-for name in sorted(os.listdir(comps)):
-    path = f'{comps}/{name}/{name}.component.yml'
-    if not os.path.isdir(f'{comps}/{name}') or not os.path.exists(path):
-        continue
-    meta = yaml.safe_load(open(path)) or {}
-    if meta.get('group') not in display_groups:
-        continue
-    hits = []
-    if leading_noun(name):
-        hits.append('its directory name')
-    for kind, block in (
-        ('prop', (meta.get('props') or {}).get('properties') or {}),
-        ('slot', meta.get('slots') or {}),
-    ):
-        for key, declared in block.items():
-            if leading_noun(key):
-                hits.append(f'{kind} `{key}`')
-            title = declared.get('title') if isinstance(declared, dict) else None
-            if isinstance(title, str):
-                for match in IN_TEXT.finditer(title):
-                    hits.append(f'the title of {kind} `{key}` ("{title}" → {match.group(1)})')
-    template = f'{comps}/{name}/{name}.twig'
-    if os.path.exists(template):
-        source = re.sub(r'\{#.*?#\}', ' ', open(template).read(), flags=re.S)
-        for lineno, line in enumerate(source.splitlines(), start=1):
-            for match in IN_TEMPLATE.finditer(line):
-                hits.append(f'{name}.twig:{lineno} ({match.group(1)})')
-    if hits:
-        print(f'  {name} ({meta.get("group")}) knows a bakers.build concept (D11): {"; ".join(hits[:6])}'
-              + (f' … and {len(hits) - 6} more' if len(hits) > 6 else ''))
-        rc = 1
-
-sys.exit(rc)
-PY
+for (const name of list(comps)) {
+  const path = `${comps}/${name}/${name}.component.yml`
+  if (!existsSync(path)) continue
+  const meta = load(path)
+  if (!displayGroups.split('|').includes(meta.group)) continue
+  const hits = leadingNoun(name) ? ['its directory name'] : []
+  for (const [kind, block] of [['prop', mapping(meta.props, `${name} props`).properties], ['slot', meta.slots]]) {
+    for (const [key, declared] of Object.entries(mapping(block, `${name} ${kind}s`))) {
+      if (leadingNoun(key)) hits.push(`${kind} \`${key}\``)
+      const title = declared?.title
+      if (typeof title === 'string') {
+        for (const [noun] of title.matchAll(IN_TEXT)) hits.push(`the title of ${kind} \`${key}\` ("${title}" → ${noun})`)
+      }
+    }
+  }
+  const template = `${comps}/${name}/${name}.twig`
+  if (existsSync(template)) {
+    for (const [index, line] of read(template).replace(/\{#.*?#\}/gs, ' ').split('\n').entries()) {
+      for (const [noun] of line.matchAll(IN_TEMPLATE)) hits.push(`${name}.twig:${index + 1} (${noun})`)
+    }
+  }
+  if (hits.length) {
+    fail(`${name} (${meta.group}) knows a bakers.build concept (D11): ${hits.slice(0, 6).join('; ')}${hits.length > 6 ? ` … and ${hits.length - 6} more` : ''}`)
+  }
+}
+JS
 }
 
 check "B10 no display component's name, prop or template names a bakers.build entity or bundle" \

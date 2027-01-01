@@ -53,7 +53,7 @@ final class TestSubjectClaimRules implements RunClaimRulesInterface {
   /**
    * {@inheritdoc}
    */
-  public function candidates(BbConductorInterface $conductor, int $project_id, array $exclude): array {
+  public function candidates(BbConductorInterface $conductor, int $project_id, array $exclude, ?array $changed = NULL): array {
     /** @var array<\Drupal\bb_run_subject_test\Entity\TestSubject> $subjects */
     $subjects = $this->entityTypeManager->getStorage('bb_test_subject')
       ->loadByProperties(['project_id' => $project_id]);

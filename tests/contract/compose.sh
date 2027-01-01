@@ -85,10 +85,11 @@ render() {
 
 # Run-log storage: SaaS pins the flag off even when the shell sets it.
 flag_of() {
-  RENDER_FORMAT=json "$@" | python3 -c '
-import json, sys
-s = json.load(sys.stdin)["services"]
-print(" ".join(sorted({s[n]["environment"].get("FEATURE_FLAG_RUN_LOG_STORAGE", "unset") for n in ("php", "cron", "deploy", "install") if n in s})))
+  RENDER_FORMAT=json "$@" | node -e '
+const { services } = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+const flags = ["php", "cron", "deploy", "install"].filter(name => name in services)
+  .map(name => services[name].environment.FEATURE_FLAG_RUN_LOG_STORAGE ?? "unset")
+console.log([...new Set(flags)].sort().join(" "))
 '
 }
 [ "$(FEATURE_FLAG_RUN_LOG_STORAGE=1 flag_of render docker-compose.traefik.yml)" = "0" ] \
@@ -100,120 +101,129 @@ pass "run-log storage flag is pinned off in SaaS"
 # The operator compose file (docker/compose/) is standalone: it renders from its own
 # filled .env.example alone, with no ambient environment and no other compose file.
 RENDER_FORMAT=json render docker-compose.traefik.yml --profile install > "${TMPDIR:-/tmp}/bakers-base.json"
-BASE_JSON="${TMPDIR:-/tmp}/bakers-base.json" python3 <<'PYTEST'
-import json, os, re, shutil, subprocess, tempfile
-src = "docker/compose"
-required = dict(BAKERS_VERSION="1.2.3", DOMAIN="app.example.test", ADMIN_EMAIL="admin@example.test",
-    DB_PASSWORD="dummy-pw", DB_ROOT_PASSWORD="dummy-root-pw", HASH_SALT="dummy-salt",
-    MAIL_SMTP_DSN="smtp://smtp.example.test:587", MAIL_FROM_ADDRESS="sender@example.test")
-example = open(f"{src}/.env.example").read()
-keys = re.findall(r"^([A-Z_][A-Z0-9_]*)=", example, re.M)
-assert set(required) <= set(keys), f"missing in .env.example: {set(required) - set(keys)}"
-work = tempfile.mkdtemp()
-shutil.copy(f"{src}/docker-compose.yml", work)
-shutil.copy(f"{src}/traefik.yml", work)
+BASE_JSON="${TMPDIR:-/tmp}/bakers-base.json" node --input-type=module - <<'JSTEST'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+const read = path => readFileSync(path, 'utf8')
+const src = 'docker/compose'
+const required = { BAKERS_VERSION: '1.2.3', DOMAIN: 'app.example.test', ADMIN_EMAIL: 'admin@example.test',
+  DB_PASSWORD: 'dummy-pw', DB_ROOT_PASSWORD: 'dummy-root-pw', HASH_SALT: 'dummy-salt',
+  MAIL_SMTP_DSN: 'smtp://smtp.example.test:587', MAIL_FROM_ADDRESS: 'sender@example.test' }
+const example = read(`${src}/.env.example`)
+const keyOf = line => line.match(/^([A-Z_][A-Z0-9_]*)=/)?.[1]
+const keys = example.split('\n').map(keyOf)
+for (const name of Object.keys(required)) assert(keys.includes(name), `missing in .env.example: ${name}`)
+const work = mkdtempSync(`${tmpdir()}/bakers-operator-`)
+for (const file of ['docker-compose.yml', 'traefik.yml']) copyFileSync(`${src}/${file}`, `${work}/${file}`)
 
-def run(values, *args, files=("docker-compose.yml",)):
-    lines = [l for l in example.splitlines() if not re.match(r"^[A-Z_][A-Z0-9_]*=", l) or l.split("=")[0] not in values]
-    lines += [f"{k}={v}" for k, v in values.items()]
-    open(f"{work}/.env", "w").write("\n".join(lines) + "\n")
-    cmd = ["docker", "compose", "--project-name", "bakers-operator"]
-    for f in files:
-        cmd += ["-f", f]
-    env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", work)}
-    return subprocess.run(cmd + list(args), cwd=work, env=env, capture_output=True, text=True)
+function run(values, args, files = ['docker-compose.yml']) {
+  const lines = example.split('\n').filter(line => !(keyOf(line) in values))
+  lines.push(...Object.entries(values).map(([key, value]) => `${key}=${value}`))
+  writeFileSync(`${work}/.env`, `${lines.join('\n')}\n`)
+  return spawnSync('docker', ['compose', '--project-name', 'bakers-operator', ...files.flatMap(file => ['-f', file]), ...args],
+    { cwd: work, env: { PATH: process.env.PATH, HOME: process.env.HOME ?? work }, encoding: 'utf8' })
+}
+function rendered(...args) {
+  const result = run(...args)
+  assert.equal(result.status, 0, result.stderr)
+  return JSON.parse(result.stdout)
+}
+const json = ['config', '--format', 'json']
 
-r = run(required, "--profile", "install", "config", "--format", "json")  # no install profile: renders the same
-assert r.returncode == 0, r.stderr
-assert "BB_SELF_HOSTED" not in r.stdout, "the operator stack still sets a self-hosted mode switch"
-c = json.loads(r.stdout)
-s = c["services"]
-assert set(s) == {"init-perms", "db", "deploy", "php", "nginx", "cron"}, set(s)
-assert s["php"]["image"] == "ghcr.io/bakers-build/bakers-build/php:1.2.3"
-assert s["nginx"]["image"] == "ghcr.io/bakers-build/bakers-build/nginx:1.2.3"
-subnet = c["networks"]["internal"]["ipam"]["config"][0]["subnet"]
-assert subnet == "172.30.42.0/24", subnet
-for name in ("deploy", "php", "cron"):
-    e = s[name]["environment"]
-    # Empty by default: settings.container.php then trusts any private-network proxy.
-    assert e["TRUSTED_PROXY_SUBNET"] == "", name
-    assert e["DRUPAL_HASH_SALT"] == "dummy-salt", name
-    assert e["DOMAIN"] == "app.example.test", name
-    assert e["FEATURE_FLAG_RUN_LOG_STORAGE"] == "0", name
-    assert not s[name].get("ports"), name
-assert not s["db"].get("ports")
-assert [(p["host_ip"], str(p["published"]), p["target"]) for p in s["nginx"]["ports"]] == [("127.0.0.1", "8080", 80)]
-assert s["deploy"]["environment"]["ADMIN_EMAIL"] == "admin@example.test"
-for name in ("php", "cron"):
-    assert s[name]["environment"]["MAIL_SMTP_DSN"] == "smtp://smtp.example.test:587", name
+const c = rendered(required, ['--profile', 'install', ...json]) // no install profile: renders the same
+assert(!JSON.stringify(c).includes('BB_SELF_HOSTED'), 'the operator stack still sets a self-hosted mode switch')
+const s = c.services
+assert.deepEqual(Object.keys(s).sort(), ['cron', 'db', 'deploy', 'init-perms', 'nginx', 'php'])
+assert.equal(s.php.image, 'ghcr.io/bakers-build/bakers-build/php:1.2.3')
+assert.equal(s.nginx.image, 'ghcr.io/bakers-build/bakers-build/nginx:1.2.3')
+assert.equal(c.networks.internal.ipam.config[0].subnet, '172.30.42.0/24')
+for (const name of ['deploy', 'php', 'cron']) {
+  const e = s[name].environment
+  // Empty by default: settings.container.php then trusts any private-network proxy.
+  assert.equal(e.TRUSTED_PROXY_SUBNET, '', name)
+  assert.equal(e.DRUPAL_HASH_SALT, 'dummy-salt', name)
+  assert.equal(e.DOMAIN, 'app.example.test', name)
+  assert.equal(e.FEATURE_FLAG_RUN_LOG_STORAGE, '0', name)
+  assert(!s[name].ports?.length, name)
+}
+assert(!s.db.ports?.length, 'db publishes a port')
+assert.deepEqual(s.nginx.ports.map(p => [p.host_ip, String(p.published), p.target]), [['127.0.0.1', '8080', 80]])
+assert.equal(s.deploy.environment.ADMIN_EMAIL, 'admin@example.test')
+for (const name of ['php', 'cron']) assert.equal(s[name].environment.MAIL_SMTP_DSN, 'smtp://smtp.example.test:587', name)
 
-base = json.load(open(os.environ["BASE_JSON"]))["services"]
-script = ["/var/www/html/scripts/deploy/site-deploy.sh"]
-assert s["deploy"]["command"] == script, s["deploy"]["command"]
-assert base["deploy"]["command"] == script, "docker-compose.yml deploy does not run site-deploy.sh"
-assert s["cron"]["command"] == ["/var/www/html/scripts/deploy/site-cron.sh"], s["cron"]["command"]
-# Operators read and fill these files; they speak of bakers, not of the framework underneath.
-assert "drupal" not in example.lower() and "drush" not in example.lower(), ".env.example names Drupal or Drush"
-assert "drush" not in open(f"{src}/docker-compose.yml").read().lower(), "the operator compose file runs drush itself"
+const base = JSON.parse(read(process.env.BASE_JSON)).services
+const script = ['/var/www/html/scripts/deploy/site-deploy.sh']
+assert.deepEqual(s.deploy.command, script)
+assert.deepEqual(base.deploy.command, script, 'docker-compose.yml deploy does not run site-deploy.sh')
+assert.deepEqual(s.cron.command, ['/var/www/html/scripts/deploy/site-cron.sh'])
+// Operators read and fill these files; they speak of bakers, not of the framework underneath.
+assert(!/drupal|drush/i.test(example), '.env.example names Drupal or Drush')
+assert(!/drush/i.test(read(`${src}/docker-compose.yml`)), 'the operator compose file runs drush itself')
 
-r = run({**required, "TRUSTED_PROXY_SUBNET": "172.18.0.0/16"}, "config", "--format", "json")
-assert r.returncode == 0, r.stderr
-assert {json.loads(r.stdout)["services"][n]["environment"]["TRUSTED_PROXY_SUBNET"] for n in ("php", "cron", "deploy")} == {"172.18.0.0/16"}
+for (const [name, value] of [['TRUSTED_PROXY_SUBNET', '172.18.0.0/16'], ['FEATURE_FLAG_RUN_LOG_STORAGE', '1']]) {
+  const { services } = rendered({ ...required, [name]: value }, json)
+  for (const service of ['php', 'cron', 'deploy']) assert.equal(services[service].environment[name], value, `${service} ${name}`)
+}
 
-r = run({**required, "FEATURE_FLAG_RUN_LOG_STORAGE": "1"}, "config", "--format", "json")
-assert r.returncode == 0, r.stderr
-assert {json.loads(r.stdout)["services"][n]["environment"]["FEATURE_FLAG_RUN_LOG_STORAGE"] for n in ("php", "cron", "deploy")} == {"1"}
+for (const name of Object.keys(required)) {
+  const r = run({ ...required, [name]: '' }, ['config', '-q'])
+  assert.notEqual(r.status, 0, `Missing ${name} was accepted`)
+  assert(r.stderr.includes(name), r.stderr)
+}
 
-for name in required:
-    r = run({**required, name: ""}, "config", "-q")
-    assert r.returncode != 0, f"Missing {name} was accepted"
-    assert name in r.stderr, r.stderr
+const proxied = rendered(required, json, ['docker-compose.yml', 'traefik.yml']).services
+assert.deepEqual([...new Set(proxied.traefik.ports.map(p => String(p.published)))].sort(), ['443', '80'])
+assert('internal' in proxied.traefik.networks, 'traefik is not on the internal network')
+assert('traefik.http.routers.bakers.rule' in proxied.nginx.labels, 'nginx has no router rule')
 
-r = run(required, "config", "--format", "json", files=("docker-compose.yml", "traefik.yml"))
-assert r.returncode == 0, r.stderr
-c = json.loads(r.stdout)
-t = c["services"]["traefik"]
-assert {str(p["published"]) for p in t["ports"]} == {"80", "443"}
-assert "internal" in t["networks"]
-assert "traefik.http.routers.bakers.rule" in c["services"]["nginx"]["labels"]
-
-for doc, file in (("docs/self-hosting/server.md", "docker-compose.yml"), ("docs/self-hosting/server.md", ".env.example"), ("docs/self-hosting/reverse-proxy.md", "traefik.yml")):
-    assert open(f"{src}/{file}").read() in open(doc).read(), f"{doc} does not show {src}/{file} verbatim"
-shutil.rmtree(work)
-PYTEST
+for (const [doc, file] of [['docs/self-hosting/server.md', 'docker-compose.yml'], ['docs/self-hosting/server.md', '.env.example'], ['docs/self-hosting/reverse-proxy.md', 'traefik.yml']]) {
+  assert(read(doc).includes(read(`${src}/${file}`)), `${doc} does not show ${src}/${file} verbatim`)
+}
+rmSync(work, { recursive: true })
+JSTEST
 pass "operator compose file is standalone, trusts a private proxy, requires its inputs and matches the docs"
 
 # The hosted stack, like the operator one: its own host and its own salt. The proxy sits on
 # a shared host network, so settings.container.php trusts private peers, not a pinned subnet.
-BASE_JSON="${TMPDIR:-/tmp}/bakers-base.json" python3 <<'PYTEST'
-import json, os, subprocess
-c = json.load(open(os.environ["BASE_JSON"]))
-s = c["services"]
-assert not c["networks"]["internal"].get("ipam", {}).get("config"), "the hosted stack pins a subnet that may clash on a shared host"
-for name in ("deploy", "install", "php", "cron"):
-    e = s[name]["environment"]
-    assert e.get("DOMAIN") == "dummy.example.test", name
-    assert "TRUSTED_PROXY_SUBNET" not in e, name
-assert all("NGINX_ERROR_LOG_LEVEL" not in v.get("environment", {}) for v in s.values()), "a service sets the nginx error log level"
-env = {**os.environ, "COMPOSE_PROJECT_NAME": "bakers-contract", "DOMAIN": "dummy.example.test", "STACK_NAME": "dummy-stack",
-       "DB_NAME": "dummy", "DB_USER": "dummy", "DB_PASSWORD": "dummy-pw", "DB_ROOT_PASSWORD": "dummy-root-pw",
-       "DRUPAL_HASH_SALT": "dummy-salt",
-       "REGISTRY_IMAGE_PHP": "dummy/php:dummy", "REGISTRY_IMAGE_NGINX": "dummy/nginx:dummy"}
-for name in ("DOMAIN", "DRUPAL_HASH_SALT"):
-    r = subprocess.run(["docker", "compose", "-f", "docker-compose.yml", "-f", "docker-compose.traefik.yml", "--profile", "install", "config", "-q"],
-                       env={**env, name: ""}, capture_output=True, text=True)
-    assert r.returncode != 0, f"the hosted stack renders without {name}"
-    assert name in r.stderr, r.stderr
-PYTEST
+BASE_JSON="${TMPDIR:-/tmp}/bakers-base.json" node --input-type=module - <<'JSTEST'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+const { networks, services } = JSON.parse(readFileSync(process.env.BASE_JSON, 'utf8'))
+assert(!networks.internal.ipam?.config?.length, 'the hosted stack pins a subnet that may clash on a shared host')
+for (const name of ['deploy', 'install', 'php', 'cron']) {
+  const e = services[name].environment
+  assert.equal(e.DOMAIN, 'dummy.example.test', name)
+  assert(!('TRUSTED_PROXY_SUBNET' in e), name)
+}
+for (const [name, service] of Object.entries(services)) {
+  assert(!('NGINX_ERROR_LOG_LEVEL' in (service.environment ?? {})), `${name} sets the nginx error log level`)
+}
+const env = { ...process.env, COMPOSE_PROJECT_NAME: 'bakers-contract', DOMAIN: 'dummy.example.test', STACK_NAME: 'dummy-stack',
+  DB_NAME: 'dummy', DB_USER: 'dummy', DB_PASSWORD: 'dummy-pw', DB_ROOT_PASSWORD: 'dummy-root-pw',
+  DRUPAL_HASH_SALT: 'dummy-salt',
+  REGISTRY_IMAGE_PHP: 'dummy/php:dummy', REGISTRY_IMAGE_NGINX: 'dummy/nginx:dummy' }
+for (const name of ['DOMAIN', 'DRUPAL_HASH_SALT']) {
+  const r = spawnSync('docker', ['compose', '-f', 'docker-compose.yml', '-f', 'docker-compose.traefik.yml', '--profile', 'install', 'config', '-q'],
+    { env: { ...env, [name]: '' }, encoding: 'utf8' })
+  assert.notEqual(r.status, 0, `the hosted stack renders without ${name}`)
+  assert(r.stderr.includes(name), r.stderr)
+}
+JSTEST
 pass "hosted stack requires DOMAIN and DRUPAL_HASH_SALT, pins no subnet and logs no debug"
 
 # site-deploy.sh installs only a reachable, empty database and updates only an installed one.
-python3 <<'PYTEST'
-import os, subprocess, tempfile
-work = tempfile.mkdtemp()
-log = f"{work}/drush.log"
-stub = f"{work}/drush"
-open(stub, "w").write("""#!/bin/sh
+node --input-type=module - <<'JSTEST'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+const work = mkdtempSync(`${tmpdir()}/bakers-deploy-`)
+const log = `${work}/drush.log`
+const stub = `${work}/drush`
+writeFileSync(stub, `#!/bin/sh
 echo "$*" >> "$LOG"
 case "$1" in
   sql:query)
@@ -223,50 +233,54 @@ case "$1" in
     echo "drush output for $*"; echo " [notice] Drupal says $*" >&2
     if [ -n "$FAIL_ON" ]; then case "$*" in *"$FAIL_ON"*) exit 1 ;; esac; fi ;;
 esac
-""")
-os.chmod(stub, 0o755)
-def run(db_up, tables, has_config, admin="admin@example.test", fail_on="", vpn=""):
-    open(log, "w").close()
-    env = {"PATH": os.environ["PATH"], "DRUSH": stub, "LOG": log, "OAUTH_KEYS": f"{work}/keys",
-           "DB_UP": db_up, "TABLES": tables, "HAS_CONFIG": has_config, "ADMIN_EMAIL": admin, "DOMAIN": "app.example.test", "FAIL_ON": fail_on, "VPN_DOMAIN": vpn}
-    r = subprocess.run(["sh", "scripts/deploy/site-deploy.sh"], env=env, capture_output=True, text=True)
-    if r.returncode == 0:
-        out = r.stdout + r.stderr
-        assert all(l.startswith("[bakers] ") for l in out.splitlines()), out
-        assert "drush" not in out.lower() and "drupal" not in out.lower(), out
-    return r, open(log).read()
-r, calls = run("0", "0", "0")
-assert r.returncode != 0 and "site:install" not in calls and "deploy" not in calls.replace("sql:query", ""), (r, calls)
-assert "ERROR 2002: Can't connect to server" in r.stderr, "an unreachable database shows why"
-r, calls = run("1", "0", "0")
-assert r.returncode == 0, r.stderr
-# drush hands the client a --defaults-file, so the image's my.cnf.d TLS opt-out never applies.
-queries = [l for l in calls.splitlines() if l.startswith("sql:query")]
-assert queries and all("--extra=--skip-ssl" in l for l in queries), calls
-assert "site:install --existing-config --account-mail=admin@example.test\n" in calls, calls
-assert "admin@example.test" in r.stdout and "account-pass" not in r.stdout, r.stdout
-r, calls = run("1", "0", "0", admin="")
-assert r.returncode != 0 and "site:install" not in calls, calls
-r, calls = run("1", "57", "1")
-assert r.returncode == 0, r.stderr
-assert "-y deploy" in calls and "site:install" not in calls, calls
-assert "sql:dump" not in calls, "the dump runs before the update, not inside it"
-r, calls = run("1", "57", "1", fail_on="-y deploy")
-assert r.returncode != 0 and "drush output for -y deploy" in r.stderr and "[bakers] " in r.stderr, r
-# A failure while the development module is on still takes it off again.
-for step in ("-y devel-entity-updates", "-y config:import"):
-    r, calls = run("1", "57", "1", fail_on=step)
-    assert r.returncode != 0, (step, r)
-    assert calls.splitlines()[-1] == "-y pm:uninstall devel_entity_updates devel", (step, calls)
-r, calls = run("1", "57", "1")
-assert "pm:uninstall" not in calls, calls
-r, calls = run("1", "3", "0")
-assert r.returncode != 0 and "site:install" not in calls and "-y deploy" not in calls, calls
-# No private network login client is written, even on a stack that still sets VPN_DOMAIN.
-for args in (("1", "57", "1"), ("1", "0", "0")):
-    r, calls = run(*args, vpn="vpn.example.test")
-    assert r.returncode == 0 and "vpn" not in calls, calls
-PYTEST
+`, { mode: 0o755 })
+function run(dbUp, tables, hasConfig, { admin = 'admin@example.test', failOn = '', vpn = '' } = {}) {
+  writeFileSync(log, '')
+  const r = spawnSync('sh', ['scripts/deploy/site-deploy.sh'], { encoding: 'utf8', env: {
+    PATH: process.env.PATH, DRUSH: stub, LOG: log, OAUTH_KEYS: `${work}/keys`, DB_UP: dbUp, TABLES: tables, HAS_CONFIG: hasConfig,
+    ADMIN_EMAIL: admin, DOMAIN: 'app.example.test', FAIL_ON: failOn, VPN_DOMAIN: vpn } })
+  const out = r.stdout + r.stderr
+  if (r.status === 0) {
+    // Every line, an empty one included, carries the prefix.
+    assert(!/^(?!\[bakers\] )[^]/m.test(out), out)
+    assert(!/drush|drupal/i.test(out), out)
+  }
+  return { ...r, out, calls: readFileSync(log, 'utf8') }
+}
+let r = run('0', '0', '0')
+assert(r.status !== 0 && !r.calls.includes('site:install') && !r.calls.replaceAll('sql:query', '').includes('deploy'), r.out + r.calls)
+assert(r.stderr.includes("ERROR 2002: Can't connect to server"), 'an unreachable database shows why')
+r = run('1', '0', '0')
+assert.equal(r.status, 0, r.stderr)
+// drush hands the client a --defaults-file, so the image's my.cnf.d TLS opt-out never applies.
+const queries = r.calls.split('\n').filter(line => line.startsWith('sql:query'))
+assert(queries.length && queries.every(line => line.includes('--extra=--skip-ssl')), r.calls)
+assert(r.calls.includes('site:install --existing-config --account-mail=admin@example.test\n'), r.calls)
+assert(r.stdout.includes('admin@example.test') && !r.stdout.includes('account-pass'), r.stdout)
+r = run('1', '0', '0', { admin: '' })
+assert(r.status !== 0 && !r.calls.includes('site:install'), r.calls)
+r = run('1', '57', '1')
+assert.equal(r.status, 0, r.stderr)
+assert(r.calls.includes('-y deploy') && !r.calls.includes('site:install'), r.calls)
+assert(!r.calls.includes('sql:dump'), 'the dump runs before the update, not inside it')
+r = run('1', '57', '1', { failOn: '-y deploy' })
+assert(r.status !== 0 && r.stderr.includes('drush output for -y deploy') && r.stderr.includes('[bakers] '), r.out)
+// A failure while the development module is on still takes it off again.
+for (const step of ['-y devel-entity-updates', '-y config:import']) {
+  r = run('1', '57', '1', { failOn: step })
+  assert.notEqual(r.status, 0, `${step}: ${r.out}`)
+  assert.equal(r.calls.trimEnd().split('\n').at(-1), '-y pm:uninstall devel_entity_updates devel', `${step}: ${r.calls}`)
+}
+r = run('1', '57', '1')
+assert(!r.calls.includes('pm:uninstall'), r.calls)
+r = run('1', '3', '0')
+assert(r.status !== 0 && !r.calls.includes('site:install') && !r.calls.includes('-y deploy'), r.calls)
+// No private network login client is written, even on a stack that still sets VPN_DOMAIN.
+for (const state of [['1', '57', '1'], ['1', '0', '0']]) {
+  r = run(...state, { vpn: 'vpn.example.test' })
+  assert(r.status === 0 && !r.calls.includes('vpn'), r.calls)
+}
+JSTEST
 pass "site-deploy.sh installs only an empty database and updates only an installed site"
 
 # Every stack uses the same Traefik overlay; a second ingress overlay is drift. The preview
@@ -342,108 +356,114 @@ PREVIEW_DOMAIN=preview.example.test PREVIEW_PLUGIN_SECRET=dummy-plugin-secret \
   PREVIEW_APP_URL=https://app.example.test PREVIEW_ROUTE_LIMIT=5 PREVIEW_BANDWIDTH=1MB \
   RENDER_FORMAT=json render docker-compose.traefik.yml -f docker-compose.previews.yml --profile previews \
   > "${TMPDIR:-/tmp}/bakers-previews.json"
-PLAIN_JSON="${TMPDIR:-/tmp}/bakers-plain.json" PREVIEWS_JSON="${TMPDIR:-/tmp}/bakers-previews.json" python3 <<'PYTEST'
-import json, os, re, shutil, subprocess, tempfile
-plain = json.load(open(os.environ["PLAIN_JSON"]))["services"]
-assert "frps" not in plain, "frps runs without the previews profile"
-assert not any("previews" in l for l in plain["nginx"].get("labels", {})), "a preview router renders without the overlay"
-c = json.load(open(os.environ["PREVIEWS_JSON"]))
-s = c["services"]
+PLAIN_JSON="${TMPDIR:-/tmp}/bakers-plain.json" PREVIEWS_JSON="${TMPDIR:-/tmp}/bakers-previews.json" node --input-type=module - <<'JSTEST'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+const read = path => readFileSync(path, 'utf8')
+const plain = JSON.parse(read(process.env.PLAIN_JSON)).services
+assert(!('frps' in plain), 'frps runs without the previews profile')
+assert(!Object.keys(plain.nginx.labels ?? {}).some(label => label.includes('previews')), 'a preview router renders without the overlay')
 
-def check_frps(svc, conf, where):
-    assert svc["image"] == "fatedier/frps:v0.72.1", where
-    assert "previews" in svc["profiles"], where
-    assert not svc.get("ports"), f"{where}: frps publishes a port"
-    for line in ('bindPort = 7000', 'vhostHTTPPort = 8080', 'subDomainHost = "preview.example.test"',
-                 'allowPorts = [{ single = 1 }]', 'addr = "nginx:80"',
-                 'path = "/_preview/frps/dummy-plugin-secret"', 'ops = ["Login", "NewProxy", "CloseProxy"]'):
-        assert line in conf, f"{where}: frps config misses {line}"
-    for banned in ("webServer", "vhostHTTPSPort", "auth.token", "tcpmuxHTTPConnectPort", "kcpBindPort", "quicBindPort"):
-        assert banned not in conf, f"{where}: frps config sets {banned}"
+/** What the hosted and the self-hosted stack share: the frps service and the PREVIEW_* values of the app containers. */
+function checkStack({ services, configs }, where) {
+  const { frps } = services
+  const conf = configs.frps.content
+  assert.equal(frps.image, 'fatedier/frps:v0.72.1', where)
+  assert(frps.profiles.includes('previews'), where)
+  assert(!frps.ports?.length, `${where}: frps publishes a port`)
+  for (const line of ['bindPort = 7000', 'vhostHTTPPort = 8080', 'subDomainHost = "preview.example.test"',
+    'allowPorts = [{ single = 1 }]', 'addr = "nginx:80"',
+    'path = "/_preview/frps/dummy-plugin-secret"', 'ops = ["Login", "NewProxy", "CloseProxy"]']) {
+    assert(conf.includes(line), `${where}: frps config misses ${line}`)
+  }
+  for (const banned of ['webServer', 'vhostHTTPSPort', 'auth.token', 'tcpmuxHTTPConnectPort', 'kcpBindPort', 'quicBindPort']) {
+    assert(!conf.includes(banned), `${where}: frps config sets ${banned}`)
+  }
+  for (const name of ['deploy', 'php', 'cron']) {
+    const e = services[name].environment
+    assert.equal(e.PREVIEW_DOMAIN, 'preview.example.test', `${where}: ${name}`)
+    assert.deepEqual([e.PREVIEW_APP_URL, e.PREVIEW_ROUTE_LIMIT, e.PREVIEW_BANDWIDTH], ['https://app.example.test', '5', '1MB'], `${where}: ${name}`)
+  }
+}
+// `docker compose config` keeps the `$$` escape; the container gets a single `$`.
+const labelsOf = service => Object.fromEntries(Object.entries(service.labels).map(([key, value]) => [key, value.replaceAll('$$', () => '$')]))
 
-check_frps(s["frps"], c["configs"]["frps"]["content"], "hosted")
-for name in ("deploy", "php", "cron"):
-    e = s[name]["environment"]
-    assert e["PREVIEW_DOMAIN"] == "preview.example.test", name
-    assert e["PREVIEW_PLUGIN_SECRET"] == "dummy-plugin-secret", name
-    assert (e["PREVIEW_APP_URL"], e["PREVIEW_ROUTE_LIMIT"], e["PREVIEW_BANDWIDTH"]) == ("https://app.example.test", "5", "1MB"), name
-# `docker compose config` keeps the `$$` escape; the container gets a single `$`.
-labels = {k: v.replace("$$", "$") for k, v in s["nginx"]["labels"].items()}
-r = "traefik.http.routers.dummy-stack"
-assert labels[f"{r}-previews.rule"] == "HostRegexp(`^[a-z0-9-]+\\.preview.example.test$`)", labels.get(f"{r}-previews.rule")
-assert labels[f"{r}-frp.rule"] == "Host(`frp.preview.example.test`)"
-assert int(labels[f"{r}-frp.priority"]) > len(labels[f"{r}-previews.rule"]), "the frp host loses to the wildcard"
-assert labels["traefik.http.services.dummy-stack-previews.loadbalancer.server.port"] == "8081"
-assert labels["traefik.http.services.dummy-stack-frp.loadbalancer.server.port"] == "8082"
-assert labels[f"{r}.service"] == "dummy-stack", "the app router does not name its service"
-for name in ("previews", "frp"):
-    assert labels[f"{r}-{name}.tls.certresolver"] == "letsencrypt-dns", name
-    assert labels[f"{r}-{name}.tls.domains[0].main"] == "preview.example.test", name
-    assert labels[f"{r}-{name}.tls.domains[0].sans"] == "*.preview.example.test", name
+const hosted = JSON.parse(read(process.env.PREVIEWS_JSON))
+checkStack(hosted, 'hosted')
+for (const name of ['deploy', 'php', 'cron']) assert.equal(hosted.services[name].environment.PREVIEW_PLUGIN_SECRET, 'dummy-plugin-secret', name)
+let labels = labelsOf(hosted.services.nginx)
+const r = 'traefik.http.routers.dummy-stack'
+assert.equal(labels[`${r}-previews.rule`], 'HostRegexp(`^[a-z0-9-]+\\.preview.example.test$`)')
+assert.equal(labels[`${r}-frp.rule`], 'Host(`frp.preview.example.test`)')
+assert(Number(labels[`${r}-frp.priority`]) > labels[`${r}-previews.rule`].length, 'the frp host loses to the wildcard')
+assert.equal(labels['traefik.http.services.dummy-stack-previews.loadbalancer.server.port'], '8081')
+assert.equal(labels['traefik.http.services.dummy-stack-frp.loadbalancer.server.port'], '8082')
+assert.equal(labels[`${r}.service`], 'dummy-stack', 'the app router does not name its service')
+for (const name of ['previews', 'frp']) {
+  assert.equal(labels[`${r}-${name}.tls.certresolver`], 'letsencrypt-dns', name)
+  assert.equal(labels[`${r}-${name}.tls.domains[0].main`], 'preview.example.test', name)
+  assert.equal(labels[`${r}-${name}.tls.domains[0].sans`], '*.preview.example.test', name)
+}
 
-conf = open("docker/nginx/previews.conf").read()
-for needle in ("listen 8081;", "listen 8082;", "auth_request /_bakers_gate;", "error_page 401 = @gate_redirect;",
-               'proxy_set_header Authorization "";', "proxy_set_header Cookie $gate_cookie;",
-               # Relative gate redirects: else nginx sends http://host:8081/ behind TLS.
-               "absolute_redirect off;",
-               "proxy_hide_header X-Robots-Tag;", 'add_header X-Robots-Tag "noindex, nofollow" always;',
-               "location = /~!frp", "resolver 127.0.0.11"):
-    assert needle in conf, f"previews.conf misses {needle}"
-assert "COPY --chown=root docker/nginx/previews.conf /etc/nginx/conf.d/previews.conf" in open("Dockerfile").read()
+const conf = read('docker/nginx/previews.conf')
+for (const needle of ['listen 8081;', 'listen 8082;', 'auth_request /_bakers_gate;', 'error_page 401 = @gate_redirect;',
+  'proxy_set_header Authorization "";', 'proxy_set_header Cookie $gate_cookie;',
+  // Relative gate redirects: else nginx sends http://host:8081/ behind TLS.
+  'absolute_redirect off;',
+  'proxy_hide_header X-Robots-Tag;', 'add_header X-Robots-Tag "noindex, nofollow" always;',
+  'location = /~!frp', 'resolver 127.0.0.11']) {
+  assert(conf.includes(needle), `previews.conf misses ${needle}`)
+}
+assert(read('Dockerfile').includes('COPY --chown=root docker/nginx/previews.conf /etc/nginx/conf.d/previews.conf'), 'the image misses previews.conf')
 
-toml = open("komodo/bakers.toml").read()
-stacks = {m.group(1): m.group(0) for m in re.finditer(r'name = "([^"]+)".*?(?=\n\[\[stack|\Z)', toml, re.S)}
-preview_stacks = {"bakers-prod", "bakers-develop"}
-for name, stack in stacks.items():
-    if name not in preview_stacks:
-        assert "previews" not in stack, f"{name} runs previews"
-        continue
-    assert "COMPOSE_PROFILES=docs,previews" in stack and "docker-compose.previews.yml" in stack, name
-    domain = re.search(r"^PREVIEW_DOMAIN=(\S+)$", stack, re.M).group(1)
-    assert domain != "bakers.build" and not domain.endswith(".bakers.build"), f"{name}: preview zone {domain} is inside bakers.build"
-    assert "PREVIEW_PLUGIN_SECRET=[[" in stack, f"{name}: the plugin secret is not a Komodo variable"
+for (const [stack, name] of read('komodo/bakers.toml').matchAll(/name = "([^"]+)".*?(?=\n\[\[stack|$)/gs)) {
+  if (!['bakers-prod', 'bakers-develop'].includes(name)) {
+    assert(!stack.includes('previews'), `${name} runs previews`)
+    continue
+  }
+  assert(stack.includes('COMPOSE_PROFILES=docs,previews') && stack.includes('docker-compose.previews.yml'), name)
+  const domain = stack.match(/^PREVIEW_DOMAIN=(\S+)$/m)[1]
+  assert(domain !== 'bakers.build' && !domain.endsWith('.bakers.build'), `${name}: preview zone ${domain} is inside bakers.build`)
+  assert(stack.includes('PREVIEW_PLUGIN_SECRET=[['), `${name}: the plugin secret is not a Komodo variable`)
+}
 
-# Self-hosted: the same frps under the profile, and a Traefik overlay with a DNS-01 wildcard.
-src = "docker/compose"
-work = tempfile.mkdtemp()
-for f in ("docker-compose.yml", "traefik.yml", "previews.yml", ".env.example"):
-    shutil.copy(f"{src}/{f}", work)
-example = open(f"{work}/.env.example").read()
-values = dict(BAKERS_VERSION="1.2.3", DOMAIN="app.example.test", ADMIN_EMAIL="admin@example.test",
-    DB_PASSWORD="dummy-pw", DB_ROOT_PASSWORD="dummy-root-pw", HASH_SALT="dummy-salt",
-    MAIL_SMTP_DSN="smtp://smtp.example.test:587", MAIL_FROM_ADDRESS="sender@example.test",
-    PREVIEW_DOMAIN="preview.example.test", PREVIEW_PLUGIN_SECRET="dummy-plugin-secret",
-    PREVIEW_DNS_PROVIDER="cloudflare", PREVIEW_APP_URL="https://app.example.test", PREVIEW_ROUTE_LIMIT="5",
-    PREVIEW_BANDWIDTH="1MB")
-for key in ("PREVIEW_DOMAIN", "PREVIEW_PLUGIN_SECRET", "PREVIEW_DNS_PROVIDER", "PREVIEW_APP_URL", "PREVIEW_ROUTE_LIMIT", "PREVIEW_BANDWIDTH"):
-    assert re.search(rf"^#? ?{key}=", example, re.M), f".env.example does not name {key}"
-lines = [l for l in example.splitlines() if not re.match(r"^[A-Z_][A-Z0-9_]*=", l) or l.split("=")[0] not in values]
-open(f"{work}/.env", "w").write("\n".join(lines + [f"{k}={v}" for k, v in values.items()]) + "\n")
-env = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", work)}
-cmd = ["docker", "compose", "--project-name", "bakers-operator", "-f", "docker-compose.yml", "-f", "traefik.yml", "-f", "previews.yml"]
-r = subprocess.run(cmd + ["--profile", "previews", "config", "--format", "json"], cwd=work, env=env, capture_output=True, text=True)
-assert r.returncode == 0, r.stderr
-c = json.loads(r.stdout)
-s = c["services"]
-check_frps(s["frps"], c["configs"]["frps"]["content"], "self-hosted")
-for name in ("deploy", "php", "cron"):
-    assert s[name]["environment"]["PREVIEW_DOMAIN"] == "preview.example.test", name
-    e = s[name]["environment"]
-    assert (e["PREVIEW_APP_URL"], e["PREVIEW_ROUTE_LIMIT"], e["PREVIEW_BANDWIDTH"]) == ("https://app.example.test", "5", "1MB"), name
-labels = {k: v.replace("$$", "$") for k, v in s["nginx"]["labels"].items()}
-assert labels["traefik.http.routers.bakers-previews.rule"] == "HostRegexp(`^[a-z0-9-]+\\.preview.example.test$`)"
-assert labels["traefik.http.routers.bakers-frp.rule"] == "Host(`frp.preview.example.test`)"
-assert labels["traefik.http.routers.bakers-previews.tls.certresolver"] == "dns"
-assert labels["traefik.http.routers.bakers-previews.tls.domains[0].sans"] == "*.preview.example.test"
-command = s["traefik"]["command"]
-assert "--certificatesresolvers.dns.acme.dnschallenge.provider=cloudflare" in command, command
-base = subprocess.run(["docker", "compose", "--project-name", "bakers-operator", "-f", "docker-compose.yml", "-f", "traefik.yml", "config", "--format", "json"],
-    cwd=work, env=env, capture_output=True, text=True)
-assert base.returncode == 0, base.stderr
-assert set(json.loads(base.stdout)["services"]["traefik"]["command"]) <= set(command), "previews.yml drops a Traefik flag of traefik.yml"
-assert open(f"{src}/previews.yml").read() in open("docs/self-hosting/previews.md").read(), "docs/self-hosting/previews.md does not show previews.yml verbatim"
-shutil.rmtree(work)
-PYTEST
+// Self-hosted: the same frps under the profile, and a Traefik overlay with a DNS-01 wildcard.
+const src = 'docker/compose'
+const work = mkdtempSync(`${tmpdir()}/bakers-operator-`)
+for (const file of ['docker-compose.yml', 'traefik.yml', 'previews.yml']) copyFileSync(`${src}/${file}`, `${work}/${file}`)
+const example = read(`${src}/.env.example`)
+const values = { BAKERS_VERSION: '1.2.3', DOMAIN: 'app.example.test', ADMIN_EMAIL: 'admin@example.test',
+  DB_PASSWORD: 'dummy-pw', DB_ROOT_PASSWORD: 'dummy-root-pw', HASH_SALT: 'dummy-salt',
+  MAIL_SMTP_DSN: 'smtp://smtp.example.test:587', MAIL_FROM_ADDRESS: 'sender@example.test',
+  PREVIEW_DOMAIN: 'preview.example.test', PREVIEW_PLUGIN_SECRET: 'dummy-plugin-secret',
+  PREVIEW_DNS_PROVIDER: 'cloudflare', PREVIEW_APP_URL: 'https://app.example.test', PREVIEW_ROUTE_LIMIT: '5',
+  PREVIEW_BANDWIDTH: '1MB' }
+for (const key of Object.keys(values).filter(name => name.startsWith('PREVIEW_'))) {
+  assert(new RegExp(`^#? ?${key}=`, 'm').test(example), `.env.example does not name ${key}`)
+}
+const lines = example.split('\n').filter(line => !(line.match(/^([A-Z_][A-Z0-9_]*)=/)?.[1] in values))
+writeFileSync(`${work}/.env`, `${[...lines, ...Object.entries(values).map(([key, value]) => `${key}=${value}`)].join('\n')}\n`)
+function rendered(...args) {
+  const result = spawnSync('docker', ['compose', '--project-name', 'bakers-operator', '-f', 'docker-compose.yml', '-f', 'traefik.yml', ...args, 'config', '--format', 'json'],
+    { cwd: work, env: { PATH: process.env.PATH, HOME: process.env.HOME ?? work }, encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+  return JSON.parse(result.stdout)
+}
+const own = rendered('-f', 'previews.yml', '--profile', 'previews')
+checkStack(own, 'self-hosted')
+labels = labelsOf(own.services.nginx)
+assert.equal(labels['traefik.http.routers.bakers-previews.rule'], 'HostRegexp(`^[a-z0-9-]+\\.preview.example.test$`)')
+assert.equal(labels['traefik.http.routers.bakers-frp.rule'], 'Host(`frp.preview.example.test`)')
+assert.equal(labels['traefik.http.routers.bakers-previews.tls.certresolver'], 'dns')
+assert.equal(labels['traefik.http.routers.bakers-previews.tls.domains[0].sans'], '*.preview.example.test')
+const { command } = own.services.traefik
+assert(command.includes('--certificatesresolvers.dns.acme.dnschallenge.provider=cloudflare'), command.join(' '))
+assert(rendered().services.traefik.command.every(flag => command.includes(flag)), 'previews.yml drops a Traefik flag of traefik.yml')
+assert(read('docs/self-hosting/previews.md').includes(read(`${src}/previews.yml`)), 'docs/self-hosting/previews.md does not show previews.yml verbatim')
+rmSync(work, { recursive: true })
+JSTEST
 pass "previews profile: frps http-only behind the nginx gate, wildcard routes, prod on its own zone"
 
 # bakers ships no Headscale: a workspace brings its own. No stack renders one or a part of it, and

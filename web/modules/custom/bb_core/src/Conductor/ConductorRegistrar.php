@@ -22,7 +22,8 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  * A heartbeat is authoritative: it (re)creates the owner's conductor by
  * conductor_id if it is missing (healed after a delete/wipe), refreshes its
  * lease timestamps and load, links it to a bb_machine host row, and brings
- * it online. Concurrent-run capacity is written on the machine only.
+ * it online. Concurrent-run capacity is written on the machine only. It never
+ * enables a disabled conductor or machine.
  */
 final class ConductorRegistrar {
 
@@ -200,7 +201,7 @@ final class ConductorRegistrar {
     if (in_array($attrs['daemon'] ?? NULL, ['none', 'installed', 'running'], TRUE)) {
       $machine->set('daemon', $attrs['daemon']);
     }
-    $machine->save();
+    ConductorActivity::saveKeepingStored($machine);
 
     $conductor = $existing ?? $this->create($owner, $conductorId, $projectId, $attrs);
 
@@ -220,12 +221,12 @@ final class ConductorRegistrar {
     elseif ($conductor->isNew()) {
       $conductor->set('reported_load', 0);
     }
-    $conductor->set('machine', $machine->id());
+    $conductor->set('machine', $machine);
     foreach ($this->refreshableValues($attrs) as $field => $value) {
       $conductor->set($field, $value);
     }
     $conductor->setStatus('online');
-    $conductor->save();
+    ConductorActivity::saveKeepingStored($conductor);
 
     $this->recomputeMachineLoad($machine);
     return $conductor;
@@ -275,7 +276,7 @@ final class ConductorRegistrar {
     $conductor->setStatus('offline');
     $conductor->set('lease_expires_at', $this->time->getRequestTime());
     $conductor->set('reported_load', 0);
-    $conductor->save();
+    ConductorActivity::saveKeepingStored($conductor);
     $machine = $conductor->getMachine();
     if ($machine instanceof BbMachineInterface) {
       $this->recomputeMachineLoad($machine);
@@ -388,7 +389,7 @@ final class ConductorRegistrar {
       }
     }
     $machine->setCurrentLoad($sum);
-    $machine->save();
+    ConductorActivity::saveKeepingStored($machine);
   }
 
   /**

@@ -136,4 +136,18 @@ final class MachineRemovalGuardTest extends ClaimKernelTestBase {
     ));
   }
 
+  /**
+   * Account deletion turns the machine and each of its runners off.
+   */
+  public function testDisableTurnsMachineAndRunnersOff(): void {
+    $this->guard->disable($this->machine);
+    $etm = $this->container->get('entity_type.manager');
+    $machine = $etm->getStorage('bb_machine')->loadUnchanged($this->machine->id());
+    $conductor = $etm->getStorage('bb_conductor')->loadUnchanged($this->conductor->id());
+    self::assertInstanceOf(BbMachineInterface::class, $machine);
+    self::assertInstanceOf(BbConductorInterface::class, $conductor);
+    self::assertFalse($machine->isPublished());
+    self::assertFalse($conductor->isPublished());
+  }
+
 }

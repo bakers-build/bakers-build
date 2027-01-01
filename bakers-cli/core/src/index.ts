@@ -119,6 +119,7 @@ export { resolveModuleEslintStyle } from './cli/resolve-module.js';
 export {
   BB_PACKAGE,
   checkForUpdate,
+  compareVersions,
   declineUpdate,
   defaultUpdateCachePath,
   fetchLatestVersion,
@@ -201,6 +202,7 @@ export {
   alive,
   defaultProcProbe,
   defaultRunProcessProbe,
+  findRunProcesses,
   killRunProcesses,
   type ProcessIdentity,
   type ProcessProbe,

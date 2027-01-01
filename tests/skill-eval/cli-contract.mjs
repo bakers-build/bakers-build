@@ -326,7 +326,7 @@ export async function runSimulator(simulation, calls) {
     writeFileSync(fixture, JSON.stringify({ simulation }));
     const requests = [{ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2024-11-05' } },
       ...calls.map((call, i) => ({ jsonrpc: '2.0', id: i + 1, method: 'tools/call', params: call }))];
-    const result = spawnSync('python3', ['-B', join(here, 'tool-server.py'), '--fixture', fixture, '--trace', join(root, 'trace.jsonl')],
+    const result = spawnSync(process.execPath, [join(here, 'tool-server.mjs'), '--fixture', fixture, '--trace', join(root, 'trace.jsonl')],
       { input: `${requests.map(r => JSON.stringify(r)).join('\n')}\n`, encoding: 'utf8', timeout: 30000 });
     if (result.status !== 0) throw new Error(`SIMULATOR: exit ${result.status}: ${result.stderr}`);
     return result.stdout.trim().split('\n').slice(1).map(line => JSON.parse(JSON.parse(line).result.content[0].text));

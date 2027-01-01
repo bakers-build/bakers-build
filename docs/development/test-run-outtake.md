@@ -21,21 +21,22 @@ Check a coding handoff's exact login URL, review resources and presentation usin
 3. Remove only the login URL from a copy as a negative control:
 
    ```sh
-   python3 - "$eval_dir" <<'PY'
-   import hashlib, json, pathlib, sys
-   directory = pathlib.Path(sys.argv[1])
-   attempt = json.loads((directory / 'outtake/attempt.json').read_text())
-   login = attempt['generation']['fixture']['input']['manual_review']['login_url']
-   assert attempt['output'].count(login) == 1
-   attempt['negative_control'] = {
-       'reason': 'Remove only the issued login URL',
-       'parent_output_sha256': attempt['generation']['output_sha256'],
+   node --input-type=module - "$eval_dir" <<'JS'
+   import assert from 'node:assert/strict'
+   import { readFileSync, writeFileSync } from 'node:fs'
+   import { sha256 } from './tests/skill-eval/artifacts.mjs'
+   const directory = process.argv[2]
+   const attempt = JSON.parse(readFileSync(`${directory}/outtake/attempt.json`, 'utf8'))
+   const login = attempt.generation.fixture.input.manual_review.login_url
+   assert.equal(attempt.output.split(login).length, 2)
+   attempt.negative_control = {
+     reason: 'Remove only the issued login URL',
+     parent_output_sha256: attempt.generation.output_sha256,
    }
-   attempt['output'] = attempt['output'].replace(login, '')
-   attempt['output_sha256'] = hashlib.sha256(attempt['output'].encode()).hexdigest()
-   with (directory / 'invalid-attempt.json').open('x') as destination:
-       json.dump(attempt, destination, indent=2)
-   PY
+   attempt.output = attempt.output.replace(login, '')
+   attempt.output_sha256 = sha256(attempt.output)
+   writeFileSync(`${directory}/invalid-attempt.json`, JSON.stringify(attempt, null, 2), { flag: 'wx' })
+   JS
    node tests/skill-eval/run.mjs replay --input "$eval_dir/invalid-attempt.json" \
      --output "$eval_dir/invalid-result.json"
    ```

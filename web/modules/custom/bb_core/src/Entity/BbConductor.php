@@ -6,6 +6,7 @@ namespace Drupal\bb_core\Entity;
 
 use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
+use Drupal\Core\Entity\EntityPublishedTrait;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Session\AccountInterface;
@@ -13,6 +14,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\entity\EntityPermissionProvider;
 use Drupal\bb_core\Access\BbConductorAccessControlHandler;
 use Drupal\bb_core\Access\BbOwnerGrantQueryAccessHandler;
+use Drupal\bb_core\Field\AvailabilityItemList;
 use Drupal\bb_core\Field\ConductorAssignmentEffectiveItemList;
 use Drupal\bb_core\Field\ReferenceCountItemList;
 use Drupal\bb_core\Form\BbConductorActionForm;
@@ -41,7 +43,7 @@ use Drupal\user\EntityOwnerTrait;
   label_collection: new TranslatableMarkup('bakers.build runners'),
   label_singular: new TranslatableMarkup('bakers.build runner'),
   label_plural: new TranslatableMarkup('bakers.build runners'),
-  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'label' => 'label', 'owner' => 'owner_user_id'],
+  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'label' => 'label', 'owner' => 'owner_user_id', 'published' => 'active'],
   handlers: [
     'access' => BbConductorAccessControlHandler::class,
     // Narrowed to the account's OG read scope by
@@ -86,6 +88,7 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
   // BbConductorOwner constraint, so ownerBaseFieldDefinitions() is
   // deliberately not called — it would overwrite both.
   use EntityOwnerTrait;
+  use EntityPublishedTrait;
   use BbBaseFieldsTrait;
 
   /**
@@ -226,6 +229,13 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
       ->setDescription(new TranslatableMarkup('The assignment setting in force and its source.'))
       ->setComputed(TRUE)
       ->setClass(ConductorAssignmentEffectiveItemList::class);
+    // The badge of a runner that gets no work.
+    $fields['availability'] = BaseFieldDefinition::create('list_string')
+      ->setLabel(new TranslatableMarkup('Availability'))
+      ->setSetting('allowed_values', AvailabilityItemList::LABELS)
+      ->setComputed(TRUE)
+      ->setClass(AvailabilityItemList::class)
+      ->setInternal(TRUE);
     // The Board row's active ticket count.
     $fields['open_tickets'] = BaseFieldDefinition::create('integer')
       ->setLabel(new TranslatableMarkup('Open tickets'))
@@ -274,6 +284,13 @@ final class BbConductor extends BbContentEntityBase implements BbConductorInterf
       static fn (array $item): string => (string) ($item['value'] ?? ''),
       $this->get('states')->getValue(),
     )));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function isActive(): bool {
+    return $this->isPublished() && $this->getMachine()?->isPublished() !== FALSE;
   }
 
   /**

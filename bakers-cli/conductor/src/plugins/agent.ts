@@ -112,6 +112,11 @@ export function matchesEnvDeny(
  */
 export interface AgentRunIdentity {
   sessionId: string;
+  /**
+   * Open the existing conversation `sessionId` instead of beginning one; only
+   * with {@link BbAgent.resumesConversation}, and with an empty prompt.
+   */
+  resume?: boolean;
   startedAt?: string | number | Date;
   /**
    * The run's full deterministic attempt-id family (BB-473 review round 4,
@@ -151,6 +156,8 @@ export interface PluginLaunch {
    * `host` when the run uses the person's own config dir instead.
    */
   home: 'built' | 'reused' | 'host';
+  /** Plugin id to the version in use and its marketplace commit, `1.2.0 (d6cdb810)`. */
+  versions?: Record<string, string>;
   /** Differences from the declaration left unchanged, logged at run start. */
   warnings?: string[];
   /** Trust checks this run skips, for the run's `plugins` log entry. */
@@ -226,6 +233,12 @@ export interface BbAgent extends AgentRuntimeInfo {
    * thread needs that; without it a thread ends with that reason.
    */
   readonly holdsConversation?: boolean;
+  /**
+   * True when `launchCommand` follows {@link AgentRunIdentity.resume} and
+   * `sessionExists` finds the conversation. An ended thread of any other agent
+   * cannot be resumed.
+   */
+  readonly resumesConversation?: boolean;
   /** Prepare configuration in a private run home without runtime-specific flags. */
   prepareRun?(
     context: AgentRunContext,
@@ -234,8 +247,8 @@ export interface BbAgent extends AgentRuntimeInfo {
   readonly pluginsDisabled?: boolean;
   /**
    * Install the project's plugin marketplaces into `home` with the harness's
-   * own commands (once; see `ensureHome`) and return how a run in it
-   * launches. Called before every launch, in every security mode. Throws,
+   * own commands, bring them to the current commit of each `ref` (see
+   * `ensurePlugins`) and return how a run in it launches. Called before every launch, in every security mode. Throws,
    * naming the plugin and the harness output, when the install fails.
    */
   installPlugins?(
@@ -243,6 +256,8 @@ export interface BbAgent extends AgentRuntimeInfo {
     home: string,
     /** The run's picked {@link secretEnv} values, for a token login. */
     secrets?: Readonly<Record<string, string>>,
+    /** The run's workspace, for plugin entries that belong to its project. */
+    workspacePath?: string,
   ): Promise<PluginLaunch>;
   /**
    * How the conductor treats ticket/project env_vars whose names match
@@ -272,7 +287,8 @@ export interface BbAgent extends AgentRuntimeInfo {
   readonly transcriptDir?: string;
   /**
    * Build the full agent CLI invocation for a bakers.build prompt. With an empty
-   * prompt, returns the bare launch command (no prompt argument).
+   * prompt, returns the bare launch command (no prompt argument), except for a
+   * resume, which keeps every other argument.
    *
    * `run`, when given (BB-473), lets an agent that supports pinning its own
    * session/transcript id do so at launch (e.g. `claude --session-id

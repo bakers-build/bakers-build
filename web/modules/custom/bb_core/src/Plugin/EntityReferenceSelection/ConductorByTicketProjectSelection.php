@@ -8,6 +8,7 @@ use Drupal\Core\Entity\Attribute\EntityReferenceSelection;
 use Drupal\Core\Entity\Plugin\EntityReferenceSelection\DefaultSelection;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\bb_core\Conductor\ConductorActivity;
 use Drupal\bb_core\Conductor\ConductorOwnerAccess;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
@@ -67,7 +68,7 @@ class ConductorByTicketProjectSelection extends DefaultSelection {
       ? $entity->get('conductor_id')->target_id
       : NULL;
 
-    $activeAndProject = $query->andConditionGroup()->condition('active', TRUE);
+    $activeAndProject = ConductorActivity::condition($this->entityTypeManager, $query);
     if ($entity !== NULL) {
       $projectId = $entity->get('project_id')->target_id;
       $hasProject = $projectId !== NULL && $projectId !== '';
@@ -109,9 +110,9 @@ class ConductorByTicketProjectSelection extends DefaultSelection {
     }
     $projectId = (int) $projectId;
     $storage = $this->entityTypeManager->getStorage('bb_conductor');
-    $ids = $storage->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('active', TRUE)
+    $query = $storage->getQuery()->accessCheck(FALSE);
+    $ids = $query
+      ->condition(ConductorActivity::condition($this->entityTypeManager, $query))
       ->condition('project_id', $projectId)
       ->execute();
     $eligible = [];

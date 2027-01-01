@@ -33,6 +33,9 @@ install:
   # Ticket activities and their opt-in mails; an account's mail settings row
   # is written only when it saves its notifications page.
   - bb_activity
+  # Which ticket, run, thread or comment changed since a client last asked; the
+  # claim of a runner asks it too.
+  - bb_change_log
   # Signed webhooks per project, group or workspace, fed by ticket activities.
   - bb_webhook
   # The island link layer (BB-398). Path-based custom code, not a composer

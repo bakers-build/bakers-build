@@ -56,6 +56,8 @@ final class TicketClaimRules implements RunClaimRulesInterface {
    *   Checks the project and the conductor owner's access to it.
    * @param \Drupal\bb_core\Claim\ThreadBranchHold $threadBranch
    *   Whether an open thread works on the ticket's branch.
+   * @param \Drupal\bb_core\Claim\ProjectChangesInterface|null $changes
+   *   Learns of a taken place, which no entity hook tells.
    */
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -65,6 +67,7 @@ final class TicketClaimRules implements RunClaimRulesInterface {
     private readonly EventDispatcherInterface $dispatcher,
     private readonly ClaimProjectGuard $projectGuard,
     private readonly ThreadBranchHold $threadBranch,
+    private readonly ?ProjectChangesInterface $changes = NULL,
   ) {
   }
 
@@ -96,7 +99,11 @@ final class TicketClaimRules implements RunClaimRulesInterface {
    * unclassified, no workflow yet) and all that hold a place on its machine,
    * by priority, then creation time.
    */
-  public function candidates(BbConductorInterface $conductor, int $project_id, array $exclude): array {
+  public function candidates(BbConductorInterface $conductor, int $project_id, array $exclude, ?array $changed = NULL): array {
+    $only = $changed === NULL ? NULL : $this->affectedTickets($project_id, $changed);
+    if ($only === []) {
+      return [];
+    }
     $storage = $this->entityTypeManager->getStorage('bb_ticket');
     $query = $storage->getQuery()
       ->accessCheck(FALSE)
@@ -121,6 +128,9 @@ final class TicketClaimRules implements RunClaimRulesInterface {
       ->sort('id', 'DESC');
     if ($exclude !== []) {
       $query->condition('uuid', $exclude, 'NOT IN');
+    }
+    if ($only !== NULL) {
+      $query->condition('id', $only, 'IN');
     }
     // Include classified tickets assigned to this conductor, plus unclassified
     // tickets (no workflow) that any conductor may qualify. A configured state
@@ -152,6 +162,31 @@ final class TicketClaimRules implements RunClaimRulesInterface {
     ));
     usort($candidates, self::compareCandidates(...));
     return $candidates;
+  }
+
+  /**
+   * The changed tickets and those a changed ticket or thread held back.
+   *
+   * @param int $project_id
+   *   The project.
+   * @param array<string, list<int>> $changed
+   *   Changed entity ids by entity type.
+   *
+   * @return list<int>
+   *   Ticket ids.
+   */
+  private function affectedTickets(int $project_id, array $changed): array {
+    $tickets = $changed['bb_ticket'] ?? [];
+    $query = fn (string $field, array $values): array => $this->entityTypeManager->getStorage('bb_ticket')->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('project_id', $project_id)
+      ->condition('closed', 0)
+      ->condition($field, $values, 'IN')
+      ->execute();
+    $blocked = $tickets === [] ? [] : $query('blocked_by', $tickets);
+    $branches = $this->threadBranch->branches($changed['bb_thread'] ?? []);
+    $held = $branches === [] ? [] : $query('branch_name', $branches);
+    return array_values(array_unique(array_map('intval', [...$tickets, ...$blocked, ...$held])));
   }
 
   /**
@@ -286,6 +321,7 @@ final class TicketClaimRules implements RunClaimRulesInterface {
       ...array_values($ticket->getCacheTagsToInvalidate()),
       ...array_values($ticket->getEntityType()->getListCacheTags()),
     ]);
+    $this->changes?->changed('bb_ticket', [(int) $ticket->id()]);
   }
 
   /**

@@ -176,9 +176,9 @@ final class ConductorDeactivationReassigner {
       // query that can never resolve a project-matching candidate.
       return self::REASSIGN_STRANDED;
     }
-    $candidateIds = $this->entityTypeManager->getStorage('bb_conductor')->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('active', TRUE)
+    $query = $this->entityTypeManager->getStorage('bb_conductor')->getQuery()->accessCheck(FALSE);
+    $candidateIds = $query
+      ->condition(ConductorActivity::condition($this->entityTypeManager, $query))
       ->condition('owner_user_id', $conductor->get('owner_user_id')->target_id)
       ->condition('project_id', $projectId)
       ->condition('id', $conductor->id(), '<>')

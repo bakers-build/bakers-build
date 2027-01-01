@@ -25,6 +25,11 @@ export interface ThreadRow {
 export interface ThreadDetail extends ThreadRow {
   /** Why its run failed; '' when it did not. */
   reason: string;
+  /** What its agent starts with; '' without one. */
+  context: string;
+  /** The path of the worktree it left behind, and why; '' without one. */
+  worktree: string;
+  worktreeReason: string;
 }
 
 const text = (value: unknown, absent = '—'): string =>
@@ -113,12 +118,19 @@ export async function readThread(
   const thread = await siteTools(services)('bakers_thread_read', {
     thread: id,
   });
-  return { ...toRow(thread), reason: text(thread.reason, '') };
+  return {
+    ...toRow(thread),
+    reason: text(thread.reason, ''),
+    context: text(thread.context, ''),
+    worktree: text(thread.worktree, ''),
+    worktreeReason: text(thread.worktree_reason, ''),
+  };
 }
 
 /** What a new thread is created with; labels by name, as the site takes them. */
 export interface ThreadCreateValues {
   title: string;
+  context: string;
   labels: readonly string[];
   worktree: boolean;
 }
@@ -127,13 +139,14 @@ export interface ThreadCreateValues {
 export async function createThread(
   services: Services,
   runnerId: string,
-  { title, labels, worktree }: ThreadCreateValues,
+  { title, context, labels, worktree }: ThreadCreateValues,
   ticketId?: string,
 ): Promise<{ id: string; startError?: string }> {
   const call = siteTools(services);
   const { uuid } = await call('bakers_thread_create', {
     conductor: runnerId,
     title,
+    ...(context ? { context } : {}),
     ...(ticketId ? { ticket: ticketId } : {}),
     ...(labels.length > 0 ? { labels } : {}),
     ...(worktree ? { worktree } : {}),
@@ -149,4 +162,34 @@ export async function createThread(
 
 export async function endThread(services: Services, id: string): Promise<void> {
   await siteTools(services)('bakers_thread_end', { thread: id });
+}
+
+/** The thread waits for its runner again, which then opens its conversation. */
+export async function resumeThread(
+  services: Services,
+  id: string,
+): Promise<void> {
+  await siteTools(services)('bakers_thread_resume', { thread: id });
+}
+
+/** What an edit changes; a value left out stays, an empty context is removed. */
+export interface ThreadChanges {
+  title?: string;
+  context?: string;
+}
+
+export async function updateThread(
+  services: Services,
+  id: string,
+  changes: ThreadChanges,
+): Promise<void> {
+  await siteTools(services)('bakers_thread_update', { thread: id, ...changes });
+}
+
+/** Removes the thread and its runs for good. */
+export async function deleteThread(
+  services: Services,
+  id: string,
+): Promise<void> {
+  await siteTools(services)('bakers_thread_delete', { thread: id });
 }

@@ -304,3 +304,38 @@ function bb_core_update_11019(): void {
     }
   }
 }
+
+/**
+ * Installs the context a thread starts with, none for existing threads.
+ */
+function bb_core_update_11020(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getFieldStorageDefinition('context', 'bb_thread') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_thread')['context'];
+    $manager->installFieldStorageDefinition('context', 'bb_thread', 'bb_core', $definition);
+  }
+}
+
+/**
+ * Lets machines be disabled, and makes the switch the published state.
+ *
+ * Runners and machines keep their state; every machine starts enabled.
+ */
+function bb_core_update_11021(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $types = \Drupal::entityTypeManager();
+  if ($manager->getFieldStorageDefinition('active', 'bb_machine') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_machine')['active'];
+    $manager->installFieldStorageDefinition('active', 'bb_machine', 'bb_core', $definition);
+  }
+  // A runner without a value never got work; its column becomes required.
+  \Drupal::database()->update('bb_conductor')
+    ->fields(['active' => 0])
+    ->isNull('active')
+    ->execute();
+  foreach (['bb_machine', 'bb_conductor'] as $type) {
+    $manager->updateEntityType($types->getDefinition($type));
+    $manager->updateFieldStorageDefinition($manager->getFieldStorageDefinition('active', $type));
+    $types->getStorage($type)->resetCache();
+  }
+}

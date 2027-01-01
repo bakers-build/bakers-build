@@ -18,6 +18,7 @@ export {
   resolveBbProjectContext,
 } from './bakers-project-context.js';
 export { callRunTool } from './commands/oven-tools.js';
+export { THREAD_BRANCH_PREFIX } from './core/base-branch.js';
 export {
   type AgentFootprint,
   type AgentModelApi,
@@ -62,10 +63,17 @@ export {
 } from './plugins/agent-args.js';
 export {
   ensureHome,
+  ensurePlugins,
   homeKey,
   homePath,
+  type InstalledPlugin,
   lock,
   type MarketplaceDeclaration,
+  type PluginHarness,
+  pluginCommand,
+  remoteCommits,
+  sameRepo,
+  updatePlugins,
   validateMarketplaces,
 } from './plugins/agent-home.js';
 export type { CommandRunOptions, EnvCommand } from './plugins/commands.js';
@@ -141,6 +149,7 @@ export type {
   AddonDefinitionV2,
   AddonRegistration,
   BbRemote,
+  ClaimEmpty,
   ClaimedRun,
   ClaimedRunBase,
   ClaimedThreadRun,
@@ -148,6 +157,7 @@ export type {
   ClaimWithheld,
   ConductorRegistration,
   ConductorStatus,
+  EarlierThreadRun,
   FinalizableRun,
   FrozenTicket,
   InboxMessage,

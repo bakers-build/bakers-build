@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Entity;
 
+use Drupal\Core\Entity\EntityPublishedInterface;
 use Drupal\Core\Session\AccountInterface;
 
 /**
@@ -12,9 +13,10 @@ use Drupal\Core\Session\AccountInterface;
  * A conductor is an agent registration that can claim and execute bakers.build
  * tickets. Each conductor has a unique conductor_id registration key, a
  * lifecycle status, and one or more states that determine which tickets it may
- * run. Concurrent-run capacity is owned by the linked bb_machine.
+ * run. Concurrent-run capacity is owned by the linked bb_machine. Unpublished
+ * means disabled.
  */
-interface BbConductorInterface extends BbContentEntityInterface {
+interface BbConductorInterface extends BbContentEntityInterface, EntityPublishedInterface {
 
   /**
    * Returns the unique conductor registration key.
@@ -51,6 +53,13 @@ interface BbConductorInterface extends BbContentEntityInterface {
    *   An indexed array of state machine names.
    */
   public function getStates(): array;
+
+  /**
+   * Whether this conductor gets work: it and its machine, if any, are enabled.
+   *
+   * ConductorActivity::condition() is the same rule for queries.
+   */
+  public function isActive(): bool;
 
   /**
    * Returns the host machine this conductor runs on, if linked.
