@@ -2,7 +2,8 @@
 
 The newest `acceptance` comment is the complete current list, one `- **Short name (AC1):** wording`
 per criterion. Publish it before `qualification`, also when description or `spec` holds the criteria;
-`qualification` links it. Every later state takes the criteria from it alone. Changed or incomplete later: [acceptance update](acceptance-update.md).
+`qualification` links it. Every later state takes the criteria from it alone.
+Changed or incomplete later: [acceptance update](acceptance-update.md).
 
 Sources: title, description and comments of the ticket and its origin issue. Each condition,
 scope limit or exception in any becomes an AC, or an Out of scope/assumption entry with its reason.
