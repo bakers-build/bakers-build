@@ -4,7 +4,7 @@
 # No ingress and no published ports: the runner reaches nginx and Mailpit on the stack network.
 services:
   init-perms:
-    command: sh -c "chown -R 1000:1000 /pf /privf /oauthkeys /bakers-test && chown 1000:1000 /tmpdir && chmod 1777 /tmpdir"
+    command: sh -c "chown -R 1000:1000 /pf /privf /oauthkeys /bakers-test && chown 1000:1000 /tmpdir /backups && chmod 1777 /tmpdir"
     volumes:
       - bakers_test:/bakers-test
 
@@ -24,15 +24,17 @@ services:
         bash /var/www/html/scripts/e2e/seed-test-world.sh
       '
 
-  # `drush deploy` imports config/sync, which must never reach the recipe world.
-  deploy:
-    command: "true"
+  # site.sh works on config/sync, which must never reach the recipe world.
+  site:
+    entrypoint: ["true"]
 
   # DDEV runs no cron either; a cron pass mid-run would change what scenarios read.
   cron:
     profiles: [cron]
 
   php:
+    # No site-wait.sh: the recipe world is not installed by site.sh.
+    command: ["sudo", "-E", "php-fpm"]
     environment:
       DRUSH_OPTIONS_URI: http://nginx
       MAIL_SMTP_DSN: smtp://mailpit:1025

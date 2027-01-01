@@ -87,13 +87,13 @@ render() {
 flag_of() {
   RENDER_FORMAT=json "$@" | node -e '
 const { services } = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
-const flags = ["php", "cron", "deploy", "install"].filter(name => name in services)
+const flags = ["php", "cron", "site", "install"].filter(name => name in services)
   .map(name => services[name].environment.FEATURE_FLAG_RUN_LOG_STORAGE ?? "unset")
 console.log([...new Set(flags)].sort().join(" "))
 '
 }
 [ "$(FEATURE_FLAG_RUN_LOG_STORAGE=1 flag_of render docker-compose.traefik.yml)" = "0" ] \
-  || fail "SaaS stack does not pin FEATURE_FLAG_RUN_LOG_STORAGE=0 on php, cron and deploy"
+  || fail "SaaS stack does not pin FEATURE_FLAG_RUN_LOG_STORAGE=0 on php, cron and site"
 [ "$(FEATURE_FLAG_RUN_LOG_STORAGE=1 flag_of render docker-compose.traefik.yml --profile install)" = "0" ] \
   || fail "SaaS install service does not pin the run-log flag off"
 pass "run-log storage flag is pinned off in SaaS"
@@ -135,11 +135,11 @@ const json = ['config', '--format', 'json']
 const c = rendered(required, ['--profile', 'install', ...json]) // no install profile: renders the same
 assert(!JSON.stringify(c).includes('BB_SELF_HOSTED'), 'the operator stack still sets a self-hosted mode switch')
 const s = c.services
-assert.deepEqual(Object.keys(s).sort(), ['cron', 'db', 'deploy', 'init-perms', 'nginx', 'php'])
+assert.deepEqual(Object.keys(s).sort(), ['cron', 'db', 'init-perms', 'nginx', 'php', 'site'])
 assert.equal(s.php.image, 'ghcr.io/bakers-build/bakers-build/php:1.2.3')
 assert.equal(s.nginx.image, 'ghcr.io/bakers-build/bakers-build/nginx:1.2.3')
 assert.equal(c.networks.internal.ipam.config[0].subnet, '172.30.42.0/24')
-for (const name of ['deploy', 'php', 'cron']) {
+for (const name of ['site', 'php', 'cron']) {
   const e = s[name].environment
   // Empty by default: settings.container.php then trusts any private-network proxy.
   assert.equal(e.TRUSTED_PROXY_SUBNET, '', name)
@@ -150,21 +150,53 @@ for (const name of ['deploy', 'php', 'cron']) {
 }
 assert(!s.db.ports?.length, 'db publishes a port')
 assert.deepEqual(s.nginx.ports.map(p => [p.host_ip, String(p.published), p.target]), [['127.0.0.1', '8080', 80]])
-assert.equal(s.deploy.environment.ADMIN_EMAIL, 'admin@example.test')
+assert.equal(s.site.environment.ADMIN_EMAIL, 'admin@example.test')
 for (const name of ['php', 'cron']) assert.equal(s[name].environment.MAIL_SMTP_DSN, 'smtp://smtp.example.test:587', name)
 
-const base = JSON.parse(read(process.env.BASE_JSON)).services
-const script = ['/var/www/html/scripts/deploy/site-deploy.sh']
-assert.deepEqual(s.deploy.command, script)
-assert.deepEqual(base.deploy.command, script, 'docker-compose.yml deploy does not run site-deploy.sh')
-assert.deepEqual(s.cron.command, ['/var/www/html/scripts/deploy/site-cron.sh'])
+const base = JSON.parse(read(process.env.BASE_JSON))
+const dir = '/var/www/html/scripts/deploy'
+/** The mount of /backups by service, as [type, source]. */
+const backupsOf = ({ services }) => Object.fromEntries(Object.entries(services).flatMap(([name, service]) =>
+  (service.volumes ?? []).filter(({ target }) => target === '/backups').map(({ type, source }) => [name, [type, source]])))
+for (const [where, stack] of [['hosted', base], ['self-hosted', c]]) {
+  const { site, php, cron, 'init-perms': perms } = stack.services
+  // `run --rm site backup` replaces the command only, so the image's own entrypoint still runs first.
+  assert.deepEqual(site.entrypoint, ['/docker-entrypoint.sh', `${dir}/site.sh`], where)
+  assert.deepEqual(site.command, ['install'], `${where}: \`up\` does more than install`)
+  assert.equal(site.environment.BACKUP_KEEP, '5', where)
+  // PHP and the scheduled tasks wait for `site update`; php-fpm starts as the image starts it.
+  assert.deepEqual(php.command, [`${dir}/site-wait.sh`, 'sudo', '-E', 'php-fpm'], where)
+  assert.equal(cron.command[0], `${dir}/site-wait.sh`, where)
+  for (const service of [php, cron]) assert.equal(service.depends_on.site.condition, 'service_completed_successfully', where)
+  // Dumps hold personal data: only the service that writes them and the one that sets the owner see them.
+  assert.deepEqual(backupsOf(stack), { 'init-perms': ['volume', 'backups'], site: ['volume', 'backups'] }, where)
+  assert('backups' in stack.volumes, where)
+  assert(perms.command.join(' ').includes('chown 1000:1000 /tmpdir /backups'), where)
+}
+assert.deepEqual(s.cron.command.slice(1), [`${dir}/site-cron.sh`])
+const ownDir = rendered({ ...required, BACKUP_DIR: '/srv/bakers-backups', BACKUP_KEEP: '9' }, json)
+assert.deepEqual(backupsOf(ownDir), { 'init-perms': ['bind', '/srv/bakers-backups'], site: ['bind', '/srv/bakers-backups'] })
+assert.equal(ownDir.services.site.environment.BACKUP_KEEP, '9')
+const hostedDir = spawnSync('docker', ['compose', '-f', 'docker-compose.yml', 'config', '--format', 'json'], { encoding: 'utf8', env: { ...process.env,
+  DOMAIN: 'dummy.example.test', DRUPAL_HASH_SALT: 'dummy-salt', REGISTRY_IMAGE_PHP: 'dummy/php', REGISTRY_IMAGE_NGINX: 'dummy/nginx', BACKUP_DIR: '/srv/hosted-backups' } })
+assert.equal(hostedDir.status, 0, hostedDir.stderr)
+assert.deepEqual(backupsOf(JSON.parse(hostedDir.stdout)).site, ['bind', '/srv/hosted-backups'])
+for (const name of ['BACKUP_DIR', 'BACKUP_KEEP']) assert(keys.includes(name), `missing in .env.example: ${name}`)
+// Komodo shuts down before it starts the new version; `site` is a one-shot service there.
+for (const stack of ['bakers-develop', 'bakers-prod']) {
+  const block = read('komodo/bakers.toml').split('[[stack]]').find(part => part.includes(`name = "${stack}"\n`))
+  assert.match(block, /^destroy_before_deploy = true$/m, stack)
+  assert.match(block, /^ignore_services +=\s*\["init-perms", "site"\]$/m, stack)
+}
+// Written after the source is copied: every build of changed code has an ID of its own.
+assert.match(read('Dockerfile'), /^COPY --chown=wodby \. \$\{APP_ROOT\}\n[^]*?^RUN cat \/proc\/sys\/kernel\/random\/uuid > \$\{APP_ROOT\}\/\.build-id$/m)
 // Operators read and fill these files; they speak of bakers, not of the framework underneath.
 assert(!/drupal|drush/i.test(example), '.env.example names Drupal or Drush')
 assert(!/drush/i.test(read(`${src}/docker-compose.yml`)), 'the operator compose file runs drush itself')
 
 for (const [name, value] of [['TRUSTED_PROXY_SUBNET', '172.18.0.0/16'], ['FEATURE_FLAG_RUN_LOG_STORAGE', '1']]) {
   const { services } = rendered({ ...required, [name]: value }, json)
-  for (const service of ['php', 'cron', 'deploy']) assert.equal(services[service].environment[name], value, `${service} ${name}`)
+  for (const service of ['php', 'cron', 'site']) assert.equal(services[service].environment[name], value, `${service} ${name}`)
 }
 
 for (const name of Object.keys(required)) {
@@ -193,7 +225,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 const { networks, services } = JSON.parse(readFileSync(process.env.BASE_JSON, 'utf8'))
 assert(!networks.internal.ipam?.config?.length, 'the hosted stack pins a subnet that may clash on a shared host')
-for (const name of ['deploy', 'install', 'php', 'cron']) {
+for (const name of ['site', 'install', 'php', 'cron']) {
   const e = services[name].environment
   assert.equal(e.DOMAIN, 'dummy.example.test', name)
   assert(!('TRUSTED_PROXY_SUBNET' in e), name)
@@ -214,74 +246,227 @@ for (const name of ['DOMAIN', 'DRUPAL_HASH_SALT']) {
 JSTEST
 pass "hosted stack requires DOMAIN and DRUPAL_HASH_SALT, pins no subnet and logs no debug"
 
-# site-deploy.sh installs only a reachable, empty database and updates only an installed one.
+# site.sh: `install` fills only a reachable, empty database, `backup` writes one complete dump,
+# `update` changes only an installed site. Stubbed clients, no Docker.
 node --input-type=module - <<'JSTEST'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-const work = mkdtempSync(`${tmpdir()}/bakers-deploy-`)
-const log = `${work}/drush.log`
-const stub = `${work}/drush`
-writeFileSync(stub, `#!/bin/sh
-echo "$*" >> "$LOG"
+import { gunzipSync } from 'node:zlib'
+const work = mkdtempSync(`${tmpdir()}/bakers-site-`)
+const [log, stored, buildFile, backups, bin] = ['calls.log', 'stored', 'build-id', 'backups', 'bin'].map(name => `${work}/${name}`)
+mkdirSync(bin)
+mkdirSync(backups)
+writeFileSync(buildFile, 'build-new\n')
+const stub = (name, body) => writeFileSync(`${bin}/${name}`, `#!/bin/sh\n${body}`, { mode: 0o755 })
+// The build ID the database stores lives in a file.
+stub('drush', `echo "$*" >> "$LOG"
 case "$1" in
   sql:query)
     [ "$DB_UP" = 1 ] || { echo "ERROR 2002: Can't connect to server" >&2; exit 1; }
-    case "$*" in *"'config'"*) echo "$HAS_CONFIG" ;; *) echo "$TABLES" ;; esac ;;
+    case "$*" in
+      *REPLACE*updating*) echo updating > "$STORED" ;;
+      *REPLACE*build-new*) echo build-new > "$STORED" ;;
+      *key_value*) cat "$STORED" ;;
+      *"'config'"*) echo "$HAS_CONFIG" ;;
+      *) echo "$TABLES" ;;
+    esac ;;
   *)
     echo "drush output for $*"; echo " [notice] Drupal says $*" >&2
     if [ -n "$FAIL_ON" ]; then case "$*" in *"$FAIL_ON"*) exit 1 ;; esac; fi ;;
 esac
-`, { mode: 0o755 })
-function run(dbUp, tables, hasConfig, { admin = 'admin@example.test', failOn = '', vpn = '' } = {}) {
+`)
+stub('mariadb-dump', `echo "mariadb-dump $*" >> "$LOG"
+[ "$MYSQL_PWD" = s3cret-pw ] || { echo "Access denied" >&2; exit 2; }
+echo "CREATE TABLE seeded;"
+case "$DUMP" in
+  error) echo "-- Dump completed on 2027-01-01"; echo "Got error: 2013: Lost connection" >&2; exit 3 ;;
+  cut) ;;
+  *) echo "-- Dump completed on 2027-01-01" ;;
+esac
+`)
+stub('mountpoint', '[ "$MOUNTED" = 1 ]\n')
+function run(command, dbUp, tables, hasConfig, { admin = 'admin@example.test', failOn = '', vpn = '', build = 'build-old', dump = '', mounted = '1', keep = '', path = bin } = {}) {
   writeFileSync(log, '')
-  const r = spawnSync('sh', ['scripts/deploy/site-deploy.sh'], { encoding: 'utf8', env: {
-    PATH: process.env.PATH, DRUSH: stub, LOG: log, OAUTH_KEYS: `${work}/keys`, DB_UP: dbUp, TABLES: tables, HAS_CONFIG: hasConfig,
-    ADMIN_EMAIL: admin, DOMAIN: 'app.example.test', FAIL_ON: failOn, VPN_DOMAIN: vpn } })
+  writeFileSync(stored, build && `${build}\n`)
+  const r = spawnSync('sh', ['scripts/deploy/site.sh', ...command ? [command] : []], { encoding: 'utf8', env: {
+    PATH: `${path}:${bin}:${process.env.PATH}`, DRUSH: `${bin}/drush`, LOG: log, STORED: stored, OAUTH_KEYS: `${work}/keys`, BUILD_ID_FILE: buildFile, BACKUPS: backups,
+    DB_UP: dbUp, TABLES: tables, HAS_CONFIG: hasConfig, DB_HOST: 'db', DB_USER: 'bakers', DB_PASSWORD: 's3cret-pw', DB_NAME: 'bakers', ...keep && { BACKUP_KEEP: keep },
+    ADMIN_EMAIL: admin, DOMAIN: 'app.example.test', FAIL_ON: failOn, VPN_DOMAIN: vpn, DUMP: dump, MOUNTED: mounted } })
   const out = r.stdout + r.stderr
+  const calls = readFileSync(log, 'utf8')
+  assert(!(out + calls).includes('s3cret-pw'), 'the password is in an argument or in the output')
   if (r.status === 0) {
     // Every line, an empty one included, carries the prefix.
     assert(!/^(?!\[bakers\] )[^]/m.test(out), out)
     assert(!/drush|drupal/i.test(out), out)
   }
-  return { ...r, out, calls: readFileSync(log, 'utf8') }
+  return { ...r, out, calls, build: readFileSync(stored, 'utf8').trim() }
 }
-let r = run('0', '0', '0')
-assert(r.status !== 0 && !r.calls.includes('site:install') && !r.calls.replaceAll('sql:query', '').includes('deploy'), r.out + r.calls)
-assert(r.stderr.includes("ERROR 2002: Can't connect to server"), 'an unreachable database shows why')
-r = run('1', '0', '0')
+const changes = calls => calls.split('\n').filter(line => line && !line.startsWith('sql:query') && !line.startsWith('simple-oauth:')).join('\n')
+
+// install, also what a plain `up` runs.
+for (const command of ['', 'install']) {
+  let r = run(command, '0', '0', '0')
+  assert(r.status !== 0 && !changes(r.calls), r.out + r.calls)
+  assert(r.stderr.includes("ERROR 2002: Can't connect to server"), 'an unreachable database shows why')
+  r = run(command, '1', '0', '0', { build: '' })
+  assert.equal(r.status, 0, r.stderr)
+  // drush hands the client a --defaults-file, so the image's my.cnf.d TLS opt-out never applies.
+  const queries = r.calls.split('\n').filter(line => line.startsWith('sql:query'))
+  assert(queries.length && queries.every(line => line.includes('--extra=--skip-ssl')), r.calls)
+  assert(r.calls.includes('site:install --existing-config --account-mail=admin@example.test\n'), r.calls)
+  assert(r.stdout.includes('admin@example.test') && !r.stdout.includes('account-pass'), r.stdout)
+  assert.equal(r.build, 'build-new', 'an installed database does not belong to its version')
+  assert(!r.calls.includes('mariadb-dump'), 'the first install makes a dump')
+  r = run(command, '1', '0', '0', { build: '', failOn: 'site:install' })
+  assert(r.status !== 0 && r.build === '', r.out)
+  r = run(command, '1', '0', '0', { admin: '' })
+  assert(r.status !== 0 && !r.calls.includes('site:install'), r.calls)
+  r = run(command, '1', '3', '0')
+  assert(r.status !== 0 && !changes(r.calls), r.calls)
+  // An installed site: nothing changes, and a pending update is named.
+  for (const build of ['', 'build-old', 'updating', 'build-new']) {
+    r = run(command, '1', '57', '1', { build })
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(changes(r.calls), '')
+    assert.equal(r.build, build)
+    assert.equal(r.stdout.includes('docker compose run --rm site update'), build !== 'build-new', r.stdout)
+  }
+}
+
+// update
+let r = run('update', '1', '57', '1')
 assert.equal(r.status, 0, r.stderr)
-// drush hands the client a --defaults-file, so the image's my.cnf.d TLS opt-out never applies.
-const queries = r.calls.split('\n').filter(line => line.startsWith('sql:query'))
-assert(queries.length && queries.every(line => line.includes('--extra=--skip-ssl')), r.calls)
-assert(r.calls.includes('site:install --existing-config --account-mail=admin@example.test\n'), r.calls)
-assert(r.stdout.includes('admin@example.test') && !r.stdout.includes('account-pass'), r.stdout)
-r = run('1', '0', '0', { admin: '' })
-assert(r.status !== 0 && !r.calls.includes('site:install'), r.calls)
-r = run('1', '57', '1')
-assert.equal(r.status, 0, r.stderr)
-assert(r.calls.includes('-y deploy') && !r.calls.includes('site:install'), r.calls)
-assert(!r.calls.includes('sql:dump'), 'the dump runs before the update, not inside it')
-r = run('1', '57', '1', { failOn: '-y deploy' })
+assert(r.calls.includes('-y deploy') && !r.calls.includes('site:install') && !r.calls.includes('pm:uninstall'), r.calls)
+assert(r.calls.indexOf('updating') < r.calls.indexOf('-y deploy'), 'the database is not marked before its first change')
+assert.equal(r.build, 'build-new')
+r = run('update', '1', '57', '1', { failOn: '-y deploy' })
 assert(r.status !== 0 && r.stderr.includes('drush output for -y deploy') && r.stderr.includes('[bakers] '), r.out)
+assert.equal(r.build, 'updating')
 // A failure while the development module is on still takes it off again.
 for (const step of ['-y devel-entity-updates', '-y config:import']) {
-  r = run('1', '57', '1', { failOn: step })
+  r = run('update', '1', '57', '1', { failOn: step })
   assert.notEqual(r.status, 0, `${step}: ${r.out}`)
   assert.equal(r.calls.trimEnd().split('\n').at(-1), '-y pm:uninstall devel_entity_updates devel', `${step}: ${r.calls}`)
 }
-r = run('1', '57', '1')
-assert(!r.calls.includes('pm:uninstall'), r.calls)
-r = run('1', '3', '0')
-assert(r.status !== 0 && !r.calls.includes('site:install') && !r.calls.includes('-y deploy'), r.calls)
+for (const state of [['0', '57', '1'], ['1', '0', '0'], ['1', '3', '0']]) {
+  r = run('update', ...state)
+  assert(r.status !== 0 && !changes(r.calls) && r.build === 'build-old', r.out + r.calls)
+}
 // No private network login client is written, even on a stack that still sets VPN_DOMAIN.
-for (const state of [['1', '57', '1'], ['1', '0', '0']]) {
-  r = run(...state, { vpn: 'vpn.example.test' })
+for (const args of [['update', '1', '57', '1'], ['install', '1', '0', '0']]) {
+  r = run(...args, { vpn: 'vpn.example.test' })
   assert(r.status === 0 && !r.calls.includes('vpn'), r.calls)
 }
+r = run('upgrade', '1', '57', '1')
+assert(r.status !== 0 && r.stderr.includes('install, backup or update') && !r.calls, r.out)
+
+// backup
+const dumps = () => readdirSync(backups).sort()
+const reset = (...names) => { rmSync(backups, { recursive: true, force: true }); mkdirSync(backups); for (const name of names) writeFileSync(`${backups}/${name}`, 'old') }
+const old = [1, 2, 3, 4, 5].map(day => `bakers-2026120${day}T000000Z.sql.gz`)
+chmodSync(backups, 0o755)
+r = run('backup', '1', '57', '1')
+assert.equal(r.status, 0, r.stderr)
+assert.equal(dumps().length, 1)
+const [name] = dumps()
+assert.match(name, /^bakers-\d{8}T\d{6}Z\.sql\.gz$/)
+assert(gunzipSync(readFileSync(`${backups}/${name}`)).includes('CREATE TABLE seeded;'))
+assert(r.stdout.includes(`${backups}/${name}`) && r.stdout.includes(`${statSync(`${backups}/${name}`).size} bytes`), r.stdout)
+assert.equal(statSync(backups).mode & 0o777, 0o700)
+assert.equal(statSync(`${backups}/${name}`).mode & 0o777, 0o600)
+assert(r.calls.includes('--single-transaction') && !changes(r.calls).replace(/^mariadb-dump.*$/m, ''), r.calls)
+assert.equal(r.build, 'build-old')
+
+// A write error: gzip stands in for a full disk.
+const full = `${work}/full`
+mkdirSync(full)
+writeFileSync(`${full}/gzip`, '#!/bin/sh\nhead -c 5\necho "gzip: No space left on device" >&2\nexit 1\n', { mode: 0o755 })
+for (const [options, reason] of [
+  [{ dump: 'error' }, 'Lost connection'], [{ dump: 'cut' }, 'incomplete'],
+  [{ path: full }, 'No space left on device'], [{ mounted: '0' }, 'not a mount'], [{ keep: '0' }, 'BACKUP_KEEP'], [{ keep: 'all' }, 'BACKUP_KEEP'],
+]) {
+  reset(...old, 'bakers-20261206T000000Z.sql.gz')
+  r = run('backup', '1', '57', '1', options)
+  assert.notEqual(r.status, 0, `${reason}: ${r.out}`)
+  assert(r.stderr.includes(reason), `${reason}: ${r.stderr}`)
+  assert(r.stderr.includes('[bakers] '), r.stderr)
+  assert.deepEqual(dumps(), [...old, 'bakers-20261206T000000Z.sql.gz'], `${reason}: a failed dump leaves a file or removes one`)
+}
+for (const state of [['0', '57', '1'], ['1', '0', '0']]) {
+  reset()
+  r = run('backup', ...state)
+  assert(r.status !== 0 && !dumps().length, r.out)
+}
+// The newest five stay; other files and a killed run's leftover are no dumps.
+reset(...old, 'notes.txt', 'bakers-20261206T000000Z.sql.gz.partial')
+r = run('backup', '1', '57', '1')
+assert.equal(r.status, 0, r.stderr)
+assert.equal(dumps().length, 6)
+assert(!existsSync(`${backups}/${old[0]}`) && existsSync(`${backups}/${old[1]}`) && existsSync(`${backups}/notes.txt`), dumps().join())
+reset(...old)
+r = run('backup', '1', '57', '1', { keep: '2' })
+assert.equal(dumps().length, 2)
+assert(existsSync(`${backups}/${old[4]}`), dumps().join())
+// After a failed update the dump made before it must survive every retry.
+reset(...old)
+r = run('backup', '1', '57', '1', { build: 'updating' })
+assert.equal(r.status, 0, r.stderr)
+assert.equal(dumps().length, 6)
+
+// The image with a compose file from before this service: stop before any change.
+writeFileSync(log, '')
+r = spawnSync('sh', ['scripts/deploy/site-deploy.sh'], { encoding: 'utf8', env: { PATH: process.env.PATH, DRUSH: `${bin}/drush`, LOG: log } })
+assert(r.status !== 0 && r.stderr.includes('docker-compose.yml') && !readFileSync(log, 'utf8'), r.stderr)
+rmSync(work, { recursive: true })
 JSTEST
-pass "site-deploy.sh installs only an empty database and updates only an installed site"
+pass "site.sh installs only an empty database, dumps completely or not at all, and updates only an installed site"
+
+# site-wait.sh starts its command only on a database of the image's own version.
+node --input-type=module - <<'JSTEST'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+function wait(answers, build = 'build-new\n') {
+  const work = mkdtempSync(`${tmpdir()}/bakers-wait-`)
+  // Each query takes the next answer; the last one stays.
+  writeFileSync(`${work}/mariadb`, `#!/bin/sh
+echo "$*" >> "$WORK/calls"
+answer=$(head -n 1 "$WORK/answers")
+[ "$(wc -l < "$WORK/answers")" = 1 ] || sed -i 1d "$WORK/answers"
+[ "$answer" != down ] || { echo "ERROR 2002: Can't connect" >&2; exit 1; }
+echo "$answer"
+`, { mode: 0o755 })
+  // The fifth pause stops a wait that would go on, as `docker compose down` does.
+  writeFileSync(`${work}/sleep`, '#!/bin/sh\n[ "$(wc -l < "$WORK/calls")" -lt 5 ] || kill -TERM "$PPID"\n', { mode: 0o755 })
+  writeFileSync(`${work}/calls`, '')
+  writeFileSync(`${work}/answers`, answers.map(answer => `${answer}\n`).join(''))
+  writeFileSync(`${work}/build-id`, build)
+  const r = spawnSync('sh', ['scripts/deploy/site-wait.sh', 'sh', '-c', 'echo "started $*"', 'x', 'a b'], { encoding: 'utf8', timeout: 20000,
+    env: { PATH: `${work}:${process.env.PATH}`, WORK: work, BUILD_ID_FILE: `${work}/build-id`, DB_HOST: 'db', DB_USER: 'bakers', DB_PASSWORD: 's3cret-pw', DB_NAME: 'bakers' } })
+  const calls = readFileSync(`${work}/calls`, 'utf8')
+  rmSync(work, { recursive: true })
+  assert(!(calls + r.stdout + r.stderr).includes('s3cret-pw'), 'the password is in an argument or in the output')
+  return { ...r, queries: calls.trimEnd().split('\n').length }
+}
+let r = wait(['build-new'])
+assert.equal(r.status, 0, r.stderr)
+assert.equal(r.stdout, 'started a b\n')
+for (const answer of ['build-old', 'updating', 'down', '']) {
+  r = wait([answer])
+  assert(r.status === 143 && !r.stdout.includes('started') && r.queries === 5, `${answer}: ${JSON.stringify(r)}`)
+  assert.equal(r.stdout.split('docker compose run --rm site update').length, 2, `${answer}: the command is not named exactly once`)
+}
+r = wait(['down', 'build-old', 'updating', 'build-new'])
+assert(r.status === 0 && r.queries === 4 && r.stdout.endsWith('started a b\n'), JSON.stringify(r))
+// An image without its ID never matches an empty answer.
+r = wait([''], '')
+assert(r.status === 1 && !r.stdout.includes('started'), r.stdout)
+JSTEST
+pass "site-wait.sh holds its command until the database was updated"
 
 # Every stack uses the same Traefik overlay; a second ingress overlay is drift. The preview
 # overlay only adds the preview routes on top of it.
@@ -381,7 +566,7 @@ function checkStack({ services, configs }, where) {
   for (const banned of ['webServer', 'vhostHTTPSPort', 'auth.token', 'tcpmuxHTTPConnectPort', 'kcpBindPort', 'quicBindPort']) {
     assert(!conf.includes(banned), `${where}: frps config sets ${banned}`)
   }
-  for (const name of ['deploy', 'php', 'cron']) {
+  for (const name of ['site', 'php', 'cron']) {
     const e = services[name].environment
     assert.equal(e.PREVIEW_DOMAIN, 'preview.example.test', `${where}: ${name}`)
     assert.deepEqual([e.PREVIEW_APP_URL, e.PREVIEW_ROUTE_LIMIT, e.PREVIEW_BANDWIDTH], ['https://app.example.test', '5', '1MB'], `${where}: ${name}`)
@@ -392,7 +577,7 @@ const labelsOf = service => Object.fromEntries(Object.entries(service.labels).ma
 
 const hosted = JSON.parse(read(process.env.PREVIEWS_JSON))
 checkStack(hosted, 'hosted')
-for (const name of ['deploy', 'php', 'cron']) assert.equal(hosted.services[name].environment.PREVIEW_PLUGIN_SECRET, 'dummy-plugin-secret', name)
+for (const name of ['site', 'php', 'cron']) assert.equal(hosted.services[name].environment.PREVIEW_PLUGIN_SECRET, 'dummy-plugin-secret', name)
 let labels = labelsOf(hosted.services.nginx)
 const r = 'traefik.http.routers.dummy-stack'
 assert.equal(labels[`${r}-previews.rule`], 'HostRegexp(`^[a-z0-9-]+\\.preview.example.test$`)')
@@ -474,8 +659,8 @@ for f in $shipped; do
 done
 own_work="$(mktemp -d)"
 cp docker/compose/docker-compose.yml docker/compose/traefik.yml "$own_work"
-# The example leaves the required values empty.
-sed -E 's/^([A-Z_]+)=$/\1=dummy/' docker/compose/.env.example > "$own_work/.env"
+# The example leaves the required values empty; BACKUP_DIR is optional and takes a path only.
+sed -E '/^BACKUP_DIR=/!s/^([A-Z_]+)=$/\1=dummy/' docker/compose/.env.example > "$own_work/.env"
 self_hosted() {
   docker compose --project-directory "$own_work" -p bakers-operator -f "$own_work/docker-compose.yml" -f "$own_work/traefik.yml" "$@" config
 }
@@ -492,14 +677,17 @@ rm -rf "$own_work"
 pass "no shipped stack, overlay, image stage or variable of a private network"
 
 # The merge gate's e2e overlay: no host port anywhere, the recipe world never runs
-# `drush deploy` (it imports config/sync), and the runner is opt-in by profile.
+# `site.sh` (it imports config/sync), and the runner is opt-in by profile.
 out="$(render docker/e2e/compose.yml --profile e2e)"
 echo "$out" | grep -qE '^\s+(ports|published):' && fail "e2e overlay publishes a host port"
 for service in install runner mailpit; do
   echo "$out" | grep -q "^  $service:" || fail "e2e overlay renders no $service service"
 done
-deploy_block="$(echo "$out" | awk '/^  deploy:/{f=1} f && /^  [a-z]/ && !/^  deploy:/{f=0} f')"
-echo "$deploy_block" | grep -q 'drush' && fail "e2e overlay still runs drush deploy on the recipe world"
+RENDER_FORMAT=json render docker/e2e/compose.yml --profile e2e | node -e '
+const { services: { site, php } } = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+if (site.entrypoint.join() !== "true") throw new Error("the e2e overlay runs site.sh on the recipe world")
+if (/site-wait/.test(php.command)) throw new Error("php waits for an update the recipe world never gets")
+' || fail "e2e overlay"
 if echo "$out" | grep -E 'DB_PASSWORD|DB_ROOT_PASSWORD|DRUPAL_HASH_SALT' | grep -Ev 'dummy'; then
   fail "e2e overlay: a secret-bearing line rendered without the injected dummy value"
 fi
@@ -542,7 +730,7 @@ if [ -n "$nginx_image" ] && command -v docker >/dev/null \
   nginx_ct="$(docker run -d "${nginx_args[@]}" "$nginx_image")"
   trap 'docker rm -f "$nginx_ct" >/dev/null 2>&1 || true' EXIT
   # Status code of one request from inside the container; php is unreachable, so a
-  # path nginx hands to PHP answers 502.
+  # path nginx hands to PHP answers with the update page.
   status_of() {
     docker exec "$nginx_ct" wget -S -O /dev/null "http://127.0.0.1$1" 2>&1 \
       | grep -o 'HTTP/[0-9.]* [0-9]*' | tail -1 | awk '{print $2}'
@@ -556,8 +744,16 @@ if [ -n "$nginx_image" ] && command -v docker >/dev/null \
   pass "the web installer answers 404 in the baked nginx config"
   # OIDC clients (Headscale) read the discovery document from Drupal, not a static file.
   code="$(status_of /.well-known/openid-configuration)"
-  [ "$code" = 502 ] || fail "/.well-known/openid-configuration answered ${code:-nothing}, want 502 (handed to PHP)"
+  [ "$code" = 503 ] || fail "/.well-known/openid-configuration answered ${code:-nothing}, want 503 (handed to PHP)"
   pass "the OIDC discovery document reaches Drupal"
+  # While PHP waits for the update, every method gets the page that reloads itself.
+  for method in GET POST PATCH; do
+    answer="$(docker exec "$nginx_ct" curl -si -X "$method" http://127.0.0.1/user/login | tr -d '\r')"
+    for want in '^HTTP/1.1 503 ' '^Retry-After: [0-9]' '^Cache-Control: no-store' '^Content-Type: text/html' 'http-equiv="refresh"' 'being updated'; do
+      grep -qi "$want" <<<"$answer" || fail "$method /user/login without PHP misses '$want': $answer"
+    done
+  done
+  pass "without PHP nginx answers 503 with the update page for every method"
 else
   echo "SKIP: nginx request check (no docker/image)"
 fi

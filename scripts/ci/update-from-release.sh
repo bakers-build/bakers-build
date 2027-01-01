@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Proves the update path on a real old site: installs the latest release image, seeds content,
-# swaps in this checkout's php image and deploys (updb + cim), then checks the data survived.
+# Proves the update path on a real old site: installs the latest release image, seeds content, runs
+# the four update steps with this checkout's php image, checks the data survived, then restores the
+# backup into an emptied database and finds the seeded content with the release image.
 # Only for disposable Docker hosts. `--self-check` tests the version lookup without Docker.
 # Env: RELEASE_VERSION (default: newest vX.Y.Z tag), BRANCH_IMAGE_PHP (default: built here),
 # UPDATE_REPORT_DIR (default: assets-ai/update-from-release), COMPOSER_AUTH (optional build secret).
@@ -124,10 +125,24 @@ if ($types->hasDefinition("bb_track_billing_sheet")) {
 echo "seeded\n";'
 
 export REGISTRY_IMAGE_PHP=$branch_image
-# The deploy service as production runs it: drush deploy (updb, cim), entity updates, cim.
-docker compose run --rm deploy 2>&1 | tee "$out/deploy.log"
+# The four steps of an update (docs/self-hosting/server.md).
+docker compose run --rm site backup 2>&1 | tee "$out/backup.log"
+backup=$(sed -n 's/.*backup complete: \([^ ]*\) .*/\1/p' "$out/backup.log")
+[ -n "$backup" ] || { echo "the log names no backup" >&2; exit 1; }
+in_site() { local tool=$1; shift; docker compose run --rm --no-deps -T --entrypoint "$tool" site "$@"; }
+modes=$(in_site stat -c '%a %u' /backups "$backup" | tr '\n' ' ')
+[ "$modes" = "700 1000 600 1000 " ] || { echo "the backup is readable by others: $modes" >&2; exit 1; }
+docker compose down
+docker compose up -d php cron
+serves() { docker compose exec -T php nc -z 127.0.0.1 9000; }
+sleep 15
+if serves; then echo "PHP serves before the update" >&2; exit 1; fi
+docker compose logs php | grep 'docker compose run --rm site update' >/dev/null || { echo "the log does not name the update command" >&2; exit 1; }
+docker compose run --rm site update 2>&1 | tee "$out/update.log"
 # A display import that exhausts memory can still leave drush exiting 0 on some paths.
-if grep -q 'Allowed memory size' "$out/deploy.log"; then echo "deploy ran out of memory" >&2; exit 1; fi
+if grep -q 'Allowed memory size' "$out/update.log"; then echo "update ran out of memory" >&2; exit 1; fi
+for _ in $(seq 30); do if serves; then break; fi; sleep 2; done
+serves || { echo "PHP does not serve after the update" >&2; exit 1; }
 drush php:eval '
 $types = \Drupal::entityTypeManager();
 user_load_by_name("update-member") ?: throw new \RuntimeException("member lost");
@@ -203,3 +218,19 @@ foreach (["billed" => ["single"], "draft" => []] as $kind => $fees) {
   }
 }
 echo "update checks passed\n";'
+
+# The documented restore: the previous version on an emptied database.
+docker compose down
+export REGISTRY_IMAGE_PHP=$release_image
+docker compose up -d --wait db
+docker compose exec -T db sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE $MYSQL_DATABASE; CREATE DATABASE $MYSQL_DATABASE"'
+in_site gunzip -c "$backup" | docker compose exec -T db sh -c 'exec mysql --max-allowed-packet=1G -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'
+drush php:eval '
+$types = \Drupal::entityTypeManager();
+user_load_by_name("update-member") ?: throw new \RuntimeException("member not restored");
+$types->getStorage("bb_project")->loadByProperties(["key" => "UPD"]) ?: throw new \RuntimeException("project not restored");
+$tickets = $types->getStorage("bb_ticket")->loadByProperties(["identifier" => "UPD-1"]);
+$runs = $types->getStorage("bb_run")->loadByProperties(["ticket_id" => (reset($tickets) ?: throw new \RuntimeException("ticket not restored"))->id()]);
+$run = reset($runs) ?: throw new \RuntimeException("run not restored");
+$run->getErrorLog() === "update error log" ?: throw new \RuntimeException("run log not restored");
+echo "restore checks passed\n";'
