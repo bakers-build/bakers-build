@@ -133,7 +133,7 @@ final class AccountHeaderSource extends SourcePluginBase implements ContainerFac
   private function actions(BbProjectInterface $project, Account $account): array {
     // Also when it shows no button: a page loaded earlier may still post one.
     $build = ['form' => $this->forms->getForm(AccountActionsForm::class, $account)];
-    if (!$account->get('active')->value) {
+    if (!$account->isPublished()) {
       return $build;
     }
     $page = Url::fromRoute('bb_track.account_page', [

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_ticket_trigger\Entity;
 
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\EntityPublishedInterface;
 use Drupal\bb_core\Entity\BbContentEntityInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
@@ -20,7 +21,7 @@ use Drupal\user\UserInterface;
  * `last_ticket_id`) is written only through recordOutcome() by
  * \Drupal\bb_ticket_trigger\TicketTrigger\TicketTriggerRunner.
  */
-interface BbTicketTriggerInterface extends BbContentEntityInterface {
+interface BbTicketTriggerInterface extends BbContentEntityInterface, EntityPublishedInterface {
 
   /**
    * The outcome values of `last_status`.
@@ -55,11 +56,6 @@ interface BbTicketTriggerInterface extends BbContentEntityInterface {
    * The type plugin, or an UnavailableTriggerType stand-in.
    */
   public function getTypePlugin(): BbTicketTriggerTypeInterface;
-
-  /**
-   * Whether the trigger is active (not paused).
-   */
-  public function isEnabled(): bool;
 
   /**
    * The execution identity, or NULL when none is set.

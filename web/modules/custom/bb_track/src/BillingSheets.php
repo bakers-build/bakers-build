@@ -96,7 +96,7 @@ final class BillingSheets {
       if ($account->get('billing_type')->value === 'non_billable') {
         throw new \InvalidArgumentException('A non-billable account has no billing sheets.');
       }
-      if (!$account->get('active')->value) {
+      if (!$account->isPublished()) {
         throw new \InvalidArgumentException('An archived account gets no billing sheet.');
       }
       $open = $this->openWorklogIds((int) $account->id(), $from, $to);
@@ -191,7 +191,7 @@ final class BillingSheets {
    */
   public function proposal(Account $account): ?array {
     $type = $account->get('billing_type')->value;
-    if (!$account->get('active')->value || $type === 'non_billable') {
+    if (!$account->isPublished() || $type === 'non_billable') {
       return NULL;
     }
     $fees = array_filter($this->fees->fees($account), static fn (array $fee): bool => $fee['due'] && $fee['sheet'] === NULL);

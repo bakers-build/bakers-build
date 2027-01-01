@@ -6,6 +6,8 @@ namespace Drupal\bb_track\Entity;
 
 use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\Core\Entity\ContentEntityBase;
+use Drupal\Core\Entity\EntityPublishedInterface;
+use Drupal\Core\Entity\EntityPublishedTrait;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -28,6 +30,7 @@ use Drupal\bb_track\Storage\AccountStorage;
     'id' => 'id',
     'uuid' => 'uuid',
     'label' => 'name',
+    'published' => 'active',
   ],
   handlers: [
     'storage' => AccountStorage::class,
@@ -40,7 +43,9 @@ use Drupal\bb_track\Storage\AccountStorage;
   // wrote back could be stale and get saved over a newer link.
   persistent_cache: FALSE,
 )]
-final class Account extends ContentEntityBase {
+final class Account extends ContentEntityBase implements EntityPublishedInterface {
+
+  use EntityPublishedTrait;
 
   /**
    * Set by AccountFees, which alone changes a release or drops fees.
@@ -108,7 +113,7 @@ final class Account extends ContentEntityBase {
    */
   public function isArchivedInStorage(): bool {
     $stored = $this->isNew() ? NULL : $this->entityTypeManager()->getStorage('bb_track_account')->loadUnchanged($this->id());
-    return $stored instanceof self && !$stored->get('active')->value;
+    return $stored instanceof self && !$stored->isPublished();
   }
 
 }

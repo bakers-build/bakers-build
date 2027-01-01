@@ -50,8 +50,8 @@ final class AccountGuard {
     if ($default && $tickets !== []) {
       throw new \DomainException('The project default cannot be linked to tickets.');
     }
-    if (!$billing_account->get('active')->value) {
-      if ($default && $original instanceof Account && $original->get('active')->value) {
+    if (!$billing_account->isPublished()) {
+      if ($default && $original instanceof Account && $original->isPublished()) {
         throw new \DomainException('Make another billing account the default before archiving this one.');
       }
       return;

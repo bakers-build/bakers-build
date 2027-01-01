@@ -88,7 +88,7 @@ final class WebhookProvisionerTest extends WebhookJsonApiTestBase {
     ]));
     self::assertSame(200, $status, (string) json_encode($document['errors'] ?? []));
     $stored = $this->reload($uuid);
-    self::assertFalse($stored->isEnabled());
+    self::assertFalse($stored->isPublished());
     self::assertSame(str_repeat('r', 64), $stored->getSecret());
 
     [$status] = $this->jsonApi('DELETE', $path, $token);

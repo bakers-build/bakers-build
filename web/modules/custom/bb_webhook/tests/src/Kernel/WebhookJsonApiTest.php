@@ -80,7 +80,7 @@ final class WebhookJsonApiTest extends WebhookJsonApiTestBase {
     self::assertSame('renamed', $stored->label());
     self::assertSame('https://hooks.example.com/renamed', $stored->getUrl());
     self::assertSame(str_repeat('s', 64), $stored->getSecret());
-    self::assertFalse($stored->isEnabled());
+    self::assertFalse($stored->isPublished());
 
     $other_group = $this->createEntity('bb_group', [
       'name' => 'Other customer',
@@ -96,6 +96,35 @@ final class WebhookJsonApiTest extends WebhookJsonApiTestBase {
       self::assertSame(422, $status, "PATCH of $field is rejected");
     }
     self::assertSame((int) $this->fixture('a', 'bb_group')->id(), (int) $this->reload($webhook->uuid())->get('group_id')->target_id);
+  }
+
+  /**
+   * A disabled webhook is read, listed, filtered and enabled again.
+   */
+  public function testDisabledWebhookIsReadableAndCanBeEnabled(): void {
+    $webhook = $this->newWebhook('a', ['enabled' => FALSE]);
+    $webhook->save();
+    $path = self::PATH . '/' . $webhook->uuid();
+    [$status, $document] = $this->jsonApi('GET', $path, $this->leads['a']);
+    self::assertSame(200, $status, (string) json_encode($document));
+    self::assertFalse($document['data']['attributes']['enabled']);
+    self::assertSame(403, $this->jsonApi('GET', $path, $this->leads['b'])[0]);
+    foreach ([[], ['filter' => ['enabled' => 0]]] as $query) {
+      [, $document] = $this->jsonApi('GET', self::PATH, $this->leads['a'], NULL, $query);
+      self::assertSame([$webhook->uuid()], array_column($document['data'], 'id'), (string) json_encode($query));
+      [, $document] = $this->jsonApi('GET', self::PATH, $this->leads['b'], NULL, $query);
+      self::assertSame([], $document['data'] ?? []);
+    }
+
+    [$status, $document] = $this->jsonApi('PATCH', $path, $this->leads['a'], $this->patchDocument($webhook->uuid(), ['enabled' => TRUE]));
+    self::assertSame(200, $status, (string) json_encode($document));
+    self::assertTrue($document['data']['attributes']['enabled']);
+    self::assertTrue((bool) $this->reload($webhook->uuid())->get('enabled')->value);
+
+    // No value is off, as it always was.
+    [$status, $document] = $this->jsonApi('PATCH', $path, $this->leads['a'], $this->patchDocument($webhook->uuid(), ['enabled' => NULL]));
+    self::assertSame(200, $status, (string) json_encode($document));
+    self::assertFalse((bool) $this->reload($webhook->uuid())->get('enabled')->value);
   }
 
   /**

@@ -148,7 +148,7 @@ final class TicketTemplateInstantiator {
       throw new TemplateNotFoundException(sprintf('No ticket template with UUID %s.', $template->uuid()));
     }
     $this->checkAccess($actor);
-    if (!$template->isEnabled()) {
+    if (!$template->isPublished()) {
       throw new TemplateNotFoundException(sprintf('Template %s is disabled.', $template->uuid()));
     }
   }

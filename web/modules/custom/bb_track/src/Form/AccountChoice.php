@@ -40,7 +40,7 @@ final class AccountChoice {
     $options = [];
     foreach ($accounts as $id => $account) {
       $label = (string) $account->label();
-      if (!$account->get('active')->value) {
+      if (!$account->isPublished()) {
         $label .= ' (' . t('archived') . ')';
       }
       $options[(string) $id] = $label;

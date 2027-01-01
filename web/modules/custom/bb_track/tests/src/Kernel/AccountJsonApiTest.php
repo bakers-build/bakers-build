@@ -411,6 +411,41 @@ final class AccountJsonApiTest extends WorkTimeTestBase {
   }
 
   /**
+   * A reader of the project still reads and lists archived accounts.
+   */
+  public function testArchivedAccountIsReadable(): void {
+    $account = $this->createAccount('Archived', 'HARV-6');
+    $account->set('active', FALSE)->save();
+    $stranger = $this->createUser();
+    $collection = '/jsonapi/bb_track_account/bb_track_account';
+    [$status, $document] = $this->jsonApi('GET', $collection . '/' . $account->uuid(), $this->peer);
+    self::assertSame(200, $status, (string) json_encode($document));
+    self::assertFalse($document['data']['attributes']['active']);
+    self::assertSame(403, $this->jsonApi('GET', $collection . '/' . $account->uuid(), $stranger)[0]);
+    [$status, $document] = $this->jsonApi('GET', $collection, $this->peer);
+    self::assertSame(200, $status, (string) json_encode($document));
+    self::assertContains($account->uuid(), array_column($document['data'], 'id'));
+    [, $document] = $this->jsonApi('GET', $collection, $stranger);
+    self::assertNotContains($account->uuid(), array_column($document['data'] ?? [], 'id'));
+  }
+
+  /**
+   * An account patched to no value is archived, as it always was.
+   */
+  public function testNoValueArchives(): void {
+    $account = $this->createAccount('No value', 'HARV-8');
+    [$status, $document] = $this->jsonApi('PATCH', '/jsonapi/bb_track_account/bb_track_account/' . $account->uuid(), $this->employee, [
+      'data' => [
+        'type' => 'bb_track_account--bb_track_account',
+        'id' => $account->uuid(),
+        'attributes' => ['active' => NULL],
+      ],
+    ]);
+    self::assertSame(200, $status, (string) json_encode($document));
+    self::assertSame('0', $this->reload($account)->get('active')->value);
+  }
+
+  /**
    * Reads expose external_id and the billing terms.
    */
   public function testReadExposesExternalIdAndTerms(): void {
