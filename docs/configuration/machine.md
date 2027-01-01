@@ -1,6 +1,6 @@
 # Machine
 
-The private file `machine.config.js` identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists machines at `/user/{user}/machines`, those of a team's service accounts on the team's **Machines** tab; a row opens View (its tickets, UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment, [Private network](/self-hosting/vpn#a-person-s-machine), [SSH user](/self-hosting/vpn#_4-choose-the-ssh-user), also for a service account's workspace admins). The heartbeat creates a machine; Settings offers **Delete** (runners never used) or **Disable**. The Overview lists its runners. **Restart runs** (owner only; machine or runner row) lists covered tickets; **OK** restarts each afresh. `bakers ui`: `r` on a machine/runner Overview.
+The private file `machine.config.js` identifies one execution host and owns its preview-tunnel policy, agent harnesses and agent routes. The web UI lists machines at `/user/{user}/machines`, those of a team's service accounts on the team's **Machines** tab; a row opens View (its tickets, UUID, max parallel, current load) and, for the owner holding `update own bb_machine`, **Settings** (name, max parallel, assignment, [Private network](/self-hosting/vpn#a-person-s-machine), [SSH user](/self-hosting/vpn#_4-choose-the-ssh-user), also for a service account's workspace admins). The heartbeat creates a machine; Settings offers **Delete** (runners never used) and [**Disable machine**](#disable-a-machine). The Overview lists its runners. **Restart runs** (owner only; machine or runner row) lists covered tickets; **OK** restarts each afresh. `bakers ui`: `r` on a machine/runner Overview.
 
 ## Location
 
@@ -69,6 +69,15 @@ Assigning means setting a runner on a ticket or template. The machine's **Assign
 | `forbid` | The owner only; nobody else, administrators included. |
 
 New machines start with `forbid`; those older than this setting have `allow`. Only the owner changes it, on the machine's web UI **Settings**; `machine.config.js` and the CLI never write it, so re-registering keeps it. A runner can override it ([Runners](/configuration/project/runners-and-variants#who-may-assign-this-runner)). `bakers_user_read`, `bakers_machine_list` and `bakers_conductor_list` show the value ([Tools](/cli/tools)).
+
+## Disable a machine
+
+**Settings → Disable machine** stops every runner of the machine taking work, also one that registers later. Its page then offers **Enable machine**. An agent does the same with `bakers_machine_update` ([Tools](/cli/tools)).
+
+- **Who may:** the owner; for a service account's machine also an Admin of its workspace, with or without a seat in its teams. Nobody else may disable a person's machine, instance administrators excepted.
+- **Open tickets** move to the owner's newest enabled runner in the same project on another machine, or lose their runner. Work already in flight goes on, so a machine in use can be disabled, but not deleted.
+- **Enabling** returns each runner to its own state; one that was [disabled itself](/configuration/project/runners-and-variants) stays disabled. Tickets do not move back.
+- **Lists** in the web UI mark the machine *Disabled* and its runners *Machine disabled*. The tools leave both out unless asked. A heartbeat or a new registration never enables anything.
 
 ## Preview-link tunnels
 

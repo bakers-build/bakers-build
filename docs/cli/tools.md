@@ -66,9 +66,10 @@ Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and ret
 | `bakers_project_create` | `group`, `name`; optional `teams`, `description`, `repository`, `coder_config` | Create a project |
 | `bakers_project_update` | `project`; `repository` (`url`, `default_branch`, `branch_convention`) or `key` | Change repository or prefix (new tickets only); needs `edit bb_project` or `update own bb_project` |
 | `bakers_environment_create`, `_update`, `_delete` | `project`, `environment`, `name`, `branch`, `base_url` | Manage environments |
-| `bakers_conductor_list` | `project` | Runners with status, `machine` (machine_id), `owner`, `assignment`, `autostart` and `executor` |
-| `bakers_conductor_update` | `conductor`, `autostart` | Set [daemon](/addons/daemon) autostart; owner only |
-| `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid` | Visible machines: `machine_id`, `label`, `connection_url` (direct or private), `max_parallel`, `tickets_taken`, `current_load`, `assignment` and `daemon` state |
+| `bakers_conductor_list` | `project`; optional `include_disabled` | Enabled runners with status, `active`, `machine` (machine_id), `owner`, `assignment`, `autostart` and `executor` |
+| `bakers_conductor_update` | `conductor`; `autostart`, `active` or both | Set [daemon](/addons/daemon) autostart, owner only; disable or enable, also for an Admin of the service account's workspace |
+| `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid`, `include_disabled` | Visible enabled machines: `machine_id`, `label`, `connection_url` (direct or private), `max_parallel`, `tickets_taken`, `current_load`, `assignment`, `daemon` state and `active` |
+| `bakers_machine_update` | `machine` (UUID), `active` | [Disable or enable a machine](/configuration/machine#disable-a-machine); its owner, or an Admin of the service account's workspace |
 | `bakers_thread_list`, `_read`, `_create`, `_start`, `_end`, `_resume` | `project`, `ticket`; `conductor`, `title`, `context`, `worktree`; or `thread`; `labels` (`_create`, `_start`) | [Threads](/get-started/daily-work/talk-about-a-ticket) (`reason`, `branch`, `context`); owner-only writes |
 | `bakers_thread_update` | `thread`; any of `title`, `ticket`, `context` | `ticket` and `context` only while `new`, `""` clears |
 | `bakers_thread_delete` | `thread` | Delete it, `new` or `ended`, with its runs; returns a kept `worktree` |

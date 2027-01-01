@@ -145,11 +145,12 @@ the machine within a minute, while the sync runs; its device stays in Headscale 
 SSH signs everyone in as one existing local user, the **SSH user** in the machine's *Settings*. A new
 machine starts with the user its runner works as, or `bakers` if that is `root`, no plain name or not
 reported. Then only the owner sets it on a person's machine, only a workspace admin on a service
-account's, never `root`.
+account's, never `root`. An admin without a seat in the account's teams sees the machine, but the network
+does not let them reach it.
 
 ::: warning
-Everyone who sees a service account's machine gets this user's rights, on a new machine the runner user's
-at once, including access to the runners' tokens. The account's token can
+Every developer of a service account's teams gets this user's rights on its machine, on a new machine the
+runner user's at once, including access to the runners' tokens. The account's token can
 delete a machine and register it again, or a new one, with any user but `root`.
 :::
 
