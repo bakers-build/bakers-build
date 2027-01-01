@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityListBuilder;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
+use Drupal\bb_core\Field\AvailabilityItemList;
 use Drupal\bb_core\Form\BbRestartRunsForm;
 use Drupal\bb_core\Run\RunInterventions;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -42,6 +43,7 @@ final class BbConductorListBuilder extends EntityListBuilder {
     return [
       'label' => $this->t('Label'),
       'status' => $this->t('Status'),
+      'availability' => $this->t('Availability'),
     ] + parent::buildHeader();
   }
 
@@ -53,6 +55,7 @@ final class BbConductorListBuilder extends EntityListBuilder {
     return [
       'label' => $entity->label(),
       'status' => $entity->getStatus(),
+      'availability' => AvailabilityItemList::labelOf($entity),
     ] + parent::buildRow($entity);
   }
 
