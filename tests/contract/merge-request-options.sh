@@ -182,7 +182,7 @@ check 'AC-3 the ## Merge section says forge_merge guarantees its properties' \
 # makes "unchanged" a fact rather than an intention: a gate is added or dropped only together with this file,
 # and the trailer is what the release batch is computed from.
 
-check 'AC-3 unchanged: exactly five numbered gates survive' five_gates
+check 'exactly five numbered gates' five_gates
 check 'AC-3 unchanged: explicit merge authorization is a caller input' \
   has "$MERGE_INPUT" 'explicit merge authorization, obtained or reused by the caller.'
 check 'AC-3 unchanged: gates block done' \
@@ -195,6 +195,8 @@ check 'AC-3 unchanged: incomplete or failed required pipeline jobs block' \
   has "$MERGE_GATES_FLAT" 'including required manual jobs. Red, running or pending required jobs block.'
 check 'gate 3 an open person check blocks the merge under every label' \
   hasre "$MERGE_GATES" '^3\. No person.s check open, under every label:'
+check 'gate 3 counts a yes only when the decision asked for the check first' \
+  has "$MERGE_GATES_FLAT" 'a yes to a decision that asked them to do the check before answering. A plan approval, or an acceptance that only announced the check, is neither.'
 check 'AC-3 unchanged: gate 4 No merge conflict' \
   hasre "$MERGE_GATES" '^4\. No merge conflict; MR mergeable against its target\.'
 check 'AC-3 unchanged: gate 5 Merge call succeeds' \

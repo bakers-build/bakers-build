@@ -29,5 +29,5 @@ transitions to `review`.
 
 In [review](../bb-workflow/references/review.md), the verdict needs no confirmation. `OK` merges
 once the handoff holds the user's acceptance or "no acceptance due"; otherwise ask for it. A check only a person can do that is still open holds the
-merge: give it to the assignee as their one task and stop; with the acceptance due too, ask one decision that names the check. Any other failed
+merge: give it to the assignee as their one task and stop; with the acceptance due too, ask one decision that asks to do the check before answering. Any other failed
 merge gate goes back to `working` if coding can fix it, and is a technical problem otherwise.

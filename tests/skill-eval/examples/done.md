@@ -1,6 +1,6 @@
 ### ➡️ Next action
 
-**Your task, Rita:** tell accounting that the export is available after the next deployment on Monday.
+**Your task, Rita:** after the next deployment on Monday, export the invoices on the live site and open the file in Excel. Report a problem in a comment on this ticket.
 
 ### 🎯 Outcome
 

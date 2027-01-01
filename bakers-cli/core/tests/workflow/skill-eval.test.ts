@@ -801,6 +801,8 @@ describe('example outtakes', () => {
     'AC #1 open',
     'ACs 1-3 pass',
     'Export button (AC1) to (AC3) pass.',
+    'Export button (AC1) through (AC3) pass.',
+    'Export button (AC1) until (AC3) pass.',
     'The (AC1) passes.',
     'AC2 (AC1) passes.',
     'AC_1 open',
