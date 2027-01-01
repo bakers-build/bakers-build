@@ -1,7 +1,5 @@
 # Result records
 
-[Outtake](outtake.md) renders.
-
 | Record | Fields |
 |---|---|
 | test_as | persona + view/denial, or `no login needed` |
