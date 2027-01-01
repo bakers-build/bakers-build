@@ -100,7 +100,7 @@ trait BillingAccountToolTrait {
       'uuid' => $account->uuid(),
       'name' => $account->label(),
       'external_id' => $account->get('external_id')->value,
-      'active' => (bool) $account->get('active')->value,
+      'active' => $account->isPublished(),
       'project' => ['uuid' => $project?->uuid(), 'name' => $project?->label()],
     ] + AccountValidation::termsOf($account) + [
       'unit' => $figures['unit'],

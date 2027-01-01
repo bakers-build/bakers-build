@@ -58,6 +58,10 @@ final class AccountStorage extends SqlContentEntityStorage {
       if ($entity->get('billing_type')->value !== 'fixed_fee' && $entity->get('fee_kind')->value === 'single') {
         $entity->set('fee_kind', NULL);
       }
+      // The key's column is required; no value means off.
+      if (!$entity->isPublished()) {
+        $entity->setUnpublished();
+      }
       $this->guard->validate($entity);
       return parent::save($entity);
     };

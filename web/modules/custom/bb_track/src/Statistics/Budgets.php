@@ -57,7 +57,7 @@ final class Budgets {
     $filters = self::accepted($requested, $options);
     $rows = [];
     foreach ($visible as $facts) {
-      if ((bool) $facts['account']->get('active')->value === ($state === 'archived') || !self::matches($facts, $filters)) {
+      if ($facts['account']->isPublished() === ($state === 'archived') || !self::matches($facts, $filters)) {
         continue;
       }
       $row = $facts + $this->budget($facts['account']);
@@ -231,7 +231,7 @@ final class Budgets {
   private function billing(Account $account, array $figures): array {
     $proposal = $this->sheets->proposal($account);
     $note = NULL;
-    if ($proposal === NULL && $account->get('active')->value) {
+    if ($proposal === NULL && $account->isPublished()) {
       $kind = AccountValidation::feeKind($account);
       $waiting = array_filter($figures['parts'], static fn (array $fee): bool => !$fee['due'] && $fee['sheet'] === NULL);
       // A draft can hold a fixed fee's time without any of its fees.

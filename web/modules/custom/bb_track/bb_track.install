@@ -93,3 +93,20 @@ function bb_track_update_11004(): void {
     }
   }
 }
+
+/**
+ * Makes the switch of billing accounts the published state.
+ *
+ * An account without a value counted as archived and is stored as such.
+ */
+function bb_track_update_11005(): void {
+  \Drupal::database()->update('bb_track_account')
+    ->fields(['active' => 0])
+    ->isNull('active')
+    ->execute();
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $types = \Drupal::entityTypeManager();
+  $manager->updateEntityType($types->getDefinition('bb_track_account'));
+  $manager->updateFieldStorageDefinition($manager->getFieldStorageDefinition('active', 'bb_track_account'));
+  $types->getStorage('bb_track_account')->resetCache();
+}

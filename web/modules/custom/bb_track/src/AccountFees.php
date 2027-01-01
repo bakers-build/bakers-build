@@ -210,7 +210,7 @@ final class AccountFees {
       if (!$account instanceof Account || !$account->get('project_id')->entity?->access('update', $this->currentUser)) {
         throw new \DomainException('You cannot configure billing accounts for this project.');
       }
-      if (!$account->get('active')->value) {
+      if (!$account->isPublished()) {
         throw new \DomainException('Archived billing accounts cannot be edited.');
       }
       $storage = $this->entities->getStorage('bb_track_milestone_fee');
