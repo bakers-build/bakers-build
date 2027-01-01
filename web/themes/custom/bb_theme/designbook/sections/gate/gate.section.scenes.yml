@@ -441,7 +441,8 @@ scenes:
       `DeviceVerificationForm::buildDoneResult()`). A `zone` with `align:
       center` holds the h1 at the `page-title` role, a `prose` body that says
       the device now acts as the reader in their workspaces, with their roles,
-      until it is signed out, and the one way on.
+      until it is signed out, the way on, and below it the link to the reader's
+      device list.
 
 
       THE MESSAGE OUTRANKS THE MARK. Title and body stand in the default text
@@ -475,6 +476,11 @@ scenes:
                     props:
                       label: Go to bakers.build
                       href: /home
+                  - component: bb_theme:text
+                    props:
+                      text: See or sign out your devices
+                      size: meta
+                      href: /user/1/devices
   - name: device sign-in denied
     group: Gate
     section: gate
@@ -544,6 +550,11 @@ scenes:
                     props:
                       label: Go to bakers.build
                       href: /home
+                  - component: bb_theme:text
+                    props:
+                      text: See or sign out your devices
+                      size: meta
+                      href: /user/1/devices
   - name: device code entry
     group: Gate
     section: gate
@@ -621,8 +632,8 @@ scenes:
       do with their roles, a closed "Your workspaces and roles" collapsible
       (one gapless zone per workspace, its teams smaller below, then the roles
       link), a closed "Technical details" collapsible with the requested
-      scopes, and the faint note that only a site administrator can revoke the
-      device yet.
+      scopes, and the link to the reader's device list, where they can sign
+      the device out.
     items:
       - scene: design-system:gate
         with:
@@ -758,10 +769,10 @@ scenes:
                   - component: bb_theme:text
                     props:
                       text: >-
-                        You can't sign this device out yourself yet. Ask a site
-                        administrator to revoke it.
+                        You can sign this device out at any time under Devices
+                        in your account.
                       size: meta
-                      tone: faint
+                      href: /user/1/devices
   - name: page not found
     group: Gate
     section: gate

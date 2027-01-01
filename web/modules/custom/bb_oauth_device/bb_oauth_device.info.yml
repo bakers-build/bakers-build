@@ -4,5 +4,7 @@ description: 'RFC 8628 device authorization grant for simple_oauth, for CLI sign
 package: bakers.build
 core_version_requirement: ^11
 dependencies:
+  - bb_core:bb_core
   - consumers:consumers
   - simple_oauth:simple_oauth
+  - drupal:views

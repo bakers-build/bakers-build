@@ -199,7 +199,7 @@ section is absent on every other site.
 | `fixture-project-owner` | Northside contributor, North Crew | Edits the Settings of the project it owns |
 | `fixture-workspace-only` | Northside member, no team | Workspace membership without project authority |
 | `fixture-time-contributor` | Northside contributor, owner of Personal time crew | Personal time, work schedule and activity input; owns a crew, so it may read its own statistics |
-| `fixture-settings` | Northside lead, Southside lead | Writes its own notification settings and work schedule |
+| `fixture-settings` | Northside lead, Southside lead | Writes its own notification settings and work schedule; signs its own devices in and out |
 | `fixture-north-creator` | Northside lead (no password) | Creates groups and teams in Northside |
 | `fixture-south-creator` | Southside lead, Northside member (no password) | Creates groups and workspaces; a foreign lead rank grants no creation |
 | `fixture-revocable` | Northside lead (no password) | Lead rank revoked mid-scenario |

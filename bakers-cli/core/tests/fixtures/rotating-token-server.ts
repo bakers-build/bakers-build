@@ -37,6 +37,7 @@ export async function rotatingTokenServer() {
   const waiters: (() => void)[] = [];
   let hold = false;
   let generation = 0;
+  let revokeStatus = 200;
 
   function issue(expiresIn = 3600) {
     generation += 1;
@@ -101,6 +102,25 @@ export async function rotatingTokenServer() {
       });
       return;
     }
+    if (req.method === 'POST' && req.url === '/oauth/revoke') {
+      let raw = '';
+      req.on('data', (chunk) => {
+        raw += chunk;
+      });
+      req.on('end', () => {
+        const params = new URLSearchParams(raw);
+        if (revokeStatus !== 200) return respond(res, revokeStatus, {});
+        if (params.get('client_id') !== 'fixture-client')
+          return respond(res, 401, { error: 'invalid_client' });
+        // Like simple_oauth: only the token it is sent, 200 for unknown ones.
+        const token = params.get('token') ?? '';
+        validRefresh.delete(token);
+        validAccess.delete(token);
+        res.writeHead(200);
+        res.end();
+      });
+      return;
+    }
     if (req.url?.startsWith('/jsonapi')) {
       const auth = req.headers.authorization ?? '';
       if (!validAccess.has(auth.replace(/^Bearer /, ''))) {
@@ -128,6 +148,14 @@ export async function rotatingTokenServer() {
     revokeAll() {
       validRefresh.clear();
       validAccess.clear();
+    },
+    /** Whether the server still accepts an access or refresh token. */
+    accepts(token: string) {
+      return validAccess.has(token) || validRefresh.has(token);
+    },
+    /** Answer every revocation with this status; only 200 revokes. */
+    setRevokeStatus(status: number) {
+      revokeStatus = status;
     },
     /** Queue token responses until released (true) or answer immediately (false). */
     setHold(value: boolean) {

@@ -1,6 +1,6 @@
 // Device consent and its visible result.
 import { Given, When, Then } from '../../bdd.fixtures';
-import { expect, type Page } from '@playwright/test';
+import { type APIRequestContext, expect, type Page } from '@playwright/test';
 import { markDocument } from '../../support/shell';
 
 /** The public device client the e2e recipe seeds. */
@@ -11,6 +11,8 @@ const RESULT_TITLE = `${GATE_CONTENT} h1[data-component-id="bb_theme:text"]`;
 const RESULT_BODY = `${GATE_CONTENT} p[data-component-id="bb_theme:text"]`;
 
 let userCode = '';
+let deviceCode = '';
+let accessToken = '';
 
 /** Posts the CLI's device authorization request, with any extra fields. */
 async function requestDeviceCode(page: Page, extra: Record<string, string> = {}): Promise<void> {
@@ -18,8 +20,16 @@ async function requestDeviceCode(page: Page, extra: Record<string, string> = {})
     form: { client_id: DEVICE_CLIENT, scope: 'bb:session', ...extra },
   });
   expect(response.status(), await response.text()).toBe(200);
-  userCode = (await response.json()).user_code;
+  ({ user_code: userCode, device_code: deviceCode } = await response.json());
   expect(userCode).toBeTruthy();
+}
+
+/** The status of an API request bearing the device's access token. */
+async function deviceRequest(device: APIRequestContext): Promise<number> {
+  const response = await device.get('/jsonapi/bb_workspace/bb_workspace', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return response.status();
 }
 
 Given('a device code was requested by the CLI', async ({ page }) => {
@@ -47,6 +57,24 @@ When('I confirm the device sign-in', async ({ page }) => {
   // The link filled in the code; the person compares it and only decides.
   await page.getByRole('button', { name: 'Confirm sign-in' }).click();
   await page.waitForURL('**/oauth/device?done=*');
+});
+
+Then('the device is signed in', async ({ playwright, baseURL }) => {
+  // A fresh request context: no browser cookies, like the CLI itself.
+  const device = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors: true });
+  const response = await device.post('/oauth/token', {
+    form: { grant_type: 'urn:ietf:params:oauth:grant-type:device_code', client_id: DEVICE_CLIENT, device_code: deviceCode },
+  });
+  expect(response.status()).toBe(200);
+  accessToken = (await response.json()).access_token;
+  expect(await deviceRequest(device)).toBe(200);
+  await device.dispose();
+});
+
+Then("the device's next request is refused", async ({ playwright, baseURL }) => {
+  const device = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors: true });
+  expect(await deviceRequest(device)).toBe(401);
+  await device.dispose();
 });
 
 When('I deny the device sign-in', async ({ page }) => {
