@@ -223,7 +223,7 @@ final class RunClaimService {
    * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
   public function claimNextResult(BbConductorInterface $conductor, ?int $lease_seconds = NULL, array $exclude = [], ?array $subject_types = NULL, bool $follows_thread_labels = TRUE, ?int $last = NULL): ClaimNextResult {
-    if (!(bool) $conductor->get('active')->value) {
+    if (!$conductor->isActive()) {
       return new ClaimNextResult();
     }
     $project_id = $conductor->get('project_id')->target_id;

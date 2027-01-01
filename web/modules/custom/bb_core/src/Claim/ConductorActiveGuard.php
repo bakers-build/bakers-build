@@ -9,7 +9,7 @@ use Drupal\bb_core\Entity\BbConductorInterface;
 /**
  * The one place a direct claim rejects an inactive conductor.
  *
- * `RunClaimService::claimNextResult()` guards the same flag inline as a
+ * `RunClaimService::claimNextResult()` guards the same rule inline as a
  * query-saving shortcut, before it ever reaches a specific ticket; a direct
  * claim of a specific ticket (`claim()`, reached from `TicketClaimResource`
  * on route `bb_core.ticket_claim`) has no such shortcut to take, so it
@@ -21,10 +21,10 @@ final class ConductorActiveGuard {
    * Throws when the conductor is inactive.
    *
    * @throws \Drupal\bb_core\Claim\ClaimConflictException
-   *   Thrown when the conductor's `active` flag is FALSE.
+   *   Thrown when the conductor or its machine is disabled.
    */
   public static function assertActive(BbConductorInterface $conductor): void {
-    if (!(bool) $conductor->get('active')->value) {
+    if (!$conductor->isActive()) {
       throw new ClaimConflictException('claim_conflict: runner is inactive.');
     }
   }

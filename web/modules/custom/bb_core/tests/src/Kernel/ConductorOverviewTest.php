@@ -342,7 +342,7 @@ final class ConductorOverviewTest extends KernelTestBase {
       $route = $provider->getRouteByName($name);
       self::assertSame('/_workspace/{bb_workspace}/runner/{bb_conductor}' . $suffix, $route->getPath());
       self::assertSame($form, $route->getDefault('_entity_form'));
-      self::assertSame('bb_conductor.update', $route->getRequirement('_entity_access'));
+      self::assertSame('bb_conductor.disable', $route->getRequirement('_entity_access'));
       self::assertSame('TRUE', $route->getRequirement('_bb_workspace_match'));
       self::assertFalse($route->getOption('_admin_route'));
     }
@@ -489,6 +489,63 @@ final class ConductorOverviewTest extends KernelTestBase {
     self::assertStringContainsString('lead', $right_meta);
     self::assertStringContainsString('Last run', $right_meta);
     self::assertMatchesRegularExpression('/\\d+ \\w+ ago/', $right_meta);
+  }
+
+  /**
+   * A runner that gets no work is marked in its row and card, and says why.
+   */
+  public function testDisabledRunnerIsMarked(): void {
+    $this->installShippedView('views.view.conductors');
+    $this->actAs($this->accounts['lead']);
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_conductor');
+    $machine = $this->labelled->getMachine();
+    self::assertNotNull($machine);
+    $shown = function () use ($storage): array {
+      // Each page is a request of its own.
+      $storage->resetCache();
+      $view = Views::getView('conductors');
+      $view->setDisplay('project_list');
+      $view->setArguments([$this->homeSlug(), (string) $this->homeProject->id()]);
+      $view->preExecute();
+      $view->execute();
+      $view->style_plugin->preRender($view->result);
+      $build = $view->style_plugin->render();
+      $renderer = $this->container->get('renderer');
+      $row = $this->region($this->itemNamed((string) $renderer->renderInIsolation($build), 'Alpha'), 'meta');
+      $card = $this->container->get('entity.form_builder')->getForm($storage->loadUnchanged($this->labelled->id()), 'identity');
+      return [$row, (string) $renderer->renderInIsolation($card['readonly'])];
+    };
+
+    foreach ($shown() as $html) {
+      self::assertStringNotContainsString('isabled', $html);
+    }
+    $machine->setUnpublished()->save();
+    foreach ($shown() as $html) {
+      self::assertStringContainsString('Machine disabled', $html);
+    }
+    $runner = $storage->loadUnchanged($this->labelled->id());
+    self::assertInstanceOf(BbConductorInterface::class, $runner);
+    $runner->setUnpublished()->save();
+    foreach ($shown() as $html) {
+      self::assertStringContainsString('Disabled', $html);
+      self::assertStringNotContainsString('Machine disabled', $html);
+    }
+  }
+
+  /**
+   * The card links the machine for who may view it, and for nobody else.
+   */
+  public function testCardLinksOnlyViewableMachine(): void {
+    $machine = $this->labelled->getMachine();
+    self::assertNotNull($machine);
+    foreach (['lead' => TRUE, 'contributor' => FALSE] as $name => $linked) {
+      $this->actAs($this->accounts[$name]);
+      self::assertSame($linked, $machine->access('view'));
+      $card = $this->container->get('entity.form_builder')->getForm($this->labelled, 'identity');
+      $html = (string) $this->container->get('renderer')->renderInIsolation($card['readonly']);
+      $links = (new Crawler($html))->filter('a[href="' . $machine->toUrl()->toString() . '"]');
+      self::assertCount((int) $linked, $links, $name);
+    }
   }
 
   /**

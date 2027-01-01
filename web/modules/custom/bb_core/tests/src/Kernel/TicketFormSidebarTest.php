@@ -47,7 +47,7 @@ final class TicketFormSidebarTest extends KernelTestBase {
       'user', 'og_membership',
       'bb_group',
       'bb_project',
-      'bb_conductor',
+      'bb_conductor', 'bb_machine',
       'bb_ticket',
       'bb_comment',
       'bb_thread', 'bb_run',

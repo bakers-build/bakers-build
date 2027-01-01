@@ -14,6 +14,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\bb_addon\AddonRepository;
 use Drupal\bb_addon\Entity\BbAddonInterface;
 use Drupal\bb_core\Entity\BbWorkspaceInterface;
+use Drupal\bb_core\Field\AvailabilityItemList;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -100,11 +101,12 @@ final class AddonConductorsFormatter extends FormatterBase {
         }
         $seen[$key] = TRUE;
         $cache->addCacheableDependency($conductor);
+        $availability = AvailabilityItemList::labelOf($conductor);
         $elements[] = [
           '#type' => 'component',
           '#component' => 'bb_theme:badge',
           '#props' => [
-            'label' => $conductor->label() . ' ' . $row->version(),
+            'label' => $conductor->label() . ' ' . $row->version() . ($availability === '' ? '' : " ($availability)"),
             'tone' => self::TONES[$conductor->getStatus()] ?? 'neutral',
             'dot' => TRUE,
           ],

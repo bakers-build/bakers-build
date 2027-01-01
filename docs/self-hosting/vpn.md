@@ -145,11 +145,10 @@ the machine within a minute, while the sync runs; its device stays in Headscale 
 SSH signs everyone in as one existing local user, the **SSH user** in the machine's *Settings*. A new
 machine starts with the user its runner works as, or `bakers` if that is `root`, no plain name or not
 reported. Then only the owner sets it on a person's machine, only a workspace admin on a service
-account's, never `root`.
+account's, never `root`. An admin without a seat in its teams sees the machine but cannot reach it.
 
 ::: warning
-Everyone who sees a service account's machine gets this user's rights, on a new machine the runner user's
-at once, including access to the runners' tokens. The account's token can
+Every developer of a service account's teams gets this user's rights on its machine, including access to the runners' tokens. The account's token can
 delete a machine and register it again, or a new one, with any user but `root`.
 :::
 
@@ -166,7 +165,7 @@ machines they see in bakers.build.
    gets no answer, and its sync changes nothing. After deleting that account, choose another in step 2.
 2. **The owner's admin** opens *Share this network* below *VPN login server*, chooses that *Sync account*
    and enters the other workspace's handle (`acme` in `/acme/tickets`). The code is shown once and works
-   once, for 24 hours, for that workspace only. An unknown handle gets a useless code too.
+   once, for 24 hours, for that workspace only. An unknown handle gets a useless code.
 3. **The other admin** opens *Join another workspace's network* below the empty *VPN login server*, enters
    the code, sees whose network it is and confirms. The field then shows the owner's address, locked.
 4. Its members [sign in](#reach-a-machine), and its runners join at their next start.

@@ -321,7 +321,7 @@ display:
           admin_label: ''
           entity_type: bb_conductor
           entity_field: active
-          plugin_id: boolean
+          plugin_id: bb_conductor_active
           operator: '='
           value: '1'
           group: 1

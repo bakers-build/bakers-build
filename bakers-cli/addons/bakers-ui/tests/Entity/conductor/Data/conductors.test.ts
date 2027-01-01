@@ -131,7 +131,10 @@ it('listConductorsPreferringWrite reads the write client first, the read client 
   const write = fakeClient({ rows: rows() });
   const read = fakeClient({ rows: rows() });
   expect((await listConductorsPreferringWrite({ write, read })).length).toBe(3);
-  expect(write.collections).toEqual(['bb_conductor/bb_conductor']);
+  expect(write.collections).toEqual([
+    'bb_conductor/bb_conductor',
+    'bb_machine/bb_machine',
+  ]);
   expect(read.collections).toEqual([]);
 
   const failing = fakeClient({
@@ -143,7 +146,30 @@ it('listConductorsPreferringWrite reads the write client first, the read client 
     (await listConductorsPreferringWrite({ write: failing, read: fallback }))
       .length,
   ).toBe(3);
-  expect(fallback.collections).toEqual(['bb_conductor/bb_conductor']);
+  expect(fallback.collections).toContain('bb_conductor/bb_conductor');
+});
+
+it('a runner of a disabled machine is not active; an unreadable machine changes nothing', async () => {
+  const on = (id: string, machine: string) =>
+    toResource({
+      id,
+      type: 'bb_conductor--bb_conductor',
+      attributes: { active: true },
+      relationships: { machine: { data: { id: machine } } },
+    });
+  const machine = (id: string, active: boolean) =>
+    toResource({ id, type: 'bb_machine--bb_machine', attributes: { active } });
+  const write = fakeClient({
+    rows: {
+      bb_conductor: [on('c1', 'm-off'), on('c2', 'm-on'), on('c3', 'm-hidden')],
+      bb_machine: [machine('m-off', false), machine('m-on', true)],
+    },
+  });
+  const conductors = await listConductorsPreferringWrite({
+    write,
+    read: write,
+  });
+  expect(conductors.map((c) => c.active)).toEqual([false, true, true]);
 });
 
 it('AC-7: a failing conductor list yields `[]` in BOTH read strategies', async () => {

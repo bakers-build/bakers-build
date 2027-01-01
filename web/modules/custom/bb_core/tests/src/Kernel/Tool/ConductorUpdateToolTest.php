@@ -23,7 +23,6 @@ final class ConductorUpdateToolTest extends BakersToolTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->installEntitySchema('bb_machine');
     // What a conductor's owner holds to manage its own registration.
     Role::load('skill_user')->grantPermissions(['view bb_conductor', 'register bakers conductor'])->save();
   }
@@ -35,12 +34,41 @@ final class ConductorUpdateToolTest extends BakersToolTestBase {
     $conductor = $this->conductor();
     foreach ([TRUE, FALSE] as $flag) {
       self::assertSame(
-        ['uuid' => $conductor->uuid(), 'autostart' => $flag],
+        ['uuid' => $conductor->uuid(), 'autostart' => $flag, 'active' => TRUE],
         $this->outputs($this->runTool('bakers_conductor_update', $this->input($conductor, $flag))),
       );
       $rows = $this->outputs($this->runTool('bakers_conductor_list', ['project' => 'TOOLPROJEC']))['conductors'];
       self::assertSame($flag, $rows[0]['autostart']);
     }
+  }
+
+  /**
+   * The owner disables and enables; the list then leaves it out or shows it.
+   */
+  public function testOwnerDisablesAndEnables(): void {
+    $conductor = $this->conductor();
+    foreach ([FALSE, TRUE] as $active) {
+      self::assertSame(
+        ['uuid' => $conductor->uuid(), 'autostart' => FALSE, 'active' => $active],
+        $this->outputs($this->runTool('bakers_conductor_update', [
+          'conductor' => $conductor->uuid(),
+          'active' => $active,
+        ])),
+      );
+      $rows = $this->outputs($this->runTool('bakers_conductor_list', ['project' => 'TOOLPROJEC']))['conductors'];
+      self::assertCount((int) $active, $rows);
+    }
+    self::assertSame(
+      ['uuid' => $conductor->uuid(), 'autostart' => TRUE, 'active' => FALSE],
+      $this->outputs($this->runTool('bakers_conductor_update', $this->input($conductor, TRUE) + ['active' => FALSE])),
+    );
+  }
+
+  /**
+   * At least one of the two values is needed.
+   */
+  public function testNeedsOneChange(): void {
+    $this->assertFailure($this->runTool('bakers_conductor_update', ['conductor' => $this->conductor()->uuid()]), 'autostart or active');
   }
 
   /**
@@ -53,9 +81,16 @@ final class ConductorUpdateToolTest extends BakersToolTestBase {
     $this->addMembership($this->project->get('teams')->entity, $member);
     $this->container->get('current_user')->setAccount($member);
     $this->assertFailure($this->runTool('bakers_conductor_update', $this->input($conductor, TRUE)), 'may not change');
+    $this->assertFailure(
+      $this->runTool('bakers_conductor_update', ['conductor' => $conductor->uuid(), 'active' => FALSE]),
+      'only the owner, or an admin of the workspace of the service account that owns it',
+    );
+    // One refused value writes neither.
+    $this->assertFailure($this->runTool('bakers_conductor_update', $this->input($conductor, TRUE) + ['active' => FALSE]), 'may not change');
     $reloaded = $this->container->get('entity_type.manager')->getStorage('bb_conductor')->loadUnchanged($conductor->id());
     assert($reloaded instanceof ContentEntityInterface);
     self::assertFalse((bool) $reloaded->get('autostart')->value);
+    self::assertTrue((bool) $reloaded->get('active')->value);
   }
 
   /**

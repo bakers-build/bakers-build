@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
+use Drupal\bb_core\Conductor\ConductorActivity;
 use Drupal\bb_core\Profile\Profiles;
 use Drupal\bb_core\Access\BbWorkspaceReadScopeInterface;
 use Drupal\bb_core\Entity\BbConductorInterface;
@@ -29,7 +30,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'bakers_user_read',
   label: new TranslatableMarkup('Read a user'),
-  description: new TranslatableMarkup('Reads you, or a user you can see by e-mail or username: profile, teams with role, machines and conductors with who may assign them. To find someone by name, use bakers_user_search first.'),
+  description: new TranslatableMarkup('Reads you, or a user you can see by e-mail or username: profile, teams with role, enabled machines and conductors with who may assign them. To find someone by name, use bakers_user_search first.'),
   operation: ToolOperation::Read,
   input_definitions: [
     'user' => new InputDefinition(
@@ -115,7 +116,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
     'machines' => new ListOutputDefinition(
       label: new TranslatableMarkup('Machines'),
-      description: new TranslatableMarkup("Your own machines; for another user, those carrying a conductor you can view."),
+      description: new TranslatableMarkup("Your own enabled machines; for another user, those carrying an enabled conductor you can view."),
       item_definition: new MapOutputDefinition(
         label: new TranslatableMarkup('Machine'),
         description: new TranslatableMarkup('One machine with the user’s conductors on it.'),
@@ -306,15 +307,17 @@ final class UserRead extends ToolBase {
   }
 
   /**
-   * The user's machines with the user's conductors the caller can view.
+   * The user's enabled machines and conductors the caller can view.
    *
    * @return array<array<string, mixed>>
    *   Machine rows, by name.
    */
   private function machines(UserInterface $user, bool $self): array {
     $conductor_storage = $this->entities()->getStorage('bb_conductor');
-    $conductor_ids = $conductor_storage->getQuery()->accessCheck(TRUE)
+    $query = $conductor_storage->getQuery()->accessCheck(TRUE);
+    $conductor_ids = $query
       ->condition('owner_user_id', $user->id())
+      ->condition(ConductorActivity::condition($this->entities(), $query))
       ->sort('label')
       ->sort('id')
       ->execute();
@@ -342,6 +345,7 @@ final class UserRead extends ToolBase {
     if ($self) {
       $machine_ids = array_merge($machine_ids, $machine_storage->getQuery()->accessCheck(TRUE)
         ->condition('owner_user_id', $user->id())
+        ->condition('active', 1)
         ->execute());
     }
     $machines = [];

@@ -431,6 +431,7 @@ it('the write client is used ONLY for the PATCH and the option lists', async () 
   // Every option query went to the write client…
   expect(h.rec.optionCollections.sort()).toEqual([
     'bb_conductor',
+    'bb_machine',
     'tool:assignee_user_id',
     'tool:reviewers',
   ]);

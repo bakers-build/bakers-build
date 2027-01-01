@@ -8,13 +8,17 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Database\Database;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityPublishedInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\bb_core\Access\MachineVisibilityInterface;
+use Drupal\bb_core\Conductor\ActivitySwitch;
+use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbMachineInterface;
 use Drupal\jsonapi\Access\TemporaryQueryGuard;
 use Drupal\jsonapi\Query\Filter;
 use Drupal\og\Og;
 use Drupal\og\OgMembershipInterface;
+use Drupal\ui_patterns\SourcePluginBase;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -235,6 +239,157 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
   }
 
   /**
+   * The owner and the workspace admins disable a bot's entries, nobody else.
+   *
+   * An admin needs no team seat. A runner's update stays closed to them: it
+   * would open its label and states, also over JSON:API.
+   */
+  public function testOwnerAndWorkspaceAdminsDisableTheBotsEntries(): void {
+    $this->addMembership($this->workspace, $this->human('seatless'), ['lead']);
+    $this->addMembership($this->create('bb_workspace', ['name' => 'Other', 'slug' => 'other']), $this->human('foreign'), ['lead']);
+    $this->addMembership($this->workspace, $this->accounts['owner'], ['contributor']);
+    [$bot_runner, $human_runner] = $this->runners();
+
+    foreach (['bot', 'lead', 'seatless'] as $name) {
+      self::assertTrue($this->botMachine->access('disable', $this->accounts[$name]), "$name machine");
+      self::assertTrue($bot_runner->access('disable', $this->accounts[$name]), "$name runner");
+      self::assertFalse($this->botMachine->get('active')->access('edit', $this->accounts[$name]), "$name writes the field");
+    }
+    foreach (['lead', 'seatless'] as $name) {
+      self::assertFalse($bot_runner->access('update', $this->accounts[$name]), "$name updates the runner");
+      self::assertFalse($bot_runner->access('delete', $this->accounts[$name]), "$name deletes the runner");
+    }
+    foreach (['dev', 'reporter', 'guest', 'outsider', 'bot2', 'foreign', 'owner'] as $name) {
+      self::assertFalse($this->botMachine->access('disable', $this->accounts[$name]), "$name machine");
+      self::assertFalse($bot_runner->access('disable', $this->accounts[$name]), "$name runner");
+    }
+
+    self::assertTrue($human_runner->access('disable', $this->accounts['owner']));
+    self::assertTrue($this->humanMachine->access('disable', $this->accounts['owner']));
+    foreach (['lead', 'seatless', 'dev', 'bot'] as $name) {
+      self::assertFalse($this->humanMachine->access('disable', $this->accounts[$name]), "$name human machine");
+      self::assertFalse($human_runner->access('disable', $this->accounts[$name]), "$name human runner");
+    }
+  }
+
+  /**
+   * The switch writes for the owner and the admins, and names who may.
+   */
+  public function testSwitchRefusesEveryoneElse(): void {
+    $switch = $this->container->get(ActivitySwitch::class);
+    $stored = function (ContentEntityInterface $entry): bool {
+      $fresh = $this->container->get('entity_type.manager')->getStorage($entry->getEntityTypeId())->loadUnchanged($entry->id());
+      self::assertInstanceOf(EntityPublishedInterface::class, $fresh);
+      return $fresh->isPublished();
+    };
+    foreach ([$this->botMachine, $this->runners()[0]] as $entry) {
+      self::assertTrue($entry instanceof BbMachineInterface || $entry instanceof BbConductorInterface);
+      foreach (['dev', 'reporter', 'outsider', 'owner'] as $name) {
+        try {
+          $switch->set($entry, FALSE, $this->accounts[$name]);
+          self::fail("$name disabled it.");
+        }
+        catch (\InvalidArgumentException $refusal) {
+          self::assertStringContainsString('only the owner, or an admin of the workspace of the service account that owns it', $refusal->getMessage());
+        }
+        self::assertTrue($stored($entry));
+      }
+      foreach (['lead' => FALSE, 'bot' => TRUE] as $name => $active) {
+        $switch->set($entry, $active, $this->accounts[$name]);
+        self::assertSame($active, $stored($entry));
+      }
+    }
+  }
+
+  /**
+   * Settings offer an admin Disable without Delete; off, the page has Enable.
+   */
+  public function testAdminIsOfferedTheMachineSwitch(): void {
+    $this->container->get('current_user')->setAccount($this->accounts['lead']);
+    $danger = $this->container->get('entity.form_builder')->getForm($this->botMachine, 'settings')['danger_zone'] ?? NULL;
+    self::assertIsArray($danger);
+    self::assertSame('Disable machine', (string) $danger['#props']['title']);
+    self::assertSame($this->botMachine->toUrl('disable-form')->toString(), $danger['#slots']['action']['#props']['href']);
+    self::assertArrayNotHasKey('actions', $danger['#slots'], 'No Delete beside it.');
+    self::assertArrayNotHasKey('activity', $this->machineActions());
+
+    $this->botMachine->setUnpublished()->save();
+    self::assertSame('Enable machine', $this->machineActions()['activity']['#props']['label']);
+    self::assertArrayNotHasKey('danger_zone', $this->container->get('entity.form_builder')->getForm($this->botMachine, 'settings'));
+    $this->container->get('current_user')->setAccount($this->accounts['dev']);
+    self::assertArrayNotHasKey('activity', $this->machineActions());
+  }
+
+  /**
+   * The actions on the bot's machine page for the current user.
+   *
+   * @return array<string, mixed>
+   *   The render array.
+   */
+  private function machineActions(): array {
+    $schema = $this->container->get('plugin.manager.ui_patterns_prop_type')->getDefinition('slot')['schema'];
+    $source = $this->container->get('plugin.manager.ui_patterns_source')->createInstance(
+      'bb_machine_actions',
+      SourcePluginBase::buildConfiguration('footer', $schema, ['source' => []], []),
+    );
+    self::assertInstanceOf(SourcePluginBase::class, $source);
+    $source->setContextValue('entity', $this->botMachine);
+    return $source->getPropValue();
+  }
+
+  /**
+   * An admin without a team seat views a bot's machine, but gains no SSH reach.
+   */
+  public function testAdminWithoutSeatViewsTheBotsMachine(): void {
+    $seatless = $this->human('seatless');
+    $this->addMembership($this->workspace, $seatless, ['lead']);
+    $machine = (int) $this->botMachine->id();
+
+    self::assertTrue($this->botMachine->access('view', $seatless));
+    self::assertSame([$machine], $this->queryAs('seatless'));
+    self::assertSame([$machine], $this->jsonApiReadAs('seatless', 'bb_machine', 'name', ['bot-box', 'human-box']));
+    self::assertNotContains((int) $seatless->id(), $this->visibility()->viewerIds($this->botMachine));
+    self::assertNotContains($machine, $this->visibility()->syncMachineIds($seatless));
+  }
+
+  /**
+   * Who sees an enabled entry sees it disabled, in every kind of read.
+   */
+  public function testDisabledEntriesStayVisible(): void {
+    $this->installShippedView('views.view.machines');
+    $runners = $this->runners();
+    $read = function () use ($runners): array {
+      $seen = [];
+      foreach (['dev', 'lead', 'reporter', 'outsider', 'bot'] as $name) {
+        $account = $this->accounts[$name];
+        $this->container->get('account_switcher')->switchTo($account);
+        $listed = $this->viewResultIds('machines');
+        $queried = $this->container->get('entity_type.manager')->getStorage('bb_conductor')->getQuery()
+          ->accessCheck(TRUE)->sort('id')->execute();
+        $this->container->get('account_switcher')->switchBack();
+        $seen[$name] = [
+          'machine' => $this->botMachine->access('view', $account),
+          'machine query' => $this->queryAs($name),
+          'machine view' => $listed,
+          'machine json' => $this->jsonApiReadAs($name, 'bb_machine', 'name', ['bot-box', 'human-box']),
+          'runners' => array_map(static fn (ContentEntityInterface $runner): bool => $runner->access('view', $account), $runners),
+          'runner query' => array_values($queried),
+          'runner json' => $this->jsonApiReadAs($name, 'bb_conductor', 'label', ['runner-bot-box', 'runner-human-box']),
+        ];
+      }
+      return $seen;
+    };
+    $enabled = $read();
+    self::assertTrue($enabled['dev']['machine'], 'Probe: a developer sees the machine.');
+    self::assertCount(2, $enabled['reporter']['runner json'], 'Probe: a reporter reads the runners.');
+
+    foreach ([$this->botMachine, ...$runners] as $entry) {
+      $entry->set('active', FALSE)->save();
+    }
+    self::assertSame($enabled, $read());
+  }
+
+  /**
    * T9, T10: the access-checked query returns the bot's machine to developers.
    */
   public function testQueryReturnsTheBotsMachineToDevelopersOnly(): void {
@@ -291,21 +446,7 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
    * the human's.
    */
   public function testFilterThroughTheMachineLinkKeepsMachineAccess(): void {
-    $project = $this->create('bb_project', [
-      'name' => 'Shop',
-      'workspace_id' => $this->workspace->id(),
-      'teams' => [$this->team->id()],
-    ]);
-    $runners = [];
-    foreach ([$this->botMachine, $this->humanMachine] as $machine) {
-      $runners[] = (int) $this->create('bb_conductor', [
-        'conductor_id' => 'runner-' . $machine->label(),
-        'label' => 'runner-' . $machine->label(),
-        'project_id' => $project->id(),
-        'machine' => $machine->id(),
-        'owner_user_id' => $machine->get('owner_user_id')->target_id,
-      ])->id();
-    }
+    $runners = array_map(static fn (ContentEntityInterface $runner): int => (int) $runner->id(), $this->runners());
     $hosts = ['host-bot-box', 'host-human-box'];
     foreach (['dev', 'reporter'] as $name) {
       // Probe: the account reads both runners, so an empty result below is the
@@ -501,6 +642,28 @@ final class MachineTeamVisibilityTest extends KernelTestBase {
     $result = $this->container->get('tool.runner')->run('bakers_machine_list', [])->getFormattedResult();
     self::assertTrue($result->isSuccess(), (string) $result->getMessage());
     self::assertSame(['host-bot2-box'], array_column($result->getContextValues()['machines'], 'machine_id'));
+  }
+
+  /**
+   * One runner on each fixture machine, owned like it.
+   *
+   * @return array{0: \Drupal\Core\Entity\ContentEntityInterface, 1: \Drupal\Core\Entity\ContentEntityInterface}
+   *   The bot's runner and the human's.
+   */
+  private function runners(): array {
+    $project = $this->create('bb_project', [
+      'name' => 'Shop',
+      'group_id' => $this->create('bb_group', ['name' => 'Shops', 'workspace_id' => $this->workspace->id()])->id(),
+      'teams' => [$this->team->id()],
+    ]);
+    $runner = fn (BbMachineInterface $machine): ContentEntityInterface => $this->create('bb_conductor', [
+      'conductor_id' => 'runner-' . $machine->label(),
+      'label' => 'runner-' . $machine->label(),
+      'project_id' => $project->id(),
+      'machine' => $machine->id(),
+      'owner_user_id' => $machine->get('owner_user_id')->target_id,
+    ]);
+    return [$runner($this->botMachine), $runner($this->humanMachine)];
   }
 
   /**

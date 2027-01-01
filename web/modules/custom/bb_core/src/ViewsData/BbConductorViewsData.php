@@ -14,6 +14,7 @@ use Drupal\views\EntityViewsData;
  * Upgrades the list_string `status` base field to a `list_field` filter
  * (core maps only configurable list fields to a select) and `owner_user_id`
  * to an `entity_reference` filter, so views can expose a user autocomplete.
+ * The `active` filter also leaves out the runners of disabled machines.
  */
 final class BbConductorViewsData extends EntityViewsData {
 
@@ -33,6 +34,10 @@ final class BbConductorViewsData extends EntityViewsData {
       $data['bb_conductor']['owner_user_id']['filter']['id'] = 'entity_reference';
       $data['bb_conductor']['owner_user_id']['filter']['field_name'] = 'owner_user_id';
       $data['bb_conductor']['owner_user_id']['filter']['entity_type'] = 'bb_conductor';
+    }
+
+    if (isset($data['bb_conductor']['active']['filter'])) {
+      $data['bb_conductor']['active']['filter']['id'] = 'bb_conductor_active';
     }
 
     return $data;

@@ -75,10 +75,24 @@ export const listConductors = (
  * reading, but the write scope is the one that decides what a write may reference,
  * and `pm` sees the FULL conductor set where `session` sees a subset.
  */
-export const listConductorsPreferringWrite = (
+export const listConductorsPreferringWrite = async (
   clients: OptionClients,
-): Promise<Conductor[]> =>
-  listPreferringWrite(clients, 'bb_conductor', toConductor);
+): Promise<Conductor[]> => {
+  const [conductors, disabled] = await Promise.all([
+    listPreferringWrite(clients, 'bb_conductor', (r) => ({
+      ...toConductor(r),
+      machine: r.rel('machine'),
+    })),
+    // A disabled machine makes its conductors inactive, whatever they say.
+    listPreferringWrite(clients, 'bb_machine', (r) =>
+      r.attr('active') === false ? r.id : null,
+    ),
+  ]);
+  return conductors.map(({ machine, ...c }) => ({
+    ...c,
+    active: c.active && (machine === null || !disabled.includes(machine)),
+  }));
+};
 
 // BB-232 — the Conductors screen's read. It extends this service rather than
 // forking a second one: same entity, same client, one more projection.

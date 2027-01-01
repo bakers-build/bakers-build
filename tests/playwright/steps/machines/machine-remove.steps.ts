@@ -1,4 +1,4 @@
-// An owner deletes or disables their own machine; others are refused.
+// An owner or a workspace admin removes a machine; others are refused.
 import { Given, When, Then, test } from '../../bdd.fixtures';
 import { createBdd } from 'playwright-bdd';
 import { expect } from '@playwright/test';
@@ -67,6 +67,28 @@ When('I open {string} of the throwaway machine {string}', async ({ page }, opera
   while (request?.redirectedFrom()) request = request.redirectedFrom()!;
   const first = await request?.response();
   answers.set(page, { status: first?.status() ?? 0, location: (await first?.headerValue('location')) ?? '' });
+});
+
+When('I open the page of the throwaway machine {string}', async ({ page }, name: string) => {
+  await page.goto(throwaway(page, name).url);
+});
+
+async function runnerRow(page: Page, name: string) {
+  const { url, runner } = throwaway(page, name);
+  await page.goto(url);
+  const row = page.locator('li[data-list-item]').filter({ hasText: runner });
+  await expect(row).toBeVisible();
+  return row;
+}
+
+Then('the throwaway machine {string} marks its runner as {string}', async ({ page }, name: string, badge: string) => {
+  await expect((await runnerRow(page, name)).getByText(badge, { exact: true })).toBeVisible();
+});
+
+Then('the throwaway machine {string} marks its runner as {string} alone', async ({ page }, name: string, badge: string) => {
+  const row = await runnerRow(page, name);
+  await expect(row.getByText(badge, { exact: true })).toBeVisible();
+  await expect(row.getByText(/^(Machine d|D)isabled$/)).toHaveCount(0);
 });
 
 Then('the address answers {int}', async ({ page }, status: number) => {

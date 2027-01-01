@@ -41,7 +41,7 @@ final class ConductorProjectMatchTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     foreach ([
-      'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor',
+      'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor', 'bb_machine',
       'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
     ] as $type) {
       $this->installEntitySchema($type);

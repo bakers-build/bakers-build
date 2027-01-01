@@ -6,6 +6,7 @@ namespace Drupal\bb_preview;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Site\Settings;
+use Drupal\bb_core\Conductor\ConductorActivity;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\bb_core\Entity\BbTicketInterface;
 
@@ -69,7 +70,8 @@ final class PreviewNames {
    */
   public function issueToken(BbConductorInterface $conductor): string {
     $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-    $conductor->set('preview_token', hash('sha256', $token))->save();
+    $conductor->set('preview_token', hash('sha256', $token));
+    ConductorActivity::saveKeepingStored($conductor);
     return $token;
   }
 
@@ -77,7 +79,8 @@ final class PreviewNames {
    * Revokes the conductor's token.
    */
   public function revokeToken(BbConductorInterface $conductor): void {
-    $conductor->set('preview_token', NULL)->save();
+    $conductor->set('preview_token', NULL);
+    ConductorActivity::saveKeepingStored($conductor);
   }
 
   /**
@@ -89,23 +92,18 @@ final class PreviewNames {
     }
     $conductors = $this->entityTypeManager->getStorage('bb_conductor')->loadByProperties([
       'preview_token' => hash('sha256', $token),
-      'active' => 1,
     ]);
     $conductor = reset($conductors);
-    return $conductor instanceof BbConductorInterface ? $conductor : NULL;
+    return $conductor instanceof BbConductorInterface && $conductor->isActive() ? $conductor : NULL;
   }
 
   /**
    * Whether the conductor is active and still holds a token.
    */
   public function isServing(string $conductorUuid): bool {
-    return $this->entityTypeManager->getStorage('bb_conductor')->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('uuid', $conductorUuid)
-      ->condition('active', 1)
-      ->exists('preview_token')
-      ->count()
-      ->execute() > 0;
+    $conductors = $this->entityTypeManager->getStorage('bb_conductor')->loadByProperties(['uuid' => $conductorUuid]);
+    $conductor = reset($conductors);
+    return $conductor instanceof BbConductorInterface && $conductor->isActive() && !$conductor->get('preview_token')->isEmpty();
   }
 
   /**

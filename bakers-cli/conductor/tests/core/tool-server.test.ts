@@ -1467,7 +1467,11 @@ describe('a thread on the bakers server', () => {
       ['create', { ...create, worktree: 'true' }, /worktree/],
       ['create', { ...create, labels: ['agent:yolo'] }, /label/],
       ['create', { ...create, labels: 'agent:yolo' }, /label/],
-      ['create', { ...create, conductor: RUNNER_B }, /runner/],
+      [
+        'create',
+        { ...create, conductor: RUNNER_B },
+        /no enabled runner of project/,
+      ],
       ['create', { title: 'New' }, /runner/],
       ['create', { ...create, ticket: 'XX-9' }, /project/],
       ['start', { thread: 'plain', labels: ['agent:yolo'] }, /label/],

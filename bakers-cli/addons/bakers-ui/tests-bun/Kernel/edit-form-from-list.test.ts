@@ -493,8 +493,8 @@ it('the latch: two `e` presses on the DETAIL screen open one popup', async () =>
   pressRaw('e');
   pressRaw('e');
   await settle();
-  // One popup: one conductor list and one tool call per user field.
-  expect(h.rec.optionCollections).toHaveLength(3);
+  // One popup: one conductor list, one machine list and one tool call per user field.
+  expect(h.rec.optionCollections).toHaveLength(4);
   await press('\x1b');
   await quit();
 });

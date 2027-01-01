@@ -120,13 +120,22 @@ final class BoardConductorsDisplayTest extends KernelTestBase {
   }
 
   /**
-   * Active conductors of the project only: no inactive, no other project.
+   * Active conductors of the project only.
+   *
+   * No inactive one, none on a disabled machine, none of another project.
    */
   public function testListsActiveConductorsOfTheProject(): void {
     $this->conductor('Alpha', $this->project);
     $this->conductor('Beta', $this->project);
     $this->conductor('Dormant', $this->project, ['active' => FALSE]);
     $this->conductor('Elsewhere', $this->elsewhere);
+    $off = $this->create('bb_machine', [
+      'name' => 'Off',
+      'host_key' => 'host-off',
+      'owner_user_id' => $this->member->id(),
+      'active' => FALSE,
+    ]);
+    $this->conductor('Machine off', $this->project, ['machine' => $off->id()]);
 
     $names = $this->names();
 

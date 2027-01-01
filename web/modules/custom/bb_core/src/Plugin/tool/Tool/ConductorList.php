@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Plugin\tool\Tool;
 
+use Drupal\bb_core\Conductor\ConductorActivity;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
@@ -25,7 +26,7 @@ use Drupal\user\UserInterface;
 #[Tool(
   id: 'bakers_conductor_list',
   label: new TranslatableMarkup('List conductors'),
-  description: new TranslatableMarkup('Lists the conductors of one readable project by label, with whether each is active and online. Assign one to a ticket with bakers_ticket_update.'),
+  description: new TranslatableMarkup('Lists the enabled conductors of one readable project by label, with whether each is online; include_disabled adds the disabled ones. Assign one to a ticket with bakers_ticket_update.'),
   operation: ToolOperation::Read,
   permission: 'view bb_conductor',
   input_definitions: [
@@ -34,6 +35,12 @@ use Drupal\user\UserInterface;
       label: new TranslatableMarkup('Project'),
       description: new TranslatableMarkup('Project identifier prefix (e.g. BAKERS) or UUID.'),
       constraints: ['NotBlank' => []],
+    ),
+    'include_disabled' => new InputDefinition(
+      data_type: 'boolean',
+      label: new TranslatableMarkup('Include disabled'),
+      description: new TranslatableMarkup('Also list disabled conductors and those of disabled machines, with active false; default false.'),
+      required: FALSE,
     ),
     'limit' => new InputDefinition(
       data_type: 'integer',
@@ -75,7 +82,7 @@ use Drupal\user\UserInterface;
           'active' => new OutputDefinition(
             data_type: 'boolean',
             label: new TranslatableMarkup('Active'),
-            description: new TranslatableMarkup('Whether the conductor can be assigned and claims work.'),
+            description: new TranslatableMarkup('Whether the conductor can be assigned and claims work: it and its machine are enabled.'),
           ),
           'status' => new OutputDefinition(
             data_type: 'string',
@@ -153,6 +160,9 @@ final class ConductorList extends ToolBase {
       ->condition('project_id', $project->id())
       ->sort('label')
       ->sort('id');
+    if (!($values['include_disabled'] ?? FALSE)) {
+      $query->condition(ConductorActivity::condition($this->entities(), $query));
+    }
     [$ids, $next] = $this->page($query, $values);
     $conductors = [];
     foreach ($storage->loadMultiple($ids) as $conductor) {
@@ -165,7 +175,7 @@ final class ConductorList extends ToolBase {
         'uuid' => $conductor->uuid(),
         'conductor_id' => (string) $conductor->get('conductor_id')->value,
         'label' => $conductor->get('label')->value,
-        'active' => (bool) $conductor->get('active')->value,
+        'active' => $conductor->isActive(),
         'status' => (string) $conductor->get('status')->value,
         'machine' => $conductor->getMachine()?->getHostKey(),
         'owner' => $owner instanceof UserInterface ? ['uuid' => $owner->uuid(), 'name' => $owner->getDisplayName()] : NULL,

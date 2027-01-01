@@ -22,6 +22,8 @@ use Drupal\entity\QueryAccess\QueryAccessHandler;
  */
 final class BbOwnerGrantQueryAccessHandler extends QueryAccessHandler {
 
+  use UnpublishedStaysVisibleTrait;
+
   /**
    * Adds the owner condition on top of whatever the permissions already allow.
    *

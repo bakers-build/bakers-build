@@ -45,7 +45,7 @@ final class MachineRegistrarTest extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_team', 'bb_machine',
-      'bb_group', 'bb_project', 'bb_conductor',
+      'bb_group', 'bb_project', 'bb_conductor', 'bb_ticket',
     ] as $type) {
       $this->installEntitySchema($type);
     }
@@ -324,6 +324,41 @@ final class MachineRegistrarTest extends KernelTestBase {
     ])->getMachine();
     $this->assertInstanceOf(BbMachineInterface::class, $machine);
     $this->assertSame('bakers', $this->reloaded($machine)->get('ssh_user')->value);
+  }
+
+  /**
+   * A heartbeat that loaded its rows before they were disabled enables nothing.
+   */
+  public function testHeartbeatNeverEnables(): void {
+    $this->seedProjectChain('proj-off');
+    $owner = $this->createUser('owner-off');
+    $attrs = ['conductor_id' => 'off-a', 'host_key' => 'off-host', 'project' => 'proj-off'];
+    $conductor = $this->registrar()->heartbeat($owner, $attrs);
+    $machine = $conductor->getMachine();
+    $this->assertInstanceOf(BbMachineInterface::class, $machine);
+    $active = function (string $type, int|string $id): bool {
+      return (bool) $this->container->get('database')->select($type, 't')->fields('t', ['active'])->condition('id', $id)->execute()->fetchField();
+    };
+
+    // Written behind the loaded entities, as another request does.
+    foreach (['bb_machine' => $machine, 'bb_conductor' => $conductor] as $type => $entity) {
+      $this->container->get('entity_type.manager')->getStorage($type)->load($entity->id());
+      $this->container->get('database')->update($type)->fields(['active' => 0])->condition('id', $entity->id())->execute();
+    }
+    $again = $this->registrar()->heartbeat($owner, $attrs + ['current_load' => 2]);
+    $this->assertSame('online', $again->getStatus());
+    $this->assertFalse($active('bb_machine', $machine->id()));
+    $this->assertFalse($active('bb_conductor', $conductor->id()));
+
+    $later = $this->registrar()->heartbeat($owner, ['conductor_id' => 'off-b', 'conductor_name' => 'shop'] + $attrs);
+    $this->assertFalse($active('bb_machine', $machine->id()));
+    $this->assertFalse($later->isActive(), 'A runner registered later gets no work either.');
+
+    $later->setPublished();
+    $this->container->get('database')->update('bb_conductor')->fields(['active' => 0])->condition('id', $later->id())->execute();
+    $this->registrar()->offline($later);
+    $this->assertFalse($active('bb_conductor', $later->id()));
+    $this->assertFalse($active('bb_machine', $machine->id()));
   }
 
   /**
