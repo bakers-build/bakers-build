@@ -227,6 +227,17 @@ final class TicketTemplateAccessTest extends KernelTestBase {
   }
 
   /**
+   * A template saved without a value is disabled, as it always was.
+   */
+  public function testNoValueIsDisabled(): void {
+    $template = $this->newTemplate('a', ['enabled' => NULL]);
+    $template->save();
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_ticket_template')->loadUnchanged($template->id());
+    self::assertInstanceOf(BbTicketTemplateInterface::class, $stored);
+    self::assertSame('0', $stored->get('enabled')->value);
+  }
+
+  /**
    * The update makes the switch the published key and keeps every state.
    */
   public function testPublishedKeyUpdate(): void {

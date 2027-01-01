@@ -8,6 +8,7 @@ use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
 use Drupal\Core\Entity\EntityListBuilder;
 use Drupal\Core\Entity\EntityPublishedTrait;
+use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
@@ -227,6 +228,17 @@ final class BbTicketTemplate extends BbContentEntityBase implements BbTicketTemp
       ->setSetting('handler', 'bb_assignee_in_ticket_workspace')
       ->setRequired(TRUE);
     return $fields;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function preSave(EntityStorageInterface $storage): void {
+    parent::preSave($storage);
+    // The key's column is required; no value means off.
+    if (!$this->isPublished()) {
+      $this->setUnpublished();
+    }
   }
 
   /**
