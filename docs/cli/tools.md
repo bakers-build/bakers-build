@@ -51,7 +51,7 @@ Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and ret
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `bakers_user_read` | optional `user` (e-mail or username) | You or a teammate: profile, team roles, machines and runners with `conductor_id` and `assignment` |
+| `bakers_user_read` | optional `user` (e-mail or username) | You or a teammate: profile, team roles; enabled machines, runners with `conductor_id` and `assignment` |
 | `bakers_user_search` | `query` | Users whose full name or username contains `query`, any case |
 | `bakers_workspace_list` | `limit`, `offset` | Your workspaces |
 | `bakers_workspace_info` | `workspace` | Details, `vpn_login_server`, ranked members |
