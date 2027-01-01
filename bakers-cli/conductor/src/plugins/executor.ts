@@ -317,6 +317,13 @@ export interface BbExecutor {
    */
   hasTerminal?(key: string): Promise<boolean>;
   /**
+   * Close what the tool shows in a closed ticket's worktree, just before the
+   * workspace removes it. Optional; called on every removal attempt, never for
+   * the main checkout. The executor limits its own duration: the removal waits.
+   * A throw is logged and does not hold up the removal.
+   */
+  beforeWorktreeRemoval?(worktreePath: string): Promise<void>;
+  /**
    * Close the branch's hosted workspace once the reaper has torn its worktree
    * down (`removed` or `already_absent`), whichever workspace addon did it.
    * Optional; called only for a persistent executor. `false` = not safe yet
