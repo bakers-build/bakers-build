@@ -5176,7 +5176,9 @@ describe('qualification gate orchestration (the frame)', () => {
       const read = readReference('entry-guard.md');
       expect(read).toContain('`qualified`');
       expect(read).toMatch(/continue unchanged/);
-      expect(read).toContain('acceptance_criteria');
+      // The newest `acceptance`, or the qualification of an older ticket.
+      expect(read).toMatch(/criteria in the newest\s+`acceptance`/);
+      expect(read).toMatch(/older tickets in that qualification/);
     }
   });
 
