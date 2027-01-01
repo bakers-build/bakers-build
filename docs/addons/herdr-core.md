@@ -61,6 +61,15 @@ This executor wins for every project on that machine; the project keeps its work
 
 herdr-core has no workspace of its own and opens no layout. Remote machines (`hc run --on`) are not used.
 
+## Spaces of a closed ticket
+
+Just before the runner removes a closed ticket's worktree, it closes every herdr-app space in it, also one you opened by hand. **All terminals of such a space end, without a question.** herdr-app need not be running.
+
+- A space is in the worktree when its first running terminal is in that folder or below it. Without a running one, the folder its first terminal started in counts.
+- Spaces elsewhere stay, such as those in the main checkout or another worktree. So does a space without a terminal.
+- While the ticket is open, its spaces stay, also between runs and in review. Closing a space yourself never removes the worktree.
+- When closing fails or takes longer than 30 seconds, the worktree is removed all the same. The runner log then has a warning with the ticket, the worktree path and the reason; a terminal it names may still be running.
+
 ## Threads
 
 A [thread](/get-started/daily-work/talk-in-a-thread) is a terminal named `thread-…`. Open it in herdr-app or a shell, also over SSH:

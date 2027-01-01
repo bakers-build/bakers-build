@@ -24,12 +24,8 @@ import {
   exec,
   shellQuote,
 } from '@bakers-build/core';
-
-/**
- * Runs `hc <args>` with optional stdin; resolves with stdout, rejects on a
- * non-zero exit.
- */
-export type HcExec = (args: string[], input?: string) => Promise<string>;
+import { closeSpaces } from './close-spaces.js';
+import { type HcExec, hcRequest } from './hc-request.js';
 
 export interface HerdrCoreExecutorOptions {
   /** Fallback agent command when the conductor supplies none. Default `claude`. */
@@ -52,9 +48,12 @@ export class HcNotFound extends Error {
 }
 
 /** The real CLI, resolved through PATH. */
-export const defaultHc: HcExec = async (args, input) => {
+export const defaultHc: HcExec = async (args, input, signal) => {
   try {
-    return await exec('hc', args, input === undefined ? {} : { input });
+    return await exec('hc', args, {
+      ...(input === undefined ? {} : { input }),
+      ...(signal ? { signal } : {}),
+    });
   } catch (err) {
     const cause = (err instanceof ExecError ? err.cause : err) as {
       code?: unknown;
@@ -195,7 +194,8 @@ export class HerdrCoreExecutor implements BbExecutor {
       launch = writeLaunchScript(this.commandFor(input), input.agent);
       // hc's CLI cannot set the start size, its API can: hc's headless default
       // (200x120) rewraps the agent's first draw in any smaller pane.
-      await this.terminalRun({
+      // One `terminal.run` is the background start (`run --bg`).
+      await hcRequest(this.hc, 'terminal.run', {
         argv: [process.execPath, RESIZE_FORWARDER, ...launch.argv],
         cwd: input.workspacePath,
         name,
@@ -273,23 +273,9 @@ export class HerdrCoreExecutor implements BbExecutor {
     );
   }
 
-  /**
-   * One `terminal.run` over `hc connect`, the background start (`run --bg`).
-   * hc answers an error with exit 0, so the reply decides.
-   */
-  private async terminalRun(params: object): Promise<void> {
-    const reply = JSON.parse(
-      await this.hc(
-        ['connect', '--json'],
-        `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'terminal.run', params })}\n`,
-      ),
-    ) as { error?: { message?: string; data?: { kind?: string } } };
-    if (reply.error) {
-      const kind = reply.error.data?.kind ?? 'error';
-      throw new Error(
-        `hc terminal.run failed (${kind}): ${reply.error.message ?? 'no message'}`,
-      );
-    }
+  /** Closes the worktree's herdr-app spaces; throws when that failed or took too long. */
+  async beforeWorktreeRemoval(worktreePath: string): Promise<void> {
+    await closeSpaces(this.hc, worktreePath);
   }
 
   /** `hc kill` (when live) then `hc rm`; each step best-effort, a failed kill thrown with `rethrow`. */

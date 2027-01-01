@@ -2960,6 +2960,94 @@ describe('Conductor', () => {
     expect(remote.calls.markCleanedUp).toEqual(['t-1']);
   });
 
+  // --- the executor's call before the worktree goes ------------------------
+
+  /** An executor whose `beforeWorktreeRemoval` records its path and what was removed by then. */
+  function closingExecutor(fail?: Error) {
+    const executor = new RecordingExecutor();
+    const closes: Array<{ path: string; removed: number }> = [];
+    (executor as BbExecutor).beforeWorktreeRemoval = async (path) => {
+      closes.push({ path, removed: executor.removeArgs.length });
+      if (fail) throw fail;
+    };
+    return { executor, closes };
+  }
+
+  it('tells the executor about a closed ticket’s worktree before removing it', async () => {
+    const remote = new FakeBbRemote(doneTicketSeed());
+    const { executor, closes } = closingExecutor();
+    await (await cleanupConductor(remote, executor)).tick();
+
+    expect(closes).toEqual([{ path: PRESENT_WORKTREE, removed: 0 }]);
+    expect(executor.removed).toEqual(['bakers/bb-1']);
+    expect(remote.calls.markCleanedUp).toEqual(['t-1']);
+  });
+
+  it('removes the worktree and warns when the executor’s call before it fails', async () => {
+    const remote = new FakeBbRemote(doneTicketSeed());
+    const { executor } = closingExecutor(new Error('hc is stuck'));
+    const { log, calls } = spyLogger();
+    await (
+      await cleanupConductor(remote, executor, new FakeWorkspace(), log)
+    ).tick();
+
+    expect(
+      calls.filter((c) => c.level === 'warn').map((c) => c.obj),
+    ).toContainEqual(
+      expect.objectContaining({
+        ticket: 't-1',
+        worktreePath: PRESENT_WORKTREE,
+        err: expect.stringContaining('hc is stuck'),
+      }),
+    );
+    expect(executor.removed).toEqual(['bakers/bb-1']);
+    expect(remote.calls.markCleanedUp).toEqual(['t-1']);
+  });
+
+  it.each([
+    'working',
+    'review',
+  ])('makes no call before removal for an open ticket in %s between runs', async (state) => {
+    const seed = doneTicketSeed();
+    Object.assign(seed.tickets?.['t-1'] ?? {}, { state, closed: false });
+    const { executor, closes } = closingExecutor();
+    await (await cleanupConductor(new FakeBbRemote(seed), executor)).tick();
+
+    expect(closes).toEqual([]);
+    expect(executor.removeArgs).toEqual([]);
+  });
+
+  it.each([
+    ['the main checkout', CHECKOUT],
+    ['a folder that contains it', dirname(CHECKOUT)],
+  ])('makes no call before removal when the recorded path is %s', async (_, path) => {
+    const { executor, closes } = closingExecutor();
+    await (
+      await cleanupConductor(new FakeBbRemote(doneTicketSeed(path)), executor)
+    ).tick();
+
+    expect(executor.removeArgs).toHaveLength(1);
+    expect(closes).toEqual([]);
+  });
+
+  it('makes no call before removal for a kept thread branch', async () => {
+    const seed = doneTicketSeed();
+    Object.assign(seed.tickets?.['t-1'] ?? {}, { branchName: 'thread/bb-1' });
+    const remote = new FakeBbRemote({ ...seed, runs: [] });
+    const unclean = remote.fetchUncleanedTickets.bind(remote);
+    remote.fetchUncleanedTickets = async (id) =>
+      (await unclean(id)).map((t) => ({
+        ...t,
+        worktreePath: PRESENT_WORKTREE,
+      }));
+    const { executor, closes } = closingExecutor();
+    await (await cleanupConductor(remote, executor)).tick();
+
+    expect(remote.calls.markCleanedUp).toEqual(['t-1']);
+    expect(closes).toEqual([]);
+    expect(executor.removeArgs).toEqual([]);
+  });
+
   it('the leftover sweep runs once per process, and again while it reports false', async () => {
     const executor = new RecordingExecutor();
     executor.persistent = true;
