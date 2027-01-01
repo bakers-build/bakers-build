@@ -78,6 +78,8 @@ foreach (["update-own" => ["vpn_joined" => TRUE], "update-direct" => ["direct_ur
 }
 // A runner that never reported its executor.
 $types->getStorage("bb_conductor")->create(["conductor_id" => "update-runner", "label" => "Update runner", "project_id" => $project->id(), "owner_user_id" => $member->id()])->save();
+// A runner its owner disabled.
+$types->getStorage("bb_conductor")->create(["conductor_id" => "update-runner-off", "label" => "Update runner off", "project_id" => $project->id(), "owner_user_id" => $member->id(), "active" => FALSE])->save();
 // Worklogs open, in a draft and in a billed sheet, where the release has billing sheets.
 $account = $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]);
 $account = reset($account);
@@ -143,6 +145,14 @@ $runners = $types->getStorage("bb_conductor")->loadByProperties(["conductor_id" 
 $runner = reset($runners) ?: throw new \RuntimeException("runner lost");
 $unknown = [$runner->get("executor")->value, $run->get("executor")->value, $run->get("runtime")->value];
 $unknown === [NULL, NULL, NULL] ?: throw new \RuntimeException("executor or runtime not empty: " . json_encode($unknown));
+// Every machine starts enabled, and a runner keeps the state its owner gave it.
+foreach (["bb_machine" => ["host_key", ["update-own" => TRUE, "update-direct" => TRUE]], "bb_conductor" => ["conductor_id", ["update-runner" => TRUE, "update-runner-off" => FALSE]]] as $type => [$key, $states]) {
+  foreach ($states as $id => $enabled) {
+    $entries = $types->getStorage($type)->loadByProperties([$key => $id]);
+    $entry = reset($entries) ?: throw new \RuntimeException("$type lost: $id");
+    $entry->isPublished() === $enabled ?: throw new \RuntimeException("$type enabled or disabled by the update: $id");
+  }
+}
 // A thread has a context after the update; the query fails without its column.
 $types->getStorage("bb_thread")->getQuery()->accessCheck(FALSE)->condition("context", "x")->execute() === [] ?: throw new \RuntimeException("a thread got a context");
 // bakers builds the private network address from the state; the direct one is stored.

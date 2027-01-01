@@ -5,7 +5,7 @@ Feature: User Machines listing and View
   View at `/user/{user}/machine/{id}`: the Tickets that hold its places and
   the Activities of its conductors' runs beside one read-only Identity card. The owner's Settings tab edits
   name, max parallel, assignment, the private-network opt-in and the SSH user;
-  a service account's machine offers a workspace admin the SSH user alone. The
+  a service account's machine offers a workspace admin the SSH user and Disable alone. The
   old edit address leads to the View. Navigation
   runs inside the content island, so a navigating
   scenario clicks twice.
@@ -109,7 +109,7 @@ Feature: User Machines listing and View
     And the Settings do not offer "Assignment"
     And the Settings do not offer "Private network"
     And the Settings do not offer the action "Delete machine"
-    And the Settings do not offer the action "Disable machine"
+    And the Settings offer the action "Disable machine"
     When I set "SSH user" to "coder" on the Settings
     And I save the Settings
     And I visit the machine "north-bot-runner"
@@ -127,6 +127,11 @@ Feature: User Machines listing and View
     When the API client sends "PATCH" to "/jsonapi/bb_machine/bb_machine/b0770000-0000-4000-8000-000000000001":
       """
       {"data":{"type":"bb_machine--bb_machine","id":"b0770000-0000-4000-8000-000000000001","attributes":{"name":"admin must not write"}}}
+      """
+    Then the API response status is 403
+    When the API client sends "PATCH" to "/jsonapi/bb_machine/bb_machine/b0770000-0000-4000-8000-000000000001":
+      """
+      {"data":{"type":"bb_machine--bb_machine","id":"b0770000-0000-4000-8000-000000000001","attributes":{"active":false}}}
       """
     Then the API response status is 403
     When the API client sends "PATCH" to "/jsonapi/bb_machine/bb_machine/b0770000-0000-4000-8000-000000000001":
