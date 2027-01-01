@@ -47,6 +47,21 @@ final class MachineListToolTest extends BakersToolTestBase {
   }
 
   /**
+   * Disabled machines are listed on request only, and no page counts them.
+   */
+  public function testOmitsDisabledMachines(): void {
+    $this->machine($this->actor, 'box-a');
+    $this->machine($this->actor, 'box-b')->set('active', FALSE)->save();
+    $this->machine($this->actor, 'box-c');
+    self::assertSame(['box-a', 'box-c'], $this->machineIds([]));
+    $first = $this->outputs($this->runTool('bakers_machine_list', ['limit' => 1]));
+    self::assertSame(1, $first['next_offset']);
+    self::assertSame(['box-c'], $this->machineIds(['limit' => 1, 'offset' => 1]));
+    $all = $this->outputs($this->runTool('bakers_machine_list', ['include_disabled' => TRUE]))['machines'];
+    self::assertSame(['box-a' => TRUE, 'box-b' => FALSE, 'box-c' => TRUE], array_column($all, 'active', 'machine_id'));
+  }
+
+  /**
    * The conductor filter keeps only that conductor's machine.
    */
   public function testFiltersByConductor(): void {
@@ -157,7 +172,7 @@ final class MachineListToolTest extends BakersToolTestBase {
    */
   public function testInputAllowlist(): void {
     $definition = $this->container->get('plugin.manager.tool')->getDefinition('bakers_machine_list');
-    self::assertSame(['workspace', 'conductor_uuid', 'limit', 'offset'], array_keys($definition->getInputDefinitions()));
+    self::assertSame(['workspace', 'conductor_uuid', 'include_disabled', 'limit', 'offset'], array_keys($definition->getInputDefinitions()));
   }
 
   /**
@@ -190,6 +205,7 @@ final class MachineListToolTest extends BakersToolTestBase {
       'current_load' => 0,
       'assignment' => $machine->get('assignment')->value,
       'daemon' => 'none',
+      'active' => TRUE,
     ];
   }
 

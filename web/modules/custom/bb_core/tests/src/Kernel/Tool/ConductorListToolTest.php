@@ -28,7 +28,7 @@ final class ConductorListToolTest extends BakersToolTestBase {
   }
 
   /**
-   * Only the project's conductors, by label.
+   * Only the project's conductors, by label, disabled ones on request.
    */
   public function testListsTheProjectsConductors(): void {
     $online = $this->conductor('b-online', (int) $this->project->id(), 'online');
@@ -53,13 +53,50 @@ final class ConductorListToolTest extends BakersToolTestBase {
       'executor' => NULL,
     ];
     self::assertSame([
-      'conductors' => [$row($offline, FALSE, 'offline'), $row($online, TRUE, 'online')],
+      'conductors' => [$row($online, TRUE, 'online')],
       'next_offset' => NULL,
     ], $this->outputs($this->runTool('bakers_conductor_list', ['project' => 'TOOLPROJEC'])));
+    self::assertSame([
+      'conductors' => [$row($offline, FALSE, 'offline'), $row($online, TRUE, 'online')],
+      'next_offset' => NULL,
+    ], $this->outputs($this->runTool('bakers_conductor_list', ['project' => 'TOOLPROJEC', 'include_disabled' => TRUE])));
 
-    $first = $this->outputs($this->runTool('bakers_conductor_list', ['project' => $this->project->uuid(), 'limit' => 1]));
+    $first = $this->outputs($this->runTool('bakers_conductor_list', [
+      'project' => $this->project->uuid(),
+      'include_disabled' => TRUE,
+      'limit' => 1,
+    ]));
     self::assertSame([$row($offline, FALSE, 'offline')], $first['conductors']);
     self::assertSame(1, $first['next_offset']);
+  }
+
+  /**
+   * Runners of a disabled machine are disabled, and no page counts them.
+   */
+  public function testPagesOverRunnersOfDisabledMachine(): void {
+    $machine = $this->entity('bb_machine', [
+      'name' => 'box-off',
+      'host_key' => 'box-off',
+      'owner_user_id' => $this->actor->id(),
+      'active' => FALSE,
+    ]);
+    $project = (int) $this->project->id();
+    $this->conductor('a', $project, 'online');
+    $this->conductor('b-off', $project, 'online', TRUE, (int) $machine->id());
+    $this->conductor('c', $project, 'online');
+
+    $page = fn (array $values): array => $this->outputs($this->runTool('bakers_conductor_list', $values + [
+      'project' => 'TOOLPROJEC',
+      'limit' => 1,
+    ]));
+    $first = $page([]);
+    self::assertSame(['a'], array_column($first['conductors'], 'label'));
+    self::assertSame(1, $first['next_offset']);
+    $second = $page(['offset' => 1]);
+    self::assertSame(['c'], array_column($second['conductors'], 'label'));
+    self::assertNull($second['next_offset']);
+    $all = $page(['include_disabled' => TRUE, 'limit' => 50]);
+    self::assertSame(['a' => TRUE, 'b-off' => FALSE, 'c' => TRUE], array_column($all['conductors'], 'active', 'label'));
   }
 
   /**
@@ -127,7 +164,7 @@ final class ConductorListToolTest extends BakersToolTestBase {
    */
   public function testInputAllowlist(): void {
     $definition = $this->container->get('plugin.manager.tool')->getDefinition('bakers_conductor_list');
-    self::assertSame(['project', 'limit', 'offset'], array_keys($definition->getInputDefinitions()));
+    self::assertSame(['project', 'include_disabled', 'limit', 'offset'], array_keys($definition->getInputDefinitions()));
   }
 
   /**
