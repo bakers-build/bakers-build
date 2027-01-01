@@ -12,6 +12,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\bb_core\Entity\BbConductorInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Disable/Enable confirmation and the Settings Save of a conductor.
@@ -89,6 +90,20 @@ final class ConductorActionFormTest extends KernelTestBase {
     self::assertSame(['bb_confirm' => 'Enable runner'], $this->buttonLabels($form));
     $this->confirm('0');
     self::assertTrue($this->isActive());
+  }
+
+  /**
+   * Keep is the dialog's close target: the page it was opened over.
+   */
+  public function testKeepReturnsToThePageTheDialogOpenedOver(): void {
+    $keep = fn (): array => $this->container->get('entity.form_builder')->getForm($this->reload(), 'action')['actions']['keep']['#props'];
+    self::assertSame($this->conductor->toUrl()->toString(), $keep()['href'], 'Without a destination it is the runner.');
+
+    $request = Request::create('/action', 'GET', ['destination' => '/user/3/machine/7?page=1']);
+    $request->setSession($this->container->get('request_stack')->getCurrentRequest()->getSession());
+    $this->container->get('request_stack')->push($request);
+    self::assertSame('/user/3/machine/7?page=1', $keep()['href']);
+    self::assertTrue($keep()['attributes']->hasAttribute('data-dialog-cancel'), 'island.dialog.js closes only through [data-dialog-cancel].');
   }
 
   /**

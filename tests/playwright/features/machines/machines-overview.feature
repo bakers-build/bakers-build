@@ -175,7 +175,7 @@ Feature: User Machines listing and View
     Then the machine Overview lists the conductor "srv01-bakers" with "Restart runs"
     When I open "Restart runs" on the conductor "srv01-bakers"
     Then a dialog asks "srv01-bakers"
-    When I press Escape in the Restart runs dialog
+    When I press Escape in the dialog
     Then the machine Overview lists the conductor "srv01-bakers" with "Restart runs"
 
   Scenario Outline: Restart runs is the owner's alone

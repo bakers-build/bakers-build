@@ -48,6 +48,15 @@ Feature: Owners and workspace admins remove machines they no longer use
     And I am logged in as the account "north-lead"
     When I open the page of the throwaway machine "retire runner"
     And I open "Disable runner"
+    And I close the dialog with its close button
+    Then the address is the page of the throwaway machine "retire runner"
+    When I open "Disable runner"
+    And I press Escape in the dialog
+    Then the address is the page of the throwaway machine "retire runner"
+    When I open "Disable runner"
+    And I choose "Keep enabled" in the dialog
+    Then the address is the page of the throwaway machine "retire runner"
+    When I open "Disable runner"
     And I choose "Disable runner" in the dialog
     Then the page says "is disabled."
     And the address is the page of the throwaway machine "retire runner"

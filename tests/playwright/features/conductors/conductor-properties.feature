@@ -50,8 +50,13 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
     When I visit the fixture conductor "conductor.properties"
     And I open "Disable runner"
     Then a dialog asks "stops receiving new assignments"
-    When I choose "Keep enabled" in the dialog
-    Then the fixture conductor "conductor.properties" is active
+    When I close the dialog with its close button
+    And I open "Disable runner"
+    And I press Escape in the dialog
+    And I open "Disable runner"
+    And I choose "Keep enabled" in the dialog
+    Then the address is the page of the fixture conductor "conductor.properties"
+    And the fixture conductor "conductor.properties" is active
     When I open "Disable runner"
     And I choose "Disable runner" in the dialog
     Then the fixture conductor "conductor.properties" is inactive
