@@ -77,6 +77,8 @@ RUN --mount=type=secret,id=composer_auth,required=false,mode=0444 \
 COPY --chown=wodby . ${APP_ROOT}
 # Built theme assets (dist/ is gitignored, so absent from the build context above).
 COPY --chown=wodby --from=theme /repo/web/themes/custom/bb_theme/dist ${APP_ROOT}/web/themes/custom/bb_theme/dist
+# The database stores this ID after an install or update; site-wait.sh serves only on a match.
+RUN cat /proc/sys/kernel/random/uuid > ${APP_ROOT}/.build-id
 
 # --- Nginx stage ---
 FROM wodby/nginx:1.27-5.39.11 AS nginx

@@ -67,20 +67,20 @@ describe('disposable image gate', () => {
       'org.opencontainers.image.revision=0123456789abcdef',
     );
   });
-  it('tests built images, recipe first, then a separate config database installed and updated by the deploy service', () => {
+  it('tests built images, recipe first, then a separate config database installed and updated by the site service', () => {
     const result = gate();
     expect(result.status).toBe(0);
     expect(result.calls).toContain('run --name gate-10-1-phpunit');
     expect(result.calls).toContain('--processes 16 --log-junit /tmp/junit.xml');
     expect(result.calls).toContain('--workers=6');
     const install = result.calls.indexOf(
-      'gate-10-1-config:compose run --rm -e ADMIN_EMAIL=admin@example.test deploy\n',
+      'gate-10-1-config:compose run --rm -e ADMIN_EMAIL=admin@example.test site install\n',
     );
     expect(
       result.calls.indexOf('gate-10-1-recipe:compose run --rm install'),
     ).toBeLessThan(install);
     expect(install).toBeGreaterThan(-1);
-    // compose run does not wait for depends_on health; site-deploy.sh queries the database at once.
+    // compose run does not wait for depends_on health; site.sh queries the database at once.
     const healthy = result.calls.indexOf(
       'gate-10-1-config:compose up -d --wait db\n',
     );
@@ -88,7 +88,7 @@ describe('disposable image gate', () => {
     expect(healthy).toBeLessThan(install);
     expect(
       result.calls.indexOf(
-        'gate-10-1-config:compose run --rm deploy\n',
+        'gate-10-1-config:compose run --rm site update\n',
         install,
       ),
     ).toBeGreaterThan(install);

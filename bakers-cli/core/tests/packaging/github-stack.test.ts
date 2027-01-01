@@ -12,11 +12,13 @@ const script = new URL(
   import.meta.url,
 ).pathname;
 
-it('syncs versioned configuration before pinning the tested commit, retries a failed sync, and fails closed on sync or runtime mismatch', async () => {
+it('syncs versioned configuration before pinning the tested commit, backs up from the pinned version, retries a failed sync, and fails closed on sync, backup or runtime mismatch', async () => {
   const calls: string[] = [];
   const syncRequests: unknown[] = [];
   let failingSyncs = 0;
   let stderr = '';
+  let stdout = '';
+  let backupFails = false;
   let wrongRuntime = false;
   const server = createServer(async (req, res) => {
     let text = '';
@@ -36,6 +38,29 @@ it('syncs versioned configuration before pinning the tested commit, retries a fa
     else if (type === 'RunSync') {
       syncRequests.push(params);
       result = { id: `update${syncRequests.length}` };
+    } else if (type === 'RunStackService') {
+      expect(params).toEqual({
+        stack: 'bakers-develop',
+        service: 'site',
+        command: ['backup'],
+        no_tty: true,
+        pull: true,
+      });
+      result = { id: 'backup1' };
+    } else if (type === 'GetUpdate' && params.id === 'backup1') {
+      result = {
+        status: 'Complete',
+        success: !backupFails,
+        logs: [
+          { stage: 'Interpolate', success: true, stdout: 'replaced a value' },
+          {
+            stage: 'Compose Run',
+            success: !backupFails,
+            stdout: backupFails ? '' : '[bakers] backup complete: /backups/x',
+            stderr: backupFails ? '[bakers] the backup is incomplete' : '',
+          },
+        ],
+      };
     } else if (type === 'GetUpdate') {
       const success = failingSyncs === 0;
       if (!success) failingSyncs--;
@@ -108,10 +133,14 @@ it('syncs versioned configuration before pinning the tested commit, retries a fa
             KOMODO_API_SECRET: 'fixture-secret',
             SYNC_RETRY_SECONDS: '0',
           },
-          stdio: ['ignore', 'ignore', 'pipe'],
+          stdio: ['ignore', 'pipe', 'pipe'],
         },
       );
       stderr = '';
+      stdout = '';
+      child.stdout.on('data', (chunk) => {
+        stdout += chunk;
+      });
       child.stderr.on('data', (chunk) => {
         stderr += chunk;
       });
@@ -126,6 +155,11 @@ it('syncs versioned configuration before pinning the tested commit, retries a fa
       resources: ['bakers-develop'],
     });
     expect(calls.indexOf('RunSync')).toBeLessThan(calls.indexOf('UpdateStack'));
+    expect(calls.indexOf('UpdateStack')).toBeLessThan(
+      calls.indexOf('RunStackService'),
+    );
+    expect(stdout).toContain('[bakers] backup complete: /backups/x');
+    expect(stdout).not.toContain('replaced a value');
 
     const count = (type: string) =>
       calls.filter((call) => call === type).length;
@@ -145,8 +179,17 @@ it('syncs versioned configuration before pinning the tested commit, retries a fa
     expect(count('RunSync')).toBe(3);
     expect(stderr.match(/Task Error: Resource is busy/g)).toHaveLength(3);
     expect(calls).not.toContain('UpdateStack');
+    expect(calls).not.toContain('RunStackService');
 
+    // The release job deploys only after prepare succeeded, so the old version keeps running.
+    failingSyncs = 0;
+    backupFails = true;
+    expect(await run('prepare')).not.toBe(0);
+    expect(stdout + stderr).toContain('[bakers] the backup is incomplete');
+
+    calls.length = 0;
     expect(await run('verify')).toBe(0);
+    expect(calls).not.toContain('RunStackService');
     wrongRuntime = true;
     expect(await run('verify')).not.toBe(0);
   } finally {

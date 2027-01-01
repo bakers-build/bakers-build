@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-// Deploy report for the CI deploy job: print the server's own `deploy` service output and
-// exit state (through the Komodo read API), then smoke-check the live host. Any failure
-// exits non-zero, naming the failed check, so a broken deploy is never green.
+// The CI deploy job's step after the start: print the server's own `site` service output and exit
+// state (through the Komodo API), run `site update` if the new version started, then smoke-check
+// the live host. Any failure exits non-zero, naming the failed check, so a broken deploy is never green.
 //
-//   node scripts/deploy/deploy-report.mjs <stack> <base-url> [<docs-url>]   # CI: log + exit state + smoke
+//   node scripts/deploy/deploy-report.mjs <stack> <base-url> [<docs-url>]   # CI: log + exit state + update + smoke
 //   node scripts/deploy/deploy-report.mjs --smoke-only <base-url> [<docs-url>]
 //
 // With <docs-url>, the docs host is checked too: root 200, marketplace.json 200, its plugin
 // archive on the docs host and matching the pinned sha256.
 //
-// Env (full mode): KOMODO_URL, KOMODO_API_KEY, KOMODO_API_SECRET. Node >= 18 (global fetch).
+// Env (full mode): KOMODO_URL, KOMODO_API_KEY, KOMODO_API_SECRET, CI_COMMIT_SHA (the deployed commit). Node >= 18 (global fetch).
 
 import { createHash } from 'node:crypto';
+import { api, runSite } from './komodo.mjs';
 
 const args = process.argv.slice(2);
 const smokeOnly = args[0] === '--smoke-only';
@@ -31,41 +32,38 @@ const check = (name, ok, detail) => {
   if (!ok) failures.push(name);
 };
 
-async function komodo(type, params) {
-  const res = await fetch(`${process.env.KOMODO_URL}/read`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Api-Key': process.env.KOMODO_API_KEY ?? '',
-      'X-Api-Secret': process.env.KOMODO_API_SECRET ?? '',
-    },
-    body: JSON.stringify({ type, params }),
+/** Whether the new version started: only then may its update change the database. */
+async function reportStart() {
+  const commit = process.env.CI_COMMIT_SHA ?? '';
+  console.log(`[deploy] commit ${commit || '(unknown)'} on stack ${stack}`);
+  const log = await api('read', 'GetStackLog', {
+    stack,
+    services: ['site'],
+    tail: 300,
+    timestamps: false,
   });
-  if (!res.ok)
-    throw new Error(`Komodo ${type}: HTTP ${res.status} ${await res.text()}`);
-  return res.json();
+  console.log(`----- ${log.command}\n${log.stdout}${log.stderr}-----`);
+  const services = await api('read', 'ListStackServices', { stack });
+  const status =
+    services.find((s) => s.service === 'site')?.container?.status ??
+    'no container';
+  // A finished one-shot container reads "Exited (<code>) <age>".
+  const exited = /^Exited \(0\)/.test(status);
+  check('site service exited 0', exited, status);
+  // Komodo sets the hash after a successful start; the old version's containers can look fine too.
+  const deployed = (await api('read', 'GetStack', { stack })).info?.deployed_hash ?? '';
+  const started = deployed.length >= 7 && commit.startsWith(deployed);
+  check('stack runs this commit', started, deployed || 'no deployed commit');
+  return exited && started;
 }
 
-async function reportDeployService() {
-  console.log(
-    `[deploy] commit ${process.env.CI_COMMIT_SHA ?? '(unknown)'} on stack ${stack}`,
-  );
+async function updateSite() {
   try {
-    const log = await komodo('GetStackLog', {
-      stack,
-      services: ['deploy'],
-      tail: 300,
-      timestamps: false,
-    });
-    console.log(`----- ${log.command}\n${log.stdout}${log.stderr}-----`);
-    const services = await komodo('ListStackServices', { stack });
-    const status =
-      services.find((s) => s.service === 'deploy')?.container?.status ??
-      'no container';
-    // A finished one-shot container reads "Exited (<code>) <age>".
-    check('deploy service exited 0', /^Exited \(0\)/.test(status), status);
+    if (!(await reportStart())) return;
+    await runSite(stack, 'update');
+    check('site update', true);
   } catch (err) {
-    check('deploy service log and exit state', false, err.message);
+    check('site update', false, err.message);
   }
 }
 
@@ -180,7 +178,7 @@ async function smokeWithRetry() {
   for (const [name, ok, detail] of results) check(name, ok, detail);
 }
 
-if (!smokeOnly) await reportDeployService();
+if (!smokeOnly) await updateSite();
 await smokeWithRetry();
 if (docsUrl) await warnWwwRedirect();
 if (failures.length) {
