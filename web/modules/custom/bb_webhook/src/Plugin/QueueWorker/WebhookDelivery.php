@@ -113,7 +113,7 @@ final class WebhookDelivery extends QueueWorkerBase implements ContainerFactoryP
       throw new DelayedRequeueException($wait);
     }
     $webhook = $this->entityTypeManager->getStorage('bb_webhook')->load($data['webhook']);
-    if (!$webhook instanceof BbWebhookInterface || !$webhook->isEnabled()) {
+    if (!$webhook instanceof BbWebhookInterface || !$webhook->isPublished()) {
       return;
     }
     if ($this->send($webhook, $data)) {

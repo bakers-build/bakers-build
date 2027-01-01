@@ -111,7 +111,6 @@ final class TicketSearchFacetsToolTest extends BakersToolTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('search_api_task');
-    $this->installEntitySchema('bb_machine');
     $this->installEntitySchema('bb_ticket_template');
     $this->installSchema('search_api', ['search_api_item']);
     $this->installConfig(['search_api']);

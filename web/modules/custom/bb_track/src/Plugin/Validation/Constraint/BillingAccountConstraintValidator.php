@@ -45,7 +45,7 @@ final class BillingAccountConstraintValidator extends ConstraintValidator implem
       $this->context->buildViolation($constraint->nameMessage)->atPath('name')->addViolation();
     }
     $original = $value->isNew() ? NULL : $this->entities->getStorage('bb_track_account')->loadUnchanged($value->id());
-    if ($original instanceof Account && $value->get('is_default')->value && !$value->get('active')->value && $original->get('active')->value) {
+    if ($original instanceof Account && $value->get('is_default')->value && !$value->isPublished() && $original->isPublished()) {
       $this->context->buildViolation($constraint->defaultMessage)->atPath('active')->addViolation();
     }
     $original = $original instanceof Account ? $original : NULL;

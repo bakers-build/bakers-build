@@ -12,6 +12,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Controller\TitleResolverInterface;
 use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Render\Element;
+use Drupal\bb_core\Field\AvailabilityItemList;
 use Drupal\bb_core\Plugin\UiPatterns\Source\BbPageTitleSource;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Routing\Route;
@@ -57,7 +58,10 @@ final class BbEntityDetailCardForm extends BbPropertyFormBase {
     'bb_machine' => [
       'identity' => [
         'edit' => [],
-        'show' => ['name', 'max_parallel', 'assignment', 'host_key', 'owner_user_id', 'current_load', 'connection_url'],
+        'show' => [
+          'name', 'availability', 'max_parallel', 'assignment', 'host_key',
+          'owner_user_id', 'current_load', 'connection_url',
+        ],
       ],
     ],
     // Conductor Settings edit the label, served states and assignment; the
@@ -66,7 +70,7 @@ final class BbEntityDetailCardForm extends BbPropertyFormBase {
       'identity' => [
         'edit' => [],
         'show' => [
-          'label', 'states', 'assignment', 'conductor_id', 'project_id', 'machine',
+          'label', 'availability', 'states', 'assignment', 'conductor_id', 'project_id', 'machine',
           'owner_user_id', 'assignment_effective',
         ],
       ],
@@ -326,6 +330,10 @@ final class BbEntityDetailCardForm extends BbPropertyFormBase {
       if (!$list->access('view') || $list->getFieldDefinition()->getType() === 'image') {
         continue;
       }
+      // Only a disabled entry says so.
+      if ($field === 'availability' && $list->isEmpty()) {
+        continue;
+      }
       $items[] = [
         'cells' => [
           'label' => [
@@ -386,6 +394,9 @@ final class BbEntityDetailCardForm extends BbPropertyFormBase {
     }
     if ($list->getFieldDefinition()->getType() === 'boolean') {
       return ['kind' => 'text', 'value' => (string) ($list->value ? $this->t('Yes') : $this->t('No'))];
+    }
+    if ($list->getName() === 'availability') {
+      return ['kind' => 'text', 'value' => AvailabilityItemList::labelOf($list->getEntity())];
     }
     $value = trim($list->getString());
     if ($list->getName() === 'connection_url' && $value !== '') {

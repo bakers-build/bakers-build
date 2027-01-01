@@ -58,6 +58,7 @@ final class ListingRowsConfigTest extends UnitTestCase {
    */
   private const array FIELD_ROW_VIEWS = [
     'bb_api_keys',
+    'bb_devices',
     'bb_service_accounts',
     'bb_terms',
     'bb_ticket_templates',

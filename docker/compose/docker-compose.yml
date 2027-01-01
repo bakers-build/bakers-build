@@ -1,5 +1,9 @@
 # bakers.build server. Fill in .env next to this file, then `docker compose up -d`:
-# the first start installs the site, every later start runs the database updates.
+# the first start installs the site. To update, follow these steps, each after the one before succeeded:
+#   docker compose run --rm site backup
+#   docker compose down
+#   docker compose up -d
+#   docker compose run --rm site update
 # nginx listens on 127.0.0.1:${HTTP_PORT}; put your HTTPS reverse proxy in front of it.
 x-app: &app
   image: ghcr.io/bakers-build/bakers-build/php:${BAKERS_VERSION:?Set BAKERS_VERSION, e.g. 0.7.0}
@@ -44,12 +48,13 @@ x-env: &env
 services:
   init-perms:
     image: alpine:3.22.2
-    command: sh -c "chown -R 1000:1000 /pf /privf /oauthkeys && chown 1000:1000 /tmpdir && chmod 1777 /tmpdir"
+    command: sh -c "chown -R 1000:1000 /pf /privf /oauthkeys && chown 1000:1000 /tmpdir /backups && chmod 1777 /tmpdir"
     volumes:
       - public_files:/pf
       - private_files:/privf
       - tmp_files:/tmpdir
       - oauth_keys:/oauthkeys
+      - ${BACKUP_DIR:-backups}:/backups
     restart: "no"
 
   db:
@@ -71,18 +76,32 @@ services:
       start_period: 30s
     networks: [internal]
 
-  # Installs an empty database, else runs the updates; php waits for it.
-  deploy:
+  # install (on every `up`) fills an empty database and leaves an installed one as it is;
+  # backup writes a dump to /backups; update runs the database updates.
+  site:
     <<: *app
     restart: "no"
-    environment: *env
-    command: /var/www/html/scripts/deploy/site-deploy.sh
+    environment:
+      <<: *env
+      # Complete dumps to keep.
+      BACKUP_KEEP: ${BACKUP_KEEP:-5}
+    volumes:
+      - public_files:/var/www/html/web/sites/default/files
+      - private_files:/var/www/html/private-files
+      - tmp_files:/tmp
+      - oauth_keys:/var/www/oauth-keys
+      # Dumps hold personal data: no other service mounts them.
+      - ${BACKUP_DIR:-backups}:/backups
+    entrypoint: ["/docker-entrypoint.sh", "/var/www/html/scripts/deploy/site.sh"]
+    command: install
 
+  # php and cron start only once the database was updated to their version.
   php:
     <<: *app
     depends_on:
-      deploy:
+      site:
         condition: service_completed_successfully
+    command: ["/var/www/html/scripts/deploy/site-wait.sh", "sudo", "-E", "php-fpm"]
     environment:
       <<: *env
       PHP_FPM_USER: wodby
@@ -92,10 +111,10 @@ services:
   cron:
     <<: *app
     depends_on:
-      deploy:
+      site:
         condition: service_completed_successfully
     environment: *env
-    command: /var/www/html/scripts/deploy/site-cron.sh
+    command: ["/var/www/html/scripts/deploy/site-wait.sh", "/var/www/html/scripts/deploy/site-cron.sh"]
 
   nginx:
     image: ghcr.io/bakers-build/bakers-build/nginx:${BAKERS_VERSION}
@@ -148,6 +167,7 @@ volumes:
   private_files:
   tmp_files:
   oauth_keys:
+  backups:
 
 networks:
   internal:

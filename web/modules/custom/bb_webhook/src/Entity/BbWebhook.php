@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_webhook\Entity;
 
 use Drupal\Core\Entity\Attribute\ContentEntityType;
+use Drupal\Core\Entity\EntityPublishedTrait;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
@@ -32,7 +33,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
   label_collection: new TranslatableMarkup('bakers.build webhooks'),
   label_singular: new TranslatableMarkup('bakers.build webhook'),
   label_plural: new TranslatableMarkup('bakers.build webhooks'),
-  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'label' => 'name'],
+  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'label' => 'name', 'published' => 'enabled'],
   handlers: [
     'access' => BbWebhookAccessControlHandler::class,
     'query_access' => BbWebhookQueryAccessHandler::class,
@@ -69,6 +70,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 final class BbWebhook extends BbContentEntityBase implements BbWebhookInterface {
 
   use BbBaseFieldsTrait;
+  use EntityPublishedTrait;
 
   /**
    * The fields that make up the scope, immutable after the first save.
@@ -170,6 +172,10 @@ final class BbWebhook extends BbContentEntityBase implements BbWebhookInterface 
    */
   public function preSave(EntityStorageInterface $storage): void {
     parent::preSave($storage);
+    // The key's column is required; no value means off.
+    if (!$this->isPublished()) {
+      $this->setUnpublished();
+    }
     if ($this->get('secret')->isEmpty()) {
       $this->set('secret', bin2hex(random_bytes(32)));
     }
@@ -187,13 +193,6 @@ final class BbWebhook extends BbContentEntityBase implements BbWebhookInterface 
    */
   public function getSecret(): string {
     return (string) $this->get('secret')->value;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function isEnabled(): bool {
-    return (bool) $this->get('enabled')->value;
   }
 
   /**

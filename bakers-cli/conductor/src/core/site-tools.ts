@@ -319,7 +319,7 @@ async function assertPlainThread(
   ) as { conductors?: { uuid: string }[] };
   const runner = String(args.conductor).toLowerCase();
   if (!conductors?.some((c) => c.uuid === runner))
-    throw new Error(`${name}: this is no runner of project ${project}`);
+    throw new Error(`${name}: this is no enabled runner of project ${project}`);
 }
 
 /** Refuses a change of another project's thread, one that adds rights, and one that cuts off itself. */

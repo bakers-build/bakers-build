@@ -39,7 +39,7 @@ final class TicketTemplateOperationsHooks {
       return [];
     }
     $cacheability->addCacheableDependency($entity);
-    if (!$entity->isEnabled() || !$entity->access('view')) {
+    if (!$entity->isPublished() || !$entity->access('view')) {
       return [];
     }
     // The dialog's destination is the listing it is opened over.

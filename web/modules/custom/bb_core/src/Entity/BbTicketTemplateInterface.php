@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\bb_core\Entity;
 
+use Drupal\Core\Entity\EntityPublishedInterface;
+
 /**
  * Defines the interface for bakers.build ticket template entities.
  *
@@ -15,7 +17,7 @@ namespace Drupal\bb_core\Entity;
  * \Drupal\bb_core\TicketTemplate\TicketTemplateInstantiator, not by
  * this entity.
  */
-interface BbTicketTemplateInterface extends BbContentEntityInterface {
+interface BbTicketTemplateInterface extends BbContentEntityInterface, EntityPublishedInterface {
 
   /**
    * The workspace of a workspace template, NULL on a project template.
@@ -26,11 +28,6 @@ interface BbTicketTemplateInterface extends BbContentEntityInterface {
    * Whether this template belongs to a workspace instead of a project.
    */
   public function isWorkspaceScoped(): bool;
-
-  /**
-   * Whether this template may currently be instantiated.
-   */
-  public function isEnabled(): bool;
 
   /**
    * The raw title pattern, before placeholder substitution.

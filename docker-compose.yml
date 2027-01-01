@@ -7,15 +7,16 @@
 services:
   # One-shot root service: the wodby php/nginx images run as uid 1000, but Docker
   # creates named volumes owned by root. This fixes ownership of files dirs + /tmp
-  # (Drush compiles its DI container into /tmp) before php starts.
+  # (Drush compiles its DI container into /tmp) before php starts, and of the backup mount.
   init-perms:
     image: alpine:3
-    command: sh -c "chown -R 1000:1000 /pf /privf /oauthkeys && chown 1000:1000 /tmpdir && chmod 1777 /tmpdir"
+    command: sh -c "chown -R 1000:1000 /pf /privf /oauthkeys && chown 1000:1000 /tmpdir /backups && chmod 1777 /tmpdir"
     volumes:
       - public_files:/pf
       - private_files:/privf
       - tmp_files:/tmpdir
       - oauth_keys:/oauthkeys
+      - ${BACKUP_DIR:-backups}:/backups
     restart: "no"
 
   db:
@@ -38,11 +39,14 @@ services:
     networks:
       - internal
 
-  # One-shot deploy hook (scripts/deploy/site-deploy.sh) against the freshly-pulled image,
-  # then exits. php waits on it completing successfully so a failed migration fails
-  # `compose up` -> the CI DeployStack poll goes red. It installs only when the database is
-  # reachable and has no table at all; any other non-Drupal state fails without touching data.
-  deploy:
+  # One-shot service (scripts/deploy/site.sh). `up` runs `install`, which fills a reachable
+  # database without any table, leaves an installed site as it is and fails on anything else.
+  # An update is four steps, which the release job runs through Komodo:
+  #   docker compose run --rm site backup   # from the new image, while the old version serves
+  #   docker compose down
+  #   docker compose up -d                  # php and cron wait (site-wait.sh), nginx shows the update page
+  #   docker compose run --rm site update
+  site:
     image: "${REGISTRY_IMAGE_PHP}"
     restart: "no"
     depends_on:
@@ -67,14 +71,17 @@ services:
       PREVIEW_APP_URL: ${PREVIEW_APP_URL:-}
       PREVIEW_ROUTE_LIMIT: ${PREVIEW_ROUTE_LIMIT:-}
       PREVIEW_BANDWIDTH: ${PREVIEW_BANDWIDTH:-}
+      # Complete dumps to keep.
+      BACKUP_KEEP: ${BACKUP_KEEP:-5}
     volumes:
       - public_files:/var/www/html/web/sites/default/files
       - private_files:/var/www/html/private-files
       - tmp_files:/tmp
       - oauth_keys:/var/www/oauth-keys
-    # Same script as the standalone stack: updates an installed site and installs only a
-    # reachable, empty database; anything else fails. Komodo dumps the database beforehand.
-    command: /var/www/html/scripts/deploy/site-deploy.sh
+      # Dumps hold personal data: no other service mounts them. BACKUP_DIR: a host directory instead.
+      - ${BACKUP_DIR:-backups}:/backups
+    entrypoint: ["/docker-entrypoint.sh", "/var/www/html/scripts/deploy/site.sh"]
+    command: install
     networks:
       - internal
 
@@ -87,6 +94,7 @@ services:
   #           config UUID so a later deploy config:import passes the UUID check), then
   #           deploy:hook, then the OAuth keys. The public `bakers-cli` consumer comes with
   #           the install; the first admin signs in once with `drush uli`.
+  #  Afterwards run `docker compose run --rm site update` once: php waits for it.
   install:
     image: "${REGISTRY_IMAGE_PHP}"
     profiles: [install]
@@ -133,12 +141,14 @@ services:
     # Built + pushed by release.yml, pulled from the registry.
     image: "${REGISTRY_IMAGE_PHP}"
     restart: unless-stopped
+    # The image's own command, held until the database was updated to this version.
+    command: ["/var/www/html/scripts/deploy/site-wait.sh", "sudo", "-E", "php-fpm"]
     depends_on:
       init-perms:
         condition: service_completed_successfully
       db:
         condition: service_healthy
-      deploy:
+      site:
         condition: service_completed_successfully
     environment:
       DB_HOST: db
@@ -215,7 +225,7 @@ services:
         condition: service_completed_successfully
       db:
         condition: service_healthy
-      deploy:
+      site:
         condition: service_completed_successfully
       php:
         condition: service_started
@@ -245,7 +255,7 @@ services:
       - private_files:/var/www/html/private-files
       - tmp_files:/tmp
     command: >
-      sh -c 'while true; do
+      /var/www/html/scripts/deploy/site-wait.sh sh -c 'while true; do
         /var/www/html/vendor/bin/drush core:cron || true;
         sleep ${CRON_INTERVAL:-300};
       done'
@@ -299,6 +309,8 @@ volumes:
   private_files:
   tmp_files:
   oauth_keys:
+  # Database dumps of `site backup`.
+  backups:
 
 networks:
   internal:

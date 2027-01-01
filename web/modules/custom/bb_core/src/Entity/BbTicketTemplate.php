@@ -7,14 +7,16 @@ namespace Drupal\bb_core\Entity;
 use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
 use Drupal\Core\Entity\EntityListBuilder;
+use Drupal\Core\Entity\EntityPublishedTrait;
+use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\entity\EntityPermissionProvider;
-use Drupal\entity\QueryAccess\QueryAccessHandler;
 use Drupal\bb_core\Access\BbTicketTemplateAccessControlHandler;
+use Drupal\bb_core\Access\BbTicketTemplateQueryAccessHandler;
 use Drupal\bb_core\Form\BbTicketTemplateForm;
 use Drupal\bb_core\Routing\BbTicketTemplateRouteProvider;
 use Drupal\bb_core\Workflow\TypeWorkflows;
@@ -35,11 +37,11 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
   label_collection: new TranslatableMarkup('bakers.build ticket templates'),
   label_singular: new TranslatableMarkup('bakers.build ticket template'),
   label_plural: new TranslatableMarkup('bakers.build ticket templates'),
-  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'label' => 'name'],
+  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'label' => 'name', 'published' => 'enabled'],
   handlers: [
     'access' => BbTicketTemplateAccessControlHandler::class,
     // Narrowed to the account's read scope by WorkspaceReadScopeSubscriber.
-    'query_access' => QueryAccessHandler::class,
+    'query_access' => BbTicketTemplateQueryAccessHandler::class,
     'list_builder' => EntityListBuilder::class,
     'permission_provider' => EntityPermissionProvider::class,
     'views_data' => EntityViewsData::class,
@@ -69,6 +71,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 final class BbTicketTemplate extends BbContentEntityBase implements BbTicketTemplateInterface {
 
   use BbBaseFieldsTrait;
+  use EntityPublishedTrait;
 
   /**
    * Enforces the template scope: exactly one project or one workspace.
@@ -230,6 +233,17 @@ final class BbTicketTemplate extends BbContentEntityBase implements BbTicketTemp
   /**
    * {@inheritdoc}
    */
+  public function preSave(EntityStorageInterface $storage): void {
+    parent::preSave($storage);
+    // The key's column is required; no value means off.
+    if (!$this->isPublished()) {
+      $this->setUnpublished();
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getScopeWorkspaceId(): ?int {
     return $this->isWorkspaceScoped() ? (int) $this->get('workspace_id')->target_id : NULL;
   }
@@ -239,13 +253,6 @@ final class BbTicketTemplate extends BbContentEntityBase implements BbTicketTemp
    */
   public function isWorkspaceScoped(): bool {
     return !$this->get('workspace_id')->isEmpty();
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function isEnabled(): bool {
-    return (bool) $this->get('enabled')->value;
   }
 
   /**

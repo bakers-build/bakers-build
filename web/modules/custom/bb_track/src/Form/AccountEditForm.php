@@ -142,7 +142,7 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
    */
   public function buildForm(array $form, FormStateInterface $form_state, ?BbProjectInterface $bb_project = NULL, ?Account $bb_track_account = NULL): array {
     if ($bb_track_account instanceof Account
-      && ((int) $bb_track_account->get('project_id')->target_id !== (int) $bb_project->id() || !$bb_track_account->get('active')->value)) {
+      && ((int) $bb_track_account->get('project_id')->target_id !== (int) $bb_project->id() || !$bb_track_account->isPublished())) {
       throw new NotFoundHttpException();
     }
     // A cached copy would show and check the fields of the previous variant.
@@ -191,7 +191,7 @@ final class AccountEditForm extends WrappedDialogFormBase implements TrustedCall
       'active' => [
         '#type' => 'checkbox',
         '#title' => $this->t('Active'),
-        '#default_value' => (bool) $account->get('active')->value,
+        '#default_value' => $account->isPublished(),
         '#bb_inline_error' => TRUE,
       ],
     ];

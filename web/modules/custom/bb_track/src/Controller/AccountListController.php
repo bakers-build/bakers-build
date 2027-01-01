@@ -49,7 +49,7 @@ final class AccountListController implements ContainerInjectionInterface {
    */
   public function page(BbProjectInterface $bb_project): array {
     $accounts = $this->assignments->accounts((int) $bb_project->id());
-    $active = array_filter($accounts, static fn (Account $account): bool => (bool) $account->get('active')->value);
+    $active = array_filter($accounts, static fn (Account $account): bool => $account->isPublished());
     $archived = array_diff_key($accounts, $active);
     $rank = static fn (Account $account): array => [!$account->get('is_default')->value, $account->label()];
     usort($active, static fn (Account $a, Account $b): int => $rank($a) <=> $rank($b));

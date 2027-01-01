@@ -1,0 +1,60 @@
+<?php
+
+/**
+ * @file
+ * Update hooks for bb_oauth_device.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Installs the device fields and gives each signed-in device its own ID.
+ *
+ * Tokens from before do not say how their client signed in, so every live
+ * session of a device client counts, older browser sign-ins included.
+ */
+function bb_oauth_device_update_11001(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('oauth2_token');
+  foreach (['bb_device_id', 'bb_device_name', 'bb_device_signed_in'] as $field) {
+    if ($manager->getFieldStorageDefinition($field, 'oauth2_token') === NULL) {
+      $manager->installFieldStorageDefinition($field, 'oauth2_token', 'bb_oauth_device', $definitions[$field]);
+    }
+  }
+
+  $clients = \Drupal::entityQuery('consumer')->accessCheck(FALSE)->condition('grant_types', 'device_code')->execute();
+  if ($clients === []) {
+    return;
+  }
+  $database = \Drupal::database();
+  $sessions = $database->select('oauth2_token', 't')
+    ->fields('t', ['id', 'auth_user_id', 'client', 'created'])
+    ->condition('bundle', 'refresh_token')
+    ->condition('client', $clients, 'IN')
+    ->condition('status', 1)
+    ->condition('expire', \Drupal::time()->getRequestTime(), '>')
+    ->isNotNull('auth_user_id')
+    ->isNull('bb_device_id')
+    ->orderBy('id', 'DESC')
+    ->execute()?->fetchAll() ?? [];
+  foreach ($sessions as $session) {
+    // Both tokens are saved in one request, the access token just before.
+    // Newest first, so sign-ins of the same second do not share one.
+    $access = $database->select('oauth2_token', 't')
+      ->fields('t', ['id'])
+      ->condition('bundle', 'access_token')
+      ->condition('auth_user_id', $session->auth_user_id)
+      ->condition('client', $session->client)
+      ->condition('created', $session->created)
+      ->condition('id', $session->id, '<')
+      ->isNull('bb_device_id')
+      ->orderBy('id', 'DESC')
+      ->range(0, 1)
+      ->execute()?->fetchField();
+    $database->update('oauth2_token')
+      ->fields(['bb_device_id' => \Drupal::service('uuid')->generate()])
+      ->condition('id', array_filter([$session->id, $access]), 'IN')
+      ->execute();
+  }
+  \Drupal::entityTypeManager()->getStorage('oauth2_token')->resetCache();
+}

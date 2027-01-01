@@ -332,7 +332,7 @@ final class AccountPageController implements ContainerInjectionInterface {
    *   The zone.
    */
   private function fees(Account $account, array $detail, string $kind): array {
-    $table = $this->tables->fees($detail, $kind, (bool) $account->get('active')->value);
+    $table = $this->tables->fees($detail, $kind, $account->isPublished());
     [$heading, $note] = match ($kind) {
       'monthly' => [
         $this->t('Months'),

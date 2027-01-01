@@ -30,7 +30,6 @@ final class UserReadToolTest extends BakersToolTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->installEntitySchema('bb_machine');
     $this->installEntitySchema('bb_profile');
     $team = $this->project->get('teams')->entity;
     assert($team instanceof ContentEntityInterface);
@@ -232,6 +231,21 @@ final class UserReadToolTest extends BakersToolTestBase {
       'assignment_setting' => $setting,
       'assignment' => $assignment,
     ];
+  }
+
+  /**
+   * Disabled machines and runners are left out.
+   */
+  public function testOmitsDisabledEntries(): void {
+    $box = $this->machine($this->actor, 'box-a');
+    $this->conductor('on', $this->actor, $box);
+    $this->conductor('off', $this->actor, $box)->set('active', FALSE)->save();
+    $gone = $this->machine($this->actor, 'box-off');
+    $this->conductor('machine-off', $this->actor, $gone);
+    $gone->set('active', FALSE)->save();
+    $machines = $this->outputs($this->runTool('bakers_user_read', []))['machines'];
+    self::assertSame(['box-a'], array_column($machines, 'machine_id'));
+    self::assertSame(['on'], array_column($machines[0]['conductors'], 'label'));
   }
 
 }

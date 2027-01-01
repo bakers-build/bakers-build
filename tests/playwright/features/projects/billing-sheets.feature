@@ -73,7 +73,7 @@ Feature: Leads bill the open time of a billing account in billing sheets
     Given I am logged in as the account "north-lead"
     And the lead drafts a billing sheet of project "Billing sheets world" for "2026-12-08"
     And the lead bills that sheet as "INV-421"
-    When I visit "/bakers/insights/billing"
+    When I visit "/bakers/insights/billing?filter[period]=month&filter[date]=2026-12-08"
     Then the billing report row "Billing sheets world" reads "0.5 h" under "Open"
     And the billing report row "Billing sheets world" reads "1.5 h" under "Billed"
 

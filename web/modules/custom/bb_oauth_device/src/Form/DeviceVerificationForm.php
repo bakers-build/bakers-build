@@ -221,8 +221,8 @@ class DeviceVerificationForm extends FormBase {
       ],
     ];
     $form['consent_revoke'] = $this->text(
-      $this->t("You can't sign this device out yourself yet. Ask a site administrator to revoke it."),
-      ['size' => 'meta', 'tone' => 'faint'],
+      $this->t('You can sign this device out at any time under Devices in your account.'),
+      ['size' => 'meta', 'href' => $this->devicesUrl()],
     );
     $form['user_code']['#default_value'] = $linkCode;
     $form['user_code']['#description'] = $this->t('Compare with the code in your terminal.');
@@ -322,6 +322,10 @@ class DeviceVerificationForm extends FormBase {
           'href' => Url::fromRoute('bb_core.home')->toString(),
         ],
       ];
+      $content['devices'] = $this->text($this->t('See or sign out your devices'), [
+        'size' => 'meta',
+        'href' => $this->devicesUrl(),
+      ]);
     }
     return [
       '#type' => 'component',
@@ -329,6 +333,16 @@ class DeviceVerificationForm extends FormBase {
       '#props' => ['inset' => 'none', 'gap' => 'sm', 'align' => 'center'],
       '#slots' => ['content' => $content],
     ];
+  }
+
+  /**
+   * The current account's device list.
+   *
+   * By path, not by route: the list is a View, and a sign-in must not fail
+   * because that View is disabled.
+   */
+  protected function devicesUrl(): string {
+    return Url::fromUserInput('/user/' . $this->currentUser->id() . '/devices')->toString();
   }
 
   /**

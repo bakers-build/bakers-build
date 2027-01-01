@@ -23,7 +23,7 @@ final class BbMachineForm extends BbContentEntityFormBase {
     $machine = $this->entity;
     if (isset($form['ssh_user']) && $machine instanceof BbMachineInterface
       && (int) $machine->get('owner_user_id')->target_id !== (int) $this->currentUser()->id()) {
-      $form['ssh_user']['widget'][0]['value']['#description'] = $this->t("Everyone who sees this machine signs in as this user and gets its rights, including access to the runners' tokens.");
+      $form['ssh_user']['widget'][0]['value']['#description'] = $this->t("Every developer of the service account's teams signs in as this user and gets its rights, including access to the runners' tokens.");
     }
     return $form;
   }
@@ -31,13 +31,20 @@ final class BbMachineForm extends BbContentEntityFormBase {
   /**
    * {@inheritdoc}
    *
-   * The danger zone is built only for who may delete the machine.
+   * Who may disable the machine may not always delete it. A disabled machine
+   * is enabled from its page.
    */
   public function buildForm(array $form, FormStateInterface $form_state): array {
     $form = parent::buildForm($form, $form_state);
-    if (isset($form['danger_zone'])) {
-      $form['danger_zone']['#slots']['actions']['disable'] = $this->disableAction();
+    $machine = $this->entity;
+    if (!$machine instanceof BbMachineInterface || !$machine->isPublished() || !$machine->access('disable')) {
+      return $form;
     }
+    if (isset($form['danger_zone'])) {
+      $form['danger_zone']['#slots']['actions']['disable'] = ['#component' => 'bb_theme:danger_action'] + $this->disableAction();
+      return $form;
+    }
+    $form['danger_zone'] = ['#component' => 'bb_theme:danger_zone', '#weight' => 1000] + $this->disableAction();
     return $form;
   }
 
@@ -55,20 +62,20 @@ final class BbMachineForm extends BbContentEntityFormBase {
   }
 
   /**
-   * The danger zone's Disable row, opening its confirmation over Settings.
+   * The Disable row, opening its confirmation over Settings.
    *
    * @return array<string, mixed>
-   *   The `danger_action` component.
+   *   The component but for its id: `danger_zone` and `danger_action` take the
+   *   same title, description and action.
    */
   private function disableAction(): array {
     $url = $this->entity->toUrl('disable-form');
     $label = (string) $this->t('Disable machine');
     return [
       '#type' => 'component',
-      '#component' => 'bb_theme:danger_action',
       '#props' => [
         'title' => $label,
-        'description' => (string) $this->t('Stops every runner of this machine taking work and moves their open tickets to your other runners. Runs and tickets keep their history.'),
+        'description' => (string) $this->t('No runner of this machine takes work until it is enabled again; their open tickets move to other runners of the same owner. Runs in flight go on.'),
       ],
       '#slots' => [
         'action' => [

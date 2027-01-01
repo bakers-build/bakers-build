@@ -23,7 +23,9 @@ registry_account = ""
 webhook_enabled  = false
 poll_for_updates = false
 extra_args       = ["--wait"]
-ignore_services  = ["init-perms", "deploy"]
+ignore_services  = ["init-perms", "site"]
+# An update shuts down before it starts the new version (scripts/deploy/site.sh); volumes stay.
+destroy_before_deploy = true
 environment = """
 DOMAIN=develop.dev.bakers.build
 STACK_NAME=bakers-develop
@@ -45,9 +47,10 @@ REGISTRY_IMAGE_DOCS=ghcr.io/bakers-build/bakers-build/docs:next
 PREVIEW_DOMAIN=dev.bakers.run
 PREVIEW_PLUGIN_SECRET=[[BB_DEVELOP_PREVIEW_PLUGIN_SECRET]]
 PREVIEW_APP_URL=https://develop.dev.bakers.build
-# Auto-deploy runs scripts/deploy/site-deploy.sh: on an installed site drush deploy (Komodo
-# dumps beforehand); it installs only a reachable database without any table. The explicit
-# first install stays available on the host:
+# A start installs only a reachable database without any table and never updates an installed
+# site. The release job backs up (site backup) before the deploy and updates (site update) after
+# it: github-stack.mjs, deploy-report.mjs. The explicit first install stays available on the host,
+# followed once by `docker compose run --rm site update`:
 #   docker compose --profile install run --rm install
 # OAuth / social sign-in (BB-476): Google client credentials. Empty in
 # config/sync — this is the only place they reach the site. Empty at launch.
@@ -121,7 +124,9 @@ registry_account = ""
 webhook_enabled  = false
 poll_for_updates = false
 extra_args       = ["--wait"]
-ignore_services  = ["init-perms", "deploy"]
+ignore_services  = ["init-perms", "site"]
+# An update shuts down before it starts the new version (scripts/deploy/site.sh); volumes stay.
+destroy_before_deploy = true
 environment = """
 DOMAIN=app.bakers.build
 STACK_NAME=bakers-prod
@@ -147,9 +152,10 @@ REGISTRY_IMAGE_DOCS=ghcr.io/bakers-build/bakers-build/docs:main
 PREVIEW_DOMAIN=bakers.run
 PREVIEW_PLUGIN_SECRET=[[BB_PROD_PREVIEW_PLUGIN_SECRET]]
 PREVIEW_APP_URL=https://app.bakers.build
-# Auto-deploy runs scripts/deploy/site-deploy.sh: drush deploy (Komodo dumps first). It installs
-# only a reachable database without any table, so a bootstrap false-negative cannot wipe
-# prod. The explicit first install stays available on the prod host:
+# A start installs only a reachable database without any table and never updates an installed
+# site. The release job backs up (site backup) before the deploy and updates (site update) after
+# it: github-stack.mjs, deploy-report.mjs. The explicit first install stays available on the host,
+# followed once by `docker compose run --rm site update`:
 #   docker compose --profile install run --rm install
 # OAuth / social sign-in (BB-476): Google client credentials, prod's own
 # registration — the redirect URI is host-bound (BB-476 D9). Empty at launch.

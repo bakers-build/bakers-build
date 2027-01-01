@@ -8,6 +8,7 @@ use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityListBuilder;
+use Drupal\Core\Entity\EntityPublishedTrait;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
@@ -43,7 +44,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
   label_collection: new TranslatableMarkup('bakers.build ticket triggers'),
   label_singular: new TranslatableMarkup('bakers.build ticket trigger'),
   label_plural: new TranslatableMarkup('bakers.build ticket triggers'),
-  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'bundle' => 'bundle'],
+  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'bundle' => 'bundle', 'published' => 'enabled'],
   bundle_label: new TranslatableMarkup('Target'),
   handlers: [
     'bundle_plugin' => BundlePluginHandler::class,
@@ -79,6 +80,8 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
   additional: ['bundle_plugin_type' => 'bb_ticket_trigger_target'],
 )]
 final class BbTicketTrigger extends BbContentEntityBase implements BbTicketTriggerInterface {
+
+  use EntityPublishedTrait;
 
   /**
    * Set while recordOutcome() saves, so preSave() keeps the runner's values.
@@ -180,7 +183,9 @@ final class BbTicketTrigger extends BbContentEntityBase implements BbTicketTrigg
    */
   public function preSave(EntityStorageInterface $storage): void {
     parent::preSave($storage);
-    if (!$this->isEnabled()) {
+    if (!$this->isPublished()) {
+      // The key's column is required; no value means off.
+      $this->setUnpublished();
       $this->set('next_run', NULL);
       return;
     }
@@ -189,7 +194,7 @@ final class BbTicketTrigger extends BbContentEntityBase implements BbTicketTrigg
     }
     $original = $this->getOriginal();
     $unchanged = $original instanceof self
-      && $original->isEnabled()
+      && $original->isPublished()
       && $original->get('trigger_type')->getValue() == $this->get('trigger_type')->getValue();
     if ($unchanged) {
       return;
@@ -260,13 +265,6 @@ final class BbTicketTrigger extends BbContentEntityBase implements BbTicketTrigg
     }
     $manager = \Drupal::service('plugin.manager.bb_ticket_trigger_type');
     return $manager->createInstance($this->getType());
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function isEnabled(): bool {
-    return (bool) $this->get('enabled')->value;
   }
 
   /**

@@ -86,7 +86,7 @@ abstract class ClaimKernelTestBase extends KernelTestBase {
     parent::setUp();
     foreach ([
       'user', 'og_membership', 'bb_workspace', 'bb_group', 'bb_team', 'bb_project',
-      'bb_conductor', 'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
+      'bb_machine', 'bb_conductor', 'bb_ticket', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
       'bb_profile', 'file',
     ] as $type) {
       $this->installEntitySchema($type);

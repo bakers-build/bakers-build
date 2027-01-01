@@ -65,7 +65,7 @@ final class TicketTriggerHooks {
       ->getAttributes()->toArray();
     return [
       'toggle' => [
-        'title' => $entity->isEnabled() ? $this->t('Pause') : $this->t('Resume'),
+        'title' => $entity->isPublished() ? $this->t('Pause') : $this->t('Resume'),
         'url' => Url::fromRoute('entity.bb_ticket_trigger.toggle_form', $parameters, ['attributes' => $attributes]),
         'weight' => 5,
       ],

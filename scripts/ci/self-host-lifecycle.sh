@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Runs the documented self-host lifecycle (docs/self-hosting/server.md, proxy.md)
 # against the public release images: install, restart, backup, update, restore.
-# Both versions run the operator compose file of <to-version>; only the image changes.
-# <from-version> must contain scripts/deploy/site-deploy.sh (the first `up` installs).
+# Each version runs its own operator compose file. Both must contain scripts/deploy/site.sh.
 #
 # usage: scripts/ci/self-host-lifecycle.sh <from-version> <to-version> <workdir>
 #   version: vX.Y.Z (release) or a full 40-character commit SHA on `next`/`main`.
@@ -111,7 +110,7 @@ wait_ready() { # waits for the Pebble-issued certificate and a served login page
       && cu -f -o /dev/null "https://$DOMAIN/user/login" 2>/dev/null && return 0
     sleep 4
   done
-  dc ps -a >&2; dc logs --tail 60 traefik deploy php nginx >&2
+  dc ps -a >&2; dc logs --tail 60 traefik site php nginx >&2
   fail "$DOMAIN did not serve a trusted ACME certificate and login page"
 }
 
@@ -178,7 +177,7 @@ same_snapshot() { # label expected-file
 # ------------------------------------------------------------------ install
 log "Install $FROM"
 record "from: $FROM, to: $TO"
-fetch_release "$WORK/a" "$TO"
+fetch_release "$WORK/a" "$FROM"
 configure "$WORK/a" lifecycle-a app.selfhost.test 172.31.250.0/24 18443 18080 18025 18444 18081
 use_instance app.selfhost.test 18443 18080 18025 18444
 record "from image: $(grep -E '^BAKERS_VERSION=' .env | cut -d= -f2)"
@@ -204,7 +203,9 @@ sign_in
 log "Backup"
 backup="$(mktemp -d "$WORK/bakers-backup.XXXXXXXX")"
 dc stop traefik nginx php cron
-dc exec -T db sh -c 'exec mysqldump --single-transaction --routines --triggers --events -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' > "$backup/database.sql"
+dump=$(dc run --rm site backup | tee /dev/stderr | sed -n 's/.*backup complete: \([^ ]*\) .*/\1/p')
+[ -n "$dump" ] || fail "site backup names no file"
+dc run --rm --no-deps -T --entrypoint cat site "$dump" > "$backup/database.sql.gz"
 dc run --rm --no-deps -T --entrypoint tar php -C /var/www/html/web/sites/default/files -cf - . > "$backup/public.tar"
 dc run --rm --no-deps -T --entrypoint tar php -C /var/www/html/private-files -cf - . > "$backup/private.tar"
 dc run --rm --no-deps -T --entrypoint tar php -C /var/www/oauth-keys -cf - . > "$backup/oauth.tar"
@@ -212,7 +213,7 @@ dc run --rm --no-deps -T --entrypoint tar traefik -C /acme -cf - . > "$backup/ac
 cp .env docker-compose.yml traefik.yml "$backup/"
 dc config --images > "$backup/images.txt"
 dc images --format json > "$backup/running-images.json"
-(cd "$backup" && sha256sum database.sql public.tar private.tar oauth.tar acme.tar > SHA256SUMS)
+(cd "$backup" && sha256sum database.sql.gz public.tar private.tar oauth.tar acme.tar > SHA256SUMS)
 touch "$backup/COMPLETE"
 dc start php nginx cron traefik
 wait_ready
@@ -220,12 +221,22 @@ pass "consistent backup with writers stopped"
 
 # ------------------------------------------------------------------ update (guide block)
 log "Update to $TO"
-dc stop traefik nginx php cron
+fetch_release "$WORK/a" "$TO"
+write_overlay 18443 18080 18025 18444
 set_env BAKERS_VERSION "$(image_tag "$TO")"
 record "to image: $(grep -E '^BAKERS_VERSION=' .env | cut -d= -f2)"
 dc config -q
 dc pull
+dc run --rm site backup
+# Pebble and Traefik stay: Pebble's root certificate lives in its container.
+dc down nginx cron php site db init-perms
 dc up -d
+for _ in $(seq 1 30); do
+  code=$(cu -o /dev/null -w '%{http_code}' "https://$DOMAIN/user/login" || true)
+  [ "$code" = 503 ] && break; sleep 2
+done
+[ "$code" = 503 ] && pass "update page before the update ($code)" || fail "before the update the site answered $code"
+dc run --rm site update
 wait_ready
 same_snapshot "update $FROM -> $TO" "$WORK/before.txt"
 check_edge
@@ -248,7 +259,7 @@ dc config -q
 dc pull
 dc up -d --wait db
 dc run --rm --no-deps init-perms
-dc exec -T db sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < "$backup/database.sql"
+gunzip -c "$backup/database.sql.gz" | dc exec -T db sh -c 'exec mysql --max-allowed-packet=1G -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'
 dc run --rm --no-deps -T --entrypoint tar php -C /var/www/html/web/sites/default/files -xf - < "$backup/public.tar"
 dc run --rm --no-deps -T --entrypoint tar php -C /var/www/html/private-files -xf - < "$backup/private.tar"
 dc run --rm --no-deps -T --entrypoint tar php -C /var/www/oauth-keys -xf - < "$backup/oauth.tar"

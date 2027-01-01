@@ -206,6 +206,10 @@ final class AddonOverviewFormatterTest extends KernelTestBase {
     $this->conductor->set('status', 'offline')->save();
     $build = $this->conductorCell($ports, $this->contributor, 'a');
     self::assertSame('offline', $build[0]['#props']['tone']);
+
+    $this->conductor->set('active', FALSE)->save();
+    $build = $this->conductorCell($ports, $this->contributor, 'a');
+    self::assertSame('node-inbox 1.2.3 (Disabled)', $build[0]['#props']['label']);
   }
 
   /**

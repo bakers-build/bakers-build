@@ -39,7 +39,6 @@ final class TicketRestartToolTest extends BakersToolTestBase {
     $this->installEntitySchema('file');
     $this->installSchema('file', ['file_usage']);
     $this->setSetting('file_private_path', $this->siteDirectory . '/private');
-    $this->installEntitySchema('bb_machine');
   }
 
   /**

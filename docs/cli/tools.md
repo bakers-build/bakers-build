@@ -51,7 +51,7 @@ Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and ret
 
 | Tool | Arguments | What it does |
 |---|---|---|
-| `bakers_user_read` | optional `user` (e-mail or username) | You or a teammate: profile, team roles, machines and runners with `conductor_id` and `assignment` |
+| `bakers_user_read` | optional `user` (e-mail or username) | You or a teammate: profile, team roles; enabled machines, runners with `conductor_id` and `assignment` |
 | `bakers_user_search` | `query` | Users whose full name or username contains `query`, any case |
 | `bakers_workspace_list` | `limit`, `offset` | Your workspaces |
 | `bakers_workspace_info` | `workspace` | Details, `vpn_login_server`, ranked members |
@@ -66,15 +66,16 @@ Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and ret
 | `bakers_project_create` | `group`, `name`; optional `teams`, `description`, `repository`, `coder_config` | Create a project |
 | `bakers_project_update` | `project`; `repository` (`url`, `default_branch`, `branch_convention`) or `key` | Change repository or prefix (new tickets only); needs `edit bb_project` or `update own bb_project` |
 | `bakers_environment_create`, `_update`, `_delete` | `project`, `environment`, `name`, `branch`, `base_url` | Manage environments |
-| `bakers_conductor_list` | `project` | Runners with status, `machine` (machine_id), `owner`, `assignment`, `autostart` and `executor` |
-| `bakers_conductor_update` | `conductor`, `autostart` | Set [daemon](/addons/daemon) autostart; owner only |
-| `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid` | Visible machines: `machine_id`, `label`, `connection_url` (direct or private), `max_parallel`, `tickets_taken`, `current_load`, `assignment` and `daemon` state |
+| `bakers_conductor_list` | `project`; optional `include_disabled` | Enabled runners: status, `active`, `machine` (machine_id), `owner`, `assignment`, `autostart` and `executor` |
+| `bakers_conductor_update` | `conductor`; `autostart`, `active` or both | Owner: set [daemon](/addons/daemon) autostart. Owner or a service account's workspace Admin: disable, enable |
+| `bakers_machine_list` | optional `workspace` (UUID), `conductor_uuid`, `include_disabled` | Visible enabled machines: `machine_id`, `label`, `connection_url` (direct or private), `max_parallel`, `tickets_taken`, `current_load`, `assignment`, `daemon` state and `active` |
+| `bakers_machine_update` | `machine` (UUID), `active` | [Disable or enable a machine](/configuration/machine#disable-a-machine) |
 | `bakers_thread_list`, `_read`, `_create`, `_start`, `_end`, `_resume` | `project`, `ticket`; `conductor`, `title`, `context`, `worktree`; or `thread`; `labels` (`_create`, `_start`) | [Threads](/get-started/daily-work/talk-about-a-ticket) (`reason`, `branch`, `context`); owner-only writes |
 | `bakers_thread_update` | `thread`; any of `title`, `ticket`, `context` | `ticket` and `context` only while `new`, `""` clears |
 | `bakers_thread_delete` | `thread` | Delete it, `new` or `ended`, with its runs; returns a kept `worktree` |
 | `bakers_label_list` | `workspace`; optional `query` | A workspace's labels |
 | `bakers_ticket_read` | `ticket` (identifier or UUID); optional `newest` (default 2), `types` | A ticket with canonical `url`, stored `origin`, `created`, `changed`, `import`, `priority`, `reviewers` and `assignee` (see below), its `newest` comments per `types`, oldest first; `comment_facets`: per comment `type` and `author`, the `count` and `newest` time of all readable comments; and `deployments`: each ship ticket that carries it, with its `identifier` and `environments` |
-| `bakers_comment_read` | `ticket`; optional `ids`, `type`, `author` (lists), `newest` (per type when `type` is given) | A ticket's readable comments matching every given filter, oldest first; no filter returns all |
+| `bakers_comment_read` | `ticket`; optional `ids`, `type`, `author` (lists), `newest` (per type with `type`) | A ticket's readable comments matching every filter, oldest first |
 | `bakers_ticket_search` | `query`, `branch_name` or `filters`/`facets`; optional `project` | Tickets by text, branch or [filters](/cli/ticket-search) |
 | `bakers_ticket_list` | `project` (UUID); `limit`, `offset`; optional `closed` (bool), `sort` (`id` or `-changed`) | Readable tickets, closed ones too, oldest first: `id` (UUID), `identifier`, `title`, `url`, `origin`, `state`, `links` (`uri`, `title`), `labels` (names), `frozen`, `frozen_at` (ISO 8601 or `null`), `parent` (UUID, `null` when unreadable), `closed`, `ticket_type`, `changed` and `active_run` (`id`, `state` or `null`) |
 | `bakers_ticket_create` | `title`, `workflow`, `project`; optional `description`, `type`, `recipe`, `parent`, `branch_name`, `base_branch`, `assignee`, `reviewers` (user UUIDs), `blocked_by`, `priority`, `origin` | Returns `title`, `url` and `origin` too. Ineligible people are skipped |
@@ -95,13 +96,13 @@ Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and ret
 | `bakers_milestone_*` | | [Milestones](/cli/billing-sheet-tools#milestones) |
 | `bakers_billing_account_*`, `bakers_billing_sheet_*`, `bakers_worklog_billing_list`, `bakers_billing_hours`, `bakers_worklog_report` | | [Billing](/cli/billing-sheet-tools) |
 
-`bakers tools` lists what you may call. Type, recipe and label names are reused, or created in the ticket's workspace.
+`bakers tools` lists what you may call. Missing types, recipes and labels are created.
 
 ## Writing tickets and comments
 
 `reviewers_add` and `reviewers_remove` take user UUIDs of active accounts eligible in the ticket’s workspace. Unknown, blocked and ineligible accounts receive the same refusal; the whole update rolls back.
 
-`links_add` takes `[{uri, title?}]`: an exact stored URI updates its title in place; omitted `title` preserves it and `""` clears it. A new URI appends a link; duplicate URIs collapse and the server derives their kind. `links_remove` takes exact URIs. An invalid link refuses the whole update. Omitted/null lists and `[]` are no-ops; `_remove` ignores absent entries; an entry in both lists refuses the call.
+`links_add` takes `[{uri, title?}]`: an exact stored URI updates its title in place; omitted `title` preserves it and `""` clears it. A new URI appends a link; duplicate URIs collapse and the server derives their kind. `links_remove` takes exact URIs. An invalid link refuses the whole update. Omitted/null lists, `[]` and absent `_remove` entries are no-ops; an entry in both lists refuses the call.
 
 An added blocker (identifier or UUID) must be readable, open, in the same project and free of cycles, or the call stores nothing. Read returns readable `blocked_by`, `parent`, `children` and `blocks` (tickets waiting for it) as `{identifier, title, state}`; create and update return `parent` and `base_branch`.
 
@@ -111,9 +112,9 @@ Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: 
 
 `base_branch` is a git branch name, unchecked against the repository; unset, it is the parent's `branch_name`, else the project's default branch, else `main`. Set it only when the requester asked for it. A ticket with a parent takes none: both together are refused, except pairs already stored. Update refuses `base_branch` and `parent` during a run, in `review` or closed.
 
-Conventional comment types and who writes them: [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments, such as submitted reviews that are not yet published.
+Conventional comment types and who writes them: [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments.
 
-File uploads and template edits: the web application.
+File uploads, template edits: web application.
 
 ## Examples
 

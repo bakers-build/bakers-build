@@ -66,7 +66,7 @@
     {
       "name": "tool_api__bakers_conductor_list",
       "title": "List conductors",
-      "description": "Lists the conductors of one readable project by label, with whether each is active and online. Assign one to a ticket with bakers_ticket_update.",
+      "description": "Lists the enabled conductors of one readable project by label, with whether each is online; include_disabled adds the disabled ones. Assign one to a ticket with bakers_ticket_update.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -75,6 +75,18 @@
             "minLength": 1,
             "description": "Project key (e.g. BAKERS) or UUID.",
             "title": "Project"
+          },
+          "include_disabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Also list disabled conductors and those of disabled machines, with active false; default false.",
+            "title": "Include disabled"
           },
           "limit": {
             "oneOf": [
@@ -139,7 +151,7 @@
                 },
                 "active": {
                   "type": "boolean",
-                  "description": "Whether the conductor can be assigned and claims work.",
+                  "description": "Whether the conductor can be assigned and claims work: it and its machine are enabled.",
                   "title": "Active"
                 },
                 "status": {

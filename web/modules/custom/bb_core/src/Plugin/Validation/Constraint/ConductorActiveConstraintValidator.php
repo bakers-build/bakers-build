@@ -41,7 +41,7 @@ final class ConductorActiveConstraintValidator extends ConstraintValidator imple
       return;
     }
     $conductor = $value->entity;
-    if (!$conductor instanceof BbConductorInterface || (bool) $conductor->get('active')->value) {
+    if (!$conductor instanceof BbConductorInterface || $conductor->isActive()) {
       return;
     }
     $ticket = $value->getEntity();

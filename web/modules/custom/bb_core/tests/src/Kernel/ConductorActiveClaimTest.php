@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\bb_core\Claim\ClaimConflictException;
+use Drupal\bb_core\Entity\BbConductorInterface;
+use Drupal\bb_core\Entity\BbMachineInterface;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
@@ -48,6 +50,49 @@ final class ConductorActiveClaimTest extends ClaimKernelTestBase {
     $this->seedAssignedTicket();
 
     self::assertNotNull($this->claimService->claimNextResult($this->conductor)->run);
+  }
+
+  /**
+   * No runner of a disabled machine gets work, later ones included.
+   */
+  public function testRunnerOfDisabledMachineClaimsNothing(): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage('bb_conductor');
+    $machine = $this->disabledMachine();
+    $ticket = $this->seedAssignedTicket();
+    $this->conductor->set('machine', $machine->id())->save();
+    $runner = $storage->loadUnchanged($this->conductor->id());
+    self::assertInstanceOf(BbConductorInterface::class, $runner);
+
+    self::assertTrue($runner->isPublished(), 'The runner itself is enabled.');
+    self::assertFalse($runner->isActive());
+    self::assertNull($this->claimService->claimNextResult($runner)->run);
+    try {
+      $this->claimService->claim($ticket, $runner);
+      self::fail('The direct claim went through.');
+    }
+    catch (ClaimConflictException $refusal) {
+      self::assertStringContainsString('inactive', $refusal->getMessage());
+    }
+
+    $machine->setPublished()->save();
+    $runner = $storage->loadUnchanged($runner->id());
+    self::assertInstanceOf(BbConductorInterface::class, $runner);
+    self::assertNotNull($this->claimService->claimNextResult($runner)->run);
+  }
+
+  /**
+   * A disabled machine of the conductor's owner.
+   */
+  private function disabledMachine(): BbMachineInterface {
+    $machine = $this->container->get('entity_type.manager')->getStorage('bb_machine')->create([
+      'name' => 'off box',
+      'host_key' => 'off-box',
+      'owner_user_id' => $this->conductor->get('owner_user_id')->target_id,
+    ]);
+    self::assertInstanceOf(BbMachineInterface::class, $machine);
+    self::assertTrue($machine->isPublished(), 'A new machine is enabled.');
+    $machine->setUnpublished()->save();
+    return $machine;
   }
 
 }

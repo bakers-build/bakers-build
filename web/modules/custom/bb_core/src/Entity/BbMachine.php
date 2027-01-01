@@ -6,11 +6,12 @@ namespace Drupal\bb_core\Entity;
 
 use Drupal\Core\Entity\Attribute\ContentEntityType;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
+use Drupal\Core\Entity\EntityPublishedTrait;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\bb_core\Conductor\MachineConnectionUrl;
-use Drupal\bb_core\Field\MachineAvailabilityItemList;
+use Drupal\bb_core\Field\AvailabilityItemList;
 use Drupal\bb_core\Field\MachineConnectionUrlItemList;
 use Drupal\bb_core\Field\MachineLastRunItemList;
 use Drupal\bb_core\Field\MachineRunnerStatusItemList;
@@ -45,7 +46,7 @@ use Drupal\bb_core\Form\BbRestartRunsForm;
   label_collection: new TranslatableMarkup('bakers.build machines'),
   label_singular: new TranslatableMarkup('bakers.build machine'),
   label_plural: new TranslatableMarkup('bakers.build machines'),
-  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'label' => 'name', 'owner' => 'owner_user_id'],
+  entity_keys: ['id' => 'id', 'uuid' => 'uuid', 'label' => 'name', 'owner' => 'owner_user_id', 'published' => 'active'],
   handlers: [
     'access' => BbMachineAccessControlHandler::class,
     // Owner rows, plus site-wide view for agent identities. Machines are
@@ -93,6 +94,7 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
   // and default, so ownerBaseFieldDefinitions() is deliberately not called — it
   // would overwrite both.
   use EntityOwnerTrait;
+  use EntityPublishedTrait;
   use BbNameTrait;
   use BbBaseFieldsTrait;
 
@@ -123,6 +125,13 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setDisplayOptions('form', ['type' => 'number', 'weight' => 3])
       ->setDisplayConfigurable('view', TRUE);
     $fields['owner_user_id'] = static::ownerBaseFieldDefinition();
+    // ActivitySwitch writes it; AccessFenceHooks closes it to editors.
+    $fields['active'] = BaseFieldDefinition::create('boolean')
+      ->setLabel(new TranslatableMarkup('Active'))
+      ->setDescription(new TranslatableMarkup('No runner of an inactive machine gets work.'))
+      ->setDefaultValue(TRUE)
+      // Fills the existing rows when bb_core_update_11021 installs the field.
+      ->setInitialValue(TRUE);
     // Registration alone writes direct_url and vpn_joined
     // (BbMachineAccessControlHandler::checkFieldAccess()).
     $fields['connection_url'] = BaseFieldDefinition::create('string')
@@ -194,12 +203,12 @@ final class BbMachine extends BbContentEntityBase implements BbMachineInterface,
       ->setComputed(TRUE)
       ->setClass(MachineLastRunItemList::class)
       ->setInternal(TRUE);
-    // The listing row's badge once the owner disabled every runner.
+    // The badge of a disabled machine.
     $fields['availability'] = BaseFieldDefinition::create('list_string')
       ->setLabel(new TranslatableMarkup('Availability'))
-      ->setSetting('allowed_values', ['disabled' => 'Disabled'])
+      ->setSetting('allowed_values', AvailabilityItemList::LABELS)
       ->setComputed(TRUE)
-      ->setClass(MachineAvailabilityItemList::class)
+      ->setClass(AvailabilityItemList::class)
       ->setInternal(TRUE);
     // The team listing's badge: online while any of its runners is.
     $fields['runner_status'] = BaseFieldDefinition::create('list_string')

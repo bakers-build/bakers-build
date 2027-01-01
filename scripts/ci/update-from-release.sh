@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Proves the update path on a real old site: installs the latest release image, seeds content,
-# swaps in this checkout's php image and deploys (updb + cim), then checks the data survived.
+# Proves the update path on a real old site: installs the latest release image, seeds content, runs
+# the four update steps with this checkout's php image, checks the data survived, then restores the
+# backup into an emptied database and finds the seeded content with the release image.
 # Only for disposable Docker hosts. `--self-check` tests the version lookup without Docker.
 # Env: RELEASE_VERSION (default: newest vX.Y.Z tag), BRANCH_IMAGE_PHP (default: built here),
 # UPDATE_REPORT_DIR (default: assets-ai/update-from-release), COMPOSER_AUTH (optional build secret).
@@ -78,6 +79,17 @@ foreach (["update-own" => ["vpn_joined" => TRUE], "update-direct" => ["direct_ur
 }
 // A runner that never reported its executor.
 $types->getStorage("bb_conductor")->create(["conductor_id" => "update-runner", "label" => "Update runner", "project_id" => $project->id(), "owner_user_id" => $member->id()])->save();
+// A runner its owner disabled.
+$types->getStorage("bb_conductor")->create(["conductor_id" => "update-runner-off", "label" => "Update runner off", "project_id" => $project->id(), "owner_user_id" => $member->id(), "active" => FALSE])->save();
+// Webhooks, templates, triggers and accounts switched on, off and without a value, which counts as off.
+foreach (["on" => TRUE, "off" => FALSE, "none" => NULL] as $state => $value) {
+  $types->getStorage("bb_webhook")->create(["name" => "update-$state", "url" => "https://example.test/hook", "workspace_id" => $workspace->id(), "owner_user_id" => $member->id(), "enabled" => $value])->save();
+  $template = $types->getStorage("bb_ticket_template")->create(["name" => "update-$state", "title_pattern" => "Update", "description" => "Update", "workflow" => "bb_work", "project_id" => $project->id(), "owner_user_id" => $member->id(), "enabled" => $value]);
+  $template->save();
+  $types->getStorage("bb_ticket_trigger")->create(["bundle" => "template", "workspace_id" => $workspace->id(), "template_id" => $template->id(), "last_message" => "update-$state", "enabled" => $value,
+    "trigger_type" => ["plugin_id" => "schedule", "plugin_configuration" => ["frequency" => "monthly", "day" => "1", "time" => "09:00", "timezone" => "UTC"]]])->save();
+  $types->getStorage("bb_track_account")->create(["name" => "update-$state", "project_id" => $project->id(), "active" => $value])->save();
+}
 // Worklogs open, in a draft and in a billed sheet, where the release has billing sheets.
 $account = $types->getStorage("bb_track_account")->loadByProperties(["name" => "Update account"]);
 $account = reset($account);
@@ -113,10 +125,24 @@ if ($types->hasDefinition("bb_track_billing_sheet")) {
 echo "seeded\n";'
 
 export REGISTRY_IMAGE_PHP=$branch_image
-# The deploy service as production runs it: drush deploy (updb, cim), entity updates, cim.
-docker compose run --rm deploy 2>&1 | tee "$out/deploy.log"
+# The four steps of an update (docs/self-hosting/server.md).
+docker compose run --rm site backup 2>&1 | tee "$out/backup.log"
+backup=$(sed -n 's/.*backup complete: \([^ ]*\) .*/\1/p' "$out/backup.log")
+[ -n "$backup" ] || { echo "the log names no backup" >&2; exit 1; }
+in_site() { local tool=$1; shift; docker compose run --rm --no-deps -T --entrypoint "$tool" site "$@"; }
+modes=$(in_site stat -c '%a %u' /backups "$backup" | tr '\n' ' ')
+[ "$modes" = "700 1000 600 1000 " ] || { echo "the backup is readable by others: $modes" >&2; exit 1; }
+docker compose down
+docker compose up -d php cron
+serves() { docker compose exec -T php nc -z 127.0.0.1 9000; }
+sleep 15
+if serves; then echo "PHP serves before the update" >&2; exit 1; fi
+docker compose logs php | grep 'docker compose run --rm site update' >/dev/null || { echo "the log does not name the update command" >&2; exit 1; }
+docker compose run --rm site update 2>&1 | tee "$out/update.log"
 # A display import that exhausts memory can still leave drush exiting 0 on some paths.
-if grep -q 'Allowed memory size' "$out/deploy.log"; then echo "deploy ran out of memory" >&2; exit 1; fi
+if grep -q 'Allowed memory size' "$out/update.log"; then echo "update ran out of memory" >&2; exit 1; fi
+for _ in $(seq 30); do if serves; then break; fi; sleep 2; done
+serves || { echo "PHP does not serve after the update" >&2; exit 1; }
 drush php:eval '
 $types = \Drupal::entityTypeManager();
 user_load_by_name("update-member") ?: throw new \RuntimeException("member lost");
@@ -143,6 +169,22 @@ $runners = $types->getStorage("bb_conductor")->loadByProperties(["conductor_id" 
 $runner = reset($runners) ?: throw new \RuntimeException("runner lost");
 $unknown = [$runner->get("executor")->value, $run->get("executor")->value, $run->get("runtime")->value];
 $unknown === [NULL, NULL, NULL] ?: throw new \RuntimeException("executor or runtime not empty: " . json_encode($unknown));
+// Every machine starts enabled, and a runner keeps the state its owner gave it.
+foreach (["bb_machine" => ["host_key", ["update-own" => TRUE, "update-direct" => TRUE]], "bb_conductor" => ["conductor_id", ["update-runner" => TRUE, "update-runner-off" => FALSE]]] as $type => [$key, $states]) {
+  foreach ($states as $id => $enabled) {
+    $entries = $types->getStorage($type)->loadByProperties([$key => $id]);
+    $entry = reset($entries) ?: throw new \RuntimeException("$type lost: $id");
+    $entry->isPublished() === $enabled ?: throw new \RuntimeException("$type enabled or disabled by the update: $id");
+  }
+}
+// Webhooks, templates, triggers and accounts keep their state; no value is off.
+foreach (["bb_webhook" => "name", "bb_ticket_template" => "name", "bb_ticket_trigger" => "last_message", "bb_track_account" => "name"] as $type => $key) {
+  foreach (["on" => TRUE, "off" => FALSE, "none" => FALSE] as $state => $enabled) {
+    $entries = $types->getStorage($type)->loadByProperties([$key => "update-$state"]);
+    $entry = reset($entries) ?: throw new \RuntimeException("$type lost: $state");
+    $entry->isPublished() === $enabled ?: throw new \RuntimeException("$type switched by the update: $state");
+  }
+}
 // A thread has a context after the update; the query fails without its column.
 $types->getStorage("bb_thread")->getQuery()->accessCheck(FALSE)->condition("context", "x")->execute() === [] ?: throw new \RuntimeException("a thread got a context");
 // bakers builds the private network address from the state; the direct one is stored.
@@ -176,3 +218,19 @@ foreach (["billed" => ["single"], "draft" => []] as $kind => $fees) {
   }
 }
 echo "update checks passed\n";'
+
+# The documented restore: the previous version on an emptied database.
+docker compose down
+export REGISTRY_IMAGE_PHP=$release_image
+docker compose up -d --wait db
+docker compose exec -T db sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE $MYSQL_DATABASE; CREATE DATABASE $MYSQL_DATABASE"'
+in_site gunzip -c "$backup" | docker compose exec -T db sh -c 'exec mysql --max-allowed-packet=1G -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'
+drush php:eval '
+$types = \Drupal::entityTypeManager();
+user_load_by_name("update-member") ?: throw new \RuntimeException("member not restored");
+$types->getStorage("bb_project")->loadByProperties(["key" => "UPD"]) ?: throw new \RuntimeException("project not restored");
+$tickets = $types->getStorage("bb_ticket")->loadByProperties(["identifier" => "UPD-1"]);
+$runs = $types->getStorage("bb_run")->loadByProperties(["ticket_id" => (reset($tickets) ?: throw new \RuntimeException("ticket not restored"))->id()]);
+$run = reset($runs) ?: throw new \RuntimeException("run not restored");
+$run->getErrorLog() === "update error log" ?: throw new \RuntimeException("run log not restored");
+echo "restore checks passed\n";'

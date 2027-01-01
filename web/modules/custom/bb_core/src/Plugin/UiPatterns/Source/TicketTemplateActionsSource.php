@@ -50,7 +50,7 @@ final class TicketTemplateActionsSource extends SourcePluginBase {
     $create = Url::fromRoute('bb_core.ticket_template_instantiate_form', $template->toUrl()->getRouteParameters());
     $create_access = $create->access(NULL, TRUE);
     $cache->addCacheableDependency($create_access);
-    if ($template->isEnabled() && $create_access->isAllowed()) {
+    if ($template->isPublished() && $create_access->isAllowed()) {
       // Opens in the overlay; the href is the page confirmation.
       $back = ['destination' => $template->toUrl()->toString()];
       $dialog = Url::fromRoute('bb_core.ticket_template_instantiate_form', $template->toUrl()->getRouteParameters(), ['query' => $back + ['_wrapper_format' => 'island_dialog']]);

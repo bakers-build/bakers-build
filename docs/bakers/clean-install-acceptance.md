@@ -128,13 +128,13 @@ SMTP accounts or provider DNS records.
 
 | Input | Path to consumer and current limit |
 |---|---|
-| `DOMAIN` | Root Compose substitutes it into `DRUSH_OPTIONS_URI=https://…` for install/deploy/PHP/cron. It does **not** explicitly forward `DOMAIN` to those processes. `settings.container.php` restricts trusted hosts to `DOMAIN` only when the variable reaches PHP, which the standalone `docker/compose/docker-compose.yml` does and root Compose does not. |
+| `DOMAIN` | Root Compose substitutes it into `DRUSH_OPTIONS_URI=https://…` for install/site/PHP/cron. It does **not** explicitly forward `DOMAIN` to those processes. `settings.container.php` restricts trusted hosts to `DOMAIN` only when the variable reaches PHP, which the standalone `docker/compose/docker-compose.yml` does and root Compose does not. |
 | Public URL and proxy/TLS | Drush consumes `DRUSH_OPTIONS_URI`; browser URL generation depends on the request/proxy. `settings.php` enables reverse proxy and trusts private IPv4 ranges in source, not an environment switch. Check HTTPS host/scheme in login, invitation and OAuth callbacks through the actual ingress. |
 | `MAIL_SMTP_DSN` | Forwarded to PHP/cron; `settings.container.php` parses scheme, host, port, decoded credentials and query options into `system.mail.mailer_dsn`. Empty or malformed DSN leaves fallback configuration, rather than failing closed. Test invalid/missing inputs and encryption with an owned sink; never count fallback as successful SMTP. |
 | `MAIL_FROM_ADDRESS` | PHP/cron environment overrides `system.site.mail` when nonempty; otherwise exported configuration remains. |
 | `MAIL_FROM_NAME` | Forwarded to PHP/cron, but no consumer was found in current application source. Do not claim a working sender-name environment override. |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` | Compose passes values to MariaDB and applicable app services. App `DB_HOST=db`, `DB_PORT=3306`, `DB_DRIVER=mysql` are literal Compose values; `settings.container.php` consumes DB settings when `DB_HOST` exists. Root password is for MariaDB only. |
-| `DRUPAL_HASH_SALT` | Passed to install/deploy/PHP/cron; nonempty value overrides `$settings.hash_salt`. Preserve it across restarts and keep it private. |
+| `DRUPAL_HASH_SALT` | Passed to install/site/PHP/cron; nonempty value overrides `$settings.hash_salt`. Preserve it across restarts and keep it private. |
 | `BB_OAUTH_GOOGLE_CLIENT_ID`, `BB_OAUTH_GOOGLE_CLIENT_SECRET` | Optional, default empty; passed to install/PHP and consumed by settings when `DB_HOST` is set. Provider registration and a correct callback remain external requirements. Check other service contexts if OAuth-dependent jobs require them. |
 | `CRON_INTERVAL` | Compose cron loop interval, default 300 seconds. Mail delivery from cron still needs its own observation. |
 | Runner endpoint/authentication | `bakers init --base-url https://<owned-host>` creates the selected private connection; `site.base_url` is the consumer. Sign in through `bakers auth login`, verify `bakers auth status` and `bakers config check --scope connection --online`. No universal server-URL environment override is assumed. |
