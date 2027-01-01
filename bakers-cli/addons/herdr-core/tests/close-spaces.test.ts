@@ -101,6 +101,7 @@ function fakeCore(opts: {
     requests.push(request);
     return `${JSON.stringify({ jsonrpc: '2.0', id: request.id, ...answer(request) })}\n`;
   };
+  const executor = new HerdrCoreExecutor({}, hc);
   return {
     core,
     commands,
@@ -112,8 +113,7 @@ function fakeCore(opts: {
         .sort(),
     spaceIds: () =>
       (core.value as { spaces: Array<{ id: string }> }).spaces.map((s) => s.id),
-    close: (path: string) =>
-      new HerdrCoreExecutor({}, hc).beforeWorktreeRemoval(path),
+    close: (path: string) => executor.beforeWorktreeRemoval(path),
   };
 }
 
@@ -210,6 +210,54 @@ describe('HerdrCoreExecutor.beforeWorktreeRemoval', () => {
     });
     await hc.close(wt);
     expect(hc.spaceIds()).toEqual(['moved-away']);
+  });
+
+  it.each([
+    ['not listed', () => []],
+    ['listed at the same path', () => [terminal('mac/t1', wt)]],
+  ])('keeps a space whose first terminal is on another machine, %s', async (_, remote) => {
+    const hc = fakeCore({
+      value: { spaces: [space('a', 'mac/t1', 't2', 't5')] },
+      terminals: [...remote(), terminal('t2', wt), terminal('t5', root)],
+    });
+    await hc.close(wt);
+    expect(hc.methods()).not.toContain('doc.set');
+    expect(hc.killed()).toEqual([]);
+  });
+
+  it('closes the spaces of six worktrees removed at the same time', async () => {
+    const names = ['1', '2', '3', '4', '5', '6'];
+    const hc = fakeCore({
+      value: { spaces: names.map((n) => space(n, `t${n}`)) },
+      terminals: names.map((n) => terminal(`t${n}`, join(root, n))),
+    });
+    await Promise.all(names.map((n) => hc.close(join(root, n))));
+    expect(hc.spaceIds()).toEqual([]);
+    expect(hc.killed()).toEqual(['t1', 't2', 't3', 't4', 't5', 't6']);
+  });
+
+  it('still closes the next worktree after a failed close', async () => {
+    const hc = fakeCore({
+      value: { spaces: [space('a', 't1'), space('b', 't2')] },
+      terminals: [terminal('t1', wt), terminal('t2', join(root, 'wt-2'))],
+      failKill: { t1: 'unavailable' },
+    });
+    const closes = await Promise.allSettled([
+      hc.close(wt),
+      hc.close(join(root, 'wt-2')),
+    ]);
+    expect(closes.map((c) => c.status)).toEqual(['rejected', 'fulfilled']);
+    expect(hc.spaceIds()).toEqual([]);
+  });
+
+  it('closes a space of finished terminals without ending any', async () => {
+    const hc = fakeCore({
+      value: { spaces: [space('a', 't1')] },
+      terminals: [terminal('t1', null, {}, wt)],
+    });
+    await hc.close(wt);
+    expect(hc.spaceIds()).toEqual([]);
+    expect(hc.killed()).toEqual([]);
   });
 
   it('keeps every other space, and a field it does not know', async () => {

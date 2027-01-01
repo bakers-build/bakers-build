@@ -36,6 +36,11 @@ function isIn(folder: string, worktree: string): boolean {
   return path !== '..' && !path.startsWith(`..${sep}`);
 }
 
+/** `machine/t7` runs on another machine. */
+const isRemote = (address: string) => address.includes('/');
+
+const isLive = (t?: Terminal) => !!t && t.state !== 'finished';
+
 /** The terminals a space shows, in document order, floating ones after the panes they float over. */
 function shownTerminals(node: unknown): string[] {
   if (typeof node !== 'object' || node === null) return [];
@@ -72,10 +77,12 @@ async function removeSpaces(
     const byAddress = new Map(terminals.map((t) => [t.address, t]));
 
     const closing = value.spaces.filter((space) => {
-      const shown = shownTerminals(space).flatMap(
-        (address) => byAddress.get(address) ?? [],
+      const shown = shownTerminals(space);
+      const live = shown.find((a) => isRemote(a) || isLive(byAddress.get(a)));
+      if (live && isRemote(live)) return false;
+      const first = byAddress.get(
+        live ?? shown.find((a) => byAddress.has(a)) ?? '',
       );
-      const first = shown.find((t) => t.state !== 'finished') ?? shown[0];
       const folder = first?.foreground?.cwd || first?.cwd;
       return !!folder && isIn(folder, worktree);
     });
@@ -95,16 +102,17 @@ async function removeSpaces(
     const ids = new Set(closing.map((space) => space?.id));
     const labelled = terminals.filter((t) => {
       const space = t.labels?.['herdr.space'];
-      return t.state !== 'finished' && !!space && ids.has(space);
+      return isLive(t) && !!space && ids.has(space);
     });
     const stays = new Set(shownTerminals(kept));
     return [
       ...new Set([
-        ...shownTerminals(closing),
+        ...shownTerminals(closing).filter(
+          (a) => byAddress.get(a)?.state !== 'finished',
+        ),
         ...labelled.map((t) => t.address),
       ]),
-      // `machine/t7` runs on another machine.
-    ].filter((address) => !stays.has(address) && !address.includes('/'));
+    ].filter((address) => !stays.has(address) && !isRemote(address));
   }
 }
 

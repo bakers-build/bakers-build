@@ -41,7 +41,7 @@ addons: [
 
 The executor calls `hc` from the runner, outside any agent sandbox. A sandboxed agent that calls `hc` from its own shell needs it among the trusted commands, for example `trusted_commands: ['$inherit', 'hc']` in a [shared `permissions` block](/provision/security/shared-settings). A trusted `hc run` starts any program outside the sandbox, so grant it only on a machine where that is acceptable.
 
-To use it on your machine only, while the project keeps its own executor, set it in `~/.bakers/machine.config.js`:
+To use it on your machine only, set it in `~/.bakers/machine.config.js`:
 
 ```js
 executor: { use: '@bakers-build/addon-herdr-core' },
@@ -61,7 +61,7 @@ herdr-core has no workspace of its own and opens no layout. Remote machines (`hc
 
 ## Spaces of a closed ticket
 
-Before the runner removes a closed ticket's worktree, it closes each herdr-app space whose first running terminal is in that folder or below, even one opened by hand. **All its terminals end, without a question.** Other spaces stay. If closing fails or exceeds 30 seconds, the worktree still goes and the runner log says why.
+Before the runner removes a closed ticket's worktree, it closes each herdr-app space whose first running terminal is in that folder or below, even if opened by hand. **Its terminals end, without a question**, except those on other machines or shown in another space. If closing fails or exceeds 30 seconds, the worktree still goes and the runner log says why.
 
 ## Threads
 

@@ -172,6 +172,8 @@ function parseTerminals(output: string, strict = false): HcTerminal[] {
  */
 export class HerdrCoreExecutor implements BbExecutor {
   readonly id = 'herdr-core';
+  /** The last close; parallel ones would conflict over the one document. */
+  private closing: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly options: HerdrCoreExecutorOptions,
@@ -275,7 +277,9 @@ export class HerdrCoreExecutor implements BbExecutor {
 
   /** Closes the worktree's herdr-app spaces; throws when that failed or took too long. */
   async beforeWorktreeRemoval(worktreePath: string): Promise<void> {
-    await closeSpaces(this.hc, worktreePath);
+    const close = this.closing.then(() => closeSpaces(this.hc, worktreePath));
+    this.closing = close.catch(() => {});
+    await close;
   }
 
   /** `hc kill` (when live) then `hc rm`; each step best-effort, a failed kill thrown with `rethrow`. */
