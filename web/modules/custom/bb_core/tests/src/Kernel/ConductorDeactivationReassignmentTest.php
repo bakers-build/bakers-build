@@ -10,6 +10,7 @@ use Drupal\Core\Entity\EntityStorageException;
 use Drupal\Core\Entity\Sql\SqlEntityStorageInterface;
 use Drupal\bb_core\Conductor\ConductorDeactivationReassigner;
 use Drupal\bb_core\Entity\BbConductorInterface;
+use Drupal\bb_core\Entity\BbMachineInterface;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\AbstractLogger;
 
@@ -367,6 +368,75 @@ final class ConductorDeactivationReassignmentTest extends ClaimKernelTestBase {
       (int) $winner->id(),
       (int) $this->reloadTicket($ticket)->get('conductor_id')->target_id,
     );
+  }
+
+  /**
+   * Disabling a machine moves the open tickets of its runners off it.
+   *
+   * A runner on a disabled machine is no candidate, this one or another.
+   */
+  public function testDisabledMachineHandsItsTicketsOver(): void {
+    $machine = $this->machine('going-off');
+    $elsewhere = $this->createCandidate('elsewhere', 100);
+    $this->createCandidate('sibling', 300)->set('machine', $machine->id())->save();
+    $this->createCandidate('also-off', 200)->set('machine', $this->machine('off', FALSE)->id())->save();
+    $this->conductor->set('machine', $machine->id())->set('preview_token', 'hash')->save();
+    $ticket = $this->seedAssignedTicket('working');
+    $running = $this->seedAssignedTicket('working');
+    $run = $this->seedRun($running, 'working', 'running');
+
+    $machine->setUnpublished()->save();
+
+    self::assertSame((int) $elsewhere->id(), (int) $this->reloadTicket($ticket)->get('conductor_id')->target_id);
+    self::assertSame((int) $this->conductor->id(), (int) $this->reloadTicket($running)->get('conductor_id')->target_id);
+    self::assertSame('running', $this->reloadRun($run)->getRunState());
+    self::assertNull($this->reloadConductor($this->conductor)->get('preview_token')->value);
+  }
+
+  /**
+   * Enabling a machine returns each runner to its own state.
+   */
+  public function testEnabledMachineKeepsEachRunnersOwnState(): void {
+    $machine = $this->machine('box');
+    $off = $this->createCandidate('off');
+    $off->set('machine', $machine->id())->set('active', FALSE)->save();
+    $this->conductor->set('machine', $machine->id())->save();
+
+    $tags = ['bb_conductor:' . $this->conductor->id(), 'bb_conductor_list'];
+    $checksum = $this->container->get('cache_tags.invalidator.checksum');
+    $before = $checksum->getCurrentChecksum($tags);
+    $machine->setUnpublished()->save();
+    self::assertFalse($checksum->isValid((int) $before, $tags), 'What shows a runner is built again.');
+    self::assertFalse($this->reloadConductor($this->conductor)->isActive());
+    self::assertTrue($this->reloadConductor($this->conductor)->isPublished());
+
+    $machine->setPublished()->save();
+    self::assertTrue($this->reloadConductor($this->conductor)->isActive());
+    self::assertFalse($this->reloadConductor($off)->isActive());
+  }
+
+  /**
+   * A machine of the shared owner.
+   */
+  private function machine(string $name, bool $active = TRUE): BbMachineInterface {
+    $machine = $this->container->get('entity_type.manager')->getStorage('bb_machine')->create([
+      'name' => $name,
+      'host_key' => $name,
+      'owner_user_id' => $this->conductor->get('owner_user_id')->target_id,
+      'active' => $active,
+    ]);
+    self::assertInstanceOf(BbMachineInterface::class, $machine);
+    $machine->save();
+    return $machine;
+  }
+
+  /**
+   * The conductor as stored.
+   */
+  private function reloadConductor(BbConductorInterface $conductor): BbConductorInterface {
+    $stored = $this->container->get('entity_type.manager')->getStorage('bb_conductor')->loadUnchanged($conductor->id());
+    self::assertInstanceOf(BbConductorInterface::class, $stored);
+    return $stored;
   }
 
   /**

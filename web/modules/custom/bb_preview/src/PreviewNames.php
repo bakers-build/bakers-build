@@ -89,23 +89,18 @@ final class PreviewNames {
     }
     $conductors = $this->entityTypeManager->getStorage('bb_conductor')->loadByProperties([
       'preview_token' => hash('sha256', $token),
-      'active' => 1,
     ]);
     $conductor = reset($conductors);
-    return $conductor instanceof BbConductorInterface ? $conductor : NULL;
+    return $conductor instanceof BbConductorInterface && $conductor->isActive() ? $conductor : NULL;
   }
 
   /**
    * Whether the conductor is active and still holds a token.
    */
   public function isServing(string $conductorUuid): bool {
-    return $this->entityTypeManager->getStorage('bb_conductor')->getQuery()
-      ->accessCheck(FALSE)
-      ->condition('uuid', $conductorUuid)
-      ->condition('active', 1)
-      ->exists('preview_token')
-      ->count()
-      ->execute() > 0;
+    $conductors = $this->entityTypeManager->getStorage('bb_conductor')->loadByProperties(['uuid' => $conductorUuid]);
+    $conductor = reset($conductors);
+    return $conductor instanceof BbConductorInterface && $conductor->isActive() && !$conductor->get('preview_token')->isEmpty();
   }
 
   /**
