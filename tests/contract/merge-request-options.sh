@@ -197,6 +197,8 @@ check 'gate 3 an open person check blocks the merge under every label' \
   hasre "$MERGE_GATES" '^3\. No person.s check open, under every label:'
 check 'gate 3 counts a yes only when the decision asked for the check first' \
   has "$MERGE_GATES_FLAT" 'a yes to a decision that asked them to do the check before answering. A plan approval, or an acceptance that only announced the check, is neither.'
+check 'gate 3 refuses a result that later changes affect' \
+  has "$MERGE_GATES_FLAT" 'Either holds only at this head, or when no later change can affect the check.'
 check 'AC-3 unchanged: gate 4 No merge conflict' \
   hasre "$MERGE_GATES" '^4\. No merge conflict; MR mergeable against its target\.'
 check 'AC-3 unchanged: gate 5 Merge call succeeds' \

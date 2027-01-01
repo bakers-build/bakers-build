@@ -6,7 +6,7 @@ At working transition, coding handoff and printed/published summary already exis
    the person's task before the merge. Else stay working.
 2. Ask one decision, the outtake's *Next action*: confirm summary and MR, and the destination per recipe
    type slot; stop for the answer, except re-entry below. Mandatory review: offer review only. Optional:
-   recommend review or done with reason, offer both. Confirming the summary alone chooses no destination.
+   recommend review or done with reason, offer both; with a person's check open, ask to do it before answering done. Confirming the summary alone chooses no destination.
    Done needs explicit concrete merge authorization ([boundaries](boundaries.md)),
    [merge](merge.md) using ticket's `identifier` field and Caller handoff **before** [transition](transition-ticket.md).
    Failed gate stays working, never done. Working→plan is recovery for wrong/missing plan/diagnosis,
