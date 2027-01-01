@@ -89,7 +89,7 @@ executed tests. Agent inspection is not human acceptance. `PARTIAL` marks a crit
 Each state renders the outtake once; the run that merges adds the done outtake. Typed comments retain full
 records. The summary opens with *Next action* in one of three forms: nothing for you, one decision or one task. Qualification, working and review name every criterion in words; done links the review. Working and review add a criteria table and the agent's own manual test report.
 
-The newest `acceptance` comment holds the complete criteria list with IDs and short names. Qualification publishes it and every later state reads only that one. A changed criterion gets a new ID, and the full list is published again.
+The newest `acceptance` comment holds the complete criteria list with IDs and short names. Qualification publishes it and every later state reads that one; only older tickets, and a list the server refused for its size, keep the criteria in `qualification`. A changed criterion gets a new ID, and the full list is published again.
 
 ## Size and verification
 
