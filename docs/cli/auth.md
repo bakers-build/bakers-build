@@ -16,7 +16,7 @@ bakers auth [<global options>] token
 |---|---|
 | `login [--provider <id>]` | Sign in. `--provider` skips the picker and uses that profile id |
 | `use <id>` | Set the active auth profile for this host |
-| `logout` | Clear the active profile's session; `--profile <id>` clears another one, `--all` every profile of this host |
+| `logout` | Sign the active profile's session out on the server and clear it here; `--profile <id>` does so for another one, `--all` for every profile of this host: [Sign out](#sign-out) |
 | `status` | List the host's profiles and their session state; `--json` for machine-readable output, `--profile <id>` for one profile |
 | `token` | Print a short-lived access token as JSON for direct API calls: [Tokens for other clients](#tokens-for-other-clients) |
 
@@ -45,6 +45,21 @@ bakers auth status
 The default sign-in is a device code: `auth login` prints a URL and a short code, you confirm on any device, and it waits until you are signed in. The URL opens a page with the code already filled in: compare it with your terminal, check the client, the account and the teams and workspaces it acts in, each with your rank, then confirm. The page also names the machine that asks: its machine label, else its short hostname. The machine sends that name itself, so it is a claim, not proof. A browser-redirect profile opens the browser and listens on its callback port. Connections set up for unattended use sign in with client credentials instead.
 
 Tokens renew automatically. [Connection storage](/configuration/connection#files) owns their location and private-file requirements.
+
+## Sign out
+
+```sh
+bakers auth logout
+```
+
+`logout` revokes the session's access and refresh tokens on the server, then clears them on this computer, so a copied token stops working too. Your other devices stay signed in. Everything that uses the same stored session, such as a runner on this computer, is signed out with it.
+
+When the server cannot be reached or refuses, `logout` still clears the session here and exits with 0, but warns on stderr that the device may still be signed in and where to sign it out.
+
+To sign out a device you no longer have at hand, open **Devices** in your account on the site. It lists the devices you confirmed, with the client, the name the machine gave itself and when it signed in and last renewed its session. **Sign out** ends that device's access immediately. Only you can see and sign out your devices.
+
+- A device that signed in before the page existed shows as *Unnamed device*, without a sign-in time.
+- New browser-redirect sign-ins, API keys and service accounts are not in the list. Earlier browser-redirect sign-ins of the CLI are, because their tokens do not say how they signed in.
 
 ## Tokens for other clients
 

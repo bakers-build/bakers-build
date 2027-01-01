@@ -1,0 +1,10 @@
+# bakers-account entry for the device list; its route access is owner-only.
+bb_oauth_device.account.devices:
+  title: 'Devices'
+  route_name: view.bb_devices.page
+  menu_name: bakers-account
+  class: '\Drupal\bb_core\Plugin\Menu\AccountMenuLink'
+  weight: 6
+  options:
+    icon: command
+    active_routes: [bb_oauth_device.sign_out]

@@ -86,6 +86,7 @@ See [hosted or self-run](/self-hosting/hosted-or-self-run) for the server choice
 | Agent sessions and model traffic | Between your machine and your model provider | provider keys stay on the worker; stored run transcripts may contain prompts and tool output |
 | Connection, machine and project configuration | Worker files, with ownership defined in the [file map](/configuration/) | Keep secrets and local selectors private; machine capacity is stored on the server |
 | Runner log, temporary evidence | `.bakers/log.txt`, `assets-ai/` | Ignored by git, removed with the worktree |
+| Signed-in devices | The bakers.build server | The name the machine gave itself and its sign-in time, kept with its tokens; only its person sees and [signs out](/cli/auth#sign-out) the device |
 | API keys | Created and revoked by each user on the server | The secret is shown once; a key acts as its owner |
 
 ### Who can read what on the server

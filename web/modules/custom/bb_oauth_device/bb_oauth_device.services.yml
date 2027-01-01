@@ -11,3 +11,14 @@ services:
     arguments: ['@current_user']
     tags:
       - { name: event_subscriber }
+
+  Drupal\bb_oauth_device\DeviceSessions:
+    arguments: ['@entity_type.manager']
+
+  Drupal\bb_oauth_device\Access\DeviceAccess:
+    arguments: ['@Drupal\bb_oauth_device\DeviceSessions']
+
+  bb_oauth_device.route_subscriber:
+    class: Drupal\bb_oauth_device\Routing\DeviceRouteSubscriber
+    tags:
+      - { name: event_subscriber }

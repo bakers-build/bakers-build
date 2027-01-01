@@ -10,6 +10,7 @@ import {
 import { toolPlugin } from '@dropsh/plugin-tool';
 import { type Command, Help } from 'commander';
 import { buildProgram as buildDropshProgram } from 'dropsh';
+import { revokeOnLogout } from './auth-logout.js';
 import { registerAuthTokenCommand } from './auth-token.js';
 import { registerTemplateCommand } from './template.js';
 import { hideUnpublishedComments } from './unpublished-comments.js';
@@ -202,6 +203,7 @@ export async function dispatchBbDropsh(
   };
   // Registered even for --help, which loads no connection, so help lists it.
   registerAuthTokenCommand(program, deps);
+  if (connection) revokeOnLogout(program, connection, deps.stderr);
   if (options.publicCommand) {
     program.name('bakers');
     const command = program.commands.find(
