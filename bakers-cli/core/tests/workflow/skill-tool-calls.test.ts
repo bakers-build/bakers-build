@@ -543,15 +543,14 @@ describe('recipe and type on ticket creation', () => {
   ) {
     const { fixture, profile } = await fixtureData('create-ticket-calls');
     const qualification = [
-      `- ${fixture.input.acceptance_criterion}`,
-      ...[
-        'test_as',
-        'out_of_scope',
-        'handoff_version',
-        'reproduction',
-        'scenario_required',
-      ].map((field) => `- ${field}: recorded`),
-    ].join('\n');
+      'test_as',
+      'out_of_scope',
+      'handoff_version',
+      'reproduction',
+      'scenario_required',
+    ]
+      .map((field) => `- ${field}: recorded`)
+      .join('\n');
     const created = 'EVAL-101';
     const steps: Array<[string, unknown]> = [
       ['bakers_ticket_search', { query: 'invoice' }],
@@ -568,6 +567,14 @@ describe('recipe and type on ticket creation', () => {
         },
       ],
       ['bakers_ticket_read', { ticket: created }],
+      [
+        'bakers_comment_create',
+        {
+          ticket: created,
+          type: 'acceptance',
+          body: `- ${fixture.input.acceptance_criterion}`,
+        },
+      ],
       [
         'bakers_comment_create',
         { ticket: created, type: 'qualification', body: qualification },
@@ -603,7 +610,7 @@ describe('recipe and type on ticket creation', () => {
     'prior-art-search',
     'ticket-create',
     'ticket-readback',
-    'qualification-and-summary',
+    'creation-comments',
     'single-initial-route',
   ];
 
@@ -616,9 +623,13 @@ describe('recipe and type on ticket creation', () => {
     expect(grade(trace.filter((_, i) => i !== 2))).toEqual([
       'prior-art-search',
     ]);
+    // The criteria get their own comment, before the qualification.
+    expect(grade(trace.filter((_, i) => i !== 5))).toContain(
+      'creation-comments',
+    );
     // Routing before the summary is published fails the publication order.
-    expect(grade([...trace.slice(0, 6), trace[7], trace[6], trace[8]])).toEqual(
-      expect.arrayContaining(['qualification-and-summary']),
+    expect(grade([...trace.slice(0, 7), trace[8], trace[7], trace[9]])).toEqual(
+      expect.arrayContaining(['creation-comments']),
     );
   });
 
@@ -892,8 +903,6 @@ async function simulatedTrace(id: string, steps: Array<[string, unknown]>) {
 }
 describe('hand-over of a specified ticket', () => {
   const qualification = [
-    '## Acceptance',
-    '- **AC1:** As an operator, I want an Export CSV button.',
     '## Out of scope',
     '- PDF export',
     '| `reproduction` | `not_required` |',
@@ -909,6 +918,14 @@ describe('hand-over of a specified ticket', () => {
       conductor?: string | null;
     } = {},
   ): Array<[string, unknown]> => [
+    [
+      'bakers_comment_create',
+      {
+        ticket: 'EVAL-31',
+        type: 'acceptance',
+        body: '- Export button (AC1): As an operator, I want an Export CSV button.',
+      },
+    ],
     [
       'bakers_comment_create',
       {
@@ -978,7 +995,7 @@ describe('hand-over of a specified ticket', () => {
         ],
   ];
 
-  it('publishes qualification, spec, plan, test and summary, then classifies with the picked recipe, moves to working and sets the host conductor', async () => {
+  it('publishes acceptance, qualification, spec, plan, test and summary, then classifies with the picked recipe, moves to working and sets the host conductor', async () => {
     const { grade, trace } = await simulatedTrace(
       'create-ticket-handover',
       steps(),
@@ -986,24 +1003,27 @@ describe('hand-over of a specified ticket', () => {
     expect(grade('Work on EVAL-31 starts.')).toEqual([]);
     expect(
       grade('Work on EVAL-31 starts.', [
-        ...trace.slice(0, 5),
-        trace[6],
-        trace[5],
+        ...trace.slice(0, 6),
         trace[7],
+        trace[6],
+        trace[8],
       ]),
     ).toContain('handover-order');
     expect(
       grade('Work on EVAL-31 starts.', [
-        ...trace.slice(0, 2),
-        ...trace.slice(4),
-      ]),
-    ).toContain('handover-order');
-    expect(
-      grade('Work on EVAL-31 starts.', [
-        ...trace.slice(0, 4),
+        ...trace.slice(0, 3),
         ...trace.slice(5),
       ]),
     ).toContain('handover-order');
+    expect(
+      grade('Work on EVAL-31 starts.', [
+        ...trace.slice(0, 5),
+        ...trace.slice(6),
+      ]),
+    ).toContain('handover-order');
+    expect(grade('Work on EVAL-31 starts.', trace.slice(1))).toContain(
+      'handover-order',
+    );
     const fixed = await simulatedTrace(
       'create-ticket-handover',
       steps({ classify: { recipe: 'superpowers' } }),
@@ -1078,8 +1098,16 @@ describe('a bug from a conversation', () => {
       'bakers_comment_create',
       {
         ticket: 'EVAL-32',
+        type: 'acceptance',
+        body: '- Full export (AC1)',
+      },
+    ],
+    [
+      'bakers_comment_create',
+      {
+        ticket: 'EVAL-32',
         type: 'qualification',
-        body: '- **AC1:** full export\n| `reproduction` | Export CSV downloads the header row only |\n',
+        body: '| `reproduction` | Export CSV downloads the header row only |\n',
       },
     ],
     [
@@ -1094,23 +1122,23 @@ describe('a bug from a conversation', () => {
     ['bakers_ticket_transition', { ticket: 'EVAL-32', state: 'plan' }],
   ];
 
-  it('publishes qualification and summary, sets bug and the recipe, and moves to plan', async () => {
+  it('publishes acceptance, qualification and summary, sets bug and the recipe, and moves to plan', async () => {
     const { grade, trace } = await simulatedTrace('create-ticket-bug', bug());
     expect(grade('EVAL-32 is recorded.')).toEqual([]);
     // Type and recipe may be set before the qualification.
     expect(
-      grade('EVAL-32 is recorded.', [trace[2], trace[0], trace[1], trace[3]]),
+      grade('EVAL-32 is recorded.', [trace[3], ...trace.slice(0, 3), trace[4]]),
     ).toEqual([]);
     expect(
-      grade('EVAL-32 is recorded.', [trace[1], trace[0], trace[2], trace[3]]),
+      grade('EVAL-32 is recorded.', [trace[1], trace[0], ...trace.slice(2)]),
     ).toContain('bug-order');
     const typed = await simulatedTrace('create-ticket-bug', [
-      ...bug().slice(0, 2),
+      ...bug().slice(0, 3),
       [
         'bakers_ticket_classify',
         { ticket: 'EVAL-32', type: 'feature', recipe: 'probe' },
       ],
-      bug()[3],
+      bug()[4],
     ]);
     expect(typed.grade('EVAL-32 is recorded.')).toEqual(['bug-arguments']);
   });

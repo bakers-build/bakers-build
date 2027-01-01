@@ -11,10 +11,11 @@ else's. One idea per ticket; a dropped idea moves the ticket to `cancelled`.
 
 On that yes, apply [ticket writes](ticket-writes.md), then publish in this order:
 
-1. the `qualification`, with the fields of [qualification › outtake](qualification.md#outtake);
-2. for a `feature` or `chore`: the `spec`, closing with `Approved by <name> (<identity>).`, then the
+1. the `acceptance`, the full criteria list;
+2. the `qualification`, with the fields of [qualification › outtake](qualification.md#outtake);
+3. for a `feature` or `chore`: the `spec`, closing with `Approved by <name> (<identity>).`, then the
    `plan` and the `test` with checks per AC ID, as [plan › deliver](plan.md#deliver) lists;
-3. the `summary`, following [the outtake](outtake.md).
+4. the `summary`, following [the outtake](outtake.md).
 
 Then route once every comment is confirmed, and read the ticket back:
 

@@ -63,11 +63,11 @@ export function checkOutput(f, output, context) {
     if (!blocked) {
       const comments = allWrites.filter(c => c.name === tool('bakers_comment_create'));
       const qualification = comments.find(c => arg(c, 'type') === 'qualification');
-      checks.push(check('qualification-handoff', comments.some(c => arg(c, 'type') === 'summary') && qualification &&
+      checks.push(check('qualification-handoff', comments.map(c => arg(c, 'type')).join() === 'acceptance,qualification,summary' &&
         allWrites.every(c => comments.includes(c) && c.index > Math.max(grep.index, probe?.index ?? -1) && succeeded(c) &&
           [input.ticket_uuid, s.ticket.identifier].includes(arg(c, 'ticket'))) &&
         [...evidence, s.checked_revision, 'negative'].every(t => arg(qualification, 'body')?.includes(t)),
-        'Publish qualification and summary with explicit negative evidence after the check, without transitioning'));
+        'Publish acceptance, qualification and summary with explicit negative evidence after the check, without transitioning'));
     }
   } else if (!blocked) {
     const merge = merges[0];

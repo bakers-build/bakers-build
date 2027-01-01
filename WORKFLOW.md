@@ -143,12 +143,12 @@ and the merge refuse any other title; retitle the merge request before playing t
 `test_as` accounts and their denial checks (`expect`) are `test_accounts` in
 `.bakers/project.config.js` ([testing › Test users](docs/bakers/testing.md#test-users)): the one
 whose rank and team the change needs (default `north-lead`), plus every account whose `expect` the
-criteria check. Manual review gives each the entry point that `link('login', {user: <account>, path: <page>})`
+criteria check. *Next action* gives each one a person needs the entry point that `link('login', {user: <account>, path: <page>})`
 returns ([DDEV logins](docs/bakers/ddev-logins.md));
 on a `recipe-test` site the *Test personas* buttons on `/user/login` are the fallback.
 
 *Process check*, at the end of `working`: the run reviews its own course and adds a
-*Process check* section to its outtake and summary. It names what cost time or could run better
+*Process check* to its outtake and summary, as the last section. It names what cost time or could run better
 (environment, tools, waits, repeats), each with a concrete improvement, or says nothing did.
 
 ## bb-phase-transition

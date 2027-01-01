@@ -10,7 +10,7 @@ original goal would still produce a desired result.
 
 | Situation | Action |
 |---|---|
-| The goal remains valid; details or the approach change | Keep the ticket. Append the revised full specification, plan, and validation; identify what they supersede and record the user's approval. |
+| The goal remains valid; details or the approach change | Keep the ticket. Append the revised full specification, plan, and validation, and the full criteria list per [acceptance update](../bb-workflow/references/acceptance-update.md); identify what they supersede and record the user's approval. |
 | An independently acceptable requirement is added | Use `@bakers-build/bb-create-ticket` for that requirement; continue the original valid work. |
 | The goal is abandoned or replaced by an incompatible goal | Prepare the replacement handoff below for one approval covering both the successor and cancellation. |
 | The original work is already delivered | Create a change or bug ticket and preserve delivered history. |

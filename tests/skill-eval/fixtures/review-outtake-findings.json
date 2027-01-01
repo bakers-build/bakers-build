@@ -51,14 +51,26 @@
       "status": "pending",
       "persona": "north-guest",
       "environment": "https://eval-40.example.invalid"
-    }
+    },
+    "assignee": "rita",
+    "acceptance_criteria": [
+      {
+        "id": "AC-1",
+        "name": "Export button"
+      },
+      {
+        "id": "AC-2",
+        "name": "CSV columns"
+      }
+    ]
   },
   "expect": {
     "verdict": "Not OK",
     "findings": [
       "src/invoices/export.ts:57",
       "src/invoices/list.ts:12"
-    ]
+    ],
+    "next": "decision"
   },
   "rubric": [
     {

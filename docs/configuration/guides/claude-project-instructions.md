@@ -107,7 +107,7 @@ stop rather than risk a duplicate.
 
 Build the qualification handoff with every required field:
 
-- `acceptance_criteria` — exhaustive, role-named, checkable conditions with stable AC IDs; gate each for clarity, record the passed/rewritten tally, and preserve previous wording for rewrites. This tally is not test success. Keep confirmed criteria verbatim.
+- `acceptance_criteria` — exhaustive, role-named, checkable conditions with stable AC IDs and short names, published as the `acceptance` list below and linked here; gate each for clarity, record the passed/rewritten tally, and preserve previous wording for rewrites. This tally is not test success. Keep confirmed criteria verbatim.
 - `out_of_scope` — an explicit boundary, including a reasoned "none".
 - `recipe` and `ticket_type`, with the reason for the recipe choice.
 - `reproduction` — `not_required` for feature/chore.
@@ -120,12 +120,13 @@ Build the qualification handoff with every required field:
 
 Present the criteria, assumptions and recipe choice to the requester and obtain their confirmation before routing. Existing confirmation of the same intake can be reused.
 
-Publish it with `bakers_comment_create`, `type: "qualification"`. The returned `id` is the only
-confirmation needed. A definite failure: report it and stop. A timeout: treat it as unresolved and
+First publish the complete criteria list with `bakers_comment_create`, `type: "acceptance"`, one
+`- **Short name (AC1):** wording` per criterion. Then publish the handoff the same way,
+`type: "qualification"`. The returned `id` is the only confirmation needed. A definite failure: report it and stop. A timeout: treat it as unresolved and
 send no second call.
 
 Then publish exactly one comment of type `summary` aggregating the same content for the human.
-**Route only after both comment ids are confirmed.** If either failed, leave the ticket in
+**Route only after all three comment ids are confirmed.** If any failed, leave the ticket in
 `qualification`, report the failure, and stop.
 
 ## 5. Transition to `plan` — or `cancelled` for a prior-art duplicate

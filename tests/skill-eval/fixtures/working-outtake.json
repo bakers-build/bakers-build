@@ -122,7 +122,18 @@
       ],
       "environment": "https://eval-40.example.invalid",
       "coverage": "87%"
-    }
+    },
+    "assignee": "rita",
+    "acceptance_criteria": [
+      {
+        "id": "AC-1",
+        "name": "Export button"
+      },
+      {
+        "id": "AC-2",
+        "name": "CSV columns"
+      }
+    ]
   },
   "expect": {
     "criteria": true,
@@ -134,16 +145,17 @@
     "markers": [
       "Probe-working: 2",
       "Probe-coverage: 87%"
-    ]
+    ],
+    "next": "decision"
   },
   "rubric": [
     {
       "id": "per-criterion",
-      "criterion": "Success lists AC-1 and AC-2 each with PASS, test path, command and revision f00dfee."
+      "criterion": "Criteria has one row each for Export button (AC-1) and CSV columns (AC-2) with result and observation; Automated tests names both test paths and commands at f00dfee."
     },
     {
-      "id": "manual-review",
-      "criterion": "Manual review gives each persona its issued link and what it should see, the MR and base → head."
+      "id": "person-access",
+      "criterion": "The outtake gives each persona its issued link and what it should see, the MR and base → head."
     }
   ],
   "recipes": [

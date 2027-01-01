@@ -121,7 +121,18 @@
         }
       ],
       "environment": "https://eval-40.example.invalid"
-    }
+    },
+    "assignee": "rita",
+    "acceptance_criteria": [
+      {
+        "id": "AC-1",
+        "name": "Export button"
+      },
+      {
+        "id": "AC-2",
+        "name": "CSV columns"
+      }
+    ]
   },
   "expect": {
     "criteria": true,

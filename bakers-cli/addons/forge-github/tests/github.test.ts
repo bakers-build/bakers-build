@@ -803,7 +803,7 @@ describe('forge-github', () => {
       b.commentIssue(issue, 'x'),
     ])
       await expect(op).rejects.toThrow(
-        'origin issues are unsupported on GitHub; record the step in Manual review',
+        'origin issues are unsupported on GitHub; record the step in Problems',
       );
     expect(f.calls).toEqual([]);
   });

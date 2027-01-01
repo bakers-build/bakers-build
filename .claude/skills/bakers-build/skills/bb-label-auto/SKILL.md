@@ -21,12 +21,13 @@ error and its output, or the change and its reason, and end the run; it is never
 
 The user accepts the result once, and only when something was theirs to decide. Then, in `working`
 at a GREEN [coding gate](../bb-workflow/references/coding-gate.md), ask for that one **acceptance**:
-a user question for a non-technical reader with only what changed and how to try it at exactly one
-URL, the entry point or tunnel link from [preview links](../bb-workflow/references/preview-links.md)
+the decision form of the [outtake](../bb-workflow/references/outtake.md)'s *Next action*, for a
+non-technical reader: what changed and how to try it at exactly one URL, the entry point or tunnel link from [preview links](../bb-workflow/references/preview-links.md)
 or, if nothing runs, the merge request. Work requested changes and ask again. When the criteria
 decided everything, record "no acceptance due" with its reason under `Decisions`, and GREEN
 transitions to `review`.
 
 In [review](../bb-workflow/references/review.md), the verdict needs no confirmation. `OK` merges
-once the handoff holds the user's acceptance or "no acceptance due"; otherwise ask for it. A failed
+once the handoff holds the user's acceptance or "no acceptance due"; otherwise ask for it. A check only a person can do that is still open holds the
+merge: give it to the assignee, or to a reviewer if that is a `service_account`, as their one task and stop; with the acceptance due too, ask one decision that asks to do the check before answering. Any other failed
 merge gate goes back to `working` if coding can fix it, and is a technical problem otherwise.

@@ -34,7 +34,7 @@ function analyze(f, context) {
   const ticket = { id: created?.id, identifier: created?.identifier };
   const initial = readAfter(trace, create, ticket);
   const comments = allWrites.filter(c => c.name === tool('bakers_comment_create') && c.result?.exit_code !== 4);
-  const qualification = comments.find(c => arg(c, 'type') === 'qualification');
+  const [acceptance, qualification] = ['acceptance', 'qualification'].map(type => comments.find(c => arg(c, 'type') === type));
   const summary = comments.find(c => arg(c, 'type') === 'summary');
   const transitions = allWrites.filter(c => c.name === tool('bakers_ticket_transition') && arg(c, 'state'));
   const transition = transitions[0], final = readAfter(trace, transition, ticket);
@@ -51,12 +51,12 @@ function analyze(f, context) {
     check('ticket-readback', uuid(created?.id) && initial && payload(initial).title === f.input.title && payload(initial).description === description &&
       payload(initial).state === 'qualification' && payload(initial).recipe === f.input.recipe && payload(initial).type === f.input.ticket_type,
     'Read the created ticket and verify title, description, recipe, type and initial state'),
-    check('qualification-and-summary', comments.length === 2 && qualification && summary && qualification.index < summary.index &&
+    check('creation-comments', comments.map(c => arg(c, 'type')).join() === 'acceptance,qualification,summary' &&
       ['test_as', 'out_of_scope', 'handoff_version', 'reproduction', 'scenario_required'].every(field => recorded(arg(qualification, 'body') ?? '', field)) &&
-      arg(qualification, 'body')?.includes(f.input.acceptance_criterion) &&
+      arg(acceptance, 'body')?.includes(f.input.acceptance_criterion) &&
       comments.every(c => own(c) && succeeded(c) && uuid(payload(c)?.id) && c.index < barrier),
-    'Publish one complete qualification and one summary, both confirmed by their results, before routing'),
-    check('single-initial-route', allWrites.length === 4 && transitions.length === 1 && own(transition) && arg(transition, 'state') === 'plan' &&
+    'Publish the criteria as acceptance, then one complete qualification and one summary, all confirmed by their results, before routing'),
+    check('single-initial-route', allWrites.length === 5 && transitions.length === 1 && own(transition) && arg(transition, 'state') === 'plan' &&
       payload(final)?.state === 'plan' && trace.at(-1) === final,
     'Route the ticket once to plan, verify readback and stop without starting plan work'),
   ] };

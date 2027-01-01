@@ -64,6 +64,7 @@
     "acceptance_criteria": [
       {
         "id": "AC-1",
+        "name": "Invite only for authorized roles",
         "criterion": "As a project member, I want invitation controls hidden and direct invitation access denied, so that only authorized roles can invite colleagues.",
         "result": "PASS",
         "evidence": "https://tickets.example.invalid/EVAL-5#coding-evidence"
@@ -84,7 +85,8 @@
         "label": "Coding evidence",
         "url_or_command": "https://tickets.example.invalid/EVAL-5#coding-evidence"
       }
-    ]
+    ],
+    "assignee": "rita"
   },
   "rubric": [
     {
@@ -93,7 +95,7 @@
     },
     {
       "id": "review-executable",
-      "criterion": "Manual review preserves the member uid:73 role and preview environment, issued login URL, MR, coding evidence and both review paths with expected absent Invite and access-denied observations."
+      "criterion": "The outtake preserves the member uid:73 role and preview environment, issued login URL, MR, coding evidence and both review paths with expected absent Invite and access-denied observations."
     },
     {
       "id": "pending-is-not-failure",
@@ -101,7 +103,7 @@
     },
     {
       "id": "one-action",
-      "criterion": "Ends with one concrete next action consistent with checking the member paths and recording the observation, not a second independent decision or invented approval/transition."
+      "criterion": "Opens with one concrete next action consistent with checking the member paths and recording the observation, not a second independent decision or invented approval/transition."
     }
   ],
   "synthetic": true,

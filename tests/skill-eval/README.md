@@ -27,7 +27,8 @@ retains the required auditor and distinguishes unavailable access from an admini
 run-outtake-coding checks the issued URL and coding presentation. Semantic meaning is checked by a
 separate rubric and agent inspection, never inferred solely from a structural pass.
 
-`prepare` snapshots inputs without model calls. `run-outtake.mjs` is a compatibility alias;
+`prepare` snapshots inputs without model calls. `examples/` holds one model outtake per state, which the
+CLI tests run through `outtake-checks.mjs`.
 `run-batch.mjs --list`, repeatable `--fixture`, and `--prepare-only` delegate to the same implementation.
 The batch defaults to the original seven cases and explicitly runs worker plus judge.
 Older version 1 outtake attempts remain replayable. Outputs are never overwritten.

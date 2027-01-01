@@ -1,9 +1,14 @@
 # Outtake at review
 
-- **Outcome** names the verdict, `OK` or `Not OK`.
-- **Problems**: open finding IDs and required repair; cite the verdict under
-  [ticket writes](../ticket-writes.md).
-- **Success**: reused check IDs/original revisions separate from fresh results; passing ACs stay
-  in typed verdict.
-- **Manual review**: open human work, persona/environment/MR.
-- **Next action**: on `OK` the merge decision; on `Not OK` the route the verdict's causes give.
+All that working shows, in full, never a link.
+
+- **Next action**:
+  - `OK`, `verdict`, `merge` or an acceptance waits: one decision covering the waiting gates. Ask to do the checks due
+    before the merge first; name suites that run only after it; offer a follow-up ticket for open findings.
+  - Other `OK`: a person's open check is their task; else nothing, the merge follows.
+  - `Not OK`, no label or a waiting `criterion` gate: that decision, with any proposed wording; else
+    nothing, and what the next run repairs.
+- **Outcome**: verdict `OK` or `Not OK`, head.
+- **Problems**: findings in words: location, cause, repair.
+- **Criteria**: a result differing from working's states why.
+- **Automated tests**: reused results keep their revision.

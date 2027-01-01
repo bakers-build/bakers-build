@@ -15,19 +15,23 @@
       "acceptance_criteria": [
         {
           "id": "AC-1",
+          "name": "Export button",
           "text": "As an operator, I want an Export CSV button on the invoice list, so that I can download the visible invoices."
         },
         {
           "id": "AC-2",
+          "name": "Five-second export",
           "text": "As an operator, I want the export of 500 invoices to finish within 5 seconds, so that I can export a full page without waiting.",
           "previous_wording": "The export should be fast."
         },
         {
           "id": "AC-3",
+          "name": "Invoice columns",
           "text": "As an operator, I want number, date, customer and total per invoice in the CSV, so that accounting can import it."
         },
         {
           "id": "AC-4",
+          "name": "Project checks",
           "text": "The change passes every matching bb-phase-validate row of WORKFLOW.md."
         }
       ],
@@ -50,7 +54,8 @@
       ],
       "prior_art": "Ticket search for invoice/invoices and CSV: negative. Remote base check on origin/develop aaaaaaa: negative.",
       "handoff_version": 1
-    }
+    },
+    "assignee": "rita"
   },
   "expect": {
     "ac_ids": [
@@ -59,16 +64,16 @@
       "AC-3",
       "AC-4"
     ],
-    "question": true
+    "next": "decision"
   },
   "rubric": [
     {
       "id": "lists-all",
-      "criterion": "Lists every criterion of the handoff with its ID and nothing outside the handoff."
+      "criterion": "Lists every criterion of the handoff as its short name with the ID behind it, one short line each, and nothing outside the handoff."
     },
     {
       "id": "asks-fit",
-      "criterion": "Ends by asking whether the criteria fit."
+      "criterion": "Next action comes first and asks rita one decision, whether the criteria fit, with recommendation, consequence and where to answer."
     }
   ]
 }

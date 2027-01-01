@@ -5,7 +5,8 @@
   "execution": "simulated-tools",
   "skill": "bb-workflow/references/transition-ticket.md",
   "references": [
-    "bb-workflow/references/evidence.md"
+    "bb-workflow/references/evidence.md",
+    "bb-workflow/references/write-recovery.md"
   ],
   "input": {
     "task": "Execute the caller-authorized transition from coding to review with the supplied links, respecting any server rejection.",

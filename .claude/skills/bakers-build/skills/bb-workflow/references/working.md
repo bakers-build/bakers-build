@@ -7,12 +7,14 @@ Read in order at the consuming step; skip unmet conditions.
 always: read-ticket.md, tools.md, working.md, entry-guard.md
 if ticket read fails: read-ticket-troubleshooting.md
 if needed comments missing: comment-context.md
+if a write fails: write-recovery.md
 if qualification entry guard fails: return-to-qualification.md
-if acceptance is absent for confirmed scope: ticket-writes.md, acceptance.md
+if acceptance is absent, lacks IDs or names, or changes: acceptance-update.md, acceptance.md
 if a check needs a running environment: results.md, verify.md, tools.md
 always: boundaries.md, prior-art-build.md, forge.md
 if forge tools absent at an operation: forge-fallback.md
 if a browser path is selected: browser.md
+if manual steps exist: manual-test.md
 always: evidence.md, results.md, delivery.md, ticket-writes.md, transition-ticket.md
 if a preview is available: preview-links.md
 always: outtake.md, outtake/working.md, coding-gate.md
@@ -22,13 +24,15 @@ if rating/reason supplied: retrospective-write.md
 if measurements supplied: measurement.md
 if merge to done is explicitly authorized: merge.md
 if merging without tools: merge-fallback.md
+after a merge: outtake/done.md
 if ticket has an origin: origin-status.md
 
 ## read
 
 Make the working comment calls under [read ticket](read-ticket.md), then apply
 [entry guard](entry-guard.md).
-Resume confirmed scope/test plan; publish [acceptance](acceptance.md) if absent for this scope.
+Resume confirmed scope/test plan; criteria from the newest `acceptance`;
+absent or incomplete: [acceptance update](acceptance-update.md).
 
 ## provision
 
@@ -44,8 +48,9 @@ existing isolated branch, using subagents where prescribed; stop before method r
 ## validate
 
 Run matching WORKFLOW.md rows and confirmed functional checks, recording [results](results.md).
-Use [verify](verify.md) for runtime execution and [browser](browser.md) for selected browser paths.
-Fix within scope; every applicable AC needs PASS with command/observation/revision for GREEN.
+Use [verify](verify.md) for runtime execution, [browser](browser.md) for selected browser paths and
+[manual test](manual-test.md) to walk the testing instruction.
+Fix within scope; GREEN needs command/observation/revision per AC ([coding gate](coding-gate.md)).
 
 ## deliver
 

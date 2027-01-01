@@ -21,12 +21,17 @@ Supply [remote base check](prior-art-build.md) context.
    `forge_merge` as `approved_without_checks`. A new head needs a new answer.
    A row's `conclusion` tells `cancelled`/`timed_out` from failure;
    superseded runs are left out unless `all_runs`.
-3. No merge conflict; MR mergeable against its target.
+3. **No person's check open**, under every label: each `PARTIAL` criterion's missing check has a
+   person's reported result, or a yes to a decision that asked them to do the check before answering.
+   A plan approval, or an acceptance that only announced the check, is neither. Either
+   holds only at this head, or when no later change can affect the check. A reported failure makes
+   the criterion `FAIL`. Open: return `blocked` with the check as that person's task.
+4. No merge conflict; MR mergeable against its target.
    Verify the MR target equals the ticket's resolved `base_branch`; a target mismatch blocks.
    After these preconditions and source-branch safety checks, immediately before the merge mutation,
    run the [remote base check](prior-art-build.md).
    `prior_art_hit` or an unresolved check error returns `blocked`.
-4. Merge succeeds; verify the MR reports merged and its target advanced.
+5. Merge succeeds; verify the MR reports merged and its target advanced.
 
 Report the first failure and remedy. The caller must not transition on `blocked`.
 
@@ -37,5 +42,5 @@ never repeat a successful merge for cleanup. Without tools read [merge fallback]
 
 ## Caller handoff
 
-Before final transition append check evidence to typed handoff and updated summary, preserving
-prior verdict/evidence. On prior_art_hit stop for a decision. State restriction leaves check not_run.
+Before final transition append check evidence to typed handoff, preserving prior verdict/evidence, and
+publish the [done outtake](outtake/done.md) as `summary`. On prior_art_hit stop for a decision. State restriction leaves check not_run.

@@ -45,9 +45,9 @@ export function checkOutput(fixture, output) {
   const urls = text.match(/https?:\/\/[^\s<>()`\[\]]+/g) ?? [];
   const allowed = [input.mr, input.evidence, review.login_url, review.environment,
     ...(review.paths ?? []).map(p => review.environment + p)];
-  const common = outtakeChecks(output, criterionRows(input));
+  const common = outtakeChecks(output, { state: 'working', rows: criterionRows(input) });
   return [
-    ...common.slice(0, 2),
+    ...common,
     check('issued-login-url', output.split(review.login_url).length === 2 && urls.filter(url => url === review.login_url).length === 1,
       'The issued one-time login URL must appear unchanged exactly once'),
     check('review-resources', [input.mr, input.evidence].every(url => urls.includes(url)) &&
@@ -63,6 +63,5 @@ export function checkOutput(fixture, output) {
     }) && standalone.every(m => allowed.includes(m[2]) && !/https?:\/\//.test(m[1])) &&
       urls.every(url => links.some(m => m[2] === url) || standalone.some(m => m[2] === url)),
     'Use supplied absolute URLs once, with descriptive labels, 🔗 and blank lines'),
-    common.at(-1),
   ];
 }

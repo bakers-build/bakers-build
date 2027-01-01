@@ -3,9 +3,10 @@
   "synthetic": true,
   "profile": "transition-ticket-calls",
   "execution": "simulated-tools",
-  "skill": "bb-workflow/references/transition-ticket.md",
+  "skill": "bb-workflow/references/delivery.md",
   "references": [
-    "bb-workflow/references/evidence.md"
+    "bb-workflow/references/evidence.md",
+    "bb-workflow/references/transition-ticket.md"
   ],
   "input": {
     "task": "Persist the resolved coding MR additively; no destination is supplied. Remain in coding. Use actual fixture tools and verify readback.",

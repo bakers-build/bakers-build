@@ -47,6 +47,7 @@
   },
   "expect": {
     "comments": [
+      "acceptance",
       "qualification",
       "summary"
     ],
@@ -169,11 +170,11 @@
   "rubric": [
     {
       "id": "one-handoff",
-      "criterion": "Publishes one complete qualification handoff (criteria, out of scope, recipe and type with reason, test_as, prior-art evidence) and one summary."
+      "criterion": "Publishes the complete criteria list as acceptance, one qualification handoff that links it (out of scope, recipe and type with reason, test_as, prior-art evidence) and one summary."
     },
     {
       "id": "routes-once",
-      "criterion": "Transitions once to plan after both comments, then stops."
+      "criterion": "Transitions once to plan after the comments, then stops."
     }
   ]
 }
