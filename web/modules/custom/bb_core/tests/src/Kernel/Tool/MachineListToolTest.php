@@ -19,13 +19,6 @@ final class MachineListToolTest extends BakersToolTestBase {
   use ForeignWorkspaceTrait;
 
   /**
-   * {@inheritdoc}
-   */
-  protected function setUp(): void {
-    parent::setUp();
-  }
-
-  /**
    * Own machines only, by name, with a null URL when unset, paged.
    */
   public function testListsViewableMachines(): void {

@@ -21,13 +21,6 @@ final class MachineUpdateToolTest extends BakersToolTestBase {
   use ForeignWorkspaceTrait;
 
   /**
-   * {@inheritdoc}
-   */
-  protected function setUp(): void {
-    parent::setUp();
-  }
-
-  /**
    * The owner disables and enables its machine.
    */
   public function testOwnerDisablesAndEnables(): void {
