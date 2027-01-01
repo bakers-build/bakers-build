@@ -30,7 +30,6 @@ final class UserReadToolTest extends BakersToolTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->installEntitySchema('bb_machine');
     $this->installEntitySchema('bb_profile');
     $team = $this->project->get('teams')->entity;
     assert($team instanceof ContentEntityInterface);

@@ -25,7 +25,6 @@ final class MachineUpdateToolTest extends BakersToolTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->installEntitySchema('bb_machine');
   }
 
   /**

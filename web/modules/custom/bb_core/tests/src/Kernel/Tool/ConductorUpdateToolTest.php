@@ -23,7 +23,6 @@ final class ConductorUpdateToolTest extends BakersToolTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->installEntitySchema('bb_machine');
     // What a conductor's owner holds to manage its own registration.
     Role::load('skill_user')->grantPermissions(['view bb_conductor', 'register bakers conductor'])->save();
   }

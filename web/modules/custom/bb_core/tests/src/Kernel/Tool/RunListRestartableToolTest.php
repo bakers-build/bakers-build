@@ -24,7 +24,6 @@ final class RunListRestartableToolTest extends BakersToolTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->installEntitySchema('bb_machine');
     Role::load('skill_user')->grantPermissions(['view bb_run'])->save();
   }
 

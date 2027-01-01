@@ -24,7 +24,6 @@ final class ConductorListToolTest extends BakersToolTestBase {
     parent::setUp();
     // Owner names must be display names, not account names.
     $this->enableModules(['bb_display_name_test']);
-    $this->installEntitySchema('bb_machine');
   }
 
   /**

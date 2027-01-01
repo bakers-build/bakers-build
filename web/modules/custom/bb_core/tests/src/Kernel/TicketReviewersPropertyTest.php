@@ -46,7 +46,7 @@ final class TicketReviewersPropertyTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     foreach ([
-      'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor',
+      'user', 'og_membership', 'bb_group', 'bb_project', 'bb_conductor', 'bb_machine',
       'bb_ticket', 'bb_milestone', 'bb_comment', 'bb_thread', 'bb_run', 'bb_term',
       'bb_team', 'bb_workspace',
     ] as $type) {

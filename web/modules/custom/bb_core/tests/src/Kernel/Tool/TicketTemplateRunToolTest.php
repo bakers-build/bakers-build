@@ -24,7 +24,6 @@ final class TicketTemplateRunToolTest extends BakersToolTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('bb_ticket_template');
-    $this->installEntitySchema('bb_machine');
     Role::load('skill_user')->grantPermissions([
       'create bb_ticket', 'use bb_ticket_template', 'view bb_ticket_template', 'view bb_conductor',
     ])->save();
