@@ -132,6 +132,10 @@ export function siteToolProxy(
       const { ticket } = binding;
       const reason = withheld(name, binding);
       if (reason) throw new Error(`${name}: ${reason}`);
+      if (name === ANY_PROJECT && args.active != null)
+        throw new Error(
+          `${name}: a run may not disable or enable a runner; leave that to the person`,
+        );
       const project = binding.project?.id ?? ticket?.projectId;
       const workspace = binding.project?.workspaceId ?? ticket?.workspaceId;
       if (!project)

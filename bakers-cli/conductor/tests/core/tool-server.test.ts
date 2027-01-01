@@ -665,6 +665,43 @@ describe('site tools on the bakers server', () => {
     await client.close();
   });
 
+  it('switches no runner off or on, but sets its autostart', async () => {
+    const site = fakeSite();
+    server = await startToolServer({
+      registry: await registry(),
+      siteTools: {
+        ...site,
+        list: async () => [
+          ...(await site.list()),
+          { name: 'tool_api__bakers_conductor_update', inputSchema: {} },
+        ],
+      },
+    });
+    const client = await connect(
+      server.url,
+      server.issueRunToken('run-1', runBinding(PROJECT_A)),
+    );
+    const call = (args: Record<string, unknown>) =>
+      client.callTool({
+        name: 'bakers_conductor_update',
+        arguments: { conductor: RUNNER_B, ...args },
+      });
+    for (const args of [
+      { active: false },
+      { active: true },
+      { active: false, autostart: true },
+    ])
+      expect(await call(args)).toMatchObject({
+        isError: true,
+        content: [
+          { text: expect.stringMatching(/may not disable or enable a runner/) },
+        ],
+      });
+    expect(site.calls).toEqual([]);
+    expect((await call({ autostart: true })).isError).toBeFalsy();
+    await client.close();
+  });
+
   it('cancels own-project tickets, signals writes and refuses machine-wide or foreign cancellation', async () => {
     const site = fakeSite();
     const writes: unknown[] = [];

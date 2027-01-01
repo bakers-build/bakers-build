@@ -165,7 +165,10 @@ it('loads conductors through the WRITE client', async () => {
     'bb_term/recipe',
     'bb_term/label',
   ]);
-  expect(write.collections).toEqual(['bb_conductor/bb_conductor']);
+  expect(write.collections).toEqual([
+    'bb_conductor/bb_conductor',
+    'bb_machine/bb_machine',
+  ]);
 });
 
 it('AC-7: a throwing collection yields an empty list, the popup still opens', async () => {
@@ -226,6 +229,7 @@ it('with no write client it reads through the read client alone', async () => {
   await loadEditFormOptions({ read }, { projectId: PROJECT });
   expect(read.collections.sort()).toEqual([
     'bb_conductor/bb_conductor',
+    'bb_machine/bb_machine',
     'bb_term/label',
     'bb_term/recipe',
     'bb_term/type',
