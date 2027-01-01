@@ -417,7 +417,6 @@ final class AccountJsonApiTest extends WorkTimeTestBase {
     $account = $this->createAccount('Archived', 'HARV-6');
     $account->set('active', FALSE)->save();
     $stranger = $this->createUser();
-    assert($stranger instanceof UserInterface);
     $collection = '/jsonapi/bb_track_account/bb_track_account';
     [$status, $document] = $this->jsonApi('GET', $collection . '/' . $account->uuid(), $this->peer);
     self::assertSame(200, $status, (string) json_encode($document));
@@ -436,7 +435,11 @@ final class AccountJsonApiTest extends WorkTimeTestBase {
   public function testNoValueArchives(): void {
     $account = $this->createAccount('No value', 'HARV-8');
     [$status, $document] = $this->jsonApi('PATCH', '/jsonapi/bb_track_account/bb_track_account/' . $account->uuid(), $this->employee, [
-      'data' => ['type' => 'bb_track_account--bb_track_account', 'id' => $account->uuid(), 'attributes' => ['active' => NULL]],
+      'data' => [
+        'type' => 'bb_track_account--bb_track_account',
+        'id' => $account->uuid(),
+        'attributes' => ['active' => NULL],
+      ],
     ]);
     self::assertSame(200, $status, (string) json_encode($document));
     self::assertSame('0', $this->reload($account)->get('active')->value);

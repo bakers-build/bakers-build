@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Account;
 
 use Drupal\Core\Database\Connection;
+use Drupal\Core\Entity\EntityPublishedInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -253,6 +254,7 @@ final class AccountDeletion {
     }
     $this->endThreads($uid);
     foreach ($effects['triggers'] as $trigger) {
+      assert($trigger instanceof EntityPublishedInterface);
       $trigger->setUnpublished()->set('actor_uid', NULL)->save();
     }
     foreach ($effects['networks'] as $workspace) {

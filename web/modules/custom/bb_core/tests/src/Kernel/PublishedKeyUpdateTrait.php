@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel;
 
 use Drupal\Core\Entity\EntityPublishedInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 
 /**
  * Proves a database update that turns an on/off field into the published key.
@@ -18,12 +19,13 @@ trait PublishedKeyUpdateTrait {
    *   The entity type ID.
    * @param string $field
    *   The on/off field.
-   * @param array{int, int, int} $ids
-   *   The entities to store as on, off and without a value.
+   * @param array<int> $ids
+   *   Three entities, to store as on, off and without a value.
    * @param \Closure(): void $update
    *   Runs the update hook.
    */
   protected function assertPublishedKeyUpdate(string $type, string $field, array $ids, \Closure $update): void {
+    self::assertCount(3, $ids);
     $this->restoreOptionalSwitch($type, $field);
     $database = $this->container->get('database');
     $stored = array_combine($ids, [1, 0, NULL]);
@@ -45,6 +47,7 @@ trait PublishedKeyUpdateTrait {
     $storage->resetCache();
     foreach (array_combine($ids, [TRUE, FALSE, FALSE]) as $id => $on) {
       $entity = $storage->load($id);
+      self::assertInstanceOf(FieldableEntityInterface::class, $entity);
       self::assertInstanceOf(EntityPublishedInterface::class, $entity);
       self::assertSame($on, $entity->isPublished());
       self::assertSame('1', (string) (int) $entity->setPublished()->get($field)->value);
