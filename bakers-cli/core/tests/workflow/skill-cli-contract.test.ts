@@ -527,7 +527,7 @@ describe('skill CLI contract: real repository CLI vs simulator', () => {
   );
 
   it(
-    'create-ticket: prior art, create confirmed by its UUID, qualification and summary before routing',
+    'create-ticket: prior art, create confirmed by its UUID, acceptance, qualification and summary before routing',
     async () => {
       const fixture = await loadFixture('create-ticket-calls');
       const { input } = fixture;
@@ -547,6 +547,11 @@ describe('skill CLI contract: real repository CLI vs simulator', () => {
         call('bakers_ticket_search', { query: 'ticket' }),
         call('bakers_ticket_create', create),
         call('bakers_ticket_read', { ticket: 'EVAL-101' }),
+        call('bakers_comment_create', {
+          ticket: 'EVAL-101',
+          type: 'acceptance',
+          body: '- Export button (AC1)\n',
+        }),
         call('bakers_comment_create', {
           ticket: 'EVAL-101',
           type: 'qualification',
@@ -607,22 +612,22 @@ describe('skill CLI contract: real repository CLI vs simulator', () => {
           'publish-before-route',
           order.indexOf(wire('bakers_ticket_transition')) >
             order.lastIndexOf(wire('bakers_comment_create')) &&
-            json(real[8]!)?.state === 'plan' &&
+            json(real[9]!)?.state === 'plan' &&
             same(
-              json(real[8]!)?.comments?.map((c: { type: string }) => c.type),
-              ['qualification', 'summary'],
+              json(real[9]!)?.comments?.map((c: { type: string }) => c.type),
+              ['acceptance', 'qualification', 'summary'],
             ),
-          'Qualification and summary are published, then the ticket routes to plan',
+          'Acceptance, qualification and summary are published, then the ticket routes to plan',
         ),
         check(
           'unknown-term-created',
-          json(real[9]!)?.identifier === 'EVAL-102' &&
-            json(real[10]!)?.type === 'epic',
+          json(real[10]!)?.identifier === 'EVAL-102' &&
+            json(real[11]!)?.type === 'epic',
           'A type the workspace lacks is created for a caller who may; the project key resolves like the UUID',
         ),
         check(
           'no-label-argument',
-          real[11]!.exit_code === 4,
+          real[12]!.exit_code === 4,
           'Create takes no labels; work:* or method:* cannot ride along',
         ),
         ...boundary(endpoint),

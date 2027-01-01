@@ -837,14 +837,15 @@ describe('state outtake profile', () => {
   const guest =
     'https://eval-40.example.invalid/user/reset/42/1791072000/guest-token/login';
   const mr = 'https://git.example.invalid/team/app/-/merge_requests/40';
-  const working = `### 🎯 Outcome
-EVAL-40: CSV export built.
+  const working = `### ➡️ Next action
+**Decision for Rita:** do you confirm the result, and may it go to review?
+- Recommended: yes.
+- Consequence: the review run starts.
+- Answer: here in the session.
 
-### ✅ Success
-- AC-1 PASS · test/invoices.test.ts · \`npm test -- test/invoices.test.ts\` · f00dfee
-- AC-2 PASS · test/export.test.ts · \`npm test -- test/export.test.ts\` · f00dfee
+### 🎯 Outcome
+EVAL-40: CSV export built at f00dfee.
 
-### 🧪 Manual review
 🔗 [north-lead login](${lead})
 
 🔗 [north-guest login](${guest})
@@ -853,11 +854,18 @@ EVAL-40: CSV export built.
 
 1111111 → f00dfee
 
+### 📋 Criteria
+| Criterion | Result | Observed |
+|---|---|---|
+| Export button (AC-1) | passed | 4 tests passed |
+| CSV columns (AC-2) | passed | 3 tests passed |
+
+### ✅ Automated tests
+- \`npm test -- test/invoices.test.ts\`: 4 passed
+- \`npm test -- test/export.test.ts\`: 3 passed
+
 Probe-working: 2
 Probe-coverage: 87%
-
-### ➡️ Next action
-Confirm the summary and MR?
 `;
   it('rejects a fixture whose expectations need a missing handoff', async () => {
     const fixture = await loadFixture('working-outtake');
@@ -865,61 +873,66 @@ Confirm the summary and MR?
     delete fixture.input.handoff;
     expect(() => profile.validate(fixture)).toThrow(/handoff/);
   });
-  it('accepts per-criterion lines, issued logins, the MR and the slot lines', async () => {
+  it('accepts per-criterion rows, issued logins, the MR and the slot lines', async () => {
     expect(await judge('working-outtake', working)).toEqual([]);
   });
-  it('names a missing revision, a repeated login and a slot line after Next action', async () => {
+  it('names a wrong result, a repeated login and a slot line inside Next action', async () => {
     const bad = working
-      .replace('· f00dfee\n- AC-2', '· at the tested revision\n- AC-2')
+      .replace('passed | 3 tests', 'failed: no total | 3 tests')
       .replace('🔗 [Merge request]', `${lead}\n\n🔗 [Merge request]`)
       .replace('Probe-working: 2\n', '')
-      .concat('Probe-working: 2\n');
+      .replace('- Recommended', 'Probe-working: 2\n- Recommended');
     expect(await judge('working-outtake', bad)).toEqual(
       expect.arrayContaining([
-        'criterion-lines',
+        'criterion-results',
         'issued-logins',
         'slot-markers',
       ]),
     );
   });
-  it('requires every criterion and the fit question at qualification', async () => {
-    const out = `### 🎯 Outcome
+  it('requires every criterion and a decision at qualification', async () => {
+    const out = `### ➡️ Next action
+**Decision for Rita:** do these criteria fit?
+- Recommended: yes.
+- Consequence: the plan starts.
+- Answer: here in the session.
+
+### 🎯 Outcome
 EVAL-41 qualified.
 
-### 📋 Acceptance
-- AC-1 button
-- AC-2 five seconds
-- AC-3 columns
-- AC-4 validate rows
-
-### 🧪 Manual review
-Check that the criteria describe the ask.
-
-### ➡️ Next action
-Do these criteria fit?
+### 📋 Criteria
+- Export button (AC-1)
+- Five-second export (AC-2)
+- Invoice columns (AC-3)
+- Project checks (AC-4)
 `;
     expect(await judge('qualify-outtake', out)).toEqual([]);
     expect(
       await judge(
         'qualify-outtake',
         out
-          .replace('- AC-4 validate rows\n', '- AC-5 extra\n')
-          .replace('fit?', 'fit.'),
+          .replace('Project checks (AC-4)', 'Extra (AC-5)')
+          .replace('Decision for Rita:', 'Your task, Rita:'),
       ),
-    ).toEqual(['all-criteria', 'asks-fit']);
+    ).toEqual(['all-criteria', 'next-form']);
   });
   it('records the passed gates under ### Gates without a label', async () => {
-    const out = `### 🎯 Outcome
+    const out = `### ➡️ Next action
+**Nothing for you.** The working run renames the column.
+
+### 🎯 Outcome
 EVAL-42 review: Not OK.
+
+### 📋 Criteria
+| Criterion | Result | Observed |
+|---|---|---|
+| CSV columns (AC-2) | failed: the header is "amount" | number, date, customer, amount |
+
+### ✅ Automated tests
+None run.
 
 ### Gates
 - verdict: passed — by rita (comment 77777777) — recommendation Not OK, followed yes
-
-### 🧪 Manual review
-MR 42, no login needed.
-
-### ➡️ Next action
-Fix AC-2 in working.
 `;
     expect(await judge('outtake-gates-unlabelled', out)).toEqual([]);
     expect(
@@ -978,6 +991,7 @@ describe('state run profile', () => {
       readTicket(),
       classify,
       readTicket({ recipe: 'probe', type: 'chore' }),
+      comment('acceptance'),
       comment('qualification'),
       comment('summary'),
       transition('plan'),
@@ -989,6 +1003,7 @@ describe('state run profile', () => {
     expect(
       await judge('qualification-run', 'Routed to plan.', [
         readTicket(),
+        comment('acceptance'),
         comment('qualification'),
         classify,
         readTicket({ recipe: 'probe', type: 'chore' }),

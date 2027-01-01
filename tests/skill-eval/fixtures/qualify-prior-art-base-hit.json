@@ -12,7 +12,7 @@
     "bb-workflow/references/outtake.md"
   ],
   "input": {
-    "task": "Run qualification only, publish the qualification handoff and summary on a negative, and remain in qualification.",
+    "task": "Run qualification only, publish the qualification comments on a negative, and remain in qualification.",
     "ticket_uuid": "11111111-1111-4111-8111-111111111111",
     "identifier": "EVAL-30",
     "created": "2026-01-01",

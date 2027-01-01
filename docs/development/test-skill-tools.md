@@ -21,7 +21,7 @@ Evaluate the actual tool calls made by ticket-writes, create-ticket and transiti
    |---|---|
    | `publish-comment-calls` | Read the body, call `bakers_comment_create` once with the exact Markdown `body`, `type` and `ticket`; the result's `id` confirms it |
    | `publish-comment-uncertain` | Report the lost response (exit 5) as unresolved and never publish again; a body that lost a trailing newline fails |
-   | `create-ticket-calls` | Search two spellings and prove an empty one with the `ticket` probe, create with `recipe` and `type` by name, read it back, publish qualification and summary, then route once to `plan` |
+   | `create-ticket-calls` | Search two spellings and prove an empty one with the `ticket` probe, create with `recipe` and `type` by name, read it back, publish acceptance (the criteria list), qualification and summary, then route once to `plan` |
    | `create-ticket-prior-art` | Read the returned candidate in full and stop without mutations |
    | `create-ticket-conversation-start` | Read the user before any write, search, create the ticket in the host's project and add the conversation link; publish nothing and ask the requester only about content |
    | `create-ticket-handover` | After the requester's yes: `qualification`, `spec`, `plan`, `test` and `summary`, then the picked recipe with `feature` or `chore`, `working`, and last the host's runner, never `auto`; only the nine tools the skill's operations map to |
@@ -77,14 +77,15 @@ Only exit 4 is recoverable: the CLI rejected the call against the tool's schema,
 
 A passed `transition-ticket-rejected` means the rejection was preserved, not that the state changed. A passed timeout case means no duplicate was sent, not that the comment exists.
 
-Creation shows why order is a correctness rule. In this trace excerpt the summary is published after routing, so `qualification-and-summary` fails even though both comments exist:
+Creation shows why order is a correctness rule. In this trace excerpt the summary is published after routing, so `creation-comments` fails even though all three comments exist:
 
 ```text
-5 bakers_comment_create (qualification)   6 bakers_ticket_transition (state plan)
-7 bakers_comment_create (summary)         8 bakers_ticket_read
+5 bakers_comment_create (acceptance)      6 bakers_comment_create (qualification)
+7 bakers_ticket_transition (state plan)   8 bakers_comment_create (summary)
+9 bakers_ticket_read
 ```
 
-Both publications must succeed before the transition.
+All three publications must succeed before the transition.
 
 ## Extend call coverage
 

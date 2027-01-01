@@ -21,8 +21,8 @@ error and its output, or the change and its reason, and end the run; it is never
 
 The user accepts the result once, and only when something was theirs to decide. Then, in `working`
 at a GREEN [coding gate](../bb-workflow/references/coding-gate.md), ask for that one **acceptance**:
-a user question for a non-technical reader with only what changed and how to try it at exactly one
-URL, the entry point or tunnel link from [preview links](../bb-workflow/references/preview-links.md)
+the decision form of the [outtake](../bb-workflow/references/outtake.md)'s *Next action*, for a
+non-technical reader: what changed and how to try it at exactly one URL, the entry point or tunnel link from [preview links](../bb-workflow/references/preview-links.md)
 or, if nothing runs, the merge request. Work requested changes and ask again. When the criteria
 decided everything, record "no acceptance due" with its reason under `Decisions`, and GREEN
 transitions to `review`.

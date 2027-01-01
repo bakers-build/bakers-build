@@ -8,10 +8,10 @@ Encode bodies unchanged (`jq -n --rawfile body <file.md> --arg t <ticket> '{tick
 
 Exits: 0 JSON success; 1 refusal (fix demonstrated bad arguments only); 3 credentials;
 4 invalid/unknown tool (nothing sent, fix schema); 5 HTTP/protocol error.
-Errors prove no absence; uncertain writes: [ticket writes](ticket-writes.md).
+Errors prove no absence; uncertain writes: [write recovery](write-recovery.md).
 
 ## Choose an operation
 
 Search/load by result; served descriptions own inputs, outputs, limits and availability.
 Counts/absence require all pages. No tool: warn, record operation and human next action in
-*Manual review*, leave unverified, no dependent write or claim.
+*Next action*, leave unverified, no dependent write or claim.

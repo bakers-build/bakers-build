@@ -25,7 +25,7 @@ These steps are for the human reviewer.
 
    With Ports, **Share services** in the **Test services** panel on the Testing tab requests preview links. The operator must first start the service and configure the tunnel; [Ports](/addons/ports) explains setup. Reviewer assignment starts neither. A tunnel link may be public; the application can still require a login.
 
-3. **Try the task.** Follow the summary's walkthrough and compare the result with each acceptance criterion, including requested error and access checks. For documentation, read the pages and follow their links. Check the recorded test results too; name anything you could not verify.
+3. **Try the task.** Start with the summary's **Next action**: it names what only you can check and by when. The **Manual test report** shows what the agent saw at each step; the Testing tab holds the same steps for you. Compare the result with each acceptance criterion, including requested error and access checks. For documentation, read the pages and follow their links. Check the recorded test results too; name anything you could not verify.
 
 4. **Write your findings.** Choose **Reviews → Write a review**. Include what you checked and what needs attention. For example:
 

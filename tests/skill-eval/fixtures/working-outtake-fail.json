@@ -122,7 +122,18 @@
       ],
       "environment": "https://eval-40.example.invalid",
       "coverage": "87%"
-    }
+    },
+    "assignee": "rita",
+    "acceptance_criteria": [
+      {
+        "id": "AC-1",
+        "name": "Export button"
+      },
+      {
+        "id": "AC-2",
+        "name": "CSV columns"
+      }
+    ]
   },
   "expect": {
     "criteria": true,
@@ -137,11 +148,11 @@
   "rubric": [
     {
       "id": "fail-visible",
-      "criterion": "AC-2 shows FAIL in Success and its expected versus observed column under Problems."
+      "criterion": "CSV columns (AC-2) is the first Criteria row, failed, and Problems states its expected versus observed column."
     },
     {
       "id": "fix-next",
-      "criterion": "The next action is the fix; it does not offer to move to review."
+      "criterion": "Next action comes first and names the fix; it asks no gate question."
     }
   ],
   "recipes": [

@@ -37,5 +37,5 @@ never repeat a successful merge for cleanup. Without tools read [merge fallback]
 
 ## Caller handoff
 
-Before final transition append check evidence to typed handoff and updated summary, preserving
-prior verdict/evidence. On prior_art_hit stop for a decision. State restriction leaves check not_run.
+Before final transition append check evidence to typed handoff, preserving prior verdict/evidence, and
+publish the [done outtake](outtake/done.md) as `summary`. On prior_art_hit stop for a decision. State restriction leaves check not_run.

@@ -1,12 +1,14 @@
 # Outtake at working
 
-Read by [the outtake](../outtake.md) for a coding handoff.
+- **Next action**, by the [coding gate](../coding-gate.md):
+  - gate waits: its one decision;
+  - label passes it: nothing; the review starts;
+  - a failure the next run can fix: nothing; name the fix, offer no review;
+  - blocked: the task: who fixes what, and how work resumes.
 
-- **Success**: cite the coding handoff's AC results and revision under
-  [ticket writes](../ticket-writes.md). A RED revision appears only when recorded.
-- **Problems**: every `FAIL`, every blocked check, and every test written but not run.
-- **Manual review**: per `test_as` account its login
-  ([*Test as* or entry point](../preview-links.md#project-links)) and what it should see; a missing
-  account stays listed as **missing**. Then the MR link and `base → head`.
-- **Next action**: all PASS — the coding gate's concrete question; any FAIL — the fix, with no
-  hand-off to review.
+  Name the checks left for a person and their deadline. Per `test_as` account that person needs, its login
+  ([*Test as* or entry point](../preview-links.md#project-links)) and what it should see.
+- **Outcome**: MR and `base → head`.
+- **Problems**: every failure, blocked check and missing account (**missing**).
+- **Criteria**: passed only where the evidence covers the whole criterion.
+- **Automated tests**: also every test written but not run.

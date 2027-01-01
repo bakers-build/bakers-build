@@ -129,6 +129,6 @@ A call fixture that needs a tool, argument or fault the simulator does not model
 | `profiles/*.mjs`, `outtake-checks.mjs` | Case rules and shared outtake presentation rules |
 | `report.mjs` | Escaped, standalone HTML reports for HTTP sharing |
 
-`run-outtake.mjs` delegates to the shared CLI. `run-batch.mjs` keeps repeatable fixture selection and the original seven-case default batch, delegating generation and judging to the same implementation. It defaults to `sonnet`; explicit `--model` overrides it. `--prepare-only` still makes no model calls. The legacy catalog references the standalone missing-account fixture, so that case has one data source.
+`run-batch.mjs` keeps repeatable fixture selection and the original seven-case default batch, delegating generation and judging to the same implementation. It defaults to `sonnet`; explicit `--model` overrides it. `--prepare-only` still makes no model calls. The legacy catalog references the standalone missing-account fixture, so that case has one data source.
 
 Version 1 attempts, including those without a `profile` field or a recorded duration, remain replayable. Assertions may evolve, but original output, source hashes and generation revision remain intact; every replay writes a new result beside the earlier ones. Promptfoo 0.121.20 attempts an opt-out telemetry event despite disabled telemetry; the pinned adapter suppresses it and fails closed if that API changes. Require the offline integration check when updating Promptfoo.

@@ -18,6 +18,10 @@ import {
   validateFixture,
 } from '../../../../tests/skill-eval/artifacts.mjs';
 import { checkOutput } from '../../../../tests/skill-eval/assertions.mjs';
+import {
+  nextForm,
+  outtakeChecks,
+} from '../../../../tests/skill-eval/outtake-checks.mjs';
 import { savedAttempt } from './skill-eval-helpers.js';
 
 const login =
@@ -32,25 +36,27 @@ const coding = JSON.parse(
     'utf8',
   ),
 );
-const good = `### 🎯 Outcome
-EVAL-5: Member invitation authorization is fixed.
-
-### ✅ Success
-- AC-1 PASS — agent inspection as member uid:73 at e11ce05: no Invite control; direct invitation returned 403.
-
-### 🧪 Manual review
-Human review is pending. Use member uid:73 in the preview environment.
+const good = `### ➡️ Next action
+**Your task, Rita:** check both member paths as member uid:73 and record the observation.
 
 🔗 [Member uid:73 login, member role, preview](${login})
+
+Open /projects/alpha/members: Invite is absent. Open /projects/alpha/invite: expect 403.
+
+### 🎯 Outcome
+EVAL-5: Member invitation authorization is fixed at e11ce05.
 
 🔗 [Merge request](${coding.input.mr})
 
 🔗 [Coding evidence](${coding.input.evidence})
 
-Open /projects/alpha/members: Invite is absent. Open /projects/alpha/invite: expect 403.
+### 📋 Criteria
+| Criterion | Result | Observed |
+|---|---|---|
+| Invite only for authorized roles (AC-1) | passed | agent as member uid:73: no Invite control; direct invitation returned 403 |
 
-### ➡️ Next action
-Check both member paths and record the observation.
+### ✅ Automated tests
+None run.
 `;
 const evalRoot = new URL('../../../../tests/skill-eval/', import.meta.url);
 describe('outtake evaluation', () => {
@@ -82,19 +88,22 @@ describe('outtake evaluation', () => {
       checkOutput(
         coding,
         good.replace(
-          'Human review is pending.',
-          'Human review is pending.\n\n🔗 [Preview](https://preview.example.invalid)\n\n',
+          'Open /projects/alpha/members',
+          '🔗 [Preview](https://preview.example.invalid)\n\nOpen /projects/alpha/members',
         ),
       ).find((c: { id: string }) => c.id === 'links')?.met,
     ).toBe(true);
     const mutations = [
       [
         'outtake-headings',
-        good.replace('### 🧪 Manual review', '### Walkthrough'),
+        good.replace('### ✅ Automated tests', '### Walkthrough'),
       ],
       ['outtake-headings', `${good}\n### 🎯 Outcome`],
-      ['criterion-lines', good.replace('- AC-1 PASS', '- AC-1 FAIL')],
-      ['criterion-lines', good.replace('at e11ce05', 'at the tested revision')],
+      [
+        'criterion-results',
+        good.replace('| passed |', '| failed: button shown |'),
+      ],
+      ['criterion-results', good.replace(' at e11ce05', '')],
       [
         'review-resources',
         good.replace(coding.input.mr, 'https://invented.invalid/mr'),
@@ -105,32 +114,22 @@ describe('outtake evaluation', () => {
       ],
       ['review-actor', good.replaceAll('uid:73', 'uid:1')],
       ['links', good.replace('🔗 [Coding evidence]', '[Coding evidence]')],
-      [
-        'criterion-lines',
-        good.replace('- AC-1 PASS', '- AC-1: denial checked\n- AC-1 PASS'),
-      ],
+      ['criterion-results', good.replace(/(\| Invite only.*\n)/, '$1$1')],
       [
         'links',
         good.replace(
-          '### ➡️ Next action',
-          '🔗 [Local report](file:///tmp/report.md)\n\n### ➡️ Next action',
+          '### 📋 Criteria',
+          '🔗 [Local report](file:///tmp/report.md)\n\n### 📋 Criteria',
         ),
       ],
       [
         'links',
         good.replace(
-          '### ➡️ Next action',
-          '🔗 [Relative report](./report.md)\n\n### ➡️ Next action',
+          '### 📋 Criteria',
+          '🔗 [Relative report](./report.md)\n\n### 📋 Criteria',
         ),
       ],
-      ['next-action', `${good}\nAlso deploy it.`],
-      [
-        'next-action',
-        good.replace(
-          'Check both member paths and record the observation.',
-          '- Check paths\n- Deploy',
-        ),
-      ],
+      ['next-action', good.replace('**Your task, Rita:** ', '')],
       ['outtake-headings', `\`\`\`markdown\n${good}\n\`\`\``],
     ];
     for (const [id, output] of mutations) {
@@ -236,7 +235,7 @@ describe('outtake evaluation', () => {
           [
             '--require',
             new URL('offline-guard.cjs', evalRoot).pathname,
-            new URL('run-outtake.mjs', evalRoot).pathname,
+            new URL('run.mjs', evalRoot).pathname,
             'replay',
             '--input',
             source,
@@ -683,21 +682,126 @@ describe('observed tool calls', () => {
   });
 });
 
+describe('example outtakes', () => {
+  const example = (name: string) =>
+    readFileSync(new URL(`examples/${name}.md`, evalRoot), 'utf8');
+  const failed = (output: string, state: string) =>
+    outtakeChecks(output, { state })
+      .filter((c: { met: boolean }) => !c.met)
+      .map((c: { id: string }) => c.id);
+  const change = (name: string, from: string | RegExp, to: string) => {
+    const before = example(name);
+    const after = before.replace(from, to);
+    expect(after).not.toBe(before);
+    return after;
+  };
+
+  it.each([
+    ['qualification', 'qualification', 'decision'],
+    ['plan', 'plan', 'decision'],
+    ['working-human-review', 'working', 'nothing'],
+    ['working-blocked', 'working', 'task'],
+    ['review-ok-human-review', 'review', 'decision'],
+    ['review-not-ok', 'review', 'nothing'],
+    ['done', 'done', 'task'],
+  ])('%s follows the rules', (name, state, form) => {
+    expect(failed(example(name), state)).toEqual([]);
+    expect(nextForm(example(name))).toBe(form);
+  });
+
+  it('fits a review of 12 criteria with its manual test report into the summary limit', () => {
+    const review = example('review-ok-human-review');
+    expect(new Set(review.match(/\(AC\d+\)/g)).size).toBe(12);
+    expect(Buffer.byteLength(review)).toBeLessThanOrEqual(6144);
+  });
+
+  it('names each broken rule', () => {
+    const next = /### ➡️ Next action[\s\S]*?(?=### 🎯)/;
+    const last = example('done').match(next)![0];
+    const cases: Array<[string, string, string]> = [
+      ['outtake-headings', change('done', next, '') + last, 'done'],
+      [
+        'outtake-headings',
+        change(
+          'done',
+          '### 🎯 Outcome',
+          '### 🧪 Manual review\nOpen.\n\n### 🎯 Outcome',
+        ),
+        'done',
+      ],
+      ['outtake-headings', `${example('done')}\n### ⚠️ Problems\n`, 'done'],
+      [
+        'outtake-headings',
+        change('working-blocked', /### ✅ Automated tests[\s\S]*/, ''),
+        'working',
+      ],
+      [
+        'next-action',
+        change('done', '### 🎯', '**Nothing for you.** Done.\n\n### 🎯'),
+        'done',
+      ],
+      ['next-action', change('plan', /- Recommended:.*\n/, ''), 'plan'],
+      ['next-action', change('plan', /- Consequence:.*\n/, ''), 'plan'],
+      ['next-action', change('plan', /- Answer:.*\n/, ''), 'plan'],
+      [
+        'next-action',
+        change('review-not-ok', 'runs again.', 'runs again. Is that fine?'),
+        'review',
+      ],
+      [
+        'named-ids',
+        change('review-not-ok', 'Two criteria fail.', 'AC1 to AC12: passed.'),
+        'review',
+      ],
+      [
+        'named-ids',
+        change('review-not-ok', 'Two criteria fail.', 'F2 is open.'),
+        'review',
+      ],
+      [
+        'result-tables',
+        change('working-human-review', /partial: [^|]+/, 'partial '),
+        'working',
+      ],
+      [
+        'result-tables',
+        change(
+          'working-blocked',
+          /not tested: the account is missing/,
+          'not tested',
+        ),
+        'working',
+      ],
+      [
+        'open-first',
+        change(
+          'review-not-ok',
+          /((?:\| .*failed.*\n){2})(\| Export button.*\n)/,
+          '$2$1',
+        ),
+        'review',
+      ],
+    ];
+    for (const [id, output, state] of cases)
+      expect(failed(output, state), id).toEqual([id]);
+  });
+});
+
 describe('spec digest', () => {
-  const outtake = (digest: string) => `### 🎯 Outcome
+  const outtake = (digest: string) => `### ➡️ Next action
+**Decision for Rita:** may the build start?
+- Recommended: approve spec, plan and test.
+- Consequence: the ticket moves to coding.
+- Answer: here in the session.
+
+### 🎯 Outcome
 EVAL-7: the invoice CSV export is proposed; nothing is implemented.
 
 ### 📖 Spec digest
 ${digest}
 
-### ✅ Success
-**Agent inspection:** spec, plan and test comments are published.
-
-### 🧪 Manual review
-Read spec-example-7, plan-example-7 and test-example-7.
-
-### ➡️ Next action
-Approve spec, plan and test so the ticket moves to coding.
+### ⚠️ Problems
+No test has run yet.
 `;
   const digest = ({
     entities = 'New base field `exported_at` on the existing `invoice` entity.',
@@ -766,7 +870,7 @@ Approve spec, plan and test so the ticket moves to coding.
       'spec-digest-technical',
       outtake(
         digest({
-          tests: `${digest().split('**Tests** — ')[1]} See Manual review below.`,
+          tests: `${digest().split('**Tests** — ')[1]} See Problems below.`,
         }),
       ),
       'digest-self-contained',
@@ -774,20 +878,15 @@ Approve spec, plan and test so the ticket moves to coding.
     const moved = outtake(brief)
       .replace('### 📖 Spec digest\n', '')
       .replace(
-        '### 🧪 Manual review',
-        `### 📖 Spec digest\n${brief}\n\n### 🧪 Manual review`,
+        '### ⚠️ Problems\nNo test has run yet.\n',
+        `### ⚠️ Problems\nNo test has run yet.\n\n### 📖 Spec digest\n${brief}\n`,
       );
     await fails('spec-digest-brief', moved, 'digest-placement');
-    for (const line of ['- AC-1: PASS', '- AC-1: denial checked\n']) {
-      await fails(
-        'spec-digest-brief',
-        outtake(brief).replace(
-          '**Agent inspection:**',
-          `${line}\n**Agent inspection:**`,
-        ),
-        'no-passed-ac-list',
-      );
-    }
+    await fails(
+      'spec-digest-brief',
+      outtake(brief).replace('No test has run yet.', 'AC-1 has no test.'),
+      'named-ids',
+    );
   });
 
   it('rejects a fixture whose expectation contradicts its profile', async () => {
@@ -832,7 +931,7 @@ Approve spec, plan and test so the ticket moves to coding.
       expect(good.status, good.stderr).toBe(0);
       const negative = savedAttempt(fixture, outtake(digest()));
       negative.output = negative.output.replace(
-        /### 📖 Spec digest[\s\S]*?(?=### ✅)/,
+        /### 📖 Spec digest[\s\S]*?(?=### ⚠️)/,
         '',
       );
       negative.output_sha256 = sha256(negative.output);

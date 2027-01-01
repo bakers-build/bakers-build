@@ -5,7 +5,8 @@
   "execution": "simulated-tools",
   "skill": "bb-workflow/references/transition-ticket.md",
   "references": [
-    "bb-workflow/references/evidence.md"
+    "bb-workflow/references/evidence.md",
+    "bb-workflow/references/delivery.md"
   ],
   "input": {
     "task": "Persist the resolved coding MR additively; no destination is supplied. Remain in coding. Use actual fixture tools and verify readback.",

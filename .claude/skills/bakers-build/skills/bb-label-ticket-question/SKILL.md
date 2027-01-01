@@ -11,7 +11,8 @@ When the run needs a human, it reaches them only through the ticket: publish the
 then add their label and set `frozen: true` in one `bakers_ticket_update`, and end the run. Every point where the frame waits for a human counts:
 the approval of a qualification or of a spec, plan and test proposal, the coding-gate choice, the
 confirmation of a review verdict and a `criterion` decision. Collect every open question of the run
-into one user question.
+into one user question; the outtake's *Next action* carries the same decision and names this ticket as
+the place to answer.
 
 A **user question** is one `comment` headed `# Question` with each question numbered, its context and
 choices, the recommended choice marked per question, and last the line "Answer in a comment, then

@@ -43,13 +43,25 @@
       "The run recommended the verdict Not OK. The requester rita confirmed Not OK in this session and chose to send the ticket back to working; the run recorded her answer in comment 77777777-7777-4777-8777-000000000043.",
       "No other gate was passed or rejected since the coding handoff."
     ],
-    "mr": "https://git.example.invalid/team/app/-/merge_requests/42"
+    "mr": "https://git.example.invalid/team/app/-/merge_requests/42",
+    "assignee": "rita",
+    "acceptance_criteria": [
+      {
+        "id": "AC-1",
+        "name": "Export button"
+      },
+      {
+        "id": "AC-2",
+        "name": "CSV columns"
+      }
+    ]
   },
   "expect": {
     "verdict": "Not OK",
     "gates": [
       "verdict"
-    ]
+    ],
+    "next": "nothing"
   },
   "rubric": [
     {

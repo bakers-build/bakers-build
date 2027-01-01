@@ -12,6 +12,7 @@ if reproduction needs runtime: results.md, verify.md, tools.md
 always: boundaries.md
 if a browser path is selected: browser.md
 if recording checks: results.md
+if criteria change: acceptance-update.md, acceptance.md
 always: evidence.md, ticket-writes.md, outtake.md, outtake/plan.md, transition-ticket.md
 if ticket has an origin: origin-status.md
 
@@ -26,7 +27,7 @@ Runtime-dependent bug reproduction uses the frame's Provision rule; otherwise no
 
 ## work
 
-Apply [boundaries](boundaries.md); run recipe method with acceptance criteria. Prepare selected [browser paths](browser.md) only when needed.
+Apply [boundaries](boundaries.md); run recipe method with the newest `acceptance`'s criteria. Prepare selected [browser paths](browser.md) only when needed.
 
 ## validate
 
@@ -44,7 +45,7 @@ Render [outtake](outtake.md), publish `summary`, print it.
 
 ## transition
 
-Obtain one approval of proposal (bugs: cause, fix direction, verification); reuse covering
+Obtain the one decision on the proposal (bugs: cause, fix direction, verification); reuse covering
 approval, including explicit authorization from a loaded label. Without approval stop in plan. Otherwise record confirmed comment IDs, publish
 authorized [origin status](origin-status.md) if origin exists, [transition](transition-ticket.md)
 once to working, verify readback and STOP.

@@ -1,0 +1,11 @@
+# Update the criteria list
+
+Read after qualification, when a criterion changes or the newest `acceptance` is absent, or lacks
+IDs or names. Publish the **full** list again as a new `acceptance`, in the form of
+[acceptance](acceptance.md), opening with what changed.
+
+- **Changed criterion:** it gets a new ID; the old one stays as `Old name (AC3): replaced by New
+  name (AC7)`. Only approval changes a confirmed criterion.
+- **No IDs or names**, as from the web form: assign them, wording unchanged.
+- **Older ticket, criteria in `qualification`:** read them there plus every `acceptance`, newer wins;
+  working publishes the list once, unless this server refused it for size.

@@ -25,4 +25,4 @@ write no metric. Add retro through `bakers_ticket_update` labels_add, preserving
 No rating/reason means no write; absence is never encoded as zero.
 
 Report exactly which metric/label/comment writes persisted on failure, then continue the authorized
-close. Reconcile uncertain creates under ticket-writes before any retry.
+close. Reconcile uncertain creates under [write recovery](write-recovery.md) before any retry.

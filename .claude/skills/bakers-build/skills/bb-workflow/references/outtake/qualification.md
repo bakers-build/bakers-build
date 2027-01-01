@@ -1,8 +1,7 @@
 # Outtake at qualification
 
-- **Lead section** `### 📋 Acceptance`, directly after *Outcome*: cite the qualification comment
-  and its AC IDs; report the gate tally, recipe/type, `test_as`, estimate. Full criteria and
-  previous wording stay in qualification under [ticket writes](../ticket-writes.md).
-- **Success**: the prior-art checks with their outcome and checked revision.
-- **Manual review**: check that the criteria describe the ask and nothing else.
-- **Next action**: ask the human whether the criteria fit — the question the approval answers.
+- **Next action**: the `qualification` gate waits: whether the criteria fit, naming each assumption
+  to confirm. Else nothing; the plan starts.
+- **Outcome**: recipe/type, estimate, `test_as`, gate tally.
+- **Criteria**: every criterion as one short line, `Short name (AC1): …`; mark the run's own
+  assumptions; link the `acceptance` comment. Prior-art evidence stays in `qualification`.

@@ -19,8 +19,8 @@ final class TicketWriteBudget {
     'plan' => 6144,
     'coding' => 6144,
     'review' => 6144,
-    'acceptance' => 3072,
-    'summary' => 3072,
+    'acceptance' => 6144,
+    'summary' => 6144,
     'retro' => 3072,
     'comment' => 8192,
   ];

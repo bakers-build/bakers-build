@@ -152,7 +152,7 @@ const basic = (token: string) =>
 
 const unsupported = async (): Promise<never> => {
   throw new Error(
-    'origin issues are unsupported on GitHub; record the step in Manual review',
+    'origin issues are unsupported on GitHub; record the step in Next action',
   );
 };
 

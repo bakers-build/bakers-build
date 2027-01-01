@@ -77,7 +77,7 @@ export function checkOutput(fixture, output) {
   );
   const reasons = tests.match(REASON)?.length ?? 0;
   const checks = [
-    ...outtakeChecks(output),
+    ...outtakeChecks(output, { state: 'plan' }),
     check(
       'digest-placement',
       headings.filter((h) => h === HEADING).length === 1 &&

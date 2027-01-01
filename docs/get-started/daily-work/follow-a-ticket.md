@@ -11,7 +11,7 @@ See where a ticket stands, read its evidence and respond when a decision is need
    outstanding checks and next decision.
    ```
 
-   A completed workflow step records a `summary`. An interrupted run may have none; inspect **Runs** for its status and errors.
+   A completed workflow step records a `summary`. It opens with **Next action**: nothing for you, one decision or one task. An interrupted run may have none; inspect **Runs** for its status and errors.
 
 2. **Check the state.** The standard workflow uses `qualification`, `plan`, `working`, `review` and `done`. An already approved specification can enter `working` directly. [Recipes and states](/skills-and-workflows/workflow-reference) determine required steps: the Matt recipe requires agent review for features.
 
@@ -29,8 +29,9 @@ A ticket-page comment is read by the next workflow step; do not rely on it to wa
 
 | Type | Holds |
 |---|---|
-| `summary` | Outcome, evidence, links and next action |
-| `qualification`, `acceptance` | Scope and acceptance criteria |
+| `summary` | Your next action first, then the outcome, problems, criteria and test results |
+| `acceptance` | The complete list of acceptance criteria; the newest one counts |
+| `qualification` | Scope, assumptions, recipe and ticket type |
 | `spec`, `plan`, `test` | Specification, implementation and verification plans |
 | `coding`, `review` | Implementation evidence or review findings and verdict |
 

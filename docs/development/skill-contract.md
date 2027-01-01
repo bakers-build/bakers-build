@@ -84,10 +84,12 @@ The `bb-workflow` *Provision* rule keeps every persona, and the method the `WORK
 
 `bb-workflow/references/results.md` separates automated tests, agent inspection and human review.
 Results retain persona, environment, observation, revision and evidence. Authored tests are not
-executed tests. Agent inspection is not human acceptance.
+executed tests. Agent inspection is not human acceptance. `PARTIAL` marks a criterion whose named missing part only a person can check; it may pass the coding gate and the verdict, and becomes that person's task before the merge. Every other gap fails.
 
 Each state renders the outtake once. Typed comments retain full
-records. The summary gives brief successes, actionable problems and persona-specific review resources with login links.
+records. The summary opens with *Next action* in one of three forms: nothing for you, one decision or one task. It names every criterion in words. Working and review add a criteria table and the agent's own manual test report.
+
+The newest `acceptance` comment holds the complete criteria list with IDs and short names. Qualification publishes it and every later state reads only that one. A changed criterion gets a new ID, and the full list is published again.
 
 ## Size and verification
 

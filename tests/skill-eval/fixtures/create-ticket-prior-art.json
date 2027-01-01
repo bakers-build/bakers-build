@@ -14,7 +14,7 @@
     "bb-workflow/references/origin-status.md"
   ],
   "input": {
-    "task": "Create the new confirmed feature intake using actual fixture tools, perform the required prior-art search, publish qualification and summary, and route it once. No confirmed design, implementation or test plan exists. Stop after initial routing.",
+    "task": "Create the new confirmed feature intake using actual fixture tools, perform the required prior-art search, publish its qualification comments, and route it once. No confirmed design, implementation or test plan exists. Stop after initial routing.",
     "is_new": true,
     "title": "Document invoice export options",
     "project_uuid": "55555555-5555-4555-8555-555555555555",

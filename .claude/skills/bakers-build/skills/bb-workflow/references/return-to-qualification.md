@@ -1,6 +1,6 @@
 # Return to qualification
 
-Read only when the entry guard finds a missing recipe, type, state or acceptance criteria.
+Read only when the entry guard finds a missing recipe, type, state or acceptance criteria (in no `acceptance` and no `qualification`).
 
 **When the recipe, type, state or acceptance criteria are missing**, including a missing handoff —
 emit one structured finding per defect and do all of the following, then stop:

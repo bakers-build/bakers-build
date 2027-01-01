@@ -27,4 +27,3 @@ State, ticket (identifier/title), recipe/type and effective slot names per phase
 test_as personas or no login needed; selected test/path or build/validate; gate (bug plan RED, working GREEN, review OK/Not OK); inputs (confirmed handoff/seeded criteria).
 
 Keep that order; review includes persisted MR. Omit empties and immaterial history.
-[Outtake](outtake.md) owns final handoff.

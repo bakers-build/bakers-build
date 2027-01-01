@@ -15,4 +15,4 @@ results per AC. Functional checks require AC mappings; project checks may have n
 Intentional diagnosis RED remains failed and never establishes coding GREEN.
 No output means blocked/not_run, not passed. Reuse valid review evidence with original scope and
 revision. Rerun only for a recorded concrete reason. Return records to the state without publishing or routing;
-manual review stays pending until attributed human observation.
+a person's check stays pending until their attributed observation.

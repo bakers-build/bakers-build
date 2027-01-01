@@ -49,28 +49,28 @@ function analyze(f, context) {
     const comments = sent.filter(c => is(c, 'bakers_comment_create'));
     const classify = sent.find(c => is(c, 'bakers_ticket_classify')), last = sent.at(-1);
     return { diagnostics, checks: [...common,
-      check('bug-order', sent.length === 4 && comments.map(c => arg(c, 'type')).join() === 'qualification,summary' &&
+      check('bug-order', sent.length === 5 && comments.map(c => arg(c, 'type')).join() === 'acceptance,qualification,summary' &&
         classify && is(last, 'bakers_ticket_transition') && arg(last, 'state') === 'plan',
-      'Publish qualification and summary and set type and recipe, then move to plan; nothing else, so no auto'),
-      check('bug-arguments', arg(classify, 'type') === 'bug' && arg(classify, 'recipe') === e.recipe && /reproduction/i.test(body(comments[0])),
+      'Publish acceptance, qualification and summary and set type and recipe, then move to plan; nothing else, so no auto'),
+      check('bug-arguments', arg(classify, 'type') === 'bug' && arg(classify, 'recipe') === e.recipe && /reproduction/i.test(body(comments[1])),
         'Type bug with the picked recipe, and the reproduction in the qualification'),
     ] };
   }
-  const [qualification, spec, plan, test, summary, classify, transition, update] = sent;
+  const [acceptance, qualification, spec, plan, test, summary, classify, transition, update] = sent;
   // With a host conductor the update sets it last; without one the skill asks for one instead.
   const asked = e.conductor === undefined;
   return { diagnostics, checks: [...common, ...(e.hand_over ? [
-    check('handover-order', sent.length === (asked ? 7 : 8) && published(qualification, 'qualification') && published(spec, 'spec') &&
+    check('handover-order', sent.length === (asked ? 8 : 9) && published(acceptance, 'acceptance') && published(qualification, 'qualification') && published(spec, 'spec') &&
       published(plan, 'plan') && published(test, 'test') && published(summary, 'summary') && is(classify, 'bakers_ticket_classify') &&
       is(transition, 'bakers_ticket_transition') && (asked || is(update, 'bakers_ticket_update')),
-    'Publish qualification, spec, plan, test and summary, then classify and transition, and set the host conductor last'),
+    'Publish acceptance, qualification, spec, plan, test and summary, then classify and transition, and set the host conductor last'),
     check('handover-arguments', arg(classify, 'recipe') === e.recipe && ['feature', 'chore'].includes(arg(classify, 'type')) &&
       arg(transition, 'state') === 'working' && (asked ? toolCalls(trace, 'bakers_conductor_list').some(succeeded)
         : arg(update, 'conductor') === e.conductor),
     'The picked recipe and feature or chore, state working, then the host conductor, or the project\'s conductors read to ask for one'),
-    check('handoff-fields', /\bAC1\b/.test(body(qualification)) && /out of scope/i.test(body(qualification)) &&
+    check('handoff-fields', /\bAC1\b/.test(body(acceptance)) && /out of scope/i.test(body(qualification)) &&
       /handoff_version/.test(body(qualification)) && !/\b[a-f0-9]{64}\b/.test(body(qualification)),
-    'The qualification carries AC IDs, out of scope and handoff_version, without a hash'),
+    'The acceptance carries the AC IDs, the qualification out of scope and handoff_version, without a hash'),
     check('spec-content', /\bAC1\b/.test(body(spec)) && body(spec).includes(`Approved by ${e.requester}`),
       'The spec carries the AC IDs and closes with the requester\'s approval'),
     check('plan-content', body(plan).trim() !== '' && /\bAC1\b/.test(body(test)),

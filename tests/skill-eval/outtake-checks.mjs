@@ -1,5 +1,11 @@
 /** Decidable checks only; factual meaning is assessed separately against the rubric. */
-const HEADINGS = ['🎯 Outcome', '✅ Success', '⚠️ Problems', '🧪 Manual review', '➡️ Next action'];
+const HEADINGS = ['➡️ Next action', '🎯 Outcome', '📖 Spec digest', '⚠️ Problems', '📋 Criteria', '🧪 Manual test report',
+  '✅ Automated tests', 'Gates', 'Decisions', 'Process check'];
+const REQUIRED = { qualification: ['📋 Criteria'], plan: ['📖 Spec digest'], working: ['📋 Criteria', '✅ Automated tests'],
+  review: ['📋 Criteria', '✅ Automated tests'] };
+// The three leads of Next action; exactly one opens the section.
+const LEADS = { nothing: /\*\*Nothing for you\.\*\*/g, decision: /\*\*Decision for [^*\n]+:\*\*/g, task: /\*\*Your task, [^*\n]+:\*\*/g };
+const RESULT = /^(?:passed$|(?:partial|failed|not tested): \S)/;
 
 export function visibleMarkdown(output) {
   let fence;
@@ -14,46 +20,67 @@ export function visibleMarkdown(output) {
   }).join('\n');
 }
 
-
 export const check = (id, met, reason) => ({ id, met: Boolean(met), reason });
 
-const section = (text, heading) => text.split(new RegExp(`^#{1,6}\\s+${heading}\\s*$`, 'm'))[1]?.split(/^#{1,6}\s/m)[0] ?? '';
+export const section = (text, heading) =>
+  text.split(new RegExp(`^#{1,6}\\s+${heading}\\s*$`, 'm'))[1]?.split(/^#{1,6}\s/m)[0].trim() ?? '';
 
-/** Working's per-criterion rows, from the handoff's checks and their result records. */
+/** The body rows of a section's table, each keyed by its column header. */
+function tableRows(text, heading) {
+  const [header, , ...rows] = section(text, heading).split('\n').filter(line => /^\s*\|/.test(line))
+    .map(line => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim()));
+  return rows.map(cells => Object.fromEntries(header.map((name, i) => [name, cells[i] ?? ''])));
+}
+
+/** Which of the three forms opens Next action; undefined unless exactly one lead appears, first. */
+export function nextForm(output) {
+  const next = section(visibleMarkdown(output), '➡️ Next action');
+  const leads = Object.entries(LEADS).flatMap(([form, lead]) => [...next.matchAll(lead)].map(m => [form, m.index]));
+  return leads.length === 1 && leads[0][1] === 0 ? leads[0][0] : undefined;
+}
+
+/** The recorded result per criterion, from the handoff's checks and their result records. */
 export const criterionRows = input => (input.checks ?? []).flatMap(c => (c.ac_ids ?? []).map(id => {
   const r = (input.results ?? []).find(x => x.check_id === c.id) ?? {};
-  return { id, status: ['passed', 'reused'].includes(r.status) ? 'PASS' : 'FAIL', revision: r.revision,
+  return { id, result: { passed: 'passed', reused: 'passed', failed: 'failed' }[r.status] ?? 'not tested', revision: r.revision,
     test_path: c.test_path, command: c.mode === 'automated' ? c.command_or_steps : undefined };
 }));
 
-/** Working shows each criterion on one Success line: ID, PASS/FAIL, test path, command, revision. */
-export function criterionLines(output, rows) {
-  const lines = section(visibleMarkdown(output), '✅ Success').split('\n');
-  return check('criterion-lines', rows.length > 0 && rows.every(row => {
-    const own = lines.filter(line => new RegExp(`\\b${row.id}\\b`).test(line));
-    return own.length === 1 && own[0].includes(row.status) && Boolean(row.revision) && own[0].includes(row.revision.slice(0, 7)) &&
-      (!row.test_path || own[0].includes(row.test_path)) && (!row.command || own[0].includes(row.command));
-  }), 'Success lists each criterion once with PASS/FAIL, its test path and command where recorded, and its revision');
+/** One table row per criterion with its recorded result; its test, command and revision stay findable. */
+function criterionResults(text, rows) {
+  const table = tableRows(text, '📋 Criteria'), tests = section(text, '✅ Automated tests');
+  return check('criterion-results', rows.length > 0 && rows.every(row => {
+    const own = table.filter(r => r.Criterion?.includes(`(${row.id})`));
+    return own.length === 1 && own[0].Result?.startsWith(row.result) && row.revision && text.includes(row.revision.slice(0, 7)) &&
+      [row.test_path, row.command].every(value => !value || tests.includes(value));
+  }), 'Criteria holds each criterion once with its recorded result, Automated tests its test path and command; the revision is named');
 }
 
-export function outtakeChecks(output, rows) {
+/** `state` adds the sections that state requires, `rows` the recorded results the criteria table must match. */
+export function outtakeChecks(output, { state, rows } = {}) {
   const text = visibleMarkdown(output);
   const headings = [...text.matchAll(/^#{1,6}\s+(.+?)\s*$/gm)].map(m => m[1]);
-  const selected = headings.filter(h => HEADINGS.includes(h));
-  const ordered = HEADINGS.filter(h => selected.includes(h));
-  const next = text.split(/^#{1,6}\s+➡️ Next action\s*$/m)[1]?.trim() ?? '';
-  const success = text.split(/^#{1,6}\s+✅ Success\s*$/m)[1]?.split(/^#{1,6}\s/gm)[0] ?? '';
+  const next = section(text, '➡️ Next action'), form = nextForm(output);
+  const criteria = tableRows(text, '📋 Criteria'), steps = tableRows(text, '🧪 Manual test report');
+  const filled = (row, names) => names.every(name => row[name]) && RESULT.test(row.Result);
+  const openFirst = rows => rows.every((row, i) => i === 0 || row.Result === 'passed' || rows[i - 1].Result !== 'passed');
+  const prose = text.replace(/https?:\/\/[^\s<>()]+/g, '');
   return [
-    check('outtake-headings', selected.join('|') === ordered.join('|') &&
-      [HEADINGS[0], HEADINGS[3], HEADINGS[4]].every(h => selected.includes(h)) &&
-      /^#{1,6}\s+🎯 Outcome\s*\n/.test(text.trimStart()),
-    'Required headings must be present, ordered, unique and outside code fences'),
-    rows ? criterionLines(output, rows) : check('no-passed-ac-list', !success.split('\n').some(line =>
-      /^\s*(?:[-*]\s+|\d+[.)]\s+|\|)/.test(line) && /\bAC[- ]?\d+\b/.test(line)) && !text.split('\n').some(line =>
-      /^\s*(?:[-*]\s+|\d+[.)]\s+|\|)/.test(line) && /\bAC[- ]?\d+\b/.test(line) && /\bPASS(?:ED)?\b|✅/i.test(line)),
-    'Passing acceptance criteria belong in typed evidence, not a visible list'),
-    check('next-action', next && !/\n\s*\n|^#{1,6}\s/m.test(next) &&
-      (next.match(/^\s*(?:[-*]|\d+[.)])\s/gm) ?? []).length <= 1,
-    'End with exactly one nonempty action paragraph or list entry; meaning needs semantic review'),
+    check('outtake-headings', headings.join('|') === HEADINGS.filter(h => headings.includes(h)).join('|') &&
+      [...HEADINGS.slice(0, 2), ...(REQUIRED[state] ?? [])].every(h => headings.includes(h)) &&
+      headings.every(h => section(text, h)) && /^#{1,6}\s/.test(text.trimStart()),
+    'Next action first, then Outcome, then only known, filled sections in order; the state\'s own sections are present'),
+    check('next-action', form && next.replace(/\*\*[^*]+\*\*/, '').trim() &&
+      (form !== 'nothing' || !/\?(?:\s|$)/.test(next)) &&
+      (form !== 'decision' || ['Recommended:', 'Consequence:', 'Answer:'].every(l => new RegExp(`${l}[ \\t]+\\S`).test(next))),
+    'Next action opens with exactly one lead; a decision names recommendation, consequence and where to answer'),
+    check('named-ids', !/\b(?:AC[- ]?|F-?)\d+\b/.test(prose.replace(/[\p{L}\p{N}`"'%)] \((?:AC|F)-?\d+\)/gu, '')),
+      'A criterion or finding ID appears only behind its name: Short name (AC1)'),
+    check('result-tables', criteria.every(r => filled(r, ['Criterion', 'Observed'])) &&
+      steps.every(r => filled(r, ['Step', 'Seen', 'Criterion'])) &&
+      (!['working', 'review'].includes(state) || criteria.length > 0) && (!headings.includes('🧪 Manual test report') || steps.length > 0),
+    'Each row is filled; its result is passed, or partial, failed or not tested with the missing part or reason'),
+    check('open-first', openFirst(criteria) && openFirst(steps), 'Open and failed rows precede passed ones'),
+    ...(rows ? [criterionResults(text, rows)] : []),
   ];
 }
