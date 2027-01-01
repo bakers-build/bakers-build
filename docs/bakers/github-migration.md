@@ -157,7 +157,7 @@ The release imports the image archive of the successful source run, or of the `n
 a `main` push reused, and checks its commit, tree, run, attempt, checksum and image IDs. Without
 such an archive it fails; it never builds images itself. Version/revision labels are reproducible and may change the image
 config; the tested filesystem layers must remain identical. It publishes candidate digests, promotes branch image tags,
-deploys through Komodo, smoke-checks, then publishes npm. Stable releases tag the frozen second
+backs up the database, deploys and updates the site through Komodo, smoke-checks, then publishes npm. Stable releases tag the frozen second
 parent and publish GitHub release notes and versioned/latest images.
 
 Before enabling it:

@@ -306,19 +306,33 @@ Read the release notes and take the new release's `docker-compose.yml`; keep a c
 for a way back. Set `BAKERS_VERSION` in `.env` to the new release and run `docker compose pull`.
 Then run these four steps, each only after the one before succeeded:
 
-```sh
-docker compose run --rm site backup
-docker compose down
-docker compose up -d
-docker compose run --rm site update
-```
+1. Back up the database. The old version keeps running. If the backup fails, stop here; nothing has
+   changed.
 
-- **Backup:** the old version keeps running. If the backup fails, stop here; nothing has changed.
-- **Down:** the site is offline from here on. The volumes stay; never add `-v`, it deletes the data.
-- **Up:** the new version starts but does not serve the site yet. Visitors see a page that says the
-  site is being updated and reloads by itself.
-- **Update:** once it succeeds, the site is back within seconds. If it fails, the site stays
-  offline and the log says why: run `update` again or [restore the backup](#restore).
+   ```sh
+   docker compose run --rm site backup
+   ```
+
+2. Shut the old version down. The site is offline from here on. The volumes stay; never add `-v`, it
+   deletes the data.
+
+   ```sh
+   docker compose down
+   ```
+
+3. Start the new version. It does not serve the site yet: visitors see a page that says the site is
+   being updated and reloads by itself.
+
+   ```sh
+   docker compose up -d
+   ```
+
+4. Update the database. Once it succeeds, the site is back within seconds. If it fails, the site
+   stays offline and the log says why: run `update` again or [restore the backup](#restore).
+
+   ```sh
+   docker compose run --rm site update
+   ```
 
 Changes made between the backup and `down` are not in the backup.
 
@@ -331,26 +345,37 @@ sign-in keys.
 
 ## Restore
 
-A backup belongs to the version that ran when it was made. Set that `BAKERS_VERSION` in `.env`, put
-back its `docker-compose.yml`, and choose the file:
+A backup belongs to the version that ran when it was made. If that version's compose file has no
+`site` service, keep the new compose file for steps 2 to 4 and put back the old one before step 5.
 
-```sh
-docker compose run --rm --no-deps --entrypoint ls site -lh /backups
-```
+1. Set that `BAKERS_VERSION` in `.env` and put back its `docker-compose.yml`.
 
-If that compose file has no `site` service, run this and the `gunzip` command below with the new
-compose file, then put back the old one before the last step.
+2. Choose the backup file:
 
-Empty the database and load the backup into it. This deletes everything written since the backup:
+   ```sh
+   docker compose run --rm --no-deps --entrypoint ls site -lh /backups
+   ```
 
-```sh
-docker compose down
-docker compose up -d --wait db
-docker compose exec -T db sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE bakers; CREATE DATABASE bakers"'
-docker compose run --rm --no-deps -T --entrypoint gunzip site -c /backups/bakers-YYYYMMDDTHHMMSSZ.sql.gz \
-  | docker compose exec -T db sh -c 'exec mysql --max-allowed-packet=1G -uroot -p"$MYSQL_ROOT_PASSWORD" bakers'
-docker compose up -d
-```
+3. Empty the database. This deletes everything written since the backup:
+
+   ```sh
+   docker compose down
+   docker compose up -d --wait db
+   docker compose exec -T db sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE bakers; CREATE DATABASE bakers"'
+   ```
+
+4. Load the backup into it:
+
+   ```sh
+   docker compose run --rm --no-deps -T --entrypoint gunzip site -c /backups/bakers-YYYYMMDDTHHMMSSZ.sql.gz \
+     | docker compose exec -T db sh -c 'exec mysql --max-allowed-packet=1G -uroot -p"$MYSQL_ROOT_PASSWORD" bakers'
+   ```
+
+5. Start the site:
+
+   ```sh
+   docker compose up -d
+   ```
 
 ## Run-log storage
 
