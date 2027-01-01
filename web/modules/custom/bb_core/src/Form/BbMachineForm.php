@@ -23,7 +23,7 @@ final class BbMachineForm extends BbContentEntityFormBase {
     $machine = $this->entity;
     if (isset($form['ssh_user']) && $machine instanceof BbMachineInterface
       && (int) $machine->get('owner_user_id')->target_id !== (int) $this->currentUser()->id()) {
-      $form['ssh_user']['widget'][0]['value']['#description'] = $this->t("Everyone who sees this machine signs in as this user and gets its rights, including access to the runners' tokens.");
+      $form['ssh_user']['widget'][0]['value']['#description'] = $this->t("Every developer of the service account's teams signs in as this user and gets its rights, including access to the runners' tokens.");
     }
     return $form;
   }

@@ -31,7 +31,7 @@ export default {
 | `schema_version` | `1`. The `// @bakers-schema-version 1` header and this field must agree. |
 | `machine_id` | Required; this host's own key on the server. `bakers init` generates a UUID for a new machine and keeps an existing one; a UUID in any case loads lowercased. A second user with the same id is refused at `bakers runner start`; remove `machine_id` and run `bakers init` for a fresh UUID. |
 | `label` | Required display name for people, never a key. `bakers init` asks for it (default: the short hostname, unprompted without a terminal) or takes `--label`. It names the machine on the server when the machine first registers, and a machine still named after its `machine_id` on its next start; rename it there afterwards. |
-| `addons` | This host's addons: a package name or `{ use, alias?, with? }`, the same shape as the project's `addons`. Agent harnesses go here as agent candidates; with none, the catalog is empty and the runner fails to load. Any addon whose page allows the machine file may go here, such as `@bakers-build/addon-ports`. `with` is checked against the addon's options schema. See [Configure addons](/addons/configure-addons). |
+| `addons` | This host's addons: a package name or `{ use, alias?, with? }`, the same shape as the project's `addons`. Agent harnesses go here as agent candidates; with none, the catalog is empty and the runner fails to load. Any addon whose page allows the machine file may go here, such as `@bakers-build/addon-ports`; elsewhere it is not loaded. `with` is checked against the addon's options schema. See [Configure addons](/addons/configure-addons). |
 | `addons[].use`, `addons[].alias`, `addons[].with`, `addons[].priority` | An entry's package name, its alias, its options (`with`) and an optional `priority` function. |
 | `agents` | Object, [below](#agents); not an array. |
 | `agents.catalog` | Extra aliases `{ harness, alias?, with? }` built from installed harnesses. |
@@ -76,12 +76,12 @@ New machines start with `forbid`; those older than this setting have `allow`. On
 
 - **Who may:** the owner; on a service account's machine also its workspace's Admins; instance administrators.
 - **Open tickets** move to the owner's newest enabled runner in the project on another machine, or lose their runner. Work in flight goes on.
-- **Enabling** returns each runner to its own state; tickets do not move back.
+- **Enabling** returns each runner to its own state.
 - **Lists** mark the machine *Disabled*, its runners *Machine disabled*; the tools leave them out. A heartbeat enables nothing.
 
 ## Preview-link tunnels
 
-`tunnel: true` tells workflow agents to share addon-claimed HTTP(S) services through [Ports](/addons/ports), using this machine's configured transport. Agents receive `BAKERS_TUNNEL` (`1` or `0`); `false` means local URLs only. Public URLs are on the internet while the tunnel is active. `bakers config check --scope machine` reports the effective policy and its source.
+`tunnel: true` tells workflow agents to share addon-claimed HTTP(S) services through [Ports](/addons/ports), using this machine's configured transport. Agents receive `BAKERS_TUNNEL` (`1` or `0`); omitted or `false` means local URLs only. Public URLs are on the internet while the tunnel is active. `bakers config check --scope machine` reports the effective policy and its source.
 
 ## Shared service tunnels (`bakers ports`)
 

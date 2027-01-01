@@ -26,8 +26,8 @@ Every minute the runner reports whether the machine is joined; no answer changes
 shows the [command](/configuration/machine#connection-address) with its
 [SSH user](../self-hosting/vpn.md#_4-choose-the-ssh-user), not `ssh_user`.
 
-A new machine starts with the runner's own user. **Everyone who sees a service account's machine gets
-that user's rights at once, including the runners' tokens.**
+A new machine starts with the runner's own user. **Every developer of a service account's teams gets
+that user's rights on its machine at once, including the runners' tokens.**
 
 ### Join with a client secret
 

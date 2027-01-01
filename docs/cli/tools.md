@@ -96,7 +96,7 @@ Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and ret
 | `bakers_milestone_*` | | [Milestones](/cli/billing-sheet-tools#milestones) |
 | `bakers_billing_account_*`, `bakers_billing_sheet_*`, `bakers_worklog_billing_list`, `bakers_billing_hours`, `bakers_worklog_report` | | [Billing](/cli/billing-sheet-tools) |
 
-`bakers tools` lists what you may call. Type, recipe and label names are reused or created.
+`bakers tools` lists what you may call. Missing types, recipes and labels are created.
 
 ## Writing tickets and comments
 
@@ -113,6 +113,8 @@ Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: 
 `base_branch` is a git branch name, unchecked against the repository; unset, it is the parent's `branch_name`, else the project's default branch, else `main`. Set it only when the requester asked for it. A ticket with a parent takes none: both together are refused, except pairs already stored. Update refuses `base_branch` and `parent` during a run, in `review` or closed.
 
 Conventional comment types and who writes them: [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments.
+
+File uploads, template edits: web application.
 
 ## Examples
 
