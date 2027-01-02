@@ -1,0 +1,128 @@
+{
+  "id": "code_changes",
+  "label": "Code Changes",
+  "values": [
+    {
+      "name": "score",
+      "label": "Changed lines",
+      "description": "additions + deletions of the ticket branch against the merge base with `origin/<base_branch>`, generated and lock files included. Equals `mr_changes.score` for the same commit and base: both use one counter. The runner's `code_changes` tool measures and writes it when review calls the tool.",
+      "unit": "lines",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "files",
+      "label": "Files",
+      "description": "Changed files: new + changed + renamed + deleted. A binary file counts with zero lines.",
+      "unit": "count",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "files_new",
+      "label": "New files",
+      "description": "Files the branch adds.",
+      "unit": "count",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "files_modified",
+      "label": "Changed files",
+      "description": "Files the branch changes in place.",
+      "unit": "count",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "files_renamed",
+      "label": "Renamed files",
+      "description": "Files Git detects as renamed (`-M`), counted where they are now; a pure rename has zero lines.",
+      "unit": "count",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "files_deleted",
+      "label": "Deleted files",
+      "description": "Files the branch deletes.",
+      "unit": "count",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "additions",
+      "label": "Added lines",
+      "description": "Added lines; a changed line counts as added and deleted.",
+      "unit": "lines",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "deletions",
+      "label": "Deleted lines",
+      "description": "Deleted lines.",
+      "unit": "lines",
+      "min": 0,
+      "direction": "neutral"
+    }
+  ],
+  "area_values": [
+    {
+      "name": "files",
+      "label": "Files",
+      "description": "Changed files: new + changed + renamed + deleted. A binary file counts with zero lines.",
+      "unit": "count",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "files_new",
+      "label": "New files",
+      "description": "Files the branch adds.",
+      "unit": "count",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "files_modified",
+      "label": "Changed files",
+      "description": "Files the branch changes in place.",
+      "unit": "count",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "files_renamed",
+      "label": "Renamed files",
+      "description": "Files Git detects as renamed (`-M`), counted where they are now; a pure rename has zero lines.",
+      "unit": "count",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "files_deleted",
+      "label": "Deleted files",
+      "description": "Files the branch deletes.",
+      "unit": "count",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "additions",
+      "label": "Added lines",
+      "description": "Added lines; a changed line counts as added and deleted.",
+      "unit": "lines",
+      "min": 0,
+      "direction": "neutral"
+    },
+    {
+      "name": "deletions",
+      "label": "Deleted lines",
+      "description": "Deleted lines.",
+      "unit": "lines",
+      "min": 0,
+      "direction": "neutral"
+    }
+  ]
+}

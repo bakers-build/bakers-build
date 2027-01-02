@@ -80,13 +80,18 @@ import {
   type SlotChoice,
   SlotResolver,
 } from '../plugins/slot-catalog.js';
-import { loadTools, type ToolBinding } from '../plugins/tools.js';
+import {
+  loadTools,
+  type RunTicket,
+  type ToolBinding,
+} from '../plugins/tools.js';
 import type { BbWorkspace, EnsuredWorkspace } from '../plugins/workspace.js';
 import { readDaemonState } from '../process/daemon-state.js';
 import type { ConductorFileConfig } from '../types.js';
 import { ActionQueue } from './action-queue.js';
 import { attemptFamily } from './attempt.js';
 import { THREAD_BRANCH_PREFIX } from './base-branch.js';
+import { measureCodeChanges, storeCodeChanges } from './code-changes.js';
 import { HoldNotices } from './hold-notice.js';
 import { type HookRunner, shellHookRunner } from './hook-runner.js';
 import { memoryWarning } from './host-memory.js';
@@ -630,6 +635,8 @@ export class Conductor {
         if (!id) throw new Error(`ticket ${identifier} not found`);
         return this.remote.getTicket(id);
       },
+      codeChanges: (ticket, worktreePath) =>
+        this.recordCodeChanges(ticket, worktreePath),
     });
     this.logger.info(
       { conductorId: this.config.conductor_id, url: this.toolServer.url },
@@ -2100,6 +2107,27 @@ export class Conductor {
         'mr_changes not recorded',
       );
     }
+  }
+
+  /** Measures the ticket's branch per code area, as {@link recordMrChanges} does, and stores it; returns the report. */
+  private async recordCodeChanges(
+    { uuid, baseBranch, branchName }: RunTicket,
+    worktreePath: string,
+  ): Promise<string> {
+    if (!uuid || !baseBranch) throw new Error('ticket has no base branch');
+    const clone = loadRunClone(worktreePath) !== undefined;
+    const changes = await this.serialGit(() =>
+      measureCodeChanges(
+        clone ? this.checkoutRoot : worktreePath,
+        baseBranch,
+        this.config.code_areas,
+        clone ? branchName : undefined,
+      ),
+    );
+    return storeCodeChanges(changes, async (rows) => {
+      await this.remote.replaceTicketMetrics(uuid, 'code_changes.', rows);
+      this.signalUi(worktreePath);
+    });
   }
 
   /**

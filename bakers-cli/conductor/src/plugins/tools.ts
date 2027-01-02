@@ -95,6 +95,8 @@ export interface ToolBinding {
   currentTicket?: () => Promise<RunTicket>;
   /** Adds links to the run's own ticket with the conductor's credentials; per call, never persisted. */
   addTicketLinks?: (links: { uri: string; title: string }[]) => Promise<void>;
+  /** Measures the run's branch per code area, stores it on the run's own ticket and returns the report; per call, never persisted. */
+  codeChanges?: () => Promise<string>;
 }
 
 export interface ToolRequest extends ToolBinding {
@@ -298,6 +300,30 @@ export function provisionTools(
     },
   ];
 }
+
+/** The core `code_changes()` tool: offered to every ticket run, without any configuration. */
+export const codeChangesTools: DiscoveredTools[] = [
+  {
+    name: 'conductor',
+    version: '1',
+    tools: {
+      contract: 1,
+      tools: {
+        code_changes: {
+          description:
+            "Count the files and lines this ticket's branch changes per code area against its base branch, and replace the ticket's `code_changes.` metrics with the numbers. Returns the measured commit and base and a finished Markdown table. In an isolated run it measures the commits of the last forge_push.",
+        },
+      },
+      handlers: async () => ({
+        code_changes: async (req) => {
+          if (!req.codeChanges)
+            throw new Error('code_changes needs a ticket to measure');
+          return { text: await req.codeChanges() };
+        },
+      }),
+    },
+  },
+];
 
 const silent: ConductorLogger = {
   debug: () => {},

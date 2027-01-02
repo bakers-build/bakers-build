@@ -386,6 +386,33 @@ describe('hooks.links', () => {
   });
 });
 
+describe('code_areas', () => {
+  const check = (code_areas: unknown) => () =>
+    assertValidConfig('project', { ...project, code_areas }, 'c');
+
+  it('accepts names with path lists, up to 36 characters', () => {
+    expect(
+      check({
+        generated: ['src/types.ts'],
+        ['a'.repeat(36)]: ['docs', '*.md'],
+      }),
+    ).not.toThrow();
+  });
+
+  it.each([
+    { other: ['a'] },
+    { root: ['a'] },
+    { Docs: ['a'] },
+    { 'my-docs': ['a'] },
+    { ['a'.repeat(37)]: ['a'] },
+    { docs: [] },
+    { docs: [''] },
+    { docs: 'docs' },
+  ])('refuses %j', (areas) => {
+    expect(check(areas)).toThrow(/code_areas/);
+  });
+});
+
 describe('test_accounts', () => {
   it('accepts accounts and rejects anything else', () => {
     const ok = { label: 'Lead', authenticate: 'login' };

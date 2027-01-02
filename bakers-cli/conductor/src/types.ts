@@ -74,6 +74,8 @@ export interface ConductorSettings {
    * session files in this process, never from the uploaded log.
    */
   capture_logs?: boolean;
+  /** The project's areas of the `code_changes` tool; absent: top-level folders. */
+  code_areas?: ProjectConfig['code_areas'];
   /** Project shell commands, one per slot; run after the addon listeners. */
   hooks?: {
     after_create?: string;

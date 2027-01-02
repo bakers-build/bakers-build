@@ -29,6 +29,17 @@ export default {
     'both-bakeries': { label: 'Member of both bakeries', authenticate: 'login' },
     'no-bakery': { label: 'No bakery', authenticate: 'login', expect: 'denied' },
   },
+  // What the code_changes tool counts a review's changed code in; first match wins, lock files are always `generated`.
+  code_areas: {
+    generated: ['bakers-cli/core/src/config-types.generated.ts'],
+    tests: ['tests', '**/tests/**'],
+    drupal_modules: ['web/modules/custom'],
+    theme: ['web/themes/custom'],
+    skills: ['.claude/skills'],
+    cli: ['bakers-cli'],
+    docs: ['docs', '*.md'],
+    config: ['config', 'recipes'],
+  },
   // The number of tickets (`max_parallel`) is set on the machine in the backend,
   // default 5. A `max_parallel` here is ignored with a warning.
   // Lifecycle hooks are conductor-owned + best-effort: the conductor runs each

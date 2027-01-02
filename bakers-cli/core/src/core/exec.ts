@@ -30,6 +30,8 @@ export interface ExecOpts {
   signal?: AbortSignal;
   cwd?: string;
   env?: Record<string, string>;
+  /** Largest output in bytes; Node's default is 1 MiB, more fails the call. */
+  maxBuffer?: number;
   /**
    * Rewrite the args used for *logging* (both the `exec ok` debug line and the
    * `exec failed` error line). The real args are always executed unchanged.

@@ -24,7 +24,7 @@ Leave `unit` and `recorded` out when they are empty. Never send `recorded` as an
 
 Names are a convention, not a schema, so agreeing on them keeps metrics comparable. The convention is a namespace: a measurement definition has an `id` and a fixed, ordered set of numeric values, and each value becomes one row named `<id>.<value>`. The namespace keeps `spec_quality.score` and `review_quality.score` apart and makes a re-measure replace its own rows deterministically.
 
-The definitions live beside the `bb-verdict` skill in `.claude/skills/bakers-build/skills/bb-verdict/measurements/definitions/`, and `schema.json` there validates a definition. Five ship:
+The definitions live beside the `bb-verdict` skill in `.claude/skills/bakers-build/skills/bb-verdict/measurements/definitions/`, and `schema.json` there validates a definition. Six ship:
 
 | Definition | Rows | Written |
 |---|---|---|
@@ -32,7 +32,10 @@ The definitions live beside the `bb-verdict` skill in `.claude/skills/bakers-bui
 | `review_quality` | `score` (0 to 5), `defects_found` (count), `rework_bounces` (count), `coverage_delta` (ratio) | By the credentialed parent of a review, before the verdict transition; the `bb-verdict` subagent itself only returns values. |
 | `spec_quality` | `score` (0 to 5), `ac_coverage` (ratio), `risk_clarity` (0 to 5), `open_questions` (count) | Defined as a worked example; nothing in the shipped workflow writes it yet. |
 | `mr_changes` | `score` (added + deleted lines), `files_changed`, `additions`, `deletions` | The runner records the merge-request diff when cleaning up a done ticket with an MR. Binary files count as files and zero lines. |
+| `code_changes` | Total: `score` (added + deleted lines), `files`, `files_new`, `files_modified`, `files_renamed`, `files_deleted`, `additions`, `deletions`. Per touched area the same values without `score`, named `code_changes.<area>.<value>`. | The runner, when a review calls its [`code_changes` tool](/addons/build/tools#count-changed-code). A newer measurement replaces all rows. They inform only and set no gate. |
 | `reference_load` | `qualification`, `plan`, `working`, `review` (KB), `score` (their sum) | After an `opus-proxy` playground documentation-chore pass, before state writes. Counts printed bb-workflow references and bb-verdict files in each state's largest request. Blocked measurement writes nothing; adds no label. |
+
+A definition with `area_values` is measured once more per area of the project, such as the [code areas](/configuration/project/code-areas). Each value becomes `<id>.<area>.<value>`, and an untouched area has no row.
 
 A definition may name a `label_term`, an existing label added to the ticket as visible provenance; one without it adds no label. To add a definition, drop a JSON file that matches `schema.json` with exactly one value named `score`, unique value names, and an existing `label_term` if you name one. No code changes are needed.
 

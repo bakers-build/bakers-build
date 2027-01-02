@@ -79,6 +79,7 @@ import {
 import type { SlotCatalog, SlotName } from './plugins/slot-catalog.js';
 import {
   type AgentCatalog,
+  codeChangesTools,
   loadTools,
   provisionTools,
 } from './plugins/tools.js';
@@ -389,6 +390,7 @@ type RawConfig = {
   capture_logs?: boolean;
   marketplaces?: unknown;
   hooks?: ConductorFileConfig['hooks'];
+  code_areas?: ConductorFileConfig['code_areas'];
   test_accounts?: Record<string, TestAccount>;
 };
 
@@ -1012,22 +1014,20 @@ async function loadToolsAndInbox(
       config.hooks?.provision_exec ? { exec: config.hooks.provision_exec } : {},
     ),
     ...linkTools(config.hooks?.links ?? {}, config.test_accounts),
+    ...codeChangesTools,
   ];
   // Unlike the inbox, a broken or ambiguous tool set stops the conductor.
   // Tools load first so inbox bindings can be checked against them.
-  const tools =
-    toolSets.length > 0
-      ? await loadTools(
-          toolSets,
-          {
-            agentCatalog,
-            // Read at call time: a bad env file fails the call, not every config load.
-            addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
-          },
-          commands,
-          exposeHooks,
-        )
-      : undefined;
+  const tools = await loadTools(
+    toolSets,
+    {
+      agentCatalog,
+      // Read at call time: a bad env file fails the call, not every config load.
+      addonEnv: (names) => addonEnv(names, project, loadEnvFiles()),
+    },
+    commands,
+    exposeHooks,
+  );
   const addonEnvNames = Object.fromEntries([
     ...discovered.addonTools
       .map((addon) => [addon.name, envOptionNames(addon.options)] as const)
@@ -1059,7 +1059,7 @@ async function loadToolsAndInbox(
             : []),
         ]
       : discovered.addonInbox,
-    new Set(tools?.list().map((t) => t.name)),
+    new Set(tools.list().map((t) => t.name)),
   );
   return { tools, addonEnvNames, inboxAddons };
 }
@@ -1470,7 +1470,7 @@ async function loadEngineConfig(
     marketplaces,
     hookListeners,
     ...(inboxAddons.length > 0 ? { inboxAddons } : {}),
-    ...(tools !== undefined ? { tools } : {}),
+    tools,
     commands,
     bakers,
     ...identityOf(machineCtx, project, variant),
@@ -1491,6 +1491,7 @@ async function loadEngineConfig(
       ? { capture_logs: config.capture_logs }
       : {}),
     ...(config.hooks !== undefined ? { hooks: config.hooks } : {}),
+    ...(config.code_areas ? { code_areas: config.code_areas } : {}),
     config_path: configPath,
     restart_on_change: restartOnChange,
     watch_paths: {

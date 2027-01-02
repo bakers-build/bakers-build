@@ -2244,6 +2244,16 @@ describe('protected paths and host commands', () => {
     );
   });
 
+  it('offers code_changes without any configuration and hands code_areas to the runner', async () => {
+    const plain = await load('', false);
+    expect(plain.tools?.list().map((tool) => tool.name)).toEqual([
+      'code_changes',
+    ]);
+    expect(plain.code_areas).toBeUndefined();
+    const areas = await load(`code_areas: { docs: ['docs', '*.md'] },`, false);
+    expect(areas.code_areas).toEqual({ docs: ['docs', '*.md'] });
+  });
+
   it('adds the test_accounts inbox only when the project has test accounts', async () => {
     const link = (args: string) =>
       `hooks: { links: { login: { command: 'bash .bakers/provision.sh link login', description: 'Login'${args} } } },`;

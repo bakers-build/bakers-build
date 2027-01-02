@@ -61,6 +61,10 @@ export interface ProjectConfig {
   restart_on_change?: boolean;
   /** Upload transcripts where the server allows it. Default true. */
   capture_logs?: boolean;
+  /** Areas the code_changes tool counts a ticket's changed code in: a name and its Git pathspecs (glob mode, relative to the repository root). The first matching area wins. generated adds to the known lock files and is checked first; other holds the rest. Without it every top-level folder is an area. */
+  code_areas?: {
+    [key: string]: Array<string>;
+  };
   /** Accounts testers and agents can log in as, by name. Each logs in through the hooks.links entry named by authenticate. */
   test_accounts?: {
     [key: string]: {

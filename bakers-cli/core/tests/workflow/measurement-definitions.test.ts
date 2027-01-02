@@ -17,10 +17,28 @@ describe('shipped measurement definitions', () => {
   it.each(definitions)('%s conforms to the published schema', (file) => {
     const definition = read(`definitions/${file}`);
     expect(validate(definition), JSON.stringify(validate.errors)).toBe(true);
-    const names = definition.values.map(
-      (value: { name: string }) => value.name,
-    );
-    expect(new Set(names).size).toBe(names.length);
+    for (const values of [definition.values, definition.area_values ?? []]) {
+      const names = values.map((value: { name: string }) => value.name);
+      expect(new Set(names).size).toBe(names.length);
+    }
+  });
+
+  it('measures changed code in total and with the same counts per area', () => {
+    const definition = read('definitions/code-changes.json');
+    expect(definition.id).toBe('code_changes');
+    const names = (values: { name: string; unit: string }[]) =>
+      values.map((value) => [value.name, value.unit]);
+    const counts = [
+      ['files', 'count'],
+      ['files_new', 'count'],
+      ['files_modified', 'count'],
+      ['files_renamed', 'count'],
+      ['files_deleted', 'count'],
+      ['additions', 'lines'],
+      ['deletions', 'lines'],
+    ];
+    expect(names(definition.values)).toEqual([['score', 'lines'], ...counts]);
+    expect(names(definition.area_values)).toEqual(counts);
   });
 
   it('offers the five human job ratings with no unrated zero', () => {
