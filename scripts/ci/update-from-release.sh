@@ -171,6 +171,16 @@ $kept === ["ticket", "failed", 4321, "update error log"] ?: throw new \RuntimeEx
 // The update marks no comment as replaced; a new one can replace an old one, but only once.
 $comments = $types->getStorage("bb_comment");
 $plans = array_values($comments->loadByProperties(["ticket_id" => $ticket->id(), "type" => "plan"]));
+foreach ($plans as $plan) {
+  $plan->hasField("replaces") ?: throw new \RuntimeException("comment without the field replaces: " . json_encode([
+    "schema" => \Drupal::service("update.update_hook_registry")->getInstalledVersion("bb_core"),
+    "in code" => isset($plan::baseFieldDefinitions($types->getDefinition("bb_comment"))["replaces"]),
+    "installed" => \Drupal::entityDefinitionUpdateManager()->getFieldStorageDefinition("replaces", "bb_comment") !== NULL,
+    "known" => array_keys($plan->getFieldDefinitions()),
+    "cached" => \Drupal::database()->query("SELECT cid, created FROM {cache_discovery} WHERE cid LIKE :cid", [":cid" => "entity_%field_definitions:bb_comment%"])->fetchAllKeyed(),
+    "now" => time(),
+  ]));
+}
 $kept = array_map(fn ($plan) => [$plan->get("body")->value, $plan->get("replaces")->target_id, $plan->isPublished()], $plans);
 $kept === [["update plan first", NULL, TRUE], ["update plan second", NULL, TRUE]] ?: throw new \RuntimeException("comments changed: " . json_encode($kept));
 isset(\Drupal::entityDefinitionUpdateManager()->getChangeSummary()["bb_comment"]) && throw new \RuntimeException("bb_comment still has a pending schema change");
