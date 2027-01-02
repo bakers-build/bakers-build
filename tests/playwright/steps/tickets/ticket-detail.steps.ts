@@ -850,37 +850,38 @@ Given('ticket {string} has the plan {string} replaced by {string}', async ({ pag
   madeComments.set(page, ids.split(','));
 });
 
-function replacedComment(page: Page): Locator {
-  return listed(page, 'comments').filter({ has: page.getByText('Replaced', { exact: true }) });
+/** The listed replaced comment with this text, which is hidden while the entry is closed. */
+function replacedComment(page: Page, text: string): Locator {
+  return listed(page, 'comments').filter({ has: page.getByText('Replaced', { exact: true }), hasText: text });
 }
 
-Then('the replaced comment shows its author, {string} and its time, but not {string}', async ({ page }, type: string, text: string) => {
-  const entry = replacedComment(page);
+Then('the replaced comment {string} is closed and shows {string}, {string} and its time', async ({ page }, text: string, author: string, type: string) => {
+  const entry = replacedComment(page, text);
   await expect(entry).toHaveCount(1);
-  await expect(entry).toContainText('north-lead');
+  await expect(entry.getByText(author).first()).toBeVisible();
   await expect(entry.getByText(type, { exact: true })).toBeVisible();
   await expect(entry.locator('time')).toBeVisible();
   await expect(entry.getByText(text)).toBeHidden();
 });
 
-Then('the replaced comment shows {string}', async ({ page }, text: string) => {
-  await expect(replacedComment(page).getByText(text)).toBeVisible();
+Then('the replaced comment {string} is open', async ({ page }, text: string) => {
+  await expect(replacedComment(page, text).getByText(text)).toBeVisible();
 });
 
-When('I open the replaced comment by mouse', async ({ page }) => {
-  await replacedComment(page).locator('summary').click();
+When('I open the replaced comment {string} by mouse', async ({ page }, text: string) => {
+  await replacedComment(page, text).locator('summary').click();
 });
 
-When('I close and open the replaced comment by keyboard', async ({ page }) => {
-  const entry = replacedComment(page);
+When('I close and open the replaced comment {string} by keyboard', async ({ page }, text: string) => {
+  const entry = replacedComment(page, text);
   await entry.locator('summary').focus();
   await page.keyboard.press('Enter');
   await expect(entry.locator('details')).not.toHaveAttribute('open');
   await page.keyboard.press('Enter');
 });
 
-When("I follow the replaced comment's newer version", async ({ page }) => {
-  await replacedComment(page).getByRole('link', { name: 'Newer version', exact: true }).click();
+When('I follow the newer version of the replaced comment {string}', async ({ page }, text: string) => {
+  await replacedComment(page, text).getByRole('link', { name: 'Newer version', exact: true }).click();
   await page.waitForURL(/\/comment\//);
 });
 
