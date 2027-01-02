@@ -59,6 +59,7 @@ Start the runner and let a run call `forge_checks` with `ref: 'main'`: it lists 
 - `run_id`, `job_id` and `run_started_at` come from the commit's workflow runs (Actions: Read, also for `forge_job_log`); a check outside GitHub Actions and a commit status carry `null`, here and below.
 - `job_status` tells queued from running, `started_at` is the job's own start, `step` the running step (one more API call per running workflow run). Without a log yet, `forge_job_log` says the job is queued or running.
 - `forge_rerun_failed` reruns a workflow run's failed jobs, which needs Actions: Read and write. With Actions: Read, only the rerun is refused, naming the missing permission.
+- `forge_release_notes` edits a release's text with Contents: Read and write. If the release's commit changes workflow files, GitHub also wants Workflows: Read and write; the refusal names both. The text of an immutable release stays editable.
 - Required checks come from the base branch's rulesets and branch protection; one not reported yet counts as `missing` and blocks the merge.
 - Private repositories without GitHub Pro have no branch rules (403): [every check counts](/addons/forge#tools). Any other 403 fails.
 - The source branch is deleted after a verified merge, only when the merge rule asks and no open PR targets it.

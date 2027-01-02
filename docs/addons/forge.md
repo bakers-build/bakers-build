@@ -43,6 +43,7 @@ Without a `forge` entry no tool is served; without `backend.use` the runner won'
 | `forge_job_log` | A job's log tail, 16 KiB by default; unfinished: so far, or why none. | Read only. |
 | `forge_rerun_failed` | Reruns failed jobs. | Owned branch's head only. |
 | `forge_issue_update` | Labels or comments on the origin issue. | [GitLab](/addons/forge-gitlab) only. |
+| `forge_release_notes` | Reads or replaces the text of a ship ticket's own published release, nothing else. | [GitHub](/addons/forge-github) only; the tag must be on the head of the ticket's merged PR. |
 | `forge_merge` | Merges an owned branch's PR/MR. | Correct target, valid title, no conflict, `overall` is `success`. |
 
 Required checks, also one named `required`, must all be green for `overall` `success`; none gives `no_required_checks`.
