@@ -12,7 +12,8 @@
         "body": $fields.body,
         "clamp": $fields.clamp,
         "clamp_lines": $fields.clamp_lines,
-        "lead_inline": $fields.lead_inline
+        "lead_inline": $fields.lead_inline,
+        "replaced_by_url": $fields.replaced_by_url
       }
     },
     {

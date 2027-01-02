@@ -2758,6 +2758,10 @@ scenes:
       like the run sign and the Runs tab (badge `pulse: true`, static under
       prefers-reduced-motion). Preserved: every other node, prop, sibling scene,
       scene order and file metadata.
+
+
+      A replaced comment stays in its place, marked "Replaced" with a link to
+      the newer version; its text is closed until the reader opens it.
     items:
       - scene: design-system:shell
         with:
@@ -2944,6 +2948,17 @@ scenes:
                             body: >-
                               Spec v2 published: full view mode with state flow,
                               comment timeline and reference chips.
+                        - component: bb_theme:event
+                          props:
+                            author_name: Plan agent
+                            author_initials: '>_'
+                            author_color: lease
+                            plain: true
+                            tag: Spec
+                            timestamp: 4 days ago
+                            replaced_by_url: '#spec-v2'
+                            body: >-
+                              Spec v1 published: full view mode with state flow.
                 inspector:
                   - component: bb_theme:inspector
                     props:

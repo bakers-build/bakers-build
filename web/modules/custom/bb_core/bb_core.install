@@ -368,4 +368,6 @@ function bb_core_update_11023(): void {
     $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_comment')['replaces'];
     $manager->installFieldStorageDefinition('replaces', 'bb_comment', 'bb_core', $definition);
   }
+  // The field install still uses the old storage schema; this adds the key.
+  $manager->updateEntityType(\Drupal::entityTypeManager()->getDefinition('bb_comment'));
 }

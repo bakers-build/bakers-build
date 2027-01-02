@@ -19,6 +19,7 @@ use Drupal\ui_patterns\SourcePluginBase;
 use Drupal\views\Entity\View;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -211,6 +212,37 @@ final class CommentCanonicalTest extends KernelTestBase {
     self::assertStringNotContainsString('opens in a new tab', $html);
     self::assertStringNotContainsString('Previous:', $html);
     self::assertStringNotContainsString('Next:', $html);
+  }
+
+  /**
+   * In a list, a replaced comment is closed and leads to its successor.
+   */
+  public function testReplacedTeaserIsClosedUntilItsSuccessorGoes(): void {
+    $before = $this->renderMode('teaser');
+    self::assertStringNotContainsString('<details', $before);
+
+    $successor = $this->container->get('entity_type.manager')->getStorage('bb_comment')->create([
+      'ticket_id' => $this->ticket->id(),
+      'type' => 'summary',
+      'body' => ['value' => 'newer', 'format' => 'bb_rich'],
+      'replaces' => $this->comment->id(),
+    ]);
+    $successor->save();
+
+    $replaced = new Crawler($this->renderMode('teaser'));
+    self::assertSame('Newer version', trim($replaced->filter('a[href="' . $successor->toUrl()->toString() . '"]')->text()));
+    $lead = $replaced->filter('article')->text();
+    foreach (['Ada Lovelace', 'Summary', 'Replaced'] as $visible) {
+      self::assertStringContainsString($visible, $lead);
+    }
+    self::assertCount(1, $replaced->filter('time[datetime="2026-06-30T15:50:00+00:00"]'));
+    self::assertCount(1, $replaced->filter('details:not([open]) td:contains("one")'), 'The body is there, closed.');
+
+    // The run page's band shows the latest summary of its step, never closed.
+    self::assertStringNotContainsString('<details', $this->renderMode('summary_band'));
+
+    $successor->delete();
+    self::assertSame($before, $this->renderMode('teaser'), 'Without its successor the comment is current again.');
   }
 
   /**

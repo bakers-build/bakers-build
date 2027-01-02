@@ -78,7 +78,7 @@
 {% set typed = tag is not empty %}
 {% set plain = plain|default(false) %}
 {% set root_classes = plain ? ['event', 'group', 'relative', 'flex', 'items-start', 'gap-[10px]', 'py-[10px]'] : ['event', 'group', 'relative', 'flex', 'gap-[10px]', 'pl-[14px]', lead_inline|default(false) ? 'py-0' : 'py-[10px]', "before:content-['']", 'before:absolute', 'before:left-0', 'before:top-0', 'before:bottom-0', 'before:w-[2px]', 'before:rounded-[2px]', rail_map[tag]|default('before:bg-border')] %}
-<article{{ (attributes ?: create_attribute()).addClass(root_classes).addClass(url|default('') ? ['hover:bg-surface-2', '[&_.rich-text_a]:relative', '[&_.rich-text_a]:z-10', '[&_button]:relative', '[&_button]:z-10'] : []).setAttribute('data-tag', tag|default('')) }}>
+<article{{ (attributes ?: create_attribute()).addClass(root_classes).addClass(url|default('') ? ['hover:bg-surface-2', '[&_.rich-text_a]:relative', '[&_.rich-text_a]:z-10', '[&_button]:relative', '[&_button]:z-10', '[&_details]:relative', '[&_details]:z-10'] : []).setAttribute('data-tag', tag|default('')) }}>
   {{ include('bb_theme:person', { variant: 'compact', initials: author_initials, color: author_color|default(role == 'agent' ? 'running' : 'lease'), size: 'md' }, with_context = false) }}
   {#- lead_inline: from lg up the lead is a column left of the body, so two
       clamped lines are the entry's whole height (the summary band). #}
@@ -90,6 +90,11 @@
       {% if typed and plain %}{{ include('bb_theme:badge', { label: tag|capitalize, tone: 'neutral', size: 'lg', outlined: true }, with_context = false) }}{% elseif typed %}<span class="text-eyebrow uppercase {{ accent_map[tag]|default('text-text-light') }}">{{ tag }}</span>{% endif %}
       {% if not lead_inline|default(false) and not plain %}<span class="flex-1"></span>{% endif %}
       {% if timestamp %}{{ include('bb_theme:time', { label: timestamp, datetime: datetime|default(''), title: timestamp_title|default(''), attributes: create_attribute({ class: ['text-meta', 'text-text-faint'] }) }, with_context = false) }}{% endif %}
+      {#- Replaced: the mark and the way to the newer entry, above the entry link. -#}
+      {% if replaced_by_url|default('') %}
+        {{ include('bb_theme:badge', { label: 'Replaced', tone: 'neutral' }, with_context = false) }}
+        <a class="relative z-10 text-meta text-link underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring" href="{{ replaced_by_url }}">Newer version</a>
+      {% endif %}
     </div>
     {#- THE PROSE TREATMENT IS NOT HERE ANY MORE. It used to be a fifteen-
         declaration blob on this div, which made this the only place in the theme
@@ -115,7 +120,12 @@
           and author this entry already displays; an untagged entry falls back
           to Note. Two entries with the same tag and author share a name. #}
       {% set body_label = (tag|default('Note')) ~ ' by ' ~ author_name %}
-      {{ include('bb_theme:rich-text', { body: body, label: body_label, clamp: clamp|default(false), clamp_lines: clamp_lines|default(5) }, with_context = false) }}
+      {% set rich_body %}{{ include('bb_theme:rich-text', { body: body, label: body_label, clamp: clamp|default(false), clamp_lines: clamp_lines|default(5) }, with_context = false) }}{% endset %}
+      {% if replaced_by_url|default('') %}
+        {{ include('bb_theme:collapsible', { label: 'Replaced text', content: rich_body }, with_context = false) }}
+      {% else %}
+        {{ rich_body }}
+      {% endif %}
     {% endif %}
   </div>
   {#- The whole entry is the link; the body's own links sit above it. -#}

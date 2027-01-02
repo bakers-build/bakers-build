@@ -45,16 +45,17 @@ final class BbCommentReplacesConstraintValidator extends ConstraintValidator imp
     }
     if ($value->bundle() === 'review' || $replaced->bundle() === 'review') {
       $this->context->addViolation($constraint->review);
+      return;
     }
-    elseif ($replaced->getTicketId() !== $value->getTicketId()) {
+    if ($replaced->getTicketId() !== $value->getTicketId()) {
       $this->context->addViolation($constraint->otherTicket);
+      return;
     }
-    elseif ($replaced->get('type')->value !== $value->get('type')->value) {
+    if ($replaced->get('type')->value !== $value->get('type')->value) {
       $this->context->addViolation($constraint->otherType, ['%type' => $replaced->get('type')->value]);
+      return;
     }
-    else {
-      $this->refuseSecondSuccessor($value, $replaced, $constraint);
-    }
+    $this->refuseSecondSuccessor($value, $replaced, $constraint);
   }
 
   /**

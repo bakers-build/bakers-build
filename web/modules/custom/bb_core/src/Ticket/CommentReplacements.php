@@ -33,7 +33,11 @@ final class CommentReplacements {
       ->groupBy('replaces')
       ->groupBy('id')
       ->execute();
-    return array_map(intval(...), array_column($rows, 'id', 'replaces'));
+    $successors = [];
+    foreach ($rows as $row) {
+      $successors[(int) $row['replaces']] = (int) $row['id'];
+    }
+    return $successors;
   }
 
 }

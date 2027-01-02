@@ -147,10 +147,7 @@ final class CommentRead extends ToolBase {
     $successors = $this->successors($ticket);
     $ids = [];
     foreach ($groups as $group) {
-      $query = $this->matching($ticket, $values, $group);
-      if ($successors && empty($values['ids'])) {
-        $query->condition('id', array_keys($successors), 'NOT IN');
-      }
+      $query = $this->matching($ticket, $values, $group, array_keys($successors));
       if ($newest !== NULL) {
         $query->sort('created', 'DESC')->sort('id', 'DESC')->range(0, $newest);
       }
@@ -175,8 +172,10 @@ final class CommentRead extends ToolBase {
    *   The tool inputs.
    * @param array<string> $types
    *   The comment types; none matches every type.
+   * @param array<int> $replaced
+   *   The replaced comments, which only a read by id returns.
    */
-  private function matching(BbTicketInterface $ticket, array $values, array $types): QueryInterface {
+  private function matching(BbTicketInterface $ticket, array $values, array $types, array $replaced): QueryInterface {
     $query = $this->entities()->getStorage('bb_comment')->getQuery()->accessCheck(TRUE)
       ->condition('ticket_id', $ticket->id());
     if ($types) {
@@ -184,6 +183,9 @@ final class CommentRead extends ToolBase {
     }
     if (!empty($values['ids'])) {
       $query->condition('uuid', $values['ids'], 'IN');
+    }
+    elseif ($replaced) {
+      $query->condition('id', $replaced, 'NOT IN');
     }
     if (!empty($values['author'])) {
       // shortcut: matches the account name, the display name unless a

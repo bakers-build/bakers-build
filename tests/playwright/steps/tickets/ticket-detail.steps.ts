@@ -834,7 +834,62 @@ Given('a running run of ticket {string} that started in {string}', async ({ page
   makeRun(page, identifier, `"state" => "running", "state_at_start" => "${safe(step)}", "started_at" => time()`);
 });
 
+/** The comments a scenario made, by page, for cleanup. */
+const madeComments = new WeakMap<Page, string[]>();
+
+Given('ticket {string} has the plan {string} replaced by {string}', async ({ page }, identifier: string, older: string, newer: string) => {
+  const ids = php(
+    `$s = \\Drupal::entityTypeManager()->getStorage("bb_comment");` +
+      ` $t = current(\\Drupal::entityTypeManager()->getStorage("bb_ticket")->loadByProperties(["identifier" => "${safe(identifier)}"]));` +
+      ' $a = user_load_by_name("north-lead"); $ids = [];' +
+      ` foreach (["${safe(older)}", "${safe(newer)}"] as $text) {` +
+      ' $c = $s->create(["ticket_id" => $t->id(), "author" => $a->id(), "type" => "plan", "body" => ["value" => $text, "format" => "bb_rich"], "replaces" => end($ids) ?: NULL]);' +
+      ' $c->save(); $ids[] = $c->id(); } print implode(",", $ids);',
+  );
+  expect(ids).toMatch(/^\d+,\d+$/);
+  madeComments.set(page, ids.split(','));
+});
+
+function replacedComment(page: Page): Locator {
+  return listed(page, 'comments').filter({ has: page.getByText('Replaced', { exact: true }) });
+}
+
+Then('the replaced comment shows its author, {string} and its time, but not {string}', async ({ page }, type: string, text: string) => {
+  const entry = replacedComment(page);
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toContainText('north-lead');
+  await expect(entry.getByText(type, { exact: true })).toBeVisible();
+  await expect(entry.locator('time')).toBeVisible();
+  await expect(entry.getByText(text)).toBeHidden();
+});
+
+Then('the replaced comment shows {string}', async ({ page }, text: string) => {
+  await expect(replacedComment(page).getByText(text)).toBeVisible();
+});
+
+When('I open the replaced comment by mouse', async ({ page }) => {
+  await replacedComment(page).locator('summary').click();
+});
+
+When('I close and open the replaced comment by keyboard', async ({ page }) => {
+  const entry = replacedComment(page);
+  await entry.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(entry.locator('details')).not.toHaveAttribute('open');
+  await page.keyboard.press('Enter');
+});
+
+When("I follow the replaced comment's newer version", async ({ page }) => {
+  await replacedComment(page).getByRole('link', { name: 'Newer version', exact: true }).click();
+  await page.waitForURL(/\/comment\//);
+});
+
 After({ tags: '@feature:ticket-detail-tabs' }, async ({ page }) => {
+  const comments = madeComments.get(page) ?? [];
+  madeComments.delete(page);
+  for (const id of comments) {
+    php(`$c = \\Drupal::entityTypeManager()->getStorage("bb_comment")->load(${Number(id)}); if ($c) { $c->delete(); }`);
+  }
   const ids = madeRuns.get(page) ?? [];
   madeRuns.delete(page);
   for (const id of ids) {

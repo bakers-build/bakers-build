@@ -73,6 +73,10 @@ $ticket = $types->getStorage("bb_ticket")->create(["identifier" => "UPD-1", "tit
 $ticket->save();
 // A failed run as the release stores it: a run has no kind yet.
 $types->getStorage("bb_run")->create(["ticket_id" => $ticket->id(), "state" => "failed", "tokens" => 4321])->setErrorLog("update error log")->save();
+// Two versions of a plan as the release stores them: nothing says which one is current.
+foreach (["first", "second"] as $version) {
+  $types->getStorage("bb_comment")->create(["ticket_id" => $ticket->id(), "type" => "plan", "body" => ["value" => "update plan $version", "format" => "bb_rich"]])->save();
+}
 // Machines: one in the private network, one with a direct address.
 foreach (["update-own" => ["vpn_joined" => TRUE], "update-direct" => ["direct_url" => "ssh://user@100.64.0.10:22"]] as $host_key => $address) {
   $types->getStorage("bb_machine")->create(["name" => $host_key, "host_key" => $host_key, "owner_user_id" => $member->id()] + $address)->save();
@@ -164,6 +168,22 @@ $runs = $types->getStorage("bb_run")->loadByProperties(["ticket_id" => $ticket->
 $run = reset($runs) ?: throw new \RuntimeException("run lost");
 $kept = [$run->bundle(), $run->get("state")->value, (int) $run->get("tokens")->value, $run->getErrorLog()];
 $kept === ["ticket", "failed", 4321, "update error log"] ?: throw new \RuntimeException("run changed: " . json_encode($kept));
+// The update marks no comment as replaced; a new one can replace an old one, but only once.
+$comments = $types->getStorage("bb_comment");
+$plans = array_values($comments->loadByProperties(["ticket_id" => $ticket->id(), "type" => "plan"]));
+$kept = array_map(fn ($plan) => [$plan->get("body")->value, $plan->get("replaces")->target_id, $plan->isPublished()], $plans);
+$kept === [["update plan first", NULL, TRUE], ["update plan second", NULL, TRUE]] ?: throw new \RuntimeException("comments changed: " . json_encode($kept));
+isset(\Drupal::entityDefinitionUpdateManager()->getChangeSummary()["bb_comment"]) && throw new \RuntimeException("bb_comment still has a pending schema change");
+$successor = fn () => $comments->create(["ticket_id" => $ticket->id(), "type" => "plan", "body" => ["value" => "update plan third", "format" => "bb_rich"], "replaces" => $plans[0]->id()])->save();
+$successor();
+try {
+  $successor();
+  $refused = FALSE;
+}
+catch (\Drupal\Core\Entity\EntityStorageException) {
+  $refused = TRUE;
+}
+$refused ?: throw new \RuntimeException("the database accepts a second successor");
 // Neither a released runner nor its runs have an executor or runtime: unknown, not a guess.
 $runners = $types->getStorage("bb_conductor")->loadByProperties(["conductor_id" => "update-runner"]);
 $runner = reset($runners) ?: throw new \RuntimeException("runner lost");

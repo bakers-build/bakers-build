@@ -1,0 +1,15 @@
+component: bb_theme:event
+name: Replaced
+props:
+  plain: true
+  url: '#'
+  url_label: Open plan comment
+  replaced_by_url: '#newer'
+  author_name: Christian Wiedemann
+  author_initials: CW
+  author_color: attention
+  tag: plan
+  timestamp: 3h ago
+  datetime: '2026-11-10T09:00:00Z'
+  timestamp_title: Tue, 10 Nov 2026, 09:00 UTC
+  body: <p>The first plan, before the criteria changed.</p>

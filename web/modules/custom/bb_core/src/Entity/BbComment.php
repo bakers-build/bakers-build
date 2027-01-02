@@ -113,6 +113,8 @@ final class BbComment extends BbContentEntityBase implements BbCommentInterface,
 
   /**
    * {@inheritdoc}
+   *
+   * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
    */
   public function postSave(EntityStorageInterface $storage, $update = TRUE): void {
     parent::postSave($storage, $update);
@@ -202,8 +204,8 @@ final class BbComment extends BbContentEntityBase implements BbCommentInterface,
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 3])
       ->setDisplayConfigurable('view', TRUE)
       ->setDisplayOptions('view', ['type' => 'string', 'label' => 'inline', 'weight' => 0]);
-    // On the newer comment, so that the replaced one is never written. Set once,
-    // on create: see BbCommentAccessControlHandler::checkFieldAccess().
+    // On the newer comment, so the replaced one is never written. Set once, on
+    // create: see BbCommentAccessControlHandler::checkFieldAccess().
     $fields['replaces'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Replaces'))
       ->setDescription(new TranslatableMarkup('The older comment of the same ticket and type that this one replaces. Only a new comment can set it.'))
