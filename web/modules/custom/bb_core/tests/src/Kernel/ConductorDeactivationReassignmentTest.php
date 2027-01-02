@@ -286,7 +286,6 @@ final class ConductorDeactivationReassignmentTest extends ClaimKernelTestBase {
     $entityTypeManager = $this->container->get('entity_type.manager');
     $reflection = new \ReflectionObject($entityTypeManager);
     $property = $reflection->getProperty('handlers');
-    $property->setAccessible(TRUE);
     $handlers = $property->getValue($entityTypeManager);
     $handlers['storage']['bb_ticket'] = new FailingSaveStorageDecorator(
       $handlers['storage']['bb_ticket'],
