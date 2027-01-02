@@ -1292,9 +1292,10 @@ export class DrupalBbRemote implements BbRemote {
     const doc = (await this.api.get(
       `bb_ticket/bb_ticket/${uuid}?fields[bb_ticket--bb_ticket]=metrics`,
     )) as { data?: { attributes?: { metrics?: TicketMetric[] } } };
-    const kept = (doc.data?.attributes?.metrics ?? []).filter(
-      (m) => !m.name.startsWith(namespace),
-    );
+    const kept = (doc.data?.attributes?.metrics ?? [])
+      .filter((m) => !m.name.startsWith(namespace))
+      // Drupal core's timestamp normalizer answers 500 for an explicit null.
+      .map(({ recorded, ...m }) => (recorded === null ? m : { ...m, recorded }));
     await this.api.update('bb_ticket', uuid, {
       attributes: { metrics: [...kept, ...rows] },
     });
