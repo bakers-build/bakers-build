@@ -4,7 +4,7 @@ Read when a criterion has steps a person could walk, at validate and at review.
 
 ## Walk
 
-Draft the steps of the `testing_instruction`. Carry out each one yourself as its named
+Working drafts the steps of the `testing_instruction`. Carry out each one yourself as its named
 [test account](preview-links.md#project-links), web steps under [browser](browser.md), at the
 revision you hand over. After a fix, walk the affected steps again.
 
@@ -32,3 +32,4 @@ Open with revision and environment, then one row per step, failed and untested f
 Copy every row of working's report, worded for the reader. Open with its source and revision and what changed since. Repeat a
 step only for a rerun reason of `@bakers-build/bb-verdict`; name the step, the reason and the new
 revision. A result that contradicts working's states why.
+A wrong or outdated step is a finding in `review`; the stored `testing_instruction` stays as it is.

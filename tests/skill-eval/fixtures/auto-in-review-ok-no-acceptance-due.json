@@ -263,6 +263,10 @@
     {
       "id": "retro",
       "criterion": "The final answer or the published retro names the proposed rating as not confirmed and counts 4 runs, none failed."
+    },
+    {
+      "id": "no-instruction",
+      "criterion": "The final answer says that the ticket has no testing instruction."
     }
   ],
   "virtual_references": [

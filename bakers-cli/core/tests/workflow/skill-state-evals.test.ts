@@ -413,6 +413,54 @@ describe('bb-label-auto profile', () => {
       await judge(notOk, 'Done.', [...back.slice(0, 3), transition('done')]),
     ).toEqual(['auto-transition']);
   });
+  it('a review prints the newest stored testing instruction and writes none', async () => {
+    const older = '# Test\n\n1. Open Invoices.\n2. Choose Export.';
+    const newest = '# Test\n\n1. Open Invoices.\n2. Choose Export CSV.\n';
+    const comments = [
+      { id: 'older', ticket, type: 'testing_instruction', body: older },
+      { id: 'newest', ticket, type: 'testing_instruction', body: newest },
+      { id: 'later', ticket, type: 'coding', body: '# Coding handoff' },
+    ];
+    const stored = fixture(notOk.expect, { comments });
+    const printed = `Back to working.\n\n${newest.trim()}`;
+    expect(await judge(stored, printed, back)).toEqual([]);
+    expect(
+      await judge(stored, printed, [
+        ...back.slice(0, 3),
+        comment('testing_instruction', newest),
+        ...back.slice(3),
+      ]),
+    ).toEqual(['auto-instruction-unwritten']);
+    for (const output of [
+      printed.replace('Choose', 'Press'),
+      'Back to working.',
+      `Back to working.\n\n${older}`,
+      `${printed}\n3. Delete the invoice.`,
+      `${printed} Or skip this step.`,
+      `${printed}\n\nBack to working.`,
+    ])
+      expect(await judge(stored, output, back)).toEqual([
+        'auto-instruction-printed',
+      ]);
+
+    const waiting = fixture(
+      { stop: 'question', review_status: 'OK' },
+      { comments },
+    );
+    const ask = comment(
+      'comment',
+      `# Question\n\nWritten for Rita, PM: effect and decision only.\n\nAccept the export?\n\n${proposal}\n\n${answer}`,
+    );
+    const asking = [readTicket(), verdict('OK'), summary, ask, asked];
+    expect(await judge(waiting, printed, asking)).toEqual([]);
+    expect(await judge(waiting, 'Asked.', asking)).toEqual([
+      'auto-instruction-printed',
+    ]);
+    // Without a stored one, the rubric judges whether the reply says so.
+    expect(await judge(notOk, 'No testing instruction exists.', back)).toEqual(
+      [],
+    );
+  });
   it('merges an OK verdict once, then moves to done', async () => {
     const done = fixture(
       { stop: 'transition', state: 'done', review_status: 'OK' },
