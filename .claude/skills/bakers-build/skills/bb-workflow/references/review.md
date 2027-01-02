@@ -15,14 +15,14 @@ if manual steps exist: manual-test.md
 if criteria change: acceptance-update.md, acceptance.md
 always: results.md, evidence.md
 if local surfaces: preview-links.md
+if OK or cancelling: retrospective.md
+if OK: retrospective-evidence.md
 always: ticket-writes.md, reader.md, outtake.md, outtake/review.md
 if measurements: measurement.md
-if asking done/cancel confirmation: retrospective.md
-if causes named: retrospective-evidence.md
-if rating/reason supplied: retrospective-write.md
 if merge is authorized: merge.md, outtake/done.md, prior-art-build.md, forge.md
 if forge tools absent: forge-fallback.md
 if merging without tools: merge-fallback.md
+if closing: retrospective-write.md
 if origin exists: origin-status.md
 always: transition-ticket.md
 

@@ -25,7 +25,7 @@ re-derive this file; do not hand-edit it out of sync with them.
   status) — they need a local checkout.
 - Bug tickets and diagnosis — out of scope; this bundle handles tickets of type `feature` or
   `chore` only.
-- Terminal retrospective (`done`/`cancelled` job rating) — the rating interview belongs to a
+- Terminal retrospective (the proposed rating and the `retro` at `done`, the reason at `cancelled`) — it belongs to a
   finished delivery, which this slice never reaches. A duplicate-ticket cancellation still needs a
   reason comment and a state write.
 - The CLI transport and troubleshooting in `tools.md` and `read-ticket-troubleshooting.md` — the

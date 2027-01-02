@@ -28,9 +28,11 @@ run-outtake-coding checks the issued URL and coding presentation. Semantic meani
 separate rubric and agent inspection, never inferred solely from a structural pass.
 
 `prepare` snapshots inputs without model calls. `examples/` holds one model outtake per state, and the same
-review for a developer and a PM, which the CLI tests run through `outtake-checks.mjs`. An outtake fixture names its
+review for a developer and a PM, which the CLI tests run through `outtake-checks.mjs`, and five model retros (`retro-*.md`), run through `retro-checks.mjs`. An outtake fixture names its
 reader in `input.reader` (`name`, `position`, `background`; both empty: no profile); `reader-line` checks the
 "Written for" line against it, name, position and no quoted Background; whether the line's claims are true is the rubric's call. `simulation.users` serves other people's profiles to `bakers_user_read`.
+A `bb-label-auto` fixture that ends in `done` needs one `retro` and no rating; `expect.rating` names the score a
+person answered and the one proposed.
 `run-batch.mjs --list`, repeatable `--fixture`, and `--prepare-only` delegate to the same implementation.
 The batch defaults to the original seven cases and explicitly runs worker plus judge.
 Older version 1 outtake attempts remain replayable. Outputs are never overwritten.

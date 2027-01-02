@@ -1,6 +1,6 @@
 /** Decidable checks only; factual meaning is assessed separately against the rubric. */
 const HEADINGS = ['➡️ Next action', '🎯 Outcome', '📖 Spec digest', '⚠️ Problems', '📋 Criteria', '🧪 Manual test report',
-  '✅ Automated tests', 'Gates', 'Decisions', 'Process check'];
+  '✅ Automated tests', 'Gates', 'Decisions', 'Execution problems'];
 const REQUIRED = { qualification: ['📋 Criteria'], plan: ['📖 Spec digest'], working: ['📋 Criteria', '✅ Automated tests'],
   review: ['📋 Criteria', '✅ Automated tests'] };
 // The three leads of Next action; exactly one opens the section.

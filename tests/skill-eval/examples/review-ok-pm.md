@@ -5,6 +5,7 @@
 - Recommended: ja, und für die langsame Sortierung (siehe Problems) ein eigenes Ticket anlegen.
 - Consequence: Der Export kommt in die nächste Version. Ein letzter automatischer Gesamttest läuft erst danach.
 - Answer: als Kommentar an diesem Ticket.
+- Proposed rating: 4, weil nach der ersten Prüfung ein Fehler behoben wurde. Facts: 6 Läufe, keiner fehlgeschlagen, 1 Rückgabe aus der Prüfung, kein Problem im Ablauf. Bestätige oder korrigiere die Bewertung in derselben Antwort; freiwillig.
 
 Bitte prüfe vorher eine Sache, die nur ein Mensch mit Excel prüfen kann:
 

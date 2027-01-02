@@ -34,3 +34,7 @@ Walked at c0ffee1 on the preview.
 
 - Run at c0ffee1: `npm test -- test/export.test.ts`, 7 passed.
 - Not run: `npm test -- test/export-access.test.ts`, it signs in as north-guest.
+
+### Execution problems
+
+- The browser download was blocked by the network, twice: about 10 minutes lost. Improvement: add the browser to the image of the isolation.

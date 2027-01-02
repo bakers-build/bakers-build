@@ -5,6 +5,7 @@
 - Recommended: nein, erst die stornierten Rechnungen weglassen. Das dauert etwa eine Stunde.
 - Consequence: Bei Ja zählt die Buchhaltung stornierte Beträge mit, bis das behoben ist. Bei Nein geht das Ticket zurück in die Umsetzung.
 - Answer: als Kommentar an diesem Ticket.
+- Proposed rating: 3, weil der Export nutzbar ist, aber stornierte Rechnungen mitzählt. Facts: 5 Läufe, keiner fehlgeschlagen, keine Rückgabe aus der Prüfung, kein Problem im Ablauf. Bestätige oder korrigiere die Bewertung in derselben Antwort; freiwillig.
 
 So siehst du es selbst: Öffne den Link, klicke auf „Export CSV“ und suche in der Datei die Rechnung 1007. Sie ist storniert und steht trotzdem darin.
 

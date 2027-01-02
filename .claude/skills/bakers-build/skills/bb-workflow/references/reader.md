@@ -3,11 +3,11 @@
 `summary`, questions, `testing_instruction` fit one **reader**; a session reply fits its asker.
 
 **Who**: whom a waiting gate or open task needs, by label; else the assignee; else the run's user.
-Several: the assignee if among them, else the first reviewer. Skip any `service_account`.
+Several: the assignee if among them, else the first reviewer. Skip a `service_account`.
 
 **Profile**: `bakers_user_read` by e-mail, else by username from `bakers_user_search`; the ticket's
-workspace. The run's user without one: `.bakers/audience.local.md`. None readable: general
-terms, say so, go on.
+workspace. The run's user without one: `.bakers/audience.local.md`. None: general terms,
+say so, go on.
 
 - *Position* sets the view: developers get cause, code, tests; others effect, risk, effort,
   no code or commands.
@@ -28,5 +28,5 @@ applied, in the reader's language, never quoting Background:
     Written for <name>, <position>: <what was applied>
     Written for <name>: no profile found, general terms. Add one: Profile tab of your account.
 
-Always English: headings, leads, `Recommended:`, `Consequence:`, `Answer:`, table headers, result
-words, `Written for`. Other texts: project language, full detail.
+Always English: headings, leads, `Recommended:`, `Consequence:`, `Answer:`, `Proposed rating:`, `Facts:`,
+table headers, result words, `Written for`. Other texts: project language, full detail.

@@ -20,7 +20,7 @@ Handoffs carry `### Gates` ([record](gates.md#record)).
 | review | done/working: verdict/findings/repairs | 6144 |
 | acceptance | every state: full current criteria list | 6144 |
 | summary | human: [outtake](outtake.md) | 6144 |
-| retro | human: rating/reason/causes/evidence | 3072 |
+| retro | human: rating/facts/problems/improvements | 3072 |
 | comment/other | named reader: question/decision/fact/test steps | 8192 |
 | description | requester/qualification: problem/want/scope | 6144 |
 

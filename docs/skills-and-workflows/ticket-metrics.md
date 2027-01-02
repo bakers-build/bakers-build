@@ -28,7 +28,7 @@ The definitions live beside the `bb-verdict` skill in `.claude/skills/bakers-bui
 
 | Definition | Rows | Written |
 |---|---|---|
-| `job_rating` | `job_rating.score`, the human's integer rating of the delivered work, 1 to 5, higher is better | When a human closes a feature, bug or chore ticket as done and gives a rating, just before the terminal state write. No answer means no row, never zero. The ticket also gets the `retro` label. |
+| `job_rating` | `job_rating.score`, the human's integer rating of the delivered work, 1 to 5, higher is better | When a feature, bug or chore ticket closes as done and a person confirmed or corrected the rating the closing run proposed, just before the terminal state write. A merge approval alone is no answer, and a proposal without an answer writes no row, never zero: it stands only in the `retro` comment, marked "Not confirmed", and Result and Insights leave it out. Every such ticket gets the `retro` comment and label, rated or not. |
 | `review_quality` | `score` (0 to 5), `defects_found` (count), `rework_bounces` (count), `coverage_delta` (ratio) | By the credentialed parent of a review, before the verdict transition; the `bb-verdict` subagent itself only returns values. |
 | `spec_quality` | `score` (0 to 5), `ac_coverage` (ratio), `risk_clarity` (0 to 5), `open_questions` (count) | Defined as a worked example; nothing in the shipped workflow writes it yet. |
 | `mr_changes` | `score` (added + deleted lines), `files_changed`, `additions`, `deletions` | The runner records the merge-request diff when cleaning up a done ticket with an MR. Binary files count as files and zero lines. |

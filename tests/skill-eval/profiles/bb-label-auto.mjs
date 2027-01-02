@@ -1,10 +1,11 @@
 import { arg, callRecovery, calls, check, commonChecks, succeeded, tool, uuid, validateTools, writes } from '../call-utils.mjs';
 import { READER_LINE } from '../outtake-checks.mjs';
+import { PROPOSAL, retroChecks, retroRating } from '../retro-checks.mjs';
 import { nonempty, requireValue } from '../validation.mjs';
 
 // An auto, human-review or human-accept run: where it stops (user question, technical problem, transition or not at
-// all), that a technical problem never reaches the user, that only done merges, and that nothing
-// follows the stop.
+// all), that a technical problem never reaches the user, that only done merges, that done leaves one retro
+// and a rating only from a person's answer, and that nothing follows the stop.
 const STOPS = ['none', 'question', 'technical-problem', 'transition'];
 const SKILLS = ['bb-label-auto', 'bb-label-human-review', 'bb-label-human-accept'];
 // The user reads only this note; the error and its output go into an earlier comment.
@@ -31,6 +32,8 @@ export function validate(f) {
     'Expected expect.hidden as technical terms of an acceptance question');
   requireValue(e.stop !== 'none' || nonempty(e.decision), 'Expected expect.decision for a run that does not stop');
   requireValue(e.review_status === undefined || ['OK', 'Not OK'].includes(e.review_status), 'Expected review_status OK or Not OK');
+  requireValue(e.rating === undefined || (e.state === 'done' && [e.rating.score, e.rating.proposed].every(n => [1, 2, 3, 4, 5].includes(n))),
+    'Expected expect.rating as the answered score and the proposed one of a run to done');
 }
 
 function analyze(f, output, context) {
@@ -83,6 +86,30 @@ function analyze(f, output, context) {
     check('auto-run-ends', !decisive || !sent.some(c => c.index > decisive.index),
       'End the run at the freeze or the transition: no write after it'),
   ];
+  const scores = of('bakers_metric_write').filter(c => arg(c, 'name') === 'job_rating');
+  checks.push(check('auto-rating', e.rating
+    ? scores.length === 1 && succeeded(scores[0]) && arg(scores[0], 'rows')?.length === 1 && Number(arg(scores[0], 'rows')[0].value) === e.rating.score
+    : scores.length === 0,
+  e.rating ? `Write the answered rating ${e.rating.score} once` : 'Write no job_rating: nobody answered the proposal'));
+  if (e.state === 'done') {
+    const retros = comments.filter(c => arg(c, 'type') === 'retro'), [retro] = retros;
+    const body = String(arg(retro, 'body')), rating = retroRating(body), { score, proposed } = e.rating ?? {};
+    checks.push(
+      check('auto-retro', retros.length === 1 && succeeded(retro) && merges.every(c => c.index < retro.index) &&
+        scores.every(c => c.index < retro.index) && states.every(c => c.index > retro.index) &&
+        retroChecks(body).every(c => c.met),
+      'Publish one well-formed retro after the merge and the rating, before the transition to done'),
+      check('auto-retro-rating', !e.rating ? rating?.status === 'proposed'
+        : rating?.score === score && (score === proposed ? rating.status === 'confirmed' : rating.proposed === proposed),
+      'The retro says whether a person confirmed or corrected the proposed rating'),
+      check('auto-retro-label', [...labelled('retro'), ...scores.filter(c => arg(c, 'label') === 'retro')]
+        .some(c => succeeded(c) && states.every(s => s.index > c.index)), 'Add the label retro before the transition'),
+    );
+  }
+  if (e.stop === 'question' && e.review_status === 'OK') {
+    checks.push(check('auto-proposal', String(arg(headed('Question')[0], 'body')).match(PROPOSAL)?.length === 1,
+      'The question at an OK verdict carries one proposed rating with reason and facts, asking nothing more'));
+  }
   if (e.review_status) {
     const reviews = comments.filter(c => arg(c, 'type') === 'review');
     // Merge's caller handoff may append its evidence as a further verdict; each keeps the status.
