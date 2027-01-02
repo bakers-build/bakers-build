@@ -106,6 +106,7 @@ final class EntityDeleteRules {
     ],
     'bb_comment' => [
       [self::DETACH, 'bb_activity', 'comment_id'],
+      [self::DETACH, 'bb_comment', 'replaces'],
     ],
     'bb_term' => [
       [self::BLOCK, 'bb_ticket', 'ticket_type'],

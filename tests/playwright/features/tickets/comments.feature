@@ -72,3 +72,56 @@ Feature: Ticket comment relationships and writeback
       """
       {"data":{"relationships":{"comments":{"data":[]}}}}
       """
+
+  Scenario: A comment replaces one of its ticket and type once, and only when it is created
+    Given the API client is "north-contributor"
+    When the API client creates a "bb_work" ticket in "home" as "ticket"
+    And the API client creates a "bb_work" ticket in "home" as "other"
+    And the API client sends "POST" to "/jsonapi/bb_comment/bb_comment":
+      """
+      {"data":{"type":"bb_comment--bb_comment","attributes":{"body":{"value":"First plan","format":"bb_rich"},"bb_comment_type":"plan"},"relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.ticket}"}}}}}
+      """
+    Then the API response status is 201
+    When the API resource is remembered as "old"
+    And the API client sends "POST" to "/jsonapi/bb_comment/bb_comment":
+      """
+      {"data":{"type":"bb_comment--bb_comment","attributes":{"body":{"value":"A spec","format":"bb_rich"},"bb_comment_type":"spec"},"relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.ticket}"}},"replaces":{"data":{"type":"bb_comment--bb_comment","id":"{saved.old}"}}}}}
+      """
+    Then the API response status is 422
+    When the API client sends "POST" to "/jsonapi/bb_comment/bb_comment":
+      """
+      {"data":{"type":"bb_comment--bb_comment","attributes":{"body":{"value":"Second plan","format":"bb_rich"},"bb_comment_type":"plan"},"relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.ticket}"}},"replaces":{"data":{"type":"bb_comment--bb_comment","id":"{saved.old}"}}}}}
+      """
+    Then the API response status is 201
+    When the API resource is remembered as "new"
+    And the API client sends "POST" to "/jsonapi/bb_comment/bb_comment":
+      """
+      {"data":{"type":"bb_comment--bb_comment","attributes":{"body":{"value":"Another second plan","format":"bb_rich"},"bb_comment_type":"plan"},"relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.ticket}"}},"replaces":{"data":{"type":"bb_comment--bb_comment","id":"{saved.old}"}}}}}
+      """
+    Then the API response status is 422
+    Given the API client is "site-admin"
+    When the API client sends "PATCH" to "/jsonapi/bb_comment/bb_comment/{saved.new}":
+      """
+      {"data":{"type":"bb_comment--bb_comment","id":"{saved.new}","relationships":{"replaces":{"data":null}}}}
+      """
+    Then the API response status is 403
+    When the API client sends "PATCH" to "/jsonapi/bb_comment/bb_comment/{saved.new}":
+      """
+      {"data":{"type":"bb_comment--bb_comment","id":"{saved.new}","attributes":{"bb_comment_type":"spec"}}}
+      """
+    Then the API response status is 422
+    When the API client sends "PATCH" to "/jsonapi/bb_comment/bb_comment/{saved.old}":
+      """
+      {"data":{"type":"bb_comment--bb_comment","id":"{saved.old}","attributes":{"bb_comment_type":"spec"}}}
+      """
+    Then the API response status is 422
+    When the API client sends "PATCH" to "/jsonapi/bb_comment/bb_comment/{saved.old}":
+      """
+      {"data":{"type":"bb_comment--bb_comment","id":"{saved.old}","relationships":{"ticket_id":{"data":{"type":"bb_ticket--bb_ticket","id":"{saved.other}"}}}}}
+      """
+    Then the API response status is 422
+    When the API client sends "PATCH" to "/jsonapi/bb_comment/bb_comment/{saved.old}":
+      """
+      {"data":{"type":"bb_comment--bb_comment","id":"{saved.old}","attributes":{"body":{"value":"First plan, corrected","format":"bb_rich"}}}}
+      """
+    Then the API response status is 200

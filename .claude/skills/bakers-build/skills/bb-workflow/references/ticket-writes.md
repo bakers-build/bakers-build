@@ -5,10 +5,9 @@ Reviewers/links: `bakers_ticket_update`; state: transition.
 
 ## Content and size
 
-For the next reader: open thread, why, next. Cite comments, named ACs, MR/commit/artifact; only
-`acceptance` and `summary` repeat in full.
-Per line: unneeded → drop; recorded → link; else the minimum.
-Keep failures, risks, assumptions, decisions/why, deviations. Mark unverified claims. State formats apply.
+Cite comments, named ACs, MR/commit/artifact; only `acceptance` and `summary` repeat in full.
+Per line: unneeded → drop; recorded → link.
+Keep failures, risks, assumptions, decisions/why, deviations. Mark unverified claims.
 Handoffs carry `### Gates` ([record](gates.md#record)).
 
 | Type | Reader: content | UTF-8 bytes |
@@ -24,13 +23,15 @@ Handoffs carry `### Gates` ([record](gates.md#record)).
 | comment/other | named reader: question/decision/fact/test steps | 8192 |
 | description | requester/qualification: problem/want/scope | 6144 |
 
-Evidence: **command, one-line observation, immutable commit**; failures add excerpt.
-Logs/transcripts/manifests stay in artifacts. Measure before writing.
+Evidence: **command, one-line observation, commit**; failures add excerpt.
+Logs stay in artifacts. Measure before writing.
 
 ## Publish a comment
 
 Require authorized ticket/type and readable populated body file. Send unchanged to
 `bakers_comment_create`, trailing newlines included.
-Result id confirms: retain/return, no read/search or other mutation.
+`acceptance`, `qualification`, `spec`, `plan`, `test`, `testing_instruction` only, if the served schema
+has `replaces`: pass the newest one's ID, if any.
+Result id confirms: retain/return, no read or other mutation.
 
 Refused, timed out or lost: [write recovery](write-recovery.md) before any retry.

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bb_core\Kernel\Tool;
 
 use Drupal\bb_core\Entity\BbTicketInterface;
-use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\ContentEntityInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -24,7 +24,7 @@ final class CommentReadToolTest extends BakersToolTestBase {
   /**
    * Its readable comments by key, oldest first.
    *
-   * @var array<string, \Drupal\Core\Entity\EntityInterface>
+   * @var array<string, \Drupal\Core\Entity\ContentEntityInterface>
    */
   private array $comments = [];
 
@@ -99,6 +99,47 @@ final class CommentReadToolTest extends BakersToolTestBase {
   }
 
   /**
+   * Replaced comments are left out, and stay readable by ID.
+   */
+  public function testReplacedCommentsAreReadByIdOnly(): void {
+    $this->comments['summary4'] = $this->comment('summary', 2000, ['replaces' => $this->comments['summary3']->id()]);
+    $this->comments['summary5'] = $this->comment('summary', 2001, ['replaces' => $this->comments['summary4']->id()]);
+
+    self::assertSame(
+      ['qualification', 'summary1', 'acceptance', 'coding', 'summary2', 'review', 'summary5'],
+      $this->read([]),
+    );
+    self::assertSame(['summary2', 'summary5'], $this->read(['type' => ['summary'], 'newest' => 2]));
+
+    $uuid = fn (string $key): string => (string) $this->comments[$key]->uuid();
+    $items = $this->outputs($this->runTool('bakers_comment_read', [
+      'ticket' => $this->ticket->getIdentifier(),
+      'ids' => array_map($uuid, ['summary3', 'summary4', 'summary5']),
+    ]))['comments'];
+    self::assertSame('summary', $items[0]['body']);
+    self::assertSame(
+      [
+        ['replaced_by' => $uuid('summary4')],
+        ['replaces' => $uuid('summary3'), 'replaced_by' => $uuid('summary5')],
+        ['replaces' => $uuid('summary4')],
+      ],
+      array_map(static fn (array $item): array => array_intersect_key($item, ['replaces' => 1, 'replaced_by' => 1]), $items),
+    );
+  }
+
+  /**
+   * A successor the reader may not see leaves the old comment current.
+   */
+  public function testHiddenSuccessorReplacesNothing(): void {
+    $other = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => 'other']);
+    $this->comment('summary', 2000, [
+      'replaces' => $this->comments['summary3']->id(),
+      'author' => key($other),
+    ])->set('status', 0)->save();
+    self::assertSame(array_keys($this->comments), $this->read([]));
+  }
+
+  /**
    * An unreadable ticket and a `newest` below 1 are input errors.
    */
   public function testInputErrors(): void {
@@ -121,7 +162,7 @@ final class CommentReadToolTest extends BakersToolTestBase {
    *   Comment keys, in the returned order.
    */
   private function read(array $filters): array {
-    $keys = array_flip(array_map(static fn (EntityInterface $comment): string => (string) $comment->uuid(), $this->comments));
+    $keys = array_flip(array_map(static fn (ContentEntityInterface $comment): string => (string) $comment->uuid(), $this->comments));
     $out = $this->outputs($this->runTool('bakers_comment_read', ['ticket' => $this->ticket->getIdentifier()] + $filters));
     return array_values(array_map(static fn (array $comment): string => $keys[$comment['id']] ?? $comment['id'], $out['comments']));
   }
@@ -136,13 +177,14 @@ final class CommentReadToolTest extends BakersToolTestBase {
    * @param array<string, mixed> $values
    *   Field values overriding the defaults.
    */
-  private function comment(string $type, int $created, array $values = []): EntityInterface {
+  private function comment(string $type, int $created, array $values = []): ContentEntityInterface {
     $comment = $this->container->get('entity_type.manager')->getStorage('bb_comment')->create($values + [
       'ticket_id' => $this->ticket->id(),
       'type' => $type,
       'body' => ['value' => $type, 'format' => 'bb_rich'],
       'created' => $created,
     ]);
+    assert($comment instanceof ContentEntityInterface);
     $comment->save();
     return $comment;
   }

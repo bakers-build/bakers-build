@@ -47,6 +47,24 @@ Feature: The ticket page carries Overview, Testing, Comments, Runs and Activity 
     When I open the first listed comment
     Then the page shows "Comment"
 
+  Scenario Outline: A replaced comment is closed, opens in place and leads to the newer version
+    Given ticket "BB-142" has the plan "First plan text" replaced by "Second plan text"
+    And I am logged in as the account "<persona>"
+    When I visit the ticket "BB-142" tab "comments"
+    Then the filter's "All" count equals the listed comments
+    And the replaced comment "First plan text" is closed and shows "north-lead", "Plan" and its time
+    When I open the replaced comment "First plan text" by mouse
+    Then the replaced comment "First plan text" is open
+    When I close and open the replaced comment "First plan text" by keyboard
+    Then the replaced comment "First plan text" is open
+    When I follow the newer version of the replaced comment "First plan text"
+    Then the page shows "Second plan text"
+
+    Examples:
+      | persona     |
+      | north-lead  |
+      | north-guest |
+
   Scenario: Oldest first lists the comments in the reverse order
     Given I am logged in as the account "north-lead"
     And I visit the ticket "BB-142" tab "comments"

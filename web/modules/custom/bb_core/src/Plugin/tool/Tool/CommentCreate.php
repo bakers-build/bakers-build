@@ -23,7 +23,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_comment_create',
   label: new TranslatableMarkup('Create a ticket comment'),
-  description: new TranslatableMarkup('Stores a Markdown comment of the given type (plan, spec, summary, …) on a ticket. The create response is the confirmation.'),
+  description: new TranslatableMarkup('Stores a Markdown comment of the given type (plan, spec, summary, …) on a ticket, and can mark an older one as replaced by it. The create response is the confirmation.'),
   operation: ToolOperation::Write,
   destructive: FALSE,
   permission: 'view bb_ticket',
@@ -46,6 +46,12 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('Markdown source; raw HTML is stripped.'),
       constraints: ['NotBlank' => [], 'Regex' => ['pattern' => '/\\S/'], 'MediaType' => ['type' => 'text/markdown']],
     ),
+    'replaces' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Replaces'),
+      description: new TranslatableMarkup('UUID of the older comment this one replaces: same ticket, same type, no human review, not replaced yet; else nothing is stored. The read tools then leave the old one out; it stays readable by its ID. Without it every comment stays current.'),
+      required: FALSE,
+    ),
   ],
   output_definitions: [
     'id' => new OutputDefinition(
@@ -62,6 +68,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 )]
 final class CommentCreate extends ToolBase {
 
+  use ProjectInputTrait;
   use TicketInputTrait;
 
   /**
@@ -78,6 +85,7 @@ final class CommentCreate extends ToolBase {
       'ticket_id' => $ticket->id(),
       'type' => $values['type'],
       'body' => ['value' => $values['body'], 'format' => 'bb_rich'],
+      'replaces' => isset($values['replaces']) ? $this->readableId('bb_comment', $values['replaces'], 'The replaced comment') : NULL,
     ]);
     assert($comment instanceof BbCommentInterface);
     $this->assertValid($comment);

@@ -26,7 +26,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_ticket_read',
   label: new TranslatableMarkup('Read a ticket'),
-  description: new TranslatableMarkup('Returns a ticket’s fields, labels, links, readable blockers, parent, children and the tickets it blocks (identifier, title, state each), its newest readable comments in chronological order, per type when types is given, and facets over all its readable comments.'),
+  description: new TranslatableMarkup('Returns a ticket’s fields, labels, links, readable blockers, parent, children and the tickets it blocks (identifier, title, state each), its newest readable comments in chronological order, per type when types is given, and facets over its readable comments. Comments replaced by a newer one are left out of both; bakers_comment_read returns them by ID.'),
   operation: ToolOperation::Read,
   permission: 'view bb_ticket',
   input_definitions: [
@@ -39,7 +39,7 @@ use Drupal\tool\TypedData\OutputDefinition;
     'newest' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Newest'),
-      description: new TranslatableMarkup('How many of the newest readable comments to return in full, 0 or more, per type when types is given; default 2. comment_facets lists all, bakers_comment_read fetches more.'),
+      description: new TranslatableMarkup('How many of the newest readable comments to return in full, 0 or more, per type when types is given; default 2. comment_facets counts all current ones, bakers_comment_read fetches more.'),
       required: FALSE,
     ),
     'types' => new ListInputDefinition(
@@ -89,12 +89,18 @@ use Drupal\tool\TypedData\OutputDefinition;
             label: new TranslatableMarkup('Author'),
             description: new TranslatableMarkup('The author’s display name.'),
           ),
+          'replaces' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Replaces'),
+            description: new TranslatableMarkup('UUID of the older comment this one replaced; absent when it replaced none.'),
+            required: FALSE,
+          ),
         ],
       ),
     ),
     'comment_facets' => new MapOutputDefinition(
       label: new TranslatableMarkup('Comment facets'),
-      description: new TranslatableMarkup('Counts over all readable comments, per type and per author.'),
+      description: new TranslatableMarkup('Counts over all readable, current comments, per type and per author.'),
       property_definitions: [
         'type' => new ListOutputDefinition(
           label: new TranslatableMarkup('Type'),
@@ -163,16 +169,17 @@ final class TicketRead extends ToolBase {
     if ($newest < 0) {
       throw new \InvalidArgumentException('newest must be 0 or more.');
     }
+    $replaced = array_keys($this->successors($ticket));
     $comments = [];
-    foreach ($this->newestComments($ticket, $values['types'] ?? [], $newest) as $comment) {
+    foreach ($this->newestComments($ticket, $values['types'] ?? [], $newest, $replaced) as $comment) {
       assert($comment instanceof ContentEntityInterface);
       $comments[] = $this->commentItem($comment);
     }
     return ExecutableResult::success(new TranslatableMarkup('Ticket read.'), $this->ticketOutput($ticket) + [
       'comments' => $comments,
       'comment_facets' => [
-        'type' => $this->facet($ticket, 'type', static fn (array $values): array => array_combine($values, array_map(strval(...), $values))),
-        'author' => $this->facet($ticket, 'author', fn (array $uids): array => array_map(
+        'type' => $this->facet($ticket, 'type', $replaced, static fn (array $values): array => array_combine($values, array_map(strval(...), $values))),
+        'author' => $this->facet($ticket, 'author', $replaced, fn (array $uids): array => array_map(
           static fn ($user): string => (string) $user->label(),
           $this->entities()->getStorage('user')->loadMultiple($uids),
         )),
@@ -189,11 +196,13 @@ final class TicketRead extends ToolBase {
    *   The comment types; none matches every type.
    * @param int $newest
    *   How many comments, per type when types are given.
+   * @param array<int> $replaced
+   *   The ids of the replaced comments, which are left out.
    *
    * @return array<\Drupal\Core\Entity\EntityInterface>
    *   The comments, oldest first.
    */
-  private function newestComments(BbTicketInterface $ticket, array $types, int $newest): array {
+  private function newestComments(BbTicketInterface $ticket, array $types, int $newest, array $replaced): array {
     if ($newest === 0) {
       return [];
     }
@@ -204,6 +213,9 @@ final class TicketRead extends ToolBase {
       $query = $storage->getQuery()->accessCheck(TRUE)->condition('ticket_id', $ticket->id());
       if ($group) {
         $query->condition('type', $group, 'IN');
+      }
+      if ($replaced) {
+        $query->condition('id', $replaced, 'NOT IN');
       }
       $ids += $query->sort('created', 'DESC')->sort('id', 'DESC')->range(0, $newest)->execute();
     }
@@ -221,21 +233,26 @@ final class TicketRead extends ToolBase {
    *   The ticket.
    * @param string $field
    *   The comment field to group by.
+   * @param array<int> $replaced
+   *   The ids of the replaced comments, which are left out.
    * @param callable(array<int|string>): array<int|string, string> $labels
    *   Maps the stored values to their labels, keyed by stored value.
    *
    * @return list<array{value: string, count: int, newest: string}>
    *   One row per label, sorted by label.
    */
-  private function facet(BbTicketInterface $ticket, string $field, callable $labels): array {
+  private function facet(BbTicketInterface $ticket, string $field, array $replaced, callable $labels): array {
     // Aggregates over the access-checked rows only; no body is loaded.
-    /** @var list<array<string, int|string>> $groups */
-    $groups = $this->entities()->getStorage('bb_comment')->getAggregateQuery()->accessCheck(TRUE)
+    $query = $this->entities()->getStorage('bb_comment')->getAggregateQuery()->accessCheck(TRUE)
       ->condition('ticket_id', $ticket->id())
       ->groupBy($field)
       ->aggregate('id', 'COUNT')
-      ->aggregate('created', 'MAX')
-      ->execute();
+      ->aggregate('created', 'MAX');
+    if ($replaced) {
+      $query->condition('id', $replaced, 'NOT IN');
+    }
+    /** @var list<array<string, int|string>> $groups */
+    $groups = $query->execute();
     assert(is_array($groups));
     $names = $labels(array_column($groups, $field));
     $rows = [];

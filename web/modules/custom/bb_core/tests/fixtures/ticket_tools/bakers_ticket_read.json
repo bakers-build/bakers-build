@@ -194,7 +194,7 @@
     "comment_facets": {
         "type": "map",
         "label": "Comment facets",
-        "description": "Counts over all readable comments, per type and per author.",
+        "description": "Counts over all readable, current comments, per type and per author.",
         "required": true,
         "nullable": false,
         "constraints": [],
@@ -333,6 +333,14 @@
                     "label": "UUID",
                     "description": "The comment UUID.",
                     "required": true,
+                    "nullable": false,
+                    "constraints": []
+                },
+                "replaces": {
+                    "type": "string",
+                    "label": "Replaces",
+                    "description": "UUID of the older comment this one replaced; absent when it replaced none.",
+                    "required": false,
                     "nullable": false,
                     "constraints": []
                 },

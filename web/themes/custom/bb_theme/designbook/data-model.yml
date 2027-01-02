@@ -327,6 +327,25 @@ content:
           required: false
           multiple: false
           design_only: true
+        replaces:
+          type: reference
+          title: Replaces
+          description: >-
+            The older comment of the same ticket and type that this one
+            replaces. Set once, when the comment is created.
+          required: false
+          multiple: false
+          reference: bb_comment
+        replaced_by_url:
+          type: string
+          title: Replaced by URL
+          description: >-
+            Design-only: the page of the newer comment that replaced this one.
+            BbCommentTeaserSource fills it in lists; the entry is then closed
+            and marked.
+          required: false
+          multiple: false
+          design_only: true
       omitted:
         id: Entity key, not a modelled field.
         uuid: Entity key.

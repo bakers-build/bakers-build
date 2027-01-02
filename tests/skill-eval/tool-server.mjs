@@ -223,7 +223,7 @@ export class Simulation {
     if (requested === undefined) return result(dumps(CONTRACT.tools.map(({ name, title, description }) => ({ name, title, description }))));
     // The CLI names a bare bakers tool by its wire name outside a run.
     const name = requested.startsWith('bakers_') ? `tool_api__${requested}` : requested;
-    const definition = TOOL_DEFS.get(name);
+    const definition = this.served(name);
     if (!definition) throw new Fail('E_VALIDATION', `unknown tool '${name}'`, { tool: name });
     const { inputSchema, outputSchema } = definition;
     if (options.schema) return result(dumps({ name, inputSchema, outputSchema }));
@@ -260,6 +260,14 @@ export class Simulation {
       throw new Fail('E_HTTP', "MCP error -32602: Structured content does not match the tool's output schema", { status: 0 });
     }
     return result(dumps(output));
+  }
+
+  /** `simulation.without_replaces` models a server from before comments could name what they replace. */
+  served(name) {
+    const definition = TOOL_DEFS.get(name);
+    if (!this.config.without_replaces || name !== 'tool_api__bakers_comment_create') return definition;
+    const { replaces, ...properties } = definition.inputSchema.properties;
+    return { ...definition, inputSchema: { ...definition.inputSchema, properties } };
   }
 
   find(reference) {

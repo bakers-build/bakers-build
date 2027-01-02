@@ -356,3 +356,18 @@ function bb_core_update_11022(): void {
   $manager->updateFieldStorageDefinition($manager->getFieldStorageDefinition('enabled', 'bb_ticket_template'));
   $types->getStorage('bb_ticket_template')->resetCache();
 }
+
+/**
+ * Lets a comment name the older comment it replaces.
+ *
+ * Every existing comment stays current: none names another.
+ */
+function bb_core_update_11023(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getFieldStorageDefinition('replaces', 'bb_comment') === NULL) {
+    $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('bb_comment')['replaces'];
+    $manager->installFieldStorageDefinition('replaces', 'bb_comment', 'bb_core', $definition);
+  }
+  // The field install still uses the old storage schema; this adds the key.
+  $manager->updateEntityType(\Drupal::entityTypeManager()->getDefinition('bb_comment'));
+}

@@ -194,6 +194,13 @@ props:
       description: >-
         Read out instead of a statement written with symbols, e.g. "Moved from
         Review to Done" for "Review → Done". Compact rows only.
+    replaced_by_url:
+      type: string
+      title: URL of the newer entry
+      description: >-
+        Set when a newer entry replaced this one: the entry is marked
+        "Replaced", links to the newer one and keeps its body closed until the
+        reader opens it. Who, kind and time stay visible.
 thirdPartySettings:
   sdcStorybook:
     disableBasicStory: true

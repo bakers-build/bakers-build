@@ -82,17 +82,37 @@ trait TicketInputTrait {
   /**
    * A comment as the read tools return it.
    *
-   * @return array{id: string|null, type: string, body: string, created: string, author: string}
-   *   The comment's UUID, type, Markdown body, ISO 8601 time and author name.
+   * @param \Drupal\Core\Entity\ContentEntityInterface $comment
+   *   The comment.
+   * @param int|null $successor
+   *   The id of the comment that replaced it, if one did.
+   *
+   * @return array{id: string|null, type: string, body: string, created: string, author: string, replaces?: string, replaced_by?: string}
+   *   The comment's UUID, type, Markdown body, ISO 8601 time and author name,
+   *   and the UUIDs of its predecessor and successor when it has them.
    */
-  protected function commentItem(ContentEntityInterface $comment): array {
+  protected function commentItem(ContentEntityInterface $comment, ?int $successor = NULL): array {
+    $replaced = $comment->get('replaces')->entity;
     return [
       'id' => $comment->uuid(),
       'type' => (string) $comment->get('type')->value,
       'body' => (string) $comment->get('body')->value,
       'created' => date('c', (int) $comment->get('created')->value),
       'author' => (string) $comment->get('author')->entity?->label(),
-    ];
+    ] + array_filter([
+      'replaces' => $replaced?->access('view', $this->currentUser) ? $replaced->uuid() : NULL,
+      'replaced_by' => $successor === NULL ? NULL : $this->entities()->getStorage('bb_comment')->load($successor)?->uuid(),
+    ]);
+  }
+
+  /**
+   * The ticket's replaced comments, for the caller.
+   *
+   * @return array<int, int>
+   *   Successor comment ids, keyed by the id of the comment they replaced.
+   */
+  protected function successors(BbTicketInterface $ticket): array {
+    return \Drupal::service('bb_core.comment_replacements')->successors((int) $ticket->id());
   }
 
   /**

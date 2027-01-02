@@ -35,6 +35,8 @@ A ticket-page comment is read by the next workflow step; do not rely on it to wa
 | `spec`, `plan`, `test` | Specification, implementation and verification plans |
 | `coding`, `review` | Implementation evidence or review findings and verdict |
 
+A comment labelled [**Replaced**](/skills-and-workflows/workflow-reference#replaced-comments) has a newer version, which it links; click to open the old text.
+
 **Done when:** you know the current state, available evidence and next action.
 
 **Next:** [review the result](/skills-and-workflows/accept-results) when its summary says it is ready.

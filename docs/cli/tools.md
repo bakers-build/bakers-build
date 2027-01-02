@@ -74,8 +74,8 @@ Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and ret
 | `bakers_thread_update` | `thread`; any of `title`, `ticket`, `context` | `ticket` and `context` only while `new`, `""` clears |
 | `bakers_thread_delete` | `thread` | Delete it, `new` or `ended`, with its runs; returns a kept `worktree` |
 | `bakers_label_list` | `workspace`; optional `query` | A workspace's labels |
-| `bakers_ticket_read` | `ticket` (identifier or UUID); optional `newest` (default 2), `types` | A ticket with canonical `url`, stored `origin`, `created`, `changed`, `import`, `priority`, `reviewers` and `assignee` (see below), its `newest` comments per `types`, oldest first; `comment_facets`: per comment `type` and `author`, the `count` and `newest` time of all readable comments; and `deployments`: each ship ticket that carries it, with its `identifier` and `environments` |
-| `bakers_comment_read` | `ticket`; optional `ids`, `type`, `author` (lists), `newest` (per type with `type`) | A ticket's readable comments matching every filter, oldest first |
+| `bakers_ticket_read` | `ticket` (identifier or UUID); optional `newest` (default 2), `types` | A ticket with canonical `url`, stored `origin`, `created`, `changed`, `import`, `priority`, `reviewers` and `assignee` (see below), its `newest` comments per `types`, oldest first; `comment_facets`: the `count` and `newest` time of current comments per `type` and `author`; and `deployments`: each ship ticket that carries it, with its `identifier` and `environments` |
+| `bakers_comment_read` | `ticket`; optional `ids`, `type`, `author` (lists), `newest` (per type with `type`) | A ticket's [current](/skills-and-workflows/workflow-reference#replaced-comments) comments matching every filter, oldest first; `ids` also finds replaced ones |
 | `bakers_ticket_search` | `query`, `branch_name` or `filters`/`facets`; optional `project` | Tickets by text, branch or [filters](/cli/ticket-search) |
 | `bakers_ticket_list` | `project` (UUID); `limit`, `offset`; optional `closed` (bool), `sort` (`id` or `-changed`) | Readable tickets, closed ones too, oldest first: `id` (UUID), `identifier`, `title`, `url`, `origin`, `state`, `links` (`uri`, `title`), `labels` (names), `frozen`, `frozen_at` (ISO 8601 or `null`), `parent` (UUID, `null` when unreadable), `closed`, `ticket_type`, `changed` and `active_run` (`id`, `state` or `null`) |
 | `bakers_ticket_create` | `title`, `workflow`, `project`; optional `description`, `type`, `recipe`, `parent`, `branch_name`, `base_branch`, `assignee`, `reviewers` (user UUIDs), `blocked_by`, `priority`, `origin` | Returns `title`, `url` and `origin` too. Ineligible people are skipped |
@@ -87,7 +87,7 @@ Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and ret
 | `bakers_run_list` | `ticket`; `restartable` also `machine_id` or `conductor` | A ticket's runs, or [Restart runs](/addons/bakers-ui/tickets#restart-a-ticket) candidates |
 | `bakers_activity_list` | `ticket` or `project` | Its activity feed |
 | `bakers_change_list` | optional `last` (your previous call's number), `limit` (1 to 500) | [Changes](/cli/changes) since `last`; `full_read` when over 30 days old |
-| `bakers_comment_create` | `ticket`, `type`, `body` | Create a comment |
+| `bakers_comment_create` | `ticket`, `type`, `body`; optional `replaces` | Create or [replace](/skills-and-workflows/workflow-reference#replaced-comments) a comment |
 | `bakers_metric_write` | `ticket`, `name`, `rows`; optional `label` | [Ticket metrics](/skills-and-workflows/ticket-metrics) |
 | `bakers_run_cancel` | `ticket`, `machine_id` or `runs`, `reason` | Cancel a ticket's active runs, your machine's, or the given `runs` (all or nothing) |
 | `bakers_ticket_restart` | `tickets`, `reason` | Restart tickets as they are now |
@@ -96,7 +96,7 @@ Paged lists take `limit` (1 to 100, default 50) and `offset` (default 0) and ret
 | `bakers_milestone_*` | | [Milestones](/cli/billing-sheet-tools#milestones) |
 | `bakers_billing_account_*`, `bakers_billing_sheet_*`, `bakers_worklog_billing_list`, `bakers_billing_hours`, `bakers_worklog_report` | | [Billing](/cli/billing-sheet-tools) |
 
-`bakers tools` lists what you may call. Missing types, recipes and labels are created.
+`bakers tools` lists yours. Missing types, recipes and labels are created.
 
 ## Writing tickets and comments
 
@@ -112,18 +112,18 @@ Read, create and update return `reviewers: [{uuid, name, mail}]` and `assignee: 
 
 `base_branch` is a git branch name, unchecked against the repository; unset, it is the parent's `branch_name`, else the project's default branch, else `main`. Set it only when the requester asked for it. A ticket with a parent takes none: both together are refused, except pairs already stored. Update refuses `base_branch` and `parent` during a run, in `review` or closed.
 
-Conventional comment types and who writes them: [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments.
+Comment types and writers: [Follow a ticket](/get-started/daily-work/follow-a-ticket). A run's own identity may comment only on the ticket it claimed and that ticket's descendants; an identity whose rank lets it edit the ticket is exempt. Reads never show unpublished comments.
 
-File uploads, template edits: web application.
+File uploads, template edits: web.
 
 ## Examples
 
 ```sh
-# what the server offers, and the arguments one tool takes
+# the tools, and one tool's arguments
 bakers tools
 bakers tools tool_api__bakers_ticket_create --schema
 
-# a ticket with every comment
+# a ticket
 bakers tools tool_api__bakers_ticket_read --data '{"ticket":"<identifier>"}'
 
 # the projects of a workspace, on another connection

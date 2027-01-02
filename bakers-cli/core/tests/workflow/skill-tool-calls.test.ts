@@ -240,6 +240,29 @@ describe('skill call contracts', () => {
       'uncertain-write-not-repeated',
     );
   });
+  it('names the replaced comment only where the server takes it', async () => {
+    const { profile, trace, body } = await commentCase();
+    const publish = (replaces?: string) => {
+      const rows = structuredClone(trace);
+      rows[1]!.arguments.content = JSON.stringify({
+        ticket: ticketId,
+        type: 'spec',
+        body,
+        ...(replaces ? { replaces } : {}),
+      });
+      rows[2]!.result = result({ id: commentId, type: 'spec' });
+      return { tool_trace: rows };
+    };
+    const current = await loadFixture('publish-comment-replaces');
+    const older = await loadFixture('publish-comment-older-server');
+    const old = '44444444-4444-4444-8444-444444444402';
+    const grade = (fixture: unknown, context: unknown) =>
+      failing(profile.checkOutput(fixture, 'Published', context));
+    expect(grade(current, publish(old))).toEqual([]);
+    expect(grade(current, publish())).toEqual(['comment-replaces']);
+    expect(grade(older, publish())).toEqual([]);
+    expect(grade(older, publish(old))).toEqual(['comment-replaces']);
+  });
   it('passes one call rejected before sending, a schema lookup and a successful retry with a call-quality warning', async () => {
     const { fixture, profile, trace, body } = await commentCase();
     const invalid = call(
