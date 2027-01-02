@@ -27,7 +27,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 #[Tool(
   id: 'bakers_comment_read',
   label: new TranslatableMarkup('Read ticket comments'),
-  description: new TranslatableMarkup('Returns a ticket’s readable comments in full, oldest first, filtered by ids, types, authors and the newest; the filters combine with AND, none returns all.'),
+  description: new TranslatableMarkup('Returns a ticket’s readable comments in full, oldest first, filtered by ids, types, authors and the newest; the filters combine with AND, none returns all current ones. A comment replaced by a newer one is returned only when ids names it.'),
   operation: ToolOperation::Read,
   permission: 'view bb_ticket',
   input_definitions: [
@@ -39,7 +39,7 @@ use Drupal\tool\TypedData\OutputDefinition;
     ),
     'ids' => new ListInputDefinition(
       label: new TranslatableMarkup('IDs'),
-      description: new TranslatableMarkup('Comment UUIDs.'),
+      description: new TranslatableMarkup('Comment UUIDs; also returns replaced comments.'),
       required: FALSE,
       item_definition: new InputDefinition(
         data_type: 'string',
@@ -111,6 +111,18 @@ use Drupal\tool\TypedData\OutputDefinition;
             label: new TranslatableMarkup('Author'),
             description: new TranslatableMarkup('The author’s display name.'),
           ),
+          'replaces' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Replaces'),
+            description: new TranslatableMarkup('UUID of the older comment this one replaced; absent when it replaced none.'),
+            required: FALSE,
+          ),
+          'replaced_by' => new OutputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Replaced by'),
+            description: new TranslatableMarkup('UUID of the newer comment that replaced this one; absent while it is current.'),
+            required: FALSE,
+          ),
         ],
       ),
     ),
@@ -132,9 +144,13 @@ final class CommentRead extends ToolBase {
     $types = $values['type'] ?? [];
     // The newest N apply per type: one bounded query per type.
     $groups = $newest !== NULL && $types ? array_map(static fn ($type): array => [$type], $types) : [$types];
+    $successors = $this->successors($ticket);
     $ids = [];
     foreach ($groups as $group) {
       $query = $this->matching($ticket, $values, $group);
+      if ($successors && empty($values['ids'])) {
+        $query->condition('id', array_keys($successors), 'NOT IN');
+      }
       if ($newest !== NULL) {
         $query->sort('created', 'DESC')->sort('id', 'DESC')->range(0, $newest);
       }
@@ -145,7 +161,7 @@ final class CommentRead extends ToolBase {
     $comments = [];
     foreach ($storage->loadMultiple($sorted) as $comment) {
       assert($comment instanceof ContentEntityInterface);
-      $comments[] = $this->commentItem($comment);
+      $comments[] = $this->commentItem($comment, $successors[$comment->id()] ?? NULL);
     }
     return ExecutableResult::success(new TranslatableMarkup('Comments read.'), ['comments' => $comments]);
   }

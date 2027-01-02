@@ -97,6 +97,29 @@ final class TicketReadToolTest extends BakersToolTestBase {
   }
 
   /**
+   * Replaced comments count neither as newest nor in the facets.
+   */
+  public function testReplacedCommentsAreLeftOut(): void {
+    $ticket = $this->ticket('TR-10');
+    $spec = $this->comment($ticket, 'spec', 1000);
+    $old = $this->comment($ticket, 'plan', 2000);
+    $new = $this->comment($ticket, 'plan', 3000, ['replaces' => $old->id()]);
+
+    $out = $this->outputs($this->runTool('bakers_ticket_read', ['ticket' => $ticket->getIdentifier()]));
+
+    self::assertSame([$spec->uuid(), $new->uuid()], array_column($out['comments'], 'id'));
+    self::assertArrayNotHasKey('replaces', $out['comments'][0]);
+    self::assertSame($old->uuid(), $out['comments'][1]['replaces']);
+    self::assertSame([
+      'type' => [
+        ['value' => 'plan', 'count' => 1, 'newest' => date('c', 3000)],
+        ['value' => 'spec', 'count' => 1, 'newest' => date('c', 1000)],
+      ],
+      'author' => [['value' => 'actor', 'count' => 2, 'newest' => date('c', 3000)]],
+    ], $out['comment_facets']);
+  }
+
+  /**
    * Types select the newest `newest` readable comments per named type.
    */
   public function testTypesSelectNewestPerType(): void {

@@ -163,6 +163,9 @@ services:
   bb_core.ticket_run_summary:
     class: Drupal\bb_core\Run\TicketRunSummary
     arguments: ['@entity_type.manager', '@bb_core.date', '@current_user']
+  bb_core.comment_replacements:
+    class: Drupal\bb_core\Ticket\CommentReplacements
+    arguments: ['@entity_type.manager']
   bb_core.ticket_documents:
     class: Drupal\bb_core\Ticket\TicketDocuments
     arguments: ['@entity_type.manager', '@request_stack']

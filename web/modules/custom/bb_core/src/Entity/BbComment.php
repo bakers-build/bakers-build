@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bb_core\Entity;
 
 use Drupal\Core\Entity\Attribute\ContentEntityType;
+use Drupal\Core\Cache\Cache;
 use Drupal\bb_core\Form\BbContentEntityDeleteForm;
 use Drupal\Core\Entity\EntityPublishedTrait;
 use Drupal\Core\Entity\EntityStorageInterface;
@@ -19,6 +20,7 @@ use Drupal\bb_core\Form\BbContentEntityFormBase;
 use Drupal\bb_core\ListBuilder\BbCommentListBuilder;
 use Drupal\bb_core\Workflow\ReviewTransitionHandler;
 use Drupal\bb_core\Routing\BbCommentRouteProvider;
+use Drupal\bb_core\Storage\BbCommentStorageSchema;
 use Drupal\user\EntityOwnerInterface;
 use Drupal\user\EntityOwnerTrait;
 use Drupal\views\EntityViewsData;
@@ -46,6 +48,7 @@ use Drupal\views\EntityViewsData;
   ],
   handlers: [
     'access' => BbCommentAccessControlHandler::class,
+    'storage_schema' => BbCommentStorageSchema::class,
     'view_builder' => EntityViewBuilder::class,
     // Narrowed to the account's OG read scope by
     // WorkspaceReadScopeSubscriber.
@@ -76,7 +79,7 @@ use Drupal\views\EntityViewsData;
   admin_permission: 'administer bakers',
   permission_granularity: 'entity_type',
   base_table: 'bb_comment',
-  constraints: ['BbReviewComment' => []],
+  constraints: ['BbReviewComment' => [], 'BbCommentReplaces' => []],
 )]
 final class BbComment extends BbContentEntityBase implements BbCommentInterface, EntityOwnerInterface {
 
@@ -106,6 +109,38 @@ final class BbComment extends BbContentEntityBase implements BbCommentInterface,
   public function preSave(EntityStorageInterface $storage): void {
     parent::preSave($storage);
     \Drupal::service(ReviewTransitionHandler::class)->prepareSave($this);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function postSave(EntityStorageInterface $storage, $update = TRUE): void {
+    parent::postSave($storage, $update);
+    self::invalidateReplaced([$this, $this->getOriginal()]);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function postDelete(EntityStorageInterface $storage, array $entities): void {
+    parent::postDelete($storage, $entities);
+    self::invalidateReplaced($entities);
+  }
+
+  /**
+   * Clears the rendered comments whose replaced state these comments decide.
+   *
+   * @param array<\Drupal\Core\Entity\EntityInterface|null> $comments
+   *   The saved or deleted comments.
+   */
+  private static function invalidateReplaced(array $comments): void {
+    $tags = [];
+    foreach ($comments as $comment) {
+      if ($comment instanceof self && !$comment->get('replaces')->isEmpty()) {
+        $tags[] = 'bb_comment:' . $comment->get('replaces')->target_id;
+      }
+    }
+    Cache::invalidateTags($tags);
   }
 
   /**
@@ -167,6 +202,12 @@ final class BbComment extends BbContentEntityBase implements BbCommentInterface,
       ->setDisplayOptions('form', ['type' => 'string_textfield', 'weight' => 3])
       ->setDisplayConfigurable('view', TRUE)
       ->setDisplayOptions('view', ['type' => 'string', 'label' => 'inline', 'weight' => 0]);
+    // On the newer comment, so that the replaced one is never written. Set once,
+    // on create: see BbCommentAccessControlHandler::checkFieldAccess().
+    $fields['replaces'] = BaseFieldDefinition::create('entity_reference')
+      ->setLabel(new TranslatableMarkup('Replaces'))
+      ->setDescription(new TranslatableMarkup('The older comment of the same ticket and type that this one replaces. Only a new comment can set it.'))
+      ->setSetting('target_type', 'bb_comment');
     $created = $fields['created'];
     assert($created instanceof BaseFieldDefinition);
     $created

@@ -83,6 +83,9 @@ final class BbCommentAccessControlHandler extends EntityAccessControlHandler {
           ->cachePerPermissions();
       }
     }
+    if ($operation === 'edit' && $field_definition->getName() === 'replaces' && $items?->getEntity()->isNew() === FALSE) {
+      return AccessResult::forbidden('A comment names the one it replaces only when it is created.');
+    }
     return parent::checkFieldAccess($operation, $field_definition, $account, $items);
   }
 

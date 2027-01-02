@@ -83,6 +83,31 @@ final class EntityDeleteRulesTest extends KernelTestBase {
   }
 
   /**
+   * Deleting one side of a replacement keeps the other, without the mark.
+   */
+  public function testCommentDetachesFromItsSuccessor(): void {
+    $ticket = $this->ticket();
+    $make = fn (array $values = []): ContentEntityInterface => $this->make('bb_comment', $values + [
+      'ticket_id' => $ticket->id(),
+      'body' => ['value' => 'x', 'format' => 'bb_rich'],
+    ]);
+    $old = $make();
+    $new = $make(['replaces' => $old->id()]);
+    $newest = $make(['replaces' => $new->id()]);
+
+    $old->delete();
+    $this->assertTrue($this->reload($new)?->get('replaces')->isEmpty());
+
+    $newest->delete();
+    $this->assertNotNull($this->reload($new));
+
+    // The ticket still takes a chain of comments with it.
+    $make(['replaces' => $new->id()]);
+    $ticket->delete();
+    $this->assertSame([], $this->container->get('entity_type.manager')->getStorage('bb_comment')->loadMultiple());
+  }
+
+  /**
    * A ticket takes its comments and runs with it and detaches the rest.
    */
   public function testTicketCascadesCommentsAndRunsAndDetachesTickets(): void {
