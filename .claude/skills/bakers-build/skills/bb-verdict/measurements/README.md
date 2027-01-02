@@ -19,6 +19,7 @@ measurements/
     review-quality.json  ← example B (different value set)
     job-rating.json
     mr-changes.json
+    code-changes.json    ← with values per area
 ```
 
 ## What a definition is
@@ -37,6 +38,10 @@ A definition is a JSON file conforming to `schema.json`. It declares:
   carries `name` + `label` (required) and optional `description` / `unit` / `min` / `max` /
   `direction` (`up` = higher better, `down` = lower better, `neutral` = informational).
 
+- **`area_values[]`** (optional) — values measured once more per area, each written as
+  `<id>.<area>.<value_name>`. The areas belong to the measured project, so the definition names
+  none; an untouched area has no row.
+
 `schema.json` is the normative shape. `definitions/spec-quality.json` and
 `definitions/review-quality.json` are two worked examples with **different** value sets — both
 contain `score`, but `spec_quality` also fixes `ac_coverage`/`risk_clarity`/`open_questions`
@@ -45,7 +50,8 @@ while `review_quality` fixes `defects_found`/`rework_bounces`/`coverage_delta`.
 ## Fixed output format
 
 The mapping definition → `bb_metric` rows is deterministic and always the same shape. Each
-value becomes exactly one row, with the **namespaced** name `<id>.<value_name>`:
+value becomes exactly one row, with the **namespaced** name `<id>.<value_name>`, and each area value
+one row per touched area, `<id>.<area>.<value_name>`:
 
 ```json
 { "name": "<id>.<value_name>", "value": <number>, "unit": <unit|null> }
@@ -104,15 +110,18 @@ output format, and the authoring rules. The caller:
 
 The credentialed parent records any supplied `review_quality` measurement before the verdict
 transition; `bb-verdict` returns values only. A retired run loses its write scope.
-`mr_changes` is the exception: the conductor records it itself when it reaps a done ticket that
-has an MR, before the worktree is torn down.
+Two definitions are the exception, the runner measures and writes them itself:
+
+- `mr_changes`: when it reaps a done ticket that has an MR, before the worktree is torn down.
+- `code_changes`: when a review calls the runner tool `code_changes`
+  ([code changes](../../bb-workflow/references/code-changes.md)).
 
 ## How to add a new definition
 
 1. Drop a `definitions/<id>.json`, named in kebab case (`mr-changes.json` for `mr_changes`),
    matching `schema.json` (one `score`, ordered numeric values).
-   **Value `name`s must be unique within the definition** — a duplicate name would emit two rows
-   with the same `<id>.<name>`, the exact ambiguous duplicate the namespace exists to prevent.
+   **Value `name`s must be unique within `values` and within `area_values`** — a duplicate name would emit two rows
+   with the same name, the exact ambiguous duplicate the namespace exists to prevent.
    (The schema cannot express per-name uniqueness; it is an authoring rule the caller checks.)
 2. Validate it against the schema (validator command above). A definition that does not match
    `schema.json` is rejected.

@@ -2086,6 +2086,22 @@ describe('DrupalBbRemote', () => {
     });
   });
 
+  it('replaceTicketMetrics keeps a row without a timestamp, and never sends one as null', async () => {
+    const row = { name: 'job_rating.score', value: '4.0000', unit: null };
+    const get = vi.fn(async () => ({
+      data: { attributes: { metrics: [{ ...row, recorded: null }] } },
+    }));
+    const update = vi.fn(async () => fakeResource('x'));
+    const remote = new DrupalBbRemote(fakeClient({ get, update }));
+
+    await remote.replaceTicketMetrics('t-1', 'code_changes.', []);
+
+    // toStrictEqual: `recorded: undefined` would pass toEqual.
+    expect(update.mock.calls[0]?.[2]).toStrictEqual({
+      attributes: { metrics: [row] },
+    });
+  });
+
   it('markTicketCleanedUp patches cleaned_up only — not state/closed (decoupled from lifecycle)', async () => {
     const update = vi.fn(async () => fakeResource('x'));
     const api = fakeClient({ update });

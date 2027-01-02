@@ -77,6 +77,8 @@ export interface ToolServerOptions {
   hosts?: string[];
   /** Reads a ticket from the server by uuid, else identifier; calls naming a ticket get it as `currentTicket`. */
   readTicket?: (ticket: RunTicket) => Promise<RunTicket>;
+  /** Measures and stores the ticket's changed code; serves `codeChanges` to calls naming a ticket. */
+  codeChanges?: (ticket: RunTicket, worktreePath: string) => Promise<string>;
   /** Starts the tool gateway; default a detached process. Tests run one in-process. */
   spawnGateway?: SpawnGateway;
 }
@@ -182,12 +184,18 @@ export async function startToolServer(
 
   const withReader = (binding: ToolBinding): ToolBinding => {
     const { ticket } = binding;
-    const { readTicket, siteTools } = options;
+    const { readTicket, siteTools, codeChanges } = options;
     const own = ticket?.uuid ?? ticket?.identifier;
     return {
       ...binding,
       ...(readTicket && ticket
         ? { currentTicket: () => readTicket(ticket) }
+        : {}),
+      ...(readTicket && codeChanges && ticket
+        ? {
+            codeChanges: async () =>
+              codeChanges(await readTicket(ticket), binding.worktreePath),
+          }
         : {}),
       // Bypasses the proxy's entry-link guard on purpose: only the run's own ticket, only links.
       ...(siteTools && own

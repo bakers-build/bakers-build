@@ -65,10 +65,15 @@ See [UI actions and messages](/addons/build/messages). Local CLI access and tick
 | `ports_status()` | Return tunnel rows with service, status, local origin and URL. |
 | `ports_reap()` | Remove routes for vanished worktrees or services. |
 | `provision_up(profile?)` | Run the project's configured provisioning hook/profile, when present. |
+| `code_changes()` | Count the ticket branch's changed code per area and store it on the ticket. |
 
 [Ports](/addons/ports) owns transport prerequisites and public-exposure limits. [Provisioning hooks](/provision/add-lifecycle-hooks#provision-on-an-agent-s-request) own profile configuration. A runtime addon can add its own tools.
 
 `provision_up` runs for up to 30 minutes and returns the exit code plus the last 64 KB of output; nonzero exit is an error. The command outlives the caller; another call for the same running worktree/profile joins it.
+
+### Count changed code
+
+`code_changes` is offered to every ticket run, without configuration. It compares the branch with the merge base of the ticket's base branch, replaces the ticket's `code_changes.` [metrics](/skills-and-workflows/ticket-metrics#measurement-definitions) and returns the commit, the base and a Markdown table per [code area](/configuration/project/code-areas). In an isolated run it measures the commits of the last `forge_push`. Without a change it returns no table and removes earlier rows. If the metrics cannot be stored, the table still comes back, with the reason.
 
 ## Site tools
 

@@ -17,21 +17,79 @@ const VALUES: [keyof MrChanges, string][] = [
   ['deletions', 'lines'],
 ];
 
-/** Sums `git diff --numstat` output; a binary file (`-`) counts as 0 lines. */
-export function parseNumstat(text: string): MrChanges {
-  let additions = 0;
-  let deletions = 0;
-  let files = 0;
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    const [added = '', deleted = ''] = line.split('\t');
-    additions += Number(added) || 0;
-    deletions += Number(deleted) || 0;
-    files += 1;
+/** One changed file; a renamed one has its new path, a binary one zero lines. */
+export interface FileChange {
+  path: string;
+  status: 'new' | 'modified' | 'renamed' | 'deleted';
+  additions: number;
+  deletions: number;
+}
+
+/** The changed files between two commits. */
+export interface Diff {
+  base: string;
+  head: string;
+  files: FileChange[];
+}
+
+const STATUS: Record<string, FileChange['status']> = {
+  A: 'new',
+  D: 'deleted',
+  R: 'renamed',
+};
+
+/** Output limit of the diff calls: Node's 1 MiB ends at some thousand files. */
+export const MAX_DIFF_BYTES = 64 * 1024 * 1024;
+
+/**
+ * Reads `git diff --raw --numstat -z`: the raw records (`:… <status>`, path,
+ * for a rename old and new path), then the numstat ones (`<added>\t<deleted>\t<path>`,
+ * for a rename an empty path followed by old and new path).
+ */
+function parseDiff(text: string): FileChange[] {
+  const files = new Map<string, FileChange>();
+  const tokens = text.split('\0');
+  let at = 0;
+  const next = () => tokens[at++] ?? '';
+  while (at < tokens.length) {
+    const record = next();
+    if (!record) continue;
+    if (record.startsWith(':')) {
+      const letter = record.slice(record.lastIndexOf(' ') + 1).charAt(0);
+      if (letter === 'R') next();
+      const path = next();
+      files.set(path, {
+        path,
+        status: STATUS[letter] ?? 'modified',
+        additions: 0,
+        deletions: 0,
+      });
+      continue;
+    }
+    const [added, deleted, ...rest] = record.split('\t');
+    let path = rest.join('\t');
+    if (!path) {
+      next();
+      path = next();
+    }
+    const file = files.get(path);
+    if (!file) throw new Error(`git diff: no status for ${path}`);
+    // A binary file prints `-`.
+    file.additions = Number(added) || 0;
+    file.deletions = Number(deleted) || 0;
   }
+  return [...files.values()];
+}
+
+/** The files' sum. */
+export function sumChanges(files: readonly FileChange[]): MrChanges {
+  const sum = (key: 'additions' | 'deletions') =>
+    files.reduce((total, file) => total + file[key], 0);
+  const additions = sum('additions');
+  const deletions = sum('deletions');
   return {
     score: additions + deletions,
-    files_changed: files,
+    files_changed: files.length,
     additions,
     deletions,
   };
@@ -54,23 +112,35 @@ export function mrChangesRows(v: MrChanges, recorded: number): TicketMetric[] {
  * With `branch`, `worktreePath` is the parent repository and the local branch
  * is measured: an isolated run's workspace has no Git on the host.
  */
+export async function measureDiff(
+  worktreePath: string,
+  baseBranch: string,
+  branch?: string,
+): Promise<Diff> {
+  const git = (...args: string[]) =>
+    exec('git', args, { cwd: worktreePath, maxBuffer: MAX_DIFF_BYTES });
+  await git('fetch', 'origin', '--', baseBranch);
+  const head = (
+    await git(
+      'rev-parse',
+      '--verify',
+      `${branch ? `refs/heads/${branch}` : 'HEAD'}^{commit}`,
+    )
+  ).trim();
+  const base = (
+    await git('merge-base', `refs/remotes/origin/${baseBranch}`, head)
+  ).trim();
+  const out = await git('diff', '--raw', '--numstat', '-z', '-M', base, head);
+  return { base, head, files: parseDiff(out) };
+}
+
+/** The totals of {@link measureDiff}. */
 export async function measureMrChanges(
   worktreePath: string,
   baseBranch: string,
   branch?: string,
 ): Promise<MrChanges> {
-  await exec('git', ['fetch', 'origin', '--', baseBranch], {
-    cwd: worktreePath,
-  });
-  const out = await exec(
-    'git',
-    [
-      'diff',
-      '--numstat',
-      '-M',
-      `origin/${baseBranch}...${branch ? `refs/heads/${branch}` : 'HEAD'}`,
-    ],
-    { cwd: worktreePath },
+  return sumChanges(
+    (await measureDiff(worktreePath, baseBranch, branch)).files,
   );
-  return parseNumstat(out);
 }

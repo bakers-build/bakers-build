@@ -76,6 +76,20 @@
       "type": "boolean",
       "description": "Upload transcripts where the server allows it. Default true."
     },
+    "code_areas": {
+      "description": "Areas the code_changes tool counts a ticket's changed code in: a name and its Git pathspecs (glob mode, relative to the repository root). The first matching area wins. generated adds to the known lock files and is checked first; other holds the rest. Without it every top-level folder is an area.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(?!(other|root)$)[a-z][a-z0-9_]{0,35}$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "$ref": "#/$defs/nonempty"
+        }
+      }
+    },
     "test_accounts": {
       "description": "Accounts testers and agents can log in as, by name. Each logs in through the hooks.links entry named by authenticate.",
       "type": "object",

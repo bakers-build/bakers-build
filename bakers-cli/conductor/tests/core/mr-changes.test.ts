@@ -4,39 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  measureDiff,
   measureMrChanges,
   mrChangesRows,
-  parseNumstat,
 } from '../../src/core/mr-changes.js';
-
-describe('parseNumstat', () => {
-  it('sums added and deleted lines over every changed file', () => {
-    expect(parseNumstat('10\t2\ta.ts\n3\t0\tdocs/b.md\n')).toEqual({
-      score: 15,
-      files_changed: 2,
-      additions: 13,
-      deletions: 2,
-    });
-  });
-
-  it('counts a binary file as one file with zero lines', () => {
-    expect(parseNumstat('-\t-\tlogo.png\n4\t1\ta.ts\n')).toEqual({
-      score: 5,
-      files_changed: 2,
-      additions: 4,
-      deletions: 1,
-    });
-  });
-
-  it('reports zero for an empty diff', () => {
-    expect(parseNumstat('')).toEqual({
-      score: 0,
-      files_changed: 0,
-      additions: 0,
-      deletions: 0,
-    });
-  });
-});
 
 describe('mrChangesRows', () => {
   it('writes the four values in definition order with four decimals and one timestamp', () => {
@@ -117,6 +88,42 @@ describe('measureMrChanges', () => {
       additions: 2,
       deletions: 0,
     });
+  });
+
+  it('lists every changed file once, with its status and lines', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'mr-changes-'));
+    dirs.push(root);
+    const origin = join(root, 'origin.git');
+    const work = join(root, 'work');
+    git(root, 'init', '--bare', '-b', 'develop', origin);
+    git(root, 'clone', '-q', origin, work);
+    git(work, 'config', 'user.email', 't@example.com');
+    git(work, 'config', 'user.name', 't');
+    writeFileSync(join(work, 'old.txt'), 'a\nb\nc\nd\ne\n');
+    writeFileSync(join(work, 'gone.txt'), '1\n2\n');
+    writeFileSync(join(work, 'edit.txt'), 'x\ny\n');
+    git(work, 'add', '.');
+    git(work, 'commit', '-qm', 'base');
+    git(work, 'push', '-q', 'origin', 'develop');
+    const base = git(work, 'rev-parse', 'HEAD').trim();
+    git(work, 'checkout', '-qb', 'feature');
+    git(work, 'mv', 'old.txt', 'new name ü.txt');
+    git(work, 'rm', '-q', 'gone.txt');
+    writeFileSync(join(work, 'edit.txt'), 'x\nz\nz\n');
+    writeFileSync(join(work, 'logo.png'), Buffer.from([0, 1, 2, 0]));
+    git(work, 'add', '.');
+    git(work, 'commit', '-qm', 'feature');
+
+    const diff = await measureDiff(work, 'develop');
+
+    expect(diff.base).toBe(base);
+    expect(diff.head).toBe(git(work, 'rev-parse', 'HEAD').trim());
+    expect([...diff.files].sort((a, b) => (a.path < b.path ? -1 : 1))).toEqual([
+      { path: 'edit.txt', status: 'modified', additions: 2, deletions: 1 },
+      { path: 'gone.txt', status: 'deleted', additions: 0, deletions: 2 },
+      { path: 'logo.png', status: 'new', additions: 0, deletions: 0 },
+      { path: 'new name ü.txt', status: 'renamed', additions: 0, deletions: 0 },
+    ]);
   });
 
   it('never lets git read the base branch as an option', async () => {

@@ -364,7 +364,10 @@ describe('addon inbox discovery (contract 2, BB-661)', () => {
 `,
     );
     const cfg = await loadConductorConfig(file);
-    expect(cfg.tools?.list().map((t) => t.name)).toEqual(['demo_echo']);
+    expect(cfg.tools?.list().map((t) => t.name)).toEqual([
+      'demo_echo',
+      'code_changes',
+    ]);
     expect(
       await cfg.tools?.call('demo_echo', {}, { worktreePath: '/w' }),
     ).toEqual({ text: '/w hi' });

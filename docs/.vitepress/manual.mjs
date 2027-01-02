@@ -204,6 +204,7 @@ export const SIDEBAR = {
       ["Lifecycle hooks", "/configuration/project/hooks"],
       ["Links", "/configuration/project/links"],
       ["Test accounts", "/configuration/project/test-accounts"],
+      ["Code areas", "/configuration/project/code-areas"],
       ["Runners and variants", "/configuration/project/runners-and-variants"],
     ]),
     group("Guides", [
