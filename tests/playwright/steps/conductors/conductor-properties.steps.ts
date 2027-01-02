@@ -7,6 +7,7 @@ import { createBdd } from 'playwright-bdd';
 import { test, expect } from '../../bdd.fixtures';
 import { php } from '../../support/drush';
 import { markDocument } from '../../support/shell';
+import { offers } from '../tickets/ticket-interventions.steps';
 import world from '../../support/contract-world.json';
 
 const { When, Then, After } = createBdd(test);
@@ -77,8 +78,9 @@ Then('the fixture conductor {string} serves the states {string}', async ({}, nam
 
 Then('the conductor offers no Disable or Enable', async ({ page }) => {
   for (const name of ['Disable runner', 'Enable runner']) {
-    await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
+    await expect(offers(page, name)).toHaveCount(0);
   }
+  await expect(page.locator('[data-page-header] [data-action-menu]')).toHaveCount(0);
 });
 
 Then('the fixture conductor {string} administrative edit form answers {int}', async ({ page }, name: string, status: number) => {

@@ -221,6 +221,9 @@ placements:
                 source_id: bb_ticket_interventions
                 source: {  }
               -
+                source_id: bb_conductor_menu
+                source: {  }
+              -
                 source_id: island_placement
                 source:
                   placement: shell_project_favorite

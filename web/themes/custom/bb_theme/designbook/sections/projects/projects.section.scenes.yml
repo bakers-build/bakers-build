@@ -767,8 +767,8 @@ scenes:
       its own — the Activities feed in `main` and one Identity card in
       `inspector` — so the card is not composed here. The screen shows no
       states, status, last seen or load (heartbeat values; states set at
-      registration). Sample record 1 is inactive, so the footer below the card
-      offers Enable runner.
+      registration). Sample record 1 is inactive, so the page header's action
+      menu offers Enable runner.
     items:
       - scene: design-system:shell
         with:
@@ -782,6 +782,13 @@ scenes:
                       title: cw · framework
                       description: Runner · the claim-and-dispatch loop
                     slots:
+                      actions:
+                        component: bb_theme:action_menu
+                        props:
+                          label: Actions for cw · framework
+                          items:
+                            - label: Enable runner
+                              url: '#activity'
                       tabs:
                         component: bb_theme:tabs
                         props:
@@ -800,8 +807,8 @@ scenes:
     section: projects
     docs: >-
       THE ACTIVE RUNNER Overview. Same chrome as `conductor-detail-overview`,
-      selected on sample id 2, which is active, so the footer below its Identity
-      card offers Disable runner.
+      selected on sample id 2, which is active, so the page header's action menu
+      offers Disable runner.
     items:
       - scene: design-system:shell
         with:
@@ -815,6 +822,13 @@ scenes:
                       title: mvd · shop
                       description: Runner · the claim-and-dispatch loop
                     slots:
+                      actions:
+                        component: bb_theme:action_menu
+                        props:
+                          label: Actions for mvd · shop
+                          items:
+                            - label: Disable runner
+                              url: '#activity'
                       tabs:
                         component: bb_theme:tabs
                         props:

@@ -1,5 +1,5 @@
 (
-  /* THE MACHINE ROW (views.view.conductors, display machine_conductors): name, status, the unlinked project and the last heartbeat. */
+  /* THE MACHINE ROW (views.view.conductors, display machine_conductors): name, status, the unlinked project, the last heartbeat and the menu that disables or enables the runner. */
   $fields := $;
   [
     {
@@ -7,6 +7,7 @@
       "slots": {
         "headline": { "component": "bb_theme:list-cell", "props": { "key": "label", "primary": true, "fallback": "(unnamed)" }, "slots": { "value": $fields.label } },
         "meta": [{ "component": "bb_theme:list-cell", "props": { "key": "status" }, "slots": { "value": { "component": "bb_theme:badge", "props": { "dot": true, "tone": $fields.status_tone, "label": $fields.status_label } } } }, { "component": "bb_theme:list-cell", "props": { "key": "project_id" }, "slots": { "value": $fields.project_label } }],
+        "right": { "component": "bb_theme:action_menu", "props": { "label": "Actions for " & ($fields.label ? $fields.label : "(unnamed)"), "items": [{ "label": $fields.active = false ? "Enable runner" : "Disable runner", "url": "#activity" }] } },
         "right_meta": { "component": "bb_theme:list-cell", "props": { "key": "last_seen", "caption": "Last heartbeat" }, "slots": { "value": $fields.last_seen } }
       }
     }

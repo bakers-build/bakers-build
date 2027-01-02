@@ -4,7 +4,7 @@
  * The entity detail page: one `canvas` whose `main` is the
  * Activities zone (the `activities` view block with its Refresh button) and whose `inspector` holds one
  * surface `inspector` with one `zone` — the activities of this conductor's runs beside one
- * Identity card (`identity` form: label) with Disable/Enable in the surface footer. The
+ * Identity card (`identity` form: label) with Restart runs and Delete in the footer. The
  * page shows no states, status, last seen or load (heartbeat values; states set at registration).
  *
  * THE SHIPPED YAML IS THE SAVED FORM (see README.md): `content` and `hidden`

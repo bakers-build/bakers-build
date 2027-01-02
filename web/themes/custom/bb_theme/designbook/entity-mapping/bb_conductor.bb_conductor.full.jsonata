@@ -6,9 +6,10 @@
      `inspector`: one surface with one card —
        Identity        editable label (Save) plus read-only Conductor ID,
                        Project, Machine and Owner.
-     The surface footer, below that card = Disable conductor when active,
-     Enable conductor when not. States, status, last seen and load are not
-     shown (heartbeat values; states set at registration).
+     The surface footer, below that card = Restart runs. Disable and Enable
+     runner are in the page header's action menu, which the scene owns.
+     States, status, last seen and load are not shown (heartbeat values;
+     states set at registration).
 
      Drupal fills the Activities zone (the `activities` view), the
      Identity card (the shared detail-card `entity_form`) and the footer
@@ -26,7 +27,6 @@
   $machines := { "1": "cw · laptop" };
   $owners := { "1": "Christian Wiedemann", "3": "Marieke van Dijk" };
   $activities := $exists($lookup($activityRows, $c.id)) ? $lookup($activityRows, $c.id) : [];
-  $active := $c.active != false;
   $conductorId := $c.conductor_id ? $c.conductor_id : ($c.machine_id and $c.conductor_name ? $c.machine_id & "/" & $c.conductor_name : undefined);
   $or := function ($v) { $v ? $v : "—" };
   $zone := function ($heading, $content) {
@@ -62,7 +62,7 @@
                 & "<br>Owner: " & $or($lookup($owners, $c.owner_user_id))
                 & "<br>Save")
             ],
-            "footer": $active ? "Disable runner" : "Enable runner"
+            "footer": "Restart runs"
           }
         }
       ]

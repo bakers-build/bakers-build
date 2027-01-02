@@ -7,6 +7,7 @@ namespace Drupal\bb_core\Form;
 use Drupal\Core\Entity\EntityForm;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\bb_core\Conductor\ActivitySwitch;
 use Drupal\bb_core\Entity\BbConductorInterface;
@@ -17,8 +18,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * Confirms Disable conductor or Enable conductor.
  *
- * Opened from the Overview's Properties footer, as a dialog with JavaScript
- * and as a plain page without it. The page writes nothing; only the confirm
+ * Opened from the runner's action menu, as a dialog with JavaScript and as a
+ * plain page without it. The page writes nothing; only the confirm
  * submit does, after re-reading the conductor. The posted action names the
  * target value and the value it was rendered from, so a stale or repeated
  * confirm never toggles back. Deactivation consequences (reassignment, no
@@ -96,8 +97,10 @@ final class BbConductorActionForm extends EntityForm {
       '#component' => 'bb_theme:button',
       '#props' => [
         'label' => (string) ($active ? $this->t('Keep enabled') : $this->t('Keep disabled')),
-        'href' => $conductor->toUrl()->toString(),
+        'href' => ($this->getRequest()->query->has('destination') ? $this->returnUrl() : $conductor->toUrl())->toString(),
         'variant' => 'ghost',
+        // island.dialog.js closes on Esc and the close control through this.
+        'attributes' => new Attribute(['data-dialog-cancel' => 'data-dialog-cancel']),
       ],
       '#weight' => 0,
     ];

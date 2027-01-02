@@ -1,8 +1,8 @@
 @feature:conductor-properties
 Feature: A conductor owner edits a conductor on its Settings and disables it on its Overview
   The conductor Overview is a detail page: Activities beside one read-only
-  Identity card, with Disable or Enable below it. The page shows none of the
-  conductor's status, last seen and load: the heartbeat writes them. The
+  Identity card, with Disable or Enable in the page header's menu. The page
+  shows none of the conductor's status, last seen and load: the heartbeat writes them. The
   owner's Settings tab edits the label, served states, assignment and autostart, and
   offers Delete to whoever may delete it, the instance admin; the owner disables or enables the conductor through a
   confirmation. A peer only reads the card and gets no Settings. There is no
@@ -50,8 +50,13 @@ Feature: A conductor owner edits a conductor on its Settings and disables it on 
     When I visit the fixture conductor "conductor.properties"
     And I open "Disable runner"
     Then a dialog asks "stops receiving new assignments"
-    When I choose "Keep enabled" in the dialog
-    Then the fixture conductor "conductor.properties" is active
+    When I close the dialog with its close button
+    And I open "Disable runner"
+    And I press Escape in the dialog
+    And I open "Disable runner"
+    And I choose "Keep enabled" in the dialog
+    Then the address is the page of the fixture conductor "conductor.properties"
+    And the fixture conductor "conductor.properties" is active
     When I open "Disable runner"
     And I choose "Disable runner" in the dialog
     Then the fixture conductor "conductor.properties" is inactive
