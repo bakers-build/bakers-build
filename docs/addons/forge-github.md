@@ -13,6 +13,7 @@ Create a GitHub App in the organization or account that owns the repository and 
 | Contents | Read and write |
 | Pull requests | Read and write |
 | Actions | Read and write |
+| Workflows | Read and write, for `forge_release_notes` |
 | Checks | Read |
 | Commit statuses | Read |
 | Metadata | Read |
@@ -59,7 +60,7 @@ Start the runner and let a run call `forge_checks` with `ref: 'main'`: it lists 
 - `run_id`, `job_id` and `run_started_at` come from the commit's workflow runs (Actions: Read, also for `forge_job_log`); a check outside GitHub Actions and a commit status carry `null`, here and below.
 - `job_status` tells queued from running, `started_at` is the job's own start, `step` the running step.
 - `forge_rerun_failed` reruns a workflow run's failed jobs, which needs Actions: Read and write. With Actions: Read, only that is refused.
-- `forge_release_notes` needs Contents: Read and write, plus Workflows: Read and write if the release's commit changes workflow files. Immutable releases work too.
+- `forge_release_notes` needs Workflows only if the release's commit changes workflow files, else just Contents. Immutable releases work too.
 - Required checks come from the base branch's rulesets and branch protection; one not reported yet counts as `missing` and blocks the merge.
 - Private repositories without GitHub Pro have no branch rules (403): [every check counts](/addons/forge#tools). Any other 403 fails.
 - The source branch is deleted after a verified merge, only when the merge rule asks and no open PR targets it.

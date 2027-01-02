@@ -6,7 +6,7 @@ description: Recipe for tickets of type ship — bring a frozen batch to one tar
 # Ship
 
 The ticket's `environments` entry is the target (`branch`, `base_url`), `base_branch` the source.
-`main` is the **release environment**. The **deploy steps** need its `base_url`.
+`main` is the **release environment**. **Deploy steps** run only for a target with a `base_url`.
 WORKFLOW.md's `## bb-phase-work` *Ship* hint names the **version command** and the **npm
 package**. Missing ones are **skipped**; plan and summary say which and why.
 
@@ -62,7 +62,7 @@ Skip the remote base check. On `branch_name` (`release/<identifier>`):
    release in `links` once `forge_release_notes` without `body` returns it (unsupported: its page);
    with an npm package, verify `x.y.z` is published.
 6. Wrong or incomplete notes, this ticket's own release only: read with `forge_release_notes`, send
-   the full `body`, compare the returned text. Back from review for the notes alone: only this.
+   the full `body`, compare the returned text. Review returned only the notes: only this.
 
 ### bb-phase-transition
 
@@ -78,4 +78,4 @@ target responding after deploy steps. Release environment, unless skipped: tag
 
 ### bb-phase-transition
 
-Nothing left to merge. `OK`: `done`.
+Nothing to merge. `OK`: `done`.
