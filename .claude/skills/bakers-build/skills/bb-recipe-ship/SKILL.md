@@ -37,7 +37,9 @@ which and why.
 ### bb-phase-deliver
 
 One `plan` comment, no `spec` or `test`: target, frozen SHA, batch, gate status, skipped steps
-and, on the release environment, version and notes draft. Approval authorizes that release and
+and, on the release environment, version, notes draft and the `### Known open issues` draft. Beside
+that draft, name each open review finding of the batch that affects users and is left out, with its
+reason in the plan's own words; a link only supports the reason. Approval authorizes that release and
 version. Push only a step 5 fix before it.
 
 ## bb-state-working
@@ -51,7 +53,8 @@ A ship ticket builds nothing: skip the remote base check. On `branch_name`
 ### bb-phase-deliver
 
 1. Open one merge request with `forge_pr_upsert` into `target_branch`, titled
-   `chore(release): x.y.z` with the approved version, else `chore(ship): <target branch>`. Call
+   `chore(release): x.y.z` with the approved version, else `chore(ship): <target branch>`; on the
+   release environment its body carries the plan's `### Known open issues`. Call
    `forge_checks` until `overall` is `success`, then `forge_merge` (target's merge rule; `main`:
    merge commit, source kept). The frame's merge never runs here;
    nothing merges back into the source.
@@ -61,8 +64,11 @@ A ship ticket builds nothing: skip the remote base check. On `branch_name`
 4. Record the batch, always: `bakers_ticket_update` this ticket only with `referenced_tickets_add`.
 5. Release environment: once the `release` job tagged `vx.y.z` on the frozen SHA (its release
    carries the merge request's `### Upgrade notes` and `### Known open issues`), link the forge's
-   release in `links` once the frame's release-read operation verifies
-   it; with an npm package, verify `x.y.z` is published.
+   release in `links` once `forge_release_notes` without `body` returns it (unsupported on this
+   forge: its release page); with an npm package, verify `x.y.z` is published.
+6. Notes of this ticket's own release missing something or wrong: correct them with
+   `forge_release_notes`. Read without `body`, send the full corrected text as `body`, then compare
+   the returned text with it. Back from review for the notes alone: run only this step.
 
 ### bb-phase-transition
 
