@@ -3,7 +3,8 @@
 All that working shows, in full, never a link.
 
 - **Next action**:
-  - `OK`, `verdict`, `merge` or an acceptance waits: one decision covering the waiting gates. Ask to do the checks due
+  - `OK`, `verdict`, `merge` or an acceptance waits: one decision covering the waiting gates, with the
+    [proposed rating](../retrospective.md). Ask to do the checks due
     before the merge first; name suites that run only after it; offer a follow-up ticket for open findings.
   - Other `OK`: a person's open check is their task; else nothing, the merge follows.
   - `Not OK`, no label or a waiting `criterion` gate: that decision, with any proposed wording; else

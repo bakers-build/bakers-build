@@ -793,6 +793,119 @@ describe('forge-github', () => {
     expect(f.calls.some((c) => c.method === 'DELETE')).toBe(false);
   });
 
+  const RELEASE = {
+    id: 9,
+    tag_name: 'v1.2.0',
+    html_url: 'https://github.com/acme/shop/releases/tag/v1.2.0',
+    body: 'old',
+    draft: false,
+    immutable: true,
+  };
+  const OWN = {
+    id: 9,
+    tag: 'v1.2.0',
+    url: RELEASE.html_url,
+    body: 'old',
+    sha: 'abc',
+    immutable: true,
+  };
+
+  it('reads the published release of a tag with the commit the tag points to', async () => {
+    const f = fakeFetch({
+      'GET /repos/acme/shop/releases/tags/v1.2.0': () => RELEASE,
+      'GET /repos/acme/shop/commits/tags%2Fv1.2.0': () => ({ sha: 'abc' }),
+      'GET /repos/acme/shop/releases/tags/draft': () => ({
+        ...RELEASE,
+        draft: true,
+      }),
+      'GET /repos/acme/shop/releases/tags/a%2Fb': () => ({
+        ...RELEASE,
+        tag_name: 'a/b',
+        body: null,
+        immutable: undefined,
+      }),
+      'GET /repos/acme/shop/commits/tags%2Fa%2Fb': () => ({ sha: 'def' }),
+    });
+    const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
+    expect(await b.release('v1.2.0')).toEqual(OWN);
+    expect(await b.release('a/b')).toMatchObject({
+      tag: 'a/b',
+      body: '',
+      sha: 'def',
+      immutable: false,
+    });
+    expect(await b.release('v9')).toBeUndefined();
+    expect(await b.release('draft')).toBeUndefined();
+  });
+
+  it('lists the heads of merged PRs of exactly this branch and base', async () => {
+    const row = (sha: string, over: Record<string, unknown> = {}) => ({
+      ...PULL,
+      head: { ref: 'release/bb-7', sha },
+      base: { ref: 'main' },
+      merged_at: '2027-01-01T00:00:00Z',
+      ...over,
+    });
+    const f = fakeFetch({
+      'GET /repos/acme/shop/pulls': () => [
+        row('merged'),
+        row('closed', { merged_at: null }),
+        row('other-head', { head: { ref: 'release/bb-8', sha: 'x' } }),
+        row('other-base', { base: { ref: 'next' } }),
+      ],
+    });
+    const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
+    expect(await b.mergedHeads('release/bb-7', 'main')).toEqual(['merged']);
+    expect(f.calls.at(-1)?.path).toBe(
+      '/repos/acme/shop/pulls?state=closed&head=acme%3Arelease%2Fbb-7&base=main&per_page=100',
+    );
+  });
+
+  it('sends only the text of a release, and keeps another release the latest', async () => {
+    let latest = { id: 9 };
+    const f = fakeFetch({
+      'GET /repos/acme/shop/releases/latest': () => latest,
+      'PATCH /repos/acme/shop/releases/9': () => RELEASE,
+    });
+    const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
+    await b.updateReleaseBody(OWN, 'new');
+    latest = { id: 10 };
+    await b.updateReleaseBody(OWN, 'new');
+    expect(
+      f.calls.filter((c) => c.method === 'PATCH').map((c) => c.body),
+    ).toEqual([{ body: 'new' }, { body: 'new', make_latest: 'false' }]);
+  });
+
+  it('names the immutable release, the permissions and the answer when GitHub refuses an edit', async () => {
+    let status = 403;
+    const f = fakeFetch({
+      'GET /repos/acme/shop/releases/latest': () => ({ id: 9 }),
+      'PATCH /repos/acme/shop/releases/9': () =>
+        new Response('the answer', { status }),
+    });
+    const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
+    const refusal = (release: typeof OWN) =>
+      b.updateReleaseBody(release, 'new').then(
+        () => '',
+        (err: Error) => err.message,
+      );
+    for (status of [403, 404]) {
+      const message = await refusal(OWN);
+      expect(message).toContain('immutable');
+      expect(message).toContain('Contents: Read and write');
+      expect(message).toContain('Workflows: Read and write');
+      expect(message).toContain(`answered ${status}: the answer`);
+    }
+    expect(await refusal({ ...OWN, immutable: false })).not.toContain(
+      'immutable',
+    );
+    status = 422;
+    const invalid = await refusal(OWN);
+    expect(invalid).toContain('immutable');
+    expect(invalid).toContain('answered 422: the answer');
+    expect(invalid).not.toContain('permission');
+  });
+
   it('refuses every origin issue operation as unsupported, without a request', async () => {
     const f = fakeFetch({});
     const b = await factory(SETTINGS, { home: '/h', fetch: f.doFetch });
