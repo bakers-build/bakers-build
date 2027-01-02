@@ -5,6 +5,7 @@
 - Recommended: yes, and open a follow-up ticket for the slow column sort described under Problems.
 - Consequence: the change merges into `next`. The image build and the full browser suite run only after the merge.
 - Answer: in a comment on this ticket.
+- Proposed rating: 4, because one finding was repaired after the first review. Facts: 6 runs, none failed, 1 return from review, no execution problem. Confirm or correct it in the same answer; optional.
 
 Before you answer, open an exported file in Excel: amounts must appear in one column each. Sign in as north-lead, then choose Invoices, Export CSV.
 

@@ -25,6 +25,7 @@ import type {
   ForgeCheck,
   ForgeChecks,
   ForgePr,
+  ForgeRelease,
   ForkTarget,
   ReviewerResult,
 } from './backend.js';
@@ -690,6 +691,54 @@ export function forgeTools(deps: ForgeToolDeps): Record<string, ToolHandler> {
         run_id: await b.rerunFailed(runId, fork),
         rerun: true,
       });
+    },
+
+    forge_release_notes: async (req) => {
+      const run = runOf(req);
+      const refuse = (why: string) =>
+        new Error(`forge_release_notes: ${why}; nothing was changed`);
+      const tag = String(req.args.tag);
+      const body = req.args.body as string | undefined;
+      if (body !== undefined && body.trim() === '')
+        throw refuse('body is blank; leave it out to read the current text');
+      // Never the run's copy: the type decides whether the run may write at all.
+      const t = await (
+        req.currentTicket?.() ??
+        Promise.reject(new Error('no server read for this call'))
+      ).catch((err: unknown) => {
+        throw refuse(
+          `the ticket could not be read from the server (${errorText(err)})`,
+        );
+      });
+      if (t.type !== 'ship')
+        throw refuse(
+          `only a ship ticket has a release, this one has type '${t.type ?? 'none'}'`,
+        );
+      const target = t.targetBranch ?? t.baseBranch;
+      if (!target) throw refuse('the server returned no target branch');
+      const b = await backend();
+      const release = await b.release(tag);
+      if (!release) throw refuse(`no published release has the tag '${tag}'`);
+      // A run can move its branch onto another release's commit, but not a merged PR's head.
+      const heads = await b.mergedHeads(run.branchName, target);
+      if (!heads.includes(release.sha))
+        throw refuse(
+          `'${tag}' is on ${release.sha}, which is not the head of a merged PR from '${run.branchName}' into '${target}'`,
+        );
+      const result = (r: ForgeRelease, updated: boolean) =>
+        json({ url: r.url, tag: r.tag, updated, body: r.body });
+      if (body === undefined) return result(release, false);
+      await b.updateReleaseBody(release, body);
+      const saved = await b.release(tag).catch((err: unknown) => {
+        throw new Error(
+          `the text of '${tag}' was replaced, but reading it back failed: ${errorText(err)}`,
+        );
+      });
+      if (!saved)
+        throw new Error(
+          `the text of '${tag}' was replaced, but the release is no longer found`,
+        );
+      return result(saved, true);
     },
 
     forge_issue_update: async (req) => {

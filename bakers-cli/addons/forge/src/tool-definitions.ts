@@ -124,6 +124,21 @@ export const FORGE_TOOL_DEFINITIONS: Record<string, ToolDefinition> = {
       required: ['operation'],
     },
   },
+  forge_release_notes: {
+    description:
+      "Correct the text of the published release that belongs to the run's own ship ticket, with the conductor's token. With body: replaces the whole text and returns {url, tag, updated: true, body}, body as saved; send the full corrected text. Without body: only reads, updated: false. Changes neither tag, title, files nor flags. Refused, changing nothing, unless the ticket's type is ship and the tag's commit is the head of a merged PR from the ticket's branch into its target. GitHub only.",
+    input: {
+      type: 'object',
+      properties: {
+        tag: { type: 'string', description: "the release's tag, e.g. v1.2.0" },
+        body: {
+          type: 'string',
+          description: 'the complete new text, Markdown; leave out to read',
+        },
+      },
+      required: ['tag'],
+    },
+  },
   forge_merge: {
     description:
       "Merge the open PR/MR of an owned branch into its base, once it is conflict free and overall is success; a head without any check merges only with approved_without_checks. Human approval is the workflow's merge gate, not this tool's.",

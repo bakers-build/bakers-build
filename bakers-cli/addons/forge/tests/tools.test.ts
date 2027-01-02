@@ -18,6 +18,7 @@ import {
   type ForgeCheck,
   type ForgeChecks,
   type ForgePr,
+  type ForgeRelease,
   type IssueLabel,
   tail,
 } from '../src/backend.js';
@@ -51,9 +52,13 @@ function fakeBackend(options: {
   issueFail?: string;
   reviewersFail?: string;
   refused?: string[];
+  release?: ForgeRelease;
+  mergedHeads?: string[];
+  releaseFail?: string;
 }) {
   const calls: string[] = [];
   const prs = [...(options.prs ?? [])];
+  let release = options.release;
   const backend: ForgeBackend = {
     id: 'fake',
     secrets: () => [SECRET],
@@ -158,6 +163,19 @@ function fakeBackend(options: {
       if (options.issueFail) throw new Error(options.issueFail);
       return { id: 5, url: `${issueUrl}#note_5` };
     },
+    release: async (tag) => {
+      calls.push(`release:${tag}`);
+      return release?.tag === tag ? release : undefined;
+    },
+    updateReleaseBody: async (r, body) => {
+      calls.push(`release-body:${r.id}:${body}`);
+      if (options.releaseFail) throw new Error(options.releaseFail);
+      release = { ...r, body };
+    },
+    mergedHeads: async (head, base) => {
+      calls.push(`merged:${head}->${base}`);
+      return options.mergedHeads ?? [];
+    },
   };
   return { backend, calls };
 }
@@ -228,7 +246,7 @@ const skipped = (name: string) =>
   row(name, 'success', true, { conclusion: 'skipped' });
 
 describe('forge tools', () => {
-  it('serves the nine tools through the preset', () => {
+  it('serves the ten tools through the preset', () => {
     expect(Object.keys(presetTools!.tools).sort()).toEqual([
       'forge_checks',
       'forge_fetch',
@@ -237,6 +255,7 @@ describe('forge tools', () => {
       'forge_merge',
       'forge_pr_upsert',
       'forge_push',
+      'forge_release_notes',
       'forge_rerun_failed',
       'forge_update_branch',
     ]);
@@ -1230,6 +1249,135 @@ describe('forge_issue_update', () => {
       tool(request({ operation: 'delete' }, '/nonexistent', ORIGIN_RUN)),
     ).rejects.toThrow(/operation/);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('forge_release_notes', () => {
+  const SHIP = {
+    identifier: 'BB-7',
+    branchName: 'release/bb-7',
+    baseBranch: 'next',
+    targetBranch: 'main',
+    type: 'ship',
+  };
+  const RELEASE: ForgeRelease = {
+    id: 9,
+    tag: 'v1.2.0',
+    url: 'https://forge/releases/v1.2.0',
+    body: 'old',
+    sha: 'abc',
+    immutable: true,
+  };
+  const own = { release: RELEASE, mergedHeads: ['abc'] };
+  const call = async (
+    options: Parameters<typeof fakeBackend>[0],
+    args: Record<string, unknown>,
+    current: ToolRequest['currentTicket'] | null = async () => SHIP,
+  ) => {
+    const { backend, calls } = fakeBackend(options);
+    const tools = forgeTools({ backend: async () => backend, settings: {} });
+    const out = await tools.forge_release_notes!(
+      request({ tag: 'v1.2.0', ...args }, '/nonexistent', SHIP, current),
+    ).then(
+      (r) => ({ result: JSON.parse(r.text), error: '' }),
+      (err: Error) => ({ result: undefined, error: err.message }),
+    );
+    return { ...out, calls };
+  };
+
+  it("replaces the text of the ticket's own release once and returns the saved text", async () => {
+    const { result, calls } = await call(own, { body: 'new\n' });
+    expect(result).toEqual({
+      url: RELEASE.url,
+      tag: 'v1.2.0',
+      updated: true,
+      body: 'new\n',
+    });
+    expect(calls).toEqual([
+      'release:v1.2.0',
+      'merged:release/bb-7->main',
+      'release-body:9:new\n',
+      'release:v1.2.0',
+    ]);
+  });
+
+  it('returns the current text without a body and writes nothing', async () => {
+    const { result, calls } = await call(own, {});
+    expect(result).toEqual({
+      url: RELEASE.url,
+      tag: 'v1.2.0',
+      updated: false,
+      body: 'old',
+    });
+    expect(calls).toEqual(['release:v1.2.0', 'merged:release/bb-7->main']);
+  });
+
+  const refusals: {
+    name: string;
+    cause: RegExp;
+    options?: Parameters<typeof fakeBackend>[0];
+    current?: ToolRequest['currentTicket'] | null;
+  }[] = [
+    {
+      name: 'a ticket the server no longer types ship',
+      cause: /type 'feature'/,
+      current: async () => ({ ...SHIP, type: 'feature' }),
+    },
+    {
+      name: 'an unreadable ticket',
+      cause: /could not be read.*HTTP 500/,
+      current: async () => {
+        throw new Error('HTTP 500');
+      },
+    },
+    {
+      name: 'a call without a server read',
+      cause: /could not be read/,
+      current: null,
+    },
+    {
+      name: 'a missing release',
+      cause: /no published release/,
+      options: { mergedHeads: ['abc'] },
+    },
+    {
+      name: 'a tag on another commit',
+      cause: /abc.*not the head of a merged PR/,
+      options: { ...own, mergedHeads: ['def'] },
+    },
+    {
+      name: 'a PR that is not merged',
+      cause: /not the head of a merged PR/,
+      options: { release: RELEASE },
+    },
+  ];
+  it.each(refusals)('refuses $name and changes nothing', async ({
+    cause,
+    options,
+    current,
+  }) => {
+    const { error, calls } = await call(
+      options ?? own,
+      { body: 'new' },
+      current,
+    );
+    expect(error).toMatch(cause);
+    expect(error).toMatch(/nothing was changed$/);
+    expect(calls.some((c) => c.startsWith('release-body'))).toBe(false);
+  });
+
+  it('refuses a blank body before any request', async () => {
+    const { error, calls } = await call(own, { body: ' \n' });
+    expect(error).toMatch(/blank.*nothing was changed$/);
+    expect(calls).toEqual([]);
+  });
+
+  it('redacts a token in the error of a failed edit', async () => {
+    const { error } = await call(
+      { ...own, releaseFail: `answered 403 for ${SECRET}` },
+      { body: 'new' },
+    );
+    expect(error).toBe('answered 403 for [redacted]');
   });
 });
 

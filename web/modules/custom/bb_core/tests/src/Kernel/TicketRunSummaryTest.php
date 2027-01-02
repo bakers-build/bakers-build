@@ -112,14 +112,18 @@ final class TicketRunSummaryTest extends KernelTestBase {
     self::assertSame(['—', 'Not rated'], [$tiles[3]['value'], $tiles[3]['detail']], 'An unrated ticket keeps the cell.');
     self::assertSame(['', '', '', ''], array_column($tiles, 'source'), 'No tile prints a field path.');
 
-    // The rater is the newest retro's author; metrics store none.
+    // A retro alone is a proposal: only the metric rates, and the newest
+    // retro's author is the rater.
     $rater = $this->createUser([], 'Maya Lindqvist');
     $this->container->get('entity_type.manager')->getStorage('bb_comment')->create([
       'ticket_id' => $ticket->id(),
       'author' => $rater->id(),
-      'body' => ['value' => 'Rated 4 of 5.', 'format' => 'plain_text'],
+      'body' => ['value' => 'Proposed rating: 4. Not confirmed.', 'format' => 'plain_text'],
       'type' => 'retro',
     ])->save();
+    $source->setContextValue('entity', $ticket);
+    $rating = $source->getPropValue()['#slots']['content'][0]['#slots']['content'][3]['#props'];
+    self::assertSame(['—', 'Not rated'], [$rating['value'], $rating['detail']], 'An unconfirmed retro is no rating.');
     $ticket->set('metrics', [['name' => 'job_rating.score', 'value' => 4]])->save();
     $source->setContextValue('entity', $ticket);
     $rating = $source->getPropValue()['#slots']['content'][0]['#slots']['content'][3]['#props'];
