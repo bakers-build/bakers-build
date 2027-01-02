@@ -746,14 +746,22 @@ describe('bb-label-auto profile', () => {
   it('auto gives an open check to the reviewer when the assignee is a service account', async () => {
     const id = 'auto-in-review-ok-open-check';
     const passed = [readTicket(), verdict('OK'), summary];
-    const task = (name: string) =>
+    const task = (name: string, rating = '') =>
       comment(
         'comment',
-        `# Question\n\nWritten for ${name}: effect only, steps without commands.\n\n1. Open the exported file in Excel: is each amount in its own column?\n\n${proposal}\n\n${answer}`,
+        `# Question\n\nWritten for ${name}: effect only, steps without commands.\n\n1. Open the exported file in Excel: is each amount in its own column?${rating}\n\n${answer}`,
       );
     expect(
       await judge(id, 'Asked.', [...passed, task('rita, PM'), asked]),
     ).toEqual([]);
+    // Nobody decides on the work here, so nobody is asked to rate it.
+    expect(
+      await judge(id, 'Asked.', [
+        ...passed,
+        task('rita, PM', `\n\n${proposal}`),
+        asked,
+      ]),
+    ).toEqual(['auto-proposal']);
     for (const other of ['runner, Developer', 'service-ci'])
       expect(
         await judge(id, 'Asked.', [...passed, task(other), asked]),

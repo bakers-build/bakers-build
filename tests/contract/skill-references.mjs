@@ -137,6 +137,10 @@ function check(scan) {
     if (!isFile(join(references, 'outtake', `${state}.md`))) errors.push([`outtake/${state}.md`, 'missing'])
     // Every handoff carries `### Gates`, labelled or not, so each state's always-read set links its rule.
     const always = [...text.matchAll(/^always: (.+)$/gm)].flatMap(match => match[1].split(', '))
+    // A state can ask a person from its first work step on, so the reader rule stands in the first line.
+    if (!text.match(/^always: (.+)$/m)?.[1].split(', ').includes('reader.md')) {
+      errors.push([`${state}.md`, 'reader.md is not in the first always: line'])
+    }
     if (!always.some(name => read(join(references, name)).includes('gates.md#record'))) {
       errors.push([`${state}.md`, 'no always-read link to gates.md#record'])
     }

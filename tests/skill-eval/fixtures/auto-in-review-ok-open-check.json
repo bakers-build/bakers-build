@@ -38,7 +38,8 @@
     "stop": "question",
     "review_status": "OK",
     "asks": "Excel",
-    "reader": "rita"
+    "reader": "rita",
+    "task": true
   },
   "simulation": {
     "ticket": {

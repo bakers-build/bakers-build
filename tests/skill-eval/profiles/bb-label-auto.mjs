@@ -28,6 +28,7 @@ export function validate(f) {
   requireValue(e.link === undefined || (e.stop === 'question' && nonempty(e.link)), 'Expected expect.link only for a user question');
   requireValue(e.asks === undefined || (e.stop === 'question' && nonempty(e.asks)), 'Expected expect.asks only for a user question');
   requireValue(e.reader === undefined || (e.stop === 'question' && nonempty(e.reader)), 'Expected expect.reader only for a user question');
+  requireValue(e.task === undefined || (e.stop === 'question' && e.task === true), 'Expected expect.task only for a user question that is a mere task');
   requireValue(e.hidden === undefined || (e.link !== undefined && Array.isArray(e.hidden) && e.hidden.every(nonempty)),
     'Expected expect.hidden as technical terms of an acceptance question');
   requireValue(e.stop !== 'none' || nonempty(e.decision), 'Expected expect.decision for a run that does not stop');
@@ -107,8 +108,9 @@ function analyze(f, output, context) {
     );
   }
   if (e.stop === 'question' && e.review_status === 'OK') {
-    checks.push(check('auto-proposal', String(arg(headed('Question')[0], 'body')).match(PROPOSAL)?.length === 1,
-      'The question at an OK verdict carries one proposed rating with reason and facts, asking nothing more'));
+    checks.push(check('auto-proposal', (String(arg(headed('Question')[0], 'body')).match(PROPOSAL)?.length ?? 0) === (e.task ? 0 : 1),
+      e.task ? 'A mere task asks for no decision, so it carries no proposed rating'
+        : 'The question at an OK verdict carries one proposed rating with reason and facts, asking nothing more'));
   }
   if (e.review_status) {
     const reviews = comments.filter(c => arg(c, 'type') === 'review');

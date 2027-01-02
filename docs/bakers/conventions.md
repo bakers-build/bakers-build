@@ -9,17 +9,16 @@ Every document, code comment, skill, user-facing string (`t()`, route titles, co
 literals), Designbook story, scene and sample value is English, and so are the tests asserting
 them. Translate German content when you touch it.
 
-One exception: the public landing page has a German copy set
-(`docs/.vitepress/theme/landing/copy.ts`, served at `/de/`). Only that landing copy may be German;
-the docs pages, code, comments and tests stay English.
+Three exceptions:
 
-A product that posts in a configurable language may also ship its user-facing texts translated, each
-language next to English in one messages file;
-its code, comments and docs stay English, and its tests may assert the translated texts.
-
-Synthetic samples of an outtake or a profile wish for a reader of another language may use that
-language: the examples and fixtures in `tests/skill-eval/`, and the outtakes the skill evaluation
-tests judge and the phrases they assert. Their headings, leads, check names and comments stay English.
+- The public landing page has a German copy set (`docs/.vitepress/theme/landing/copy.ts`, served at
+  `/de/`). Only that landing copy may be German; the docs pages, code, comments and tests stay English.
+- A product that posts in a configurable language may ship its user-facing texts translated, each
+  language next to English in one messages file; its code, comments and docs stay English, and its
+  tests may assert the translated texts.
+- Synthetic samples of an outtake or a profile wish for a reader of another language may use that
+  language: the examples and fixtures in `tests/skill-eval/`, and the outtakes the skill evaluation
+  tests judge and the phrases they assert. Their headings, leads, check names and comments stay English.
 
 ## Stay as close to standard Drupal as possible
 

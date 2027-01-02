@@ -4,7 +4,7 @@
 
 Step order; skip unmet conditions.
 
-always: read-ticket.md, tools.md, review.md
+always: read-ticket.md, tools.md, reader.md, review.md
 if read fails: read-ticket-troubleshooting.md
 if needed comments missing: comment-context.md
 if a write fails: write-recovery.md
@@ -17,7 +17,7 @@ always: results.md, evidence.md
 if local surfaces: preview-links.md
 if OK or cancelling: retrospective.md
 if OK: retrospective-evidence.md
-always: ticket-writes.md, reader.md, outtake.md, outtake/review.md
+always: ticket-writes.md, outtake.md, outtake/review.md
 if measurements: measurement.md
 if merge is authorized: merge.md, outtake/done.md, prior-art-build.md, forge.md
 if forge tools absent: forge-fallback.md

@@ -4,7 +4,7 @@
 
 Read in order at the consuming step; skip unmet conditions.
 
-always: read-ticket.md, tools.md, plan.md, entry-guard.md
+always: read-ticket.md, tools.md, reader.md, plan.md, entry-guard.md
 if ticket read fails: read-ticket-troubleshooting.md
 if needed comments missing: comment-context.md
 if a write fails: write-recovery.md
@@ -14,7 +14,7 @@ always: boundaries.md
 if a browser path is selected: browser.md
 if recording checks: results.md
 if criteria change: acceptance-update.md, acceptance.md
-always: evidence.md, ticket-writes.md, reader.md, outtake.md, outtake/plan.md, transition-ticket.md
+always: evidence.md, ticket-writes.md, outtake.md, outtake/plan.md, transition-ticket.md
 if ticket has an origin: origin-status.md
 
 ## read

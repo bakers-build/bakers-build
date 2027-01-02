@@ -4,7 +4,7 @@
 
 Read in order at the consuming step; skip unmet conditions.
 
-always: read-ticket.md, tools.md, working.md, entry-guard.md
+always: read-ticket.md, tools.md, reader.md, working.md, entry-guard.md
 if ticket read fails: read-ticket-troubleshooting.md
 if needed comments missing: comment-context.md
 if a write fails: write-recovery.md
@@ -19,7 +19,7 @@ always: evidence.md, results.md, delivery.md, ticket-writes.md, transition-ticke
 if a preview is available: preview-links.md
 if offering done or cancelling: retrospective.md
 if offering done: retrospective-evidence.md
-always: reader.md, outtake.md, outtake/working.md, coding-gate.md
+always: outtake.md, outtake/working.md, coding-gate.md
 if measurements supplied: measurement.md
 if merge to done is explicitly authorized: merge.md
 if merging without tools: merge-fallback.md

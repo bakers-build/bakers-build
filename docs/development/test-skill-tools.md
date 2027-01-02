@@ -98,6 +98,7 @@ Permanent tests live in `core/tests/workflow/skill-tool-calls.test.ts` and the s
 ## Remote prior-art cases
 
 `qualify-prior-art-base-*` and `merge-prior-art-base-*` cover negative, hit and error paths.
+`qualify-prior-art-ticket-hit` covers a hit in the ticket search, asked before any Git check.
 Their fixture-only `git(argv)`/`glab(argv)` tools return declared responses and reject other
 commands; nothing executes on the host. Profiles assert search/probe evidence, reporting and
 merge/publication order. `tool-calls.test.mjs` verifies Git semantics in disposable local repositories.

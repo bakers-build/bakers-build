@@ -26,7 +26,8 @@ Where a person decides on the verdict, the merge or `done`, *Next action* holds 
 
 `- Proposed rating: <n>, because <reason>. Facts: <runs, failed runs, returns, execution problems>. Confirm or correct it in the same answer; optional.`
 
-It adds no question and no wait. Where nobody is asked, the proposal stands in the retro alone.
+Marks stay, the rest in the reader's language ([reader](reader.md)). It adds no question and no wait.
+Where nobody is asked, the proposal stands in the retro alone.
 
 ## Read the answer
 
