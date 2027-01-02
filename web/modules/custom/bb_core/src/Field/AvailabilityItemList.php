@@ -41,7 +41,7 @@ final class AvailabilityItemList extends FieldItemList {
    * The label of an entity's availability, or an empty string.
    */
   public static function labelOf(EntityInterface $entity): string {
-    return self::LABELS[self::valueOf($entity)] ?? '';
+    return self::LABELS[self::valueOf($entity) ?? ''] ?? '';
   }
 
   /**
