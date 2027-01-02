@@ -148,7 +148,7 @@ final class WorklogList extends ToolBase {
       'id' => $ticket->uuid(),
       'identifier' => $ticket->get('identifier')->value,
       'title' => $ticket->label(),
-      'project_id' => ($references['project_id'][$ticket->get('project_id')->target_id] ?? NULL)?->uuid(),
+      'project_id' => ($references['project_id'][$ticket->get('project_id')->target_id ?? ''] ?? NULL)?->uuid(),
     ], array_values($references['ticket_id']));
     return ExecutableResult::success(new TranslatableMarkup('@count worklogs.', ['@count' => count($data)]), [
       'data' => $data,

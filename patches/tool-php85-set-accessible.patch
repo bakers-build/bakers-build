@@ -1,0 +1,16 @@
+ReflectionProperty::setAccessible() is deprecated in PHP 8.5 and has had no effect
+since 8.1.
+
+Project: https://www.drupal.org/project/tool
+Version: 1.0.0-beta12 (fixed on 1.0.x). Drop this patch with the next tool update.
+
+--- a/src/ValueViolationsTrait.php
++++ b/src/ValueViolationsTrait.php
+@@ -93,7 +93,6 @@ trait ValueViolationsTrait {
+     }
+     $typed_data_manager = \Drupal::service('typed_data_manager');
+     $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
+-    $ref->setAccessible(TRUE);
+     $ref->setValue($typed_data_manager, []);
+   }
+ 

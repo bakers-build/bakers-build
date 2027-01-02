@@ -316,7 +316,6 @@ final class TenancyGraphDriftTest extends UnitTestCase {
   private static function readScopeRules(): array {
     $reflection = new \ReflectionClass(WorkspaceReadScopeSubscriber::class);
     $method = $reflection->getMethod('rules');
-    $method->setAccessible(TRUE);
     return $method->invoke(NULL);
   }
 

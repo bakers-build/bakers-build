@@ -89,7 +89,7 @@ final class AccountChoice {
     return [
       'account' => $options === []
         ? ['#type' => 'value', '#value' => []]
-        : WorklogFormLayout::picker((string) $this->t('Billing account'), 'tag', $options, isset($options[$selected]) ? [$selected] : []),
+        : WorklogFormLayout::picker((string) $this->t('Billing account'), 'tag', $options, isset($options[$selected ?? '']) ? [$selected] : []),
       'account_missing' => $missing === NULL ? [] : ['#type' => 'item', '#markup' => $missing],
     ];
   }

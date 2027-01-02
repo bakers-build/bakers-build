@@ -27,7 +27,7 @@ COPY docs/scripts/third-party.mjs /repo/docs/scripts/third-party.mjs
 RUN pnpm build
 
 # --- PHP / Drupal stage ---
-FROM wodby/drupal-php:8.4-4.82.1 AS php
+FROM wodby/drupal-php:8.5.14-r1 AS php
 
 ENV DOCROOT_SUBDIR="" \
     APP_NAME="Drupal"

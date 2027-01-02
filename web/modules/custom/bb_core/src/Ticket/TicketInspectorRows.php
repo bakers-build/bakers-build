@@ -93,7 +93,7 @@ final class TicketInspectorRows extends InspectorRows {
     }
     $value = match ($field) {
       // The label the editable picker shows: "Medium", not "P2".
-      'priority' => $this->text((string) ($entity->getFieldDefinition('priority')->getSetting('allowed_values')[$entity->getPriority()] ?? '')),
+      'priority' => $this->text((string) ($entity->getFieldDefinition('priority')->getSetting('allowed_values')[$entity->getPriority() ?? ''] ?? '')),
       'time_estimate', 'time_logged' => $this->duration($entity, $field),
       'origin' => $this->text((string) $entity->get('origin')->value),
       'branch_name', 'base_branch' => $this->mono((string) $entity->get($field)->value),

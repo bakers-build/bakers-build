@@ -357,12 +357,12 @@ final class RunList extends ToolBase {
     $omitted = FALSE;
     $rows = [];
     foreach ($columns as $run) {
-      $ticket = $tickets[$run['ticket_id']] ?? NULL;
+      $ticket = $tickets[$run['ticket_id'] ?? ''] ?? NULL;
       $ticket = $ticket instanceof BbTicketInterface ? $ticket : NULL;
       $project_id = $ticket?->get('project_id')->target_id;
-      $project = $projects[$project_id] ?? NULL;
+      $project = $projects[$project_id ?? ''] ?? NULL;
       $omitted = $omitted || $ticket === NULL || ($project === NULL && $project_id !== NULL);
-      $rows[] = $this->windowRow($run, $ticket, $project, $conductors[$run['conductor_id']] ?? NULL);
+      $rows[] = $this->windowRow($run, $ticket, $project, $conductors[$run['conductor_id'] ?? ''] ?? NULL);
     }
     return ExecutableResult::success(new TranslatableMarkup('@count runs found.', ['@count' => count($rows)]), [
       'runs' => $rows,

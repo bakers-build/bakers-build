@@ -61,7 +61,7 @@ final class AddonReadModel {
     // never another requester's.
     $message = $this->repository->latestMessageFor($ticket, $addon, $account);
     $key = $message === NULL ? NULL : substr($message->messageId(), strlen($addon->name()) + 1);
-    $messageLabel = (string) ($definition['messages'][$key]['label'] ?? $key);
+    $messageLabel = (string) ($definition['messages'][$key ?? '']['label'] ?? $key);
     $slots = AddonSlots::declared($definition);
     return [
       'id' => (string) $addon->uuid(),

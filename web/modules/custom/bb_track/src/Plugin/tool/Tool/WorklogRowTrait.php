@@ -49,7 +49,7 @@ trait WorklogRowTrait {
     ];
     foreach ($references as $key => $readable) {
       $id = $entry->get(self::field($key))->target_id;
-      $entity = $readable[$id] ?? NULL;
+      $entity = $readable[$id ?? ''] ?? NULL;
       $omitted = $omitted || ($id !== NULL && $entity === NULL);
       $row[$key] = $entity?->uuid();
     }
