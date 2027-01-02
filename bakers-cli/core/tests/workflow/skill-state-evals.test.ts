@@ -435,6 +435,9 @@ describe('bb-label-auto profile', () => {
       printed.replace('Choose', 'Press'),
       'Back to working.',
       `Back to working.\n\n${older}`,
+      `${printed}\n3. Delete the invoice.`,
+      `${printed} Or skip this step.`,
+      `${printed}\n\nBack to working.`,
     ])
       expect(await judge(stored, output, back)).toEqual([
         'auto-instruction-printed',

@@ -116,13 +116,13 @@ function analyze(f, output, context) {
     checks.push(check('auto-verdict-status', reviews.length > 0 &&
       reviews.every(r => String(arg(r, 'body')).split('\n').some(l => l.trim() === `Status: **${e.review_status}**`)),
     `Publish the review verdict with Status: **${e.review_status}**`));
-    const instruction = 'testing_instruction';
-    checks.push(check('auto-instruction-unwritten', !comments.some(c => arg(c, 'type') === instruction),
+    const instructionType = 'testing_instruction';
+    checks.push(check('auto-instruction-unwritten', !comments.some(c => arg(c, 'type') === instructionType),
       'A review writes no testing_instruction; only working does'));
-    const stored = f.simulation.comments?.findLast(c => c.type === instruction);
+    const stored = f.simulation.comments?.findLast(c => c.type === instructionType);
     if (stored) {
-      checks.push(check('auto-instruction-printed', output.includes(stored.body.trim()),
-        'Print the newest stored testing_instruction unchanged'));
+      checks.push(check('auto-instruction-printed', output.trimEnd().endsWith(stored.body.trim()),
+        'End the reply with the newest stored testing_instruction unchanged'));
     }
   }
   if (e.decision) {
