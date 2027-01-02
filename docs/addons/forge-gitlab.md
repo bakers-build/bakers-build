@@ -59,7 +59,8 @@ Start the runner and let a run call `forge_checks` with `ref` set to the default
 - Required means the head pipeline and every job without `allow_failure`; a manual job that may not fail stays `pending` until it is played.
 - Every merge sends `squash` and `should_remove_source_branch`, so nothing stored on the MR decides them. A stored `force_remove_source_branch: true` on a source that must be kept blocks the merge until the branch owner clears it.
 - bakers.build does not watch the token's expiry date.
-- `request_reviewers` finds a reviewer by their public e-mail; an admin token also finds private e-mails. Others are skipped and named.
+- `request_reviewers` finds a reviewer by their public e-mail; an admin token also private ones. Others are skipped, named.
+- `forge_release_notes` is unsupported.
 - `forge_issue_update` acts on the ticket's origin issue, maybe in another project on the same host. A Project Access Token reaches only its own project; elsewhere use a Group Access Token or `auth: 'glab'`; otherwise GitLab answers 403 or 404.
 
 Package source in a checkout: `bakers-cli/addons/forge-gitlab`.

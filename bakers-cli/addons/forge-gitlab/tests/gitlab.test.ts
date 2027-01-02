@@ -824,6 +824,27 @@ describe('issue fork (drupal.org)', () => {
     expect((await b.jobLog(9, 100, fork)).text).toBe('log\n');
   });
 
+  it('refuses every release operation as unsupported, without a request', async () => {
+    const { b, calls } = await make({});
+    const release = {
+      id: 1,
+      tag: 'v1',
+      url: 'u',
+      body: '',
+      sha: 'abc',
+      immutable: false,
+    };
+    for (const op of [
+      () => b.release('v1'),
+      () => b.updateReleaseBody(release, 'x'),
+      () => b.mergedHeads('a', 'b'),
+    ])
+      await expect(op()).rejects.toThrow(
+        'release notes are unsupported on GitLab; record the step in Problems',
+      );
+    expect(calls).toEqual([]);
+  });
+
   it('retries a fork pipeline in the fork project', async () => {
     const { b, calls } = await make({
       [`POST ${FK}/pipelines/5/retry`]: () => ({ id: 5 }),

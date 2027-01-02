@@ -88,6 +88,7 @@ interface Pull {
   title: string;
   merged?: boolean;
   mergeable?: boolean | null;
+  merged_at?: string | null;
 }
 
 const prOf = (p: Pull): ForgePr => ({
@@ -514,6 +515,72 @@ const factory: ForgeBackendFactory = async (raw, context) => {
       }
       return { requested, skipped };
     },
+    release: async (tag) => {
+      const at = encodeURIComponent(tag);
+      const r = (await api(`/releases/tags/${at}`, { allow404: true })) as
+        | {
+            id: number;
+            tag_name: string;
+            html_url: string;
+            body: string | null;
+            draft: boolean;
+            immutable?: boolean;
+          }
+        | undefined;
+      if (!r || r.draft) return undefined;
+      // The commits API also resolves an annotated tag to its commit.
+      const commit = (await api(`/commits/tags%2F${at}`)) as { sha: string };
+      return {
+        id: r.id,
+        tag: r.tag_name,
+        url: r.html_url,
+        body: r.body ?? '',
+        sha: commit.sha,
+        immutable: r.immutable === true,
+      };
+    },
+    updateReleaseBody: async (release, body) => {
+      const latest = (await api('/releases/latest', { allow404: true })) as
+        | { id: number }
+        | undefined;
+      try {
+        await api(`/releases/${release.id}`, {
+          method: 'PATCH',
+          // GitHub documents make_latest as true by default: another release keeps the mark.
+          body: {
+            body,
+            ...(latest && latest.id !== release.id
+              ? { make_latest: 'false' }
+              : {}),
+          },
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const hints = [
+          ...(release.immutable
+            ? [`release ${release.tag} is immutable on GitHub`]
+            : []),
+          ...(/ answered 40[34]: /.test(msg)
+            ? [
+                "editing a release needs the GitHub App's Contents: Read and write permission, and Workflows: Read and write when the release's commit changes workflow files (or a gh login with the repo and workflow scopes)",
+              ]
+            : []),
+          `GitHub said: ${msg}`,
+        ];
+        throw new Error(hints.join('; '));
+      }
+    },
+    // shortcut: the newest 100 closed PRs of the branch; paginate when a branch has more.
+    mergedHeads: async (head, base) =>
+      (
+        (await api(
+          `/pulls?state=closed&head=${encodeURIComponent(`${owner}:${head}`)}&base=${encodeURIComponent(base)}&per_page=100`,
+        )) as Pull[]
+      )
+        .filter(
+          (p) => p.merged_at && p.head.ref === head && p.base.ref === base,
+        )
+        .map((p) => p.head.sha),
   };
   return backend;
 };

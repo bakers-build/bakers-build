@@ -23,6 +23,7 @@ holds no key and no token. Every operation that needs the network or a credentia
 | `forge_checks` | Reads the status of checks and pipelines, with run, job, raw conclusion and a job's own state, start and current step. | Read only. |
 | `forge_job_log` | Reads the end of one job's log; for an unfinished job the log so far, or an error saying it is still queued or running. | Read only, jobs of the configured repository only. |
 | `forge_rerun_failed` | Reruns the failed jobs of one CI run, so a flaky job needs no person and no empty commit. | Owned branches only, and only a run on the branch's current head on the forge that has finished with a failed or cancelled job. When to rerun is the workflow's rule, not the tool's. |
+| `forge_release_notes` | Reads or replaces the text of a published release, so a wrong note needs no manual edit. GitHub only. | Only for a ticket the server types `ship`, and only a release whose tag is on the head of a merged PR from the ticket's branch into its target. A run can move its branch, but not that head. Sends the text alone. |
 | `forge_merge` | Merges the PR/MR of an owned branch into its `base_branch`, or a variant branch into the ticket branch. | Owned branches only, and only with green required checks; no required check blocks too. Where the plan has no branch rules, every check is required. A head with zero checks merges only when the call names its SHA as approved. |
 
 **Owned branches** are the ticket's `branch_name` and `<branch_name>-<suffix>` (variants). The tool
