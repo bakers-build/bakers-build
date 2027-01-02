@@ -7,12 +7,12 @@ description: Use when executing or authoring bakers.build lifecycle steps — th
 
 Run seven phases in order: **read, provision, work, validate, deliver, outtake,
 transition**. Its state file holds one section per phase and is the only description of its flow.
-For authoring read [authoring](references/authoring.md).
+Authoring: [authoring](references/authoring.md).
 
 ## Slots
 
 At each phase, the state file's section always runs and owns gates, publication and
-transitions. Beside it, read the matching **slots**; they supply the method inside it, bindingly:
+transitions. Beside it, the matching **slots** bindingly supply its method:
 
 - the recipe's `<type>:bb-state-<state>` › `### bb-phase-<phase>`, where `<type>` is the ticket's
   `ticket_type`; when that slot is absent, its `bb-state-<state>` › `### bb-phase-<phase>`; else none;
@@ -53,18 +53,19 @@ identifier that failed**, *before* any file edit, commit, comment, confirmation 
 
 ## Rules
 
-Load references at the manifest's consuming phase/condition. References return to caller; only
-assigned writes/routes are theirs.
+Load references at the manifest's consuming phase/condition; they do only assigned
+writes/routes.
 
 - References route nothing, except [return to qualification](references/return-to-qualification.md)
   (recovery); `@bakers-build/bb-create-ticket` routes a new ticket once.
 - Before creation and every qualification, run [prior-art search](references/prior-art-search.md);
   a hit needs a human decision.
 - Before writing a ticket, comment or relationship, read [ticket writes](references/ticket-writes.md).
-- [Evidence and links](references/evidence.md); [local preview links](references/preview-links.md).
+- **Execution problems**: note at once each missing tool or right, blocked host, failed or
+  repeated command, long wait, wrong instruction: what happened, known cost, one improvement.
+  The [outtake](references/outtake.md) lists them last.
 - **Provision**: environment-dependent checks use the `bb-phase-provision` profile through
   [tool discovery](references/tools.md#choose-an-operation). Delegate only that call to a subagent;
   otherwise call directly. Use its returned base URL. `test_as` accounts and logins follow
   [preview links](references/preview-links.md#project-links) and the `bb-phase-outtake` hint; a
   missing account stays **missing**, never substituted.
-- Skill prose cites no ticket identifiers.

@@ -17,14 +17,14 @@ if a browser path is selected: browser.md
 if manual steps exist: manual-test.md
 always: evidence.md, results.md, delivery.md, ticket-writes.md, transition-ticket.md
 if a preview is available: preview-links.md
+if offering done or cancelling: retrospective.md
+if offering done: retrospective-evidence.md
 always: outtake.md, outtake/working.md, coding-gate.md
-if asking for done/cancel confirmation: retrospective.md
-if named retrospective causes: retrospective-evidence.md
-if rating/reason supplied: retrospective-write.md
 if measurements supplied: measurement.md
 if merge to done is explicitly authorized: merge.md
 if merging without tools: merge-fallback.md
 after a merge: outtake/done.md
+if closing: retrospective-write.md
 if ticket has an origin: origin-status.md
 
 ## read

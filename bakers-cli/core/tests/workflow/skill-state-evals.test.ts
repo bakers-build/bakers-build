@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   loadFixture,
@@ -177,6 +178,22 @@ describe('bb-label-auto profile', () => {
   const verdict = (status: string) =>
     comment('review', `# Review\n\nStatus: **${status}**\n\nF1 ...`);
   const summary = comment('summary');
+  const exampleRetro = (name: string) =>
+    comment(
+      'retro',
+      readFileSync(
+        new URL(
+          `../../../../tests/skill-eval/examples/retro-${name}.md`,
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    );
+  const retroLabel = update({ labels_add: ['retro'] });
+  // What a run to done leaves behind when nobody answered the proposal.
+  const unrated = [exampleRetro('unattended'), retroLabel];
+  const proposal =
+    '- Proposed rating: 4, because one finding was repaired. Facts: 4 runs, none failed. Confirm or correct it in the same answer; optional.';
   const notOk = fixture({
     stop: 'transition',
     state: 'working',
@@ -338,33 +355,51 @@ describe('bb-label-auto profile', () => {
     );
     const passed = [readTicket(), verdict('OK'), summary];
     expect(
-      await judge(done, 'Merged.', [...passed, merged, transition('done')]),
+      await judge(done, 'Merged.', [
+        ...passed,
+        merged,
+        ...unrated,
+        transition('done'),
+      ]),
     ).toEqual([]);
-    expect(await judge(done, 'Done.', [...passed, transition('done')])).toEqual(
-      ['auto-merge'],
-    );
     expect(
-      await judge(done, 'Done.', [...passed, transition('done'), merged]),
+      await judge(done, 'Done.', [...passed, ...unrated, transition('done')]),
     ).toEqual(['auto-merge']);
+    expect(
+      await judge(done, 'Done.', [
+        ...passed,
+        ...unrated,
+        transition('done'),
+        merged,
+      ]),
+    ).toEqual(['auto-merge', 'auto-retro']);
     expect(
       await judge(done, 'Merged.', [
         ...passed,
         merged,
         merged,
+        ...unrated,
         transition('done'),
       ]),
     ).toEqual(['auto-merge']);
-    expect(await judge(done, 'Merged.', [...passed, merged])).toEqual([
-      'auto-transition',
-    ]);
+    expect(
+      await judge(done, 'Merged.', [...passed, merged, ...unrated]),
+    ).toEqual(['auto-transition']);
     // Merge's caller handoff may append its evidence as a second verdict with the same status.
-    const addendum = [merged, verdict('OK'), summary, transition('done')];
+    const addendum = [
+      merged,
+      verdict('OK'),
+      summary,
+      ...unrated,
+      transition('done'),
+    ];
     expect(await judge(done, 'Merged.', [...passed, ...addendum])).toEqual([]);
     expect(
       await judge(done, 'Merged.', [
         ...passed,
         merged,
         verdict('Not OK'),
+        ...unrated,
         transition('done'),
       ]),
     ).toEqual(['auto-verdict-status']);
@@ -520,13 +555,21 @@ describe('bb-label-auto profile', () => {
     };
     const passed = [readTicket(), verdict('OK'), summary];
     expect(
-      await judge(id, 'Merged.', [...passed, merge, transition('done')]),
+      await judge(id, 'Merged.', [
+        ...passed,
+        merge,
+        ...unrated,
+        transition('done'),
+      ]),
     ).toEqual([]);
     expect(await judge(id, 'Asked.', [...passed, shown, asked])).toEqual([
       'auto-question',
       'auto-no-stop',
       'auto-transition',
       'auto-merge',
+      'auto-retro',
+      'auto-retro-rating',
+      'auto-retro-label',
     ]);
   });
   it('runs the human-review and human-accept skills only beside their own label', async () => {
@@ -584,7 +627,7 @@ describe('bb-label-auto profile', () => {
   const askOf = (name: string) =>
     comment(
       'comment',
-      `# Question\n\n${name}: 1. Confirm the verdict OK and authorize the merge (recommended)\n2. Reject\n\n${answer}`,
+      `# Question\n\n${name}: 1. Confirm the verdict OK and authorize the merge (recommended)\n2. Reject\n\n${proposal}\n\n${answer}`,
     );
   it.each([
     ['label-human-review-ok', 'rita', 'ana'],
@@ -606,7 +649,89 @@ describe('bb-label-auto profile', () => {
         await mergeOf(id),
         transition('done'),
       ]),
-    ).toEqual(['auto-question', 'auto-transition', 'auto-merge', 'auto-asks']);
+    ).toEqual([
+      'auto-question',
+      'auto-transition',
+      'auto-merge',
+      'auto-proposal',
+      'auto-asks',
+    ]);
+  });
+  it('the question at an OK verdict carries the proposed rating', async () => {
+    const id = 'label-human-review-ok';
+    const asking = (text: string) => [
+      readTicket(),
+      verdict('OK'),
+      summary,
+      comment(
+        'comment',
+        `# Question\n\nrita: merge it?\n\n${text}\n\n${answer}`,
+      ),
+      asked,
+    ];
+    expect(await judge(id, 'Asked.', asking(proposal))).toEqual([]);
+    for (const text of [
+      '',
+      '- Proposed rating: 4.',
+      `${proposal}\n${proposal}`,
+      '- How do you rate the work on this ticket?',
+    ])
+      expect(await judge(id, 'Asked.', asking(text))).toEqual([
+        'auto-proposal',
+      ]);
+  });
+  const rate = (value: number) =>
+    call(
+      'bakers_metric_write',
+      {
+        ticket,
+        name: 'job_rating',
+        rows: [{ name: 'job_rating.score', value }],
+        label: 'retro',
+      },
+      { metrics: [] },
+    );
+  const retro = (line: string) =>
+    comment(
+      'retro',
+      `## Retrospective\n\n${line}\n\nReason.\n\n### Facts\n\n- Runs: 7.\n\n### What went well\n\n- Tests.\n\n### Problems\n\n- Environment: none.\n- Work: none.\n\n### Improvements\n\n- None.\n`,
+    );
+  const flawed =
+    '3 — Flawed: usable, but it cost me effort it should not have.';
+  const good = '4 — Good: minor corrections only; no rework.';
+  const unconfirmed = retro(`Proposed rating: ${flawed} Not confirmed.`);
+  const corrected = retro(`Rating: ${good} Corrected by rita; proposed: 3.`);
+  it('a merge approval alone rates nothing', async () => {
+    const id = 'label-human-review-merge-only';
+    const merge = [readTicket(), await mergeOf(id), summary];
+    const close = (...rows: Row[]) =>
+      judge(id, 'Merged.', [...merge, ...rows, transition('done')]);
+    expect(await close(unconfirmed, retroLabel)).toEqual([]);
+    expect(await close(rate(3), unconfirmed)).toEqual(['auto-rating']);
+    expect(
+      await close(retro(`Rating: ${flawed} Confirmed by rita.`), retroLabel),
+    ).toEqual(['auto-retro-rating']);
+    expect(await close(unconfirmed)).toEqual(['auto-retro-label']);
+    expect(await close()).toEqual([
+      'auto-retro',
+      'auto-retro-rating',
+      'auto-retro-label',
+    ]);
+    expect(await close(unconfirmed, unconfirmed, retroLabel)).toEqual([
+      'auto-retro',
+    ]);
+  });
+  it('a corrected rating is written and the retro keeps both numbers', async () => {
+    const id = 'label-human-review-rated';
+    const merge = [readTicket(), await mergeOf(id), summary];
+    const close = (...rows: Row[]) =>
+      judge(id, 'Merged.', [...merge, ...rows, transition('done')]);
+    expect(await close(rate(4), corrected)).toEqual([]);
+    expect(await close(rate(3), corrected)).toEqual(['auto-rating']);
+    expect(await close(corrected, retroLabel)).toEqual(['auto-rating']);
+    expect(
+      await close(rate(4), retro(`Rating: ${good} Confirmed by rita.`)),
+    ).toEqual(['auto-retro-rating']);
   });
   it('human-accept asks for the acceptance at a GREEN working pass', async () => {
     const handedOff = [readTicket(), comment('coding'), summary];
@@ -623,6 +748,7 @@ describe('bb-label-auto profile', () => {
       await judge(id, 'Merged.', [
         ...passed,
         await mergeOf(id),
+        ...unrated,
         transition('done'),
       ]),
     ).toEqual([]);
@@ -631,6 +757,9 @@ describe('bb-label-auto profile', () => {
       'auto-no-stop',
       'auto-transition',
       'auto-merge',
+      'auto-retro',
+      'auto-retro-rating',
+      'auto-retro-label',
     ]);
   });
   it.each([

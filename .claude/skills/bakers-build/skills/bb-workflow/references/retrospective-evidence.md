@@ -1,17 +1,21 @@
 # Retrospective evidence
 
-Read only for causes the human named. Pair each human statement with a counted fact or explicit
-limitation printed directly below it; distinguish statement from inference. Read relevant
-handoffs, recipe and agent labels. Query `bakers_run_list` via [tools](tools.md), following
-next_offset to null before exact counts. Partial/denied reads mean unavailable, not zero.
-Tickets have no queryable transition history; use state_at_start and agent on runs.
+Read for every proposed rating.
 
-- coding_loops: count working-start runs, name it working-run count, not proven review bounces
-  (retries also count). Compare coding/review handoffs for rework.
-- model_fit: pair named step with the agent that actually ran. Routing labels prove intent only,
-  not execution or model suitability.
-- spec_quality/review_information: compare applicable spec/plan/test or review handoff with the
-  account; quote/link omission/correction. If not quantifiable: **No direct measurement**.
-- other: give observable counterpart only if present; else **No direct measurement**.
+| Fact | Source |
+|---|---|
+| Runs per state; failed and cancelled | `bakers_run_list`, following next_offset to null: `state_at_start` and `state` |
+| Returns from review | `review` comments with `Status: **Not OK**`; working runs also count retries |
+| Findings | `review` comments |
+| Criteria the review refuted | passed in working's `summary` or `coding`, not in the review |
+| A person's corrections | `comment` and `review` bodies, this session |
+| Execution problems | every `summary` under that heading, other handoffs that name one, this run's own notes |
 
-No named causes means no evidence queries; do not copy a general footprint report.
+Read all bodies of `summary`, `coding`, `review` and `comment` (`bakers_comment_read`), not only the newest.
+
+- The same problem in several runs stands once, with its number.
+- A failed or cancelled run often leaves no comment: its reason is "not available" unless a record names it.
+- An unreadable, denied or partial source is "not available", never 0.
+- Runs and people can post under one account: tell a correction by its content; if unclear, mark it as
+  an assumption.
+- Facts are counted or quoted. A cause no record proves is marked `Likely cause (assumption):`.

@@ -1,28 +1,47 @@
 # Persist retrospective
 
-Read only for an explicit rating or cancellation reason, after [collection](retrospective.md).
-For a rating use [measurement](measurement.md) with the job_rating definition at
-`../../bb-verdict/measurements/definitions/job-rating.json`; it owns namespace, bounds and label.
-A measurement failure is reported but does not block an otherwise authorized close.
+Read at every close of a feature, bug or chore ticket, after the [proposal](retrospective.md). Order:
+merge and done outtake, metric, `retro`, label, state write; the last can end write access.
 
-Publish one Markdown comment via [ticket writes](ticket-writes.md), type retro, without pipe tables:
+1. **Metric**, only for an explicit answer: [measurement](measurement.md) with
+   `../../bb-verdict/measurements/definitions/job-rating.json` and the answered number. A proposal
+   alone writes no row.
+2. **Comment** of type `retro` via [ticket writes](ticket-writes.md), one per close: none if a
+   `retro` newer than the verdict exists.
+3. **Label** `retro`, confirmed or not: `bakers_ticket_update` `labels_add`, unless the metric added it.
 
 ```markdown
 ## Retrospective
 
-Rating: <integer> — <selected level text verbatim>
+<rating line>
 
-causes: [<named stable keys>]
+<reason in one or two sentences; what the person said, quoted>
 
-### <named key>
-Human: <statement>
-Evidence: <count/references or No direct measurement and reason>
+### Facts
+
+### What went well
+
+### Problems
+
+- Environment: <problem, number, cost; or none>
+- Work: <problem, number, cost; or none> Likely cause (assumption): <cause>
+
+### Improvements
+
+1. <most useful first>
 ```
 
-Use only named cause blocks. No follow-up answer means causes: [], preserving explicit rating.
-For cancellation replace Rating with `Cancelled — no rating.` and `Reason: <human reason>`;
-write no metric. Add retro through `bakers_ticket_update` labels_add, preserving other labels.
-No rating/reason means no write; absence is never encoded as zero.
+The rating line is one of, with the [level text](retrospective.md#propose) verbatim:
 
-Report exactly which metric/label/comment writes persisted on failure, then continue the authorized
-close. Reconcile uncertain creates under [write recovery](write-recovery.md) before any retry.
+- `Proposed rating: 3 — <level text> Not confirmed.`
+- `Rating: 3 — <level text> Confirmed by <name>.`
+- `Rating: 4 — <level text> Corrected by <name>; proposed: 3.`
+
+Every section stays; an empty one says `None.` Improvements are offered as follow-up tickets; create or
+carry out one only when a person asks.
+
+**Cancelled**, once a reason is given: under the heading only `Cancelled — no rating.` and
+`Reason: <reason>`; no metric.
+
+A failed write is reported with what persisted and blocks nothing: the authorized close goes on.
+Reconcile an uncertain create under [write recovery](write-recovery.md) before any retry.

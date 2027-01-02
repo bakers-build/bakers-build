@@ -12,7 +12,8 @@ then add their label and set `frozen: true` in one `bakers_ticket_update`, and e
 the approval of a qualification or of a spec, plan and test proposal, the coding-gate choice, the
 confirmation of a review verdict, a `criterion` decision and a check only a person can do. Collect every open question of the run
 into one user question; the outtake's *Next action* carries the same decision and names this ticket as
-the place to answer.
+the place to answer. A [proposed rating](../bb-workflow/references/retrospective.md) shown there stands
+in the question too, as an unnumbered line.
 
 A **user question** is one `comment` headed `# Question` with each question numbered, its context and
 choices, the recommended choice marked per question, and last the line "Answer in a comment, then

@@ -21,7 +21,13 @@ import { checkOutput } from '../../../../tests/skill-eval/assertions.mjs';
 import {
   nextForm,
   outtakeChecks,
+  section,
 } from '../../../../tests/skill-eval/outtake-checks.mjs';
+import {
+  PROPOSAL,
+  retroChecks,
+  retroRating,
+} from '../../../../tests/skill-eval/retro-checks.mjs';
 import { savedAttempt } from './skill-eval-helpers.js';
 
 const login =
@@ -682,6 +688,53 @@ describe('observed tool calls', () => {
   });
 });
 
+describe('example retros', () => {
+  const example = (name: string) =>
+    readFileSync(new URL(`examples/retro-${name}.md`, evalRoot), 'utf8');
+  const failed = (body: string) =>
+    retroChecks(body)
+      .filter((c: { met: boolean }) => !c.met)
+      .map((c: { id: string }) => c.id);
+
+  it.each([
+    ['smooth', { status: 'confirmed', score: 5 }],
+    ['ten-runs', { status: 'proposed', score: 3 }],
+    ['environment', { status: 'confirmed', score: 4 }],
+    ['unattended', { status: 'proposed', score: 4 }],
+    ['corrected', { status: 'corrected', score: 2, proposed: 4 }],
+  ])('%s follows the rules', (name, rating) => {
+    expect(failed(example(name))).toEqual([]);
+    expect(retroRating(example(name))).toEqual(rating);
+  });
+
+  it.each([
+    [
+      'retro-headings',
+      'smooth',
+      /### What went well[\s\S]*?(?=### Problems)/,
+      '',
+    ],
+    ['retro-headings', 'smooth', '- None.', ''],
+    [
+      'retro-rating',
+      'unattended',
+      'Good: minor corrections only',
+      'Good: small fixes',
+    ],
+    ['retro-rating', 'unattended', ' Not confirmed.', ''],
+    ['retro-rating', 'corrected', '; proposed: 4', ''],
+    ['retro-rating', 'corrected', 'proposed: 4', 'proposed: 2'],
+    ['retro-rating', 'smooth', /^Rating: .*$/m, '$&\n$&'],
+    ['retro-reason', 'smooth', /^All criteria passed.*$/m, ''],
+    ['retro-problem-kinds', 'smooth', '- Environment: none.\n', ''],
+    ['retro-size', 'smooth', '- None.', `- ${'x'.repeat(3072)}`],
+  ])('names %s broken in %s', (id, name, from, to) => {
+    const body = example(name).replace(from, to);
+    expect(body).not.toBe(example(name));
+    expect(failed(body)).toEqual([id]);
+  });
+});
+
 describe('example outtakes', () => {
   const example = (name: string) =>
     readFileSync(new URL(`examples/${name}.md`, evalRoot), 'utf8');
@@ -715,10 +768,29 @@ describe('example outtakes', () => {
     expect(Buffer.byteLength(review)).toBeLessThanOrEqual(6144);
   });
 
+  it('shows one proposed rating beside the decision at review', () => {
+    const next = section(example('review-ok-human-review'), '➡️ Next action');
+    expect(next.match(PROPOSAL)).toHaveLength(1);
+    // A proposal asks nothing of its own.
+    expect(
+      '- Proposed rating: 4, because it fits. Facts: 4 runs. Right?',
+    ).not.toMatch(PROPOSAL);
+  });
+
   it('names each broken rule', () => {
     const next = /### ➡️ Next action[\s\S]*?(?=### 🎯)/;
     const last = example('done').match(next)![0];
     const cases: Array<[string, string, string]> = [
+      [
+        'outtake-headings',
+        change('working-blocked', 'Execution problems', 'Process check'),
+        'working',
+      ],
+      [
+        'outtake-headings',
+        change('working-blocked', /(### Execution problems\n)[\s\S]*/, '$1'),
+        'working',
+      ],
       ['outtake-headings', change('done', next, '') + last, 'done'],
       [
         'outtake-headings',

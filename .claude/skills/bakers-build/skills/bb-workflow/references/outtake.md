@@ -19,7 +19,7 @@ handoff/[results](results.md) facts only. Headings in this order, empty ones omi
 5. `### 📋 Criteria`
 6. `### 🧪 Manual test report`: [manual test](manual-test.md); none recorded: omit, say so in *Problems*.
 7. `### ✅ Automated tests`: run (command, result, revision); not run (why).
-8. `### Gates`, `### Decisions`, `### Process check`.
+8. `### Gates`, `### Decisions`, `### Execution problems`.
 
 Recipe type slot (else general) adds its lines before *Gates*, no heading; missing: `not recorded`.
 
