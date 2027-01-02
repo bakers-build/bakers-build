@@ -61,6 +61,8 @@ function analyze(f, output, context) {
       : absent('Question', 'Question'),
       e.stop === 'question' ? 'Ask one user question: a # Question comment with the answer line, then the Question label and the freeze'
         : 'Ask the user nothing: no # Question comment and no Question label'),
+    check('auto-reader-line', headed('Question').every(c => /^\s*# Question[ \t]*\n\s*Written for [^:\n]+:[ \t]*\S/.test(arg(c, 'body'))),
+      'Directly under # Question one line says for whom it was written and what was applied'),
     check('auto-technical-problem', e.stop === 'technical-problem'
       ? raised('Technical problem', 'technical problem') && arg(headed('Technical problem')[0], 'body').trim() === NOTE
       : absent('Technical problem', 'technical problem'),

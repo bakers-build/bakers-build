@@ -17,7 +17,7 @@ if a browser path is selected: browser.md
 if manual steps exist: manual-test.md
 always: evidence.md, results.md, delivery.md, ticket-writes.md, transition-ticket.md
 if a preview is available: preview-links.md
-always: outtake.md, outtake/working.md, coding-gate.md
+always: reader.md, outtake.md, outtake/working.md, coding-gate.md
 if asking for done/cancel confirmation: retrospective.md
 if named retrospective causes: retrospective-evidence.md
 if rating/reason supplied: retrospective-write.md
@@ -59,7 +59,7 @@ Commit/push/resolve MR under [delivery](delivery.md), preserving blockers in rec
 ## outtake
 
 Issue required test_as logins via project hint. Via [ticket writes](ticket-writes.md), only once deliver succeeded (an MR exists), publish
-testing_instruction for a tester, in Markdown: what changed, steps, one login entry point per test_as
+testing_instruction for the [reader](reader.md), in Markdown: what changed, steps, one login entry point per test_as
 persona, the preview's entry point if one runs; omit missing items, never invent them. Request each
 of its entry points with `link(…, save: true)`, which stores it on the ticket.
 Tunnel user and password stay in the *Share services* card; leave them out of every comment. Then coding:

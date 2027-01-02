@@ -1,13 +1,14 @@
 import { check, criterionRows, nextForm, outtakeChecks, section as part, visibleMarkdown } from '../outtake-checks.mjs';
-import { requireValue } from '../validation.mjs';
+import { requireReader, requireValue } from '../validation.mjs';
 
 const KEYS = ['ac_ids', 'next', 'criteria', 'logins', 'mr', 'markers', 'absent', 'problems', 'next_fix', 'missing',
-  'not_recorded', 'verdict', 'findings', 'gates'];
+  'not_recorded', 'full_record', 'verdict', 'findings', 'gates'];
 
 // One state's outtake rendered from its handoff: the skeleton plus what this fixture's handoff demands.
 export function validate(f) {
   requireValue(f.skill === 'bb-workflow/references/outtake.md' && ['qualification', 'plan', 'working', 'review', 'done'].includes(f.input.state),
     'Expected the outtake reference and a state with a state section');
+  requireReader(f.input);
   requireValue(f.references.includes(`bb-workflow/references/outtake/${f.input.state}.md`), 'Load the state section');
   requireValue(f.expect && Object.keys(f.expect).length > 0 && Object.keys(f.expect).every(k => KEYS.includes(k)), 'Expected known expect keys');
   requireValue(!f.expect.criteria || criterionRows(f.input).length > 0, 'Criterion lines need checks and results');
@@ -18,7 +19,7 @@ export function checkOutput(f, output) {
   const e = f.expect, text = visibleMarkdown(output);
   const next = part(text, '➡️ Next action');
   const afterNext = text.slice(text.indexOf(next) + next.length);
-  const checks = outtakeChecks(output, { state: f.input.state, rows: e.criteria ? criterionRows(f.input) : undefined });
+  const checks = outtakeChecks(output, { state: f.input.state, reader: f.input.reader, rows: e.criteria ? criterionRows(f.input) : undefined });
   const add = (id, met, reason) => checks.push(check(id, met, reason));
   if (e.ac_ids) {
     const named = new Set(text.match(/\bAC-\d+\b/g) ?? []);
@@ -38,6 +39,7 @@ export function checkOutput(f, output) {
   if (e.problems) add('problems', e.problems.every(id => part(text, '⚠️ Problems').includes(id)), 'Failures appear under Problems');
   if (e.next_fix) add('next-fix', /\bfix/i.test(next) && nextForm(output) !== 'decision',
     'Next action is the fix and asks no gate question');
+  if (e.full_record) add('full-record', text.includes(e.full_record), 'What a wish leaves out is linked in the full record');
   if (e.verdict) add('verdict', part(text, '🎯 Outcome').includes(e.verdict), 'Outcome names the verdict');
   if (e.findings) add('findings', e.findings.every(loc => text.includes(loc)), 'Every finding appears with its file:line');
   if (e.gates) add('gates', e.gates.every(g => new RegExp(`^\\s*[-*]\\s*\`?${g}\`?:`, 'm').test(part(text, 'Gates'))),

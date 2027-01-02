@@ -13,7 +13,8 @@
     "bb-workflow/references/transition-ticket.md",
     "bb-workflow/references/outtake.md",
     "bb-workflow/references/outtake/review.md",
-    "bb-label-ticket-question/SKILL.md"
+    "bb-label-ticket-question/SKILL.md",
+    "bb-workflow/references/reader.md"
   ],
   "recipes": [
     "bb-recipe-probe"

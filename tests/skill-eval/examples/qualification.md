@@ -1,12 +1,14 @@
 ### ➡️ Next action
 
-**Decision for Rita:** do these criteria describe what you asked for?
+**Decision for Kim:** do these criteria describe what you asked for?
 
 - Recommended: yes, continue with the plan.
 - Consequence: the plan is written for exactly this list; a later change costs a new round.
 - Answer: here in the session.
 
 Please check one assumption of this run: the export holds only the invoices the current filter shows.
+
+Written for Kim: no profile found, general terms. Add one: Profile tab of your account.
 
 ### 🎯 Outcome
 

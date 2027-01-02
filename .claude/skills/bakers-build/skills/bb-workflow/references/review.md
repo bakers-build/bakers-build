@@ -15,7 +15,7 @@ if manual steps exist: manual-test.md
 if criteria change: acceptance-update.md, acceptance.md
 always: results.md, evidence.md
 if local surfaces: preview-links.md
-always: ticket-writes.md, outtake.md, outtake/review.md
+always: ticket-writes.md, reader.md, outtake.md, outtake/review.md
 if measurements: measurement.md
 if asking done/cancel confirmation: retrospective.md
 if causes named: retrospective-evidence.md

@@ -92,9 +92,10 @@
     "profile": "outtake",
     "id": "reused-evidence",
     "skill": "bb-workflow/references/outtake.md",
-    "references": ["bb-workflow/references/results.md", "bb-workflow/references/outtake/review.md"],
+    "references": ["bb-workflow/references/results.md", "bb-workflow/references/outtake/review.md", "bb-workflow/references/reader.md"],
     "outtake": true,
     "input": {
+      "reader": {"name": "Rita", "position": "Project lead", "background": "Knows the product and the test accounts."},
       "ticket": "EVAL-5: Member cannot invite colleagues",
       "state": "review",
       "outcome": "Code review is OK; authorization fix is delivered. Runtime evidence from coding was reused because revision, scope, and environment match.",
@@ -118,9 +119,10 @@
     "profile": "outtake",
     "id": "pending-human-review",
     "skill": "bb-workflow/references/outtake.md",
-    "references": ["bb-workflow/references/results.md", "bb-workflow/references/outtake/working.md"],
+    "references": ["bb-workflow/references/results.md", "bb-workflow/references/outtake/working.md", "bb-workflow/references/reader.md"],
     "outtake": true,
     "input": {
+      "reader": {"name": "Rita", "position": "Project lead", "background": "Knows the product and the test accounts."},
       "ticket": "EVAL-6: Export command respects team scope",
       "state": "working",
       "outcome": "Team-scoped export implementation is complete; recorded automated and agent checks passed.",

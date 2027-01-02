@@ -2,6 +2,8 @@
 
 **Your task, Rita:** after the next deployment on Monday, export the invoices on the live site and open the file in Excel. Report a problem in a comment on this ticket.
 
+Written for Rita, PM: steps in the browser, no technical details.
+
 ### 🎯 Outcome
 
 EVAL-41 (export invoices as CSV) is merged into `next` as c0ffee3.

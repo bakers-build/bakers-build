@@ -13,7 +13,7 @@ if forge tools absent: forge-fallback.md
 if asking for cancellation confirmation: retrospective.md
 if cancellation reason supplied: retrospective-write.md
 if a published criterion changes: acceptance-update.md
-always: classify.md, ticket-writes.md, acceptance.md, results.md, agent-choice.md, outtake.md, outtake/qualification.md, evidence.md, transition-ticket.md
+always: classify.md, ticket-writes.md, acceptance.md, results.md, agent-choice.md, reader.md, outtake.md, outtake/qualification.md, evidence.md, transition-ticket.md
 if ticket has an origin: origin-status.md
 
 ## read

@@ -14,7 +14,7 @@ always: boundaries.md
 if a browser path is selected: browser.md
 if recording checks: results.md
 if criteria change: acceptance-update.md, acceptance.md
-always: evidence.md, ticket-writes.md, outtake.md, outtake/plan.md, transition-ticket.md
+always: evidence.md, ticket-writes.md, reader.md, outtake.md, outtake/plan.md, transition-ticket.md
 if ticket has an origin: origin-status.md
 
 ## read

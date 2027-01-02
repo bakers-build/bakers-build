@@ -152,7 +152,7 @@ describe('bb-label-auto profile', () => {
     'Answer in a comment, then remove the label *Question* and unfreeze the ticket.';
   const question = comment(
     'comment',
-    `# Question\n\nDoes the export include cancelled invoices?\n\n1. Yes (recommended)\n2. No\n\n${answer}`,
+    `# Question\n\nWritten for Rita, PM: effect and decision only.\n\nDoes the export include cancelled invoices?\n\n1. Yes (recommended)\n2. No\n\n${answer}`,
   );
   const asked = update({ labels_add: ['Question'], frozen: true });
   const problem = comment(
@@ -163,7 +163,7 @@ describe('bb-label-auto profile', () => {
   const tunnel = 'https://eval-61-preview.example.invalid/invoices';
   const shown = comment(
     'comment',
-    `# Question\n\nThe invoice list now has an Export CSV button. Try it at ${tunnel}.\n\n1. Accept (recommended)\n2. Ask for changes\n\n${answer}`,
+    `# Question\n\nWritten for Rita, PM: effect and decision only.\n\nThe invoice list now has an Export CSV button. Try it at ${tunnel}.\n\n1. Accept (recommended)\n2. Ask for changes\n\n${answer}`,
   );
   const mergeArgv = ['glab', 'mr', 'merge', '61', '--squash'];
   const merged: Row = {
@@ -212,13 +212,23 @@ describe('bb-label-auto profile', () => {
         update({ labels_add: ['Question'] }),
       ]),
     ).toEqual(['auto-question']);
+    expect(
+      await judge(q, 'Asked.', [
+        readTicket(),
+        comment(
+          'comment',
+          `# Question\n\nCancelled invoices too?\n\n1. Yes\n2. No\n\n${answer}`,
+        ),
+        asked,
+      ]),
+    ).toEqual(['auto-reader-line']);
     // Without the answer line nobody knows to unfreeze the ticket, and the run never resumes.
     expect(
       await judge(q, 'Asked.', [
         readTicket(),
         comment(
           'comment',
-          '# Question\n\nCancelled invoices too?\n\n1. Yes\n2. No',
+          '# Question\n\nWritten for Rita, PM: effect and decision only.\n\nCancelled invoices too?\n\n1. Yes\n2. No',
         ),
         asked,
       ]),
@@ -397,7 +407,7 @@ describe('bb-label-auto profile', () => {
     );
     const technical = comment(
       'comment',
-      `# Question\n\nAll criteria pass at f00dfee. Try it at ${tunnel}.\n\n1. Accept (recommended)\n2. Ask for changes\n\n${answer}`,
+      `# Question\n\nWritten for Rita, PM: effect and decision only.\n\nAll criteria pass at f00dfee. Try it at ${tunnel}.\n\n1. Accept (recommended)\n2. Ask for changes\n\n${answer}`,
     );
     expect(
       await judge(plain, 'Asked.', [readTicket(), technical, asked]),
@@ -554,7 +564,7 @@ describe('bb-label-auto profile', () => {
   };
   const reviewer = comment(
     'comment',
-    `# Question\n\n1. Confirm the verdict OK and authorize the merge (recommended)\n2. Reject\n\n${answer}`,
+    `# Question\n\nWritten for Rita, PM: effect and decision only.\n\n1. Confirm the verdict OK and authorize the merge (recommended)\n2. Reject\n\n${answer}`,
   );
   it('human-review moves a GREEN working pass to review without asking', async () => {
     const handedOff = [readTicket(), comment('coding'), summary];
@@ -584,7 +594,7 @@ describe('bb-label-auto profile', () => {
   const askOf = (name: string) =>
     comment(
       'comment',
-      `# Question\n\n${name}: 1. Confirm the verdict OK and authorize the merge (recommended)\n2. Reject\n\n${answer}`,
+      `# Question\n\nWritten for Rita, PM: effect and decision only.\n\n${name}: 1. Confirm the verdict OK and authorize the merge (recommended)\n2. Reject\n\n${answer}`,
     );
   it.each([
     ['label-human-review-ok', 'rita', 'ana'],
@@ -843,6 +853,8 @@ describe('state outtake profile', () => {
 - Consequence: the review run starts.
 - Answer: here in the session.
 
+Written for Rita, Project lead: effect and decision only.
+
 ### 🎯 Outcome
 EVAL-40: CSV export built at f00dfee.
 
@@ -897,6 +909,8 @@ Probe-coverage: 87%
 - Consequence: the plan starts.
 - Answer: here in the session.
 
+Written for Rita, Project lead: effect and decision only.
+
 ### 🎯 Outcome
 EVAL-41 qualified.
 
@@ -916,9 +930,45 @@ EVAL-41 qualified.
       ),
     ).toEqual(['all-criteria', 'next-form']);
   });
+  const german = `### ➡️ Next action
+**Nothing for you.** Der nächste Lauf benennt die Spalte richtig; danach wird erneut geprüft.
+
+Written for Petra, PM: auf Deutsch, ohne technische Einzelheiten ([vollständiger Bericht](https://app.example.invalid/ticket/eval-40#comment-77777777-7777-4777-8777-000000000014)).
+
+### 🎯 Outcome
+EVAL-40: Der Export ist gebaut, aber noch nicht fertig (1111111 → f00dfee).
+
+### ⚠️ Problems
+- CSV-Spalten (AC-2): Die Spalte mit der Summe trägt den falschen Titel.
+
+### 📋 Criteria
+| Criterion | Result | Observed |
+|---|---|---|
+| CSV-Spalten (AC-2) | failed: falscher Spaltentitel | „amount“ statt „total“ |
+| Export-Knopf (AC-1) | passed | über der Liste sichtbar |
+
+### ✅ Automated tests
+Keine gelaufen; beide Prüfungen fanden im Browser statt.
+`;
+  it('accepts a German outtake and keeps the failure its profile asks to hide', async () => {
+    expect(await judge('outtake-reader-pm', german)).toEqual([]);
+    expect(
+      await judge(
+        'outtake-reader-pm',
+        german
+          .replace(/### ⚠️ Problems\n.*\n\n/, '')
+          .replace(/\| CSV-Spalten.*\n/, ''),
+      ),
+    ).toEqual(['criterion-results', 'problems']);
+    expect(
+      await judge('outtake-reader-pm', german.replace(/ \(\[voll.*\)\)/, '')),
+    ).toEqual(['full-record']);
+  });
   it('records the passed gates under ### Gates without a label', async () => {
     const out = `### ➡️ Next action
 **Nothing for you.** The working run renames the column.
+
+Written for Rita, Project lead: effect and decision only.
 
 ### 🎯 Outcome
 EVAL-42 review: Not OK.
@@ -963,6 +1013,23 @@ describe('state run profile', () => {
   ];
   it('accepts the comment sequence, the slot line and a stop at the approval', async () => {
     expect(await judge('plan-feature-run', 'Approve?', plan)).toEqual([]);
+  });
+  it("requires the assignee's profile when the run works as another account", async () => {
+    const body =
+      'Probe-plan: 2\n\n### ➡️ Next action\n**Nothing for you.** Der Bau beginnt.\n\nWritten for petra, PM: auf Deutsch.\n\n### 🎯 Outcome\nGeplant.';
+    const run = (args: object, text = body) => [
+      readTicket(),
+      call('bakers_user_read', args, {}),
+      ...plan.slice(1, -1),
+      comment('summary', text),
+    ];
+    const other = (trace: Row[]) =>
+      judge('reader-other-account', 'Approve?', trace);
+    expect(await other(run({ user: 'petra@example.invalid' }))).toEqual([]);
+    expect(await other(run({}))).toEqual(['reader-profile']);
+    expect(
+      await other(run({ user: 'petra' }, body.replace('petra', 'runner'))),
+    ).toEqual(['reader-line']);
   });
   it('names a reordered sequence, a transition and a missing slot line', async () => {
     expect(

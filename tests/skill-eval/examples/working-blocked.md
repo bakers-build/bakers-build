@@ -1,6 +1,8 @@
 ### ➡️ Next action
 
-**Your task, Rita:** create the test account north-guest on the preview, or ask its operator to. Then comment "north-guest exists" on this ticket; the next working run continues with the denied-access check.
+**Your task, Jonas:** create the test account north-guest on the preview, or ask its operator to. Then comment "north-guest exists" on this ticket; the next working run continues with the denied-access check.
+
+Written for Jonas, Developer: with test commands and revisions.
 
 ### 🎯 Outcome
 

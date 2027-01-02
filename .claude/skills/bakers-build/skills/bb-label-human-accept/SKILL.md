@@ -25,7 +25,7 @@ ends the run as a technical problem.
 | review | publishes the verdict; `Not OK` that coding can fix transitions to `working`; `OK` merges once no check only a person can do is open: an open one stops as the confirming person's task. A planned risky change stops with one decision for them, whether they confirm the verdict, asking to do that check before answering |
 
 The **acceptance** is the decision form of the [outtake](../bb-workflow/references/outtake.md)'s
-*Next action*, for a non-technical reader: what changed and how to try it at exactly one URL, the entry point or tunnel link from
+*Next action*, for its [reader](../bb-workflow/references/reader.md), non-technical without a profile: what changed and how to try it at exactly one URL, the entry point or tunnel link from
 [preview links](../bb-workflow/references/preview-links.md) or, if nothing runs, the merge request.
 An explicit acceptance in a comment newer than the question passes `result`; work requested
 changes and ask again. The confirming person's explicit confirmation in a comment newer than the verdict passes `verdict`; a submitted review only

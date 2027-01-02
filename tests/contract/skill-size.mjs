@@ -7,7 +7,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const LIMIT = 500
-const STATE_LIMITS = { qualification: 18500, plan: 12000, working: 19000, review: 15100 }
+const STATE_LIMITS = { qualification: 19800, plan: 12200, working: 20100, review: 16400 }
 
 const skillFiles = root => readdirSync(root).map(name => join(root, name, 'SKILL.md')).filter(existsSync)
 const referenceFiles = root => {

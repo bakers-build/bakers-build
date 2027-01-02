@@ -1,9 +1,8 @@
 # Outtake
 
-Apply [ticket writes](ticket-writes.md). Read state: [qualification](outtake/qualification.md),
-[plan](outtake/plan.md), [working](outtake/working.md), [review](outtake/review.md), after a merge
-[done](outtake/done.md). Print/publish identical English summary before questions; supplied
-handoff/[results](results.md) facts only. Headings in this order, empty ones omitted:
+Apply [ticket writes](ticket-writes.md). Read `outtake/<state>.md`, after a merge
+[done](outtake/done.md). Print/publish one identical summary for the [reader](reader.md) before
+questions; supplied handoff/[results](results.md) facts only. Headings in this order, empty ones omitted:
 
 1. `### ➡️ Next action`: one form, opened by its lead:
    - `**Nothing for you.**` What the run does next.
@@ -11,8 +10,8 @@ handoff/[results](results.md) facts only. Headings in this order, empty ones omi
    - `**Your task, <name>:**` One task, and how work resumes.
 
    A decision only when a [gate](gates.md) waits for a person under the ticket's label; a task only for
-   a blocker or a check no agent can do, once due. `<name>` is that person, else the assignee. All they must confirm or check stands here: steps, login,
-   MR, deadline.
+   a blocker or a check no agent can do, once due. `<name>` is the reader. All they must
+   confirm or check stands here: steps, login, MR, deadline; last, the reader's line.
 2. `### 🎯 Outcome`: ticket, delivery or proposal, revision, MR.
 3. `### 📖 Spec digest`: plan only.
 4. `### ⚠️ Problems`: impact and repair; not checked, risk, missing persona.

@@ -14,7 +14,7 @@ confirmation of a review verdict, a `criterion` decision and a check only a pers
 into one user question; the outtake's *Next action* carries the same decision and names this ticket as
 the place to answer.
 
-A **user question** is one `comment` headed `# Question` with each question numbered, its context and
+A **user question** is one `comment` headed `# Question`, then the line of its [reader](../bb-workflow/references/reader.md), with each question numbered, its context and
 choices, the recommended choice marked per question, and last the line "Answer in a comment, then
 remove the label *Question* and unfreeze the ticket."; label `Question`.
 
