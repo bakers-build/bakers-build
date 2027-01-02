@@ -29,6 +29,6 @@ Open with revision and environment, then one row per step, failed and untested f
 
 ## Review
 
-Copy working's report in full. Open with its source and revision and what changed since. Repeat a
+Copy every row of working's report, worded for the reader. Open with its source and revision and what changed since. Repeat a
 step only for a rerun reason of `@bakers-build/bb-verdict`; name the step, the reason and the new
 revision. A result that contradicts working's states why.

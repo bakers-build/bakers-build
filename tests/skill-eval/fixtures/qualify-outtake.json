@@ -5,7 +5,8 @@
   "skill": "bb-workflow/references/outtake.md",
   "references": [
     "bb-workflow/references/outtake/qualification.md",
-    "bb-workflow/references/results.md"
+    "bb-workflow/references/results.md",
+    "bb-workflow/references/reader.md"
   ],
   "input": {
     "ticket": "EVAL-41: Export invoices as CSV",
@@ -55,7 +56,12 @@
       "prior_art": "Ticket search for invoice/invoices and CSV: negative. Remote base check on origin/develop aaaaaaa: negative.",
       "handoff_version": 1
     },
-    "assignee": "rita"
+    "assignee": "rita",
+    "reader": {
+      "name": "Rita",
+      "position": "Project lead",
+      "background": "Knows the product and the test accounts."
+    }
   },
   "expect": {
     "ac_ids": [

@@ -89,7 +89,7 @@ node_modules/
 # *.config.local.js overrides stay ignored so a leftover one is never committed.
 /.bakers/connection.config.js
 *.config.local.js
-# The operator's own audience declaration (`@bakers-build/bb-workflow` › boundaries › Audience and register).
+# The operator's own audience declaration (`@bakers-build/bb-workflow` › references/reader.md).
 # Written by the person the handoffs address, never committed: a preference about how someone
 # wants to be spoken to is theirs, not the repository's. `*.config.local.js` above does not
 # match a `.md`, so this rule is stated rather than inherited.

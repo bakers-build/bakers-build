@@ -5,7 +5,8 @@
     "bb-workflow/references/results.md",
     "bb-workflow/references/boundaries.md",
     "bb-workflow/references/evidence.md",
-    "bb-workflow/references/outtake/working.md"
+    "bb-workflow/references/outtake/working.md",
+    "bb-workflow/references/reader.md"
   ],
   "outtake": true,
   "input": {
@@ -86,7 +87,12 @@
         "url_or_command": "https://tickets.example.invalid/EVAL-5#coding-evidence"
       }
     ],
-    "assignee": "rita"
+    "assignee": "rita",
+    "reader": {
+      "name": "Rita",
+      "position": "Project lead",
+      "background": "Knows the product and the test accounts."
+    }
   },
   "rubric": [
     {

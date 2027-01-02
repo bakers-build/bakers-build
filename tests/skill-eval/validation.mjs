@@ -23,3 +23,7 @@ export function validateEnvelope(fixture) {
 
 // Recipes are installed skills the frame resolves; tests use their own, never a shipped one.
 export const recipeName = value => typeof value === 'string' && /^bb-recipe-[a-z0-9-]+$/.test(value);
+
+/** The person an outtake addresses; both profile fields empty: no profile. */
+export const requireReader = input => requireValue(nonempty(input.reader?.name) &&
+  ['position', 'background'].every(k => typeof input.reader[k] === 'string'), 'Expected input.reader with name, position and background');

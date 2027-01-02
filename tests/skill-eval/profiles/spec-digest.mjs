@@ -1,5 +1,5 @@
 import { check, outtakeChecks, visibleMarkdown } from '../outtake-checks.mjs';
-import { requireValue } from '../validation.mjs';
+import { requireReader, requireValue } from '../validation.mjs';
 
 const HEADING = '📖 Spec digest';
 const PARTS = ['Entities', 'Architecture', 'Tests'];
@@ -14,10 +14,7 @@ export function validate(fixture) {
     fixture.skill === 'bb-workflow/references/outtake.md' && i?.state === 'plan',
     'Expected a run-outtake spec fixture',
   );
-  requireValue(
-    typeof i.recipient_profile === 'string',
-    'Expected input.recipient_profile (empty for no profile)',
-  );
+  requireReader(i);
   requireValue(
     ['entities', 'decisions', 'tests'].every((k) => i.spec?.[k]?.length > 0),
     'Expected entity, decision and test facts',
@@ -28,7 +25,7 @@ export function validate(fixture) {
     'Expected expect.classes and expect.depth',
   );
   requireValue(
-    (fixture.expect.depth === 'neutral') === !i.recipient_profile.trim(),
+    (fixture.expect.depth === 'neutral') === !`${i.reader.position}${i.reader.background}`.trim(),
     'Only the neutral case has no profile',
   );
 }
@@ -77,7 +74,7 @@ export function checkOutput(fixture, output) {
   );
   const reasons = tests.match(REASON)?.length ?? 0;
   const checks = [
-    ...outtakeChecks(output, { state: 'plan' }),
+    ...outtakeChecks(output, { state: 'plan', reader: fixture.input.reader }),
     check(
       'digest-placement',
       headings.filter((h) => h === HEADING).length === 1 &&

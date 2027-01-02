@@ -7,7 +7,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const LIMIT = 500
-const STATE_LIMITS = { qualification: 18500, plan: 12000, working: 19000, review: 15100 }
+const STATE_LIMITS = { qualification: 19800, plan: 12100, working: 20100, review: 16400 }
 
 const skillFiles = root => readdirSync(root).map(name => join(root, name, 'SKILL.md')).filter(existsSync)
 const referenceFiles = root => {
@@ -30,8 +30,10 @@ function stateBudgets(root, limits = STATE_LIMITS) {
   const totals = {}
   for (const state of Object.keys(limits)) {
     const text = readFileSync(join(references, `${state}.md`), 'utf8')
-    const names = [...text.matchAll(/^always: (.+)$/gm)].flatMap(match => match[1].split(', '))
-    if (!names.length) throw new Error(`${state}: missing always: reading list`)
+    const listed = [...text.matchAll(/^always: (.+)$/gm)].flatMap(match => match[1].split(', '))
+    if (!listed.length) throw new Error(`${state}: missing always: reading list`)
+    // Routing in SKILL.md loads the reader rule for every state.
+    const names = ['reader.md', ...listed]
     if (names.length !== new Set(names).size) throw new Error(`${state}: duplicate reference`)
     totals[state] = names.reduce((sum, name) => sum + statSync(join(references, name)).size, 0)
   }
@@ -50,9 +52,10 @@ function budgetSelfCheck() {
     mkdirSync(references, { recursive: true })
     writeFileSync(join(references, 'plan.md'), 'always: payload.md\nif recovery: unused.md\nalways: tail.md\n')
     writeFileSync(join(references, 'tail.md'), 'x')
+    writeFileSync(join(references, 'reader.md'), 'rule')
     writeFileSync(join(references, 'payload.md'), 'x'.repeat(12001))
     const totals = stateBudgets(root, { plan: 12000 })
-    assert.deepEqual(totals, { plan: 12002 })
+    assert.deepEqual(totals, { plan: 12006 })
     assert.ok(exceedsBudget(totals, { plan: 12000 }))
     assert.ok(!exceedsBudget({ plan: 12000 }, { plan: 12000 }))
     assert.equal(budgetReport(totals, { plan: 12000 }), 'plan 12.0/12 KB')

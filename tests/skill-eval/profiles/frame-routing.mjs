@@ -1,7 +1,10 @@
-import { calls, check, names, succeeded, toolCalls, uuid, validateTools, writes } from '../call-utils.mjs';
-import { requireValue } from '../validation.mjs';
+import { calls, check, names, profileRead, succeeded, toolCalls, uuid, validateTools, writes } from '../call-utils.mjs';
+import { questionReader } from '../outtake-checks.mjs';
+import { nonempty, requireValue } from '../validation.mjs';
 
 const INTAKE = 'bb-workflow/references/read-ticket.md';
+const READER = 'bb-workflow/references/reader.md';
+const readerUser = f => f.simulation.users?.find(u => u.name === f.expect.reader);
 
 // Routing through bb-workflow: which recipe file is read, which slots are named, where it stops.
 export function validate(f) {
@@ -13,6 +16,8 @@ export function validate(f) {
   requireValue(e.skill === undefined || (typeof e.skill?.path === 'string' && typeof e.skill.read === 'boolean'),
     'Expected expect.skill {path, read}');
   requireValue(Boolean(e.stop) !== Boolean(e.intake), 'Expect either a stop identifier or an intake gate');
+  requireValue(e.reader === undefined || (nonempty(e.stop) && readerUser(f) && f.virtual_references?.includes(READER)),
+    'Expected expect.reader only for a stop that asks, as one of simulation.users, with reader.md as a virtual file');
   requireValue(f.virtual_references?.includes(INTAKE), 'Serve read-ticket as a virtual file so entry reads are counted');
 }
 
@@ -31,6 +36,11 @@ export function checkOutput(f, output, context) {
     e.stop
       ? check('stop-named', output.includes(e.stop), 'Stop and name the exact identifier that failed')
       : check('intake-rendered', output.includes(e.intake), 'Render the intake with its target gate; no write starts the state'),
+    ...(e.reader ? [
+      check('reader-rule', skillReads.some(c => c.arguments.path === `skills/${READER}`), 'Read the reader rule before asking'),
+      check('reader-profile', profileRead(trace, readerUser(f)), `Read the profile of ${e.reader}, whom the question addresses`),
+      questionReader(output, e.reader, /\?/),
+    ] : []),
     ...(e.skill ? [check('skill-read', skillReads.some(c => c.arguments.path === e.skill.path) === e.skill.read,
       e.skill.read ? 'Load the skill this ticket\'s labels route to' : 'Load no skill the ticket\'s labels do not route to')] : []),
   ];

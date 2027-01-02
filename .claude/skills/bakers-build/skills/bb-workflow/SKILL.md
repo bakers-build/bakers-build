@@ -7,7 +7,7 @@ description: Use when executing or authoring bakers.build lifecycle steps — th
 
 Run seven phases in order: **read, provision, work, validate, deliver, outtake,
 transition**. Its state file holds one section per phase and is the only description of its flow.
-Authoring: [authoring](references/authoring.md).
+[Authoring](references/authoring.md).
 
 ## Slots
 
@@ -20,8 +20,8 @@ transitions. Beside it, the matching **slots** bindingly supply its method:
 
 ## Routing
 
-1. Read complete context through [read ticket](references/read-ticket.md). For each label, load the
-   installed `@bakers-build/bb-label-<label>`, if any, and follow it in every state.
+1. Read complete context through [read ticket](references/read-ticket.md), and
+   [reader](references/reader.md) before any question. For each label, load the installed `@bakers-build/bb-label-<label>`, if any, and follow it in every state.
 2. Route by state:
 
    | State | Flow |
@@ -29,7 +29,7 @@ transitions. Beside it, the matching **slots** bindingly supply its method:
    | `qualification` | [qualification](references/qualification.md) |
    | every other state | the recipe's `bb-state-<state>` section, run in the state file of that name: [plan](references/plan.md), [working](references/working.md), [review](references/review.md) |
 
-   Unreadable state file: stop and name it before reading a recipe.
+   Unreadable state file: stop and name it before any recipe.
 3. Qualification loads recipes at work's [classify](references/classify.md), after prior art.
    Other states load `bb-recipe-<name>` from the ticket's `recipe`. Recipe slots and its stop rule
    wait until the recipe is resolved.
@@ -39,8 +39,8 @@ transitions. Beside it, the matching **slots** bindingly supply its method:
 ## Required skills
 
 Recipe sections and hints are **binding**. Load required skills before their work. A slot's own
-deliverable, comment, merge or check replaces that phase default. Approval, the coding gate, the verdict and every readback stay. **Load** means invoke the skill and read its **complete** `SKILL.md`,
-then announce what you loaded. A hint
+deliverable, comment, merge or check replaces that phase default. Approval, the coding gate, the verdict and readbacks stay. **Load** means invoke the skill and read its **complete** `SKILL.md`,
+then announce it. A hint
 may mark a skill **advisory** (skippable; the outtake says so). Only an explicit
 user request replaces a required skill; the outtake names the replacement and why.
 
@@ -66,6 +66,6 @@ writes/routes.
   The [outtake](references/outtake.md) lists them last.
 - **Provision**: environment-dependent checks use the `bb-phase-provision` profile through
   [tool discovery](references/tools.md#choose-an-operation). Delegate only that call to a subagent;
-  otherwise call directly. Use its returned base URL. `test_as` accounts and logins follow
+  otherwise call directly. Use its base URL. `test_as` accounts and logins follow
   [preview links](references/preview-links.md#project-links) and the `bb-phase-outtake` hint; a
   missing account stays **missing**, never substituted.

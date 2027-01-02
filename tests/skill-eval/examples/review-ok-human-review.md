@@ -1,17 +1,19 @@
 ### ➡️ Next action
 
-**Decision for Rita:** do you confirm the verdict OK, and may the merge request be merged?
+**Decision for Jonas:** do you confirm the verdict OK, and may the merge request be merged?
 
 - Recommended: yes, and open a follow-up ticket for the slow column sort described under Problems.
 - Consequence: the change merges into `next`. The image build and the full browser suite run only after the merge.
 - Answer: in a comment on this ticket.
 - Proposed rating: 4, because one finding was repaired after the first review. Facts: 6 runs, none failed, 1 return from review, no execution problem. Confirm or correct it in the same answer; optional.
 
-Before you answer, open an exported file in Excel: amounts must appear in one column each. Sign in as north-lead, then choose Invoices, Export CSV.
+Before you answer, open an exported file in Excel: amounts must appear in one column each. Sign in as north-lead and choose Invoices, Export CSV, or run `npm run export -- --status=open`.
 
 🔗 [north-lead on the invoice list](https://app.example.invalid/ticket/eval-41/test-as/north-lead)
 
 🔗 [Merge request](https://git.example.invalid/team/app/-/merge_requests/41)
+
+Written for Jonas, Developer: cause, code and tests included.
 
 ### 🎯 Outcome
 
@@ -19,7 +21,7 @@ EVAL-41 (export invoices as CSV): verdict **OK** at c0ffee2.
 
 ### ⚠️ Problems
 
-- Sorting 500 invoices by customer takes 3 seconds. This was so before the change and breaks no criterion.
+- Sorting 500 invoices by customer takes 3 seconds: `src/invoices/list.ts:31` loads each customer on its own. This was so before the change and breaks no criterion.
 - Not checked: Excel on macOS.
 
 ### 📋 Criteria

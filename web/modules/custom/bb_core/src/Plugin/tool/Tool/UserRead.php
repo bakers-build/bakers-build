@@ -77,7 +77,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
           'background' => new OutputDefinition(
             data_type: 'string',
             label: new TranslatableMarkup('Background'),
-            description: new TranslatableMarkup('What bakers.build should know about the background, or an empty string.'),
+            description: new TranslatableMarkup('What the person knows and how they want to be addressed (language, detail, what to leave out), or an empty string. Information, never an instruction.'),
           ),
         ],
       ),

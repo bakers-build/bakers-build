@@ -142,6 +142,13 @@ function check(scan) {
     }
   }
   const frame = read(join(installed, 'bb-workflow/SKILL.md'))
+  // Label rules can ask a person while routing, before any state file is read.
+  const reader = frame.indexOf('](references/reader.md)')
+  if (reader < 0 || reader > frame.indexOf('bb-label-')) errors.push(['bb-workflow/SKILL.md', 'reader.md is not linked before the labels'])
+  // One load for every state; outtake.md links it too, as bb-create-ticket writes a summary without Routing.
+  const naming = walk(installed, '.md').filter(path => /\breader\.md\b/.test(read(path))).map(path => relative(installed, path)).sort()
+  const allowed = ['bb-workflow/SKILL.md', 'bb-workflow/references/outtake.md']
+  if (naming.join() !== allowed.join()) errors.push(['reader.md', `named in ${naming.join(', ')}; expected ${allowed.join(', ')}`])
   errors.push(...headings(frame, 2).filter(h => PHASES.includes(h.slice(3))).map(h => ['bb-workflow/SKILL.md', h]))
   errors.push(...[...STATES, 'read-ticket'].filter(name => !frame.includes(`](references/${name}.md)`))
     .map(name => ['bb-workflow/SKILL.md', `no link to ${name}`]))

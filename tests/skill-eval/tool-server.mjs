@@ -346,7 +346,12 @@ export class Simulation {
       next_offset: null };
   }
 
-  user_read() {
+  user_read(args) {
+    if (args.user && this.config.users) {
+      const found = this.config.users.find(u => [u.name, u.mail].includes(args.user.toLowerCase()));
+      if (!found) throw refused(`User ${args.user} does not exist or is not visible.`);
+      return structuredClone(found);
+    }
     return this.rows('user', { uuid: '66666666-6666-4666-8666-666666666666', name: 'fixture', position: '', background: '' });
   }
 

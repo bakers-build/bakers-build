@@ -12,6 +12,6 @@ Errors prove no absence; uncertain writes: [write recovery](write-recovery.md).
 
 ## Choose an operation
 
-Search/load by result; served descriptions own inputs, outputs, limits and availability.
+Search/load by result; served descriptions own inputs, outputs, limits.
 Counts/absence require all pages. No tool: warn, record operation and human next action in
 *Problems*, leave unverified, no dependent write or claim.

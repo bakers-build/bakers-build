@@ -16,9 +16,6 @@ confirmed scope. Append verified own writes; reuse context within the step.
 Reload on new run, lost context, uncertain writes, amendments or unexplained revision, and before
 authorization-sensitive/read-modify-write mutations. Narrow metadata needs complete context.
 
-Audience: `.bakers/audience.local.md` if present; else developer-neutral. Address deliverables to
-that audience; keep personal expertise out of shared files.
-
 ## Frame the run
 
 After routing/stop rule, render once before state read:

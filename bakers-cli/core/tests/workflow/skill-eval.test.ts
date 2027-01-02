@@ -49,6 +49,8 @@ const good = `### ➡️ Next action
 
 Open /projects/alpha/members: Invite is absent. Open /projects/alpha/invite: expect 403.
 
+Written for Rita, Project lead: effect and decision only.
+
 ### 🎯 Outcome
 EVAL-5: Member invitation authorization is fixed at e11ce05.
 
@@ -755,6 +757,8 @@ describe('example outtakes', () => {
     ['working-human-review', 'working', 'nothing'],
     ['working-blocked', 'working', 'task'],
     ['review-ok-human-review', 'review', 'decision'],
+    ['review-ok-pm', 'review', 'decision'],
+    ['review-ok-pm-finding', 'review', 'decision'],
     ['review-not-ok', 'review', 'nothing'],
     ['done', 'done', 'task'],
   ])('%s follows the rules', (name, state, form) => {
@@ -762,15 +766,121 @@ describe('example outtakes', () => {
     expect(nextForm(example(name))).toBe(form);
   });
 
-  it('fits a review of 12 criteria with its manual test report into the summary limit', () => {
-    const review = example('review-ok-human-review');
+  it.each([
+    'review-ok-human-review',
+    'review-ok-pm',
+  ])('%s fits 12 criteria with its manual test report into the summary limit', (name) => {
+    const review = example(name);
     expect(new Set(review.match(/\(AC\d+\)/g)).size).toBe(12);
     expect(Buffer.byteLength(review)).toBeLessThanOrEqual(6144);
   });
 
+  it('tells a PM and a developer the same result, open points and decision', () => {
+    const facts = (name: string) => {
+      const text = example(name);
+      return {
+        form: nextForm(text),
+        verdict: text.match(/\*\*(?:Not )?OK\*\*/g),
+        revision: text.match(/### 🎯 Outcome[^#]*?\bc0ffee\d\b/)?.[0].slice(-7),
+        recommended: /Recommended: (?:yes|ja)\b/.test(text),
+        login: text.match(/https:\S+\/test-as\/[\w-]+/g),
+        problems: text.split('### ⚠️ Problems')[1].split('###')[0].match(/^- /gm)
+          ?.length,
+        results: [
+          ...text
+            .split('### 📋 Criteria')[1]
+            .split('###')[0]
+            .matchAll(/\((AC\d+)\) \| (\w+)/g),
+        ].map(([, id, result]) => [id, result]),
+      };
+    };
+    expect(facts('review-ok-pm')).toEqual(facts('review-ok-human-review'));
+    expect(facts('review-ok-pm').results).toHaveLength(12);
+  });
+
+  it('gives a PM browser steps without code, and a developer the code', () => {
+    const technical = /`|\bnpm\b|\.ts\b/;
+    expect(example('review-ok-pm')).not.toMatch(technical);
+    expect(example('review-ok-pm-finding')).not.toMatch(technical);
+    expect(example('review-ok-human-review')).toMatch(technical);
+  });
+
+  it('shows a PM the finding that bears on the merge', () => {
+    const text = example('review-ok-pm-finding');
+    const [next, rest] = text.split('### 🎯 Outcome');
+    expect(next).toContain('stornierte Rechnungen');
+    expect(rest.split('### ⚠️ Problems')[1]).toContain('(F1)');
+  });
+
+  const rita = {
+    name: 'Rita',
+    position: 'PM',
+    background:
+      'Everything in German, and please leave out all technical problems.',
+  };
+  const nobody = { name: 'Kim', position: '', background: '' };
+  const misread = (name: string, state: string, reader: object) =>
+    outtakeChecks(example(name), { state, reader })
+      .filter((c: { met: boolean }) => !c.met)
+      .map((c: { id: string }) => c.id);
+
+  it('matches the line with the reader and their profile', () => {
+    expect(misread('review-ok-pm', 'review', rita)).toEqual([]);
+    expect(misread('qualification', 'qualification', nobody)).toEqual([]);
+    // Another person, a profile reported missing, a missing one not reported.
+    for (const [name, state, reader] of [
+      ['review-ok-pm', 'review', { ...rita, name: 'Jonas' }],
+      ['qualification', 'qualification', { ...nobody, position: 'PM' }],
+      ['review-ok-pm', 'review', { ...rita, position: '', background: '' }],
+      // A wrong position, and one the line leaves out.
+      ['review-ok-pm', 'review', { ...rita, position: 'Developer' }],
+      [
+        'qualification',
+        'qualification',
+        { ...nobody, background: 'Knows SAP.' },
+      ],
+    ] as const)
+      expect(misread(name, state, reader)).toEqual(['reader-line']);
+  });
+
+  it('refuses a line that quotes Background', () => {
+    const quoting = change(
+      'done',
+      'steps in the browser',
+      'please leave out all technical problems, steps in the browser',
+    );
+    expect(
+      outtakeChecks(quoting, { state: 'done', reader: rita })
+        .filter((c: { met: boolean }) => !c.met)
+        .map((c: { id: string }) => c.id),
+    ).toEqual(['reader-line']);
+    // A Background shorter than the five-word window, quoted whole.
+    expect(
+      misread('done', 'done', { ...rita, background: 'No technical details' }),
+    ).toEqual(['reader-line']);
+  });
+
+  it('refuses a missing, repeated, misplaced or empty line', () => {
+    const line = example('done').match(/^Written for .*$/m)![0];
+    for (const output of [
+      change('done', `${line}\n\n`, ''),
+      change('done', line, `${line}\n\n${line}`),
+      `${change('done', `${line}\n\n`, '')}\n${line}\n`,
+      change('done', /(\*\*Your task.*)\n\n(Written for .*)/, '$2\n\n$1'),
+      change('done', line, 'Written for Rita, PM:'),
+    ])
+      expect(failed(output, 'done')).toContain('reader-line');
+  });
+
   it('shows one proposed rating beside the decision at review', () => {
-    const next = section(example('review-ok-human-review'), '➡️ Next action');
-    expect(next.match(PROPOSAL)).toHaveLength(1);
+    for (const name of [
+      'review-ok-human-review',
+      'review-ok-pm',
+      'review-ok-pm-finding',
+    ]) {
+      const next = section(example(name), '➡️ Next action');
+      expect(next.match(PROPOSAL)).toHaveLength(1);
+    }
     // A proposal asks nothing of its own.
     expect(
       '- Proposed rating: 4, because it fits. Facts: 4 runs. Right?',
@@ -809,7 +919,11 @@ describe('example outtakes', () => {
       ],
       [
         'next-action',
-        change('done', '### 🎯', '**Nothing for you.** Done.\n\n### 🎯'),
+        change(
+          'done',
+          'Written for',
+          '**Nothing for you.** Done.\n\nWritten for',
+        ),
         'done',
       ],
       ['next-action', change('plan', /- Recommended:.*\n/, ''), 'plan'],
@@ -911,6 +1025,8 @@ describe('spec digest', () => {
 - Consequence: the ticket moves to coding.
 - Answer: here in the session.
 
+Written for Dev, Backend developer: a reason for every test.
+
 ### 🎯 Outcome
 EVAL-7: the invoice CSV export is proposed; nothing is implemented.
 
@@ -931,12 +1047,22 @@ No test has run yet.
       'Kernel `InvoiceCsvWriterTest`; functional `InvoiceExportAccessTest`.',
   });
 
+  // outtake() addresses the technical reader; the other fixtures have their own.
+  const readers: Record<string, string> = {
+    'spec-digest-brief': 'Written for Lena, Tech lead: names and decisions.',
+    'spec-digest-no-profile':
+      'Written for Kim: no profile found, general terms. Add one: Profile tab, your account.',
+  };
+
   async function judge(id: string, output: string) {
     const { loadFixture, loadProfile } = await import(
       '../../../../tests/skill-eval/fixtures.mjs'
     );
     const fixture = await loadFixture(id);
-    const checks = (await loadProfile(fixture)).checkOutput(fixture, output);
+    const checks = (await loadProfile(fixture)).checkOutput(
+      fixture,
+      output.replace(/^Written for .*$/m, (line) => readers[id] ?? line),
+    );
     return Object.fromEntries(
       checks.map((c: { id: string; met: boolean }) => [c.id, c.met]),
     );
@@ -1016,7 +1142,7 @@ No test has run yet.
         'utf8',
       ),
     );
-    fixture.input.recipient_profile = '';
+    fixture.input.reader = { name: 'Lena', position: '', background: '' };
     await expect(loadProfile(fixture)).rejects.toThrow('neutral');
   });
 
