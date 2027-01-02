@@ -62,7 +62,7 @@ final class BbProfile extends ContentEntityBase implements BbProfileInterface {
       ]);
     $fields['background'] = BaseFieldDefinition::create('string_long')
       ->setLabel(new TranslatableMarkup('What should bakers.build know about your background?'))
-      ->setDescription(new TranslatableMarkup('Optional, e.g. "Drupal developer, confident with PHP; little DevOps experience."'))
+      ->setDescription(new TranslatableMarkup('Optional. What you know, and how you want to be addressed: language, detail, what to leave out. E.g. "Product manager, knows the shop well, no programming. Everything in German; no technical problems, only what I have to decide."'))
       ->setDisplayOptions('form', ['type' => 'string_textarea', 'weight' => 5, 'settings' => ['rows' => 3]]);
     $fields['favorite_projects'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(new TranslatableMarkup('Favorite projects'))

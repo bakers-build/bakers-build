@@ -118,12 +118,14 @@ An explicitly selected profile overrides the configured browser default.
 ## `audience.local.md` — how you want to be addressed
 
 An optional, **never committed** file that declares who the run handoffs are written for.
-`@bakers-build/bb-workflow`'s boundaries reference (*Audience and register*) reads it and owns what it means for the output;
-this entry only says the file exists, because an uncommitted file is otherwise undiscoverable.
+`@bakers-build/bb-workflow`'s reader reference (`references/reader.md`) reads it and owns what it means for the output;
+this entry only says the file exists, because an uncommitted file is otherwise undiscoverable. Your
+profile on the bakers.build site (your account › **Profile**) wins: the file counts only for your own
+runs, and only while you have no profile in the ticket's workspace.
 
 Write free prose naming what you already know and do not want explained — technologies, tools, the
-repository's own vocabulary — and the tone you want. Absent the file, a run addresses a developer
-working on this stack and nothing more.
+repository's own vocabulary — and the tone you want. Without a profile and without the
+file, a run writes in general terms and says so.
 
 It is deliberately not in the tree. How a person wants to be spoken to is that person's preference,
 and a committed declaration asserts it on behalf of everyone who clones the repository. `.gitignore`
