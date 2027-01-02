@@ -1,0 +1,28 @@
+GroupSubscribeFormatter drops the result of CacheableMetadata::merge(), which
+Drupal 11.5 marks #[\NoDiscard]: a warning on PHP 8.5, and the cache metadata of
+the group and the membership was lost.
+
+Project: https://www.drupal.org/project/og
+Version: 2.0.2 (newest release; 2.x has the same code). Drop this patch once an og
+release uses the result.
+
+--- a/src/Plugin/Field/FieldFormatter/GroupSubscribeFormatter.php
++++ b/src/Plugin/Field/FieldFormatter/GroupSubscribeFormatter.php
+@@ -85,7 +85,7 @@ class GroupSubscribeFormatter extends FormatterBase implements ContainerFactoryP
+ 
+     $group = $items->getEntity();
+     $entity_type_id = $group->getEntityTypeId();
+-    $cache_meta->merge(CacheableMetadata::createFromObject($group));
++    $cache_meta = $cache_meta->merge(CacheableMetadata::createFromObject($group));
+     $cache_meta->applyTo($elements);
+ 
+     $user = $this->entityTypeManager->getStorage('user')->load(($this->currentUser->id()));
+@@ -116,7 +116,7 @@ class GroupSubscribeFormatter extends FormatterBase implements ContainerFactoryP
+     $membership = reset($memberships);
+ 
+     if ($membership) {
+-      $cache_meta->merge(CacheableMetadata::createFromObject($membership));
++      $cache_meta = $cache_meta->merge(CacheableMetadata::createFromObject($membership));
+       $cache_meta->applyTo($elements);
+       if ($membership->isBlocked()) {
+         // If user is blocked, they should not be able to apply for
