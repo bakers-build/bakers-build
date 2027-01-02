@@ -50,7 +50,8 @@ while `review_quality` fixes `defects_found`/`rework_bounces`/`coverage_delta`.
 ## Fixed output format
 
 The mapping definition → `bb_metric` rows is deterministic and always the same shape. Each
-value becomes exactly one row, with the **namespaced** name `<id>.<value_name>`:
+value becomes exactly one row, with the **namespaced** name `<id>.<value_name>`, and each area value
+one row per touched area, `<id>.<area>.<value_name>`:
 
 ```json
 { "name": "<id>.<value_name>", "value": <number>, "unit": <unit|null> }
@@ -119,8 +120,8 @@ Two definitions are the exception, the runner measures and writes them itself:
 
 1. Drop a `definitions/<id>.json`, named in kebab case (`mr-changes.json` for `mr_changes`),
    matching `schema.json` (one `score`, ordered numeric values).
-   **Value `name`s must be unique within the definition** — a duplicate name would emit two rows
-   with the same `<id>.<name>`, the exact ambiguous duplicate the namespace exists to prevent.
+   **Value `name`s must be unique within `values` and within `area_values`** — a duplicate name would emit two rows
+   with the same name, the exact ambiguous duplicate the namespace exists to prevent.
    (The schema cannot express per-name uniqueness; it is an authoring rule the caller checks.)
 2. Validate it against the schema (validator command above). A definition that does not match
    `schema.json` is rejected.

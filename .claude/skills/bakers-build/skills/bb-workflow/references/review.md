@@ -44,7 +44,7 @@ recipe method.
 
 ### Closed repair list
 
-Parent repairs lint/format autofixes, docs wording or spec/acceptance alignment; no behavior,
+Parent repairs only lint/format autofixes, docs wording, spec/acceptance alignment; no behavior,
 test or schema/config. Rerun affected checks.
 
 ## validate
@@ -67,7 +67,7 @@ Verdict: `Status: **OK**` or `Status: **Not OK**`.
 OK: pass the ticket's `identifier` to the authorized [merge](merge.md) once and apply its Caller
 handoff. Verified merge permits done; a failed gate holds review.
 Not OK, no criterion cause: return to working once for a finding outside closed repairs.
-Any criterion cause, mixed too: hold review; show causes/rewrite to the operator.
+Any criterion cause, mixed too: hold review; show operator causes/rewrite.
 Never auto-route qualification.
 Unattended: publish and stop. Authorized: [origin status](origin-status.md) if present, final
 [state write](transition-ticket.md), STOP.
