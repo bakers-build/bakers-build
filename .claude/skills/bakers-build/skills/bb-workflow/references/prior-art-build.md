@@ -27,5 +27,5 @@ cannot make observed delivery negative: report the unresolved identity as blocki
 Return `negative`, `prior_art_hit`, `error` or `not_run`. Except not_run (checkpoint and reason),
 record checkpoint, remote branch, exact terms/paths, command statuses, probe, full checked SHA,
 candidates, MR/merge and reasoning. Negative requires successful search and candidate inspection.
-Errors block. On a hit build nothing: return candidate report to caller, which stops and asks.
+Errors block. On a hit build nothing: return candidate report to caller, which stops and asks its [reader](reader.md).
 This check publishes nothing and takes no confirmation itself.

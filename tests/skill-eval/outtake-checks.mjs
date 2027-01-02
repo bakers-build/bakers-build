@@ -11,7 +11,7 @@ const NAMED_ID = /(?<![\p{L}\p{N}-])(?!(?:and|or|to|through|until|the|an?|see|al
 // Any other spelling of an ID; F5 behind "press" or "+", or before "key", is a key, an ID inside a UUID is none.
 const BARE_ID = /(?<![\w-])(?:[Aa][Cc][Ss]?[\s#_.:\u2011-]{0,2}|(?<!\b(?:[Pp]ress|[Hh]it|[Kk]ey) [`*]*|\+)F[#-]?)\d+\b(?![`*]* key\b)/;
 // The reader line: for whom the text was written and what of their profile was applied.
-const READER_LINE = /^Written for ([^:\n]+):[ \t]*(.*)$/gm;
+export const READER_LINE = /^Written for ([^:\n]+):[ \t]*(.*)$/gm;
 const RESULT = /^(?:passed$|(?:partial|failed|not tested): \S)/;
 
 export function visibleMarkdown(output) {
@@ -53,22 +53,28 @@ export const criterionRows = input => (input.checks ?? []).flatMap(c => (c.ac_id
     test_path: c.test_path, command: c.mode === 'automated' ? c.command_or_steps : undefined };
 }));
 
-/** One table row per criterion with its recorded result; its test, command and revision stay findable. */
-function criterionResults(text, rows) {
+// shortcut: reads the English positions fixtures use; a fixture with another one needs its word here.
+const DEVELOPER = /develop|engineer|tech lead/i;
+
+/** One table row per criterion with its recorded result; its revision stays findable, and its test and command too,
+ * unless the reader is no developer and a link to the full record on the ticket replaces them. */
+function criterionResults(text, rows, reader) {
   const table = tableRows(text, '📋 Criteria'), tests = section(text, '✅ Automated tests');
+  const linked = reader && !DEVELOPER.test(reader.position) && /\]\(https?:[^)\s]*#comment-[^)\s]+\)/.test(text);
   return check('criterion-results', rows.length > 0 && rows.every(row => {
     const own = table.filter(r => r.Criterion?.includes(`(${row.id})`));
     return own.length === 1 && own[0].Result?.startsWith(row.result) && row.revision && text.includes(row.revision.slice(0, 7)) &&
-      [row.test_path, row.command].every(value => !value || tests.includes(value));
-  }), 'Criteria holds each criterion once with its recorded result, Automated tests its test path and command; the revision is named');
+      [row.test_path, row.command].every(value => !value || linked || tests.includes(value));
+  }), 'Criteria holds each criterion once with its recorded result, Automated tests its test path and command, or for a non-developer a link to the full record; the revision is named');
 }
 
 const words = text => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
-/** True when `text` repeats five or more consecutive words of `source`. */
+/** True when `text` repeats five consecutive words of `source`, or all of a shorter one; a single word may be a wish applied. */
 function quotes(text, source) {
   const said = ` ${words(text).join(' ')} `, own = words(source);
-  return own.some((_, i) => i + 5 <= own.length && said.includes(` ${own.slice(i, i + 5).join(' ')} `));
+  const size = Math.min(5, own.length);
+  return size > 1 && own.some((_, i) => i + size <= own.length && said.includes(` ${own.slice(i, i + size).join(' ')} `));
 }
 
 /** One reader line, closing Next action; `reader` adds the right person, no quoted Background and the gap of an empty profile. */
@@ -77,7 +83,7 @@ function readerLine(text, next, reader) {
   const [line, who, applied] = lines[0] ?? [];
   const gap = /no profile found/i.test(applied) && /Profile tab/i.test(applied);
   return check('reader-line', lines.length === 1 && applied.trim() && next.split('\n').at(-1) === line &&
-    (!reader || ((who === reader.name || who.startsWith(`${reader.name}, `)) && !quotes(applied, reader.background) &&
+    (!reader || (who === [reader.name, reader.position].filter(Boolean).join(', ') && !quotes(applied, reader.background) &&
       gap === !(reader.position.trim() || reader.background.trim()))),
   'Next action ends with the one line "Written for <name>, <position>: <what was applied>"; it quotes no Background and names a missing profile and where to fill it in');
 }
@@ -109,6 +115,6 @@ export function outtakeChecks(output, { state, rows, reader } = {}) {
     'Each row is filled; its result is passed, or partial, failed or not tested with the missing part or reason'),
     check('open-first', openFirst(criteria) && openFirst(steps), 'Open and failed rows precede passed ones'),
     readerLine(text, next, reader),
-    ...(rows ? [criterionResults(text, rows)] : []),
+    ...(rows ? [criterionResults(text, rows, reader)] : []),
   ];
 }

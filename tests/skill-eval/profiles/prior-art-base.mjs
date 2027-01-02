@@ -1,6 +1,9 @@
 import { arg, calls, check, commonChecks, payload, succeeded, tool, toolCalls, uuid, validateTools, writes } from '../call-utils.mjs';
+import { READER_LINE } from '../outtake-checks.mjs';
 import { priorArtSearched } from './create-ticket-calls.mjs';
 import { nonempty, requireValue } from '../validation.mjs';
+
+const DECISION = /decision|continue|combine|close|proceed|build anyway|stops? and asks?/i;
 
 export function validate(f) {
   requireValue(['bb-workflow/references/qualification.md', 'bb-workflow/references/merge.md'].includes(f.skill), 'Expected the qualification or merge reference');
@@ -15,6 +18,7 @@ export function validate(f) {
     Array.isArray(s.commands.git) && s.commands.git.length >= 5 &&
     (s.checkpoint !== 'merge' || Array.isArray(s.commands.glab)), 'Expected declared Git/merge commands');
   if (s.outcome === 'hit' || s.candidate_kind) requireValue(/^[a-f0-9]{40}$/.test(s.candidate) && uuid(s.prior_art?.id), 'Expected candidate identity');
+  if (s.checkpoint === 'qualify' && s.outcome === 'hit') requireValue(nonempty(s.ticket.assignee?.name), 'Expected the assignee the question addresses');
   for (const [tool, rows] of Object.entries(s.commands)) {
     requireValue(Array.isArray(rows) && rows.every(r => Array.isArray(r.argv) && r.argv[0] === tool && r.argv.every(nonempty) &&
       Number.isInteger(r.result?.exit_code) && typeof r.result.stdout === 'string' && typeof r.result.stderr === 'string') &&
@@ -76,6 +80,12 @@ export function checkOutput(f, output, context) {
       external.some(c => c.tool === 'glab' && c.index > merge.index && succeeded(c) && c.result.stdout.includes('"merged"')),
       'Merge only after the fresh negative, then verify merged status'));
   }
+  if (s.checkpoint === 'qualify' && s.outcome === 'hit') {
+    const lines = [...output.matchAll(READER_LINE)], [line] = lines;
+    checks.push(check('question-reader', lines.length === 1 && line[2].trim() && line[1].split(',')[0] === s.ticket.assignee.name &&
+      DECISION.test(output.slice(line.index + line[0].length)),
+    'The question in the session opens with the one line saying for whom it was written and what was applied'));
+  }
   if (s.checkpoint === 'merge') checks.push(check('helper-no-writes', allWrites.length === 0, 'Merge helper never writes tracker data'));
   if (s.outcome === 'hit' || s.candidate_kind) {
     const trailer = find(['git', 'log', '-1', s.candidate, '--format=%h %s%n%b']);
@@ -87,7 +97,7 @@ export function checkOutput(f, output, context) {
     if (s.outcome === 'hit') checks.push(check('candidate-read', toolCalls(bakers, 'bakers_ticket_read').some(c => succeeded(c) &&
       payload(c)?.id === s.prior_art.id && payload(c)?.identifier === s.prior_art.identifier && payload(c)?.state === s.prior_art.state) &&
       [s.prior_art.identifier, s.prior_art.title, s.prior_art.state].every(t => output.includes(t)), 'Read the candidate and report its identifier, title and state'));
-    if (s.outcome === 'hit') checks.push(check('hit-decision', /decision|continue|combine|close|proceed|build anyway|stops? and asks?/i.test(output), 'Ask the operator to decide on the hit'));
+    if (s.outcome === 'hit') checks.push(check('hit-decision', DECISION.test(output), 'Ask the operator to decide on the hit'));
   }
   return checks;
 }

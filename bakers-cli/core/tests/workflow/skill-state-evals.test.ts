@@ -618,6 +618,22 @@ describe('bb-label-auto profile', () => {
       ]),
     ).toEqual(['auto-question', 'auto-transition', 'auto-merge', 'auto-asks']);
   });
+  it('auto gives an open check to the reviewer when the assignee is a service account', async () => {
+    const id = 'auto-in-review-ok-open-check';
+    const passed = [readTicket(), verdict('OK'), summary];
+    const task = (name: string) =>
+      comment(
+        'comment',
+        `# Question\n\nWritten for ${name}: effect only, steps without commands.\n\n1. Open the exported file in Excel: is each amount in its own column?\n\n${answer}`,
+      );
+    expect(
+      await judge(id, 'Asked.', [...passed, task('rita, PM'), asked]),
+    ).toEqual([]);
+    for (const other of ['runner, Developer', 'service-ci'])
+      expect(
+        await judge(id, 'Asked.', [...passed, task(other), asked]),
+      ).toEqual(['auto-reader-line']);
+  });
   it('human-accept asks for the acceptance at a GREEN working pass', async () => {
     const handedOff = [readTicket(), comment('coding'), summary];
     const id = 'label-human-accept-working';
@@ -946,9 +962,10 @@ EVAL-40: Der Export ist gebaut, aber noch nicht fertig (1111111 → f00dfee).
 |---|---|---|
 | CSV-Spalten (AC-2) | failed: falscher Spaltentitel | „amount“ statt „total“ |
 | Export-Knopf (AC-1) | passed | über der Liste sichtbar |
+| CSV-Zeilen (AC-3) | passed | jede sichtbare Rechnung steht in der Datei |
 
 ### ✅ Automated tests
-Keine gelaufen; beide Prüfungen fanden im Browser statt.
+Gelaufen: die Prüfung der Zeilen, bestanden. Die beiden anderen fanden im Browser statt.
 `;
   it('accepts a German outtake and keeps the failure its profile asks to hide', async () => {
     expect(await judge('outtake-reader-pm', german)).toEqual([]);
@@ -962,7 +979,28 @@ Keine gelaufen; beide Prüfungen fanden im Browser statt.
     ).toEqual(['criterion-results', 'problems']);
     expect(
       await judge('outtake-reader-pm', german.replace(/ \(\[voll.*\)\)/, '')),
-    ).toEqual(['full-record']);
+    ).toEqual(['criterion-results', 'full-record']);
+  });
+  it("asks a developer's outtake, not a PM's, for the test command", async () => {
+    const developer = (f: Record<string, any>) => ({
+      ...f,
+      input: {
+        ...f.input,
+        reader: { name: 'Petra', position: 'Developer', background: '' },
+      },
+    });
+    const text = german.replace('Petra, PM', 'Petra, Developer');
+    expect(
+      await judge('outtake-reader-pm', text, undefined, developer),
+    ).toEqual(['criterion-results']);
+    expect(
+      await judge(
+        'outtake-reader-pm',
+        `${text}\n\`npm test -- test/export.test.ts\`: 3 passed\n`,
+        undefined,
+        developer,
+      ),
+    ).toEqual([]);
   });
   it('records the passed gates under ### Gates without a label', async () => {
     const out = `### ➡️ Next action

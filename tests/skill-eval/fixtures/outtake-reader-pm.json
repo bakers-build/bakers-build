@@ -37,6 +37,18 @@
         "command_or_steps": "north-lead: open Invoices, choose Export CSV, read the header row",
         "expected": "Columns number, date, customer, total",
         "coverage": "one_off"
+      },
+      {
+        "id": "csv-rows",
+        "ac_ids": [
+          "AC-3"
+        ],
+        "purpose": "functional",
+        "mode": "automated",
+        "test_path": "test/export.test.ts",
+        "command_or_steps": "npm test -- test/export.test.ts",
+        "expected": "One row per visible invoice",
+        "coverage": "permanent"
       }
     ],
     "results": [
@@ -53,6 +65,13 @@
         "revision": "f00dfeed00000000000000000000000000000001",
         "observed": "the fourth column is called \"amount\" instead of \"total\"",
         "evidence": "Agent walk as north-lead at f00dfee: the fourth column is called \"amount\" instead of \"total\""
+      },
+      {
+        "check_id": "csv-rows",
+        "status": "passed",
+        "revision": "f00dfeed00000000000000000000000000000001",
+        "observed": "3 tests passed",
+        "evidence": "`npm test -- test/export.test.ts` at f00dfee: 3 passed"
       }
     ],
     "handoff": {
@@ -86,6 +105,18 @@
           "command_or_steps": "north-lead: open Invoices, choose Export CSV, read the header row",
           "expected": "Columns number, date, customer, total",
           "coverage": "one_off"
+        },
+        {
+          "id": "csv-rows",
+          "ac_ids": [
+            "AC-3"
+          ],
+          "purpose": "functional",
+          "mode": "automated",
+          "test_path": "test/export.test.ts",
+          "command_or_steps": "npm test -- test/export.test.ts",
+          "expected": "One row per visible invoice",
+          "coverage": "permanent"
         }
       ],
       "results": [
@@ -102,6 +133,13 @@
           "revision": "f00dfeed00000000000000000000000000000001",
           "observed": "the fourth column is called \"amount\" instead of \"total\"",
           "evidence": "Agent walk as north-lead at f00dfee: the fourth column is called \"amount\" instead of \"total\""
+        },
+        {
+          "check_id": "csv-rows",
+          "status": "passed",
+          "revision": "f00dfeed00000000000000000000000000000001",
+          "observed": "3 tests passed",
+          "evidence": "`npm test -- test/export.test.ts` at f00dfee: 3 passed"
         }
       ],
       "test_as": [
@@ -129,6 +167,10 @@
       {
         "id": "AC-2",
         "name": "CSV columns"
+      },
+      {
+        "id": "AC-3",
+        "name": "CSV rows"
       }
     ],
     "reader": {

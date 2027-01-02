@@ -779,6 +779,13 @@ describe('example outtakes', () => {
       ['review-ok-pm', 'review', { ...rita, name: 'Jonas' }],
       ['qualification', 'qualification', { ...nobody, position: 'PM' }],
       ['review-ok-pm', 'review', { ...rita, position: '', background: '' }],
+      // A wrong position, and one the line leaves out.
+      ['review-ok-pm', 'review', { ...rita, position: 'Developer' }],
+      [
+        'qualification',
+        'qualification',
+        { ...nobody, background: 'Knows SAP.' },
+      ],
     ] as const)
       expect(misread(name, state, reader)).toEqual(['reader-line']);
   });
@@ -793,6 +800,10 @@ describe('example outtakes', () => {
       outtakeChecks(quoting, { state: 'done', reader: rita })
         .filter((c: { met: boolean }) => !c.met)
         .map((c: { id: string }) => c.id),
+    ).toEqual(['reader-line']);
+    // A Background shorter than the five-word window, quoted whole.
+    expect(
+      misread('done', 'done', { ...rita, background: 'No technical details' }),
     ).toEqual(['reader-line']);
   });
 

@@ -17,6 +17,10 @@ A product that posts in a configurable language may also ship its user-facing te
 language next to English in one messages file;
 its code, comments and docs stay English, and its tests may assert the translated texts.
 
+Synthetic samples of an outtake or a profile wish for a reader of another language may use that
+language: the examples and fixtures in `tests/skill-eval/`, and the outtakes the skill evaluation
+tests judge and the phrases they assert. Their headings, leads, check names and comments stay English.
+
 ## Stay as close to standard Drupal as possible
 
 Core/contrib configuration and existing extension points before custom PHP. A listing is a View

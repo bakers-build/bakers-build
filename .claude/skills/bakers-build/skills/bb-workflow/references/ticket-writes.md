@@ -6,7 +6,7 @@ Reviewers/links: `bakers_ticket_update`; state: transition.
 ## Content and size
 
 For the next reader: open thread, why, next. Cite comments, named ACs, MR/commit/artifact; only
-`acceptance` and `summary` repeat in full.
+`acceptance` and `summary` repeat.
 Per line: unneeded → drop; recorded → link; else the minimum.
 Keep failures, risks, assumptions, decisions/why, deviations. Mark unverified claims. State formats apply.
 Handoffs carry `### Gates` ([record](gates.md#record)).

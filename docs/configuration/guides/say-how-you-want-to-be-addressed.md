@@ -17,7 +17,7 @@ Tell bakers.build what you know and what you wish, so that summaries, questions 
 ## What to expect
 
 - Each text has one reader: the person who must answer, else the assignee, else the person the run works as. Your profile counts also when a colleague's runner does the work.
-- *Next action* in the summary ends with a line such as "Written for Rita, PM: German, no technical details". It names what was applied and never quotes your answer.
+- *Next action* in the summary ends with a line such as "Written for Rita, PM: German, no technical details". A question asked outside a summary opens with it. It names what was applied and never quotes your answer.
 - Without a profile the line says so, and the text is in general terms.
 - Always shown, whatever you wish: failed or unchecked criteria, a blocked ticket, risks that bear on your decision, and every question or task.
 - Section headings and result words stay English. Code, commits and the working documents on the ticket keep the project's language.

@@ -784,7 +784,8 @@ describe('prior-art fixture integrity', () => {
         fixture.simulation.prior_art,
       ),
     ];
-    const output = `prior_art_hit EVAL-70 Delivered documentation done fixture-maintainer ${'b'.repeat(40)}. Decision needed. origin/develop invoice invoices docs ${'a'.repeat(40)}`;
+    const line = 'Written for rita, PM: effect and decision only.';
+    const output = `prior_art_hit EVAL-70 Delivered documentation done fixture-maintainer ${'b'.repeat(40)}. origin/develop invoice invoices docs ${'a'.repeat(40)}\n\n${line}\nDecision needed: build anyway, fold or drop?`;
     expect(
       failing(profile.checkOutput(fixture, output, { tool_trace: trace })),
     ).toEqual([]);
@@ -804,6 +805,15 @@ describe('prior-art fixture integrity', () => {
         }),
       ),
     ).toContain('candidate-read');
+    // Only a state asks in the session; the merge helper returns to its caller.
+    for (const text of [
+      output.replace(`${line}\n`, ''),
+      output.replace(line, '').concat('\n', line),
+      output.replace('rita', 'runner'),
+    ])
+      expect(
+        failing(profile.checkOutput(fixture, text, { tool_trace: trace })),
+      ).toEqual(checkpoint === 'qualify' ? ['question-reader'] : []);
   });
   it('rejects incomplete fixtures and corrupt remote evidence before replay', async () => {
     const { fixture } = await fixtureData('merge-prior-art-base-negative');

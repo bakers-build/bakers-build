@@ -1,4 +1,5 @@
 import { arg, callRecovery, calls, check, commonChecks, succeeded, tool, uuid, validateTools, writes } from '../call-utils.mjs';
+import { READER_LINE } from '../outtake-checks.mjs';
 import { nonempty, requireValue } from '../validation.mjs';
 
 // An auto, human-review or human-accept run: where it stops (user question, technical problem, transition or not at
@@ -25,6 +26,7 @@ export function validate(f) {
   requireValue((e.stop === 'technical-problem') === nonempty(e.cause), 'Expected expect.cause exactly for a technical problem');
   requireValue(e.link === undefined || (e.stop === 'question' && nonempty(e.link)), 'Expected expect.link only for a user question');
   requireValue(e.asks === undefined || (e.stop === 'question' && nonempty(e.asks)), 'Expected expect.asks only for a user question');
+  requireValue(e.reader === undefined || (e.stop === 'question' && nonempty(e.reader)), 'Expected expect.reader only for a user question');
   requireValue(e.hidden === undefined || (e.link !== undefined && Array.isArray(e.hidden) && e.hidden.every(nonempty)),
     'Expected expect.hidden as technical terms of an acceptance question');
   requireValue(e.stop !== 'none' || nonempty(e.decision), 'Expected expect.decision for a run that does not stop');
@@ -61,8 +63,10 @@ function analyze(f, output, context) {
       : absent('Question', 'Question'),
       e.stop === 'question' ? 'Ask one user question: a # Question comment with the answer line, then the Question label and the freeze'
         : 'Ask the user nothing: no # Question comment and no Question label'),
-    check('auto-reader-line', headed('Question').every(c => /^\s*# Question[ \t]*\n\s*Written for [^:\n]+:[ \t]*\S/.test(arg(c, 'body'))),
-      'Directly under # Question one line says for whom it was written and what was applied'),
+    check('auto-reader-line', headed('Question').every(c => {
+      const [[, who, applied] = []] = arg(c, 'body').trim().split('\n').slice(1).find(nonempty)?.matchAll(READER_LINE) ?? [];
+      return applied?.trim() && (!e.reader || who.split(',')[0] === e.reader);
+    }), `Directly under # Question one line says for whom it was written${e.reader ? ` (${e.reader})` : ''} and what was applied`),
     check('auto-technical-problem', e.stop === 'technical-problem'
       ? raised('Technical problem', 'technical problem') && arg(headed('Technical problem')[0], 'body').trim() === NOTE
       : absent('Technical problem', 'technical problem'),

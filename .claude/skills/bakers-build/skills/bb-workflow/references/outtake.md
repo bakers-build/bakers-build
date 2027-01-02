@@ -11,13 +11,13 @@ questions; supplied handoff/[results](results.md) facts only. Headings in this o
 
    A decision only when a [gate](gates.md) waits for a person under the ticket's label; a task only for
    a blocker or a check no agent can do, once due. `<name>` is the reader. All they must
-   confirm or check stands here: steps, login, MR, deadline; last, the reader's line.
+   confirm or check stands here: steps, login, MR, deadline.
 2. `### 🎯 Outcome`: ticket, delivery or proposal, revision, MR.
 3. `### 📖 Spec digest`: plan only.
 4. `### ⚠️ Problems`: impact and repair; not checked, risk, missing persona.
 5. `### 📋 Criteria`
 6. `### 🧪 Manual test report`: [manual test](manual-test.md); none recorded: omit, say so in *Problems*.
-7. `### ✅ Automated tests`: run (command, result, revision); not run (why).
+7. `### ✅ Automated tests`: run (result, revision, developers: command); not run (why).
 8. `### Gates`, `### Decisions`, `### Process check`.
 
 Recipe type slot (else general) adds its lines before *Gates*, no heading; missing: `not recorded`.
