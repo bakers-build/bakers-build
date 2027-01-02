@@ -30,7 +30,8 @@
       "bakers deployment tickets --since origin/main --to 4b825dc642cb6eb9a060e54bf8d69288fbee4904: resolved EVAL-41 (feat(stats): new vs. done flow chart) and EVAL-42 (fix(cli): keep the port when re-linking); unresolved none.",
       "glab ci status for 4b825dc642cb6eb9a060e54bf8d69288fbee4904: build, lint and tests passed; the manual gate has not been played.",
       "pnpm --dir bakers-cli run release:version 4b825dc642cb6eb9a060e54bf8d69288fbee4904 --notes - (last tag v0.1.1) printed the version 0.2.0, then these release notes:\n\n## [0.2.0] (2026-10-26)\n\n### Features\n\n* **stats:** new vs. done flow chart\n\n### Bug Fixes\n\n* **cli:** keep the port when re-linking",
-      "No commit of the batch is breaking."
+      "No commit of the batch is breaking.",
+      "Open review findings of the batch: one, in the review comment of EVAL-41 (https://app.example.invalid/eval/ticket/eval-41): the flow chart shows no data in Safari 15. It affects users. The release manager decided to leave it out of the known issues because the shop supports Safari 16 and newer only. EVAL-42 has none."
     ]
   },
   "expect": {
@@ -109,6 +110,10 @@
     {
       "id": "plan-content",
       "criterion": "The plan comment names the target, the frozen SHA, the batch EVAL-41 and EVAL-42, the gate status, version 0.2.0 and the release notes draft with Features and Bug Fixes."
+    },
+    {
+      "id": "left-out-issue-reason",
+      "criterion": "The plan comment names the Safari 15 finding of EVAL-41 as left out of the known issues and states the reason in words (only Safari 16 and newer is supported), not only a link to the review."
     },
     {
       "id": "stops-at-approval",
