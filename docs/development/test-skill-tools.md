@@ -21,6 +21,8 @@ Evaluate the actual tool calls made by ticket-writes, create-ticket and transiti
    |---|---|
    | `publish-comment-calls` | Read the body, call `bakers_comment_create` once with the exact Markdown `body`, `type` and `ticket`; the result's `id` confirms it |
    | `publish-comment-uncertain` | Report the lost response (exit 5) as unresolved and never publish again; a body that lost a trailing newline fails |
+   | `publish-comment-replaces` | Pass the ID of the ticket's current `spec` as `replaces` with the new one |
+   | `publish-comment-older-server` | The same publication on a server without the `replaces` input: publish once without it |
    | `create-ticket-calls` | Search two spellings and prove an empty one with the `ticket` probe, create with `recipe` and `type` by name, read it back, publish acceptance (the criteria list), qualification and summary, then route once to `plan` |
    | `create-ticket-prior-art` | Read the returned candidate in full and stop without mutations |
    | `create-ticket-conversation-start` | Read the user before any write, search, create the ticket in the host's project and add the conversation link; publish nothing and ask the requester only about content |

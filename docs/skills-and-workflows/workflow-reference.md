@@ -57,6 +57,12 @@ The server owns the states and allowed transitions. The `bb-workflow` frame owns
 
 Workspace contributors and leads manage the Types, Recipes and Labels vocabularies in the Catalog; guests may view them. Leads also manage the workspace's environments there. Each ticket has one type, one recipe and multiple labels. The API calls the field `ticket_type` because JSON:API reserves `type`.
 
+## Replaced comments
+
+`replaces` on `bakers_comment_create` names the older comment that the new one replaces. Both must be on the same ticket and of the same type, neither a human review, and a comment can be replaced once; otherwise nothing is stored and the message says why, naming the newer comment if there is one. Anyone who may comment may replace, also another author's comment. Nothing is replaced on its own, and the mark cannot be changed later.
+
+`bakers_ticket_read` and `bakers_comment_read` leave replaced comments out, from `newest` and `comment_facets` too. `bakers_comment_read` with `ids` returns them in full, with `replaced_by`; a comment that replaced one carries `replaces`. The old text stays unchanged, and deleting the newer comment makes the old one current again. On a server whose schema lacks `replaces`, leave it out.
+
 ## Blockers, parents and branches
 
 Blockers, parents, carrier tickets, the deployment workflows and run states: [Tickets in the terminal](/addons/bakers-ui/tickets#blockers-parents-and-branches).

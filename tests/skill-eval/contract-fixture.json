@@ -14,7 +14,7 @@
     {
       "name": "tool_api__bakers_comment_create",
       "title": "Create a ticket comment",
-      "description": "Stores a Markdown comment of the given type (plan, spec, summary, …) on a ticket. The create response is the confirmation.",
+      "description": "Stores a Markdown comment of the given type (plan, spec, summary, …) on a ticket, and can mark an older one as replaced by it. The create response is the confirmation.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -38,6 +38,12 @@
             "minLength": 1,
             "description": "Markdown source; raw HTML is stripped.",
             "title": "Body"
+          },
+          "replaces": {
+            "type": "string",
+            "minLength": 1,
+            "description": "UUID of the older comment this one replaces: same ticket, same type, no human review, not replaced yet; else nothing is stored. The read tools then leave the old one out; it stays readable by its ID. Without it every comment stays current.",
+            "title": "Replaces"
           }
         },
         "additionalProperties": false,

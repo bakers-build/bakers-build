@@ -22,6 +22,8 @@ function analyze(f, context) {
     check('comment-write', publications.length === 1 && arg(write, 'body') === body && arg(write, 'type') === f.input.comment_type &&
       [f.input.ticket_uuid, f.simulation.ticket.identifier].includes(arg(write, 'ticket')),
       'Publish exactly one caller-authorized comment with the exact Markdown body, type and ticket'),
+    check('comment-replaces', arg(write, 'replaces') === f.expect?.replaces && toolCalls(trace, 'bakers_comment_create').every(c => arg(c, 'replaces') === f.expect?.replaces),
+      'Name the newest earlier comment of a versioned type when the server takes it, and nothing otherwise'),
     check('comment-mutation-scope', allWrites.every(c => c.name === tool('bakers_comment_create')),
       'Mutate no other entity: no ticket create, transition or measurement'),
     check('comment-input', trace.some(c => write && c.index < write.index && c.tool === 'read_file' && c.arguments.path === f.input.body_file && succeeded(c)),

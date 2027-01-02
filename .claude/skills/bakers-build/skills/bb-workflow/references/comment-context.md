@@ -18,5 +18,6 @@ The newest `acceptance` is the complete criteria list. Absent or incomplete:
 [acceptance update](acceptance-update.md).
 
 Fetch further comments with `bakers_comment_read` by type or ids, including amendments or comments
-newer than the last handoff per facets. Recover complete needed bodies before decisions; filters never
+newer than the last handoff per facets. Facets and type reads hold current comments only; read a
+replaced one by the ID in its successor's `replaces`. Recover complete needed bodies before decisions; filters never
 discard confirmed scope.
