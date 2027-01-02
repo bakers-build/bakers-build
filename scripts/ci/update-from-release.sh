@@ -29,7 +29,8 @@ echo "+ bash scripts/ci/update-from-release.sh at $(git rev-parse HEAD)"
 version=${RELEASE_VERSION:-$(git ls-remote --tags --refs "https://github.com/$repo.git" | sed 's#.*refs/tags/##' | latest_release)}
 [ -n "$version" ] || { echo "no release tag found" >&2; exit 1; }
 release_image="ghcr.io/$repo/php:$version"
-branch_image=${BRANCH_IMAGE_PHP:-bakers-update/php:branch}
+# The run's own name: jobs of two branches share one Docker host, and a shared name would swap the code mid-run.
+branch_image=${BRANCH_IMAGE_PHP:-bakers-update/php:${GITHUB_RUN_ID:-$$}}
 if [ -z "${BRANCH_IMAGE_PHP:-}" ]; then
   secrets=()
   if [ -n "${COMPOSER_AUTH:-}" ]; then secrets+=(--secret id=composer_auth,env=COMPOSER_AUTH); fi
@@ -43,6 +44,7 @@ export DRUPAL_HASH_SALT=update-from-release-hash-salt-not-a-secret REGISTRY_IMAG
 cleanup() {
   docker compose logs --no-color > "$out/compose.log" 2>&1 || true
   docker compose down -v --remove-orphans || true
+  if [ -z "${BRANCH_IMAGE_PHP:-}" ]; then docker image rm "$branch_image" || true; fi
 }
 trap cleanup EXIT
 drush() { docker compose run --rm --no-deps --entrypoint /var/www/html/vendor/bin/drush php "$@"; }
@@ -171,16 +173,6 @@ $kept === ["ticket", "failed", 4321, "update error log"] ?: throw new \RuntimeEx
 // The update marks no comment as replaced; a new one can replace an old one, but only once.
 $comments = $types->getStorage("bb_comment");
 $plans = array_values($comments->loadByProperties(["ticket_id" => $ticket->id(), "type" => "plan"]));
-foreach ($plans as $plan) {
-  $plan->hasField("replaces") ?: throw new \RuntimeException("comment without the field replaces: " . json_encode([
-    "schema" => \Drupal::service("update.update_hook_registry")->getInstalledVersion("bb_core"),
-    "in code" => isset($plan::baseFieldDefinitions($types->getDefinition("bb_comment"))["replaces"]),
-    "installed" => \Drupal::entityDefinitionUpdateManager()->getFieldStorageDefinition("replaces", "bb_comment") !== NULL,
-    "known" => array_keys($plan->getFieldDefinitions()),
-    "cached" => \Drupal::database()->query("SELECT cid, created FROM {cache_discovery} WHERE cid LIKE :cid", [":cid" => "entity_%field_definitions:bb_comment%"])->fetchAllKeyed(),
-    "now" => time(),
-  ]));
-}
 $kept = array_map(fn ($plan) => [$plan->get("body")->value, $plan->get("replaces")->target_id, $plan->isPublished()], $plans);
 $kept === [["update plan first", NULL, TRUE], ["update plan second", NULL, TRUE]] ?: throw new \RuntimeException("comments changed: " . json_encode($kept));
 isset(\Drupal::entityDefinitionUpdateManager()->getChangeSummary()["bb_comment"]) && throw new \RuntimeException("bb_comment still has a pending schema change");
