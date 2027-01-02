@@ -57,8 +57,8 @@ none
 ## outtake
 
 Render/print [outtake](outtake.md). Via [ticket writes](ticket-writes.md), publish full `review`,
-`summary`, `testing_instruction` as [working](working.md) does, and supplied
-[measurement](measurement.md) before merge/origin/state writes, even when blocked/restricted.
+`summary` and supplied [measurement](measurement.md) before merge/origin/state writes, even when blocked/restricted.
+Every path's reply ends with the newest `testing_instruction` verbatim, or says none exists.
 Verdict: `Status: **OK**` or `Status: **Not OK**`.
 
 ## transition
