@@ -4,7 +4,7 @@
 
 Read in order at the consuming step; skip unmet conditions.
 
-always: read-ticket.md, tools.md, reader.md, plan.md, entry-guard.md
+always: read-ticket.md, tools.md, plan.md, entry-guard.md
 if ticket read fails: read-ticket-troubleshooting.md
 if needed comments missing: comment-context.md
 if a write fails: write-recovery.md

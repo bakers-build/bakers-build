@@ -4,7 +4,7 @@
 
 Step order; skip unmet conditions.
 
-always: read-ticket.md, tools.md, reader.md, qualification.md
+always: read-ticket.md, tools.md, qualification.md
 if ticket read fails: read-ticket-troubleshooting.md
 if needed comments missing: comment-context.md
 if a write fails: write-recovery.md
@@ -27,7 +27,7 @@ none
 ## work
 
 1. [Prior-art search](prior-art-search.md) before Git. On hit publish/transition nothing; report
-   candidate and ask [reader](reader.md): continue/combine/close. Close uses [transition](transition-ticket.md), not closed.
+   candidate and ask: continue/combine/close. Close uses [transition](transition-ticket.md), not closed.
 2. [Remote base check](prior-art-build.md): stop on hit or error; retain both searches' evidence
    and checked revision for the handoff.
 3. [Classify](classify.md).

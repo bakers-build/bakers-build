@@ -137,10 +137,6 @@ function check(scan) {
     if (!isFile(join(references, 'outtake', `${state}.md`))) errors.push([`outtake/${state}.md`, 'missing'])
     // Every handoff carries `### Gates`, labelled or not, so each state's always-read set links its rule.
     const always = [...text.matchAll(/^always: (.+)$/gm)].flatMap(match => match[1].split(', '))
-    // A state can ask a person from its first work step on, so the reader rule stands in the first line.
-    if (!text.match(/^always: (.+)$/m)?.[1].split(', ').includes('reader.md')) {
-      errors.push([`${state}.md`, 'reader.md is not in the first always: line'])
-    }
     if (!always.some(name => read(join(references, name)).includes('gates.md#record'))) {
       errors.push([`${state}.md`, 'no always-read link to gates.md#record'])
     }
@@ -149,6 +145,10 @@ function check(scan) {
   // Label rules can ask a person while routing, before any state file is read.
   const reader = frame.indexOf('](references/reader.md)')
   if (reader < 0 || reader > frame.indexOf('bb-label-')) errors.push(['bb-workflow/SKILL.md', 'reader.md is not linked before the labels'])
+  // One load for every state; outtake.md links it too, as bb-create-ticket writes a summary without Routing.
+  const naming = walk(installed, '.md').filter(path => /\breader\.md\b/.test(read(path))).map(path => relative(installed, path)).sort()
+  const allowed = ['bb-workflow/SKILL.md', 'bb-workflow/references/outtake.md']
+  if (naming.join() !== allowed.join()) errors.push(['reader.md', `named in ${naming.join(', ')}; expected ${allowed.join(', ')}`])
   errors.push(...headings(frame, 2).filter(h => PHASES.includes(h.slice(3))).map(h => ['bb-workflow/SKILL.md', h]))
   errors.push(...[...STATES, 'read-ticket'].filter(name => !frame.includes(`](references/${name}.md)`))
     .map(name => ['bb-workflow/SKILL.md', `no link to ${name}`]))

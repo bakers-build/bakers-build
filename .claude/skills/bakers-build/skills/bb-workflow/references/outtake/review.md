@@ -1,6 +1,6 @@
 # Outtake at review
 
-All that working shows; only what the [reader](../reader.md) omits is a link.
+All that working shows; only what the reader omits is a link.
 
 - **Next action**:
   - `OK`, `verdict`, `merge` or an acceptance waits: one decision covering the waiting gates, with the

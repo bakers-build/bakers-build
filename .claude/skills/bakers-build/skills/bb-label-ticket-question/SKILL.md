@@ -15,7 +15,7 @@ into one user question; the outtake's *Next action* carries the same decision an
 the place to answer. A [proposed rating](../bb-workflow/references/retrospective.md) shown there stands
 in the question too, as an unnumbered line.
 
-A **user question** is one `comment` headed `# Question`, then the line of its [reader](../bb-workflow/references/reader.md), with each question numbered, its context and
+A **user question** is one `comment` headed `# Question`, with each question numbered, its context and
 choices, the recommended choice marked per question, and last the line "Answer in a comment, then
 remove the label *Question* and unfreeze the ticket."; label `Question`.
 

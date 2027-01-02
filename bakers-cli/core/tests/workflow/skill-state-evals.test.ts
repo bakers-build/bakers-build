@@ -122,9 +122,32 @@ describe('frame routing profile', () => {
     const id = 'label-conflict-question';
     const line = 'Written for rita, PM: effect and decision only.';
     const output = `${line}\n\nThis ticket carries human-review and human-accept. Which one applies?`;
-    const trace = [readTicket(), intakeFile];
+    const rule = file('skills/bb-workflow/references/reader.md');
+    const profileOf = (user: string) =>
+      call('bakers_user_read', { user }, { name: 'rita' });
+    const trace = [
+      readTicket(),
+      intakeFile,
+      rule,
+      profileOf('rita@example.invalid'),
+    ];
     expect(await judge(id, output, trace)).toEqual([]);
+    expect(
+      await judge(id, `Stopped: two labels conflict.\n\n${output}`, trace),
+    ).toEqual([]);
+    expect(await judge(id, output, trace.toSpliced(2, 1))).toEqual([
+      'reader-rule',
+    ]);
+    for (const rows of [
+      trace.slice(0, -1),
+      [...trace.slice(0, -1), profileOf('runner@example.invalid')],
+    ])
+      expect(await judge(id, output, rows)).toEqual(['reader-profile']);
     for (const text of [
+      `Shall I ask?\n\n${output}`,
+      `**Which label applies?**\n\n${output}`,
+      `${output}\n\n${line}`,
+      output.replace(/PM: .*/, 'PM:'),
       output.replace(line, ''),
       output.replace(line, '').concat('\n\n', line),
       output.replace('rita', 'runner'),
@@ -258,6 +281,19 @@ describe('bb-label-auto profile', () => {
         asked,
       ]),
     ).toEqual(['auto-reader-line']);
+    const line = 'Written for rita, PM: effect only.';
+    for (const text of [
+      `Cancelled invoices too?\n\n${line}`,
+      `${line}\n\nCancelled invoices too?\n\n${line}`,
+      'Written for rita, PM:\n\nCancelled invoices too?',
+    ])
+      expect(
+        await judge(q, 'Asked.', [
+          readTicket(),
+          comment('comment', `# Question\n\n${text}\n\n${answer}`),
+          asked,
+        ]),
+      ).toEqual(['auto-reader-line']);
     // Without the answer line nobody knows to unfreeze the ticket, and the run never resumes.
     expect(
       await judge(q, 'Asked.', [

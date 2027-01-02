@@ -11,7 +11,7 @@ const NAMED_ID = /(?<![\p{L}\p{N}-])(?!(?:and|or|to|through|until|the|an?|see|al
 // Any other spelling of an ID; F5 behind "press" or "+", or before "key", is a key, an ID inside a UUID is none.
 const BARE_ID = /(?<![\w-])(?:[Aa][Cc][Ss]?[\s#_.:\u2011-]{0,2}|(?<!\b(?:[Pp]ress|[Hh]it|[Kk]ey) [`*]*|\+)F[#-]?)\d+\b(?![`*]* key\b)/;
 // The reader line: for whom the text was written and what of their profile was applied.
-export const READER_LINE = /^Written for ([^:\n]+):[ \t]*(.*)$/gm;
+const READER_LINE = /^Written for ([^:\n]+):[ \t]*(.*)$/gm;
 const RESULT = /^(?:passed$|(?:partial|failed|not tested): \S)/;
 
 export function visibleMarkdown(output) {
@@ -77,23 +77,30 @@ function quotes(text, source) {
   return size > 1 && own.some((_, i) => i + size <= own.length && said.includes(` ${own.slice(i, i + size).join(' ')} `));
 }
 
-/** One reader line, closing Next action; `reader` adds the right person, no quoted Background and the gap of an empty profile. */
+/** The text's one filled reader line, for `name` if given, with what stands around it; undefined without exactly one. The caller judges its place. */
+export function readerOf(text, name) {
+  const [match, ...more] = text.matchAll(READER_LINE);
+  if (!match || more.length || !match[2].trim() || (name && match[1].split(',')[0] !== name)) return undefined;
+  const [line, who, applied] = match;
+  return { line, who, applied, before: text.slice(0, match.index).trim(), after: text.slice(match.index + line.length) };
+}
+
+/** The reader line closes Next action; `reader` adds the right person, no quoted Background and the gap of an empty profile. */
 function readerLine(text, next, reader) {
-  const lines = [...text.matchAll(READER_LINE)];
-  const [line, who, applied] = lines[0] ?? [];
+  const { line, who, applied } = readerOf(text) ?? {};
   const gap = /no profile found/i.test(applied) && /Profile tab/i.test(applied);
-  return check('reader-line', lines.length === 1 && applied.trim() && next.split('\n').at(-1) === line &&
+  return check('reader-line', line && next.split('\n').at(-1) === line &&
     (!reader || (who === [reader.name, reader.position].filter(Boolean).join(', ') && !quotes(applied, reader.background) &&
       gap === !(reader.position.trim() || reader.background.trim()))),
   'Next action ends with the one line "Written for <name>, <position>: <what was applied>"; it quotes no Background and names a missing profile and where to fill it in');
 }
 
-/** A question asked in the session: the one reader line names `name`, and what `asks` matches follows it. */
+/** A question asked in the session: what `asks` matches follows the reader line for `name`, and no question precedes it. */
 export function questionReader(output, name, asks) {
-  const lines = [...output.matchAll(READER_LINE)], [line] = lines;
-  return check('question-reader', lines.length === 1 && line[2].trim() && line[1].split(',')[0] === name &&
-    asks.test(output.slice(line.index + line[0].length)),
-  'The question in the session opens with the one line saying for whom it was written and what was applied');
+  const said = readerOf(output, name);
+  // A question mark inside a URL has a word character behind it.
+  return check('question-reader', said && !/\?(?!\w)/.test(said.before) && asks.test(said.after),
+    'The question in the session opens with the one line saying for whom it was written and what was applied; only a report may precede it');
 }
 
 /** `state` adds the sections that state requires, `rows` the recorded results the criteria table must match,

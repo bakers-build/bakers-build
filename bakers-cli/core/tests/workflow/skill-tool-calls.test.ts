@@ -831,7 +831,9 @@ describe('prior-art fixture integrity', () => {
     const grade = (text: string, rows: unknown[] = trace) =>
       failing(profile.checkOutput(fixture, text, { tool_trace: rows }));
     expect(grade(output)).toEqual([]);
+    expect(grade(`Found in the ticket search.\n\n${output}`)).toEqual([]);
     for (const text of [
+      `Continue, combine or close?\n\n${output}`,
       output.replace(line, ''),
       output.replace(line, '').concat('\n\n', line),
       output.replace('rita', 'runner'),

@@ -4,7 +4,7 @@
 
 Read in order at the consuming step; skip unmet conditions.
 
-always: read-ticket.md, tools.md, reader.md, working.md, entry-guard.md
+always: read-ticket.md, tools.md, working.md, entry-guard.md
 if ticket read fails: read-ticket-troubleshooting.md
 if needed comments missing: comment-context.md
 if a write fails: write-recovery.md
@@ -59,7 +59,7 @@ Commit/push/resolve MR under [delivery](delivery.md), preserving blockers in rec
 ## outtake
 
 Issue required test_as logins via project hint. Via [ticket writes](ticket-writes.md), only once deliver succeeded (an MR exists), publish
-testing_instruction for the [reader](reader.md), in Markdown: what changed, steps, one login entry point per test_as
+testing_instruction, in Markdown: what changed, steps, one login entry point per test_as
 persona, the preview's entry point if one runs; omit missing items, never invent them. Request each
 of its entry points with `link(…, save: true)`, which stores it on the ticket.
 Tunnel user and password stay in the *Share services* card, never in a comment. Then coding:

@@ -30,7 +30,7 @@ separate rubric and agent inspection, never inferred solely from a structural pa
 `prepare` snapshots inputs without model calls. `examples/` holds one model outtake per state, and the same
 review for a developer and a PM, which the CLI tests run through `outtake-checks.mjs`, and five model retros (`retro-*.md`), run through `retro-checks.mjs`. An outtake fixture names its
 reader in `input.reader` (`name`, `position`, `background`; both empty: no profile); `reader-line` checks the
-"Written for" line against it, name, position and no quoted Background; whether the line's claims are true is the rubric's call. `simulation.users` serves other people's profiles to `bakers_user_read`.
+"Written for" line against it, name, position and no quoted Background; whether the line's claims are true is the rubric's call. `readerOf` in `outtake-checks.mjs` is the only parser of that line; each caller judges its place. `simulation.users` serves other people's profiles to `bakers_user_read`.
 A `bb-label-auto` fixture that ends in `done` needs one `retro` and no rating; `expect.rating` names the score a
 person answered and the one proposed.
 `run-batch.mjs --list`, repeatable `--fixture`, and `--prepare-only` delegate to the same implementation.

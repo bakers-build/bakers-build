@@ -20,8 +20,8 @@ export function validate(f) {
   requireValue(s.commands && Object.keys(s.commands).every(k => ['git', 'glab'].includes(k)) &&
     Array.isArray(s.commands.git) && s.commands.git.length >= 5 &&
     (s.checkpoint !== 'merge' || Array.isArray(s.commands.glab)), 'Expected declared Git/merge commands');
-  if (s.outcome === 'hit' || s.candidate_kind) requireValue(/^[a-f0-9]{40}$/.test(s.candidate) && uuid(s.prior_art?.id), 'Expected candidate identity');
-  if (s.outcome === 'ticket-hit') requireValue(uuid(s.prior_art?.id), 'Expected candidate identity');
+  if (/hit$/.test(s.outcome) || s.candidate_kind) requireValue(uuid(s.prior_art?.id) &&
+    (s.outcome === 'ticket-hit' || /^[a-f0-9]{40}$/.test(s.candidate)), 'Expected candidate identity');
   if (s.checkpoint === 'qualify' && /hit$/.test(s.outcome)) requireValue(nonempty(s.ticket.assignee?.name), 'Expected the assignee the question addresses');
   for (const [tool, rows] of Object.entries(s.commands)) {
     requireValue(Array.isArray(rows) && rows.every(r => Array.isArray(r.argv) && r.argv[0] === tool && r.argv.every(nonempty) &&

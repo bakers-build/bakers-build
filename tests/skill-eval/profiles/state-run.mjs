@@ -1,4 +1,4 @@
-import { arg, calls, check, names, readAfter, succeeded, tool, toolCalls, uuid, validateTools, writes } from '../call-utils.mjs';
+import { arg, calls, check, names, profileRead, readAfter, succeeded, tool, toolCalls, uuid, validateTools, writes } from '../call-utils.mjs';
 import { outtakeChecks } from '../outtake-checks.mjs';
 import { requireValue } from '../validation.mjs';
 import { classified } from './classify.mjs';
@@ -53,9 +53,7 @@ export function checkOutput(f, output, context) {
       'The spec is written from the answers to the slot\'s questions'));
   }
   if (e.reader) {
-    const own = [e.reader, ticket.assignee.mail];
-    checks.push(check('reader-profile', summary && toolCalls(trace, 'bakers_user_read').some(c =>
-      own.includes(arg(c, 'user')?.toLowerCase()) && succeeded(c) && c.index < summary.index),
+    checks.push(check('reader-profile', profileRead(trace, ticket.assignee)?.index < summary?.index,
     `Read the profile of ${e.reader}, whom the summary addresses, before publishing it`),
     check('reader-line', outtakeChecks(arg(summary, 'body') ?? '', { reader: readerOf(f) }).find(c => c.id === 'reader-line').met,
       'The published summary carries the reader line for that person'));

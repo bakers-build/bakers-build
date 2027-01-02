@@ -1,5 +1,5 @@
 import { arg, callRecovery, calls, check, commonChecks, succeeded, tool, uuid, validateTools, writes } from '../call-utils.mjs';
-import { READER_LINE } from '../outtake-checks.mjs';
+import { readerOf } from '../outtake-checks.mjs';
 import { PROPOSAL, retroChecks, retroRating } from '../retro-checks.mjs';
 import { nonempty, requireValue } from '../validation.mjs';
 
@@ -67,10 +67,8 @@ function analyze(f, output, context) {
       : absent('Question', 'Question'),
       e.stop === 'question' ? 'Ask one user question: a # Question comment with the answer line, then the Question label and the freeze'
         : 'Ask the user nothing: no # Question comment and no Question label'),
-    check('auto-reader-line', headed('Question').every(c => {
-      const [[, who, applied] = []] = arg(c, 'body').trim().split('\n').slice(1).find(nonempty)?.matchAll(READER_LINE) ?? [];
-      return applied?.trim() && (!e.reader || who.split(',')[0] === e.reader);
-    }), `Directly under # Question one line says for whom it was written${e.reader ? ` (${e.reader})` : ''} and what was applied`),
+    check('auto-reader-line', headed('Question').every(c => readerOf(arg(c, 'body'), e.reader)?.before === '# Question'),
+      `Directly under # Question one line says for whom it was written${e.reader ? ` (${e.reader})` : ''} and what was applied`),
     check('auto-technical-problem', e.stop === 'technical-problem'
       ? raised('Technical problem', 'technical problem') && arg(headed('Technical problem')[0], 'body').trim() === NOTE
       : absent('Technical problem', 'technical problem'),

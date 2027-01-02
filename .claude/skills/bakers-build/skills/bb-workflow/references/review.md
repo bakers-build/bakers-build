@@ -4,7 +4,7 @@
 
 Step order; skip unmet conditions.
 
-always: read-ticket.md, tools.md, reader.md, review.md
+always: read-ticket.md, tools.md, review.md
 if read fails: read-ticket-troubleshooting.md
 if needed comments missing: comment-context.md
 if a write fails: write-recovery.md

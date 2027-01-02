@@ -92,7 +92,7 @@ A tool-call profile parses the trace with `calls(context, fixture.simulation.fil
 | Helper | Use |
 |---|---|
 | `commonChecks(trace, allowedError, recovered)` | Observed tool calls, tool results and the call surface (no JSON:API command). `allowedError` admits only the fixture's injected error; `recovered` admits only certified call recoveries |
-| `toolCalls`, `writes`, `arg`, `names`, `readAfter` | Calls of one tool, the write calls, one argument, whether a call names a ticket, the readback after a write |
+| `toolCalls`, `writes`, `arg`, `names`, `readAfter`, `profileRead` | Calls of one tool, the write calls, one argument, whether a call names a ticket, the readback after a write, the read of a named person's profile |
 | `payload`, `refused`, `uncertain` | The structured result, a tool refusal (exit 1), a lost response (exit 5, status 0) |
 | `callRecovery(trace)` | Certifies a call rejected before sending (exit 4) when the next tool call succeeds; returns `recovered` and diagnostics |
 

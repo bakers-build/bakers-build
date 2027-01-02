@@ -4,7 +4,7 @@ Read when a criterion has steps a person could walk, at validate and at review.
 
 ## Walk
 
-Draft the steps of the `testing_instruction` for its [reader](reader.md). Carry out each one yourself as its named
+Draft the steps of the `testing_instruction`. Carry out each one yourself as its named
 [test account](preview-links.md#project-links), web steps under [browser](browser.md), at the
 revision you hand over. After a fix, walk the affected steps again.
 
