@@ -1295,7 +1295,9 @@ export class DrupalBbRemote implements BbRemote {
     const kept = (doc.data?.attributes?.metrics ?? [])
       .filter((m) => !m.name.startsWith(namespace))
       // Drupal core's timestamp normalizer answers 500 for an explicit null.
-      .map(({ recorded, ...m }) => (recorded === null ? m : { ...m, recorded }));
+      .map(({ recorded, ...m }) =>
+        recorded === null ? m : { ...m, recorded },
+      );
     await this.api.update('bb_ticket', uuid, {
       attributes: { metrics: [...kept, ...rows] },
     });
