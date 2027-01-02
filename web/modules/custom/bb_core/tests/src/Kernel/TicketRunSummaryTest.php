@@ -112,7 +112,8 @@ final class TicketRunSummaryTest extends KernelTestBase {
     self::assertSame(['—', 'Not rated'], [$tiles[3]['value'], $tiles[3]['detail']], 'An unrated ticket keeps the cell.');
     self::assertSame(['', '', '', ''], array_column($tiles, 'source'), 'No tile prints a field path.');
 
-    // A retro alone is a proposal: only the metric rates, by the newest retro's author.
+    // A retro alone is a proposal: only the metric rates, and the newest
+    // retro's author is the rater.
     $rater = $this->createUser([], 'Maya Lindqvist');
     $this->container->get('entity_type.manager')->getStorage('bb_comment')->create([
       'ticket_id' => $ticket->id(),
