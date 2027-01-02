@@ -30,7 +30,7 @@ Logs/transcripts/manifests stay in artifacts. Measure before writing.
 ## Publish a comment
 
 Require authorized ticket/type and readable populated body file. Send unchanged to
-`bakers_comment_create`, trailing newlines included. Whitespace-only: no call.
+`bakers_comment_create`, trailing newlines included.
 Result id confirms: retain/return, no read/search or other mutation.
 
 Refused, timed out or lost: [write recovery](write-recovery.md) before any retry.

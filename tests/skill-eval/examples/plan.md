@@ -1,12 +1,14 @@
 ### ➡️ Next action
 
-**Decision for Rita:** may the build start with this proposal?
+**Decision for Jonas:** may the build start with this proposal?
 
 - Recommended: approve.
 - Consequence: the working run starts and builds the export as described below.
 - Answer: here in the session.
 
 One check is yours later, before the merge: open an exported file in Excel. No agent has Excel.
+
+Written for Jonas, Developer: architecture with class names, and the reason for each test.
 
 ### 🎯 Outcome
 

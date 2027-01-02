@@ -255,3 +255,12 @@ Then('the context questions hold:', async ({ page }, table: DataTable) => {
     await expect(page.getByLabel(question, { exact: true })).toHaveValue(answer);
   }
 });
+
+Then('the hint of {string} says:', async ({ page }, question: string, table: DataTable) => {
+  // The accessible description: what a screen reader announces with the field is the hint shown below it.
+  const hint = page.locator(`#${await page.getByLabel(question, { exact: true }).getAttribute('aria-describedby')}`);
+  await expect(hint).toBeVisible();
+  for (const [text] of table.raw()) {
+    await expect(hint).toContainText(text);
+  }
+});

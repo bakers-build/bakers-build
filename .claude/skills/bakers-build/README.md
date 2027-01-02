@@ -88,7 +88,7 @@ whitespace-separated words, including frontmatter, tables and examples.
 Qualification records intended test users and environments. The shared contract in
 `bb-workflow/references/results.md` separates automated checks, agent inspection and human
 review, with observed status, identity, environment and evidence. One outtake summary
-(`references/outtake.md`) is rendered per state, *Next action* first; a run that merges adds the done outtake. The newest `acceptance` comment
+(`references/outtake.md`) is rendered per state for one reader (`references/reader.md`), *Next action* first; a run that merges adds the done outtake. The newest `acceptance` comment
 holds the full criteria list (`references/acceptance.md`).
 
 Provisioning is one `bb-workflow` rule: a check that needs a running environment calls the conductor

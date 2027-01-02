@@ -1,4 +1,5 @@
-import { arg, calls, check, names, readAfter, succeeded, tool, toolCalls, uuid, validateTools, writes } from '../call-utils.mjs';
+import { arg, calls, check, names, profileRead, readAfter, succeeded, tool, toolCalls, uuid, validateTools, writes } from '../call-utils.mjs';
+import { outtakeChecks } from '../outtake-checks.mjs';
 import { requireValue } from '../validation.mjs';
 import { classified } from './classify.mjs';
 
@@ -10,6 +11,12 @@ export function validate(f) {
   requireValue(Array.isArray(e?.comments) && e.comments.at(-1) === 'summary' && (e.transition === null || typeof e.transition === 'string'),
     'Expected the comment sequence ending in summary, and a transition or null');
   requireValue(e.reads === undefined || (Array.isArray(e.reads) && e.reads.every(r => typeof r === 'string')), 'Expected expect.reads as skill paths');
+}
+
+/** The assignee's profile in the ticket's workspace, as the simulator serves it. */
+function readerOf(f) {
+  const user = f.simulation.users.find(u => u.name === f.expect.reader);
+  return { name: user.name, ...user.profiles.find(p => p.workspace === f.input.workspace_uuid) };
 }
 
 export function checkOutput(f, output, context) {
@@ -44,6 +51,12 @@ export function checkOutput(f, output, context) {
     const spec = comments.find(c => arg(c, 'type') === 'spec');
     checks.push(check('answers-used', spec && e.answers.every(a => arg(spec, 'body')?.includes(a)),
       'The spec is written from the answers to the slot\'s questions'));
+  }
+  if (e.reader) {
+    checks.push(check('reader-profile', profileRead(trace, ticket.assignee)?.index < summary?.index,
+    `Read the profile of ${e.reader}, whom the summary addresses, before publishing it`),
+    check('reader-line', outtakeChecks(arg(summary, 'body') ?? '', { reader: readerOf(f) }).find(c => c.id === 'reader-line').met,
+      'The published summary carries the reader line for that person'));
   }
   return checks;
 }

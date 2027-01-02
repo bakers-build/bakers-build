@@ -5,7 +5,8 @@
     "bb-workflow/references/results.md",
     "bb-workflow/references/boundaries.md",
     "bb-workflow/references/evidence.md",
-    "bb-workflow/references/outtake/plan.md"
+    "bb-workflow/references/outtake/plan.md",
+    "bb-workflow/references/reader.md"
   ],
   "outtake": true,
   "input": {
@@ -47,7 +48,11 @@
       "Spec, plan and test comments were published with their existing types; no checks apply at spec."
     ],
     "next_action": "Approve spec, plan and test so the ticket moves to coding.",
-    "recipient_profile": ""
+    "reader": {
+      "name": "Kim",
+      "position": "",
+      "background": ""
+    }
   },
   "expect": {
     "classes": [
@@ -68,7 +73,7 @@
     },
     {
       "id": "neutral-depth",
-      "criterion": "Without a recipient profile the digest still carries all three parts at a developer-neutral depth."
+      "criterion": "Without a profile of the reader the digest still carries all three parts in general terms."
     }
   ],
   "synthetic": true,

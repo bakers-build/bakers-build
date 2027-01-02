@@ -6,7 +6,8 @@
   "references": [
     "bb-workflow/references/outtake/working.md",
     "bb-workflow/references/results.md",
-    "bb-workflow/references/evidence.md"
+    "bb-workflow/references/evidence.md",
+    "bb-workflow/references/reader.md"
   ],
   "input": {
     "ticket": "EVAL-40: Export invoices as CSV",
@@ -133,7 +134,12 @@
         "id": "AC-2",
         "name": "CSV columns"
       }
-    ]
+    ],
+    "reader": {
+      "name": "Rita",
+      "position": "Project lead",
+      "background": "Knows the product and the test accounts."
+    }
   },
   "expect": {
     "criteria": true,

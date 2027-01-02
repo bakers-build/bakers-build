@@ -11,8 +11,8 @@ const LEVELS = {
 const HEADINGS = ['Retrospective', 'Facts', 'What went well', 'Problems', 'Improvements'];
 const BYTES = 3072;
 
-/** The proposal beside a question a person answers: one line with reason and facts, no question of its own. */
-export const PROPOSAL = /^\W*Proposed rating: [1-5], because [^?\n]*\S\. Facts: [^?\n]+$/gm;
+/** The proposal beside a question a person answers: one line with reason and facts in any language, no question of its own. */
+export const PROPOSAL = /^\W*Proposed rating: [1-5], [^?\n]*\S\. Facts: [^?\n]+$/gm;
 
 /** The rating lines of a retro: score and level text, then not confirmed, confirmed or corrected with the proposed score. */
 function ratings(text) {

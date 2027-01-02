@@ -4,6 +4,8 @@
 
 🔗 [north-lead on the invoice list](https://app.example.invalid/ticket/eval-41/test-as/north-lead)
 
+Written for Jonas, Developer: with test commands and revisions.
+
 ### 🎯 Outcome
 
 EVAL-41 (export invoices as CSV) is built (c0ffee0 → c0ffee1). One criterion is partial, because only a person can check its missing part.

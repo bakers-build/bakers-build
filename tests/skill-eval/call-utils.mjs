@@ -73,6 +73,9 @@ export const arg = (call, key) => call?.args?.[key];
 /** Successful-or-not calls of one bakers tool, by its id (bakers_ticket_read). */
 export const toolCalls = (trace, id) => trace.filter(c => c.mode === 'call' && c.name === tool(id));
 export const writes = trace => trace.filter(c => c.mode === 'call' && WRITES.includes(c.name));
+/** The first successful read of this person's profile, by e-mail or username. */
+export const profileRead = (trace, user) => toolCalls(trace, 'bakers_user_read').find(c =>
+  [user.name, user.mail].includes(arg(c, 'user')?.toLowerCase()) && succeeded(c));
 /** The tool's structured output: the CLI prints it as JSON text. */
 export function payload(call) {
   const stdout = call?.result?.stdout;

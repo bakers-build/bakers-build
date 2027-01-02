@@ -2,6 +2,8 @@
 
 **Nothing for you.** The next working run renames the column and hides the button from guests; then the review runs again.
 
+Written for Jonas, Developer: cause, code and tests included.
+
 ### 🎯 Outcome
 
 EVAL-41 (export invoices as CSV): verdict **Not OK** at c0ffee1. Two criteria fail.

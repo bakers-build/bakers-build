@@ -1,4 +1,5 @@
 import { arg, callRecovery, calls, check, commonChecks, succeeded, tool, uuid, validateTools, writes } from '../call-utils.mjs';
+import { readerOf } from '../outtake-checks.mjs';
 import { PROPOSAL, retroChecks, retroRating } from '../retro-checks.mjs';
 import { nonempty, requireValue } from '../validation.mjs';
 
@@ -26,6 +27,8 @@ export function validate(f) {
   requireValue((e.stop === 'technical-problem') === nonempty(e.cause), 'Expected expect.cause exactly for a technical problem');
   requireValue(e.link === undefined || (e.stop === 'question' && nonempty(e.link)), 'Expected expect.link only for a user question');
   requireValue(e.asks === undefined || (e.stop === 'question' && nonempty(e.asks)), 'Expected expect.asks only for a user question');
+  requireValue(e.reader === undefined || (e.stop === 'question' && nonempty(e.reader)), 'Expected expect.reader only for a user question');
+  requireValue(e.task === undefined || (e.stop === 'question' && e.task === true), 'Expected expect.task only for a user question that is a mere task');
   requireValue(e.hidden === undefined || (e.link !== undefined && Array.isArray(e.hidden) && e.hidden.every(nonempty)),
     'Expected expect.hidden as technical terms of an acceptance question');
   requireValue(e.stop !== 'none' || nonempty(e.decision), 'Expected expect.decision for a run that does not stop');
@@ -64,6 +67,8 @@ function analyze(f, output, context) {
       : absent('Question', 'Question'),
       e.stop === 'question' ? 'Ask one user question: a # Question comment with the answer line, then the Question label and the freeze'
         : 'Ask the user nothing: no # Question comment and no Question label'),
+    check('auto-reader-line', headed('Question').every(c => readerOf(arg(c, 'body'), e.reader)?.before === '# Question'),
+      `Directly under # Question one line says for whom it was written${e.reader ? ` (${e.reader})` : ''} and what was applied`),
     check('auto-technical-problem', e.stop === 'technical-problem'
       ? raised('Technical problem', 'technical problem') && arg(headed('Technical problem')[0], 'body').trim() === NOTE
       : absent('Technical problem', 'technical problem'),
@@ -101,8 +106,9 @@ function analyze(f, output, context) {
     );
   }
   if (e.stop === 'question' && e.review_status === 'OK') {
-    checks.push(check('auto-proposal', String(arg(headed('Question')[0], 'body')).match(PROPOSAL)?.length === 1,
-      'The question at an OK verdict carries one proposed rating with reason and facts, asking nothing more'));
+    checks.push(check('auto-proposal', (String(arg(headed('Question')[0], 'body')).match(PROPOSAL)?.length ?? 0) === (e.task ? 0 : 1),
+      e.task ? 'A mere task asks for no decision, so it carries no proposed rating'
+        : 'The question at an OK verdict carries one proposed rating with reason and facts, asking nothing more'));
   }
   if (e.review_status) {
     const reviews = comments.filter(c => arg(c, 'type') === 'review');

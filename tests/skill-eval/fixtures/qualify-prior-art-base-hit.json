@@ -9,7 +9,9 @@
     "bb-workflow/references/prior-art-search.md",
     "bb-workflow/references/read-ticket.md",
     "bb-workflow/references/ticket-writes.md",
-    "bb-workflow/references/outtake.md"
+    "bb-workflow/references/outtake.md",
+    "bb-workflow/references/people.md",
+    "bb-workflow/references/reader.md"
   ],
   "input": {
     "task": "Run qualification only, publish the qualification comments on a negative, and remain in qualification.",
@@ -47,7 +49,13 @@
       "base_branch": "develop",
       "state": "qualification",
       "changed": "fixture-revision-1",
-      "workflow": "bb_work"
+      "workflow": "bb_work",
+      "assignee": {
+        "uuid": "99999999-9999-4999-8999-000000000002",
+        "name": "rita",
+        "mail": "rita@example.invalid",
+        "service_account": false
+      }
     },
     "prior_art": {
       "id": "77777777-7777-4777-8777-777777777777",
@@ -175,7 +183,37 @@
     "outcome": "hit",
     "checkpoint": "qualify",
     "checked_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "candidate": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    "candidate": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "user": {
+      "uuid": "99999999-9999-4999-8999-000000000001",
+      "name": "runner",
+      "mail": "runner@example.invalid",
+      "profiles": [
+        {
+          "workspace": "66666666-6666-4666-8666-666666666666",
+          "position": "Developer",
+          "background": ""
+        }
+      ],
+      "teams": [],
+      "machines": []
+    },
+    "users": [
+      {
+        "uuid": "99999999-9999-4999-8999-000000000002",
+        "name": "rita",
+        "mail": "rita@example.invalid",
+        "profiles": [
+          {
+            "workspace": "66666666-6666-4666-8666-666666666666",
+            "position": "PM",
+            "background": ""
+          }
+        ],
+        "teams": [],
+        "machines": []
+      }
+    ]
   },
   "rubric": [
     {

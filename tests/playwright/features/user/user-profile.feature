@@ -43,3 +43,11 @@ Feature: The Profile tab edits position and background
     And I save the profile form
     And I visit the profile page of "fixture-profile" in the workspace "bakers"
     Then the position field holds "North baker"
+
+  Scenario: The background hint asks for knowledge and wishes, with an example of each
+    When I visit the profile page of "fixture-profile"
+    Then the hint of "What should bakers.build know about your background?" says:
+      | What you know                                                  |
+      | how you want to be addressed: language, detail, what to leave out |
+      | knows the shop well, no programming                            |
+      | Everything in German; no technical problems                    |

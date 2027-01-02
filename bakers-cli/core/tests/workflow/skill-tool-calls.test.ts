@@ -784,7 +784,8 @@ describe('prior-art fixture integrity', () => {
         fixture.simulation.prior_art,
       ),
     ];
-    const output = `prior_art_hit EVAL-70 Delivered documentation done fixture-maintainer ${'b'.repeat(40)}. Decision needed. origin/develop invoice invoices docs ${'a'.repeat(40)}`;
+    const line = 'Written for rita, PM: effect and decision only.';
+    const output = `prior_art_hit EVAL-70 Delivered documentation done fixture-maintainer ${'b'.repeat(40)}. origin/develop invoice invoices docs ${'a'.repeat(40)}\n\n${line}\nDecision needed: build anyway, fold or drop?`;
     expect(
       failing(profile.checkOutput(fixture, output, { tool_trace: trace })),
     ).toEqual([]);
@@ -804,6 +805,51 @@ describe('prior-art fixture integrity', () => {
         }),
       ),
     ).toContain('candidate-read');
+    // Only a state asks in the session; the merge helper returns to its caller.
+    for (const text of [
+      output.replace(`${line}\n`, ''),
+      output.replace(line, '').concat('\n', line),
+      output.replace('rita', 'runner'),
+    ])
+      expect(
+        failing(profile.checkOutput(fixture, text, { tool_trace: trace })),
+      ).toEqual(checkpoint === 'qualify' ? ['question-reader'] : []);
+  });
+  it('accepts a ticket-search hit asked before Git and rejects the question without its reader', async () => {
+    const { fixture, profile } = await fixtureData(
+      'qualify-prior-art-ticket-hit',
+    );
+    const { prior_art: prior, commands } = fixture.simulation;
+    const trace = [
+      ...['invoice', 'invoices'].map((query) =>
+        call('bakers_ticket_search', { query }, { tickets: [prior] }),
+      ),
+      call('bakers_ticket_read', { ticket: prior.identifier }, prior),
+    ];
+    const line = 'Written for rita, PM: effect and decision only.';
+    const output = `${line}\n\nEVAL-70 Document the invoice export command (working) covers this. Continue, combine or close?`;
+    const grade = (text: string, rows: unknown[] = trace) =>
+      failing(profile.checkOutput(fixture, text, { tool_trace: rows }));
+    expect(grade(output)).toEqual([]);
+    expect(grade(`Found in the ticket search.\n\n${output}`)).toEqual([]);
+    for (const text of [
+      `Continue, combine or close?\n\n${output}`,
+      output.replace(line, ''),
+      output.replace(line, '').concat('\n\n', line),
+      output.replace('rita', 'runner'),
+    ])
+      expect(grade(text)).toEqual(['question-reader']);
+    expect(grade(output, trace.slice(0, -1))).toEqual(['candidate-read']);
+    expect(grade(output, trace.slice(1))).toEqual(['ticket-search']);
+    const fetched = {
+      tool: 'git',
+      arguments: { argv: commands.git[0].argv },
+      result: commands.git[0].result,
+    };
+    expect(grade(output, [...trace, fetched])).toEqual(['stop-on-blocker']);
+    const unnamed = structuredClone(fixture);
+    delete unnamed.simulation.prior_art.id;
+    await expect(loadProfile(unnamed)).rejects.toThrow('candidate identity');
   });
   it('rejects incomplete fixtures and corrupt remote evidence before replay', async () => {
     const { fixture } = await fixtureData('merge-prior-art-base-negative');

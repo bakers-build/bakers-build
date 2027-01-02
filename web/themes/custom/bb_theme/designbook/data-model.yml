@@ -2348,9 +2348,11 @@ content:
           type: text
           title: What should bakers.build know about your background?
           description: >-
-            Optional long text (string_long) handed to AI assistants as context,
-            e.g. "Drupal developer, confident with PHP; little DevOps
-            experience."
+            Optional long text (string_long) handed to AI assistants as context:
+            what the person knows, and how they want to be addressed (language,
+            detail, what to leave out). E.g. "Product manager, knows the shop
+            well, no programming. Everything in German; no technical problems,
+            only what I have to decide."
           required: false
           multiple: false
         favorite_projects:
