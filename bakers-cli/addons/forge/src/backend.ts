@@ -80,6 +80,17 @@ export interface IssueLabel {
   readonly is_project_label: boolean;
 }
 
+export interface ForgeRelease {
+  readonly id: number;
+  readonly tag: string;
+  readonly url: string;
+  readonly body: string;
+  /** The commit the tag points to. */
+  readonly sha: string;
+  /** The forge locks its tag and files. */
+  readonly immutable: boolean;
+}
+
 export interface ForgeBackend {
   readonly id: string;
   /** Every credential value; the tools redact them from all output. */
@@ -147,6 +158,12 @@ export interface ForgeBackend {
     issueUrl: string,
     body: string,
   ): Promise<{ id: number; url: string }>;
+  /** The published release of `tag`; undefined when there is none, a draft included. */
+  release(tag: string): Promise<ForgeRelease | undefined>;
+  /** Replaces the text only. */
+  updateReleaseBody(release: ForgeRelease, body: string): Promise<void>;
+  /** Head SHAs of the merged PRs from `head` into `base`. */
+  mergedHeads(head: string, base: string): Promise<string[]>;
 }
 
 export interface ReviewerResult {
@@ -203,6 +220,9 @@ const METHODS = [
   'updateIssueLabels',
   'commentIssue',
   'addReviewers',
+  'release',
+  'updateReleaseBody',
+  'mergedHeads',
 ] as const;
 
 /** Reject a factory result that is not a `ForgeBackend`. */

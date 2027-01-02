@@ -35,15 +35,16 @@ Without a `forge` entry no tool is served; without `backend.use` the runner won'
 
 | Tool | Does | Limit |
 |---|---|---|
-| `forge_fetch` | Fetches `base_branch`, the ticket branch and parents named in `branches`. | Read only; no tags. |
-| `forge_update_branch` | Merges the current target into a run clone's ticket branch; `sync` says how the run follows. | Pushes nothing. |
-| `forge_push` | Pushes an owned branch. | Fast-forward or `force_with_lease`; ticket-branch leases refuse unknown commits. |
-| `forge_pr_upsert` | Opens, updates or retargets the PR/MR into the derived base; `request_reviewers` only adds ticket reviewers, by public e-mail. | Refuses non-Conventional Commits titles first; names skipped reviewers. |
+| `forge_fetch` | Fetches `base_branch`, the ticket branch and `branches`. | Read only; no tags. |
+| `forge_update_branch` | Merges the current target into a run clone's ticket branch; `sync` says how to follow. | Pushes nothing. |
+| `forge_push` | Pushes an owned branch. | Fast-forward, `force_with_lease`; ticket-branch leases refuse unknown commits. |
+| `forge_pr_upsert` | Opens, updates or retargets the PR/MR into the derived base; `request_reviewers` only adds ticket reviewers, by public e-mail. | Refuses non-Conventional Commits titles; names skipped reviewers. |
 | `forge_checks` | Lists checks with raw `conclusion`, `run_id`, `job_id`, `job_status`, `started_at`, `step`, `overall`. | Read only. |
 | `forge_job_log` | A job's log tail, 16 KiB by default; unfinished: so far, or why none. | Read only. |
 | `forge_rerun_failed` | Reruns failed jobs. | Owned branch's head only. |
 | `forge_issue_update` | Labels or comments on the origin issue. | [GitLab](/addons/forge-gitlab) only. |
-| `forge_merge` | Merges an owned branch's PR/MR. | Correct target, valid title, no conflict, `overall` is `success`. |
+| `forge_release_notes` | Reads or replaces a ship's release text. | [GitHub](/addons/forge-github) only. |
+| `forge_merge` | Merges an owned PR/MR. | Correct target, valid title, no conflict, `overall` `success`. |
 
 Required checks, also one named `required`, must all be green for `overall` `success`; none gives `no_required_checks`.
 
@@ -61,6 +62,6 @@ Network git runs in a throwaway repository against the configured URL, so plante
 
 ## Good to know
 
-- Without these tools a run uses `git` and the service's client, in `sandbox` only as trusted commands.
+- Without these tools a run uses `git` and the service's client; `sandbox` must trust them.
 
 Package source in a checkout: `bakers-cli/addons/forge`.
