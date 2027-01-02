@@ -62,6 +62,12 @@ const NO_JOB = {
   step: null,
 } as const;
 
+const noReleases = async (): Promise<never> => {
+  throw new Error(
+    'release notes are unsupported on GitLab; record the step in Problems',
+  );
+};
+
 const factory: ForgeBackendFactory = async (raw, context) => {
   const s = (raw ?? {}) as Record<string, unknown>;
   if (typeof s.project !== 'string' || !s.project.includes('/'))
@@ -433,6 +439,9 @@ const factory: ForgeBackendFactory = async (raw, context) => {
       })) as { id: number };
       return { id: note.id, url: `${i.url}#note_${note.id}` };
     },
+    release: noReleases,
+    updateReleaseBody: noReleases,
+    mergedHeads: noReleases,
     addReviewers: async (pr, mails) => {
       const requested: string[] = [];
       const skipped: { mail: string; reason: string }[] = [];
