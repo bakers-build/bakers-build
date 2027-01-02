@@ -1,7 +1,7 @@
 # Outtake at working
 
 - **Next action**, by the [coding gate](../coding-gate.md):
-  - gate waits: its one decision;
+  - gate waits: its one decision, offering `done` with the [proposed rating](../retrospective.md);
   - label passes it: nothing; the review starts;
   - a failure the next run can fix: nothing; name the fix, offer no review;
   - blocked: the task: who fixes what, and how work resumes.

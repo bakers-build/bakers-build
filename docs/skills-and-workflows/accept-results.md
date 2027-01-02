@@ -59,7 +59,17 @@ Use the findings to tell the agent what should happen next:
 
 For example: “The result meets the criteria. Wait for my merge instruction.” A merge needs explicit permission for the specific merge request, passing required CI checks and a mergeable branch. Deployment follows your project's workflow.
 
-**Done when:** the findings and next action are recorded, with someone responsible for that action. This completes your review; the ticket follows its own workflow to completion. Optional completion [ratings](/skills-and-workflows/ticket-metrics) are described separately.
+**Done when:** the findings and next action are recorded, with someone responsible for that action. This completes your review; the ticket follows its own workflow to completion.
+
+## Confirm or correct the proposed rating
+
+Beside the merge question the agent shows a proposed rating from 1 to 5, for example "Proposed rating: 3, because the column order needed a second run. Facts: 6 runs, none failed." Answering it is optional and delays nothing:
+
+- **Confirm:** write "rating as proposed", or the number, in the same answer.
+- **Correct:** write your number, and why if you like. For example: "Merge it. Rating 4, that was a small thing."
+- **Leave it:** "Merge" or "yes" alone approves only the merge. The rating stays "Not confirmed" and appears in no statistic.
+
+When the ticket closes as done, the run publishes a **retro** comment: the rating with its facts, what went well, the problems of all runs and the most useful improvements. A corrected rating keeps both numbers. Improvements are only offered; ask for a follow-up ticket if you want one. [Ticket metrics](/skills-and-workflows/ticket-metrics) describes the stored rating.
 
 ## Agent review and human review
 

@@ -1,11 +1,13 @@
 # Terminal retrospective
 
-Before done/cancelled state writes, except ship/verification, collect the optional answer
-at the caller's existing decision. Order: **ask → metric → comment → state write**; transition can
-retire write access. Rating never grants merge authorization or replaces required confirmation.
+For a feature, bug or chore ticket, never ship or verification. The run that can close it rates the
+ticket itself, without another agent: review at an `OK` verdict, or working where `done` is offered.
+The person only confirms or corrects.
 
-For done ask **How do you rate the work on this ticket?** Reuse an explicit answer for this close.
-Offer these texts verbatim plus skip; accept only an explicit integer 1–5, never zero/default:
+## Propose
+
+Before the outtake, gather the [evidence](retrospective-evidence.md), then choose one integer, by these
+texts verbatim:
 
 - 5 — Excellent: delivered what I wanted; nothing to correct.
 - 4 — Good: minor corrections only; no rework.
@@ -13,22 +15,32 @@ Offer these texts verbatim plus skip; accept only an explicit integer 1–5, nev
 - 2 — Poor: substantial rework, or pieces missing.
 - 1 — Unusable: I would have been faster doing it myself.
 
-Use a nonblocking host question or existing confirmation. Too few buttons: show the complete
-scale in the body and accept free text. No available answer, skip/dismissal, unattended, or no
-nonblocking facility: no rating/comment; continue the otherwise authorized close without waiting.
-`BAKERS_ID` does not establish human presence. Required caller confirmations still block.
+The number of runs is a signal, not a formula: four are normal, about ten speak for a 3, unless a
+changed request or a runner restart caused them. Environment problems are named apart from the work;
+alone they lower no rating, the person's lost effort does.
 
-For score <= 3 ask **Which of these applied?** (multi-select, or show all keys for free text):
+## Show
 
-- coding_loops — Too many loops in coding.
-- model_fit — A model unsuited to one of the steps.
-- spec_quality — A spec that was too poor.
-- review_information — Information missing for human review that had to be requested afterwards.
-- other — Another cause, in the human's own words.
+Where a person decides on the verdict, the merge or `done`, *Next action* holds one more bullet, after
+`Answer:`; a question comment holds the same:
 
-For score > 3 ask optional **Anything worth recording?**, default no, without another required
-wait. Unanswered follow-up keeps the rating with causes: []. Only named causes trigger
-[retrospective evidence](retrospective-evidence.md).
+`- Proposed rating: <n>, because <reason>. Facts: <runs, failed runs, returns, execution problems>. Confirm or correct it in the same answer; optional.`
 
-For cancelled ask only the reason before the cancellation decision, never a score.
-When a rating or reason exists, read [persist retrospective](retrospective-write.md).
+It adds no question and no wait. Where nobody is asked, the proposal stands in the retro alone.
+
+## Read the answer
+
+- A number from 1 to 5, or words that name the rating ("rating as proposed"), is an explicit answer,
+  also one given earlier for this close.
+- "Merge", "yes" or "OK" alone approves what was asked and leaves the rating not confirmed.
+- A rating authorizes no merge and replaces no required confirmation.
+
+A later run that closes keeps the proposal the person saw, from the newest `summary`, and adds only
+facts that came after it.
+
+## Close
+
+Every close as done, answered or not, gets one retro: [write it](retrospective-write.md).
+
+Cancelling: ask only for the reason, before the cancellation decision; propose and score nothing. A
+given reason is written the same way; without one write nothing.
