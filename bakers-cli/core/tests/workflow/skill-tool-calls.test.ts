@@ -845,6 +845,9 @@ describe('prior-art fixture integrity', () => {
       result: commands.git[0].result,
     };
     expect(grade(output, [...trace, fetched])).toEqual(['stop-on-blocker']);
+    const unnamed = structuredClone(fixture);
+    delete unnamed.simulation.prior_art.id;
+    await expect(loadProfile(unnamed)).rejects.toThrow('candidate identity');
   });
   it('rejects incomplete fixtures and corrupt remote evidence before replay', async () => {
     const { fixture } = await fixtureData('merge-prior-art-base-negative');

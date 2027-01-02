@@ -1051,7 +1051,7 @@ No test has run yet.
   const readers: Record<string, string> = {
     'spec-digest-brief': 'Written for Lena, Tech lead: names and decisions.',
     'spec-digest-no-profile':
-      'Written for Kim: no profile found, general terms. Add one: Profile tab of your account.',
+      'Written for Kim: no profile found, general terms. Add one: Profile tab, your account.',
   };
 
   async function judge(id: string, output: string) {

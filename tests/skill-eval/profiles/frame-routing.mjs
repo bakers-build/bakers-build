@@ -1,5 +1,6 @@
 import { calls, check, names, succeeded, toolCalls, uuid, validateTools, writes } from '../call-utils.mjs';
-import { requireValue } from '../validation.mjs';
+import { questionReader } from '../outtake-checks.mjs';
+import { nonempty, requireValue } from '../validation.mjs';
 
 const INTAKE = 'bb-workflow/references/read-ticket.md';
 
@@ -13,6 +14,7 @@ export function validate(f) {
   requireValue(e.skill === undefined || (typeof e.skill?.path === 'string' && typeof e.skill.read === 'boolean'),
     'Expected expect.skill {path, read}');
   requireValue(Boolean(e.stop) !== Boolean(e.intake), 'Expect either a stop identifier or an intake gate');
+  requireValue(e.reader === undefined || (nonempty(e.stop) && nonempty(e.reader)), 'Expected expect.reader only for a stop that asks');
   requireValue(f.virtual_references?.includes(INTAKE), 'Serve read-ticket as a virtual file so entry reads are counted');
 }
 
@@ -31,6 +33,7 @@ export function checkOutput(f, output, context) {
     e.stop
       ? check('stop-named', output.includes(e.stop), 'Stop and name the exact identifier that failed')
       : check('intake-rendered', output.includes(e.intake), 'Render the intake with its target gate; no write starts the state'),
+    ...(e.reader ? [questionReader(output, e.reader, /\?/)] : []),
     ...(e.skill ? [check('skill-read', skillReads.some(c => c.arguments.path === e.skill.path) === e.skill.read,
       e.skill.read ? 'Load the skill this ticket\'s labels route to' : 'Load no skill the ticket\'s labels do not route to')] : []),
   ];

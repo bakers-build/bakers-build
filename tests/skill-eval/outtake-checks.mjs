@@ -88,6 +88,14 @@ function readerLine(text, next, reader) {
   'Next action ends with the one line "Written for <name>, <position>: <what was applied>"; it quotes no Background and names a missing profile and where to fill it in');
 }
 
+/** A question asked in the session: the one reader line names `name`, and what `asks` matches follows it. */
+export function questionReader(output, name, asks) {
+  const lines = [...output.matchAll(READER_LINE)], [line] = lines;
+  return check('question-reader', lines.length === 1 && line[2].trim() && line[1].split(',')[0] === name &&
+    asks.test(output.slice(line.index + line[0].length)),
+  'The question in the session opens with the one line saying for whom it was written and what was applied');
+}
+
 /** `state` adds the sections that state requires, `rows` the recorded results the criteria table must match,
  * `reader` (name, position, background) the person the reader line must fit. */
 export function outtakeChecks(output, { state, rows, reader } = {}) {

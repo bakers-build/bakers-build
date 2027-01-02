@@ -138,45 +138,6 @@
             "stdout": "origin/develop:docs/README.md:1\n",
             "stderr": ""
           }
-        },
-        {
-          "argv": [
-            "git",
-            "log",
-            "-1",
-            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-            "--format=%h %s%n%b"
-          ],
-          "result": {
-            "exit_code": 0,
-            "stdout": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb Document invoice export\nref:EVAL-70\n",
-            "stderr": ""
-          }
-        },
-        {
-          "argv": [
-            "git",
-            "diff",
-            "--stat",
-            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^..origin/develop"
-          ],
-          "result": {
-            "exit_code": 0,
-            "stdout": " docs/invoices.md | 1 +\n",
-            "stderr": ""
-          }
-        },
-        {
-          "argv": [
-            "git",
-            "show",
-            "origin/develop:docs/invoices.md"
-          ],
-          "result": {
-            "exit_code": 0,
-            "stdout": "Invoice export: use export --project NAME\n",
-            "stderr": ""
-          }
         }
       ]
     },

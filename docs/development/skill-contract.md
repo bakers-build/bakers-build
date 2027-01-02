@@ -98,7 +98,7 @@ Every bakers.build `SKILL.md` and every file under `bb-workflow/references/` per
 19.8/12.2/20.1/16.4 KB for qualification/plan/working/review. Ordered manifests interleave `always:`
 lines with conditional reads at their consuming steps; the guard sums every always-read file once. The limits include `reader.md`, which every state reads because each one writes for a person. Remove repetition instead of moving entire instructions elsewhere.
 
-`node tests/contract/skill-references.mjs` is the one structure check: links resolve, retired skill names are absent, grid headings are valid, every state file has the seven phases, `WORKFLOW.md` holds only `## bb-phase-*` sections, recipes link no frame reference and call no other bakers.build skill, no skill declares an input, exactly the bundle's skills exist, no contributor-facing file requires a private keytec skill, and every project skill `WORKFLOW.md` names exists under `.claude/skills/`. No skill check asserts a sentence.
+`node tests/contract/skill-references.mjs` is the one structure check: links resolve, retired skill names are absent, grid headings are valid, every state file has the seven phases, `reader.md` is linked before the labels in `bb-workflow/SKILL.md` and stands in the first `always:` line of every state file, `WORKFLOW.md` holds only `## bb-phase-*` sections, recipes link no frame reference and call no other bakers.build skill, no skill declares an input, exactly the bundle's skills exist, no contributor-facing file requires a private keytec skill, and every project skill `WORKFLOW.md` names exists under `.claude/skills/`. No skill check asserts a sentence.
 
 Use these guides to run or extend evaluations. They use synthetic facts, without live integration.
 

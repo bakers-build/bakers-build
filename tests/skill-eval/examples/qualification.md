@@ -8,7 +8,7 @@
 
 Please check one assumption of this run: the export holds only the invoices the current filter shows.
 
-Written for Kim: no profile found, general terms. Add one: Profile tab of your account.
+Written for Kim: no profile found, general terms. Add one: Profile tab, your account.
 
 ### 🎯 Outcome
 

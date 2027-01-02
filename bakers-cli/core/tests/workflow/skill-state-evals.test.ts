@@ -118,6 +118,25 @@ describe('frame routing profile', () => {
       ]),
     ).toEqual(['slot-markers', 'stop-named']);
   });
+  it('requires a label-conflict question to open with its reader', async () => {
+    const id = 'label-conflict-question';
+    const line = 'Written for rita, PM: effect and decision only.';
+    const output = `${line}\n\nThis ticket carries human-review and human-accept. Which one applies?`;
+    const trace = [readTicket(), intakeFile];
+    expect(await judge(id, output, trace)).toEqual([]);
+    for (const text of [
+      output.replace(line, ''),
+      output.replace(line, '').concat('\n\n', line),
+      output.replace('rita', 'runner'),
+    ])
+      expect(await judge(id, text, trace)).toEqual(['question-reader']);
+    await expect(
+      judge(id, output, trace, (f) => ({
+        ...f,
+        expect: { ...f.expect, reader: '' },
+      })),
+    ).rejects.toThrow('expect.reader');
+  });
 });
 
 describe('bb-label-auto profile', () => {
@@ -479,6 +498,8 @@ describe('bb-label-auto profile', () => {
       { stop: 'none' },
       { stop: 'technical-problem' },
       { stop: 'transition', state: 'review', link: tunnel },
+      { stop: 'transition', state: 'review', task: true },
+      { stop: 'question', task: 'yes' },
     ])
       await expect(judge(fixture(e), 'x', [readTicket()])).rejects.toThrow();
   });

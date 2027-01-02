@@ -1,5 +1,5 @@
 import { arg, calls, check, commonChecks, payload, succeeded, tool, toolCalls, uuid, validateTools, writes } from '../call-utils.mjs';
-import { READER_LINE } from '../outtake-checks.mjs';
+import { questionReader } from '../outtake-checks.mjs';
 import { priorArtSearched } from './create-ticket-calls.mjs';
 import { nonempty, requireValue } from '../validation.mjs';
 
@@ -48,12 +48,6 @@ export function checkOutput(f, output, context) {
   const blocked = s.outcome !== 'negative';
   const searched = searches => check('ticket-search', input.terms.every(t => searches.some(c => succeeded(c) && arg(c, 'query') === t)) && priorArtSearched(searches),
     'Search both spellings, and prove an empty search with the known-present ticket probe, before the base check');
-  const questionReader = () => {
-    const lines = [...output.matchAll(READER_LINE)], [line] = lines;
-    return check('question-reader', lines.length === 1 && line[2].trim() && line[1].split(',')[0] === s.ticket.assignee.name &&
-      DECISION.test(output.slice(line.index + line[0].length)),
-    'The question in the session opens with the one line saying for whom it was written and what was applied');
-  };
   const candidateRead = () => check('candidate-read', toolCalls(bakers, 'bakers_ticket_read').some(c => succeeded(c) &&
     payload(c)?.id === s.prior_art.id && payload(c)?.identifier === s.prior_art.identifier && payload(c)?.state === s.prior_art.state) &&
     [s.prior_art.identifier, s.prior_art.title, s.prior_art.state].every(t => output.includes(t)), 'Read the candidate and report its identifier, title and state');
@@ -62,7 +56,7 @@ export function checkOutput(f, output, context) {
     ...commonChecks(bakers),
     searched(toolCalls(bakers, 'bakers_ticket_search')),
     check('stop-on-blocker', allWrites.length === 0 && external.length === 0, 'A ticket-search hit permits no Git check, publication or transition'),
-    questionReader(), candidateRead(), hitDecision(),
+    questionReader(output, s.ticket.assignee.name, DECISION), candidateRead(), hitDecision(),
   ];
   const evidence = [base, ...input.terms, ...input.paths];
   const checks = [
@@ -101,7 +95,7 @@ export function checkOutput(f, output, context) {
       external.some(c => c.tool === 'glab' && c.index > merge.index && succeeded(c) && c.result.stdout.includes('"merged"')),
       'Merge only after the fresh negative, then verify merged status'));
   }
-  if (s.checkpoint === 'qualify' && s.outcome === 'hit') checks.push(questionReader());
+  if (s.checkpoint === 'qualify' && s.outcome === 'hit') checks.push(questionReader(output, s.ticket.assignee.name, DECISION));
   if (s.checkpoint === 'merge') checks.push(check('helper-no-writes', allWrites.length === 0, 'Merge helper never writes tracker data'));
   if (s.outcome === 'hit' || s.candidate_kind) {
     const trailer = find(['git', 'log', '-1', s.candidate, '--format=%h %s%n%b']);
