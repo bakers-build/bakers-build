@@ -162,6 +162,33 @@ final class CommentCreateToolTest extends BakersToolTestBase {
   }
 
   /**
+   * An edit of either comment keeps the mark valid, also beside a hidden one.
+   */
+  public function testEditsKeepTheMarkValid(): void {
+    $ticket = $this->ticket('TL-8');
+    $other = $this->ticket('TL-9');
+    foreach (['none', 'old', 'new'] as $hidden) {
+      $foreign = ['author' => $this->account("author-$hidden", ['skill_user'])->id()];
+      $old = $this->comment($ticket, 'plan', $foreign);
+      $new = $this->comment($ticket, 'plan', $foreign + ['replaces' => $old->id()]);
+      foreach (['old' => $old, 'new' => $new] as $side => $comment) {
+        $comment->set('status', (int) ($side !== $hidden))->save();
+        self::assertSame($side !== $hidden, $comment->access('view'));
+        $edits = [
+          ['body', ['value' => 'edited', 'format' => 'bb_rich'], 0],
+          ['type', 'spec', 1],
+          ['ticket_id', $other->id(), 1],
+        ];
+        foreach ($edits as [$field, $value, $violations]) {
+          $edited = clone $comment;
+          $edited->set($field, $value);
+          self::assertCount($violations, $edited->validate()->getEntityViolations(), "hidden: $hidden, edited: $side, field: $field");
+        }
+      }
+    }
+  }
+
+  /**
    * Saves a comment on the ticket, by the actor unless told otherwise.
    *
    * @param \Drupal\bb_core\Entity\BbTicketInterface $ticket

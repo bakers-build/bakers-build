@@ -68,6 +68,7 @@ use Drupal\tool\TypedData\OutputDefinition;
 )]
 final class CommentCreate extends ToolBase {
 
+  use ProjectInputTrait;
   use TicketInputTrait;
 
   /**
@@ -84,7 +85,7 @@ final class CommentCreate extends ToolBase {
       'ticket_id' => $ticket->id(),
       'type' => $values['type'],
       'body' => ['value' => $values['body'], 'format' => 'bb_rich'],
-      'replaces' => isset($values['replaces']) ? $this->readableComment($values['replaces'])->id() : NULL,
+      'replaces' => isset($values['replaces']) ? $this->readableId('bb_comment', $values['replaces'], 'The replaced comment') : NULL,
     ]);
     assert($comment instanceof BbCommentInterface);
     $this->assertValid($comment);
@@ -93,20 +94,6 @@ final class CommentCreate extends ToolBase {
       'id' => $comment->uuid(),
       'type' => $comment->get('type')->value,
     ]);
-  }
-
-  /**
-   * The readable comment, or an input error naming the value.
-   *
-   * @throws \InvalidArgumentException
-   */
-  private function readableComment(string $uuid): BbCommentInterface {
-    $comments = $this->entities()->getStorage('bb_comment')->loadByProperties(['uuid' => $uuid]);
-    $comment = reset($comments);
-    if (!$comment instanceof BbCommentInterface || !$comment->access('view', $this->currentUser)) {
-      throw new \InvalidArgumentException(sprintf('replaces: no readable comment %s.', $uuid));
-    }
-    return $comment;
   }
 
   /**

@@ -14,8 +14,8 @@ use Symfony\Component\Validator\ConstraintValidator;
 /**
  * Validates BbCommentReplacesConstraint.
  *
- * The field's own reference check already refuses a comment the caller may not
- * view.
+ * The field's own reference check already refuses a new reference to a comment
+ * the caller may not view.
  */
 final class BbCommentReplacesConstraintValidator extends ConstraintValidator implements ContainerInjectionInterface {
 
@@ -39,30 +39,58 @@ final class BbCommentReplacesConstraintValidator extends ConstraintValidator imp
     if (!$value instanceof BbCommentInterface) {
       return;
     }
+    // An edit must not break the mark from the replaced side either, whoever
+    // may see the successor.
+    if (!$value->isNew()) {
+      foreach ($this->successors($value) as $successor) {
+        $this->validatePair($successor, $value, $constraint);
+      }
+    }
     $replaced = $value->get('replaces')->entity;
-    if (!$replaced instanceof BbCommentInterface || !$replaced->access('view')) {
+    if (!$replaced instanceof BbCommentInterface || ($value->isNew() && !$replaced->access('view'))) {
       return;
     }
-    if ($value->bundle() === 'review' || $replaced->bundle() === 'review') {
+    if ($this->validatePair($value, $replaced, $constraint)) {
+      $this->refuseSecondSuccessor($value, $replaced, $constraint);
+    }
+  }
+
+  /**
+   * Whether one comment may replace the other; adds the violation if not.
+   */
+  private function validatePair(BbCommentInterface $comment, BbCommentInterface $replaced, BbCommentReplacesConstraint $constraint): bool {
+    if ($comment->bundle() === 'review' || $replaced->bundle() === 'review') {
       $this->context->addViolation($constraint->review);
-      return;
+      return FALSE;
     }
-    if ($replaced->getTicketId() !== $value->getTicketId()) {
+    if ($replaced->getTicketId() !== $comment->getTicketId()) {
       $this->context->addViolation($constraint->otherTicket);
-      return;
+      return FALSE;
     }
-    if ($replaced->get('type')->value !== $value->get('type')->value) {
+    if ($replaced->get('type')->value !== $comment->get('type')->value) {
       $this->context->addViolation($constraint->otherType, ['%type' => $replaced->get('type')->value]);
-      return;
+      return FALSE;
     }
-    $this->refuseSecondSuccessor($value, $replaced, $constraint);
+    return TRUE;
+  }
+
+  /**
+   * The stored comments that replace this one, whoever may see them.
+   *
+   * @return array<int|string, \Drupal\bb_core\Entity\BbCommentInterface>
+   *   At most one comment, keyed by id.
+   */
+  private function successors(BbCommentInterface $replaced): array {
+    /** @var array<int|string, \Drupal\bb_core\Entity\BbCommentInterface> $successors */
+    $successors = $this->entityTypeManager->getStorage('bb_comment')->loadByProperties(['replaces' => $replaced->id()]);
+    return $successors;
   }
 
   /**
    * Refuses a comment that another one replaced before.
    */
   private function refuseSecondSuccessor(BbCommentInterface $comment, BbCommentInterface $replaced, BbCommentReplacesConstraint $constraint): void {
-    $successors = $this->entityTypeManager->getStorage('bb_comment')->loadByProperties(['replaces' => $replaced->id()]);
+    $successors = $this->successors($replaced);
     unset($successors[$comment->id() ?? 0]);
     $successor = reset($successors);
     if ($successor === FALSE) {
